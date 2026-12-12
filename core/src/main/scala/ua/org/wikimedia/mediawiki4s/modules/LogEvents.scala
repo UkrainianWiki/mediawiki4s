@@ -110,13 +110,17 @@ object LogEvents:
   val commenthidden: Fields["commenthidden" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("commenthidden", Gate.anyOf("comment", "parsedcomment"))
 
-  /** A hidden part that this response reports (one of the three flags above) is hidden from
-    * administrators too (suppressed); select [[visibility]] to have every part reported.
+  /** A hidden part is hidden from administrators too. The server reports it only for the parts the
+    * request asked about (`$anyHidden` in `extractRowInfo`), so it is offered only inside
+    * [[visibility]], which asks about every part.
     */
-  val suppressed: Fields["suppressed" *: EmptyTuple, Boolean *: EmptyTuple] =
+  private val suppressed: Fields["suppressed" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("suppressed", Gate.anyOf("title", "ids", "user", "userid", "comment", "parsedcomment"))
 
-  /** The four visibility flags; selected alone, it asks for `title`, `user` and `comment`. */
+  /** The three part flags and `suppressed`: a hidden part (action, performer or comment) is hidden
+    * from administrators too. Selected alone, it asks for `title`, `user` and `comment`, so that
+    * every part is reported and `suppressed` is `false` only for an entry that is not suppressed.
+    */
   val visibility = actionhidden ++ userhidden ++ commenthidden ++ suppressed
 
   /** What MediaWiki sends without `leprop` (`ids`, `title`, `type`, `user`, `timestamp`, `comment`,

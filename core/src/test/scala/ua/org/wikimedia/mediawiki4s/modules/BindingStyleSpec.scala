@@ -328,12 +328,18 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     typeCheckErrors("Users(Users.identity, UsersParams().users(\"A\"))") shouldBe empty
     typeCheckErrors("UserContribs(UserContribs.ids, UserContribsParams().user(\"A\"))") shouldBe
       empty
-    typeCheckErrors("Users(UsersParams().users(\"A\"), Users.identity)") should not be empty
-    typeCheckErrors("LogEvents(LogEventsParams(), LogEvents.ids)") should not be empty
-    typeCheckErrors("RecentChanges(RecentChangesParams(), RecentChanges.ids)") should not be empty
-    typeCheckErrors("Search(SearchParams(\"a\"), Search.page)") should not be empty
-    typeCheckErrors("UserContribs(UserContribsParams().user(\"A\"), UserContribs.ids)") should
-      not be empty
+    def wants(params: String) = include(s"Required: ua.org.wikimedia.mediawiki4s.modules.$params")
+    typeCheckErrors("Users(UsersParams().users(\"A\"), Users.identity)").head.message should
+      wants("UsersParams")
+    typeCheckErrors("LogEvents(LogEventsParams(), LogEvents.ids)").head.message should
+      wants("LogEventsParams")
+    typeCheckErrors("RecentChanges(RecentChangesParams(), RecentChanges.ids)").head.message should
+      wants("RecentChangesParams")
+    typeCheckErrors(
+      "UserContribs(UserContribsParams().user(\"A\"), UserContribs.ids)"
+    ).head.message should wants("UserContribsParams")
+    typeCheckErrors("Search(SearchParams(\"a\"), Search.page)").head.message should
+      include("None of the overloaded alternatives of method apply in object Search")
   }
 
   they should "resolve each overload and keep the row type of the selection" in {

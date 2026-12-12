@@ -152,23 +152,27 @@ object RecentChanges:
   val commenthidden: Fields["commenthidden" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("commenthidden", Gate.anyOf("comment", "parsedcomment"))
 
-  /** A hidden part that this response reports (`actionhidden`, `userhidden`, `commenthidden` or
-    * `sha1hidden`) is hidden from administrators too (suppressed); select [[visibility]] to have
-    * every part but the text reported.
+  /** A hidden part is hidden from administrators too. The server reports it only for the parts the
+    * request asked about (`$anyHidden` in `extractRowInfo`), so it is offered only inside
+    * [[visibility]], which asks about every part but the text.
     */
-  val suppressed: Fields["suppressed" *: EmptyTuple, Boolean *: EmptyTuple] =
+  private val suppressed: Fields["suppressed" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag(
       "suppressed",
       Gate.anyOf("title", "ids", "loginfo", "user", "userid", "comment", "parsedcomment", "sha1")
     )
 
-  /** The four visibility flags; selected alone, it asks for `title`, `user` and `comment`. */
+  /** The three part flags and `suppressed`: a hidden part (a log entry's action, the performer or
+    * the comment) is hidden from administrators too. Selected alone, it asks for `title`, `user`
+    * and `comment`, so that every part but the text is reported; add [[sha1]] for a revision whose
+    * text alone is suppressed, which `suppressed` otherwise does not report.
+    */
   val visibility = actionhidden ++ userhidden ++ commenthidden ++ suppressed
 
-  /** What MediaWiki sends without `rcprop` (`title`, `timestamp`, `ids`), with the flags those
-    * bring (`actionhidden`, `suppressed`).
+  /** What MediaWiki sends without `rcprop` (`title`, `timestamp`, `ids`), with the flag those bring
+    * (`actionhidden`).
     */
-  val default = changetype ++ title ++ timestamp ++ ids ++ actionhidden ++ suppressed
+  val default = changetype ++ title ++ timestamp ++ ids ++ actionhidden
 
   /** Every change, the [[default]] selection, `rclimit=max`. */
   def apply(): ListModule[default.Row] & GeneratorModule = apply(default)

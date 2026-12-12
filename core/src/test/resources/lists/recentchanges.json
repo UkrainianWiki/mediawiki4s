@@ -75,6 +75,29 @@
           "example-tag"
         ],
         "suppressed": true
+      },
+      {
+        "type": "edit",
+        "ns": 0,
+        "title": "Example page",
+        "pageid": 101,
+        "revid": 5003,
+        "old_revid": 5002,
+        "rcid": 9005,
+        "user": "192.0.2.1",
+        "userid": 0,
+        "anon": true,
+        "bot": false,
+        "new": false,
+        "minor": false,
+        "oldlen": 120,
+        "newlen": 125,
+        "timestamp": "2026-01-02T03:04:02Z",
+        "comment": "",
+        "parsedcomment": "",
+        "redirect": false,
+        "tags": [],
+        "sha1": "89abcdef0123456789abcdef0123456789abcdef"
       }
     ]
   }
