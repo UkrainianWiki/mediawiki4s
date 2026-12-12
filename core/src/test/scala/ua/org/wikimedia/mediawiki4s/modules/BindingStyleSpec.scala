@@ -45,6 +45,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "Protect" -> "fixed",
     "Purge" -> "fixed",
     "RecentChanges" -> "selected",
+    "RevisionDelete" -> "fixed",
     "Revisions" -> "selected",
     "Search" -> "selected",
     "SiteInfo" -> "fixed",

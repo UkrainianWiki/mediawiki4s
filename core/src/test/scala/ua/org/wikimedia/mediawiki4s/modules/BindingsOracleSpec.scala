@@ -602,6 +602,19 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Upload.publish(p.filekey("k").comment("c")).request
     )
     uploads.foreach(r => check(asSent(r), "upload") shouldBe empty)
+    check(
+      asSent(
+        RevisionDelete(
+          RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("1", "2"))
+            .target("A")
+            .hide(RevisionDeleteParams.Hide.Content, RevisionDeleteParams.Hide.Comment)
+            .show(RevisionDeleteParams.Show.User)
+            .suppress(RevisionDeleteParams.Suppress.Yes)
+            .reason("r")
+        ).request
+      ),
+      "revisiondelete"
+    ) shouldBe empty
     Seq(SessionCore.loginTokenRequest, SessionCore.tokenRequest("csrf"), UserInfo.request)
       .foreach(r => check(asSent(r), "query", "tokens", "userinfo") shouldBe empty)
     check(
