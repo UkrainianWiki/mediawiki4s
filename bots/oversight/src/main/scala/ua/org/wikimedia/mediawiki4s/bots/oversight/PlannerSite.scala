@@ -38,8 +38,7 @@ private[oversight] final class PlannerSite(
   private val operator = input.operator
   private val sensitive = level != NameLevel.NotSensitive
   private val excluded = options.excluded(site.id)
-  private val blocked = found.account.exists(_.blocked)
-  private val nameHidden = lock.exists(_.hide) && !blocked
+  private val nameHidden = Planner.nameHidden(lock.exists(_.hide), found.account)
   private val canEdit = !excluded && operator.hasRight("edit")
   private val canSuppress = operator.hasRight("suppressrevision")
 

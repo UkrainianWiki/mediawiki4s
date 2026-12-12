@@ -21,28 +21,31 @@ object LockResult:
       account: Option[GlobalAccount]
   ): Option[LockResult] =
     lock.map { l =>
-      val covers = account.exists(_.attached.exists(_.id == site.id))
-      LockResult(covers, l.hide, outcome.contains(Outcome.Done))
+      LockResult(Planner.covers(account, site), l.hide, outcome.contains(Outcome.Done))
     }
 
 /** What one wiki shows after the apply. `notHidden`: planned items with a part not hidden and
   * suppressed; `stillVisible`: what an anonymous reader still sees matched; `newActivity`: rows
-  * since the search started by the account or matched. Its text shows the wiki's id and counts
-  * only.
+  * since the search started by the account or matched; `stopExpected`: a local block was planned or
+  * a planned global lock covers the wiki. Its text shows the wiki's id and counts only.
   */
 final case class Verification(
     site: Site,
     notHidden: Vector[ItemRef],
     stillVisible: Vector[ItemRef],
     newActivity: Int,
-    accountStopped: Boolean
+    accountStopped: Boolean,
+    stopExpected: Boolean
 ):
   /** Whether the wiki needs another run: something planned is not hidden or the account acted. */
   def rerun: Boolean = newActivity > 0 || notHidden.nonEmpty
 
+  /** Whether the account was to be stopped here and is not. */
+  def unstopped: Boolean = stopExpected && !accountStopped
+
   override def toString: String =
     s"Verification(${site.id}, ${notHidden.size} not hidden, ${stillVisible.size} still visible, " +
-      s"$newActivity new rows, account stopped $accountStopped)"
+      s"$newActivity new rows, account stopped $accountStopped, stop expected $stopExpected)"
 
 /** Reads one wiki again after the apply.
   *
@@ -51,18 +54,21 @@ final case class Verification(
   *     the namespace taken from the operator's window rows and the account's deleted contributions;
   *     for log entries `logsBy(name)`, `logsAbout` of the account's user pages, then `logsAbout` of
   *     the titles of the window's log rows still missing). An item the reader does not return
-  *     counts as not hidden. Where the plan relied on a global name hide (`lock` covers the wiki,
-  *     hides the name, and the local account was not blocked) and the hide was not done, the
-  *     findings' `Author` parts count too, so a rerun plans them item by item.
+  *     counts as not hidden (the safe side): a planned log id that none of these reads returns
+  *     stays not hidden, and the wiki keeps asking for a rerun. Where the plan relied on a global
+  *     name hide (`lock` covers the wiki, hides the name, and the local account was not blocked)
+  *     and the hide was not done, the findings' `Author` parts count too, so a rerun plans them
+  *     item by item.
   *   - `stillVisible`: the anonymous reader's window rows since `findings.windowStart` (none
   *     without one) whose title, summary, user or log parameters `metaMatcher` matches, the
   *     operator's own rows included; and the current revision of each page of a planned clean edit
   *     whose text `textMatcher` still matches (or cannot be read).
   *   - `newActivity`: rows of either reader since `findings.startedAt` by the account or matched as
-  *     above, counted once; the operator's own rows (the bot's clean edits, its block) are left
-  *     out.
+  *     above, and the operator reader's `contributions(name)` and `logsBy(name)` since then (after
+  *     a global hide the account's rows may leave the recent changes), each revision or log entry
+  *     counted once; the operator's own rows (the bot's clean edits, its block) are left out.
   *   - `accountStopped`: the operator reader's `account(name)` is blocked, or a covering lock was
-  *     done.
+  *     done; `stopExpected`: the plan has a local block, or `lock` covers the wiki.
   */
 object Verifier:
 
@@ -90,6 +96,8 @@ object Verifier:
       states <- hiddenStates(operator, name, items, opRows)
       pages <- cleanedPages(operator, plan, findings, sensitive.textMatcher)
       account <- operator.account(name)
+      contribs <- operator.contributions(name)
+      logs <- operator.logsBy(name)
     yield
       val notHidden = items.collect {
         case (ref, parts)
@@ -102,15 +110,16 @@ object Verifier:
       val visible = (window.filter(matched).flatMap(rowRef(plan.site)) ++ pages).distinct
       def own(c: Change) = c.user.exists(FinderItems.sameName(_, me.name))
       def mine(c: Change) = c.user.exists(FinderItems.sameName(_, name))
-      val activity = (opRows ++ anonRows)
-        .filter(c =>
-          !c.timestamp.isBefore(findings.startedAt) && !own(c) && (mine(c) || matched(c))
-        )
-        .map(c => (c.revId, c.logId, c.timestamp))
-        .distinct
-        .size
+      def recent(at: java.time.Instant) = !at.isBefore(findings.startedAt)
+      val rows = (opRows ++ anonRows)
+        .filter(c => recent(c.timestamp) && !own(c) && (mine(c) || matched(c)))
+        .map(c => (c.revId, c.logId, Option.when(c.revId.isEmpty && c.logId.isEmpty)(c.timestamp)))
+      val acts = contribs.filter(r => recent(r.timestamp)).map(r => (Some(r.revId), None, None)) ++
+        logs.filter(l => recent(l.timestamp)).map(l => (None, Some(l.logId), None))
+      val activity = (rows ++ acts).distinct.size
       val stopped = account.exists(_.blocked) || lock.exists(l => l.covers && l.done)
-      Verification(plan.site, notHidden, visible, activity, stopped)
+      val expected = plan.stop.isDefined || lock.exists(_.covers)
+      Verification(plan.site, notHidden, visible, activity, stopped, expected)
 
   /** The planned items with the parts each must have hidden, in plan order. */
   private def planned(
@@ -125,7 +134,7 @@ object Verifier:
           s.hide
       }
     }
-    val relied = lock.exists(l => l.covers && l.hide) && !findings.account.exists(_.blocked)
+    val relied = Planner.nameHidden(lock.exists(l => l.covers && l.hide), findings.account)
     val authors =
       if relied && !lock.exists(_.done) then
         findings.findings.filter(_.parts(Part.Author)).map(_.item -> Set(Part.Author))

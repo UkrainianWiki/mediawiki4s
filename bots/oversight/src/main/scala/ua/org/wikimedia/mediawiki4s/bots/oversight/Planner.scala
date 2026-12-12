@@ -101,16 +101,25 @@ object Planner:
     val wantsHide = sensitive && centralRights("centralauth-suppress")
     val global = locked.map(a => new Stop.GlobalLock(wantsHide && a.editCount <= HideLimit))
     val overLimit = wantsHide && locked.exists(_.editCount > HideLimit)
-    def covers(site: Site) = account.exists(_.attached.exists(_.id == site.id))
     val limitIndex = sites.indexWhere(s => !options.excluded(s.findings.site.id)).max(0)
     val plans = sites.zipWithIndex.map { (input, i) =>
       val site = input.findings.site
       val leading = Vector(HandOff(site, None, Set(Part.Author), HandOffReason.HideLimit, None))
         .filter(_ => overLimit && i == limitIndex)
-      val lock = global.filter(_ => covers(site))
+      val lock = global.filter(_ => covers(account, site))
       PlannerSite(level, accountName, lock, input, textMatcher, options).plan(leading)
     }
     Plan(global, plans)
+
+  /** Whether a global lock covers `site`: the global account is attached there (by site id). */
+  private[oversight] def covers(account: Option[GlobalAccount], site: Site): Boolean =
+    account.exists(_.attached.exists(_.id == site.id))
+
+  /** Whether a covering lock hides the name on a wiki: it hides the name and the local account was
+    * not already blocked there (CentralAuth skips such a wiki).
+    */
+  private[oversight] def nameHidden(coveringHide: Boolean, local: Option[LocalAccount]): Boolean =
+    coveringHide && !local.exists(_.blocked)
 
   private[oversight] def partNames(parts: Set[Part]): String =
     parts.toVector.sortBy(_.ordinal).mkString("{", ", ", "}")

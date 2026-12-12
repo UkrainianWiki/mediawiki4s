@@ -8,9 +8,10 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 object Report:
 
   /** The run report: the global lock, then per wiki its state (`rerun`: something planned is not
-    * hidden or the account acted during the run; `check`: something matched is still visible or a
-    * planned block did not stop the account; `handed off`: hand-offs remain; `clean`; `not
-    * verified`: no verification), what was done and what failed with the wiki's code.
+    * hidden or the account acted during the run; `check`: something matched is still visible, or
+    * the account was to be stopped here (a local block, or a covering global lock) and is not;
+    * `handed off`: hand-offs remain; `clean`; `not verified`: no verification), what was done and
+    * what failed with the wiki's code.
     */
   def render(
       plan: Plan,
@@ -28,12 +29,12 @@ object Report:
       val check = checks.find(_.site.id == sp.site.id)
       val handOffs = sp.handOffs ++ out.fold(Vector.empty[HandOff])(_.handOffs)
       val state = check match
-        case None                                              => "not verified"
-        case Some(c) if c.rerun                                => "rerun"
-        case Some(c) if c.stillVisible.nonEmpty                => "check"
-        case Some(c) if sp.stop.isDefined && !c.accountStopped => "check"
-        case Some(_) if handOffs.nonEmpty                      => "handed off"
-        case Some(_)                                           => "clean"
+        case None                               => "not verified"
+        case Some(c) if c.rerun                 => "rerun"
+        case Some(c) if c.stillVisible.nonEmpty => "check"
+        case Some(c) if c.unstopped             => "check"
+        case Some(_) if handOffs.nonEmpty       => "handed off"
+        case Some(_)                            => "clean"
       val cleanLine = out.fold(s"clean edits: ${sp.clean.size} planned, not applied") { o =>
         val failed = o.clean.collect {
           case (e, r) if r != Outcome.Done => s"page ${e.pageId}: ${outcome(r)}"

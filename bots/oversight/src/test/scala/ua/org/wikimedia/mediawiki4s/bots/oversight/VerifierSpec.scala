@@ -26,10 +26,59 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     val (scene, found, plan, outcome) = run()
     scene.fake.edit("Article", Vandal, s"intro\nend\n$Street", "again", t(200))
     val check = scene.verify(plan.sites.head, found)
+    check.notHidden shouldBe empty
+    // Both readers' windows and the account's contributions show it: counted once.
     check.newActivity shouldBe 1
     val text = Report.render(plan, None, Vector(outcome), Vector(check))
     text should include("rerun")
     text.linesIterator.find(_.contains("wiki a")).get should include("rerun")
+  }
+
+  it should "count someone else's edit during the run whose summary matches" in {
+    val (scene, found, plan, _) = run()
+    scene.fake.edit("Article", Patroller, "intro\nend\nmore", s"about $Person", t(200))
+    scene.verify(plan.sites.head, found).newActivity shouldBe 1
+  }
+
+  it should "count the account's edits and logs that the recent changes no longer show" in {
+    val (scene, found, plan, _) = run()
+    scene.fake.edit("Article", Vandal, "intro\nend\nnew", "again", t(200))
+    scene.fake.log("move", "move", Vandal, Some("Other"), t(201))
+    def hiding(anonymous: Boolean) =
+      WindowDropping(scene.fake.reader(anonymous), c => !c.timestamp.isBefore(startedAt))
+    scene.verifyWith(hiding(false), hiding(true), plan.sites.head, found).newActivity shouldBe 2
+  }
+
+  it should "expect a covering lock to stop the account, also with no local block planned" in {
+    val scene = RunScene(
+      level = NameLevel.NotSensitive,
+      rights = Seq("edit", "suppressrevision", "deletedtext")
+    )
+    val central = FakeCentral()
+    central.register(Vandal, 3, attached = Vector(scene.site))
+    central.grant("centralauth-lock")
+    val found = scene.findings
+    val plan = scene.plan(found, Some(central))
+    plan.global shouldBe Some(Stop.GlobalLock(false))
+    plan.sites.head.stop shouldBe None
+    val outcome = scene.apply(plan.sites.head)
+    val refused = Some(Outcome.Refused("x"))
+    val lock = LockResult.on(scene.site, plan.global, refused, central.account(Vandal))
+    val check = scene.verify(plan.sites.head, found, lock)
+    check.notHidden shouldBe empty
+    check.stopExpected shouldBe true
+    check.accountStopped shouldBe false
+    // Even with nothing visible and no hand-off left, the wiki does not read clean.
+    val bare = check.copy(stillVisible = Vector.empty)
+    val bareOutcome = outcome.copy(handOffs = Vector.empty)
+    val barePlan = plan.copy(sites = plan.sites.map(_.copy(handOffs = Vector.empty)))
+    def state(c: Verification) = Report
+      .render(barePlan, refused, Vector(bareOutcome), Vector(c))
+      .linesIterator
+      .find(_.startsWith("wiki a"))
+      .get
+    state(bare) shouldBe "wiki a: check"
+    state(bare.copy(stopExpected = false)) shouldBe "wiki a: clean"
   }
 
   it should "find nothing left after a complete run, the operator's own rows aside" in {
