@@ -56,6 +56,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "Links" -> "fixed",
     "LogEvents" -> "selected",
     "ParamInfo" -> "fixed",
+    "Parse" -> "selected",
     "RecentChanges" -> "selected",
     "Revisions" -> "selected",
     "Search" -> "selected",
@@ -338,6 +339,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     typeCheckErrors(
       "UserContribs(UserContribsParams().user(\"A\"), UserContribs.ids)"
     ).head.message should wants("UserContribsParams")
+    typeCheckErrors("Parse(ParseParams().page(\"A\"), Parse.text)").head.message should
+      wants("ParseParams")
+    typeCheckErrors("Parse.page(Parse.text, \"A\")").head.message should
+      include("Required: ua.org.wikimedia.mediawiki4s.query.Fields[N, V]")
     typeCheckErrors("Search(SearchParams(\"a\"), Search.page)").head.message should
       include("None of the overloaded alternatives of method apply in object Search")
   }

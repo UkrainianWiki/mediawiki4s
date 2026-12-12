@@ -1,0 +1,51 @@
+{
+  "parse": {
+    "title": "Example page",
+    "pageid": 0,
+    "text": "<div class=\"mw-content-ltr mw-parser-output\" lang=\"en\" dir=\"ltr\"><p><a href=\"/w/index.php?title=Example_one&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"Example one (page does not exist)\">Example one</a> <a href=\"/w/index.php?title=Template:Example_template&amp;action=edit&amp;redlink=1\" class=\"new\" title=\"Template:Example template (page does not exist)\">Template:Example template</a> <a rel=\"nofollow\" class=\"external text\" href=\"https://example.org\">x</a>\n</p></div>",
+    "categories": [
+      {
+        "sortkey": "",
+        "category": "Example_category",
+        "missing": true
+      },
+      {
+        "sortkey": "Example",
+        "category": "Example_hidden_category",
+        "hidden": true
+      },
+      {
+        "sortkey": "",
+        "category": "Example_known_category",
+        "missing": true,
+        "known": true
+      }
+    ],
+    "links": [
+      {
+        "ns": 0,
+        "title": "Example one",
+        "exists": false
+      },
+      {
+        "ns": 0,
+        "title": "Example two",
+        "exists": true
+      }
+    ],
+    "templates": [
+      {
+        "ns": 10,
+        "title": "Template:Example template",
+        "exists": false
+      }
+    ],
+    "images": [],
+    "externallinks": [
+      "https://example.org"
+    ],
+    "parsewarnings": [],
+    "displaytitle": "Example page",
+    "wikitext": "[[Example one]] [[Example two]] [[Category:Example category]] [[Category:Example hidden category|Example]] [[Category:Example known category]] {{Example template}} [https://example.org x]"
+  }
+}

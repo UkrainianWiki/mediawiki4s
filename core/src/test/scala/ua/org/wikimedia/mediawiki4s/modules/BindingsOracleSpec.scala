@@ -332,6 +332,18 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ) shouldBe empty
     }
 
+    val everyParseField = Parse.title ++ Parse.revid ++ Parse.text ++ Parse.wikitext ++
+      Parse.displaytitle ++ Parse.categories ++ Parse.links ++ Parse.templates ++ Parse.images ++
+      Parse.externallinks ++ Parse.parsewarnings ++ Parse.visibility
+    Seq(
+      Parse.fromWikitext("[[Example one]]", "Example page", everyParseField).request,
+      Parse.page("A", Parse.text).request,
+      Parse(
+        everyParseField,
+        ParseParams().oldid(5001L).section("1").disableeditsection().useskin("vector-2022")
+      ).request
+    ).foreach(r => check(r, "parse") shouldBe empty)
+
     check(ParamInfo("query+revisions").request, "paraminfo") shouldBe empty
 
     val siteInfoRequests = Seq(
