@@ -1,0 +1,120 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import java.time.Instant
+import ua.org.wikimedia.mediawiki4s.bots.Site
+
+/** Which parts of a revision or log entry are hidden (`suppressed`: from administrators too). */
+final case class Hidden(text: Boolean, comment: Boolean, user: Boolean, suppressed: Boolean)
+
+object Hidden:
+  val Visible: Hidden = Hidden(false, false, false, false)
+
+final case class Rev(
+    pageId: Long,
+    ns: Int,
+    title: String,
+    revId: Long,
+    parentId: Option[Long],
+    timestamp: Instant,
+    user: Option[String],
+    comment: Option[String],
+    hidden: Hidden,
+    current: Boolean
+)
+
+final case class ArchivedRev(
+    ns: Int,
+    title: String,
+    revId: Long,
+    timestamp: Instant,
+    user: Option[String],
+    comment: Option[String],
+    content: Option[String],
+    hidden: Hidden
+)
+
+/** A log entry; `hidden.text` means the action and the target are hidden. */
+final case class Log(
+    logId: Long,
+    logType: String,
+    action: String,
+    ns: Int,
+    title: Option[String],
+    user: Option[String],
+    comment: Option[String],
+    params: Vector[String],
+    timestamp: Instant,
+    hidden: Hidden
+)
+
+final case class Change(
+    kind: String,
+    ns: Int,
+    title: String,
+    pageId: Option[Long],
+    revId: Option[Long],
+    oldRevId: Option[Long],
+    logId: Option[Long],
+    user: Option[String],
+    comment: Option[String],
+    logParams: Vector[String],
+    timestamp: Instant
+)
+
+final case class Diff(removed: Vector[String], added: Vector[String])
+
+final case class PageRef(pageId: Long, ns: Int, title: String)
+
+final case class LocalAccount(id: Long, editCount: Long, blocked: Boolean)
+
+final case class GlobalAccount(
+    locked: Boolean,
+    editCount: Long,
+    attached: Vector[Site],
+    unattached: Vector[Site]
+)
+
+enum Part:
+  case Text, Summary, Author, Target
+
+enum ItemType:
+  case Revision, Archive, Logging
+
+final case class ItemRef(
+    site: Site,
+    itemType: ItemType,
+    id: Long,
+    pageId: Option[Long],
+    target: Option[String]
+)
+
+final case class Finding(item: ItemRef, parts: Set[Part], current: Boolean, preAttack: Boolean)
+
+enum Outcome:
+  case Done
+  case Refused(code: String)
+  case Failed(description: String) // SafeError.describe
+
+final case class ItemOutcome(item: ItemRef, outcome: Outcome)
+
+final case class Suppression(
+    site: Site,
+    itemType: ItemType,
+    target: Option[String],
+    ids: Vector[Long],
+    hide: Set[Part]
+)
+
+enum CleanKind:
+  case Restore(revId: Long)
+  case Undo(revIds: Vector[Long])
+  case Redact
+
+final case class CleanEdit(
+    site: Site,
+    pageId: Long,
+    title: String,
+    baseRevId: Long,
+    kind: CleanKind,
+    preview: String
+)

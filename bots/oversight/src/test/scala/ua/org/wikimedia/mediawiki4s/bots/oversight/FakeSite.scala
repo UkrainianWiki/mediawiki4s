@@ -1,0 +1,584 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import java.time.Instant
+import scala.collection.mutable
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
+
+/** A write the fake received, whatever its outcome. */
+enum FakeWrite:
+  case Blocked(name: String, hideName: Boolean, reason: String)
+  case Suppressed(suppression: Suppression, reason: String)
+  case Cleaned(edit: CleanEdit, summary: String)
+
+final case class FakeLock(name: String, hide: Boolean, reason: String)
+
+/** An in-memory wiki with the MediaWiki rules the engine relies on: the current revision's text
+  * cannot be hidden, a name cannot be hidden over [[FakeSite.HideLimit]] edits, a hidden part is
+  * seen only by a reader who may (`suppressrevision`, and `deletedtext` unless suppressed).
+  *
+  * Builder methods take the time of the event (`at`), so a scenario is deterministic. `edit`,
+  * `delete` and `log` also append to the recent changes. The operator is `ExampleAdmin`.
+  */
+final class FakeSite(val site: Site):
+  import FakeSite.*
+
+  private final class RevRec(
+      val pageId: Long,
+      val ns: Int,
+      val title: String,
+      val revId: Long,
+      val parentId: Option[Long],
+      val timestamp: Instant,
+      val user: String,
+      val comment: Option[String],
+      val text: String,
+      var hidden: Hidden
+  )
+  private final class LogRec(
+      val logId: Long,
+      val logType: String,
+      val action: String,
+      val ns: Int,
+      val title: Option[String],
+      val user: String,
+      val comment: Option[String],
+      val params: Vector[String],
+      val timestamp: Instant,
+      var hidden: Hidden
+  )
+  private final class UserRec(val id: Long, var editCount: Long, var blocked: Boolean)
+
+  private val pages = mutable.LinkedHashMap.empty[String, Long]
+  private val live = mutable.ArrayBuffer.empty[RevRec]
+  private val archive = mutable.ArrayBuffer.empty[RevRec]
+  private val logs = mutable.ArrayBuffer.empty[LogRec]
+  private val changes = mutable.ArrayBuffer.empty[(Change, Boolean)]
+  private val users = mutable.LinkedHashMap.empty[String, UserRec]
+  private val abuse = mutable.Map.empty[String, Vector[Long]]
+  private val rights = mutable.Set.empty[String]
+  private val readCounts = mutable.Map.empty[String, Int].withDefaultValue(0)
+  private val written = mutable.ArrayBuffer.empty[FakeWrite]
+  private var nextRev = 100L
+  private var nextPage = 1L
+  private var nextLog = 1L
+  private var nextUser = 1L
+  private var latest = Instant.EPOCH
+  private var oversighterCount = 1
+
+  // ---- builders ----
+
+  /** Saves `text` as `user`; creates the page when it is new. Returns the revision id. */
+  def edit(
+      title: String,
+      user: String,
+      text: String,
+      comment: String,
+      at: Instant,
+      ns: Int = 0
+  ): Long =
+    val created = !pages.contains(title)
+    val pid = pages.getOrElseUpdate(title, { nextPage += 1; nextPage - 1 })
+    val parent = live.findLast(_.pageId == pid).map(_.revId)
+    val rec = addRev(pid, ns, title, parent, at, user, Some(comment), text)
+    users.getOrElseUpdate(user, newUser(0)).editCount += 1
+    changes += (Change(
+      if created then "new" else "edit",
+      ns,
+      title,
+      Some(pid),
+      Some(rec.revId),
+      parent,
+      None,
+      Some(user),
+      Some(comment),
+      Vector.empty,
+      at
+    ) -> false)
+    rec.revId
+
+  /** Deletes the page: its revisions move to the archive and a log entry is made. */
+  def delete(title: String, by: String, reason: String, at: Instant): Long =
+    val pid = pages.getOrElse(title, throw IllegalArgumentException(s"no page $title"))
+    val moving = live.filter(_.pageId == pid)
+    live --= moving
+    archive ++= moving
+    pages -= title
+    log("delete", "delete", by, Some(title), at, ns = moving.headOption.fold(0)(_.ns), Some(reason))
+
+  /** A log entry, also a recent change. Returns the log id. */
+  def log(
+      logType: String,
+      action: String,
+      user: String,
+      title: Option[String],
+      at: Instant,
+      ns: Int = 0,
+      comment: Option[String] = None,
+      params: Vector[String] = Vector.empty,
+      hidden: Hidden = Hidden.Visible
+  ): Long =
+    val id = nextLog
+    nextLog += 1
+    latest = if at.isAfter(latest) then at else latest
+    logs += LogRec(id, logType, action, ns, title, user, comment, params, at, hidden)
+    changes += (Change(
+      "log",
+      ns,
+      title.getOrElse(""),
+      None,
+      None,
+      None,
+      Some(id),
+      Some(user),
+      comment,
+      params,
+      at
+    ) -> false)
+    id
+
+  /** Sets which parts of a revision (live or archived) are hidden. */
+  def revdel(revId: Long, hidden: Hidden): Unit =
+    (live ++ archive).find(_.revId == revId).getOrElse(missingRev(revId)).hidden = hidden
+
+  /** Sets which parts of a log entry are hidden. */
+  def revdelLog(logId: Long, hidden: Hidden): Unit =
+    logs.find(_.logId == logId).getOrElse(throw IllegalArgumentException("no log")).hidden = hidden
+
+  /** The operator's rights (what `reader()` and `writer` may do). */
+  def grant(newRights: String*): Unit = rights ++= newRights
+
+  /** Registers an account with `editCount` edits made before the scenario. */
+  def register(name: String, editCount: Long): Unit =
+    users.getOrElseUpdate(name, newUser(0)).editCount = editCount
+
+  /** The number of members of the `suppress` group. */
+  def oversighters(n: Int): Unit = oversighterCount = n
+
+  /** The AbuseFilter log entries (ids) of an account. */
+  def abuseEntries(name: String, ids: Long*): Unit = abuse(name) = ids.toVector
+
+  // ---- inspection ----
+
+  def pageId(title: String): Long = pages.getOrElse(title, throw IllegalArgumentException(title))
+
+  /** The raw text of the current revision of a page. */
+  def text(title: String): Option[String] =
+    pages.get(title).flatMap(pid => live.findLast(_.pageId == pid)).map(_.text)
+
+  /** Every write received, in order. */
+  def writes: Vector[FakeWrite] = written.toVector
+
+  /** Reads of one method: calls, or revision ids for `content` and `revisions`. */
+  def reads(method: String): Int = readCounts(method)
+
+  def reader(anonymous: Boolean = false): SiteReader[Identity] = View(anonymous)
+
+  val writer: SiteWriter[Identity] = Writer()
+
+  // ---- internals ----
+
+  private def missingRev(id: Long) = throw IllegalArgumentException(s"no revision $id")
+  private def newUser(count: Long): UserRec =
+    nextUser += 1
+    UserRec(nextUser - 1, count, blocked = false)
+
+  private def addRev(
+      pid: Long,
+      ns: Int,
+      title: String,
+      parent: Option[Long],
+      at: Instant,
+      user: String,
+      comment: Option[String],
+      text: String
+  ): RevRec =
+    val rec = RevRec(pid, ns, title, nextRev, parent, at, user, comment, text, Hidden.Visible)
+    nextRev += 1
+    latest = if at.isAfter(latest) then at else latest
+    live += rec
+    rec
+
+  private def isCurrent(r: RevRec): Boolean = live.findLast(_.pageId == r.pageId).contains(r)
+
+  private def canSee(anonymous: Boolean, h: Hidden): Boolean =
+    !(h.text || h.comment || h.user) ||
+      (!anonymous && rights("suppressrevision") && (h.suppressed || rights("deletedtext")))
+
+  private final class View(anonymous: Boolean) extends SiteReader[Identity]:
+    def site: Site = FakeSite.this.site
+
+    private def count(method: String, n: Int = 1): Unit = readCounts(method) += n
+    private def sees(h: Hidden) = canSee(anonymous, h)
+    private def userOf(h: Hidden, u: String): Option[String] =
+      if h.user && !sees(h) then None else Some(u)
+    private def commentOf(h: Hidden, c: Option[String]): Option[String] =
+      if h.comment && !sees(h) then None else c
+    private def rev(r: RevRec): Rev =
+      Rev(
+        r.pageId,
+        r.ns,
+        r.title,
+        r.revId,
+        r.parentId,
+        r.timestamp,
+        userOf(r.hidden, r.user),
+        commentOf(r.hidden, r.comment),
+        r.hidden,
+        isCurrent(r)
+      )
+    private def archived(r: RevRec): ArchivedRev =
+      ArchivedRev(
+        r.ns,
+        r.title,
+        r.revId,
+        r.timestamp,
+        userOf(r.hidden, r.user),
+        commentOf(r.hidden, r.comment),
+        if r.hidden.text && !sees(r.hidden) then None else Some(r.text),
+        r.hidden
+      )
+    private def logEntry(l: LogRec): Log =
+      val textSeen = !l.hidden.text || sees(l.hidden)
+      Log(
+        l.logId,
+        l.logType,
+        if textSeen then l.action else "",
+        l.ns,
+        if textSeen then l.title else None,
+        userOf(l.hidden, l.user),
+        commentOf(l.hidden, l.comment),
+        if textSeen then l.params else Vector.empty,
+        l.timestamp,
+        l.hidden
+      )
+    private def seenText(r: RevRec): Option[String] =
+      if r.hidden.text && !sees(r.hidden) then None else Some(r.text)
+
+    def operator: UserInfo =
+      count("operator")
+      UserInfo(
+        if anonymous then 0L else 1L,
+        if anonymous then "192.0.2.1" else OperatorName,
+        anonymous,
+        if anonymous || !rights("suppressrevision") then Set.empty else Set("suppress"),
+        if anonymous then Set.empty else rights.toSet,
+        Map.empty
+      )
+    def oversighters: Int =
+      count("oversighters")
+      oversighterCount
+    def account(name: String): Option[LocalAccount] =
+      count("account")
+      users.get(name).map(u => LocalAccount(u.id, u.editCount, u.blocked))
+    def contributions(name: String): Vector[Rev] =
+      count("contributions")
+      live
+        .filter(r =>
+          r.user == name && sees(Hidden(false, false, r.hidden.user, r.hidden.suppressed))
+        )
+        .sortBy(_.timestamp)
+        .map(rev)
+        .toVector
+    def deletedContributions(name: String): Vector[ArchivedRev] =
+      count("deletedContributions")
+      if anonymous then Vector.empty
+      else
+        archive
+          .filter(r => r.user == name && userSeen(r.hidden))
+          .sortBy(_.timestamp)
+          .map(archived)
+          .toVector
+    def deletedOf(ns: Int, title: String): Vector[ArchivedRev] =
+      count("deletedOf")
+      if anonymous then Vector.empty
+      else
+        archive
+          .filter(r => r.ns == ns && r.title == title)
+          .sortBy(_.timestamp)
+          .map(archived)
+          .toVector
+    def logsBy(name: String): Vector[Log] =
+      count("logsBy")
+      logs
+        .filter(l => l.user == name && userSeen(l.hidden))
+        .sortBy(_.timestamp)
+        .map(logEntry)
+        .toVector
+    def logsAbout(title: String): Vector[Log] =
+      count("logsAbout")
+      logs
+        .filter(l => l.title.contains(title) && (!l.hidden.text || sees(l.hidden)))
+        .sortBy(_.timestamp)
+        .map(logEntry)
+        .toVector
+    def window(since: Instant): Vector[Change] =
+      count("window")
+      changes.toVector.filter(!_._1.timestamp.isBefore(since)).sortBy(_._1.timestamp).map {
+        (c, _) =>
+          val h = c.revId
+            .flatMap(id => live.find(_.revId == id))
+            .map(_.hidden)
+            .orElse(c.logId.flatMap(id => logs.find(_.logId == id)).map(_.hidden))
+            .getOrElse(Hidden.Visible)
+          c.copy(user = c.user.flatMap(userOf(h, _)), comment = commentOf(h, c.comment))
+      }
+    def history(pageId: Long, since: Instant): Vector[Rev] =
+      count("history")
+      val all = live.filter(_.pageId == pageId).sortBy(_.timestamp).toVector
+      val (before, after) = all.partition(_.timestamp.isBefore(since))
+      (before.lastOption.toVector ++ after).map(rev)
+    def revisions(revIds: Seq[Long]): Vector[Rev] =
+      count("revisions", revIds.size)
+      revIds.flatMap(id => live.find(_.revId == id)).map(rev).toVector
+    def content(revIds: Seq[Long]): Map[Long, Option[String]] =
+      count("content", revIds.size)
+      revIds
+        .flatMap(id => (live ++ archive).find(_.revId == id))
+        .map(r => r.revId -> seenText(r))
+        .toMap
+    def diff(from: Long, to: Long): Option[Diff] =
+      count("diff")
+      for
+        a <- live.find(_.revId == from).flatMap(seenText)
+        b <- live.find(_.revId == to).flatMap(seenText)
+      yield
+        val hs = hunks(lines(a), lines(b))
+        Diff(hs.flatMap(_.removed), hs.flatMap(_.added))
+    def backlinks(title: String): Vector[PageRef] =
+      count("backlinks")
+      currentPages
+        .filter(r => r.text.contains(s"[[$title]]") || r.text.contains(s"[[$title|"))
+        .map(ref)
+        .toVector
+    def subpages(ns: Int, prefix: String): Vector[PageRef] =
+      count("subpages")
+      currentPages.filter(r => r.ns == ns && r.title.startsWith(prefix + "/")).map(ref).toVector
+    def search(query: String): Vector[PageRef] =
+      count("search")
+      currentPages.filter(_.text.toLowerCase.contains(query.toLowerCase)).map(ref).toVector
+    def abuseLog(name: String): Vector[Long] =
+      count("abuseLog")
+      abuse.getOrElse(name, Vector.empty)
+
+    private def userSeen(h: Hidden): Boolean = !h.user || sees(h)
+    private def currentPages: Vector[RevRec] =
+      pages.values.toVector.flatMap(pid => live.findLast(_.pageId == pid))
+    private def ref(r: RevRec): PageRef = PageRef(r.pageId, r.ns, r.title)
+
+  private final class Writer extends SiteWriter[Identity]:
+    def site: Site = FakeSite.this.site
+
+    def block(name: String, hideName: Boolean, reason: String): Outcome =
+      written += FakeWrite.Blocked(name, hideName, reason)
+      users.get(name) match
+        case None                                           => Outcome.Refused("nosuchuser")
+        case Some(u) if hideName && u.editCount > HideLimit => Outcome.Refused("ipb_hide_invalid")
+        case Some(u)                                        =>
+          u.blocked = true
+          if hideName then
+            val hide = (h: Hidden) => h.copy(user = true, suppressed = true)
+            (live ++ archive).filter(_.user == name).foreach(r => r.hidden = hide(r.hidden))
+            logs.filter(_.user == name).foreach(l => l.hidden = hide(l.hidden))
+          Outcome.Done
+
+    def suppress(s: Suppression, reason: String): Vector[ItemOutcome] =
+      written += FakeWrite.Suppressed(s, reason)
+      s.ids.map { id =>
+        val (pid, outcome) = s.itemType match
+          case ItemType.Logging =>
+            (
+              None,
+              logs.find(_.logId == id).fold(Outcome.Refused("nosuchlogid"): Outcome) { l =>
+                guarded(l.hidden = merged(l.hidden, s.hide, logEntry = true))
+              }
+            )
+          case other =>
+            val pool = if other == ItemType.Revision then live else archive
+            pool.find(_.revId == id) match
+              case None    => (None, Outcome.Refused("nosuchrevid"))
+              case Some(r) =>
+                val res =
+                  if !rights("suppressrevision") then Outcome.Refused("permissiondenied")
+                  else if other == ItemType.Revision && s.hide(Part.Text) && isCurrent(r) then
+                    Outcome.Refused("revdelete-hide-current")
+                  else
+                    r.hidden = merged(r.hidden, s.hide, logEntry = false)
+                    Outcome.Done
+                (Some(r.pageId).filter(_ => other == ItemType.Revision), res)
+        ItemOutcome(ItemRef(site, s.itemType, id, pid, s.target), outcome)
+      }
+
+    private def guarded(action: => Unit): Outcome =
+      if !rights("suppressrevision") then Outcome.Refused("permissiondenied")
+      else
+        action
+        Outcome.Done
+
+    private def merged(h: Hidden, parts: Set[Part], logEntry: Boolean): Hidden =
+      Hidden(
+        h.text || parts(Part.Text) || (logEntry && parts(Part.Target)),
+        h.comment || parts(Part.Summary),
+        h.user || parts(Part.Author),
+        suppressed = true
+      )
+
+    def clean(edit: CleanEdit, summary: String, matcher: Matcher): Outcome =
+      written += FakeWrite.Cleaned(edit, summary)
+      val pageTitle = pages.collectFirst { case (t, id) if id == edit.pageId => t }
+      pageTitle.flatMap(_ => live.findLast(_.pageId == edit.pageId)) match
+        case None      => Outcome.Refused("missingtitle")
+        case Some(cur) =>
+          val result: Either[String, String] = edit.kind match
+            case CleanKind.Redact      => Right(matcher.redact(cur.text))
+            case CleanKind.Restore(id) =>
+              live.find(_.revId == id).map(r => Right(r.text)).getOrElse(Left("nosuchrevid"))
+            case CleanKind.Undo(ids) => undo(cur.text, ids)
+          result match
+            case Left(code)  => Outcome.Refused(code)
+            case Right(text) =>
+              if text != cur.text then
+                val at = latest.plusSeconds(1)
+                val r = addRev(
+                  cur.pageId,
+                  cur.ns,
+                  cur.title,
+                  Some(cur.revId),
+                  at,
+                  OperatorName,
+                  Some(summary),
+                  text
+                )
+                changes += (Change(
+                  "edit",
+                  cur.ns,
+                  cur.title,
+                  Some(cur.pageId),
+                  Some(r.revId),
+                  Some(cur.revId),
+                  None,
+                  Some(OperatorName),
+                  Some(summary),
+                  Vector.empty,
+                  at
+                ) -> false)
+              Outcome.Done
+
+    private def undo(current: String, ids: Vector[Long]): Either[String, String] =
+      val revs = ids.map(id => live.find(_.revId == id))
+      if revs.exists(_.isEmpty) then Left("nosuchrevid")
+      else
+        revs.flatten
+          .sortBy(_.timestamp)
+          .reverse
+          .foldLeft[Either[String, Vector[String]]](
+            Right(lines(current))
+          ) { (acc, r) =>
+            acc.flatMap { cur =>
+              val parent = r.parentId
+                .flatMap(p => live.find(_.revId == p))
+                .fold(Vector.empty[String])(p => lines(p.text))
+              revert(cur, parent, hunks(parent, lines(r.text)))
+            }
+          }
+          .map(_.mkString("\n"))
+
+    private def revert(
+        cur: Vector[String],
+        parent: Vector[String],
+        hs: Vector[Hunk]
+    ): Either[String, Vector[String]] =
+      hs.reverse.foldLeft[Either[String, Vector[String]]](Right(cur)) { (acc, h) =>
+        acc.flatMap { c =>
+          if h.added.nonEmpty then
+            val i = c.indexOfSlice(h.added)
+            if i < 0 then Left("undofailure") else Right(c.patch(i, h.removed, h.added.size))
+          else if h.start == 0 then Right(h.removed ++ c)
+          else
+            val i = c.indexOf(parent(h.start - 1))
+            if i < 0 then Left("undofailure") else Right(c.patch(i + 1, h.removed, 0))
+        }
+      }
+
+object FakeSite:
+  /** MediaWiki's limit of edits above which a name cannot be hidden. */
+  val HideLimit = 1000L
+  val OperatorName = "ExampleAdmin"
+
+  /** A change of a line diff: `removed` lines of the old text at `start` became `added`. */
+  final case class Hunk(start: Int, removed: Vector[String], added: Vector[String])
+
+  def lines(s: String): Vector[String] =
+    if s.isEmpty then Vector.empty else s.split("\n", -1).toVector
+
+  /** The hunks of an LCS line diff. */
+  def hunks(a: Vector[String], b: Vector[String]): Vector[Hunk] =
+    val n = a.size
+    val m = b.size
+    val l = Array.ofDim[Int](n + 1, m + 1)
+    for i <- n - 1 to 0 by -1; j <- m - 1 to 0 by -1 do
+      l(i)(j) = if a(i) == b(j) then l(i + 1)(j + 1) + 1 else math.max(l(i + 1)(j), l(i)(j + 1))
+    val out = Vector.newBuilder[Hunk]
+    var start = -1
+    var rem = Vector.empty[String]
+    var add = Vector.empty[String]
+    def flush(): Unit =
+      if start >= 0 then out += Hunk(start, rem, add)
+      start = -1
+      rem = Vector.empty
+      add = Vector.empty
+    var i = 0
+    var j = 0
+    while i < n || j < m do
+      if i < n && j < m && a(i) == b(j) then
+        flush()
+        i += 1
+        j += 1
+      else
+        if start < 0 then start = i
+        if i < n && (j == m || l(i + 1)(j) >= l(i)(j + 1)) then
+          rem :+= a(i)
+          i += 1
+        else
+          add :+= b(j)
+          j += 1
+    flush()
+    out.result()
+
+/** An in-memory CentralAuth: global accounts, the operator's global rights and the locks asked. */
+final class FakeCentral extends Central[Identity]:
+  private final class Rec(
+      var locked: Boolean,
+      val editCount: Long,
+      val attached: Vector[Site],
+      val unattached: Vector[Site]
+  )
+  private val accounts = mutable.LinkedHashMap.empty[String, Rec]
+  private val granted = mutable.Set.empty[String]
+  private val asked = mutable.ArrayBuffer.empty[FakeLock]
+
+  def register(
+      name: String,
+      editCount: Long,
+      attached: Vector[Site] = Vector.empty,
+      unattached: Vector[Site] = Vector.empty
+  ): Unit = accounts(name) = Rec(false, editCount, attached, unattached)
+
+  def grant(newRights: String*): Unit = granted ++= newRights
+
+  /** Every lock asked, in order, whatever its outcome. */
+  def locks: Vector[FakeLock] = asked.toVector
+
+  def account(name: String): Option[GlobalAccount] =
+    accounts.get(name).map(r => GlobalAccount(r.locked, r.editCount, r.attached, r.unattached))
+  def rights: Set[String] = granted.toSet
+  def lock(name: String, hide: Boolean, reason: String): Outcome =
+    asked += FakeLock(name, hide, reason)
+    accounts.get(name) match
+      case None                                                => Outcome.Refused("nosuchuser")
+      case Some(r) if hide && r.editCount > FakeSite.HideLimit =>
+        Outcome.Refused("centralauth-admin-too-many-edits")
+      case Some(r) =>
+        r.locked = true
+        Outcome.Done
