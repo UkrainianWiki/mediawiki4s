@@ -268,6 +268,70 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ) shouldBe empty
     }
 
+    val everyLogField = LogEvents.ids ++ LogEvents.title ++ LogEvents.`type` ++
+      LogEvents.user ++ LogEvents.userid ++ LogEvents.timestamp ++ LogEvents.comment ++
+      LogEvents.parsedcomment ++ LogEvents.details ++ LogEvents.tags ++ LogEvents.visibility
+    val everyChange = RecentChanges.changetype ++ RecentChanges.title ++ RecentChanges.ids ++
+      RecentChanges.user ++ RecentChanges.userid ++ RecentChanges.flags ++ RecentChanges.sizes ++
+      RecentChanges.timestamp ++ RecentChanges.comment ++ RecentChanges.parsedcomment ++
+      RecentChanges.redirect ++ RecentChanges.patrolled ++ RecentChanges.loginfo ++
+      RecentChanges.tags ++ RecentChanges.sha1 ++ RecentChanges.visibility
+    val everyHit = Search.page ++ Search.size ++ Search.wordcount ++ Search.timestamp ++
+      Search.snippet ++ Search.titlesnippet ++ Search.categorysnippet ++ Search.redirecttitle ++
+      Search.redirectsnippet ++ Search.sectiontitle ++ Search.sectionsnippet ++
+      Search.isfilematch ++ Search.extensiondata
+    val start = Instant.parse("2026-01-02T00:00:00Z")
+    Seq(
+      (
+        LogEvents(
+          everyLogField,
+          LogEventsParams()
+            .limit(2)
+            .dir(LogEventsParams.Dir.Newer)
+            .start(start)
+            .user("ExampleUser")
+            .title("Example page")
+            .`type`(LogEventsParams.Type.Move)
+        ).request,
+        "logevents"
+      ),
+      (LogEvents().request.continued(c("lecontinue")), "logevents"),
+      (
+        RecentChanges(
+          everyChange,
+          RecentChangesParams()
+            .show(RecentChangesParams.Show.NotBot)
+            .toponly()
+            .dir(RecentChangesParams.Dir.Newer)
+            .start(start)
+            .`type`(RecentChangesParams.Type.Edit, RecentChangesParams.Type.Log)
+        ).request,
+        "recentchanges"
+      ),
+      (RecentChanges().request.continued(c("rccontinue")), "recentchanges"),
+      (
+        Search(everyHit, SearchParams("example").what(SearchParams.What.Text).limit(2)).request,
+        "search"
+      ),
+      (Search("example").request.continued(c("sroffset")), "search")
+    ).foreach((r, name) => check(r, "query", name) shouldBe empty)
+    LogEvents(everyLogField).params.head shouldBe "leprop" -> Multi(
+      Seq("comment", "details", "ids", "parsedcomment", "tags", "timestamp", "title", "type") ++
+        Seq("user", "userid")
+    )
+    Seq(
+      (RecentChanges(everyChange).generatorParams, "recentchanges"),
+      (RecentChanges().generatorParams, "recentchanges"),
+      (Search(everyHit, SearchParams("example").limit(2)).generatorParams, "search"),
+      (Search("example").generatorParams, "search")
+    ).foreach { (g, name) =>
+      ParamInfoOracle.generatorViolations(
+        g,
+        modules(name).head,
+        modules("query").head
+      ) shouldBe empty
+    }
+
     check(ParamInfo("query+revisions").request, "paraminfo") shouldBe empty
 
     val siteInfoRequests = Seq(

@@ -46,3 +46,17 @@ class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
   "UserInfo" should "report an anonymous session" taggedAs Integration in {
     wiki.call(UserInfo()).anonymous shouldBe true
   }
+
+  "LogEvents" should "list log entries of a live wiki" taggedAs Integration in {
+    wiki.pager(LogEvents(LogEvents.ids, LogEventsParams().limit(2))).take(2) should have size 2
+  }
+
+  "RecentChanges" should "list recent changes of a live wiki" taggedAs Integration in {
+    wiki.pager(RecentChanges(RecentChanges.default, RecentChangesParams().limit(2))).take(2) should
+      have size 2
+  }
+
+  "Search" should "find pages on a live wiki" taggedAs Integration in {
+    val hits = wiki.pager(Search(Search.page, SearchParams("wiki").limit(2).sort("last_edit_desc")))
+    hits.take(2) should not be empty
+  }

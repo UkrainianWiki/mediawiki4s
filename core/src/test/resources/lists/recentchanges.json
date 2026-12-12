@@ -1,0 +1,81 @@
+{
+  "batchcomplete": true,
+  "continue": {
+    "rccontinue": "20260102030401|9000",
+    "continue": "-||"
+  },
+  "query": {
+    "recentchanges": [
+      {
+        "type": "edit",
+        "ns": 0,
+        "title": "Example page",
+        "pageid": 101,
+        "revid": 5002,
+        "old_revid": 5001,
+        "rcid": 9002,
+        "user": "ExampleUser",
+        "userid": 1001,
+        "bot": false,
+        "new": false,
+        "minor": true,
+        "oldlen": 20,
+        "newlen": 120,
+        "timestamp": "2026-01-02T03:04:05Z",
+        "comment": "Example edit",
+        "parsedcomment": "Example edit",
+        "redirect": false,
+        "tags": [],
+        "sha1": "0123456789abcdef0123456789abcdef01234567"
+      },
+      {
+        "type": "log",
+        "ns": 2,
+        "title": "User:ExampleBot",
+        "pageid": 0,
+        "revid": 0,
+        "old_revid": 0,
+        "rcid": 9003,
+        "user": "ExampleAdmin",
+        "userid": 1003,
+        "bot": true,
+        "new": false,
+        "minor": false,
+        "oldlen": 0,
+        "newlen": 0,
+        "timestamp": "2026-01-02T03:04:04Z",
+        "comment": "Example block",
+        "parsedcomment": "Example block",
+        "redirect": false,
+        "logid": 7005,
+        "logtype": "block",
+        "logaction": "block",
+        "logparams": {
+          "duration": "infinity",
+          "flags": [
+            "nocreate"
+          ]
+        },
+        "tags": []
+      },
+      {
+        "type": "log",
+        "actionhidden": true,
+        "rcid": 9004,
+        "userhidden": true,
+        "bot": false,
+        "new": false,
+        "minor": false,
+        "oldlen": 0,
+        "newlen": 0,
+        "timestamp": "2026-01-02T03:04:03Z",
+        "commenthidden": true,
+        "redirect": false,
+        "tags": [
+          "example-tag"
+        ],
+        "suppressed": true
+      }
+    ]
+  }
+}

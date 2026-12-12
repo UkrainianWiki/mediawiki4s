@@ -29,7 +29,13 @@ class BindingSupportVisibilitySpec extends AnyFlatSpec with Matchers:
         |BindingSupport.propGenerator(meta, Vector.empty)
         |BindingSupport.propForm(meta, Vector.empty)
         |BindingSupport.readRows[Int](ujson.Obj(), "links")
-        |BindingSupport.objectOf(ujson.Obj(), "links")""".stripMargin
+        |BindingSupport.objectOf(ujson.Obj(), "links")
+        |BindingSupport.optionalText("label", ua.org.wikimedia.mediawiki4s.query.Gate.Always, "key")
+        |BindingSupport.selectedGenerator(
+        |  meta,
+        |  ua.org.wikimedia.mediawiki4s.query.Fields.empty,
+        |  Vector.empty
+        |)""".stripMargin
     ) shouldBe empty
   }
 

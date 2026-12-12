@@ -54,8 +54,11 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "Info" -> "selected",
     "LangLinks" -> "selected",
     "Links" -> "fixed",
+    "LogEvents" -> "selected",
     "ParamInfo" -> "fixed",
+    "RecentChanges" -> "selected",
     "Revisions" -> "selected",
+    "Search" -> "selected",
     "SiteInfo" -> "fixed",
     "Templates" -> "fixed",
     "Upload" -> "fixed",
@@ -94,6 +97,8 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   private val contribs = UserContribs.user ++ UserContribs.ids
   private val revisions = Revisions.ids ++ Revisions.timestamp
   private val files = ImageInfo.url ++ ImageInfo.size
+  private val changes = RecentChanges.user ++ RecentChanges.flags
+  private val hits = Search.page ++ Search.snippet
 
   private val forms: Seq[Form] = Seq(
     form("AllPages.apply()", AllPagesParams.meta)(AllPages().request.params),
@@ -200,6 +205,27 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     generatorForm("Links.generator(LinksParams)", LinksParams.meta)(
       Links.generator(LinksParams().namespace(0)).generatorParams
     ),
+    form("LogEvents.apply()", LogEventsParams.meta)(LogEvents().request.params),
+    form("LogEvents.apply(Fields)", LogEventsParams.meta)(LogEvents(LogEvents.ids).request.params),
+    form("LogEvents.apply(Fields, LogEventsParams)", LogEventsParams.meta)(
+      LogEvents(LogEvents.ids, LogEventsParams().user("ExampleUser")).request.params
+    ),
+    form("RecentChanges.apply()", RecentChangesParams.meta)(RecentChanges().request.params),
+    generatorForm("RecentChanges.apply()", RecentChangesParams.meta)(
+      RecentChanges().generatorParams
+    ),
+    form("RecentChanges.apply(Fields)", RecentChangesParams.meta)(
+      RecentChanges(changes).request.params
+    ),
+    generatorForm("RecentChanges.apply(Fields)", RecentChangesParams.meta)(
+      RecentChanges(changes).generatorParams
+    ),
+    form("RecentChanges.apply(Fields, RecentChangesParams)", RecentChangesParams.meta)(
+      RecentChanges(changes, RecentChangesParams().toponly()).request.params
+    ),
+    generatorForm("RecentChanges.apply(Fields, RecentChangesParams)", RecentChangesParams.meta)(
+      RecentChanges(changes, RecentChangesParams().toponly()).generatorParams
+    ),
     form("Revisions.apply(Fields)", RevisionsParams.meta)(Revisions(revisions).params),
     form("Revisions.apply(Fields, RevisionsParams)", RevisionsParams.meta)(
       Revisions(revisions, RevisionsParams().slotsAll()).params
@@ -215,6 +241,20 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     ),
     form("Revisions.historyById(long, Fields, RevisionsParams)", RevisionsParams.meta)(
       Revisions.historyById(1L, revisions, RevisionsParams().slotsAll()).request.params
+    ),
+    form("Search.apply(String)", SearchParams.meta)(Search("example").request.params),
+    generatorForm("Search.apply(String)", SearchParams.meta)(Search("example").generatorParams),
+    form("Search.apply(String, Fields)", SearchParams.meta)(
+      Search("example", hits).request.params
+    ),
+    generatorForm("Search.apply(String, Fields)", SearchParams.meta)(
+      Search("example", hits).generatorParams
+    ),
+    form("Search.apply(Fields, SearchParams)", SearchParams.meta)(
+      Search(hits, SearchParams("example")).request.params
+    ),
+    generatorForm("Search.apply(Fields, SearchParams)", SearchParams.meta)(
+      Search(hits, SearchParams("example")).generatorParams
     ),
     form("Templates.apply()", TemplatesParams.meta)(Templates().params),
     form("Templates.apply(TemplatesParams)", TemplatesParams.meta)(
@@ -289,6 +329,9 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     typeCheckErrors("UserContribs(UserContribs.ids, UserContribsParams().user(\"A\"))") shouldBe
       empty
     typeCheckErrors("Users(UsersParams().users(\"A\"), Users.identity)") should not be empty
+    typeCheckErrors("LogEvents(LogEventsParams(), LogEvents.ids)") should not be empty
+    typeCheckErrors("RecentChanges(RecentChangesParams(), RecentChanges.ids)") should not be empty
+    typeCheckErrors("Search(SearchParams(\"a\"), Search.page)") should not be empty
     typeCheckErrors("UserContribs(UserContribsParams().user(\"A\"), UserContribs.ids)") should
       not be empty
   }
