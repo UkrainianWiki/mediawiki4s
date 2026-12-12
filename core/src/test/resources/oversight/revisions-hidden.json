@@ -1,0 +1,26 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "pageid": 5001,
+        "ns": 0,
+        "title": "Example page",
+        "revisions": [
+          {
+            "revid": 7002,
+            "parentid": 7001,
+            "userhidden": true,
+            "slots": {
+              "main": {
+                "texthidden": true
+              }
+            },
+            "commenthidden": true,
+            "suppressed": true
+          }
+        ]
+      }
+    ]
+  }
+}
