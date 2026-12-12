@@ -39,6 +39,31 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     w.head.oldRevId should not be empty
   }
 
+  it should "mask a hidden log target, params and comment in the window" in {
+    val fake = FakeSite(site)
+    val id = fake.log("move", "move", Vandal, Some(Street), t(1), params = Vector("Elsewhere"))
+    fake.revdelLog(id, Hidden(text = true, comment = true, user = false, suppressed = true))
+    val c = fake.reader(anonymous = true).window(t(0)).head
+    (c.title, c.logParams, c.comment, c.logId) shouldBe ("", Vector.empty, None, Some(id))
+  }
+
+  it should "mask the user of a revision hidden by a block in the window" in {
+    val fake = FakeSite(site)
+    fake.edit("Page", Vandal, "a", "x", t(1))
+    fake.writer.block(Vandal, hideName = true, "Abuse")
+    fake.reader(anonymous = true).window(t(0)).map(_.user) shouldBe Vector(None)
+  }
+
+  it should "drop a deleted page's edit rows from the window and keep the delete log" in {
+    val fake = FakeSite(site)
+    fake.edit("Page", Vandal, "a", "x", t(1))
+    fake.edit("Page", Vandal, "b", "x", t(2))
+    fake.edit("Keep", "ExampleUser", "k", "x", t(2))
+    fake.delete("Page", "ExampleAdmin", "spam", t(3))
+    fake.reader().window(t(0)).map(c => (c.kind, c.title)) shouldBe
+      Vector(("new", "Keep"), ("log", "Page"))
+  }
+
   "FakeSite readers" should "hide the text from an anonymous reader and show it to one with suppressrevision" in {
     val fake = FakeSite(site)
     val r1 = fake.edit("Page", Vandal, Street, "x", t(1))

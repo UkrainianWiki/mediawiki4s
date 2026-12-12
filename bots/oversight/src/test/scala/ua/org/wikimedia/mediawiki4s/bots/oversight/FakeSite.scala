@@ -54,7 +54,7 @@ final class FakeSite(val site: Site):
   private val live = mutable.ArrayBuffer.empty[RevRec]
   private val archive = mutable.ArrayBuffer.empty[RevRec]
   private val logs = mutable.ArrayBuffer.empty[LogRec]
-  private val changes = mutable.ArrayBuffer.empty[(Change, Boolean)]
+  private val changes = mutable.ArrayBuffer.empty[Change]
   private val users = mutable.LinkedHashMap.empty[String, UserRec]
   private val abuse = mutable.Map.empty[String, Vector[Long]]
   private val rights = mutable.Set.empty[String]
@@ -83,7 +83,7 @@ final class FakeSite(val site: Site):
     val parent = live.findLast(_.pageId == pid).map(_.revId)
     val rec = addRev(pid, ns, title, parent, at, user, Some(comment), text)
     users.getOrElseUpdate(user, newUser(0)).editCount += 1
-    changes += (Change(
+    changes += Change(
       if created then "new" else "edit",
       ns,
       title,
@@ -95,7 +95,7 @@ final class FakeSite(val site: Site):
       Some(comment),
       Vector.empty,
       at
-    ) -> false)
+    )
     rec.revId
 
   /** Deletes the page: its revisions move to the archive and a log entry is made. */
@@ -105,6 +105,7 @@ final class FakeSite(val site: Site):
     live --= moving
     archive ++= moving
     pages -= title
+    changes.filterInPlace(_.pageId.forall(_ != pid))
     log("delete", "delete", by, Some(title), at, ns = moving.headOption.fold(0)(_.ns), Some(reason))
 
   /** A log entry, also a recent change. Returns the log id. */
@@ -123,7 +124,7 @@ final class FakeSite(val site: Site):
     nextLog += 1
     latest = if at.isAfter(latest) then at else latest
     logs += LogRec(id, logType, action, ns, title, user, comment, params, at, hidden)
-    changes += (Change(
+    changes += Change(
       "log",
       ns,
       title.getOrElse(""),
@@ -135,7 +136,7 @@ final class FakeSite(val site: Site):
       comment,
       params,
       at
-    ) -> false)
+    )
     id
 
   /** Sets which parts of a revision (live or archived) are hidden. */
@@ -315,14 +316,21 @@ final class FakeSite(val site: Site):
         .toVector
     def window(since: Instant): Vector[Change] =
       count("window")
-      changes.toVector.filter(!_._1.timestamp.isBefore(since)).sortBy(_._1.timestamp).map {
-        (c, _) =>
-          val h = c.revId
-            .flatMap(id => live.find(_.revId == id))
-            .map(_.hidden)
-            .orElse(c.logId.flatMap(id => logs.find(_.logId == id)).map(_.hidden))
-            .getOrElse(Hidden.Visible)
-          c.copy(user = c.user.flatMap(userOf(h, _)), comment = commentOf(h, c.comment))
+      changes.toVector.filter(!_.timestamp.isBefore(since)).sortBy(_.timestamp).map { c =>
+        c.logId.flatMap(id => logs.find(_.logId == id)) match
+          case Some(l) =>
+            val e = logEntry(l)
+            c.copy(
+              title = e.title.getOrElse(""),
+              user = e.user,
+              comment = e.comment,
+              logParams = e.params
+            )
+          case None =>
+            val h = c.revId
+              .flatMap(id => (live ++ archive).find(_.revId == id))
+              .fold(Hidden.Visible)(_.hidden)
+            c.copy(user = c.user.flatMap(userOf(h, _)), comment = commentOf(h, c.comment))
       }
     def history(pageId: Long, since: Instant): Vector[Rev] =
       count("history")
@@ -450,7 +458,7 @@ final class FakeSite(val site: Site):
                   Some(summary),
                   text
                 )
-                changes += (Change(
+                changes += Change(
                   "edit",
                   cur.ns,
                   cur.title,
@@ -462,7 +470,7 @@ final class FakeSite(val site: Site):
                   Some(summary),
                   Vector.empty,
                   at
-                ) -> false)
+                )
               Outcome.Done
 
     private def undo(current: String, ids: Vector[Long]): Either[String, String] =
