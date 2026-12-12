@@ -1,0 +1,21 @@
+{
+  "batchcomplete": true,
+  "continue": {
+    "apcontinue": "x",
+    "continue": "-||"
+  },
+  "query": {
+    "allpages": [
+      {
+        "pageid": 101,
+        "ns": 0,
+        "title": "Example page"
+      },
+      {
+        "pageid": 102,
+        "ns": 0,
+        "title": "Example page two"
+      }
+    ]
+  }
+}

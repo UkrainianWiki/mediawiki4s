@@ -1,0 +1,37 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "backlinks": [
+      {
+        "pageid": 103,
+        "ns": 0,
+        "title": "Example redirect",
+        "redirect": true,
+        "redirlinks": [
+          {
+            "pageid": 104,
+            "ns": 0,
+            "title": "Example linker"
+          },
+          {
+            "pageid": 106,
+            "ns": 0,
+            "title": "Example double redirect",
+            "redirect": true
+          }
+        ]
+      },
+      {
+        "pageid": 105,
+        "ns": 1,
+        "title": "Talk:Example page"
+      },
+      {
+        "pageid": 107,
+        "ns": 0,
+        "title": "Example lone redirect",
+        "redirect": true
+      }
+    ]
+  }
+}

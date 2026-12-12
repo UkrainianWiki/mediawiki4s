@@ -41,7 +41,9 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
 
   /** The tier each binding states: a selection of fields, or a fixed row or model. */
   private val Tiers: Map[String, String] = Map(
+    "AllPages" -> "fixed",
     "AllUsers" -> "selected",
+    "Backlinks" -> "fixed",
     "Categories" -> "selected",
     "CategoryInfo" -> "fixed",
     "CategoryMembers" -> "fixed",
@@ -58,6 +60,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "Templates" -> "fixed",
     "Upload" -> "fixed",
     "UserContribs" -> "selected",
+    "UserInfo" -> "fixed",
     "Users" -> "selected"
   )
 
@@ -93,6 +96,14 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   private val files = ImageInfo.url ++ ImageInfo.size
 
   private val forms: Seq[Form] = Seq(
+    form("AllPages.apply()", AllPagesParams.meta)(AllPages().request.params),
+    generatorForm("AllPages.apply()", AllPagesParams.meta)(AllPages().generatorParams),
+    form("AllPages.apply(AllPagesParams)", AllPagesParams.meta)(
+      AllPages(AllPagesParams().prefix("Example")).request.params
+    ),
+    generatorForm("AllPages.apply(AllPagesParams)", AllPagesParams.meta)(
+      AllPages(AllPagesParams().prefix("Example")).generatorParams
+    ),
     form("AllUsers.apply()", AllUsersParams.meta)(AllUsers().request.params),
     form("AllUsers.apply(Fields)", AllUsersParams.meta)(AllUsers(users).request.params),
     form("AllUsers.apply(Fields, AllUsersParams)", AllUsersParams.meta)(
@@ -102,6 +113,28 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     form("AllUsers.active(Fields)", AllUsersParams.meta)(AllUsers.active(users).request.params),
     form("AllUsers.active(Fields, AllUsersParams)", AllUsersParams.meta)(
       AllUsers.active(users, AllUsersParams().from("B")).request.params
+    ),
+    form("Backlinks.apply(String)", BacklinksParams.meta)(Backlinks("Example").request.params),
+    generatorForm("Backlinks.apply(String)", BacklinksParams.meta)(
+      Backlinks("Example").generatorParams
+    ),
+    form("Backlinks.apply(BacklinksParams)", BacklinksParams.meta)(
+      Backlinks(BacklinksParams().title("Example")).request.params
+    ),
+    generatorForm("Backlinks.apply(BacklinksParams)", BacklinksParams.meta)(
+      Backlinks(BacklinksParams().title("Example")).generatorParams
+    ),
+    form("Backlinks.throughRedirects(String)", BacklinksParams.meta)(
+      Backlinks.throughRedirects("Example").request.params
+    ),
+    generatorForm("Backlinks.throughRedirects(String)", BacklinksParams.meta)(
+      Backlinks.throughRedirects("Example").generatorParams
+    ),
+    form("Backlinks.throughRedirects(BacklinksParams)", BacklinksParams.meta)(
+      Backlinks.throughRedirects(BacklinksParams().title("Example")).request.params
+    ),
+    generatorForm("Backlinks.throughRedirects(BacklinksParams)", BacklinksParams.meta)(
+      Backlinks.throughRedirects(BacklinksParams().title("Example")).generatorParams
     ),
     form("Categories.apply()", CategoriesParams.meta)(Categories().params),
     form("Categories.apply(Fields)", CategoriesParams.meta)(Categories(Categories.hidden).params),

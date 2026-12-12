@@ -223,6 +223,51 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (UserContribs.byUser("ExampleUser").request.continued(c("uccontinue")), "usercontribs")
     ).foreach((r, name) => check(r, "query", name) shouldBe empty)
 
+    val everyAllPages = AllPagesParams()
+      .from("A")
+      .to("Z")
+      .prefix("Example")
+      .namespace(2)
+      .filterredir(AllPagesParams.Filterredir.Nonredirects)
+      .filterlanglinks(AllPagesParams.Filterlanglinks.Withoutlanglinks)
+      .minsize(1L)
+      .maxsize(100L)
+      .prtype(AllPagesParams.Prtype.Edit, AllPagesParams.Prtype.Move)
+      .prlevel(AllPagesParams.Prlevel.Sysop)
+      .prfiltercascade(AllPagesParams.Prfiltercascade.Noncascading)
+      .prexpiry(AllPagesParams.Prexpiry.Indefinite)
+      .limit(5)
+      .dir(AllPagesParams.Dir.Descending)
+    val everyBacklinks = BacklinksParams()
+      .pageid(1L)
+      .namespace(0, 1)
+      .dir(BacklinksParams.Dir.Descending)
+      .filterredir(BacklinksParams.Filterredir.Redirects)
+      .limit(5)
+    Seq(
+      (AllPages(everyAllPages).request, "allpages"),
+      (AllPages().request.continued(c("apcontinue")), "allpages"),
+      (Backlinks(everyBacklinks).request, "backlinks"),
+      (Backlinks("A").request.continued(c("blcontinue")), "backlinks"),
+      (Backlinks.throughRedirects(everyBacklinks).request, "backlinks"),
+      (Backlinks.throughRedirects("A").request, "backlinks"),
+      (ua.org.wikimedia.mediawiki4s.modules.UserInfo().request, "userinfo")
+    ).foreach((r, name) => check(r, "query", name) shouldBe empty)
+    Seq(
+      (AllPages(everyAllPages).generatorParams, "allpages"),
+      (AllPages().generatorParams, "allpages"),
+      (Backlinks(everyBacklinks).generatorParams, "backlinks"),
+      (Backlinks("A").generatorParams, "backlinks"),
+      (Backlinks.throughRedirects(everyBacklinks).generatorParams, "backlinks"),
+      (Backlinks.throughRedirects("A").generatorParams, "backlinks")
+    ).foreach { (g, name) =>
+      ParamInfoOracle.generatorViolations(
+        g,
+        modules(name).head,
+        modules("query").head
+      ) shouldBe empty
+    }
+
     check(ParamInfo("query+revisions").request, "paraminfo") shouldBe empty
 
     val siteInfoRequests = Seq(
