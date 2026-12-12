@@ -108,8 +108,10 @@ object Upload:
     * each next one with `offset(next).filekey(key)` from the [[ChunkResult.Continue]] of the chunk
     * before, its bytes starting at `next`; [[ChunkResult.Stashed]] names the key of the assembled
     * file, which `wiki.call(Upload.publish(UploadParams().filename(name).filekey(key)))` publishes
-    * (without `stash`). Sent with `wiki.call`, each chunk is a paced write, one
-    * `config.writeInterval` after the write before, where `wiki.pages.upload` paces only the
+    * (without `stash`). A loop must also handle [[ChunkResult.Warnings]] (the wiki raised warnings
+    * and the chunk is only a fragment, with no file key to go on with) and [[ChunkResult.DryRun]]
+    * (under `config.dryRun` nothing was sent). Sent with `wiki.call`, each chunk is a paced write,
+    * one `config.writeInterval` after the write before, where `wiki.pages.upload` paces only the
     * publication. A chunk whose answer is lost has an unknown outcome: do not send it again
     * blindly, as `wiki.pages.upload` does not.
     */

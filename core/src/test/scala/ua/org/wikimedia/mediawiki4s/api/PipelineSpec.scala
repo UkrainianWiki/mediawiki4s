@@ -521,6 +521,24 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "release the write slot when its body throws and record no write for it" in {
+    val (pipeline, backend, time) = fixture(
+      Step.api("action" -> "purge")(ok),
+      Step.api("action" -> "purge")(ok)
+    )()
+    val purge = ApiRequest("purge", write = true)
+    pipeline.run(purge)
+    intercept[IllegalStateException](
+      pipeline.withWriteSlot(_ => throw new IllegalStateException("body failed"))
+    )
+    // The slot waited out the interval after the real write; it sent nothing, so the next paced
+    // write waits for nothing more: one interval since the last real write, not two.
+    time.slept shouldBe Vector(10.seconds)
+    pipeline.run(purge)
+    time.slept shouldBe Vector(10.seconds)
+    backend.assertExhausted()
+  }
+
   it should "fail a write answered with a body that is not JSON at once" in {
     val (pipeline, backend, time) = fixture(Step.api("action" -> "purge")(Reply.json("<html>")))()
     intercept[DecodeError](pipeline.run(ApiRequest("purge", write = true)))
