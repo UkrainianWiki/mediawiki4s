@@ -27,7 +27,7 @@ private[oversight] final class FinderRun[F[_]](
     options: FindOptions,
     t0: Instant
 )(using m: MonadError[F]):
-  private val items = FinderItems(reader.site, sensitive, t0)
+  private val items = FinderItems(reader.site, sensitive)
   private val name = sensitive.name
 
   def run(seeds: Seeds): F[Found] =
@@ -118,7 +118,7 @@ private[oversight] final class FinderRun[F[_]](
       m.flatMap(deleted(seeds, p.ns, p.title)) { archived =>
         m.flatMap(History.carriers(revs, items.text, reader)) { carries =>
           def carry(r: Rev): Carry = carries.getOrElse(r.revId, Carry.Unknown)
-          val preAttack = items.preAttack(revs, carry, archived, seeds.revIds)
+          val preAttack = items.preAttack(revs, carry, archived, seeds.revIds, t0)
           val (archivedFindings, archivedUnreadable) = items.archive(sinceT0(archived), preAttack)
           val findings = revs.flatMap(r => items.revision(r, carry(r), preAttack)) ++
             archivedFindings
@@ -145,7 +145,7 @@ private[oversight] final class FinderRun[F[_]](
   /** A deleted title that is not a followed page: its deleted revisions since `t0`. */
   private def archive(seeds: Seeds)(ns: Int, title: String): F[PageResult] =
     m.map(deleted(seeds, ns, title)) { archived =>
-      val preAttack = items.preAttack(Vector.empty, _ => Carry.No, archived, seeds.revIds)
+      val preAttack = items.preAttack(Vector.empty, _ => Carry.No, archived, seeds.revIds, t0)
       val (findings, unreadable) = items.archive(sinceT0(archived), preAttack)
       PageResult(findings, unreadable, None)
     }
@@ -160,9 +160,11 @@ private[oversight] final class FinderRun[F[_]](
   private def sinceT0(archived: Vector[ArchivedRev]): Vector[ArchivedRev] =
     archived.filterNot(_.timestamp.isBefore(t0))
 
-  /** A deletion, also one made with suppression (logged as `suppress/delete`). */
+  /** A page deletion (`delete`, `delete_redir`, `delete_redir2`), also one made with suppression
+    * (logged as type `suppress`).
+    */
   private def isDeletion(l: Log): Boolean =
-    l.action == "delete" && (l.logType == "delete" || l.logType == "suppress")
+    FinderRun.DeleteActions(l.action) && (l.logType == "delete" || l.logType == "suppress")
 
   /** The window's log rows that carry a string and are not seeds, with their hidden state read
     * through `logsAbout` of their title (a row whose entry that does not return counts as visible).
@@ -195,3 +197,6 @@ private[oversight] final class FinderRun[F[_]](
       r.timestamp,
       Hidden.Visible
     )
+
+private object FinderRun:
+  val DeleteActions: Set[String] = Set("delete", "delete_redir", "delete_redir2")

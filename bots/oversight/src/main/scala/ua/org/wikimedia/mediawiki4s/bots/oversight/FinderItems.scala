@@ -7,7 +7,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 /** The finder's pure rules: which parts of a revision, a deleted revision or a log entry carry a
   * string. Nothing here reads from a wiki.
   */
-private[oversight] final class FinderItems(site: Site, sensitive: Sensitive, t0: Instant):
+private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
   val text: Matcher = sensitive.textMatcher
   val meta: Matcher = sensitive.metaMatcher
 
@@ -40,7 +40,8 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive, t0:
       live: Vector[Rev],
       carry: Rev => Carry,
       archived: Vector[ArchivedRev],
-      accountRevs: Set[Long]
+      accountRevs: Set[Long],
+      t0: Instant
   ): Boolean =
     val order = Ordering[(Instant, Long)]
     def mine(id: Long, user: Option[String]) = accountRevs(id) || user.exists(sameName)

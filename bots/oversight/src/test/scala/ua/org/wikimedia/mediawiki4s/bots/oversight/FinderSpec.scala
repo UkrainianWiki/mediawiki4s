@@ -386,3 +386,54 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       Some((Set(Part.Text, Part.Author), true))
     f.dirtyPages shouldBe empty
   }
+
+  it should "find the seed logs on a wiki without a window" in {
+    val fake = FakeSite(site)
+    val created = fake.log("newusers", "autocreate", Vandal, Some(s"User:$Vandal"), t(1), ns = 2)
+    val block = fake.log(
+      "block",
+      "block",
+      "ExampleAdmin",
+      Some(s"User:$Vandal"),
+      t(2),
+      ns = 2,
+      comment = Some(s"Posted $Street")
+    )
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    finding(f, ItemType.Logging, created).map(_.parts) shouldBe Some(Set(Part.Target, Part.Author))
+    finding(f, ItemType.Logging, block).map(_.parts) shouldBe Some(Set(Part.Summary, Part.Target))
+    f.windowStart shouldBe None
+    fake.reads("window") shouldBe 0
+    fake.reads("history") shouldBe 0
+  }
+
+  it should "widen the window to an earlier since" in {
+    val fake = FakeSite(site)
+    fake.edit("Board", "ExampleUser", "a", "c", t(1), ns = 4)
+    val early = fake.edit("Board", "ExampleUser", s"a\n$Street", "c", t(5), ns = 4)
+    fake.edit("Page", Vandal, "b", "c", t(10))
+    revision(Finder.find(fake.reader(), sensitive, defaults, t(100)), early) shouldBe None
+    val f = Finder.find(fake.reader(), sensitive, FindOptions(Some(t(3))), t(100))
+    f.windowStart shouldBe Some(t(3))
+    revision(f, early).map(_.parts) shouldBe Some(Set(Part.Text))
+    Finder.find(fake.reader(), sensitive, FindOptions(Some(t(20))), t(100)).windowStart shouldBe
+      Some(t(10))
+  }
+
+  it should "read the archive of a deleted redirect" in {
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    fake.edit("Page", Vandal, "a", "c", t(10))
+    val redirect = fake.edit("Redirect", "ExampleUser", s"#REDIRECT [[$Street]]", "c", t(20))
+    fake.delete("Redirect", "ExampleAdmin", "cleanup", t(21))
+    fake.log(
+      "delete",
+      "delete_redir",
+      "ExampleAdmin",
+      Some("Redirect"),
+      t(22),
+      comment = Some(s"Redirect by $Vandal")
+    )
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    finding(f, ItemType.Archive, redirect).map(_.parts) shouldBe Some(Set(Part.Text))
+  }

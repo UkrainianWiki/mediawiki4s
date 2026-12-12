@@ -4,10 +4,10 @@ import java.time.Instant
 import sttp.monad.MonadError
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
-/** How far the finder reads. `since` starts the window on a wiki where the account did not act (a
-  * noticeboard elsewhere); where it acted, the window starts at its first action. `budget` caps the
-  * diffs of the window sweep; `searchStrings` lets the strings reach the wiki's search (logged by
-  * the wiki, see the spec's "Search").
+/** How far the finder reads. The window starts at the account's first action on the wiki; `since`
+  * moves it earlier (never later), or starts it on a wiki where the account did not act (a
+  * noticeboard elsewhere). `budget` caps the diffs of the window sweep; `searchStrings` lets the
+  * strings reach the wiki's search (logged by the wiki, see the spec's "Search").
   */
 final case class FindOptions(
     since: Option[Instant],
@@ -54,12 +54,13 @@ final case class SiteFindings(
 /** Finds, on one wiki, every item that carries a sensitive string left by one attack.
   *
   * Seeds: the account's contributions, deleted contributions, its logs and the logs about
-  * `User:{name}` and `User talk:{name}`. The window starts (`t0`) at the account's first action:
-  * the earliest of its contributions, deleted contributions and log entries as performer, account
-  * creation (`newusers`) left out, so an account registered long before it acted does not widen the
-  * window; without such an action, at `since`; without either, only `account` and `abuseLog` are
-  * read (besides the seeds) and nothing is found. The logs about the user pages are findings but do
-  * not move `t0`. The pages followed are:
+  * `User:{name}` and `User talk:{name}`. The seed logs (`newusers` included) always give their
+  * findings, with or without a window. The window starts (`t0`) at the earlier of `since` and the
+  * account's first action: the earliest of its contributions, deleted contributions and log entries
+  * as performer, account creation (`newusers`) left out, so an account registered long before it
+  * acted does not widen the window (`since` widens it, never narrows it). Without either, nothing
+  * more is read: no window, no followed page and no deleted revisions. The logs about the user
+  * pages do not move `t0`. The pages followed are:
   *   - the seeds' pages;
   *   - `User:{name}` and `User talk:{name}`, whose page ids are taken from the seeds, the window
   *     rows and the pages found below (a base page untouched since `t0` is not followed: it was
@@ -80,10 +81,10 @@ final case class SiteFindings(
   * (live or deleted) carries a string, every finding of the page is pre-attack, and the page is not
   * dirty. A page the account created, or one created after `t0` and never edited by the account
   * before, is not pre-attack unless such a revision carries. Deleted revisions are also read for
-  * the titles of the deleted contributions and of the deletion logs (`delete/delete` or
-  * `suppress/delete`) whose comment or target carries a string, also when that part is already
-  * suppressed. Log entries come from the seeds and from the window rows that carry a string (their
-  * hidden state read with `logsAbout` of their title).
+  * the titles of the deleted contributions and of the deletion logs (types `delete` and `suppress`,
+  * actions `delete`, `delete_redir` and `delete_redir2`) whose comment or target carries a string,
+  * also when that part is already suppressed. Log entries come from the seeds and from the window
+  * rows that carry a string (their hidden state read with `logsAbout` of their title).
   */
 object Finder:
 
@@ -100,10 +101,11 @@ object Finder:
     m.flatMap(reader.account(name)) { account =>
       m.flatMap(reader.abuseLog(name)) { abuse =>
         m.flatMap(seeds(reader, name)) { seeds =>
+          val seedLogs = seeds.logs.flatMap(FinderItems(reader.site, sensitive).log)
           val nothing = SiteFindings(
             reader.site,
             account,
-            Vector.empty,
+            FinderItems.merged(seedLogs),
             Vector.empty,
             Vector.empty,
             abuse,
@@ -112,7 +114,8 @@ object Finder:
             windowStart = None,
             startedAt = now
           )
-          seeds.firstAction.orElse(options.since) match
+          val start = (seeds.firstAction ++ options.since).minOption
+          start match
             case None     => m.unit(nothing)
             case Some(t0) =>
               m.map(FinderRun(reader, sensitive, options, t0).run(seeds)) { found =>
