@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.model.RevisionDeleteResult
 import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
 
 /** `revisiondelete` against the disposable wiki, as the bot password that holds the oversight
@@ -32,7 +33,17 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     items.map(_.id).toSet shouldBe Set(first.toLong, second.toLong)
     all(items.map(_.ok)) shouldBe true
     all(items.map(_.textHidden)) shouldBe true
-    all(items.map(_.suppressed)) shouldBe true
+
+    // The wiki reports no suppression per item: read it back as the operator.
+    val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed
+    val operator = wiki.query
+      .revIds(Seq(first.toLong, second.toLong))
+      .prop(Revisions(fields))
+      .pages
+      .all
+      .flatMap { case PageResult.Found(_, _, _, props, _) => props.revisions }
+    operator.map(r => (r.revid, r.texthidden, r.suppressed)).toSet shouldBe
+      Set((first.toLong, true, true), (second.toLong, true, true))
 
     val refused = wiki.call(
       RevisionDelete(

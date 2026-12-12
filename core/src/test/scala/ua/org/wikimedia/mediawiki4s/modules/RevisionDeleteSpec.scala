@@ -1,8 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import java.net.URLDecoder
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.*
+import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
@@ -36,32 +38,52 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
     Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"revisiondelete"}]}""")
 
   "RevisionDelete" should "send type, target, ids, hide and suppress with the token last" in {
-    val fx = TestSession.loggedIn(
-      TestSession.csrf(),
-      step(Reply.fixture("/oversight", "revisiondelete-ok"))
+    val scripted = ScriptedBackend.sync(
+      (TestSession.login() ++ Seq(
+        TestSession.csrf(),
+        step(Reply.fixture("/oversight", "revisiondelete-ok"))
+      ))*
     )
-    fx.wiki.call(RevisionDelete(params))
-    fx.backend.assertExhausted()
+    val backend = new PipelineTesting.Capturing(scripted)
+    val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[Identity])
+    wiki.session.login(TestSession.credentials)
+    wiki.call(RevisionDelete(params))
+    scripted.assertExhausted()
     val request = RevisionDelete(params).request
     (request.action, request.post, request.write, request.token) shouldBe
       ("revisiondelete", true, true, Some("csrf"))
-    fx.sent.last.method shouldBe "POST"
-    fx.sent.last.params.get("token") shouldBe Some(TestSession.CsrfToken)
+    val sent = backend.requests.last
+    sent.method.method shouldBe "POST"
+    sent.body match
+      case sttp.client4.StringBody(body, _, _) =>
+        val names =
+          body.split('&').toVector.map(p => URLDecoder.decode(p.takeWhile(_ != '='), "UTF-8"))
+        names.last shouldBe "token"
+        names.take(7) shouldBe Vector(
+          "action",
+          "type",
+          "ids",
+          "target",
+          "hide",
+          "suppress",
+          "reason"
+        )
+      case other => fail(s"not a form body: $other")
   }
 
   it should "read each item's outcome" in {
     run(Reply.fixture("/oversight", "revisiondelete-partial")) shouldBe
       RevisionDeleteResult.Done(
         Vector(
-          RevDelItem(7001, true, Vector(), true, true, false, true),
-          RevDelItem(7003, false, Vector("revdelete-hide-current"), false, false, false, false)
+          RevDelItem(7001, true, Vector(), true, true, false),
+          RevDelItem(7003, false, Vector("revdelete-hide-current"), false, false, false)
         )
       )
     run(Reply.fixture("/oversight", "revisiondelete-ok")) shouldBe
       RevisionDeleteResult.Done(
         Vector(
-          RevDelItem(7002, true, Vector(), true, true, false, true),
-          RevDelItem(7001, true, Vector(), true, true, false, true)
+          RevDelItem(7002, true, Vector(), true, true, false),
+          RevDelItem(7001, true, Vector(), true, true, false)
         )
       )
   }

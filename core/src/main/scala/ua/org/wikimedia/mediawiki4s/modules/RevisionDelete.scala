@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
 
 /** The parameters of `action=revisiondelete`, generated from the snapshot, in the order they were
@@ -24,12 +23,8 @@ object RevisionDelete:
       def decode(response: ApiResponse): RevisionDeleteResult =
         if response.isDryRun then RevisionDeleteResult.DryRun(request)
         else
-          val asked = params.get("suppress") match
-            case Some(Single("yes")) => Some(true)
-            case Some(Single("no"))  => Some(false)
-            case _                   => None
           val items = response.body("revisiondelete")("items").arr.toVector
-          RevisionDeleteResult.Done(items.map(item(_, asked)))
+          RevisionDeleteResult.Done(items.map(item))
 
       override def mapError(error: WikiError): WikiError = RevisionDeleteError.from(error)
 
@@ -51,7 +46,7 @@ object RevisionDelete:
   private def flag(item: ujson.Value, key: String): Boolean =
     item.obj.get(key).exists(_.boolOpt.contains(true))
 
-  private def item(item: ujson.Value, asked: Option[Boolean]): RevDelItem =
+  private def item(item: ujson.Value): RevDelItem =
     val errors = refusals(item)
     val ok = errors.isEmpty
     RevDelItem(
@@ -60,9 +55,7 @@ object RevisionDelete:
       errors,
       flag(item, "texthidden"),
       flag(item, "commenthidden"),
-      flag(item, "userhidden"),
-      suppressed =
-        item.obj.get("suppressed").flatMap(_.boolOpt).getOrElse(ok && asked.contains(true))
+      flag(item, "userhidden")
     )
 
 /** What `action=revisiondelete` can fail with as a whole, beyond the errors every request has. */

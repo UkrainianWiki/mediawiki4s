@@ -17,11 +17,9 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
   *   the item's edit summary is hidden now
   * @param userHidden
   *   the item's user is hidden now
-  * @param suppressed
-  *   the item is hidden from administrators too. Stock MediaWiki does not answer it for an item: it
-  *   is read from a `suppressed` key when the answer has one, else it is what the request asked
-  *   (`suppress=yes` is true, `suppress=no` false) for an item that is `ok`, and false for a
-  *   refused item or `suppress=nochange`.
+  *
+  * The wiki reports no per-item `suppressed` flag (stock MediaWiki 1.43), so there is none here:
+  * read `Revisions.suppressed` to learn it.
   */
 final case class RevDelItem(
     id: Long,
@@ -29,8 +27,7 @@ final case class RevDelItem(
     errors: Vector[String],
     textHidden: Boolean,
     commentHidden: Boolean,
-    userHidden: Boolean,
-    suppressed: Boolean
+    userHidden: Boolean
 )
 
 /** What `action=revisiondelete` answered. */
