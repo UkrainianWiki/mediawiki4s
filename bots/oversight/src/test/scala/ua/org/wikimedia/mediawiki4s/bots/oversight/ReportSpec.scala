@@ -1,0 +1,141 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import java.util.Locale
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import ua.org.wikimedia.mediawiki4s.bots.Site
+
+class ReportSpec extends AnyFlatSpec with Matchers:
+  import RunScene.*
+
+  /** The three texts of one run of a scene. */
+  private final case class Texts3(render: String, handOffs: String, planFile: String)
+
+  private def texts(
+      level: NameLevel,
+      steward: Boolean,
+      refuseSuppress: Boolean = false,
+      refuseClean: Boolean = false,
+      lockOutcome: Outcome = Outcome.Done,
+      during: Boolean = false
+  ): Texts3 =
+    val scene = RunScene(level = level)
+    val central = Option.when(steward) {
+      val c = FakeCentral()
+      c.register(Vandal, 3, attached = Vector(scene.site))
+      c.grant("centralauth-lock", "centralauth-suppress")
+      c
+    }
+    val found = scene.findings
+    val plan = scene.plan(found, central)
+    val writer =
+      if refuseSuppress || refuseClean then Refusing(scene.fake.writer, refuseSuppress, refuseClean)
+      else scene.fake.writer
+    val outcome = scene.apply(plan.sites.head, writer)
+    if during then scene.fake.edit("Article", Vandal, s"$Street $Person", s"$Person", t(200))
+    val global = plan.global.map(_ => lockOutcome)
+    val lock = LockResult.on(scene.site, plan.global, global, central.flatMap(_.account(Vandal)))
+    val check = scene.verify(plan.sites.head, found, lock)
+    Texts3(
+      Report.render(plan, global, Vector(outcome), Vector(check)),
+      Report.handOffs(plan, Vector(outcome)),
+      Report.planFile(plan)
+    )
+
+  private val runs: Vector[Texts3] =
+    for
+      level <- Vector(NameLevel.Metadata, NameLevel.Everywhere)
+      run <- Vector(
+        texts(level, steward = false),
+        texts(level, steward = false, during = true),
+        texts(level, steward = false, refuseSuppress = true),
+        texts(level, steward = false, refuseClean = true),
+        texts(level, steward = true),
+        texts(level, steward = true, lockOutcome = Outcome.Refused("x")),
+        texts(level, steward = true, lockOutcome = Outcome.Failed("IllegalStateException"))
+      )
+    yield run
+
+  "Report" should "never contain a string or the name" in {
+    val forbidden = Vector(Street, Person, Vandal).map(_.toLowerCase(Locale.ROOT))
+    for run <- runs; text <- Vector(run.render, run.handOffs, run.planFile) do
+      text should not be empty
+      val folded = text.toLowerCase(Locale.ROOT)
+      forbidden.foreach(f => folded should not include f)
+    runs.foreach(_.planFile should not include "█")
+  }
+
+  it should "list the hand-offs with ids, parts, reasons and links" in {
+    val list = texts(NameLevel.Metadata, steward = false, refuseClean = true).handOffs
+    list should include("Special:AbuseLog/7")
+    list should include regex """index\.php\?curid=\d+&action=delete"""
+    list should include("TitleCarriesString")
+    list should include("HideName")
+    list should include("CleanEditStopped")
+    list.linesIterator.filter(_.contains("CleanEditStopped")).foreach { line =>
+      line should include regex """Revision \d+"""
+      line should include("Text")
+    }
+  }
+
+  it should "say what was done, failed and left on each wiki" in {
+    val report =
+      texts(NameLevel.Metadata, steward = true, lockOutcome = Outcome.Refused("x")).render
+    report should include("global lock")
+    report should include("refused x")
+    report should include("wiki a")
+  }
+
+  "planFile" should "write one action per line, with ids and part names only" in {
+    val a = Site("a", uri"http://localhost/a/api.php")
+    val b = Site("b", uri"http://localhost/b/api.php")
+    val ref = ItemRef(a, ItemType.Revision, 12, Some(3), Some("Title"))
+    val plan = Plan(
+      Some(Stop.GlobalLock(true)),
+      Vector(
+        SitePlan(
+          a,
+          2,
+          Some(Stop.LocalBlock(a, hideName = false)),
+          Vector(
+            CleanEdit(a, 3, "Title", 12, CleanKind.Restore(11), "pre █"),
+            CleanEdit(a, 4, "Title", 14, CleanKind.Undo(Vector(14, 13)), "pre"),
+            CleanEdit(a, 5, "Title", 15, CleanKind.Redact, "pre")
+          ),
+          Vector(
+            Suppression(a, ItemType.Revision, None, Vector(10, 12), Set(Part.Summary, Part.Text)),
+            Suppression(a, ItemType.Archive, Some("Title"), Vector(20), Set(Part.Author)),
+            Suppression(a, ItemType.Logging, None, Vector(30), Set(Part.Target))
+          ),
+          Vector(
+            HandOff(a, Some(ref), Set(Part.Text), HandOffReason.NoRight("suppressrevision"), None),
+            HandOff(
+              a,
+              None,
+              Set.empty,
+              HandOffReason.AbuseLog,
+              Some("Special:AbuseLog/7")
+            )
+          ),
+          sweepTruncated = true
+        ),
+        SitePlan(b, 0, None, Vector.empty, Vector.empty, Vector.empty, sweepTruncated = false)
+      )
+    )
+    Report.planFile(plan).linesIterator.toVector shouldBe Vector(
+      "oversight-plan 1",
+      "global lock hide=yes",
+      "site a oversighters=2 truncated=yes",
+      "block a hide-name=no",
+      "clean a page=3 base=12 kind=restore:11",
+      "clean a page=4 base=14 kind=undo:14,13",
+      "clean a page=5 base=15 kind=redact",
+      "suppress a type=Revision ids=10,12 hide=Text,Summary",
+      "suppress a type=Archive ids=20 hide=Author",
+      "suppress a type=Logging ids=30 hide=Target",
+      "handoff a reason=NoRight:suppressrevision item=Revision:12 hide=Text link=-",
+      "handoff a reason=AbuseLog item=- hide=- link=Special:AbuseLog/7",
+      "site b oversighters=0 truncated=no"
+    )
+  }

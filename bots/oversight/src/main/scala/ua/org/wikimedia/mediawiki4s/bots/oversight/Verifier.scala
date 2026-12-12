@@ -1,0 +1,231 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import sttp.monad.MonadError
+import sttp.monad.syntax.*
+import ua.org.wikimedia.mediawiki4s.bots.Site
+
+/** The planned global lock as it bears on one wiki: `covers`, the global account is attached there;
+  * `hide`, the lock was planned with the name hidden; `done`, its outcome was `Done`.
+  */
+final case class LockResult(covers: Boolean, hide: Boolean, done: Boolean)
+
+object LockResult:
+
+  /** The planned `lock` on `site`, given its outcome and the global account; `None` when no lock
+    * was planned.
+    */
+  def on(
+      site: Site,
+      lock: Option[Stop.GlobalLock],
+      outcome: Option[Outcome],
+      account: Option[GlobalAccount]
+  ): Option[LockResult] =
+    lock.map { l =>
+      val covers = account.exists(_.attached.exists(_.id == site.id))
+      LockResult(covers, l.hide, outcome.contains(Outcome.Done))
+    }
+
+/** What one wiki shows after the apply. `notHidden`: planned items with a part not hidden and
+  * suppressed; `stillVisible`: what an anonymous reader still sees matched; `newActivity`: rows
+  * since the search started by the account or matched. Its text shows the wiki's id and counts
+  * only.
+  */
+final case class Verification(
+    site: Site,
+    notHidden: Vector[ItemRef],
+    stillVisible: Vector[ItemRef],
+    newActivity: Int,
+    accountStopped: Boolean
+):
+  /** Whether the wiki needs another run: something planned is not hidden or the account acted. */
+  def rerun: Boolean = newActivity > 0 || notHidden.nonEmpty
+
+  override def toString: String =
+    s"Verification(${site.id}, ${notHidden.size} not hidden, ${stillVisible.size} still visible, " +
+      s"$newActivity new rows, account stopped $accountStopped)"
+
+/** Reads one wiki again after the apply.
+  *
+  *   - `notHidden`: every id of the plan's suppressions whose parts the operator reader does not
+  *     see as hidden and suppressed (`revisions` for revisions; `deletedOf` for deleted revisions,
+  *     the namespace taken from the operator's window rows and the account's deleted contributions;
+  *     for log entries `logsBy(name)`, `logsAbout` of the account's user pages, then `logsAbout` of
+  *     the titles of the window's log rows still missing). An item the reader does not return
+  *     counts as not hidden. Where the plan relied on a global name hide (`lock` covers the wiki,
+  *     hides the name, and the local account was not blocked) and the hide was not done, the
+  *     findings' `Author` parts count too, so a rerun plans them item by item.
+  *   - `stillVisible`: the anonymous reader's window rows since `findings.windowStart` (none
+  *     without one) whose title, summary, user or log parameters `metaMatcher` matches, the
+  *     operator's own rows included; and the current revision of each page of a planned clean edit
+  *     whose text `textMatcher` still matches (or cannot be read).
+  *   - `newActivity`: rows of either reader since `findings.startedAt` by the account or matched as
+  *     above, counted once; the operator's own rows (the bot's clean edits, its block) are left
+  *     out.
+  *   - `accountStopped`: the operator reader's `account(name)` is blocked, or a covering lock was
+  *     done.
+  */
+object Verifier:
+
+  def verify[F[_]](
+      operator: SiteReader[F],
+      anonymous: SiteReader[F],
+      name: String,
+      plan: SitePlan,
+      findings: SiteFindings,
+      sensitive: Sensitive,
+      lock: Option[LockResult]
+  )(using m: MonadError[F]): F[Verification] =
+    val meta = sensitive.metaMatcher
+    val since = findings.windowStart.fold(findings.startedAt)(w =>
+      if w.isBefore(findings.startedAt) then w else findings.startedAt
+    )
+    def matched(c: Change): Boolean =
+      meta.matches(c.title) || c.comment.exists(meta.matches) || c.user.exists(meta.matches) ||
+        c.logParams.exists(meta.matches)
+    val items = planned(plan, findings, lock)
+    for
+      me <- operator.operator
+      opRows <- operator.window(since)
+      anonRows <- anonymous.window(since)
+      states <- hiddenStates(operator, name, items, opRows)
+      pages <- cleanedPages(operator, plan, findings, sensitive.textMatcher)
+      account <- operator.account(name)
+    yield
+      val notHidden = items.collect {
+        case (ref, parts)
+            if !states.get(key(ref)).exists(h => parts.forall(FinderItems.done(_, h))) =>
+          ref
+      }
+      val window = findings.windowStart.fold(Vector.empty[Change])(w =>
+        anonRows.filterNot(_.timestamp.isBefore(w))
+      )
+      val visible = (window.filter(matched).flatMap(rowRef(plan.site)) ++ pages).distinct
+      def own(c: Change) = c.user.exists(FinderItems.sameName(_, me.name))
+      def mine(c: Change) = c.user.exists(FinderItems.sameName(_, name))
+      val activity = (opRows ++ anonRows)
+        .filter(c =>
+          !c.timestamp.isBefore(findings.startedAt) && !own(c) && (mine(c) || matched(c))
+        )
+        .map(c => (c.revId, c.logId, c.timestamp))
+        .distinct
+        .size
+      val stopped = account.exists(_.blocked) || lock.exists(l => l.covers && l.done)
+      Verification(plan.site, notHidden, visible, activity, stopped)
+
+  /** The planned items with the parts each must have hidden, in plan order. */
+  private def planned(
+      plan: SitePlan,
+      findings: SiteFindings,
+      lock: Option[LockResult]
+  ): Vector[(ItemRef, Set[Part])] =
+    val known = findings.findings.map(f => key(f.item) -> f.item).toMap
+    val suppressed = plan.suppressions.flatMap { s =>
+      s.ids.map { id =>
+        known.getOrElse((s.itemType, id), ItemRef(plan.site, s.itemType, id, None, s.target)) ->
+          s.hide
+      }
+    }
+    val relied = lock.exists(l => l.covers && l.hide) && !findings.account.exists(_.blocked)
+    val authors =
+      if relied && !lock.exists(_.done) then
+        findings.findings.filter(_.parts(Part.Author)).map(_.item -> Set(Part.Author))
+      else Vector.empty
+    val all = suppressed ++ authors
+    val parts = all.groupMapReduce(p => key(p._1))(_._2)(_ ++ _)
+    all.map(_._1).distinctBy(key).map(ref => ref -> parts(key(ref)))
+
+  private def key(ref: ItemRef): (ItemType, Long) = (ref.itemType, ref.id)
+
+  /** The hidden state of every planned item that the operator reader returns. */
+  private def hiddenStates[F[_]](
+      reader: SiteReader[F],
+      name: String,
+      items: Vector[(ItemRef, Set[Part])],
+      rows: Vector[Change]
+  )(using m: MonadError[F]): F[Map[(ItemType, Long), Hidden]] =
+    def of(t: ItemType) = items.map(_._1).filter(_.itemType == t)
+    val revs = of(ItemType.Revision)
+    val archives = of(ItemType.Archive)
+    val logIds = of(ItemType.Logging).map(_.id).toSet
+    val revStates =
+      if revs.isEmpty then m.unit(Map.empty[(ItemType, Long), Hidden])
+      else
+        reader
+          .revisions(revs.map(_.id))
+          .map(_.map(r => (ItemType.Revision, r.revId) -> r.hidden).toMap)
+    for
+      r <- revStates
+      a <- archiveStates(reader, name, archives, rows)
+      l <- logStates(reader, name, logIds, rows)
+    yield r ++ a ++ l
+
+  private def archiveStates[F[_]](
+      reader: SiteReader[F],
+      name: String,
+      archives: Vector[ItemRef],
+      rows: Vector[Change]
+  )(using m: MonadError[F]): F[Map[(ItemType, Long), Hidden]] =
+    val titles = archives.flatMap(_.target).distinct
+    if titles.isEmpty then m.unit(Map.empty)
+    else
+      reader.deletedContributions(name).flatMap { own =>
+        val ns = (rows.map(c => c.title -> c.ns) ++ own.map(r => r.title -> r.ns)).toMap
+        val pages = titles.flatMap(t => ns.get(t).map(_ -> t))
+        FinderItems.each(pages)((n, t) => reader.deletedOf(n, t)).map { read =>
+          (own ++ read.flatten).map(r => (ItemType.Archive, r.revId) -> r.hidden).toMap
+        }
+      }
+
+  private def logStates[F[_]](
+      reader: SiteReader[F],
+      name: String,
+      ids: Set[Long],
+      rows: Vector[Change]
+  )(using m: MonadError[F]): F[Map[(ItemType, Long), Hidden]] =
+    def states(logs: Vector[Log]) = logs.map(l => (ItemType.Logging, l.logId) -> l.hidden).toMap
+    if ids.isEmpty then m.unit(Map.empty)
+    else
+      for
+        by <- reader.logsBy(name)
+        user <- reader.logsAbout("User:" + name)
+        talk <- reader.logsAbout("User talk:" + name)
+        found = states(by ++ user ++ talk)
+        missing = ids.filterNot(id => found.contains((ItemType.Logging, id)))
+        titles = rows.filter(c => c.logId.exists(missing) && c.title.nonEmpty).map(_.title).distinct
+        more <- FinderItems.each(titles)(reader.logsAbout)
+      yield found ++ states(more.flatten)
+
+  /** The current revision of each page of a planned clean edit whose text still matches. */
+  private def cleanedPages[F[_]](
+      reader: SiteReader[F],
+      plan: SitePlan,
+      findings: SiteFindings,
+      text: Matcher
+  )(using m: MonadError[F]): F[Vector[ItemRef]] =
+    val pages = plan.clean.distinctBy(_.pageId)
+    FinderItems
+      .each(pages) { edit =>
+        reader.history(edit.pageId, findings.startedAt).flatMap { revs =>
+          revs.lastOption match
+            case None      => m.unit(Option.empty[ItemRef])
+            case Some(cur) =>
+              reader.content(Seq(cur.revId)).map { texts =>
+                Option.when(texts.get(cur.revId).flatten.forall(text.matches))(
+                  ItemRef(
+                    plan.site,
+                    ItemType.Revision,
+                    cur.revId,
+                    Some(cur.pageId),
+                    Some(cur.title)
+                  )
+                )
+              }
+        }
+      }
+      .map(_.flatten)
+
+  /** The item a window row is about: its revision, else its log entry. */
+  private def rowRef(site: Site)(c: Change): Option[ItemRef] =
+    c.revId
+      .map(id => ItemRef(site, ItemType.Revision, id, c.pageId, Some(c.title)))
+      .orElse(c.logId.map(id => ItemRef(site, ItemType.Logging, id, None, None)))
