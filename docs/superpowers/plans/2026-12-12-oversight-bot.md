@@ -68,13 +68,11 @@ Roots: `BC` = `bots/common/src/main/scala/ua/org/wikimedia/mediawiki4s/bots`, `B
 
 ---
 
-### Task 0: Login gate (Owner action)
+### Task 0: Login gate (done 2026-12-12)
 
-**Files:** none in the repository; the outcome is written into the spec's "Login" section by the implementer.
+Settled by research and a container check, recorded in the spec's "Login" section: a central bot password or owner-only OAuth 2 consumer carries `suppressrevision`, `deletedtext`, `block` and, on Meta, `centralauth-lock`/`centralauth-suppress`; **no grant carries `hideuser`**, so the bot never sends `hidename` (see Task 11's rules). No step is left.
 
-- [ ] **Step 1:** Ask the owner to arrange, outside the repository and the test suite, with a real steward or oversighter account: a bot password (grants `basic`, `highvolume`, `editpage`, `blockusers`, `viewdeleted`, `delete`, `oversight`, and the CentralAuth lock grant if offered) or an owner-only OAuth 2 consumer with the same grants; then two read-only requests, `action=query&meta=userinfo&uiprop=rights` on `meta.wikimedia.org` and on one content wiki, with that credential.
-- [ ] **Step 2:** Record in the spec which of `suppressrevision`, `hideuser`, `deletedtext`, `centralauth-lock`, `centralauth-suppress` each credential type showed, without any account name. Commit `docs: the login gate's outcome`.
-- [ ] **Step 3:** If the rights do not come through either credential type, stop after Task 5 and report: the remaining tasks need the central-session design the spec names.
+**Execution order.** Tasks 2, 3, 4 and 6 to 13 do not need Project 5 and run first (Task 1 Step 3 alone before them). Tasks 1 (Steps 1 and 2), 5 and 14 to 17 run after Project 5 has landed.
 
 ### Task 1: Confirm the starting point
 
@@ -198,7 +196,7 @@ Expected: every path exists; the `def` lines are the signatures Tasks 14 and 15 
   ```
 - Rules: as `RevisionDelete`. Codes confirmed against `BlockUser.php` and `ApiBlock.php`. `hidden` is the response's `hidename`.
 
-- [ ] **Step 1: Write the failing tests:** parameters of `Block(BlockParams().user("ExampleVandal").expiry("infinite").hidename().reblock().nocreate().autoblock().reason("Abuse"))` with the token last; `block-ok.json` gives `Blocked(Some(1003), Some(5), "infinite", true)`; each code above maps to its case; dry run sends nothing. Container cases: blocking `ExampleVandal` with `hidename` as `ExampleAdmin` (who holds `hideuser` since Task 2) gives `hidden = true`, and an anonymous `list=usercontribs&ucuser=ExampleVandal` then lists nothing.
+- [ ] **Step 1: Write the failing tests:** parameters of `Block(BlockParams().user("ExampleVandal").expiry("infinite").hidename().reblock().nocreate().autoblock().reason("Abuse"))` with the token last; `block-ok.json` gives `Blocked(Some(1003), Some(5), "infinite", false)` and a variant with `hidename` gives `hidden = true`; each code above maps to its case; dry run sends nothing. Container cases (the bot password, whose grants cannot carry `hideuser`): blocking `ExampleVandal` without `hidename` gives `Blocked(_, _, "infinite", false)`; the same with `hidename` fails with the mapped `CannotHide` (or the code the container answers, which then replaces it), even though `ExampleAdmin` holds `hideuser`.
 - [ ] **Step 2:** Run; expected: does not compile.
 - [ ] **Step 3:** Implement. Run offline and in the container. Expected: pass.
 - [ ] **Step 4:** Commit `feat: block as a typed write`.
@@ -478,6 +476,7 @@ Expected: every path exists; the `def` lines are the signatures Tasks 14 and 15 
     case PreAttack
     case Unreadable
     case HideLimit
+    case HideName
     case Excluded
     case CleanEditStopped           // set by the applier
   final case class HandOff(site: Site, item: Option[ItemRef], parts: Set[Part], reason: HandOffReason, link: Option[String])
@@ -492,14 +491,14 @@ Expected: every path exists; the `def` lines are the signatures Tasks 14 and 15 
   ```
 - Rules:
   - Global: with `centralauth-lock` and an account → `GlobalLock(hide)`, `hide` = level ≠ `NotSensitive` ∧ `centralauth-suppress` ∧ `editCount ≤ 1000`; a wanted hide that the count forbids adds a `HideLimit` hand-off on the first site.
-  - Local block on a site when there is no `GlobalLock(hide = true)` for it, or the local account is already `blocked` (CentralAuth skips that wiki), and the operator has `block`: `LocalBlock(hideName)`, `hideName` = level ≠ `NotSensitive` ∧ `hideuser` ∧ local `editCount ≤ 1000` (else `HideLimit`).
-  - The name is hidden on a site when its stop hides it; there `Part.Author` is removed from findings of the account's own revisions and logs.
+  - Local block on a site when there is no `GlobalLock(hide = true)` for it, or the local account is already `blocked` (CentralAuth skips that wiki), and the operator has `block`: `LocalBlock(hideName = false)` always, because no grant carries `hideuser` (Task 0); when the level is not `NotSensitive`, a `HideName` hand-off for that site (the operator hides the name interactively; `HideLimit` instead when the local edit count is over 1000).
+  - The name is hidden on a site only when a `GlobalLock(hide = true)` covers it and the account was not already blocked there; there `Part.Author` is removed from findings of the account's own revisions and logs; elsewhere it stays, so the author is suppressed revision by revision.
   - Suppressions need `suppressrevision`; without it each finding becomes `NoRight("suppressrevision")`. Group by `(itemType, target, parts)`, chunk by 500 when the operator has `apihighlimits`, else 50. A `current` finding's `Text` stays in its suppression only when a clean edit is planned for its page.
   - Clean edits, for each `dirtyPage`: if every revision in `sinceClean` is by the account and `lastClean` is set → `Restore(lastClean)`; else if the first revision of `sinceClean` (the one that brought the string back in) is by the account → `Undo(the account's revisions in sinceClean, newest first)`; else → `Redact` (Review Focus 3). `preview` = `Masking.mask(currentText, textMatcher.spans(currentText))`.
   - Hand-offs: `titleHits` → `TitleCarriesString` with link `index.php?curid={pageId}&action=delete`; each `abuseLog` id → `AbuseLog` with `Special:AbuseLog/{id}`; `preAttack` findings → `PreAttack` (never suppressed); `unreadable` → `Unreadable`; an excluded site keeps only hand-offs (`Excluded`) and no stop.
 - [ ] **Step 1: Write the failing tests:**
-  - `"Planner" should "lock and hide globally for a steward"`: rights `centralauth-lock`, `centralauth-suppress`, a 10-edit account → `global == Some(GlobalLock(true))`, no `LocalBlock` on unblocked sites, a `LocalBlock(_, true)` on a site where the account was already blocked.
-  - `it should "block locally for a local oversighter and hand off the other wikis"`: rights on site A only → A has `LocalBlock(_, true)` and suppressions; B has `NoRight("suppressrevision")` hand-offs and no actions.
+  - `"Planner" should "lock and hide globally for a steward"`: rights `centralauth-lock`, `centralauth-suppress`, a 10-edit account → `global == Some(GlobalLock(true))`, no `LocalBlock` on unblocked sites, a `LocalBlock(_, false)` and a `HideName` hand-off on a site where the account was already blocked.
+  - `it should "block locally for a local oversighter and hand off the other wikis"`: rights on site A only → A has `LocalBlock(_, false)`, a `HideName` hand-off, suppressions whose account revisions keep `Part.Author`; B has `NoRight("suppressrevision")` hand-offs and no actions.
   - `it should "not hide over the edit limit"` (Review Focus 5): a 1500-edit account → `GlobalLock(false)`, a `HideLimit` hand-off, and `Part.Author` kept in the account's revisions' suppressions.
   - `it should "choose the clean edit"`: only the vandal since the last clean revision → `Restore(lastClean)`; the vandal added the string and an unaware user edited elsewhere afterwards → `Undo(Vector(vandal's revision))`; someone else restored the vandal's text after a revert (Review Focus 3) → `Redact`; a report by the patroller quoting the string → `Redact`.
   - `it should "hand off pre-attack pages, titles and AbuseLog entries with links made of ids"`: every `link` matches `^(index\.php\?curid=\d+&action=delete|Special:AbuseLog/\d+)$`.
@@ -644,7 +643,7 @@ Expected: every path exists; the `def` lines are the signatures Tasks 14 and 15 
 - Create: `bots/README.md`
 - Modify: `CLAUDE.md`, the spec
 
-- [ ] **Step 1:** `bots/README.md`: what the bot does and does not do; the credential and grants (from Task 0's outcome); `MEDIAWIKI4S_USER_AGENT` with a contact; every option; the run's steps; the three name levels; that strings are never written and the strings file is not deleted by the bot; the hand-off list; exit codes; Known gaps (below).
+- [ ] **Step 1:** `bots/README.md`: what the bot does and does not do; the credential and grants (from Task 0's outcome: `basic`, `highvolume`, `editpage`, `blockusers`, `viewdeleted`, `delete`, `oversight`, `viewrestrictedlogs`, and `setglobalaccountstatus` for stewards; 2FA enrolled on the account; the name hide of a local block done by hand); `MEDIAWIKI4S_USER_AGENT` with a contact; every option; the run's steps; the three name levels; that strings are never written and the strings file is not deleted by the bot; the hand-off list; exit codes; Known gaps (below).
 - [ ] **Step 2:** `CLAUDE.md`: under Modules, `bots` (the aggregate), `botsCommon`, `botsOversight` in two lines each; under Bindings, `RevisionDelete`, `Block`, `AllDeletedRevisions`, the `Revisions` flags, `SetGlobalAccountStatus`; under Known gaps: the raw `abuselog` read; old file versions not searched; AbuseFilter entries handed off; page titles handed off; the diff sweep's budget; history older than 30 days is reached only through the account's own contributions and logs and the followed pages; CentralAuth behaviour tested only by scripts; the bot's run is synchronous per site.
 - [ ] **Step 3:** In the spec, mark the Decisions of this plan as recorded and the status as approved and planned.
 - [ ] **Step 4:** Run `sbt -Dsbt.color=false test scalafmtCheckAll scalafmtSbtCheck` (expected: pass), `scripts/check-private-strings.py` through the hooks (commit), and the container run of Task 16 once more (expected: pass).

@@ -235,9 +235,32 @@ The plan shows for each wiki whether it has its own oversighters, and the operat
 wikis. A cross-wiki attack is the case in which stewards may act everywhere, so every wiki is
 included by default.
 
-### Login (unknown: a gate before the build)
+### Login (settled by research on 2026-12-12, without a real account)
 
-Nobody involved knows whether a steward's or an oversighter's suppression and lock rights work
+Outcome, from MediaWiki core, CentralAuth, OATHAuth, OAuth and Wikimedia's public configuration as of
+2026-12-12, from `Special:ListGrants` on Meta, and from a bot password on the local container:
+
+- A bot password or an owner-only OAuth 2 consumer carries the rights its grants allow, intersected
+  with the account's rights, global groups included. Wikimedia strips no right from such a session
+  and asks it for no second factor; the account itself must have two-factor authentication enrolled
+  to keep `suppress` or `steward` at all (the mandatory-2FA policy, enforced on the account).
+- Both are central: one bot password, or one consumer for all projects, is valid on every SUL wiki.
+- Grants the bot needs: `basic`, `highvolume`, `editpage`, `blockusers`, `viewdeleted`, `delete`,
+  `oversight` (`suppressrevision`, `viewsuppressed`), `viewrestrictedlogs` (`suppressionlog`) and, for
+  stewards, `setglobalaccountstatus` (`centralauth-lock`, `centralauth-suppress`; sent to
+  `meta.wikimedia.org`, the only wiki where stewards hold those rights).
+- **`hideuser` is in no grant** (MediaWiki 1.43 and Wikimedia's configuration; confirmed on the
+  container: a bot password with every grant above shows `suppressrevision` but not `hideuser`). A
+  local `block` with `hidename` therefore cannot be sent by the bot. The bot blocks without the hide
+  and hands the name hide off (an interactive `Special:Block` by the operator), and suppresses the
+  author of each of the account's revisions instead (`hide=user`, which `suppressrevision` allows).
+  The global hide (`setglobalaccountstatus` with `hidden=suppressed`) does not need `hideuser`.
+- Not settled without a real account: Wikimedia's private configuration could differ from the public
+  one, and whether CentralAuth's cross-wiki suppression completes from a grant-restricted session.
+  The first real run by an operator checks `meta=userinfo&uiprop=rights` (the bot prints the rights
+  it found per wiki) before anything is planned.
+
+What the gate said before the research, kept for the record: nobody involved knew whether a steward's or an oversighter's suppression and lock rights work
 through a bot password or an OAuth 2 owner-only token on Wikimedia, or only in a session that
 logged in interactively with a two-factor code. The plan starts with an **owner action**: the owner
 (or the requester, with a real steward or oversighter account, by hand and outside the test suite)
