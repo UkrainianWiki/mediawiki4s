@@ -39,7 +39,7 @@
 - **Old file versions** (`type=oldimage`, `filearchive`) are not searched: a file uploaded by the account is handed off with its page id. Listed under Known gaps.
 - **Every link in the hand-off list is built from ids**, never from a title or a name: `index.php?curid={pageId}&action=delete`, `Special:Redirect/revision/{revId}`, `Special:Redirect/logid/{logId}`, `Special:AbuseLog/{id}`.
 - **A wiki where the account never acted gets only the stop action**; a wiki where reports may sit without the account (a noticeboard on Meta) is added by the operator with `--site` and `--since`.
-- **Diff sweep budget:** 2000 diffs per wiki by default (`--budget`); when a wiki's window has more edits, only namespaces 3, 4 and 5 are swept, newest first, and the plan says the sweep was truncated.
+- **Diff sweep:** every edit of the window in every namespace, with no budget and no truncation (owner's correction, 2026-12-12: clean all of it, not an arbitrary share). Load is handled by sequential reads per wiki and `maxlag`.
 
 ## File structure
 
@@ -431,14 +431,14 @@ Expected: every path exists; the `def` lines are the signatures Tasks 14 and 15 
 - Consumes: Task 8's ports and model, Task 9's `History.carriers`, Task 7's `Sensitive`.
 - Produces:
   ```scala
-  final case class FindOptions(since: Option[Instant], budget: Int = 2000, searchStrings: Boolean = false)
+  final case class FindOptions(since: Option[Instant], searchStrings: Boolean = false)
   final case class PageState(page: PageRef, current: Rev, currentText: String,
       sinceClean: Vector[Rev],            // revisions after the last revision that does not carry, oldest first
       lastClean: Option[Long])
   final case class SiteFindings(site: Site, account: Option[LocalAccount], findings: Vector[Finding],
       dirtyPages: Vector[PageState],      // pages whose current text carries a string
       titleHits: Vector[PageRef], abuseLog: Vector[Long], unreadable: Vector[ItemRef],
-      sweepTruncated: Boolean, windowStart: Option[Instant], startedAt: Instant)
+      windowStart: Option[Instant], startedAt: Instant)
   object Finder:
     def find[F[_]](reader: SiteReader[F], sensitive: Sensitive, options: FindOptions, now: Instant)(using MonadError[F]): F[SiteFindings]
   ```
@@ -451,7 +451,7 @@ Expected: every path exists; the `def` lines are the signatures Tasks 14 and 15 
   - `it should "mark a page that carried the string before the attack"` (Review Focus 4): a page whose text held `1 Example Street` before the vandal's first edit gives findings with `preAttack = true`.
   - `it should "keep a summary that was hidden only to admins"` and `it should "drop a part already suppressed"`.
   - `it should "read nothing more on a wiki where the account never acted"`: the fake records no `window` or `history` call.
-  - `it should "sweep only namespaces 3 to 5 over budget"`: with `budget = 3` and 5 window edits in namespace 0 and 2 in namespace 4, two diffs are read and `sweepTruncated` is true.
+  - `it should "sweep every window edit"`: 5 window edits in namespace 0 and 2 in namespace 4 by other accounts → 7 diffs are read, whatever the namespace.
   - `it should "not send the strings to search unless asked"`: the fake's recorded `search` queries are empty for the `Metadata` level without `searchStrings`.
 - [ ] **Step 2:** Run; expected: does not compile. **Step 3:** Implement. Run; expected: pass.
 - [ ] **Step 4:** Commit `feat(bots): the finder`.
@@ -481,7 +481,7 @@ Expected: every path exists; the `def` lines are the signatures Tasks 14 and 15 
     case CleanEditStopped           // set by the applier
   final case class HandOff(site: Site, item: Option[ItemRef], parts: Set[Part], reason: HandOffReason, link: Option[String])
   final case class SitePlan(site: Site, oversighters: Int, stop: Option[Stop.LocalBlock],
-      clean: Vector[CleanEdit], suppressions: Vector[Suppression], handOffs: Vector[HandOff], sweepTruncated: Boolean)
+      clean: Vector[CleanEdit], suppressions: Vector[Suppression], handOffs: Vector[HandOff])
   final case class Plan(global: Option[Stop.GlobalLock], sites: Vector[SitePlan])
   final case class PlanOptions(stop: Boolean = true, excluded: Set[String] = Set.empty)
   final case class SiteInput(findings: SiteFindings, operator: UserInfo, oversighters: Int)
@@ -594,7 +594,7 @@ Expected: every path exists; the `def` lines are the signatures Tasks 14 and 15 
   ```scala
   final case class Options(account: String, level: NameLevel, sites: Vector[Site], global: Boolean,
       central: Site, since: Option[Instant], stringsFile: Option[java.nio.file.Path], searchStrings: Boolean,
-      budget: Int, parallelism: Int, excluded: Set[String], planOut: Option[java.nio.file.Path],
+      parallelism: Int, excluded: Set[String], planOut: Option[java.nio.file.Path],
       stopFirst: Boolean, texts: Texts)
   object Options:
     def parse(args: Seq[String]): Either[String, Options]
@@ -611,7 +611,7 @@ Expected: every path exists; the `def` lines are the signatures Tasks 14 and 15 
   object Main:
     def main(args: Array[String]): Unit
   ```
-- Rules: arguments `--account NAME`, `--name-level not-sensitive|metadata|everywhere` (default `metadata`), `--global` (sites from the central account) or `--site ID=ENDPOINT` (repeatable), `--central HOST` (default `meta.wikimedia.org`), `--since ISO`, `--strings-file PATH`, `--search-strings`, `--budget N` (2000), `--parallelism N` (4), `--exclude ID,…`, `--plan-out PATH`, `--stop-first`, `--summary`, `--reason`. The strings are read with `readHidden`, one per prompt, until an empty answer (or from the file, which the bot does not delete and says so). The run: open sites (`FanOut`), optionally stop first (confirm `yes`), find (`FanOut`), plan, print the plan with masked previews and counts, ask `apply? (yes / no / per wiki)`, apply (`FanOut`), verify, print the report and the hand-offs, write `planFile` if asked. Any error printed goes through `SafeError.describe`. Exit 0 when every site verified clean, 1 when something is left (rerun or hand-offs), 2 on a usage error. `Main` wires `Credentials.fromEnv`, `BotConfig.forSite`, `DefaultSyncBackend`, `Sites`, the `Wiki*` ports and `Terminal.system`.
+- Rules: arguments `--account NAME`, `--name-level not-sensitive|metadata|everywhere` (default `metadata`), `--global` (sites from the central account) or `--site ID=ENDPOINT` (repeatable), `--central HOST` (default `meta.wikimedia.org`), `--since ISO`, `--strings-file PATH`, `--search-strings`, `--parallelism N` (4), `--exclude ID,…`, `--plan-out PATH`, `--stop-first`, `--summary`, `--reason`. The strings are read with `readHidden`, one per prompt, until an empty answer (or from the file, which the bot does not delete and says so). The run: open sites (`FanOut`), optionally stop first (confirm `yes`), find (`FanOut`), plan, print the plan with masked previews and counts, ask `apply? (yes / no / per wiki)`, apply (`FanOut`), verify, print the report and the hand-offs, write `planFile` if asked. Any error printed goes through `SafeError.describe`. Exit 0 when every site verified clean, 1 when something is left (rerun or hand-offs), 2 on a usage error. `Main` wires `Credentials.fromEnv`, `BotConfig.forSite`, `DefaultSyncBackend`, `Sites`, the `Wiki*` ports and `Terminal.system`.
 - [ ] **Step 1: Write the failing tests:**
   - `OptionsSpec`: a full argument list parses; `--name-level x` and a missing `--account` are `Left` naming the option; `--site a=http://localhost:8080/api.php` gives `Site("a", ...)`.
   - `"Run" should "apply nothing when the operator answers no"`: on two `FakeSite`s with a scripted `Terminal`, the fakes record no write.

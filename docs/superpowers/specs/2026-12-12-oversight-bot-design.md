@@ -65,7 +65,9 @@ bot supports all four combinations.
   innocent editor's name, a clean summary).
 - A clean edit that throws away other people's later work silently.
 - Any action without the operator's confirmation of the plan it belongs to.
-- Load a wiki would object to: unbounded diff sweeps of a large wiki, parallel writes to one wiki.
+- Leaving any copy in the window unswept to save requests: the task is to clean all of it, not a
+  share of it (owner's correction, 2026-12-12). Load is handled by pacing, never by a cap.
+- Load a wiki would object to: parallel requests or writes to one wiki, requests that ignore `maxlag`.
 
 ## Constraints
 
@@ -116,9 +118,10 @@ History cannot be searched, so it has to be read. Three ways were weighed:
    diff of every edit. Complete for 30 days; hours and an objectionable load on a large wiki.
 3. **Both** (chosen): approach 1 on every wiki, plus a full sweep of every summary, log comment and
    title in the window on every affected wiki (500 rows a request, cheap), plus a full diff sweep of
-   the window where it is affordable: small wikis entirely, and on large ones the namespaces where
-   reports land (User talk, Project, Project talk), within a request budget the operator can raise.
-   This covers every case listed under Intent at the cost of a few minutes.
+   the window on every affected wiki, every edit in every namespace, with no budget (owner's
+   correction: an earlier draft capped it at 2000 diffs and swept only the report namespaces past
+   that). Reads within one wiki are sequential and honour `maxlag`, so a large wiki takes longer
+   rather than being swept in part. This covers every case listed under Intent.
 
 ### Who acts (decided: both kinds of operator)
 
@@ -338,7 +341,6 @@ types):
 
 - The exact diff source for the change-point logic (`action=compare` or `rvdiffto`-free
   alternatives) and the batching of history reads.
-- The request budget's default and how it scales with a wiki's size (`siteinfo` statistics).
 - The bounded parallelism across wikis (a small default such as 4) and the run's effect (`Future` or
   `Identity` in the CLI; the core stays polymorphic).
 - The CLI's argument syntax and the plan file's format (ids and actions only).
