@@ -1,0 +1,327 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import java.time.Instant
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import ua.org.wikimedia.mediawiki4s.bots.{Masking, Site}
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
+
+class PlannerSpec extends AnyFlatSpec with Matchers:
+
+  private val siteA = Site("a", uri"http://localhost/a/api.php")
+  private val siteB = Site("b", uri"http://localhost/b/api.php")
+  private val t0 = Instant.parse("2026-01-01T00:00:00Z")
+  private val Vandal = "ExampleVandal"
+  private val Patroller = "ExamplePatroller"
+  private val Street = "1 Example Street"
+  private val matcher = Matcher(Seq(Street))
+  private val Steward = Set("centralauth-lock", "centralauth-suppress")
+  private val LinkForm = """^(index\.php\?curid=\d+&action=delete|Special:AbuseLog/\d+)$""".r
+
+  private def operator(rights: String*): UserInfo =
+    UserInfo(1, "ExampleAdmin", anonymous = false, Set.empty, rights.toSet, Map.empty)
+  private val oversighter = operator("block", "edit", "suppressrevision")
+
+  private def rev(page: Long, id: Long, user: String, current: Boolean = false): Rev =
+    Rev(
+      page,
+      0,
+      s"Page $page",
+      id,
+      Some(id - 1),
+      t0.plusSeconds(id),
+      Some(user),
+      None,
+      Hidden.Visible,
+      current
+    )
+
+  private def ref(site: Site, r: Rev): ItemRef =
+    ItemRef(site, ItemType.Revision, r.revId, Some(r.pageId), Some(r.title))
+
+  private def finding(site: Site, r: Rev, parts: Part*): Finding =
+    Finding(ref(site, r), parts.toSet, r.current, preAttack = false)
+
+  private def logFinding(site: Site, id: Long, parts: Part*): Finding =
+    Finding(ItemRef(site, ItemType.Logging, id, None, None), parts.toSet, false, false)
+
+  private def dirty(current: Rev, since: Vector[Rev], lastClean: Option[Long]): PageState =
+    PageState(
+      PageRef(current.pageId, 0, current.title),
+      current,
+      s"text\n$Street\nmore",
+      since,
+      lastClean
+    )
+
+  private def found(
+      site: Site,
+      account: Option[LocalAccount],
+      findings: Vector[Finding],
+      dirtyPages: Vector[PageState] = Vector.empty,
+      titleHits: Vector[PageRef] = Vector.empty,
+      abuseLog: Vector[Long] = Vector.empty,
+      unreadable: Vector[ItemRef] = Vector.empty
+  ): SiteFindings =
+    SiteFindings(
+      site,
+      account,
+      findings,
+      dirtyPages,
+      titleHits,
+      abuseLog,
+      unreadable,
+      sweepTruncated = false,
+      windowStart = Some(t0),
+      startedAt = t0.plusSeconds(1000)
+    )
+
+  /** One wiki of the attack: an old vandal edit (reverted), a current vandal edit, a vandal's log
+    * entry whose comment carries the string.
+    */
+  private final class Scene(site: Site, editCount: Long = 10, blocked: Boolean = false):
+    val old = rev(1, 10, Vandal)
+    val revert = rev(1, 11, Patroller)
+    val current = rev(2, 21, Vandal, current = true)
+    val findings = Vector(
+      finding(site, old, Part.Text, Part.Author),
+      finding(site, current, Part.Text, Part.Author),
+      logFinding(site, 30, Part.Summary, Part.Author)
+    )
+    val page = dirty(current, Vector(current), Some(20))
+    val account = Some(LocalAccount(7, editCount, blocked))
+    def input(op: UserInfo = oversighter): SiteInput =
+      SiteInput(found(site, account, findings, Vector(page)), op, oversighters = 2)
+
+  private def global(editCount: Long, sites: Site*): Option[GlobalAccount] =
+    Some(GlobalAccount(locked = false, editCount, sites.toVector, Vector.empty))
+
+  private def plan(
+      central: Set[String],
+      account: Option[GlobalAccount],
+      sites: Vector[SiteInput],
+      level: NameLevel = NameLevel.Metadata,
+      options: PlanOptions = PlanOptions()
+  ): Plan = Planner.plan(level, account, central, sites, matcher, options)
+
+  private def hideOf(sp: SitePlan, id: Long): Set[Part] =
+    sp.suppressions.find(_.ids.contains(id)).fold(Set.empty[Part])(_.hide)
+
+  "Planner" should "lock and hide globally for a steward" in {
+    val a = Scene(siteA)
+    val b = Scene(siteB, blocked = true)
+    val p = plan(Steward, global(10, siteA, siteB), Vector(a.input(), b.input()))
+    p.global shouldBe Some(Stop.GlobalLock(true))
+    val Vector(pa, pb) = p.sites
+    pa.stop shouldBe None
+    pa.handOffs shouldBe empty
+    pb.stop shouldBe Some(Stop.LocalBlock(siteB, false))
+    pb.handOffs shouldBe Vector(
+      HandOff(siteB, None, Set(Part.Author), HandOffReason.HideName, None)
+    )
+    // The global hide covers a: the author is not suppressed revision by revision there.
+    hideOf(pa, 10) shouldBe Set(Part.Text)
+    hideOf(pa, 30) shouldBe Set(Part.Summary)
+    hideOf(pa, 21) shouldBe Set(Part.Text)
+    // b was already blocked, so CentralAuth skips it and the author stays.
+    hideOf(pb, 10) shouldBe Set(Part.Text, Part.Author)
+    hideOf(pb, 30) shouldBe Set(Part.Summary, Part.Author)
+    pa.clean.map(_.kind) shouldBe Vector(CleanKind.Restore(20))
+    val shown = p.toString + p.sites.flatMap(_.handOffs).mkString
+    shown should not include Street
+    shown should not include Vandal
+    shown should not include "Page"
+  }
+
+  it should "block locally for a local oversighter and hand off the other wikis" in {
+    val a = Scene(siteA)
+    val b = Scene(siteB)
+    val p = plan(Set.empty, global(10, siteA, siteB), Vector(a.input(), b.input(operator())))
+    p.global shouldBe None
+    val Vector(pa, pb) = p.sites
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false))
+    pa.handOffs shouldBe Vector(
+      HandOff(siteA, None, Set(Part.Author), HandOffReason.HideName, None)
+    )
+    hideOf(pa, 10) shouldBe Set(Part.Text, Part.Author)
+    hideOf(pa, 21) shouldBe Set(Part.Text, Part.Author)
+    hideOf(pa, 30) shouldBe Set(Part.Summary, Part.Author)
+    pb.stop shouldBe None
+    pb.clean shouldBe empty
+    pb.suppressions shouldBe empty
+    val noSuppress = pb.handOffs.filter(_.reason == HandOffReason.NoRight("suppressrevision"))
+    noSuppress.flatMap(_.item).map(_.id) shouldBe Vector(10, 21, 30)
+    // Without `edit` the current text is not cleaned, and a current revision cannot be hidden.
+    noSuppress.find(_.item.exists(_.id == 21)).map(_.parts) shouldBe Some(Set(Part.Author))
+    pb.handOffs
+      .filter(_.reason == HandOffReason.NoRight("edit"))
+      .map(h => (h.item.map(_.id), h.parts)) shouldBe Vector((Some(21L), Set(Part.Text)))
+    pb.handOffs.filter(_.reason == HandOffReason.NoRight("block")).map(_.parts) shouldBe
+      Vector(Set(Part.Author))
+  }
+
+  it should "not hide over the edit limit" in {
+    val a = Scene(siteA, editCount = 1500)
+    val b = Scene(siteB, editCount = 1500)
+    val p = plan(Steward, global(1500, siteA, siteB), Vector(a.input(), b.input()))
+    p.global shouldBe Some(Stop.GlobalLock(false))
+    val Vector(pa, pb) = p.sites
+    val limit = HandOff(siteA, None, Set(Part.Author), HandOffReason.HideLimit, None)
+    pa.handOffs should contain(limit)
+    pa.handOffs.count(_ == limit) shouldBe 1
+    pa.handOffs.map(_.reason).toSet shouldBe Set(HandOffReason.HideLimit)
+    pb.handOffs.map(_.reason) shouldBe Vector(HandOffReason.HideLimit)
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false))
+    hideOf(pa, 10) shouldBe Set(Part.Text, Part.Author)
+    hideOf(pb, 30) shouldBe Set(Part.Summary, Part.Author)
+  }
+
+  it should "lock without a hide when the name is not sensitive" in {
+    val a = Scene(siteA)
+    val nameless = SiteInput(
+      a.input()
+        .findings
+        .copy(findings = a.findings.map(f => f.copy(parts = f.parts - Part.Author))),
+      oversighter,
+      2
+    )
+    val p = plan(Steward, global(10, siteA), Vector(nameless), level = NameLevel.NotSensitive)
+    p.global shouldBe Some(Stop.GlobalLock(false))
+    p.sites.head.stop shouldBe Some(Stop.LocalBlock(siteA, false))
+    p.sites.head.handOffs shouldBe empty
+  }
+
+  it should "choose the clean edit" in {
+    // Only the vandal since the last clean revision.
+    val p1 = rev(1, 11, Vandal, current = true)
+    // The vandal added the string, an unaware user edited elsewhere afterwards.
+    val p2v = rev(2, 21, Vandal)
+    val p2u = rev(2, 22, "ExampleUser", current = true)
+    // 31 vandal, 32 revert, 33 someone else restores the vandal's text (Review Focus 3).
+    val p3v = rev(3, 31, Vandal)
+    val p3 = rev(3, 33, "ExampleUser", current = true)
+    // A report by the patroller quoting the string.
+    val p4 = rev(4, 41, Patroller, current = true)
+    // The vandal twice, someone else in between.
+    val p5a = rev(5, 51, Vandal)
+    val p5b = rev(5, 52, "ExampleUser")
+    val p5c = rev(5, 53, Vandal, current = true)
+    val findings = Vector(
+      finding(siteA, p1, Part.Text, Part.Author),
+      finding(siteA, p2v, Part.Text, Part.Author),
+      finding(siteA, p2u, Part.Text),
+      finding(siteA, p3v, Part.Text, Part.Author),
+      finding(siteA, p3, Part.Text),
+      finding(siteA, p4, Part.Text),
+      finding(siteA, p5a, Part.Text, Part.Author),
+      finding(siteA, p5b, Part.Text),
+      finding(siteA, p5c, Part.Text, Part.Author)
+    )
+    val pages = Vector(
+      dirty(p1, Vector(p1), Some(10)),
+      dirty(p2u, Vector(p2v, p2u), Some(20)),
+      dirty(p3, Vector(p3), Some(32)),
+      dirty(p4, Vector(p4), Some(40)),
+      dirty(p5c, Vector(p5a, p5b, p5c), Some(50))
+    )
+    val input =
+      SiteInput(found(siteA, Some(LocalAccount(7, 10, false)), findings, pages), oversighter, 0)
+    val clean = plan(Set.empty, None, Vector(input)).sites.head.clean
+    clean.map(_.kind) shouldBe Vector(
+      CleanKind.Restore(10),
+      CleanKind.Undo(Vector(21)),
+      CleanKind.Redact,
+      CleanKind.Redact,
+      CleanKind.Undo(Vector(53, 51))
+    )
+    clean.map(_.baseRevId) shouldBe Vector(11, 22, 33, 41, 53)
+    clean.map(_.pageId) shouldBe Vector(1, 2, 3, 4, 5)
+    all(clean.map(_.preview)) should not include Street
+    all(clean.map(_.preview)) should include(Masking.Block.toString)
+    // Every current text is cleaned first, so each keeps Text in its suppression.
+    hideOf(plan(Set.empty, None, Vector(input)).sites.head, 41) shouldBe Set(Part.Text)
+  }
+
+  it should "hand off pre-attack pages, titles and AbuseLog entries with links made of ids" in {
+    val old = rev(6, 60, "ExampleUser")
+    val preAttack = finding(siteA, old, Part.Text).copy(preAttack = true)
+    val archived = ItemRef(siteA, ItemType.Archive, 70, None, Some("Gone"))
+    val input = SiteInput(
+      found(
+        siteA,
+        Some(LocalAccount(7, 10, false)),
+        Vector(preAttack, logFinding(siteA, 30, Part.Summary)),
+        titleHits = Vector(PageRef(8, 0, Street)),
+        abuseLog = Vector(5, 6),
+        unreadable = Vector(archived)
+      ),
+      oversighter,
+      0
+    )
+    val sp = plan(Set.empty, None, Vector(input)).sites.head
+    val links = sp.handOffs.flatMap(_.link)
+    links shouldBe Vector(
+      "index.php?curid=8&action=delete",
+      "Special:AbuseLog/5",
+      "Special:AbuseLog/6"
+    )
+    all(links) should fullyMatch regex LinkForm
+    sp.handOffs.filter(_.reason == HandOffReason.PreAttack).flatMap(_.item) shouldBe
+      Vector(preAttack.item)
+    sp.suppressions.flatMap(_.ids) shouldBe Vector(30)
+    sp.handOffs.filter(_.reason == HandOffReason.Unreadable).flatMap(_.item) shouldBe
+      Vector(archived)
+    sp.handOffs.filter(_.reason == HandOffReason.TitleCarriesString).map(_.item) shouldBe
+      Vector(None)
+    sp.toString should not include Street
+  }
+
+  it should "chunk by the operator's limit" in {
+    val revs = (1L to 120L).map(i => rev(9, 100 + i, "ExampleUser")).toVector
+    def input(op: UserInfo) =
+      SiteInput(found(siteA, None, revs.map(finding(siteA, _, Part.Text))), op, 0)
+    val low = plan(Set.empty, None, Vector(input(oversighter))).sites.head.suppressions
+    low.map(_.ids.size) shouldBe Vector(50, 50, 20)
+    low.flatMap(_.ids) shouldBe revs.map(_.revId)
+    all(low.map(_.target)) shouldBe Some("Page 9")
+    val high = operator("suppressrevision", "apihighlimits")
+    plan(Set.empty, None, Vector(input(high))).sites.head.suppressions.map(_.ids.size) shouldBe
+      Vector(120)
+  }
+
+  it should "leave an excluded wiki to its oversighters" in {
+    val a = Scene(siteA)
+    val b = Scene(siteB)
+    val bInput = b.input()
+    val withTitle =
+      bInput.copy(findings = bInput.findings.copy(titleHits = Vector(PageRef(8, 0, "Title"))))
+    val p = plan(
+      Set.empty,
+      global(10, siteA, siteB),
+      Vector(a.input(), withTitle),
+      options = PlanOptions(excluded = Set("b"))
+    )
+    val Vector(pa, pb) = p.sites
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false))
+    pa.suppressions should not be empty
+    pb.stop shouldBe None
+    pb.clean shouldBe empty
+    pb.suppressions shouldBe empty
+    pb.oversighters shouldBe 2
+    pb.handOffs.map(h => (h.item.map(_.id), h.parts, h.reason)) shouldBe Vector(
+      (Some(10L), Set(Part.Text, Part.Author), HandOffReason.Excluded),
+      (Some(21L), Set(Part.Text, Part.Author), HandOffReason.Excluded),
+      (Some(30L), Set(Part.Summary, Part.Author), HandOffReason.Excluded),
+      (None, Set.empty[Part], HandOffReason.TitleCarriesString)
+    )
+  }
+
+  it should "plan no stop when the operator stops nothing" in {
+    val a = Scene(siteA)
+    val p = plan(Steward, global(10, siteA), Vector(a.input()), options = PlanOptions(stop = false))
+    p.global shouldBe None
+    p.sites.head.stop shouldBe None
+    p.sites.head.handOffs shouldBe empty
+    hideOf(p.sites.head, 10) shouldBe Set(Part.Text, Part.Author)
+  }
