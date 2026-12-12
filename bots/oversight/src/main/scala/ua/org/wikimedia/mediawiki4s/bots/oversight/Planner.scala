@@ -45,13 +45,12 @@ final case class SitePlan(
     stop: Option[Stop.LocalBlock],
     clean: Vector[CleanEdit],
     suppressions: Vector[Suppression],
-    handOffs: Vector[HandOff],
-    sweepTruncated: Boolean
+    handOffs: Vector[HandOff]
 ):
   override def toString: String =
     val block = stop.fold("none")(s => s"block (hide name ${s.hideName})")
     s"SitePlan(${site.id}, $oversighters oversighters, stop $block, ${clean.size} clean edits, " +
-      s"${suppressions.size} suppressions, ${handOffs.size} hand-offs, truncated $sweepTruncated)"
+      s"${suppressions.size} suppressions, ${handOffs.size} hand-offs)"
 
 final case class Plan(global: Option[Stop.GlobalLock], sites: Vector[SitePlan]):
   override def toString: String =

@@ -6,12 +6,11 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`
   * moves it earlier (never later), or starts it on a wiki where the account did not act (a
-  * noticeboard elsewhere). `budget` caps the diffs of the window sweep; `searchStrings` lets the
-  * strings reach the wiki's search (logged by the wiki, see the spec's "Search").
+  * noticeboard elsewhere). `searchStrings` lets the strings reach the wiki's search (logged by the
+  * wiki, see the spec's "Search").
   */
 final case class FindOptions(
     since: Option[Instant],
-    budget: Int = 2000,
     searchStrings: Boolean = false
 )
 
@@ -42,14 +41,13 @@ final case class SiteFindings(
     titleHits: Vector[PageRef],
     abuseLog: Vector[Long],
     unreadable: Vector[ItemRef],
-    sweepTruncated: Boolean,
     windowStart: Option[Instant],
     startedAt: Instant
 ):
   override def toString: String =
     s"SiteFindings(${site.id}, ${findings.size} findings, ${dirtyPages.size} dirty pages, " +
       s"${titleHits.size} title hits, ${abuseLog.size} abuse log entries, " +
-      s"${unreadable.size} unreadable, truncated $sweepTruncated)"
+      s"${unreadable.size} unreadable)"
 
 /** Finds, on one wiki, every item that carries a sensitive string left by one attack.
   *
@@ -72,8 +70,7 @@ final case class SiteFindings(
   *     `searchStrings`;
   *   - the diff sweep: window edits of pages not yet followed whose joined added lines or joined
   *     removed lines hold a whole string (a page creation: its whole text; a diff the reader cannot
-  *     see: followed, so that its history decides). Over `budget` edits, only namespaces 3 to 5 are
-  *     swept, newest first, at most `budget` of them, and `sweepTruncated` is set.
+  *     see: followed, so that its history decides). Every window edit is swept, in every namespace.
   *
   * Each followed page is read from `t0` on (`History.carriers`), with its deleted revisions since
   * `t0` (`deletedOf` of its title). Pre-attack is judged per page: its threshold is the account's
@@ -87,9 +84,6 @@ final case class SiteFindings(
   * rows that carry a string (their hidden state read with `logsAbout` of their title).
   */
 object Finder:
-
-  /** User talk, Project and Project talk: where reports land. */
-  val ReportNamespaces: Set[Int] = Set(3, 4, 5)
 
   def find[F[_]](
       reader: SiteReader[F],
@@ -110,7 +104,6 @@ object Finder:
             Vector.empty,
             abuse,
             Vector.empty,
-            sweepTruncated = false,
             windowStart = None,
             startedAt = now
           )
@@ -124,7 +117,6 @@ object Finder:
                   dirtyPages = found.dirtyPages,
                   titleHits = found.titleHits,
                   unreadable = found.unreadable,
-                  sweepTruncated = found.sweepTruncated,
                   windowStart = Some(t0)
                 )
               }

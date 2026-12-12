@@ -104,7 +104,6 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     revision(f, s.vandalEdit).map(_.preAttack) shouldBe Some(false)
     f.windowStart shouldBe Some(t(10))
     f.startedAt shouldBe t(100)
-    f.sweepTruncated shouldBe false
     f.account.map(_.editCount) shouldBe Some(4L)
     f.findings.map(_.item).distinct.size shouldBe f.findings.size
   }
@@ -237,7 +236,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     f.windowStart shouldBe None
   }
 
-  it should "sweep only namespaces 3 to 5 over budget" in {
+  it should "sweep every window edit" in {
     val fake = FakeSite(site)
     (1 to 5).foreach(i => fake.edit(s"Page $i", "ExampleUser", "a", "c", t(1)))
     fake.edit("Project:One", "ExampleUser", "a", "c", t(1), ns = 4)
@@ -245,24 +244,10 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     (1 to 5).foreach(i => fake.edit(s"Page $i", "ExampleUser", "a\nb", "c", t(10 + i)))
     fake.edit("Project:One", "ExampleUser", "a\nb", "c", t(20), ns = 4)
     fake.edit("Project:Two", "ExampleUser", "a\nb", "c", t(21), ns = 4)
-    val f = Finder.find(fake.reader(), sensitive, FindOptions(Some(t(10)), budget = 3), t(100))
-    fake.reads("diff") shouldBe 2
-    f.sweepTruncated shouldBe true
+    val f = Finder.find(fake.reader(), sensitive, FindOptions(Some(t(10))), t(100))
+    fake.reads("diff") shouldBe 7
     f.windowStart shouldBe Some(t(10))
     f.findings shouldBe empty
-  }
-
-  it should "sweep the newest edits first over budget" in {
-    val fake = FakeSite(site)
-    (1 to 3).foreach(i => fake.edit(s"Page $i", "ExampleUser", "a", "c", t(1)))
-    fake.edit("Project:Old", "ExampleUser", "a", "c", t(1), ns = 4)
-    fake.edit("Project:New", "ExampleUser", "a", "c", t(1), ns = 4)
-    (1 to 3).foreach(i => fake.edit(s"Page $i", "ExampleUser", "a\nb", "c", t(10 + i)))
-    val older = fake.edit("Project:Old", "ExampleUser", s"a\n$Street", "c", t(20), ns = 4)
-    val newer = fake.edit("Project:New", "ExampleUser", s"a\n$Street", "c", t(21), ns = 4)
-    val f = Finder.find(fake.reader(), sensitive, FindOptions(Some(t(10)), budget = 1), t(100))
-    revision(f, newer).map(_.parts) shouldBe Some(Set(Part.Text))
-    revision(f, older) shouldBe None
   }
 
   it should "follow a window edit only when its added or removed lines hold a whole string" in {

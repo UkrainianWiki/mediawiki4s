@@ -74,7 +74,7 @@ object Report:
         itemLine,
         s"hand-offs: ${handOffs.size}" +
           (if reasons.isEmpty then "" else reasons.mkString(" (", ", ", ")"))
-      ) ++ verified ++ Option.when(sp.sweepTruncated)("window sweep truncated")).map("  " + _)
+      ) ++ verified).map("  " + _)
     }
     (head +: sites).mkString("", "\n", "\n")
 
@@ -103,7 +103,7 @@ object Report:
     * oversight-plan 1
     * global lock hide={yes|no}                         (only with a global lock)
     * then, per wiki, its line followed by its actions:
-    * site {wiki} oversighters={n} truncated={yes|no}
+    * site {wiki} oversighters={n}
     * block {wiki} hide-name={yes|no}
     * clean {wiki} page={pageId} base={revId} kind={restore:{revId} | undo:{revId,...} | redact}
     * suppress {wiki} type={Revision|Archive|Logging} ids={id,...} hide={part,...}
@@ -120,7 +120,7 @@ object Report:
       plan.global.map(g => s"global lock hide=${yesNo(g.hide)}")
     val sites = plan.sites.flatMap { sp =>
       val id = sp.site.id
-      Vector(s"site $id oversighters=${sp.oversighters} truncated=${yesNo(sp.sweepTruncated)}") ++
+      Vector(s"site $id oversighters=${sp.oversighters}") ++
         sp.stop.map(b => s"block $id hide-name=${yesNo(b.hideName)}") ++
         sp.clean.map { e =>
           val kind = e.kind match

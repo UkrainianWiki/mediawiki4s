@@ -117,16 +117,15 @@ class ReportSpec extends AnyFlatSpec with Matchers:
               HandOffReason.AbuseLog,
               Some("Special:AbuseLog/7")
             )
-          ),
-          sweepTruncated = true
+          )
         ),
-        SitePlan(b, 0, None, Vector.empty, Vector.empty, Vector.empty, sweepTruncated = false)
+        SitePlan(b, 0, None, Vector.empty, Vector.empty, Vector.empty)
       )
     )
     Report.planFile(plan).linesIterator.toVector shouldBe Vector(
       "oversight-plan 1",
       "global lock hide=yes",
-      "site a oversighters=2 truncated=yes",
+      "site a oversighters=2",
       "block a hide-name=no",
       "clean a page=3 base=12 kind=restore:11",
       "clean a page=4 base=14 kind=undo:14,13",
@@ -136,6 +135,6 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       "suppress a type=Logging ids=30 hide=Target",
       "handoff a reason=NoRight:suppressrevision item=Revision:12 hide=Text link=-",
       "handoff a reason=AbuseLog item=- hide=- link=Special:AbuseLog/7",
-      "site b oversighters=0 truncated=no"
+      "site b oversighters=0"
     )
   }

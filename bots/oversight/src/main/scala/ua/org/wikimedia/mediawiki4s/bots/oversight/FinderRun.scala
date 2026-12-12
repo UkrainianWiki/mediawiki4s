@@ -9,8 +9,7 @@ private[oversight] final case class Found(
     findings: Vector[Finding],
     dirtyPages: Vector[PageState],
     titleHits: Vector[PageRef],
-    unreadable: Vector[ItemRef],
-    sweepTruncated: Boolean
+    unreadable: Vector[ItemRef]
 )
 
 /** One page read from `t0` on. */
@@ -33,7 +32,7 @@ private[oversight] final class FinderRun[F[_]](
   def run(seeds: Seeds): F[Found] =
     m.flatMap(reader.window(t0)) { rows =>
       m.flatMap(listed(seeds, rows)) { known =>
-        m.flatMap(sweep(rows, known.map(_.pageId).toSet)) { (swept, truncated) =>
+        m.flatMap(sweep(rows, known.map(_.pageId).toSet)) { swept =>
           val followed = (known ++ swept).distinctBy(_.pageId)
           m.flatMap(each(followed)(page(seeds))) { pages =>
             m.flatMap(windowLogs(rows, seeds.logs)) { fromWindow =>
@@ -49,8 +48,7 @@ private[oversight] final class FinderRun[F[_]](
                   FinderItems.merged(read.flatMap(_.findings) ++ logs.flatMap(items.log)),
                   pages.flatMap(_.dirty),
                   followed.filter(p => items.meta.matches(p.title)),
-                  read.flatMap(_.unreadable).distinct,
-                  truncated
+                  read.flatMap(_.unreadable).distinct
                 )
               }
             }
@@ -80,23 +78,18 @@ private[oversight] final class FinderRun[F[_]](
       }
     }
 
-  /** The diff sweep of the window's edits on pages not yet followed. */
-  private def sweep(rows: Vector[Change], followed: Set[Long]): F[(Vector[PageRef], Boolean)] =
+  /** The diff sweep of every window edit on a page not yet followed, one read after the other. */
+  private def sweep(rows: Vector[Change], followed: Set[Long]): F[Vector[PageRef]] =
     val edits = rows.filter(r =>
       r.logId.isEmpty && r.revId.isDefined && pageOf(r).exists(p => !followed(p.pageId))
     )
-    val over = edits.size > options.budget
-    val chosen =
-      if over then edits.filter(r => Finder.ReportNamespaces(r.ns)).reverse.take(options.budget)
-      else edits
-    val hits = chosen.foldLeft(m.unit(Vector.empty[PageRef])) { (acc, row) =>
+    edits.foldLeft(m.unit(Vector.empty[PageRef])) { (acc, row) =>
       m.flatMap(acc) { found =>
         val ref = pageOf(row).toVector
         if found.exists(p => ref.exists(_.pageId == p.pageId)) then m.unit(found)
         else m.map(changeCarries(row))(hit => if hit then found ++ ref else found)
       }
     }
-    m.map(hits)(found => (found, over))
 
   /** Whether the edit's joined added lines or joined removed lines hold a whole string (ruling R7:
     * not `fragmentHit`, which would follow nearly every page). A page creation is tested on its

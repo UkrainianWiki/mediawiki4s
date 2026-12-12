@@ -83,8 +83,7 @@ private[oversight] final class PlannerSite(
       stop,
       clean,
       suppressions,
-      handOffs.distinct,
-      found.sweepTruncated
+      handOffs.distinct
     )
 
   private def stop: (Option[Stop.LocalBlock], Vector[HandOff]) =

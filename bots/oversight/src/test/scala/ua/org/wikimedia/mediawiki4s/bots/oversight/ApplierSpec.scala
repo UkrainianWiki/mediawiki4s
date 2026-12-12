@@ -34,8 +34,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         CleanEdit(site, fake.pageId("Page"), "Page", r1, CleanKind.Redact, "preview")
       ),
       Vector(Suppression(site, ItemType.Revision, None, Vector(r1, r2), Set(Part.Text))),
-      Vector.empty,
-      sweepTruncated = false
+      Vector.empty
     )
 
   "the applier" should "block, clean, then suppress, in that order" in {

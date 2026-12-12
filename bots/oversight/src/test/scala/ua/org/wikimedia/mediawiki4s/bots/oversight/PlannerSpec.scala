@@ -72,7 +72,6 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       titleHits,
       abuseLog,
       unreadable,
-      sweepTruncated = false,
       windowStart = Some(t0),
       startedAt = t0.plusSeconds(1000)
     )
