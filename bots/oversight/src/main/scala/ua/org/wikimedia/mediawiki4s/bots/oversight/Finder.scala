@@ -1,0 +1,144 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import java.time.Instant
+import sttp.monad.MonadError
+import ua.org.wikimedia.mediawiki4s.bots.Site
+
+/** How far the finder reads. `since` starts the window (default: the account's first action);
+  * `budget` caps the diffs of the window sweep; `searchStrings` lets the strings reach the wiki's
+  * search (logged by the wiki, see the spec's "Search").
+  */
+final case class FindOptions(
+    since: Option[Instant],
+    budget: Int = 2000,
+    searchStrings: Boolean = false
+)
+
+/** A page whose current text carries a string and did not before the attack. Its text shows ids and
+  * counts only.
+  */
+final case class PageState(
+    page: PageRef,
+    current: Rev,
+    currentText: String,
+    /** Revisions after the last revision that does not carry, oldest first. */
+    sinceClean: Vector[Rev],
+    lastClean: Option[Long]
+):
+  override def toString: String =
+    s"PageState(page ${page.pageId}, current ${current.revId}, ${sinceClean.size} since clean, " +
+      s"last clean ${lastClean.fold("none")(_.toString)})"
+
+/** What one wiki holds of one attack. Titles, texts and comments are data for the planner; its text
+  * shows the wiki's id and counts only.
+  */
+final case class SiteFindings(
+    site: Site,
+    account: Option[LocalAccount],
+    findings: Vector[Finding],
+    /** Pages whose current text carries a string (pre-attack pages left out). */
+    dirtyPages: Vector[PageState],
+    titleHits: Vector[PageRef],
+    abuseLog: Vector[Long],
+    unreadable: Vector[ItemRef],
+    sweepTruncated: Boolean,
+    windowStart: Option[Instant],
+    startedAt: Instant
+):
+  override def toString: String =
+    s"SiteFindings(${site.id}, ${findings.size} findings, ${dirtyPages.size} dirty pages, " +
+      s"${titleHits.size} title hits, ${abuseLog.size} abuse log entries, " +
+      s"${unreadable.size} unreadable, truncated $sweepTruncated)"
+
+/** Finds, on one wiki, every item that carries a sensitive string left by one attack.
+  *
+  * Seeds: the account's contributions, deleted contributions, its logs and the logs about
+  * `User:{name}` and `User talk:{name}`. Without seeds and without `since`, only `account` and
+  * `abuseLog` are read and nothing is found. Otherwise the window starts at `since` or the earliest
+  * seed (`t0`) and the pages followed are:
+  *   - the seeds' pages;
+  *   - `User:{name}` and `User talk:{name}`, whose page ids are taken from the seeds, the window
+  *     rows and the pages found below (a base page untouched since `t0` is not followed: it was
+  *     created before the account's first action, and its history since then is its base revision
+  *     alone);
+  *   - their subpages and the pages linking to either;
+  *   - the pages of window rows whose summary or title carries a string or the name;
+  *   - the wiki's search for the name when it is not sensitive, and for each string only with
+  *     `searchStrings`;
+  *   - the diff sweep: window edits of pages not yet followed whose joined added lines or joined
+  *     removed lines hold a whole string (a page creation: its whole text; a diff the reader cannot
+  *     see: followed, so that its history decides). Over `budget` edits, only namespaces 3 to 5 are
+  *     swept, newest first, at most `budget` of them, and `sweepTruncated` is set.
+  *
+  * Each followed page is read from `t0` on (`History.carriers`); its base revision carrying a
+  * string before `t0` marks every finding of the page pre-attack (a page created in the window is
+  * never pre-attack). Deleted revisions are read for the titles of the deleted contributions and of
+  * the matched deletion logs. Log entries come from the seeds and from the window rows that carry a
+  * string (their hidden state read with `logsAbout` of their title).
+  */
+object Finder:
+
+  /** User talk, Project and Project talk: where reports land. */
+  val ReportNamespaces: Set[Int] = Set(3, 4, 5)
+
+  def find[F[_]](
+      reader: SiteReader[F],
+      sensitive: Sensitive,
+      options: FindOptions,
+      now: Instant
+  )(using m: MonadError[F]): F[SiteFindings] =
+    val name = sensitive.name
+    m.flatMap(reader.account(name)) { account =>
+      m.flatMap(reader.abuseLog(name)) { abuse =>
+        m.flatMap(seeds(reader, name)) { seeds =>
+          val nothing = SiteFindings(
+            reader.site,
+            account,
+            Vector.empty,
+            Vector.empty,
+            Vector.empty,
+            abuse,
+            Vector.empty,
+            sweepTruncated = false,
+            windowStart = None,
+            startedAt = now
+          )
+          options.since.orElse(seeds.earliest) match
+            case None     => m.unit(nothing)
+            case Some(t0) =>
+              m.map(FinderRun(reader, sensitive, options, t0).run(seeds)) { found =>
+                nothing.copy(
+                  findings = found.findings,
+                  dirtyPages = found.dirtyPages,
+                  titleHits = found.titleHits,
+                  unreadable = found.unreadable,
+                  sweepTruncated = found.sweepTruncated,
+                  windowStart = Some(t0)
+                )
+              }
+        }
+      }
+    }
+
+  private def seeds[F[_]](reader: SiteReader[F], name: String)(using
+      m: MonadError[F]
+  ): F[Seeds] =
+    m.flatMap(reader.contributions(name)) { contribs =>
+      m.flatMap(reader.deletedContributions(name)) { deleted =>
+        m.flatMap(reader.logsBy(name)) { by =>
+          m.flatMap(reader.logsAbout("User:" + name)) { user =>
+            m.map(reader.logsAbout("User talk:" + name)) { talk =>
+              Seeds(contribs, deleted, (by ++ user ++ talk).distinctBy(_.logId))
+            }
+          }
+        }
+      }
+    }
+
+private[oversight] final case class Seeds(
+    contribs: Vector[Rev],
+    deleted: Vector[ArchivedRev],
+    logs: Vector[Log]
+):
+  def earliest: Option[Instant] =
+    (contribs.map(_.timestamp) ++ deleted.map(_.timestamp) ++ logs.map(_.timestamp)).minOption
