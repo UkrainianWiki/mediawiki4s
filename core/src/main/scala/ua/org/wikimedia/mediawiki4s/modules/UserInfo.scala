@@ -12,6 +12,10 @@ export generated.UserInfoParams
   *
   * Who the session is and what it may do, in the model of `wiki.session.userInfo`, which answers a
   * logged-in user from the session without a request: this call asks the wiki every time.
+  *
+  * There is no `UserInfo(params)`: the session's decoder depends on the
+  * `uiprop=groups|rights|ratelimits` this call sends. For other props build `UserInfoParams`,
+  * prefix its parameters with `meta=userinfo`, and send them with `wiki.request` (the raw tier).
   */
 object UserInfo:
 

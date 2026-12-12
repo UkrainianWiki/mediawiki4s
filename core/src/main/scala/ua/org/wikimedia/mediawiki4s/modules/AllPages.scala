@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.model.PageRef
+import ua.org.wikimedia.mediawiki4s.model.PageEntry
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
 
 import BindingSupport.{readObject, sized}
@@ -10,7 +10,7 @@ import BindingSupport.{readObject, sized}
   */
 export generated.AllPagesParams
 
-/** Response tier: fixed (`model.PageRef`).
+/** Response tier: fixed (`model.PageEntry`).
   *
   * The pages of one namespace (the main namespace unless the params set `apnamespace`) in title
   * order. The subpages of a page are its prefix in its namespace, without the namespace's name:
@@ -23,9 +23,11 @@ export generated.AllPagesParams
 object AllPages:
 
   /** The pages of the main namespace, `aplimit=max`. */
-  def apply(): ListModule[PageRef] & GeneratorModule = apply(AllPagesParams())
+  def apply(): ListModule[PageEntry] & GeneratorModule = apply(AllPagesParams())
 
   /** `aplimit=max` is sent unless `params` set a limit. */
-  def apply(params: AllPagesParams): ListModule[PageRef] & GeneratorModule =
+  def apply(params: AllPagesParams): ListModule[PageEntry] & GeneratorModule =
     val meta = AllPagesParams.meta
-    ListModule.generator(meta.name, sized(meta, params.toParams))(readObject[PageRef](meta.name, _))
+    ListModule.generator(meta.name, sized(meta, params.toParams))(
+      readObject[PageEntry](meta.name, _)
+    )

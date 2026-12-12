@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, PagedCall}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
-import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia, PageRef}
+import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia, PageEntry}
 import ua.org.wikimedia.mediawiki4s.session
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
@@ -35,7 +35,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
       )
     )
     Wiki(TestWiki.config, backend).pager(AllPages()).all shouldBe
-      Vector(PageRef(101L, 0, "Example page"), PageRef(102L, 0, "Example page two"))
+      Vector(PageEntry(101L, 0, "Example page"), PageEntry(102L, 0, "Example page two"))
     backend.assertExhausted()
   }
 
@@ -82,7 +82,6 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
       Backlink(103L, 0, "Example redirect", true),
       Backlink(105L, 1, "Talk:Example page", false)
     )
-    rows.map(_.redirect) shouldBe Vector(true, false)
   }
 
   it should "send bllimit=max for a title" in {
