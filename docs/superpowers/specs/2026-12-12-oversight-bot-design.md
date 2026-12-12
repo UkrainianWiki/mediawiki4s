@@ -285,11 +285,13 @@ types):
 
 - `core`: `RevisionDelete` (typed write; per-item results, `revdelete-hide-current` as a value);
   `Block` (typed write; `canthide`, `ipb_hide_invalid`, `ipb_already_blocked` mapped);
-  `DeletedRevisions` and `AllDeletedRevisions` (selection bindings); `Revisions` gains the
-  `texthidden` and `suppressed` flags; `UserInfo` with rights, if Task 3 does not give it.
-- `ext-wikimedia`: `SetGlobalAccountStatus` (typed write); `AbuseLog` (read), which needs the
-  AbuseFilter source added to the `wikimedia` set (a change to Project 5's set definition, recorded
-  there in the same commit, made after Project 5 has landed, with the owner's hand crawl).
+  `AllDeletedRevisions` (selection binding, by user or by page); `Revisions` gains the `texthidden`
+  and `suppressed` flags. The operator's rights come from `wiki.session.userInfo`.
+- `ext-wikimedia`: `SetGlobalAccountStatus` (typed write).
+- Not added (the plan's decisions): an `AbuseLog` binding (the bot reads the ids of the account's
+  AbuseFilter log entries with one raw request and hands them off, so the `wikimedia` set needs no
+  second crawl) and a `DeletedRevisions` prop binding. Old file versions (`oldimage`,
+  `filearchive`) are not searched: a file uploaded by the account is handed off.
 
 ### Testing
 
