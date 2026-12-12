@@ -5,7 +5,8 @@ import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.typeCheckErrors
 
 /** The extension packs bind their modules in packages of their own under `mediawiki4s`, as this
-  * spec's package is, with the helpers of the core bindings.
+  * spec's package is, with the helpers of the core bindings. The spec pins both sides: what a pack
+  * can use, and what stays hidden even from it.
   */
 class BindingSupportVisibilitySpec extends AnyFlatSpec with Matchers:
 
@@ -16,4 +17,24 @@ class BindingSupportVisibilitySpec extends AnyFlatSpec with Matchers:
         |  Vector.empty
         |)""".stripMargin
     ) shouldBe empty
+  }
+
+  it should "offer a pack every helper it builds a binding from" in {
+    typeCheckErrors(
+      """import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, LinksParams}
+        |val meta = LinksParams.meta
+        |BindingSupport.parameter(meta, "limit")
+        |BindingSupport.wireName(meta, "limit")
+        |BindingSupport.hasLimit(meta, Vector.empty)
+        |BindingSupport.propGenerator(meta, Vector.empty)
+        |BindingSupport.propForm(meta, Vector.empty)
+        |BindingSupport.readRows[Int](ujson.Obj(), "links")
+        |BindingSupport.objectOf(ujson.Obj(), "links")""".stripMargin
+    ) shouldBe empty
+  }
+
+  it should "keep its private helper hidden from a pack" in {
+    typeCheckErrors(
+      "ua.org.wikimedia.mediawiki4s.modules.BindingSupport.show(ujson.Null)"
+    ) should not be empty
   }

@@ -31,14 +31,18 @@ private[mediawiki4s] object BindingSupport:
     val limit = wireName(meta, "limit")
     params.exists(_._1 == limit)
 
-  /** `params` with the module's limit at `max` appended, unless they set a limit. */
+  /** `params` with the module's limit at `max` appended, unless they set a limit. For a generator
+    * the limit is its batch size (the pages of one request, each then read by the query's props),
+    * so set a smaller limit with content props or when taking only a few rows.
+    */
   def sized(meta: ModuleMeta, params: Params): Params =
     if hasLimit(meta, params) then params
     else params :+ (wireName(meta, "limit") -> Single("max"))
 
   /** The generator form of a prop module (`prop=links` as `generator=links`): `generator` with the
     * module's name, then `params` with the limit `max` unless they set one ([[sized]]), each name
-    * prefixed with `g`; built on every access.
+    * prefixed with `g`; built on every access. The limit is the generator's batch size: set a
+    * smaller one with content props or when taking only a few rows.
     */
   def propGenerator(meta: ModuleMeta, params: => Params): GeneratorModule =
     new GeneratorModule:

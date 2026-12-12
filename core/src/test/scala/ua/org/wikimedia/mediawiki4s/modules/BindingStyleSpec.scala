@@ -71,28 +71,6 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
 
   private type Params = Vector[(String, ParamValue)]
 
-  /** Every binding's module, for the check that the table below misses none with a limit. */
-  private val bindingMetas: Seq[ModuleMeta] = Seq(
-    AllUsersParams.meta,
-    CategoriesParams.meta,
-    CategoryInfoParams.meta,
-    CategoryMembersParams.meta,
-    EditParams.meta,
-    EmbeddedInParams.meta,
-    ImageInfoParams.meta,
-    ImagesParams.meta,
-    InfoParams.meta,
-    LangLinksParams.meta,
-    LinksParams.meta,
-    ParamInfoParams.meta,
-    RevisionsParams.meta,
-    SiteInfoParams.meta,
-    TemplatesParams.meta,
-    UploadParams.meta,
-    UserContribsParams.meta,
-    UsersParams.meta
-  )
-
   /** An entry point called with params that set no limit: its label, its module, whether it is a
     * generator form (the limit then carries the prefix `g`) and the parameters it sends.
     */
@@ -115,121 +93,125 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   private val files = ImageInfo.url ++ ImageInfo.size
 
   private val forms: Seq[Form] = Seq(
-    form("AllUsers()", AllUsersParams.meta)(AllUsers().request.params),
-    form("AllUsers(fields)", AllUsersParams.meta)(AllUsers(users).request.params),
-    form("AllUsers(fields, params)", AllUsersParams.meta)(
+    form("AllUsers.apply()", AllUsersParams.meta)(AllUsers().request.params),
+    form("AllUsers.apply(Fields)", AllUsersParams.meta)(AllUsers(users).request.params),
+    form("AllUsers.apply(Fields, AllUsersParams)", AllUsersParams.meta)(
       AllUsers(users, AllUsersParams().from("B")).request.params
     ),
     form("AllUsers.active()", AllUsersParams.meta)(AllUsers.active().request.params),
-    form("AllUsers.active(fields)", AllUsersParams.meta)(AllUsers.active(users).request.params),
-    form("AllUsers.active(fields, params)", AllUsersParams.meta)(
+    form("AllUsers.active(Fields)", AllUsersParams.meta)(AllUsers.active(users).request.params),
+    form("AllUsers.active(Fields, AllUsersParams)", AllUsersParams.meta)(
       AllUsers.active(users, AllUsersParams().from("B")).request.params
     ),
-    form("Categories()", CategoriesParams.meta)(Categories().params),
-    form("Categories(fields)", CategoriesParams.meta)(Categories(Categories.hidden).params),
-    form("Categories(fields, params)", CategoriesParams.meta)(
+    form("Categories.apply()", CategoriesParams.meta)(Categories().params),
+    form("Categories.apply(Fields)", CategoriesParams.meta)(Categories(Categories.hidden).params),
+    form("Categories.apply(Fields, CategoriesParams)", CategoriesParams.meta)(
       Categories(Categories.hidden, CategoriesParams().show(CategoriesParams.Show.Hidden)).params
     ),
     generatorForm("Categories.generator()", CategoriesParams.meta)(
       Categories.generator().generatorParams
     ),
-    generatorForm("Categories.generator(params)", CategoriesParams.meta)(
+    generatorForm("Categories.generator(CategoriesParams)", CategoriesParams.meta)(
       Categories.generator(CategoriesParams().show(CategoriesParams.Show.Hidden)).generatorParams
     ),
-    form("CategoryMembers(title)", CategoryMembersParams.meta)(
+    form("CategoryMembers.apply(String)", CategoryMembersParams.meta)(
       CategoryMembers("Category:Example").request.params
     ),
-    generatorForm("CategoryMembers(title) as a generator", CategoryMembersParams.meta)(
+    generatorForm("CategoryMembers.apply(String)", CategoryMembersParams.meta)(
       CategoryMembers("Category:Example").generatorParams
     ),
-    form("CategoryMembers(params)", CategoryMembersParams.meta)(
+    form("CategoryMembers.apply(CategoryMembersParams)", CategoryMembersParams.meta)(
       CategoryMembers(CategoryMembersParams().title("Category:Example")).request.params
     ),
-    generatorForm("CategoryMembers(params) as a generator", CategoryMembersParams.meta)(
+    generatorForm("CategoryMembers.apply(CategoryMembersParams)", CategoryMembersParams.meta)(
       CategoryMembers(CategoryMembersParams().title("Category:Example")).generatorParams
     ),
-    form("EmbeddedIn(title)", EmbeddedInParams.meta)(EmbeddedIn("Template:Example").request.params),
-    generatorForm("EmbeddedIn(title) as a generator", EmbeddedInParams.meta)(
+    form("EmbeddedIn.apply(String)", EmbeddedInParams.meta)(
+      EmbeddedIn("Template:Example").request.params
+    ),
+    generatorForm("EmbeddedIn.apply(String)", EmbeddedInParams.meta)(
       EmbeddedIn("Template:Example").generatorParams
     ),
-    form("EmbeddedIn(params)", EmbeddedInParams.meta)(
+    form("EmbeddedIn.apply(EmbeddedInParams)", EmbeddedInParams.meta)(
       EmbeddedIn(EmbeddedInParams().title("Template:Example")).request.params
     ),
-    generatorForm("EmbeddedIn(params) as a generator", EmbeddedInParams.meta)(
+    generatorForm("EmbeddedIn.apply(EmbeddedInParams)", EmbeddedInParams.meta)(
       EmbeddedIn(EmbeddedInParams().title("Template:Example")).generatorParams
     ),
-    form("ImageInfo(fields)", ImageInfoParams.meta)(ImageInfo(files).params),
-    form("ImageInfo(fields, params)", ImageInfoParams.meta)(
+    form("ImageInfo.apply(Fields)", ImageInfoParams.meta)(ImageInfo(files).params),
+    form("ImageInfo.apply(Fields, ImageInfoParams)", ImageInfoParams.meta)(
       ImageInfo(files, ImageInfoParams().urlwidth(120)).params
     ),
-    form("ImageInfo.history(title, fields)", ImageInfoParams.meta)(
+    form("ImageInfo.history(String, Fields)", ImageInfoParams.meta)(
       ImageInfo.history("File:Example.png", files).request.params
     ),
-    form("ImageInfo.history(title, fields, params)", ImageInfoParams.meta)(
+    form("ImageInfo.history(String, Fields, ImageInfoParams)", ImageInfoParams.meta)(
       ImageInfo.history("File:Example.png", files, ImageInfoParams().urlwidth(120)).request.params
     ),
-    form("Images()", ImagesParams.meta)(Images().params),
-    form("Images(params)", ImagesParams.meta)(Images(ImagesParams().images("File:A.png")).params),
+    form("Images.apply()", ImagesParams.meta)(Images().params),
+    form("Images.apply(ImagesParams)", ImagesParams.meta)(
+      Images(ImagesParams().images("File:A.png")).params
+    ),
     generatorForm("Images.generator()", ImagesParams.meta)(Images.generator().generatorParams),
-    generatorForm("Images.generator(params)", ImagesParams.meta)(
+    generatorForm("Images.generator(ImagesParams)", ImagesParams.meta)(
       Images.generator(ImagesParams().images("File:A.png")).generatorParams
     ),
-    form("LangLinks()", LangLinksParams.meta)(LangLinks().params),
-    form("LangLinks(fields)", LangLinksParams.meta)(LangLinks(LangLinks.url).params),
-    form("LangLinks(fields, params)", LangLinksParams.meta)(
+    form("LangLinks.apply()", LangLinksParams.meta)(LangLinks().params),
+    form("LangLinks.apply(Fields)", LangLinksParams.meta)(LangLinks(LangLinks.url).params),
+    form("LangLinks.apply(Fields, LangLinksParams)", LangLinksParams.meta)(
       LangLinks(LangLinks.url, LangLinksParams().lang("de")).params
     ),
-    form("Links()", LinksParams.meta)(Links().params),
-    form("Links(params)", LinksParams.meta)(Links(LinksParams().namespace(0)).params),
+    form("Links.apply()", LinksParams.meta)(Links().params),
+    form("Links.apply(LinksParams)", LinksParams.meta)(Links(LinksParams().namespace(0)).params),
     generatorForm("Links.generator()", LinksParams.meta)(Links.generator().generatorParams),
-    generatorForm("Links.generator(params)", LinksParams.meta)(
+    generatorForm("Links.generator(LinksParams)", LinksParams.meta)(
       Links.generator(LinksParams().namespace(0)).generatorParams
     ),
-    form("Revisions(fields)", RevisionsParams.meta)(Revisions(revisions).params),
-    form("Revisions(fields, params)", RevisionsParams.meta)(
+    form("Revisions.apply(Fields)", RevisionsParams.meta)(Revisions(revisions).params),
+    form("Revisions.apply(Fields, RevisionsParams)", RevisionsParams.meta)(
       Revisions(revisions, RevisionsParams().slotsAll()).params
     ),
-    form("Revisions.history(title, fields)", RevisionsParams.meta)(
+    form("Revisions.history(String, Fields)", RevisionsParams.meta)(
       Revisions.history("Example", revisions).request.params
     ),
-    form("Revisions.history(title, fields, params)", RevisionsParams.meta)(
+    form("Revisions.history(String, Fields, RevisionsParams)", RevisionsParams.meta)(
       Revisions.history("Example", revisions, RevisionsParams().slotsAll()).request.params
     ),
-    form("Revisions.historyById(id, fields)", RevisionsParams.meta)(
+    form("Revisions.historyById(long, Fields)", RevisionsParams.meta)(
       Revisions.historyById(1L, revisions).request.params
     ),
-    form("Revisions.historyById(id, fields, params)", RevisionsParams.meta)(
+    form("Revisions.historyById(long, Fields, RevisionsParams)", RevisionsParams.meta)(
       Revisions.historyById(1L, revisions, RevisionsParams().slotsAll()).request.params
     ),
-    form("Templates()", TemplatesParams.meta)(Templates().params),
-    form("Templates(params)", TemplatesParams.meta)(
+    form("Templates.apply()", TemplatesParams.meta)(Templates().params),
+    form("Templates.apply(TemplatesParams)", TemplatesParams.meta)(
       Templates(TemplatesParams().namespace(10)).params
     ),
     generatorForm("Templates.generator()", TemplatesParams.meta)(
       Templates.generator().generatorParams
     ),
-    generatorForm("Templates.generator(params)", TemplatesParams.meta)(
+    generatorForm("Templates.generator(TemplatesParams)", TemplatesParams.meta)(
       Templates.generator(TemplatesParams().namespace(10)).generatorParams
     ),
-    form("UserContribs.byUser(user)", UserContribsParams.meta)(
+    form("UserContribs.byUser(String)", UserContribsParams.meta)(
       UserContribs.byUser("ExampleUser").request.params
     ),
-    form("UserContribs.byUser(user, fields)", UserContribsParams.meta)(
+    form("UserContribs.byUser(String, Fields)", UserContribsParams.meta)(
       UserContribs.byUser("ExampleUser", contribs).request.params
     ),
-    form("UserContribs(fields, params)", UserContribsParams.meta)(
+    form("UserContribs.apply(Fields, UserContribsParams)", UserContribsParams.meta)(
       UserContribs(contribs, UserContribsParams().user("ExampleUser")).request.params
     )
   )
 
   /** The forms that send no limit of their own, and why. */
   private val Unsized: Map[String, String] = Map(
-    "ImageInfo(fields)" ->
+    "ImageInfo.apply(Fields)" ->
       "iilimit counts the versions of each file, not rows: without it the latest version only",
-    "ImageInfo(fields, params)" ->
+    "ImageInfo.apply(Fields, ImageInfoParams)" ->
       "iilimit counts the versions of each file, not rows: without it the latest version only",
-    "Revisions(fields)" -> "rvlimit pages one page's history: the prop form refuses it",
-    "Revisions(fields, params)" -> "rvlimit pages one page's history: the prop form refuses it"
+    "Revisions.apply(Fields)" -> "rvlimit pages one page's history: the prop form refuses it",
+    "Revisions.apply(Fields, RevisionsParams)" -> "rvlimit pages one page's history: the prop form refuses it"
   )
 
   "Every entry point of a module with a limit" should "send the limit max unless the params set one" in {
@@ -242,31 +224,31 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     wrong shouldBe empty
   }
 
-  it should "be in the table above, each module with a limit" in {
-    bindingMetas.size shouldBe bindingFiles.size
-    val covered = forms.map(_.meta.path).toSet
-    val withLimit = bindingMetas.filter(_.parameters.exists(_.name == "limit")).map(_.path).toSet
-    withLimit -- covered shouldBe empty
+  it should "be in the table above: every entry point of a module with a limit" in {
+    val withLimit = BindingStyle
+      .entryPoints(bindingObjects)
+      .filter(e => BindingStyle.metaOf(bindingObject(e.objectName)).exists(hasLimit))
+      .map(_.key)
+      .toSet
+    withLimit -- forms.map(_.label).toSet shouldBe empty
+    forms.map(_.label).toSet -- withLimit shouldBe empty
     Unsized.keySet -- forms.map(_.label).toSet shouldBe empty
   }
 
+  private def hasLimit(meta: ModuleMeta): Boolean = meta.parameters.exists(_.name == "limit")
+
   /** The binding objects, by the name of their file. */
-  private def bindingObjects: Vector[(String, Class[?])] =
+  private lazy val bindingObjects: Vector[Class[?]] =
     bindingFiles.map { file =>
       val name = file.getFileName.toString.stripSuffix(".scala")
-      name -> Class.forName(s"ua.org.wikimedia.mediawiki4s.modules.$name$$")
+      Class.forName(s"ua.org.wikimedia.mediawiki4s.modules.$name$$")
     }
 
-  /** Methods that are not entry points and keep a default argument: `pageId` of a record. */
-  private val DefaultsKept: Set[String] = Set("toRecord", "toRecordWithContent")
+  private def bindingObject(name: String): Class[?] =
+    bindingObjects.find(BindingStyle.simpleName(_) == name).get
 
   "No binding entry point" should "have a default argument: overloads instead" in {
-    val defaults = for
-      (name, cls) <- bindingObjects
-      method <- cls.getDeclaredMethods.toVector.map(_.getName).distinct.sorted
-      if method.contains("$default$") && !DefaultsKept(method.takeWhile(_ != '$'))
-    yield s"$name.$method"
-    defaults shouldBe empty
+    BindingStyle.defaultArguments(bindingObjects) shouldBe empty
   }
 
   "The entry points" should "take the selection first and the params second" in {

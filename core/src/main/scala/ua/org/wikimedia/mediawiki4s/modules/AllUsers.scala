@@ -56,10 +56,15 @@ object AllUsers:
     */
   def active(): ListModule[ActiveUser[Users.default.Row]] = active(Users.default)
 
+  /** Only active users (`auactiveusers`), each with the number of its recent actions; the user data
+    * from `fields`, `aulimit=max`.
+    */
   def active[N <: Tuple, V <: Tuple](fields: Fields[N, V]): ListModule[ActiveUser[RowOf[N, V]]] =
     active(fields, AllUsersParams())
 
-  /** `aulimit=max` is sent unless `params` set a limit. */
+  /** Only active users (`auactiveusers`), each with the number of its recent actions; the user data
+    * from `fields`, `aulimit=max` unless `params` set a limit.
+    */
   def active[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: AllUsersParams
