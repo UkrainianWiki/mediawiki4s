@@ -197,7 +197,7 @@ hand-off list.
 | Deleted revision | the same with `type=archive` |
 | Log comment or target carries a string | `type=logging`, `hide=comment` or `hide=content` |
 | Page title carries a string | hand-off: a direct link to `Special:Delete` for the operator, who ticks "suppress" (see "Pages whose title carries a string") |
-| File description or old file version | `type=oldimage` or `filearchive` |
+| Old file version uploaded by the account | hand-off with the file page id (old file versions are not searched) |
 | AbuseFilter log entry | hand-off (no API) |
 | Wiki where the operator lacks the right | hand-off |
 | Account over the 1000-edit hide limit | lock or block without the hide, plus `hide=user` per revision, reported |
