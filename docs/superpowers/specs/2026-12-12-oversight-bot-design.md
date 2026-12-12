@@ -140,7 +140,8 @@ hand-off list.
    or the local blocks can be applied at once, before the search, so the account cannot keep editing
    while the bot reads. The hide changes nothing the search needs: the operator's rights still see
    the hidden items.
-3. **Find.** Per wiki, in parallel across wikis (bounded), sequential within one wiki:
+3. **Find.** Per wiki, every wiki at once by default (owner's decision, 2026-12-12: the limits are
+   mostly per wiki), sequential within one wiki:
    - seeds: `usercontribs`, `deletedrevisions`/`alldeletedrevisions` by the account, `logevents` by
      the account and with the account's user and talk pages as target, `abuselog` by the account;
    - followed pages: the seeds' pages, `User:{name}` and `User talk:{name}` and their subpages, pages
@@ -341,8 +342,8 @@ types):
 
 - The exact diff source for the change-point logic (`action=compare` or `rvdiffto`-free
   alternatives) and the batching of history reads.
-- The bounded parallelism across wikis (a small default such as 4) and the run's effect (`Future` or
-  `Identity` in the CLI; the core stays polymorphic).
+- The run's effect (`Identity` in the CLI, chosen; the core stays polymorphic). Parallelism across
+  wikis is decided: every wiki at once by default, one virtual thread per wiki, with an optional cap.
 - The CLI's argument syntax and the plan file's format (ids and actions only).
 - Packaging for operators (a runnable jar or `sbt botsOversight/run` at first).
 - The look-alike folding table.
