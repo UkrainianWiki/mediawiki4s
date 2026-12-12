@@ -9,8 +9,7 @@ import scala.collection.mutable.ArrayBuffer
   */
 final class Matcher private (
     needles: Vector[String],
-    words: Vector[String],
-    conservative: Boolean
+    words: Vector[String]
 ):
 
   def matches(text: String): Boolean = spans(text).nonEmpty
@@ -35,15 +34,14 @@ final class Matcher private (
       at = e
     sb.append(text.substring(at)).toString
 
-  /** True when any changed line holds a word of 4 or more characters of a pattern, and always when
-    * a pattern has no such word, so the diff test stays conservative.
+  /** The conservative diff test for presence tracking: true when some line, normalised, holds a
+    * whole normalised word (of any length, on word boundaries) of some pattern. A match that
+    * straddles lines, or is split across changed and unchanged lines, shows at least one such word.
     */
   def fragmentHit(lines: Seq[String]): Boolean =
     lines.exists { line =>
-      conservative || {
-        val t = Matcher.Normalised.of(line).text
-        words.exists(t.contains)
-      }
+      val lineWords = Matcher.Normalised.of(line).text.split(' ').toSet
+      words.exists(lineWords)
     }
 
   override def toString: String = "Matcher(<redacted>)"
@@ -52,12 +50,8 @@ object Matcher:
 
   def apply(patterns: Seq[String]): Matcher =
     val forms = patterns.map(normalised).distinct
-    val words = forms.flatMap(_.split(' ')).filter(_.length >= WordLength).distinct
-    val wordless = forms.exists(p => !p.split(' ').exists(_.length >= WordLength))
-    new Matcher(forms.filter(_.nonEmpty).toVector, words.toVector, wordless)
-
-  /** The length of a word that `fragmentHit` looks for. */
-  private val WordLength = 4
+    val words = forms.flatMap(_.split(' ')).filter(_.nonEmpty).distinct
+    new Matcher(forms.filter(_.nonEmpty).toVector, words.toVector)
 
   private[oversight] def normalised(s: String): String = Normalised.of(s).text
 
@@ -95,11 +89,14 @@ object Matcher:
     var i = text.indexOf(needle)
     while i >= 0 do
       val end = i + needle.length
-      val before = i == 0 || !Character.isLetterOrDigit(text.codePointBefore(i))
-      val after = end == text.length || !Character.isLetterOrDigit(text.codePointAt(end))
+      val before = i == 0 || !isWordChar(text.codePointBefore(i))
+      val after = end == text.length || !isWordChar(text.codePointAt(end))
       if before && after then out += i
       i = text.indexOf(needle, i + 1)
     out.result()
+
+  private def isWordChar(cp: Int): Boolean =
+    Character.isLetterOrDigit(cp) || Normalised.isMark(cp)
 
   private def merge(sorted: Vector[(Int, Int)]): Vector[(Int, Int)] =
     sorted.foldLeft(Vector.empty[(Int, Int)]) { (acc, span) =>
@@ -112,10 +109,20 @@ object Matcher:
   private final class Normalised(val text: String, val starts: Array[Int], val ends: Array[Int])
 
   private object Normalised:
-    private def isMark(cp: Int): Boolean =
+    def isMark(cp: Int): Boolean =
       Character.getType(cp) match
         case Character.NON_SPACING_MARK | Character.ENCLOSING_MARK |
             Character.COMBINING_SPACING_MARK =>
+          true
+        case _ => false
+
+    /** Marks are dropped only after a Latin, Cyrillic or Greek base letter; elsewhere they belong
+      * to the word.
+      */
+    def dropsMarks(base: Int): Boolean =
+      Character.UnicodeScript.of(base) match
+        case Character.UnicodeScript.LATIN | Character.UnicodeScript.CYRILLIC |
+            Character.UnicodeScript.GREEK =>
           true
         case _ => false
 
@@ -135,6 +142,7 @@ object Matcher:
       var i = 0
       while i < s.length do
         val from = i
+        val dropMarks = Normalised.dropsMarks(s.codePointAt(i))
         i += Character.charCount(s.codePointAt(i))
         while i < s.length && isMark(s.codePointAt(i)) do i += Character.charCount(s.codePointAt(i))
         Normalizer
@@ -143,7 +151,9 @@ object Matcher:
           .toLowerCase(Locale.ROOT)
           .codePoints
           .forEach { cp =>
-            if Character.getType(cp) == Character.FORMAT || isMark(cp) then ()
+            if Character.getType(cp) == Character.FORMAT then ()
+            else if isMark(cp) then
+              if !dropMarks then Character.toChars(cp).foreach(emit(_, from, i))
             else if Character.isLetterOrDigit(cp) then
               LookAlikes.get(cp) match
                 case Some(latin) => emit(latin, from, i)

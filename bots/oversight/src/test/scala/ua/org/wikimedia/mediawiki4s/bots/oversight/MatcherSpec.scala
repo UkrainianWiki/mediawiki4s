@@ -14,9 +14,9 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "fold look-alike Cyrillic letters and drop invisible characters" in {
-    street.matches("1 Ехаmрlе Street") shouldBe true
-    street.matches("1 Exam​ple Street") shouldBe true
-    street.matches("1 Exam­ple‎ Street") shouldBe true
+    street.matches("1 \u0415\u0445\u0430m\u0440l\u0435 Street") shouldBe true
+    street.matches("1 Exam\u200Bple Street") shouldBe true
+    street.matches("1 Exam\u00ADple\u200E Street") shouldBe true
   }
 
   it should "give spans in the original text" in {
@@ -26,15 +26,15 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep original offsets when NFKC expands a character before the match" in {
-    val text = "ﬁ see 1,  Example Street ﬁ"
+    val text = "\uFB01 see 1,  Example Street \uFB01"
     street.spans(text) shouldBe Vector((6, 24))
     text.substring(6, 24) shouldBe "1,  Example Street"
-    Matcher(Seq("fire")).spans("a ﬁre") shouldBe Vector((2, 5))
-    Matcher(Seq("fi")).spans("x ﬁ y") shouldBe Vector((2, 3))
+    Matcher(Seq("fire")).spans("a \uFB01re") shouldBe Vector((2, 5))
+    Matcher(Seq("fi")).spans("x \uFB01 y") shouldBe Vector((2, 3))
   }
 
   it should "keep offsets after removed invisible characters" in {
-    val text = "​​x 1 Exam​ple Street"
+    val text = "\u200B\u200Bx 1 Exam\u200Bple Street"
     val sp = street.spans(text)
     sp shouldBe Vector((4, text.length))
   }
@@ -61,7 +61,28 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
   it should "test diff lines conservatively" in {
     street.fragmentHit(Seq("the Street was")) shouldBe true
     street.fragmentHit(Seq("nothing here")) shouldBe false
-    Matcher(Seq("1 a b")).fragmentHit(Seq("anything")) shouldBe true
+    street.fragmentHit(Seq("see 1 here")) shouldBe true
+  }
+
+  it should "find a match that straddles lines by a whole word of any length" in {
+    val phone = Matcher(Seq("+380 12 345 6789"))
+    phone.fragmentHit(Seq("+380 12")) shouldBe true
+    phone.fragmentHit(Seq("3801 2")) shouldBe false
+    phone.fragmentHit(Seq("nothing")) shouldBe false
+  }
+
+  it should "keep combining marks of other scripts and drop those of Latin, Cyrillic and Greek" in {
+    Matcher(Seq("\u0915\u093F")).matches("\u0915\u093E") shouldBe false
+    Matcher(Seq("\u0915\u093E")).matches("\u0915\u093F") shouldBe false
+    Matcher(Seq("\u0915\u093E")).matches("x \u0915\u093E y") shouldBe true
+    Matcher(Seq("\u0915")).matches("\u0915\u093E") shouldBe false
+    Matcher(Seq("Example")).matches("Exa\u0333mple") shouldBe true
+    Matcher(Seq("Exa\u0333mple")).matches("Example") shouldBe true
+  }
+
+  it should "put the trailing mark of a decomposed letter inside the span" in {
+    Matcher(Seq("Exa")).spans("Exa\u0333 x") shouldBe Vector((0, 4))
+    Matcher(Seq("Example")).spans("Exa\u0333mple") shouldBe Vector((0, 8))
   }
 
   it should "not show its patterns" in {
@@ -95,7 +116,7 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
       intercept[IllegalArgumentException](Sensitive(Nil, "ExampleVandal", NameLevel.Metadata))
     none.getMessage should not include "ExampleVandal"
     val blank = intercept[IllegalArgumentException](
-      Sensitive(Seq("1 Example Street", " ​ "), "ExampleVandal", NameLevel.Metadata)
+      Sensitive(Seq("1 Example Street", " \u200B "), "ExampleVandal", NameLevel.Metadata)
     )
     blank.getMessage should not include "Example"
     intercept[IllegalArgumentException](
