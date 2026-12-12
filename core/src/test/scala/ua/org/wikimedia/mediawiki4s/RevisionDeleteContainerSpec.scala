@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.model.RevisionDeleteResult
+import ua.org.wikimedia.mediawiki4s.model.{BlockResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
@@ -75,6 +75,57 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
           RevisionDeleteParams(Type.Revision, Seq("1")).target(title).hide(Hide.Content)
         )
       )
+    )
+    error.code shouldBe "permissiondenied"
+  }
+
+  /** Lifts any block on `ExampleVandal`, whatever state a case left it in. */
+  private def unblockVandal(wiki: Wiki[sttp.shared.Identity]): Unit =
+    try wiki.request(generated.UnblockParams().user("ExampleVandal").reason("test").toRequest)
+    catch case _: ApiError => () // not blocked
+
+  "Block" should "block an ordinary user, and refuse to hide the name as NotAllowed for want of the grant" taggedAs Container in {
+    val wiki = ContainerWiki.loggedIn()
+    unblockVandal(wiki)
+    try
+      wiki.call(
+        Block(BlockParams().user("ExampleVandal").expiry("infinite").reason("Abuse"))
+      ) should matchPattern { case BlockResult.Blocked(Some(_), Some(_), "infinite", false) => }
+
+      // The bot password's grants cannot carry `hideuser`, though the account holds the right:
+      // stock 1.43 answers `permissiondenied` (not `canthide`, which no source of it raises).
+      val refused = intercept[BlockError](
+        wiki.call(
+          Block(
+            BlockParams().user("ExampleVandal").expiry("infinite").hidename().reblock()
+          )
+        )
+      )
+      refused should matchPattern { case BlockError.NotAllowed("permissiondenied", _) => }
+    finally unblockVandal(wiki)
+  }
+
+  it should "refuse a second block without reblock and a user that does not exist" taggedAs Container in {
+    val wiki = ContainerWiki.loggedIn()
+    unblockVandal(wiki)
+    try
+      val block = BlockParams().user("ExampleVandal").expiry("1 day")
+      wiki.call(Block(block)) shouldBe a[BlockResult.Blocked]
+      intercept[BlockError](wiki.call(Block(block))) shouldBe a[BlockError.AlreadyBlocked]
+      wiki.call(Block(block.reblock().expiry("infinite"))) should matchPattern {
+        case BlockResult.Blocked(_, _, "infinite", false) =>
+      }
+      intercept[BlockError](
+        wiki.call(Block(BlockParams().user("ExampleNobodyHere").expiry("1 day")))
+      ) shouldBe a[BlockError.NoSuchUser]
+    finally unblockVandal(wiki)
+  }
+
+  it should "fail with NotAllowed for an account without the right" taggedAs Container in {
+    val wiki = ContainerWiki.wiki()
+    wiki.session.login(ContainerWiki.vandal)
+    val error = intercept[BlockError.NotAllowed](
+      wiki.call(Block(BlockParams().user("ExampleVandal").expiry("1 day")))
     )
     error.code shouldBe "permissiondenied"
   }

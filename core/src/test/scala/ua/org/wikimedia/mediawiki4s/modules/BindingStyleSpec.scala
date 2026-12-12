@@ -25,6 +25,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "AllPages" -> "fixed",
     "AllUsers" -> "selected",
     "Backlinks" -> "fixed",
+    "Block" -> "fixed",
     "Categories" -> "selected",
     "CategoryInfo" -> "fixed",
     "CategoryMembers" -> "fixed",

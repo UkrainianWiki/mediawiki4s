@@ -615,6 +615,21 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ),
       "revisiondelete"
     ) shouldBe empty
+    check(
+      asSent(
+        Block(
+          BlockParams()
+            .user("A")
+            .expiry("infinite")
+            .hidename()
+            .reblock()
+            .nocreate()
+            .autoblock()
+            .reason("r")
+        ).request
+      ),
+      "block"
+    ) shouldBe empty
     Seq(SessionCore.loginTokenRequest, SessionCore.tokenRequest("csrf"), UserInfo.request)
       .foreach(r => check(asSent(r), "query", "tokens", "userinfo") shouldBe empty)
     check(
