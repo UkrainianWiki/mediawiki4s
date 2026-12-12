@@ -103,7 +103,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       sites: Vector[SiteInput],
       level: NameLevel = NameLevel.Metadata,
       options: PlanOptions = PlanOptions()
-  ): Plan = Planner.plan(level, account, central, sites, matcher, options)
+  ): Plan = Planner.plan(level, Vandal, account, central, sites, matcher, options)
 
   private def hideOf(sp: SitePlan, id: Long): Set[Part] =
     sp.suppressions.find(_.ids.contains(id)).fold(Set.empty[Part])(_.hide)
@@ -116,7 +116,8 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val Vector(pa, pb) = p.sites
     pa.stop shouldBe None
     pa.handOffs shouldBe empty
-    pb.stop shouldBe Some(Stop.LocalBlock(siteB, false))
+    // b was already blocked: no second block (R14), the name is hidden by hand.
+    pb.stop shouldBe None
     pb.handOffs shouldBe Vector(
       HandOff(siteB, None, Set(Part.Author), HandOffReason.HideName, None)
     )
@@ -207,6 +208,9 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val p5a = rev(5, 51, Vandal)
     val p5b = rev(5, 52, "ExampleUser")
     val p5c = rev(5, 53, Vandal, current = true)
+    // An account revision with nothing left to hide (no finding), then someone else.
+    val p6a = rev(6, 61, Vandal)
+    val p6b = rev(6, 62, "ExampleUser", current = true)
     val findings = Vector(
       finding(siteA, p1, Part.Text, Part.Author),
       finding(siteA, p2v, Part.Text, Part.Author),
@@ -216,31 +220,77 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       finding(siteA, p4, Part.Text),
       finding(siteA, p5a, Part.Text, Part.Author),
       finding(siteA, p5b, Part.Text),
-      finding(siteA, p5c, Part.Text, Part.Author)
+      finding(siteA, p5c, Part.Text, Part.Author),
+      finding(siteA, p6b, Part.Text)
     )
     val pages = Vector(
       dirty(p1, Vector(p1), Some(10)),
       dirty(p2u, Vector(p2v, p2u), Some(20)),
       dirty(p3, Vector(p3), Some(32)),
       dirty(p4, Vector(p4), Some(40)),
-      dirty(p5c, Vector(p5a, p5b, p5c), Some(50))
+      dirty(p5c, Vector(p5a, p5b, p5c), Some(50)),
+      dirty(p6b, Vector(p6a, p6b), Some(60))
     )
-    val input =
-      SiteInput(found(siteA, Some(LocalAccount(7, 10, false)), findings, pages), oversighter, 0)
-    val clean = plan(Set.empty, None, Vector(input)).sites.head.clean
-    clean.map(_.kind) shouldBe Vector(
-      CleanKind.Restore(10),
-      CleanKind.Undo(Vector(21)),
-      CleanKind.Redact,
-      CleanKind.Redact,
-      CleanKind.Undo(Vector(53, 51))
+    // The account is known by its name at every level (R13), whatever the findings say.
+    for level <- Vector(NameLevel.Metadata, NameLevel.NotSensitive) do
+      val shown =
+        if level == NameLevel.NotSensitive then
+          findings.map(f => f.copy(parts = f.parts - Part.Author))
+        else findings
+      val input =
+        SiteInput(found(siteA, Some(LocalAccount(7, 10, false)), shown, pages), oversighter, 0)
+      val sp = plan(Set.empty, None, Vector(input), level = level).sites.head
+      val clean = sp.clean
+      withClue(level) {
+        clean.map(_.kind) shouldBe Vector(
+          CleanKind.Restore(10),
+          CleanKind.Undo(Vector(21)),
+          CleanKind.Redact,
+          CleanKind.Redact,
+          CleanKind.Undo(Vector(53, 51)),
+          CleanKind.Undo(Vector(61))
+        )
+        clean.map(_.baseRevId) shouldBe Vector(11, 22, 33, 41, 53, 62)
+        clean.map(_.pageId) shouldBe Vector(1, 2, 3, 4, 5, 6)
+        all(clean.map(_.preview)) should not include Street
+        all(clean.map(_.preview)) should include(Masking.Block.toString)
+        // Every current text is cleaned first, so each keeps Text in its suppression.
+        hideOf(sp, 41) shouldBe Set(Part.Text)
+      }
+  }
+
+  it should "put the global hide limit on the first wiki that is not excluded" in {
+    val inputs = Vector(Scene(siteA, editCount = 1500).input(), Scene(siteB).input())
+    val limit = HandOff(siteB, None, Set(Part.Author), HandOffReason.HideLimit, None)
+    val p =
+      plan(Steward, global(1500, siteA, siteB), inputs, options = PlanOptions(excluded = Set("a")))
+    p.sites(0).handOffs.map(_.reason) should not contain HandOffReason.HideLimit
+    p.sites(1).handOffs should contain(limit)
+    // Every wiki excluded: the first one still carries it, so it is not lost.
+    val everyOne = PlanOptions(excluded = Set("a", "b"))
+    plan(Steward, global(1500, siteA, siteB), inputs, options = everyOne).sites(0).handOffs should
+      contain(limit.copy(site = siteA))
+  }
+
+  it should "block an unattached wiki under a global hide and keep its author" in {
+    val p = plan(Steward, global(10, siteA), Vector(Scene(siteA).input(), Scene(siteB).input()))
+    p.global shouldBe Some(Stop.GlobalLock(true))
+    val pb = p.sites(1)
+    pb.stop shouldBe Some(Stop.LocalBlock(siteB, false))
+    pb.handOffs shouldBe Vector(
+      HandOff(siteB, None, Set(Part.Author), HandOffReason.HideName, None)
     )
-    clean.map(_.baseRevId) shouldBe Vector(11, 22, 33, 41, 53)
-    clean.map(_.pageId) shouldBe Vector(1, 2, 3, 4, 5)
-    all(clean.map(_.preview)) should not include Street
-    all(clean.map(_.preview)) should include(Masking.Block.toString)
-    // Every current text is cleaned first, so each keeps Text in its suppression.
-    hideOf(plan(Set.empty, None, Vector(input)).sites.head, 41) shouldBe Set(Part.Text)
+    hideOf(pb, 10) shouldBe Set(Part.Text, Part.Author)
+    hideOf(pb, 30) shouldBe Set(Part.Summary, Part.Author)
+  }
+
+  it should "plan no stop on a wiki without a local account" in {
+    val s = Scene(siteA)
+    val input = s.input().copy(findings = s.input().findings.copy(account = None))
+    val sp = plan(Set.empty, None, Vector(input)).sites.head
+    sp.stop shouldBe None
+    sp.handOffs shouldBe empty
+    hideOf(sp, 10) shouldBe Set(Part.Text, Part.Author)
   }
 
   it should "hand off pre-attack pages, titles and AbuseLog entries with links made of ids" in {

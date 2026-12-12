@@ -68,7 +68,11 @@ final case class SiteInput(findings: SiteFindings, operator: UserInfo, oversight
   *   - Global: with `centralauth-lock` and a global account, a `GlobalLock`, hidden when the name
   *     is sensitive, the operator has `centralauth-suppress` and the account has at most
   *     `HideLimit` edits; a hide wanted but forbidden by the count gives a `HideLimit` hand-off on
-  *     the first wiki.
+  *     the first wiki that is not excluded, or on the first wiki when every one is excluded (so it
+  *     is never dropped). With no wiki at all there is no `SitePlan` to carry it, and the plan
+  *     shows the limit only as `GlobalLock(false)`.
+  *   - A revision is the account's when its user is `accountName` (underscores as spaces), at every
+  *     name level and whatever the findings say (ruling R13).
   *   - A lock covers the wikis where the global account is attached (by site id). The name is
   *     hidden on a wiki only under a covering `GlobalLock(hide = true)` where the local account was
   *     not already blocked (CentralAuth skips such a wiki); there `Part.Author` leaves every
@@ -85,6 +89,7 @@ object Planner:
 
   def plan(
       level: NameLevel,
+      accountName: String,
       account: Option[GlobalAccount],
       centralRights: Set[String],
       sites: Vector[SiteInput],
@@ -97,12 +102,13 @@ object Planner:
     val global = locked.map(a => new Stop.GlobalLock(wantsHide && a.editCount <= HideLimit))
     val overLimit = wantsHide && locked.exists(_.editCount > HideLimit)
     def covers(site: Site) = account.exists(_.attached.exists(_.id == site.id))
+    val limitIndex = sites.indexWhere(s => !options.excluded(s.findings.site.id)).max(0)
     val plans = sites.zipWithIndex.map { (input, i) =>
       val site = input.findings.site
       val leading = Vector(HandOff(site, None, Set(Part.Author), HandOffReason.HideLimit, None))
-        .filter(_ => overLimit && i == 0)
-      PlannerSite(level, global.filter(_ => covers(site)), input, textMatcher, options)
-        .plan(leading)
+        .filter(_ => overLimit && i == limitIndex)
+      val lock = global.filter(_ => covers(site))
+      PlannerSite(level, accountName, lock, input, textMatcher, options).plan(leading)
     }
     Plan(global, plans)
 

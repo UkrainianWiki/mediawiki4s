@@ -4,12 +4,13 @@ import ua.org.wikimedia.mediawiki4s.bots.Masking
 
 /** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
   *
-  *   - Stop: a `LocalBlock(hideName = false)` when the wiki is not excluded, the account exists
-  *     there, its name is not hidden by the lock (no covering `GlobalLock(hide = true)`, or the
-  *     account was already blocked) and the operator has `block`; with a sensitive name, a
-  *     `HideName` hand-off beside it (`HideLimit` over the local edit limit), since no grant
-  *     carries `hideuser`. Without `block`, a `NoRight("block")` hand-off, unless a lock already
-  *     stops a name that is not sensitive.
+  *   - Stop, on a wiki that is not excluded and where the account exists: when it is already
+  *     blocked there, no block (MediaWiki would answer `alreadyblocked`, ruling R14); otherwise,
+  *     unless a covering `GlobalLock(hide = true)` hides the name, a `LocalBlock(hideName = false)`
+  *     when the operator has `block`, else a `NoRight("block")` hand-off (none when a lock already
+  *     stops an account whose name is not sensitive). With a sensitive name, wherever the name is
+  *     not hidden by the lock (already blocked, or blocked now), a `HideName` hand-off (`HideLimit`
+  *     over the local edit limit), since no grant carries `hideuser`.
   *   - Clean edits: one per dirty page, when the wiki is not excluded and the operator has `edit`
   *     (`cleanKind`); without `edit` the current revision's `Text` becomes a `NoRight("edit")`
   *     hand-off.
@@ -21,11 +22,12 @@ import ua.org.wikimedia.mediawiki4s.bots.Masking
   *     the findings in finding order (`PreAttack`, never suppressed; `Excluded` on an excluded
   *     wiki; the missing rights), the titles, the AbuseLog entries, the unreadable items.
   *
-  * The account's own items are those with `Part.Author`: the finder adds it only to them, and only
-  * when the name is sensitive.
+  * A revision is the account's when its user is `accountName` (ruling R13); `Part.Author`, which
+  * the finder adds only to the account's items, is what the name hide removes.
   */
 private[oversight] final class PlannerSite(
     level: NameLevel,
+    accountName: String,
     lock: Option[Stop.GlobalLock],
     input: SiteInput,
     textMatcher: Matcher,
@@ -40,11 +42,6 @@ private[oversight] final class PlannerSite(
   private val nameHidden = lock.exists(_.hide) && !blocked
   private val canEdit = !excluded && operator.hasRight("edit")
   private val canSuppress = operator.hasRight("suppressrevision")
-
-  /** The revision ids of the account on this wiki. */
-  private val accountRevs: Set[Long] = found.findings.collect {
-    case f if f.item.itemType == ItemType.Revision && f.parts(Part.Author) => f.item.id
-  }.toSet
 
   def plan(leading: Vector[HandOff]): SitePlan =
     val (stop, stopHandOffs) = this.stop
@@ -94,13 +91,14 @@ private[oversight] final class PlannerSite(
   private def stop: (Option[Stop.LocalBlock], Vector[HandOff]) =
     found.account match
       case Some(account) if options.stop && !excluded && !nameHidden =>
-        if operator.hasRight("block") then
-          val hide = Option.when(sensitive) {
-            val reason =
-              if account.editCount > Planner.HideLimit then HandOffReason.HideLimit
-              else HandOffReason.HideName
-            HandOff(site, None, Set(Part.Author), reason, None)
-          }
+        val hide = Option.when(sensitive) {
+          val reason =
+            if account.editCount > Planner.HideLimit then HandOffReason.HideLimit
+            else HandOffReason.HideName
+          HandOff(site, None, Set(Part.Author), reason, None)
+        }
+        if account.blocked then (None, hide.toVector)
+        else if operator.hasRight("block") then
           (Some(new Stop.LocalBlock(site, hideName = false)), hide.toVector)
         else if lock.isEmpty || sensitive then
           val parts = if sensitive then Set(Part.Author) else Set.empty[Part]
@@ -145,7 +143,7 @@ private[oversight] final class PlannerSite(
     */
   private def cleanKind(page: PageState): CleanKind =
     val since = page.sinceClean
-    def mine(r: Rev) = accountRevs(r.revId)
+    def mine(r: Rev) = r.user.exists(FinderItems.sameName(_, accountName))
     page.lastClean match
       case Some(clean) if since.nonEmpty && since.forall(mine) => CleanKind.Restore(clean)
       case _ if since.headOption.exists(mine)                  =>
