@@ -35,23 +35,21 @@ private[oversight] final class FinderRun[F[_]](
       m.flatMap(listed(seeds, rows)) { known =>
         m.flatMap(sweep(rows, known.map(_.pageId).toSet)) { (swept, truncated) =>
           val followed = (known ++ swept).distinctBy(_.pageId)
-          m.flatMap(each(followed)(page)) { pages =>
+          m.flatMap(each(followed)(page(seeds))) { pages =>
             m.flatMap(windowLogs(rows, seeds.logs)) { fromWindow =>
               val logs = (seeds.logs ++ fromWindow).distinctBy(_.logId)
-              val logFindings = logs.flatMap(items.log)
-              val matched = logFindings.map(_.item.id).toSet
+              val onPages = followed.map(p => (p.ns, p.title)).toSet
               val deletedTitles = (seeds.deleted.map(r => (r.ns, r.title)) ++
                 logs
-                  .filter(l => matched(l.logId) && l.logType == "delete" && l.action == "delete")
-                  .flatMap(l => l.title.map(l.ns -> _))).distinct
-              m.map(each(deletedTitles)(archive(seeds.deleted))) { archives =>
+                  .filter(l => isDeletion(l) && items.logCarries(l))
+                  .flatMap(l => l.title.map(l.ns -> _))).distinct.filterNot(onPages)
+              m.map(each(deletedTitles)(archive(seeds))) { archives =>
+                val read = pages ++ archives
                 Found(
-                  FinderItems.merged(
-                    pages.flatMap(_.findings) ++ archives.flatMap(_._1) ++ logFindings
-                  ),
+                  FinderItems.merged(read.flatMap(_.findings) ++ logs.flatMap(items.log)),
                   pages.flatMap(_.dirty),
                   followed.filter(p => items.meta.matches(p.title)),
-                  (pages.flatMap(_.unreadable) ++ archives.flatMap(_._2)).distinct,
+                  read.flatMap(_.unreadable).distinct,
                   truncated
                 )
               }
@@ -114,33 +112,57 @@ private[oversight] final class FinderRun[F[_]](
       case None =>
         m.map(reader.content(Vector(rev)))(_.get(rev).flatten.forall(items.text.matches))
 
-  private def page(p: PageRef): F[PageResult] =
+  /** A followed page: its revisions from `t0` on and its deleted revisions since `t0`. */
+  private def page(seeds: Seeds)(p: PageRef): F[PageResult] =
     m.flatMap(reader.history(p.pageId, t0)) { revs =>
-      if revs.isEmpty then m.unit(PageResult(Vector.empty, Vector.empty, None))
-      else
+      m.flatMap(deleted(seeds, p.ns, p.title)) { archived =>
         m.flatMap(History.carriers(revs, items.text, reader)) { carries =>
           def carry(r: Rev): Carry = carries.getOrElse(r.revId, Carry.Unknown)
-          val base = revs.head
-          val preAttack = base.timestamp.isBefore(t0) && carry(base) == Carry.Yes
-          val findings = revs.flatMap(r => items.revision(r, carry(r), preAttack))
+          val preAttack = items.preAttack(revs, carry, archived, seeds.revIds)
+          val (archivedFindings, archivedUnreadable) = items.archive(sinceT0(archived), preAttack)
+          val findings = revs.flatMap(r => items.revision(r, carry(r), preAttack)) ++
+            archivedFindings
           val unreadable = revs
             .filter(r => carry(r) == Carry.Unknown && !FinderItems.done(Part.Text, r.hidden))
-            .map(items.revRef)
-          val cur = revs.last
-          if preAttack || !cur.current || carry(cur) != Carry.Yes then
-            m.unit(PageResult(findings, unreadable, None))
-          else
-            m.map(reader.content(Vector(cur.revId))) { texts =>
-              texts.get(cur.revId).flatten match
-                case Some(text) =>
-                  val lastNo = revs.lastIndexWhere(r => carry(r) == Carry.No)
-                  val lastClean = Option.when(lastNo >= 0)(revs(lastNo).revId)
-                  val state = PageState(p, cur, text, revs.drop(lastNo + 1), lastClean)
-                  PageResult(findings, unreadable, Some(state))
-                case None => PageResult(findings, (unreadable :+ items.revRef(cur)).distinct, None)
-            }
+            .map(items.revRef) ++ archivedUnreadable
+          revs.lastOption.filter(c => !preAttack && c.current && carry(c) == Carry.Yes) match
+            case None      => m.unit(PageResult(findings, unreadable, None))
+            case Some(cur) =>
+              m.map(reader.content(Vector(cur.revId))) { texts =>
+                texts.get(cur.revId).flatten match
+                  case Some(text) =>
+                    val lastNo = revs.lastIndexWhere(r => carry(r) == Carry.No)
+                    val lastClean = Option.when(lastNo >= 0)(revs(lastNo).revId)
+                    val state = PageState(p, cur, text, revs.drop(lastNo + 1), lastClean)
+                    PageResult(findings, unreadable, Some(state))
+                  case None =>
+                    PageResult(findings, (unreadable :+ items.revRef(cur)).distinct, None)
+              }
         }
+      }
     }
+
+  /** A deleted title that is not a followed page: its deleted revisions since `t0`. */
+  private def archive(seeds: Seeds)(ns: Int, title: String): F[PageResult] =
+    m.map(deleted(seeds, ns, title)) { archived =>
+      val preAttack = items.preAttack(Vector.empty, _ => Carry.No, archived, seeds.revIds)
+      val (findings, unreadable) = items.archive(sinceT0(archived), preAttack)
+      PageResult(findings, unreadable, None)
+    }
+
+  /** The deleted revisions of a title, the account's own included, oldest first. */
+  private def deleted(seeds: Seeds, ns: Int, title: String): F[Vector[ArchivedRev]] =
+    m.map(reader.deletedOf(ns, title)) { revs =>
+      val mine = seeds.deleted.filter(r => r.ns == ns && r.title == title)
+      (revs ++ mine).distinctBy(_.revId).sortBy(r => (r.timestamp, r.revId))
+    }
+
+  private def sinceT0(archived: Vector[ArchivedRev]): Vector[ArchivedRev] =
+    archived.filterNot(_.timestamp.isBefore(t0))
+
+  /** A deletion, also one made with suppression (logged as `suppress/delete`). */
+  private def isDeletion(l: Log): Boolean =
+    l.action == "delete" && (l.logType == "delete" || l.logType == "suppress")
 
   /** The window's log rows that carry a string and are not seeds, with their hidden state read
     * through `logsAbout` of their title (a row whose entry that does not return counts as visible).
@@ -155,12 +177,6 @@ private[oversight] final class FinderRun[F[_]](
     m.map(each(matched.map(_.title).filter(_.nonEmpty).distinct)(reader.logsAbout)) { about =>
       val byId = about.flatten.map(l => l.logId -> l).toMap
       matched.flatMap(r => r.logId.map(id => byId.getOrElse(id, logOf(id, r))))
-    }
-
-  private def archive(own: Vector[ArchivedRev])(ns: Int, title: String) =
-    m.map(reader.deletedOf(ns, title)) { revs =>
-      val mine = own.filter(r => r.ns == ns && r.title == title)
-      items.archive((revs ++ mine).distinctBy(_.revId).sortBy(_.timestamp))
     }
 
   private def pageOf(c: Change): Option[PageRef] =

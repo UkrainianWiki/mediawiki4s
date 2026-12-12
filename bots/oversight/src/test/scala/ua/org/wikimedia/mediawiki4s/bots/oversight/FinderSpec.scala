@@ -323,3 +323,66 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       shown should not include Vandal
       shown should not include "article"
   }
+
+  it should "read the archive of a deletion whose comment is already suppressed" in {
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    fake.edit("Page", Vandal, "a", "c", t(10))
+    val quoted = fake.edit("Quote page", "ExampleUser", s"Quoting $Street", "c", t(20))
+    val deletion = fake.delete("Quote page", "ExampleAdmin", s"Vandalism by $Vandal", t(21))
+    fake.revdelLog(deletion, Hidden(text = false, comment = true, user = false, suppressed = true))
+    val suppressed = fake.edit("Other quote", "ExampleUser", s"Again $Street", "c", t(22))
+    fake.delete("Other quote", "ExampleAdmin", "cleanup", t(23))
+    val suppressLog = fake.log(
+      "suppress",
+      "delete",
+      "ExampleAdmin",
+      Some("Other quote"),
+      t(24),
+      comment = Some(s"Suppressed: $Vandal")
+    )
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    finding(f, ItemType.Logging, deletion) shouldBe None
+    finding(f, ItemType.Archive, quoted).map(x => (x.parts, x.preAttack, x.item.target)) shouldBe
+      Some((Set(Part.Text), false, Some("Quote page")))
+    finding(f, ItemType.Archive, suppressed).map(_.parts) shouldBe Some(Set(Part.Text))
+    finding(f, ItemType.Logging, suppressLog).map(_.parts) shouldBe Some(Set(Part.Summary))
+  }
+
+  it should "read the deleted revisions of a followed page" in {
+    val fake = FakeSite(site)
+    fake.edit("Mixed", "ExampleUser", "x", "c", t(20))
+    val carried = fake.edit("Mixed", "ExampleUser", s"x\n$Street", "c", t(21))
+    val removed = fake.edit("Mixed", "ExampleUser", "x", "c", t(22))
+    fake.delete("Mixed", "ExampleAdmin", "cleanup", t(23))
+    fake.edit("Mixed", "ExampleUser", "y", "c", t(24))
+    val vandal = fake.edit("Mixed", Vandal, "y\nz", "c", t(25))
+    fake.edit("Page", Vandal, "a", "c", t(10))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    finding(f, ItemType.Archive, carried).map(x => (x.parts, x.preAttack)) shouldBe
+      Some((Set(Part.Text), false))
+    finding(f, ItemType.Archive, removed) shouldBe None
+    revision(f, vandal).map(_.parts) shouldBe Some(Set(Part.Author))
+    fake.reads("deletedOf") shouldBe 2
+  }
+
+  it should "start the window at the account's first edit, not at its creation" in {
+    val fake = FakeSite(site)
+    fake.log("newusers", "create", Vandal, Some(s"User:$Vandal"), t(-100000000), ns = 2)
+    fake.edit("Page", Vandal, "a", "c", t(10))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    f.windowStart shouldBe Some(t(10))
+  }
+
+  it should "mark a page created after the first edit with the string already in it" in {
+    val fake = FakeSite(site)
+    fake.edit("Page", Vandal, "a", "c", t(10))
+    val legit = fake.edit("Street 2", "ExampleUser", s"About $Street", "new", t(20))
+    val later = fake.edit("Street 2", Vandal, s"About $Street\nmore", "c", t(30))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    f.windowStart shouldBe Some(t(10))
+    revision(f, legit).map(x => (x.parts, x.preAttack)) shouldBe Some((Set(Part.Text), true))
+    revision(f, later).map(x => (x.parts, x.preAttack)) shouldBe
+      Some((Set(Part.Text, Part.Author), true))
+    f.dirtyPages shouldBe empty
+  }

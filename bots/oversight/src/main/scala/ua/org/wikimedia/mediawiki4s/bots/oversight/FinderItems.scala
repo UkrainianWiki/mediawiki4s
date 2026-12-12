@@ -32,15 +32,34 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive, t0:
       Option.when(isAccount(r.user))(Part.Author)
     finding(revRef(r), parts, r.hidden, r.current, preAttack)
 
-  /** The deleted revisions of one title, oldest first: findings and the unreadable ones. Like a
-    * live page, they are read from the last revision before the window on (or the first), and that
-    * base carrying a string marks every finding as pre-attack.
+  /** Whether a page carried a string before the attack: the revision just before its threshold (the
+    * account's first revision on the page, live or deleted, else `t0`), live or deleted, carries.
+    * `live` and `archived` are oldest first; `accountRevs` are the account's revision ids.
     */
-  def archive(revs: Vector[ArchivedRev]): (Vector[Finding], Vector[ItemRef]) =
-    val baseAt = revs.lastIndexWhere(_.timestamp.isBefore(t0)).max(0)
-    val read = revs.drop(baseAt)
-    val preAttack =
-      read.headOption.exists(b => b.timestamp.isBefore(t0) && b.content.exists(text.matches))
+  def preAttack(
+      live: Vector[Rev],
+      carry: Rev => Carry,
+      archived: Vector[ArchivedRev],
+      accountRevs: Set[Long]
+  ): Boolean =
+    val order = Ordering[(Instant, Long)]
+    def mine(id: Long, user: Option[String]) = accountRevs(id) || user.exists(sameName)
+    val firsts = live.collect { case r if mine(r.revId, r.user) => (r.timestamp, r.revId) } ++
+      archived.collect { case r if mine(r.revId, r.user) => (r.timestamp, r.revId) }
+    val threshold = firsts.minOption(using order).getOrElse((t0, Long.MinValue))
+    def before(key: (Instant, Long)) = order.lt(key, threshold)
+    val lastLive = live
+      .filter(r => before((r.timestamp, r.revId)))
+      .lastOption
+      .map(r => ((r.timestamp, r.revId), carry(r) == Carry.Yes))
+    val lastArchived = archived
+      .filter(r => before((r.timestamp, r.revId)))
+      .lastOption
+      .map(r => ((r.timestamp, r.revId), r.content.exists(text.matches)))
+    (lastLive ++ lastArchived).maxByOption(_._1)(using order).exists(_._2)
+
+  /** Deleted revisions, oldest first: findings and the unreadable ones. */
+  def archive(read: Vector[ArchivedRev], preAttack: Boolean): (Vector[Finding], Vector[ItemRef]) =
     val findings = read.flatMap { r =>
       val parts = Set.empty[Part] ++
         Option.when(r.content.exists(text.matches))(Part.Text) ++
@@ -51,10 +70,16 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive, t0:
     val unreadable = read.filter(r => r.content.isEmpty && !FinderItems.done(Part.Text, r.hidden))
     (findings, unreadable.map(archiveRef))
 
+  /** Whether a log entry's comment or target carries a string, hidden or not. */
+  def logCarries(l: Log): Boolean = l.comment.exists(meta.matches) || targetCarries(l)
+
+  private def targetCarries(l: Log): Boolean =
+    l.title.exists(meta.matches) || l.params.exists(meta.matches)
+
   def log(l: Log): Option[Finding] =
     val parts = Set.empty[Part] ++
       Option.when(l.comment.exists(meta.matches))(Part.Summary) ++
-      Option.when(l.title.exists(meta.matches) || l.params.exists(meta.matches))(Part.Target) ++
+      Option.when(targetCarries(l))(Part.Target) ++
       Option.when(isAccount(l.user))(Part.Author)
     finding(ItemRef(site, ItemType.Logging, l.logId, None, None), parts, l.hidden, false, false)
 

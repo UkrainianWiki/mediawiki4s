@@ -4,9 +4,10 @@ import java.time.Instant
 import sttp.monad.MonadError
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
-/** How far the finder reads. `since` starts the window (default: the account's first action);
-  * `budget` caps the diffs of the window sweep; `searchStrings` lets the strings reach the wiki's
-  * search (logged by the wiki, see the spec's "Search").
+/** How far the finder reads. `since` starts the window on a wiki where the account did not act (a
+  * noticeboard elsewhere); where it acted, the window starts at its first action. `budget` caps the
+  * diffs of the window sweep; `searchStrings` lets the strings reach the wiki's search (logged by
+  * the wiki, see the spec's "Search").
   */
 final case class FindOptions(
     since: Option[Instant],
@@ -53,9 +54,12 @@ final case class SiteFindings(
 /** Finds, on one wiki, every item that carries a sensitive string left by one attack.
   *
   * Seeds: the account's contributions, deleted contributions, its logs and the logs about
-  * `User:{name}` and `User talk:{name}`. Without seeds and without `since`, only `account` and
-  * `abuseLog` are read and nothing is found. Otherwise the window starts at `since` or the earliest
-  * seed (`t0`) and the pages followed are:
+  * `User:{name}` and `User talk:{name}`. The window starts (`t0`) at the account's first action:
+  * the earliest of its contributions, deleted contributions and log entries as performer, account
+  * creation (`newusers`) left out, so an account registered long before it acted does not widen the
+  * window; without such an action, at `since`; without either, only `account` and `abuseLog` are
+  * read (besides the seeds) and nothing is found. The logs about the user pages are findings but do
+  * not move `t0`. The pages followed are:
   *   - the seeds' pages;
   *   - `User:{name}` and `User talk:{name}`, whose page ids are taken from the seeds, the window
   *     rows and the pages found below (a base page untouched since `t0` is not followed: it was
@@ -70,11 +74,16 @@ final case class SiteFindings(
   *     see: followed, so that its history decides). Over `budget` edits, only namespaces 3 to 5 are
   *     swept, newest first, at most `budget` of them, and `sweepTruncated` is set.
   *
-  * Each followed page is read from `t0` on (`History.carriers`); its base revision carrying a
-  * string before `t0` marks every finding of the page pre-attack (a page created in the window is
-  * never pre-attack). Deleted revisions are read for the titles of the deleted contributions and of
-  * the matched deletion logs. Log entries come from the seeds and from the window rows that carry a
-  * string (their hidden state read with `logsAbout` of their title).
+  * Each followed page is read from `t0` on (`History.carriers`), with its deleted revisions since
+  * `t0` (`deletedOf` of its title). Pre-attack is judged per page: its threshold is the account's
+  * first revision on it (live or deleted), else `t0`; when the revision just before the threshold
+  * (live or deleted) carries a string, every finding of the page is pre-attack, and the page is not
+  * dirty. A page the account created, or one created after `t0` and never edited by the account
+  * before, is not pre-attack unless such a revision carries. Deleted revisions are also read for
+  * the titles of the deleted contributions and of the deletion logs (`delete/delete` or
+  * `suppress/delete`) whose comment or target carries a string, also when that part is already
+  * suppressed. Log entries come from the seeds and from the window rows that carry a string (their
+  * hidden state read with `logsAbout` of their title).
   */
 object Finder:
 
@@ -103,7 +112,7 @@ object Finder:
             windowStart = None,
             startedAt = now
           )
-          options.since.orElse(seeds.earliest) match
+          seeds.firstAction.orElse(options.since) match
             case None     => m.unit(nothing)
             case Some(t0) =>
               m.map(FinderRun(reader, sensitive, options, t0).run(seeds)) { found =>
@@ -128,17 +137,26 @@ object Finder:
         m.flatMap(reader.logsBy(name)) { by =>
           m.flatMap(reader.logsAbout("User:" + name)) { user =>
             m.map(reader.logsAbout("User talk:" + name)) { talk =>
-              Seeds(contribs, deleted, (by ++ user ++ talk).distinctBy(_.logId))
+              Seeds(contribs, deleted, by, (user ++ talk).distinctBy(_.logId))
             }
           }
         }
       }
     }
 
+/** `by`: the account's log entries as performer; `about`: those about its user pages. */
 private[oversight] final case class Seeds(
     contribs: Vector[Rev],
     deleted: Vector[ArchivedRev],
-    logs: Vector[Log]
+    by: Vector[Log],
+    about: Vector[Log]
 ):
-  def earliest: Option[Instant] =
-    (contribs.map(_.timestamp) ++ deleted.map(_.timestamp) ++ logs.map(_.timestamp)).minOption
+  def logs: Vector[Log] = (by ++ about).distinctBy(_.logId)
+
+  /** The revision ids the account made, live and deleted. */
+  def revIds: Set[Long] = (contribs.map(_.revId) ++ deleted.map(_.revId)).toSet
+
+  /** The account's first action, account creation left out. */
+  def firstAction: Option[Instant] =
+    (contribs.map(_.timestamp) ++ deleted.map(_.timestamp) ++
+      by.filter(_.logType != "newusers").map(_.timestamp)).minOption
