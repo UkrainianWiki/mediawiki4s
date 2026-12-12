@@ -118,8 +118,8 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
     val blank = intercept[IllegalArgumentException](
       Sensitive(Seq("1 Example Street", " \u200B "), "ExampleVandal", NameLevel.Metadata)
     )
-    blank.getMessage should not include "Example"
+    blank.getMessage shouldBe "requirement failed: a sensitive string is blank"
     intercept[IllegalArgumentException](
       Sensitive(Seq("x"), " ", NameLevel.Metadata)
-    ).getMessage should not include "x "
+    ).getMessage shouldBe "requirement failed: the sensitive name is blank"
   }
