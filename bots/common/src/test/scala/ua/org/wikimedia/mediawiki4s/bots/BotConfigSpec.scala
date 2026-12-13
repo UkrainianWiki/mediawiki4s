@@ -1,0 +1,36 @@
+package ua.org.wikimedia.mediawiki4s.bots
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import ua.org.wikimedia.mediawiki4s.{ApiMessage, UserAgent}
+
+class BotConfigSpec extends AnyFlatSpec with Matchers:
+
+  private val contact = UserAgent("ExampleBot/1.0 (https://example.org/ExampleBot)")
+
+  "BotConfig" should "print only the code and module of a warning" in {
+    val printed = Vector.newBuilder[String]
+    val config =
+      BotConfig.forSite(Site("local", uri"http://localhost:8080/api.php"), contact, printed += _)
+    config.onWarning(ApiMessage("x", "1 Example Street", Some("query"), ujson.Null))
+    config.dryRun shouldBe false
+    printed.result() shouldBe Vector("warning x from query")
+  }
+
+  it should "refuse a Wikimedia host without an operator contact" in {
+    val site = Site.wikimedia("examplewiki", "https://xx.wikipedia.org")
+    site.endpoint.toString shouldBe "https://xx.wikipedia.org/w/api.php"
+    an[IllegalArgumentException] should be thrownBy BotConfig.forSite(
+      site,
+      UserAgent.Default,
+      _ => ()
+    )
+    noException should be thrownBy BotConfig.forSite(site, contact, _ => ())
+    noException should be thrownBy
+      BotConfig.forSite(
+        Site("local", uri"http://localhost:8080/api.php"),
+        UserAgent.Default,
+        _ => ()
+      )
+  }
