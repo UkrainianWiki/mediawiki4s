@@ -1,0 +1,9 @@
+{
+  "enumsAsString": ["add", "excludegroup", "group", "remove", "site", "tags"],
+  "moduleSources": ["CentralAuth", "GeoData", "Global Usage", "PageImages", "PageViewInfo", "TextExtracts"],
+  "output": "ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated",
+  "package": "ua.org.wikimedia.mediawiki4s.wikimedia.generated",
+  "registry": "WikimediaRegistry",
+  "source": "commons.wikimedia.org",
+  "testOutput": "ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated"
+}
