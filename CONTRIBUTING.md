@@ -12,7 +12,7 @@ The hooks need `python3` (or `python`) 3.8+ on the `PATH`; see [Private strings]
 
 ## CI
 
-Three jobs run on every pull request and on every push to `main`:
+Five jobs run on every pull request and on every push to `main`:
 
 - `private-strings` refuses personal data and local paths; see [Private strings](#private-strings).
 - `build` runs the commands a contributor runs locally, one step each, so the failing stage is
@@ -21,9 +21,14 @@ Three jobs run on every pull request and on every push to `main`:
   pull request replaces its run; every push to `main` is verified.
 - `generated` regenerates the request classes with `sbt generateModules` and fails on any modified,
   added or deleted file; see [Generated code](#generated-code). It needs no container and no secret.
+- `smoke` publishes the artifacts locally and builds and runs `smoke/`, a consumer, on the build's
+  Scala version and on the newest Scala 3, so a release that breaks a consumer is seen before it is
+  tagged.
+- `compat` runs `sbt compatCheck` against the last release; see [Compatibility](#compatibility).
 
 The workflow `Snapshot refresh` runs only when a maintainer starts it; see
-[Generated code](#generated-code).
+[Generated code](#generated-code). The workflow `Release` runs from a `v{version}` tag; see
+[Releasing](#releasing).
 
 Tests that call a live wiki are tagged `Integration` and run only with `MEDIAWIKI4S_INTEGRATION=1`.
 No workflow sets it, so they never run in CI.
@@ -159,6 +164,32 @@ Then run `sbt "snapshotParamInfo {set} {endpoint}"` with an operator contact in
 `sbt generateModules`. The generator and the `generated` job pick the set up without a change; the
 `Snapshot refresh` workflow records `core` only.
 
+## Extension packs
+
+`snapshots/` holds three sets: `core` (the stock container), `wikibase` (recorded from
+`www.wikidata.org`) and `wikimedia` (recorded from `commons.wikimedia.org`); the packs
+`ext-wikibase` and `ext-wikimedia` generate their request sides from the last two. In a set's
+`set.json`, `moduleSources` lists the `source` values that `paraminfo` reports for the modules to
+keep (not always the extension that owns a module: Wikidata's repository modules report
+`WikibaseClient`), and `enumsAsString` lists the unprefixed parameter names whose values people
+define on the wiki, so the snapshot stores none of them.
+
+A Wikimedia set is refreshed by hand, by a maintainer, never by a workflow or CI: one wiki at a
+time, at least 60 seconds between two crawls, with an operator contact in `MEDIAWIKI4S_USER_AGENT`
+on the command and never in a file:
+
+```bash
+MEDIAWIKI4S_USER_AGENT='{operator user agent with contact}' \
+  sbt "snapshotParamInfo wikimedia https://commons.wikimedia.org/w/api.php"
+sbt generateModules
+```
+
+Review `git diff snapshots/` before committing: no account name, wiki id, tag or language code may
+appear among the recorded values (add the parameter to `enumsAsString` and record again if one
+does), and a removed value or parameter is a break for callers, which the `compat` job names.
+Commit the snapshot, then the generated files, each apart from hand-written changes. A snapshot
+file is never edited by hand. A pack describes the wiki on the day it was recorded.
+
 ### Adding a field to a selection
 
 A response type never uses `Option` to mean "this prop was not requested": a module with selectable
@@ -169,6 +200,18 @@ Which of these applies is decided by reading the module's PHP source in MediaWik
 version, not by a recording, which cannot show an omission; the field's scaladoc gives the reason.
 An empty string or 0 that means "none" reads as `None`. The selection's prop value must be one the
 module's generated metadata lists, or the binding refuses it.
+
+## Compatibility
+
+The policy for the published artifacts, and what a snapshot refresh may change, is in
+[docs/compatibility.md](docs/compatibility.md). `sbt compatCheck` enforces the binary and TASTy
+part against the last release.
+
+## Releasing
+
+A release is made from a `v{version}` tag through the protected `release` environment, the only
+place release secrets exist; the owner's steps are in [docs/releasing.md](docs/releasing.md). No
+task or script publishes anything.
 
 ## Tests that write
 
@@ -189,7 +232,7 @@ The output of `env` contains a generated password: do not print or save it. The 
 - `MEDIAWIKI4S_CONTAINER_URL`: the API endpoint, by default `http://localhost:8080/api.php`; a host that is not a loopback host is refused. `MEDIAWIKI4S_CONTAINER_PORT` sets the port the script uses.
 - `MEDIAWIKI4S_CONTAINER_BOT_USER` and `MEDIAWIKI4S_CONTAINER_BOT_PASSWORD`: the bot password generated at install, which the container specs log in with.
 - `MEDIAWIKI4S_CONTAINER_ADMIN_USER` and `MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD`: the main account and its password generated at install, which `ClientLoginContainerSpec` logs in with through `clientlogin`.
-- `MEDIAWIKI4S_BOT_USER`, `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, `MEDIAWIKI4S_ACCOUNT_USER` and `MEDIAWIKI4S_ACCOUNT_PASSWORD`: what `Credentials.fromEnv` reads for a program that uses the library, in that order of preference. No test reads them from the environment.
+- `MEDIAWIKI4S_BOT_USER`, `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, `MEDIAWIKI4S_ACCOUNT_USER` and `MEDIAWIKI4S_ACCOUNT_PASSWORD` (the last two pair the account's own login with `clientlogin`): what `Credentials.fromEnv` reads for a program that uses the library, in that order of preference. No test reads them from the environment.
 
 ## Private strings
 
