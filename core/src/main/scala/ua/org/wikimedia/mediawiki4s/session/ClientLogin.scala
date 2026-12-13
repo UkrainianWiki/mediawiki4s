@@ -38,6 +38,18 @@ object ClientLogin:
     *   always sent: `formatFields` sets `!empty($field['optional'])`
     * @param sensitive
     *   always sent: `formatFields` sets `!empty($field['sensitive'])`
+    * @param value
+    *   the value of a `hidden` field, which the answer must send back as it is (a captcha's id),
+    *   the text of a `null` field, or the default of another kind. `Option`: `formatFields` copies
+    *   `value` only when the field's info has one (`array_intersect_key` with `type` and `value`),
+    *   and `getFieldInfo` declares it optional; a `null` the info holds reads as `None` too. A
+    *   number or a boolean reads as its JSON text, which is what the answer sends back.
+    * @param options
+    *   the choices of a `select` or `multiselect` field, value -> label, in the order sent. Empty
+    *   when the server sends none: `formatFields` sends `options` only when the field's info has
+    *   them (`isset( $field['options'] )`), which `getFieldInfo` gives only for those two kinds; a
+    *   field without choices and a choice list that is empty mean the same, so there is no
+    *   `Option`.
     */
   final case class Field(
       name: String,
@@ -45,7 +57,9 @@ object ClientLogin:
       label: String,
       help: String,
       optional: Boolean,
-      sensitive: Boolean
+      sensitive: Boolean,
+      value: Option[String],
+      options: Vector[(String, String)]
   )
 
   /** One authentication request the wiki needs answered, from
@@ -244,7 +258,11 @@ object ClientLogin:
   private val TokenName: String =
     ClientLoginParams.meta.parameters.find(_.name == "token").fold("logintoken")(_.wireName)
 
-  /** The login token after the other parameters, so a body cut short does not end in a valid one.
+  /** Moves the login token after the request's other parameters, so it follows the account and the
+    * answer's fields. That is all it guarantees on the wire: `Pipeline.encode` appends `format`,
+    * `formatversion` and `errorformat` after the caller's parameters and moves only a parameter
+    * named `token` to the very end, so the body ends `logintoken`, then the fixed parameters, as
+    * the bot-password login's `lgtoken` does.
     */
   private def tokenLast(request: ApiRequest): ApiRequest =
     val (token, others) = request.params.partition(_._1 == TokenName)
@@ -266,19 +284,36 @@ object ClientLogin:
       fields.iterator.map(field).toVector
     )
 
-  private def field(name: String, value: ujson.Value): Field =
-    val info = value.objOpt.getOrElse(missing("clientlogin.requests[].fields[]"))
+  private def field(name: String, json: ujson.Value): Field =
+    val info = json.objOpt.getOrElse(missing("clientlogin.requests[].fields[]"))
     def string(key: String): String =
       info.get(key).flatMap(_.strOpt).getOrElse(missing(s"clientlogin.requests[].fields[].$key"))
     def flag(key: String): Boolean =
       info.get(key).flatMap(_.boolOpt).getOrElse(missing(s"clientlogin.requests[].fields[].$key"))
+    val value = info.get("value").flatMap {
+      case ujson.Null   => None
+      case ujson.Str(v) => Some(v)
+      case other        => Some(ujson.write(other))
+    }
+    val options = info.get("options") match
+      case None          => Vector.empty
+      case Some(choices) =>
+        choices.objOpt
+          .getOrElse(missing("clientlogin.requests[].fields[].options"))
+          .iterator
+          .map { (choice, label) =>
+            choice -> label.strOpt.getOrElse(missing("clientlogin.requests[].fields[].options[]"))
+          }
+          .toVector
     Field(
       name,
       string("type"),
       string("label"),
       string("help"),
       flag("optional"),
-      flag("sensitive")
+      flag("sensitive"),
+      value,
+      options
     )
 
   private def missing(what: String): Nothing =

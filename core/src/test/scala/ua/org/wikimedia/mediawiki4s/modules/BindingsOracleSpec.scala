@@ -609,7 +609,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ClientLogin.continueRequest(Map.empty, fakeToken),
       ClientLogin.continueRequest(Map("OATHToken" -> "123456"), fakeToken)
     ).foreach { r =>
-      check(asSent(r).copy(params = r.params.filterNot(p => dynamic(p._1))), "clientlogin") shouldBe
+      val sent = asSent(r)
+      check(sent.copy(params = sent.params.filterNot(p => dynamic(p._1))), "clientlogin") shouldBe
         empty
     }
 

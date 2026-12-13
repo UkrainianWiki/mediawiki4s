@@ -28,7 +28,7 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
       """"optional":false,"sensitive":false}}}],"message":"Enter the code.",""" +
       """"messagecode":"oathauth-auth-ui"}}"""
 
-  private val fail =
+  private val failed =
     """{"clientlogin":{"status":"FAIL","message":"Incorrect username or password entered.",""" +
       """"messagecode":"wrongpassword","canpreservestate":false}}"""
 
@@ -45,13 +45,15 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
     "required",
     "Example second factor",
     "ExampleAdmin",
-    Vector(Field("OATHToken", "string", "Code", "The six digits.", false, false))
+    Vector(
+      Field("OATHToken", "string", "Code", "The six digits.", false, false, None, Vector.empty)
+    )
   )
 
   "decode" should "read each of the five statuses" in {
     decode(answer(pass)) shouldBe Status.Pass("ExampleAdmin")
     decode(answer(ui)) shouldBe Status.Ui("Enter the code.", Vector(secondFactor))
-    decode(answer(fail)) shouldBe
+    decode(answer(failed)) shouldBe
       Status.Fail("Incorrect username or password entered.", "wrongpassword")
     decode(answer(redirect)) shouldBe Status.Redirect("https://example.org/auth", Vector.empty)
     decode(answer(restart)) shouldBe Status.Restart("Start again.")
@@ -80,14 +82,73 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
           "Reset",
           "ExampleAdmin",
           Vector(
-            Field("password", "password", "New", "A new password.", false, true),
-            Field("retype", "password", "Again", "The same again.", false, true),
-            Field("skipReset", "button", "Skip", "Keep it.", true, false)
+            Field(
+              "password",
+              "password",
+              "New",
+              "A new password.",
+              false,
+              true,
+              None,
+              Vector.empty
+            ),
+            Field(
+              "retype",
+              "password",
+              "Again",
+              "The same again.",
+              false,
+              true,
+              None,
+              Vector.empty
+            ),
+            Field("skipReset", "button", "Skip", "Keep it.", true, false, None, Vector.empty)
           )
         ),
         AuthRequest("ExampleNoticeRequest", "primary-required", "Notice", "ExampleAdmin", Vector())
       )
     )
+  }
+
+  it should "read a field's value and options, and none for a field without them" in {
+    // As ConfirmEdit asks for a captcha on a login after a wrong password: a hidden id that the
+    // answer sends back, a null-type field that only shows its text, and the word to type.
+    val captcha =
+      """{"clientlogin":{"status":"UI","message":"Solve the captcha.","messagecode":"c",""" +
+        """"requests":[{"id":"ExampleCaptchaRequest","metadata":{},"required":"required",""" +
+        """"provider":"Captcha","account":"ExampleCaptchaRequest","fields":{""" +
+        """"captchaId":{"type":"hidden","value":"5001","label":"Id","help":"The captcha.",""" +
+        """"optional":false,"sensitive":false},""" +
+        """"captchaInfo":{"type":"null","value":"Type the word you see.","label":"Info",""" +
+        """"help":"How to answer.","optional":true,"sensitive":false},""" +
+        """"captchaWord":{"type":"string","label":"Word","help":"The word.",""" +
+        """"optional":false,"sensitive":false},""" +
+        """"exampleLanguage":{"type":"select","value":"en","options":{"en":"English",""" +
+        """"uk":"Ukrainian","0":"Other"},"label":"Language","help":"A language.",""" +
+        """"optional":true,"sensitive":false},""" +
+        """"exampleFlags":{"type":"multiselect","options":{},"label":"Flags","help":"None.",""" +
+        """"optional":true,"sensitive":false},""" +
+        """"exampleNull":{"type":"checkbox","value":null,"label":"Keep","help":"Stay.",""" +
+        """"optional":true,"sensitive":false},""" +
+        """"exampleCount":{"type":"string","value":3,"label":"Count","help":"A number.",""" +
+        """"optional":true,"sensitive":false}}}]}}"""
+    decode(answer(captcha)) match
+      case Status.Ui(_, Vector(request)) =>
+        request.fields.map(f => (f.name, f.kind, f.value, f.options)) shouldBe Vector(
+          ("captchaId", "hidden", Some("5001"), Vector.empty),
+          ("captchaInfo", "null", Some("Type the word you see."), Vector.empty),
+          ("captchaWord", "string", None, Vector.empty),
+          (
+            "exampleLanguage",
+            "select",
+            Some("en"),
+            Vector("en" -> "English", "uk" -> "Ukrainian", "0" -> "Other")
+          ),
+          ("exampleFlags", "multiselect", None, Vector.empty),
+          ("exampleNull", "checkbox", None, Vector.empty),
+          ("exampleCount", "string", Some("3"), Vector.empty)
+        )
+      case other => fail(s"not one UI request: $other")
   }
 
   it should "fail with DecodeError for an unknown status or a missing value the status always has" in {
@@ -108,7 +169,16 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
         """{"id":"R","metadata":{},"required":"required","provider":"p","account":"a"}]}}""",
       """{"clientlogin":{"status":"UI","message":"m","messagecode":"c","requests":[""" +
         """{"id":"R","metadata":{},"required":"required","provider":"p","account":"a",""" +
-        """"fields":{"f":{"type":"string","label":"l","optional":false,"sensitive":false}}}]}}"""
+        """"fields":{"f":{"type":"string","label":"l","optional":false,"sensitive":false}}}]}}""",
+      // Options that are not an object of labels.
+      """{"clientlogin":{"status":"UI","message":"m","messagecode":"c","requests":[""" +
+        """{"id":"R","metadata":{},"required":"required","provider":"p","account":"a",""" +
+        """"fields":{"f":{"type":"select","options":["a"],"label":"l","help":"h",""" +
+        """"optional":false,"sensitive":false}}}]}}""",
+      """{"clientlogin":{"status":"UI","message":"m","messagecode":"c","requests":[""" +
+        """{"id":"R","metadata":{},"required":"required","provider":"p","account":"a",""" +
+        """"fields":{"f":{"type":"select","options":{"a":1},"label":"l","help":"h",""" +
+        """"optional":false,"sensitive":false}}}]}}"""
     )
     broken.foreach(json => withClue(json)(intercept[DecodeError](decode(answer(json)))))
   }
