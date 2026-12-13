@@ -49,16 +49,30 @@ object ContainerWiki:
   val BotUserVariable = "MEDIAWIKI4S_CONTAINER_BOT_USER"
   val BotPasswordVariable = "MEDIAWIKI4S_CONTAINER_BOT_PASSWORD"
 
+  /** The variables `scripts/mediawiki-container.sh env` exports for the main account's password,
+    * generated at install.
+    */
+  val AdminUserVariable = "MEDIAWIKI4S_CONTAINER_ADMIN_USER"
+  val AdminPasswordVariable = "MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD"
+
   /** The container's bot password, from the environment; an `IllegalStateException` names a
     * variable that is unset or blank, never a value.
     */
   def credentials: Credentials.BotPassword =
-    def required(name: String): String =
-      sys.env
-        .get(name)
-        .filterNot(_.isBlank)
-        .getOrElse(throw IllegalStateException(s"$name is not set"))
     Credentials.BotPassword(required(BotUserVariable), required(BotPasswordVariable))
+
+  /** The container's main account and its password, for `clientlogin`, from the environment; an
+    * `IllegalStateException` names a variable that is unset or blank, never a value. Log in with it
+    * only after [[requireExampleWiki]].
+    */
+  def account: Credentials.Account =
+    Credentials.Account(required(AdminUserVariable), required(AdminPasswordVariable))
+
+  private def required(name: String): String =
+    sys.env
+      .get(name)
+      .filterNot(_.isBlank)
+      .getOrElse(throw IllegalStateException(s"$name is not set"))
 
   /** The name `setup.sh` gives the container's wiki. */
   val SiteName = "ExampleWiki"

@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.ModuleInfo
-import ua.org.wikimedia.mediawiki4s.session.{SessionCore, UserInfo}
+import ua.org.wikimedia.mediawiki4s.session.{ClientLogin, Credentials, SessionCore, UserInfo}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
@@ -596,6 +596,22 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       "login"
     ) shouldBe empty
     check(asSent(SessionCore.logoutRequest(fakeToken)), "logout") shouldBe empty
+    // `username`, `password` and an answer's fields are the dynamic parameters of the wiki's
+    // authentication requests, which paraminfo does not list.
+    val dynamic = Set("username", "password", "OATHToken")
+    Seq(
+      ClientLogin.firstRequest(
+        Credentials.Account("ExampleAdmin", "not-a-real-password"),
+        fakeToken,
+        "https://example.org/w/api.php"
+      ),
+      ClientLogin.continueRequest(Map.empty, fakeToken),
+      ClientLogin.continueRequest(Map("OATHToken" -> "123456"), fakeToken)
+    ).foreach { r =>
+      val sent = asSent(r)
+      check(sent.copy(params = sent.params.filterNot(p => dynamic(p._1))), "clientlogin") shouldBe
+        empty
+    }
 
     // Every parameter the two bindings can send is in a request above.
     val sent = (edits ++ uploads).flatMap(_.params.map(_._1)).toSet

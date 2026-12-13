@@ -3,7 +3,7 @@
 #   up    start the container, install the wiki once, print the API endpoint
 #   down  remove the container and all its data
 #   url   print the API endpoint
-#   env   print export lines for eval: the endpoint and the bot password generated at install
+#   env   print export lines for eval: the endpoint, and the bot and account passwords generated at install
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
