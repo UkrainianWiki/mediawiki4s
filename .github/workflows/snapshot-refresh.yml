@@ -80,6 +80,8 @@ jobs:
         run: scripts/mediawiki-container.sh down
       - name: Regenerate
         run: sbt -Dsbt.color=false generateModules
+      - name: Regenerate the coverage report
+        run: sbt -Dsbt.color=false coverageReport
       - name: Anything changed
         id: changes
         run: |
@@ -137,11 +139,12 @@ jobs:
             exit 1
           fi
           git checkout -B snapshot-refresh
-          # data and generated code only: snapshots/ and the directories each set.json names (a
+          # data and generated code only: snapshots/, docs/coverage.md and the directories each set.json names (a
           # directory that does not exist, such as the tests of a set without examples, is skipped)
           python3 -I - <<'PY' > "$RUNNER_TEMP/paths.txt"
           import glob, json, os
           print("snapshots")
+          print("docs/coverage.md")
           for f in sorted(glob.glob("snapshots/*/set.json")):
               s = json.load(open(f))
               for key in ("output", "testOutput"):

@@ -135,6 +135,9 @@ addCommandAlias("snapshotParamInfo", "codegen/run snapshot")
 // sbt generateModules writes every set under snapshots/ to its output directories, then formats.
 addCommandAlias("generateModules", "codegen/run generate; scalafmtAll")
 
+// sbt coverageReport writes docs/coverage.md: modules reachable, with generated parameters, typed.
+addCommandAlias("coverageReport", "codegen/run coverage")
+
 lazy val root = project
   .in(file("."))
   .aggregate(core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen)
