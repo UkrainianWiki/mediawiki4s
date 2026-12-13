@@ -38,6 +38,8 @@ The crawl reads the endpoint from `MEDIAWIKI4S_CONTAINER_URL` (default `http://l
 
 `snapshots/` holds three sets: `core` (the container), `wikibase` (the Wikibase modules, from `www.wikidata.org`) and `wikimedia` (the Wikimedia extension modules, from `commons.wikimedia.org`). The two Wikimedia sets are refreshed by hand, one wiki at a time with at least 60 s between the crawls, never by a workflow: `sbt "snapshotParamInfo {set} {endpoint}"` with `MEDIAWIKI4S_USER_AGENT` set on the command (the crawl of a live wiki refuses to start without it); a snapshot file is never edited by hand.
 
+The build runs on sbt 1.13.1. Versions come from git tags (sbt-dynver, through sbt-ci-release): `v0.1.0` gives `0.1.0`, an untagged commit `0.0.0+{n}-{sha}-SNAPSHOT`; the POM settings (Apache-2.0, `ua.org.wikimedia`) are in `build.sbt`, and nothing is published by a task.
+
 Code formatting uses Scalafmt 3.11.5 (max column 100, `scala3` dialect):
 ```bash
 sbt scalafmtAll scalafmtSbt            # Format all sources and the build files

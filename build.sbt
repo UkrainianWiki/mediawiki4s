@@ -1,4 +1,19 @@
-ThisBuild / version := "0.1.0-SNAPSHOT"
+val ProjectUrl = "https://github.com/UkrainianWiki/scalawiki-new"
+val OrgAccount = "UkrainianWiki"
+
+inThisBuild(
+  List(
+    organization := "ua.org.wikimedia",
+    homepage := Some(url(ProjectUrl)),
+    licenses := List(License.Apache2),
+    developers := List(
+      Developer(OrgAccount, OrgAccount, "", url(s"https://github.com/$OrgAccount"))
+    ),
+    scmInfo := Some(ScmInfo(url(ProjectUrl), s"scm:git:$ProjectUrl.git")),
+    versionScheme := Some("early-semver"),
+    scalacOptions ++= Seq("-java-output-version", "17")
+  )
+)
 
 ThisBuild / scalaVersion := "3.9.0"
 
@@ -26,6 +41,7 @@ lazy val model = project
   .in(file("model"))
   .settings(
     name := "mediawiki4s-model",
+    description := "Shared data model of mediawiki4s: titles, namespaces and page, revision, file and account records, without HTTP",
     libraryDependencies += "com.lihaoyi" %% "upickle" % "4.4.1"
   )
 
@@ -35,6 +51,7 @@ lazy val core = project
   .settings(
     integrationSettings,
     name := "mediawiki4s-core",
+    description := "MediaWiki Action API client for Scala 3: request pipeline, query engine, session and typed module bindings",
     // sbt forbids core(test) -> testkit -> core, so core's tests compile the kit's sources
     Test / unmanagedSourceDirectories +=
       (ThisBuild / baseDirectory).value / "testkit" / "src" / "main" / "scala",
@@ -52,7 +69,10 @@ lazy val core = project
 lazy val testkit = project
   .in(file("testkit"))
   .dependsOn(core)
-  .settings(name := "mediawiki4s-testkit")
+  .settings(
+    name := "mediawiki4s-testkit",
+    description := "Scripted sttp backend and fixtures for testing code that uses mediawiki4s"
+  )
 
 lazy val cats = project
   .in(file("cats"))
@@ -60,6 +80,7 @@ lazy val cats = project
   .settings(
     integrationSettings,
     name := "mediawiki4s-cats",
+    description := "fs2 streams and a cats-effect runtime for mediawiki4s",
     libraryDependencies ++= Seq(
       "com.softwaremill.sttp.client4" %% "cats" % SttpVersion,
       "org.typelevel" %% "cats-effect" % CatsEffectVersion,
@@ -74,6 +95,7 @@ lazy val zio = project
   .settings(
     integrationSettings,
     name := "mediawiki4s-zio",
+    description := "ZIO streams and runtime for mediawiki4s",
     libraryDependencies ++= Seq(
       "com.softwaremill.sttp.client4" %% "zio" % SttpVersion,
       "dev.zio" %% "zio" % ZioVersion,
@@ -88,6 +110,7 @@ lazy val pekko = project
   .settings(
     integrationSettings,
     name := "mediawiki4s-pekko",
+    description := "Pekko Streams sources for mediawiki4s",
     libraryDependencies ++= Seq(
       "com.softwaremill.sttp.client4" %% "pekko-http-backend" % SttpVersion,
       "org.apache.pekko" %% "pekko-stream" % PekkoVersion,
@@ -103,6 +126,7 @@ lazy val extWikibase = project
   .settings(
     integrationSettings,
     name := "mediawiki4s-ext-wikibase",
+    description := "Wikibase modules for mediawiki4s, generated from a wikidata.org snapshot",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
@@ -112,6 +136,7 @@ lazy val extWikimedia = project
   .settings(
     integrationSettings,
     name := "mediawiki4s-ext-wikimedia",
+    description := "Wikimedia extension modules for mediawiki4s, generated from a commons.wikimedia.org snapshot",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
