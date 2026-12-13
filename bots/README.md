@@ -125,21 +125,30 @@ repeats a value given (it may be a string typed in the wrong place).
    pages linking to them, the pages of window rows whose summary or title matches, the search hits
    (below), and the pages the diff sweep finds: every edit of the window, in every namespace, whose
    added or removed lines hold a whole string. Each followed page is read from the window's start,
-   with its deleted revisions; diffs locate where a string appears and disappears, and full text is
-   read only there to confirm. A page that carried a string before the account's first edit on it
-   is "pre-attack": its findings are handed off, never suppressed. The bot prints the operator's
-   rights it found on each wiki.
+   with its deleted revisions; diffs locate where a string appears and disappears (a change whose
+   lines, or the unchanged lines the diff shows around them, hold a word of a string), and full
+   text is read only there to confirm. A page counts as carrying a string now only when its current
+   text, read whole, matches. The deleted revisions of every page deleted in the window are read
+   too, whatever its deletion log says. `User:{name}` and `User talk:{name}` are looked up by title
+   (one query), so a page of that name made before the account's first action is reported as a title
+   that carries the name. A page that carried a string before the account's first edit on it is
+   "pre-attack": its findings are handed off, never suppressed. Every text read is also checked for
+   near misses (below, "Matching"). The bot prints the operator's rights it found on each wiki.
 5. **Plan.** Per wiki: the stop, the clean edits (each with its page id, its title and a preview,
    both masked), the suppressions (requests and items) and the hand-offs by reason, with the
    number of the wiki's oversighters; then each wiki not searched with why.
 6. **Confirm.** `apply? (yes / no / per wiki)`. `yes` applies everything, any other answer nothing.
-   `per wiki` asks about the global lock, then about each wiki with work; a wiki without work is
-   still verified. When the operator declines a planned global lock, every wiki is planned again
-   without it (the author hidden item by item, local blocks); wikis answered `yes` and wikis still
-   without work are applied, a wiki that was without work and gains some in the new plan is shown
-   and asked about, and one not accepted is reported `not applied (lock declined)`. The report
-   says `global lock: declined (not applied)`, and the run ends with exit 1.
-7. **Apply.** The global lock first, then every chosen wiki at once, each in the exposure order:
+   `per wiki` asks about the global lock first, alone, and sends it at once when accepted; then it
+   asks about each wiki with work, one by one, on the plan the wiki then has; a wiki without work is
+   still verified, and a wiki answered `no` is reported `not applied`. When the operator declines a
+   planned global lock, or the lock is sent and not done (refused or failed), every wiki is planned
+   again without it (the author hidden item by item, local blocks) before any wiki is asked about,
+   and each wiki's new plan is shown before its question; even after `yes`, a wiki whose plan the
+   lock changed is shown and asked again. A wiki not accepted then is reported
+   `not applied (lock declined)` or `not applied (lock not done)`. The report says
+   `global lock: declined (not applied)` for a declined lock, and the run ends with exit 1.
+7. **Apply.** Every chosen wiki at once (the global lock was sent at the confirmation), each in the
+   exposure order:
    the stop, the clean edits (the current text, which every reader sees), the summaries, authors
    and log entries, then the older revisions' text. Every write is paced by the library and
    honours `maxlag`; a refused item is recorded with the wiki's code and not retried by the bot.
@@ -172,7 +181,14 @@ is suppressed again.
 **The stop.** A steward with `centralauth-lock` gets a global lock, hidden (`suppressed`) when the
 name is sensitive, the operator has `centralauth-suppress` and the account has at most 1000 global
 edits. The global hide does not reach a wiki where the account already holds a block of any kind
-(CentralAuth cannot place its own there), so there the author is suppressed item by item. Every
+(CentralAuth cannot place its own there), so there the author is suppressed item by item. Nor is it
+relied on for an account that is already hidden (a hide made earlier changes nothing when asked
+again, and its local suppression may never have landed), nor once the lock was not done: the wikis
+are then planned again with the author suppressed item by item, shown and confirmed before
+anything is written. CentralAuth suppresses the name on the account's wikis through the job queue,
+in batches (`$wgCentralAuthWikisPerSuppressJob`, 10 in REL1_43): until those jobs have run on a
+wiki, its first verification may read `rerun` or `check` for the author; run the bot again once
+the jobs have run. Every
 wiki where the global hide does not hide the name gets an infinite sitewide block, where the
 operator has `block` and no such block stops the account already; a block that does not stop it
 (partial or finite) is replaced (`reblock`). With a sensitive name the bot then suppresses its own
@@ -189,9 +205,16 @@ removed or replaced a template or a category line, or whose change the reader ca
 than tagging. When the revision that brought the string is the account's, it undoes the account's
 revisions, newest first, which keeps later edits. Otherwise (someone else restored or
 quoted the text), and wherever the current text still matches after the undos, it replaces only the
-matched passages with `[removed]`. Each is saved guarded by the revision it read; a redaction reads
-the page by its id first, and a page whose title changed since the search is refused (`moved`) and
-not saved. The summary is fixed and carries no string and no name.
+matched passages with `[removed]`. A restore is saved guarded by the revision it read, and a
+redaction reads the page by its id first and is saved guarded by that read; an undo sends no guard,
+since the later edits are what it keeps. A page whose title changed since the search is refused
+(`moved`) and not saved. The summary is fixed and carries no string and no name. Each undo saves a
+revision, which is public history once a later one is saved over it and may still carry a string
+(undoing the newer of two edits leaves the older one's): the bot reads back the text of every
+revision it saved before the last, suppresses the text of those that still match (or that it
+cannot read) with the older revisions, and the report counts them (`revisions saved on the way
+that carry a string`). The verification reads the operator's own revisions on each cleaned page
+since the search started too.
 
 ## The name
 
@@ -222,7 +245,12 @@ the same way, one base character with its combining marks at a time:
 - every run of other characters (punctuation, spaces, symbols) is one space.
 
 A match must then start and end on a word boundary: no letter, digit or mark right before or after
-it.
+it. An occurrence that misses a boundary (`x1 Example Street`, `ExampleVandal2`) is a near miss: it
+is never matched, found or suppressed on that basis, since it may be a different word, but every
+text the search reads (page texts, diffs, deleted revisions, summaries, titles, log entries,
+authors) is checked for near misses, and a wiki where any were seen reads `check`, with the number
+of texts that hold one (`near misses: N`), in the plan shown and in the report, for the operator
+to read by hand.
 
 ## Search
 
@@ -249,11 +277,20 @@ operator's: the bot neither writes nor deletes it.
 Every wiki is worked on at once (one virtual thread each; `--parallelism N` caps it), since the
 limits are per wiki. Within a wiki the bot is one logged-in session, its writes spaced by the
 library's write interval (10 s), except where the operator has `noratelimit`: there it opens
-`--writers N` sessions (default 4), each without a write interval and one write at a time, and
-splits the wiki's work between them by page, reads included: a page's history reads, its clean
-edit and the suppressions of its revisions run on one session, in that order. `maxlag` is always
-honoured. The diff sweep reads every edit of the window, so a large wiki takes longer rather than
-being swept in part.
+`--writers N` more sessions (default 4, so N+1 in all on that wiki), each without a write interval
+and one write at a time, and splits the wiki's work between them by page, reads included: a page's
+history reads, its clean edit and the suppressions of its revisions run on one session, in that
+order. `maxlag` is always honoured. The diff sweep reads every edit of the window, so a large wiki
+takes longer rather than being swept in part.
+
+The window is read one answer of the wiki at a time and never held whole: of it the bot keeps only
+the rows that match, the titles of the deleted pages and the pages the diff sweep hit, and the
+verification keeps as little, so memory grows with what is found, not with the window. What does
+grow with the account is its own contributions, deleted contributions and logs, the followed
+pages' histories (read one page at a time per session) and the findings. The default JVM heap (a
+quarter of the machine's memory) suits an ordinary account; for one with a very long history, give
+the `java` command more (`java -Xmx8g -cp "$CP" …`). A run that runs out of memory stops with an
+error and writes nothing more; rerun it with more memory.
 
 ## The report, the hand-off list and the saved plan
 
@@ -262,9 +299,11 @@ A wiki's state after the run is one of:
 - `clean`: everything planned is hidden, nothing matched is still visible, the account is stopped;
 - `handed off`: as clean, with hand-offs left;
 - `check`: something matched is still visible to an anonymous reader (a page whose title carries a
-  string stays so until the operator deletes it), or the account was to be stopped there and is not;
+  string stays so until the operator deletes it), the account was to be stopped there and is not, or
+  the search saw near misses there (`near misses: N`);
 - `rerun`: a planned part is not hidden, or the account (or a matching edit) acted during the run;
-- `not verified`, `not applied (lock declined)`, or `not searched` (with the reason).
+- `not verified`, `not applied` (answered `no`), `not applied (lock declined)`,
+  `not applied (lock not done)`, or `not searched` (with the reason).
 
 The hand-off list has one line per item: `wiki {id}: {type} {id}; hide {parts}; reason {reason};
 link {link}`, built from ids only. The reasons: `NoRight:{right}`, `TitleCarriesString`, `AbuseLog`,
@@ -307,24 +346,22 @@ what is still visible.
   revisions instead of restoring (and keeps it).
 - The matcher's word-boundary rule: a string or the name glued to letters or digits on either side
   (`x1 Example Street`, `ExampleVandal2`) is not matched, so it is neither found, nor planned, nor
-  masked on screen. A copy whose composed accents differ from the string's (`é` against `e`) is
-  not matched either.
+  masked on screen. It is counted as a near miss in every text the search reads, and the wiki reads
+  `check` with the count, so the operator reads those texts by hand; a near miss in a text the
+  search never reads (a page outside the followed pages, the sweep's diffs and the window rows) is
+  not seen. A copy whose composed accents differ from the string's (`é` against `e`) is not matched
+  or counted.
 - The diff sweep is complete and therefore slow on a large wiki or a long window.
 - Recent changes keep 30 days on Wikimedia. For an older window the bot reads every revision
   (`list=allrevisions`) and every log entry instead, which is slower and holds no deleted
   revisions: those are reached through the account's own deleted contributions, the followed pages
-  and the deletion logs that carry a string. Another user's revisions on a page deleted in the
-  window, whose deletion log entry carries no string, are not searched.
-- A diff the wiki refuses with `nosuchrevid` (a revision gone from where the wiki looks, such as
-  one deleted while the search reads it) fails that wiki's search instead of being followed: the
-  wiki is reported not searched; rerun.
+  and the deletion log entries of the window (every page deletion's title is read for its deleted
+  revisions). A deletion whose action is hidden from the operator gives no title to read.
 - CentralAuth (the global account, lock and hide) is tested only by scripted answers taken from its
   source, never against a server; so is a refused lock that left part of the change applied, which
   the bot reads back and reports. A central wiki without CentralAuth stops the run at the account
   read; the lock itself would fail there with a missing token type before anything is sent, not as
   an unavailable module (`ModuleUnavailable`).
-- A wiki answered `yes` before the operator declined the global lock gets its new plan announced in
-  one line, not asked again.
 - `reblock` replaces one block: an account with several blocks (multiblocks) has its block refused.
 - The bot finds its own block log entry as the latest block entry the operator made for the account,
   with no time bound: replica lag, or another block of the same account by the same operator at the

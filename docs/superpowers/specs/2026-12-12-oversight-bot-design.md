@@ -213,9 +213,12 @@ undoes each of the account's revisions (`action=edit` with `undo` and `undoafter
 edits. Where the current text still matches after that (an undo conflict, a noticeboard report that
 quotes the data, an editor who restored the vandal's version), the bot replaces only the matched
 passage with a neutral placeholder (`[removed]`). Every clean edit is in the plan as a masked diff and
-is made only after confirmation, so no one's other text is lost silently; it is saved with the
-library's guarded `edit` (based on the revision it read, an edit conflict read again). The bot's own
-summary is fixed and neutral and carries no string and no account name.
+is made only after confirmation, so no one's other text is lost silently; a restore and a redaction
+are saved with the library's guarded `edit` (based on the revision it read, an edit conflict read
+again), an undo without a guard (the later edits are what it keeps). Every revision a clean edit
+saves before its last is read back, and the text of one that still carries a string is suppressed
+with the older revisions (decided at the final review). The bot's own summary is fixed and neutral
+and carries no string and no account name.
 
 ### Search (decided: the builder's call, recorded)
 
@@ -382,8 +385,21 @@ The plan's own decisions, and those taken while it was carried out, recorded her
 - **No `hidename`** (the login research): the bot blocks without the hide, suppresses the authors
   item by item, hands off the name hide, and with a sensitive name suppresses the target of its own
   block log entry.
-- **A declined global lock** re-plans every wiki without it; a wiki that gains work in the new plan
-  is asked about again, and the report says the lock was declined.
+- **The global lock is asked about first** (decided at the final review): with `per wiki` it is
+  asked alone and sent at once; when declined, or sent and not done, every wiki is planned again
+  without it before any wiki is asked about, each wiki is asked on the plan it then has (shown
+  first), and the report says the lock was declined. An account that is already hidden is never
+  relied on to be hidden again: its wikis get the author suppressed item by item. CentralAuth
+  suppresses a hidden name on the wikis through the job queue, so a first verification may read
+  `rerun` or `check` until those jobs run.
+- **The window is folded as it is read** (decided at the final review, under the owner's rule
+  "clean all, never cap"): no sweep bound, and neither the finder nor the verifier holds the window
+  whole; every page deletion of the window has its deleted revisions read; `User:{name}` and
+  `User talk:{name}` are looked up by title; a diff the wiki refuses with `nosuchrevid` is a diff
+  the reader cannot see.
+- **Near misses** (decided at the final review): an occurrence of a string or the name that misses
+  the word boundary is counted in every text the search reads, never matched; a wiki with any reads
+  `check` with the count, for the operator to read by hand.
 - **`--lock`** plans the global lock on a steward's own list of wikis (`--site`), without `--global`.
 
 ## Left to the builder
