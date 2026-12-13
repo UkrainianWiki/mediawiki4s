@@ -207,6 +207,31 @@ private[mediawiki4s] object BindingSupport:
           throw IllegalArgumentException(s"key $key is not a string: ${show(other)}")
     }
 
+  private val MaxExactDouble = 9007199254740992.0
+
+  /** A whole number that MediaWiki sends as a JSON number or as a string of digits: an extension
+    * that passes a database value on unconverted sends the string (GlobalUsage's `pageid` and `ns`,
+    * CentralAuth's `editcount` of an unattached account). A JSON number is taken while it is exact
+    * (up to 2 to the 53rd in size); anything else (a fraction, text, another JSON type) fails with
+    * an `IllegalArgumentException` that shows the value. Pass it to a field as its reader:
+    * `Fields.required[Long]("pageid", gate)(using BindingSupport.wholeNumber)`.
+    */
+  val wholeNumber: FieldReader[Long] = value =>
+    val number = value match
+      case ujson.Num(n) if n.isWhole && math.abs(n) <= MaxExactDouble => Some(n.toLong)
+      case ujson.Str(text) if text.matches("-?[0-9]+")                => text.toLongOption
+      case _                                                          => None
+    number.getOrElse(throw IllegalArgumentException(s"not a whole number: ${show(value)}"))
+
+  /** [[wholeNumber]] within the range of an `Int` (a namespace). */
+  val wholeInt: FieldReader[Int] = value =>
+    val number = wholeNumber.read(value)
+    if number.isValidInt then number.toInt
+    else
+      throw IllegalArgumentException(
+        s"not a whole number within the range of an Int: ${show(value)}"
+      )
+
   /** The item of a list as an object, or an `IllegalArgumentException` naming the list. */
   def objectOf(item: ujson.Value, list: String): ujson.Obj = item match
     case obj: ujson.Obj => obj

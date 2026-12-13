@@ -304,6 +304,33 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       startWith("field label: ")
   }
 
+  "wholeNumber" should "read a whole number sent as a JSON number or as a string of digits" in {
+    val values = Seq("201", "\"201\"", "\"-4\"", "0", "\"9007199254740993\"")
+    values.map(v => BindingSupport.wholeNumber.read(ujson.read(v))) shouldBe
+      Seq(201L, 201L, -4L, 0L, 9007199254740993L)
+    BindingSupport.wholeInt.read(ujson.read("\"4\"")) shouldBe 4
+  }
+
+  it should "refuse a fraction, text, another JSON type and an Int out of range, showing the value" in {
+    for value <- Seq("1.5", "\"1.5\"", "\"\"", "\"x1\"", "true", "null", "[]", "{}", "1e300") do
+      val e =
+        the[IllegalArgumentException] thrownBy BindingSupport.wholeNumber.read(ujson.read(value))
+      withClue(value)(e.getMessage should startWith("not a whole number: "))
+    val e = the[IllegalArgumentException] thrownBy BindingSupport.wholeInt.read(
+      ujson.read("\"3000000000\"")
+    )
+    e.getMessage should startWith("not a whole number within the range of an Int: ")
+  }
+
+  it should "name the field when a selection reads it" in {
+    val field = Fields.required[Long]("pageid", Gate.Always)(using BindingSupport.wholeNumber)
+    field.decode(obj("""{"pageid":"201"}""")).pageid shouldBe 201L
+    (the[IllegalArgumentException] thrownBy field.decode(
+      obj("""{"pageid":"x"}""")
+    )).getMessage should
+      startWith("field pageid: key pageid: ")
+  }
+
   "answerOf" should "give the action's object and name it when it is absent or not an object" in {
     def response(json: String) = ApiResponse(ujson.read(json), Nil, None, true)
     BindingSupport.answerOf(response("""{"move":{"from":"A"}}"""), "move") shouldBe
