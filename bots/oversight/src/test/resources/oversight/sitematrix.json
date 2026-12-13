@@ -1,0 +1,20 @@
+{
+  "sitematrix": {
+    "count": 4,
+    "0": {
+      "code": "xx",
+      "name": "Example",
+      "site": [
+        { "url": "https://example.org", "dbname": "examplewiki" },
+        { "url": "https://closed.example.org", "dbname": "closedwiki", "closed": true }
+      ],
+      "dir": "ltr",
+      "localname": "Example"
+    },
+    "specials": [
+      { "url": "https://special.example.org", "dbname": "specialwiki" },
+      { "url": "https://private.example.org", "dbname": "privatewiki", "private": true }
+    ]
+  },
+  "batchcomplete": true
+}

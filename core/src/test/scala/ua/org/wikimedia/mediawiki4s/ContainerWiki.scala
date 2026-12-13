@@ -98,7 +98,12 @@ object ContainerWiki:
   /** Fails unless the endpoint answers as the container's wiki, so that a login or a write never
     * reaches another service listening on the same port. Call it before the first of either.
     */
-  def requireExampleWiki(wiki: Wiki[Identity]): Unit =
+  def requireExampleWiki(wiki: Wiki[Identity]): Unit = requireSiteName(wiki, SiteName)
+
+  /** Fails unless the endpoint answers with the sitename `expected` (one of the container's wikis),
+    * so that a login or a write never reaches another service listening on the same port.
+    */
+  def requireSiteName(wiki: Wiki[Identity], expected: String): Unit =
     val general = wiki
       .request(ApiRequest("query", "meta" -> Multi(Seq("siteinfo"))))
       .body
@@ -108,8 +113,8 @@ object ContainerWiki:
       .flatMap(_.get("general"))
       .flatMap(_.objOpt)
     val name = general.flatMap(_.get("sitename")).flatMap(_.strOpt)
-    if !name.contains(SiteName) then
-      throw IllegalStateException(s"the endpoint does not answer as $SiteName")
+    if !name.contains(expected) then
+      throw IllegalStateException(s"the endpoint does not answer as $expected")
 
   /** A wiki on the container, checked by [[requireExampleWiki]] and logged in with [[credentials]].
     */

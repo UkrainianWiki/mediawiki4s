@@ -79,7 +79,12 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   /** One wiki of the attack: an old vandal edit (reverted), a current vandal edit, a vandal's log
     * entry whose comment carries the string.
     */
-  private final class Scene(site: Site, editCount: Long = 10, blocked: Boolean = false):
+  private final class Scene(
+      site: Site,
+      editCount: Long = 10,
+      blocked: Boolean = false,
+      stopped: Boolean = false
+  ):
     val old = rev(1, 10, Vandal)
     val revert = rev(1, 11, Patroller)
     val current = rev(2, 21, Vandal, current = true)
@@ -89,12 +94,12 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       logFinding(site, 30, Part.Summary, Part.Author)
     )
     val page = dirty(current, Vector(current), Some(20))
-    val account = Some(LocalAccount(7, editCount, blocked))
+    val account = Some(LocalAccount(7, editCount, blocked, stopped))
     def input(op: UserInfo = oversighter): SiteInput =
       SiteInput(found(site, account, findings, Vector(page)), op, oversighters = 2)
 
   private def global(editCount: Long, sites: Site*): Option[GlobalAccount] =
-    Some(GlobalAccount(locked = false, editCount, sites.toVector, Vector.empty))
+    Some(GlobalAccount(locked = false, editCount, sites.toVector, Vector.empty, Vector.empty))
 
   private def plan(
       central: Set[String],
@@ -107,9 +112,29 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   private def hideOf(sp: SitePlan, id: Long): Set[Part] =
     sp.suppressions.find(_.ids.contains(id)).fold(Set.empty[Part])(_.hide)
 
+  it should "replace a block that does not stop the account, the name not taken as hidden" in {
+    // A partial or a finite block: CentralAuth's local suppression cannot place its block, so the
+    // global hide leaves the name visible here.
+    val a = Scene(siteA, blocked = true, stopped = false)
+    val p = plan(Steward, global(10, siteA), Vector(a.input()))
+    p.global shouldBe Some(Stop.GlobalLock(true))
+    val pa = p.sites.head
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, true, true))
+    pa.handOffs shouldBe Vector(
+      HandOff(siteA, None, Set(Part.Author), HandOffReason.HideName, None)
+    )
+    hideOf(pa, 10) shouldBe Set(Part.Text, Part.Author)
+    hideOf(pa, 30) shouldBe Set(Part.Summary, Part.Author)
+  }
+
+  it should "plan no block for an account an infinite sitewide block stops" in {
+    val p = plan(Set.empty, None, Vector(Scene(siteA, blocked = true, stopped = true).input()))
+    p.sites.head.stop shouldBe None
+  }
+
   "Planner" should "lock and hide globally for a steward" in {
     val a = Scene(siteA)
-    val b = Scene(siteB, blocked = true)
+    val b = Scene(siteB, blocked = true, stopped = true)
     val p = plan(Steward, global(10, siteA, siteB), Vector(a.input(), b.input()))
     p.global shouldBe Some(Stop.GlobalLock(true))
     val Vector(pa, pb) = p.sites
@@ -140,7 +165,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val p = plan(Set.empty, global(10, siteA, siteB), Vector(a.input(), b.input(operator())))
     p.global shouldBe None
     val Vector(pa, pb) = p.sites
-    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false))
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
     pa.handOffs shouldBe Vector(
       HandOff(siteA, None, Set(Part.Author), HandOffReason.HideName, None)
     )
@@ -172,7 +197,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     pa.handOffs.count(_ == limit) shouldBe 1
     pa.handOffs.map(_.reason).toSet shouldBe Set(HandOffReason.HideLimit)
     pb.handOffs.map(_.reason) shouldBe Vector(HandOffReason.HideLimit)
-    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false))
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
     hideOf(pa, 10) shouldBe Set(Part.Text, Part.Author)
     hideOf(pb, 30) shouldBe Set(Part.Summary, Part.Author)
   }
@@ -188,7 +213,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     )
     val p = plan(Steward, global(10, siteA), Vector(nameless), level = NameLevel.NotSensitive)
     p.global shouldBe Some(Stop.GlobalLock(false))
-    p.sites.head.stop shouldBe Some(Stop.LocalBlock(siteA, false))
+    p.sites.head.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, hideEntry = false))
     p.sites.head.handOffs shouldBe empty
   }
 
@@ -237,7 +262,11 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
           findings.map(f => f.copy(parts = f.parts - Part.Author))
         else findings
       val input =
-        SiteInput(found(siteA, Some(LocalAccount(7, 10, false)), shown, pages), oversighter, 0)
+        SiteInput(
+          found(siteA, Some(LocalAccount(7, 10, false, false)), shown, pages),
+          oversighter,
+          0
+        )
       val sp = plan(Set.empty, None, Vector(input), level = level).sites.head
       val clean = sp.clean
       withClue(level) {
@@ -275,7 +304,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val p = plan(Steward, global(10, siteA), Vector(Scene(siteA).input(), Scene(siteB).input()))
     p.global shouldBe Some(Stop.GlobalLock(true))
     val pb = p.sites(1)
-    pb.stop shouldBe Some(Stop.LocalBlock(siteB, false))
+    pb.stop shouldBe Some(Stop.LocalBlock(siteB, false, false, true))
     pb.handOffs shouldBe Vector(
       HandOff(siteB, None, Set(Part.Author), HandOffReason.HideName, None)
     )
@@ -299,7 +328,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val input = SiteInput(
       found(
         siteA,
-        Some(LocalAccount(7, 10, false)),
+        Some(LocalAccount(7, 10, false, false)),
         Vector(preAttack, logFinding(siteA, 30, Part.Summary)),
         titleHits = Vector(PageRef(8, 0, Street)),
         abuseLog = Vector(5, 6),
@@ -352,7 +381,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       options = PlanOptions(excluded = Set("b"))
     )
     val Vector(pa, pb) = p.sites
-    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false))
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
     pa.suppressions should not be empty
     pb.stop shouldBe None
     pb.clean shouldBe empty
@@ -373,4 +402,29 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     p.sites.head.stop shouldBe None
     p.sites.head.handOffs shouldBe empty
     hideOf(p.sites.head, 10) shouldBe Set(Part.Text, Part.Author)
+  }
+
+  it should "give a revision suppression its finding's page, and none to an archive or log one" in {
+    val a = Scene(siteA)
+    val archived = Finding(
+      ItemRef(siteA, ItemType.Archive, 70, None, Some("Gone")),
+      Set(Part.Text),
+      false,
+      false
+    )
+    val input = SiteInput(
+      found(siteA, a.account, a.findings :+ archived, Vector(a.page)),
+      oversighter,
+      2
+    )
+    val sp = plan(Set.empty, None, Vector(input)).sites.head
+    val byType = sp.suppressions.groupBy(_.itemType)
+    byType(ItemType.Revision).foreach { s =>
+      val pages = s.ids.map(id => a.findings.find(_.item.id == id).get.item.pageId)
+      pages.distinct shouldBe Vector(s.pageId)
+      s.pageId should not be empty
+    }
+    byType(ItemType.Revision).flatMap(_.pageId).toSet shouldBe Set(1L, 2L)
+    byType(ItemType.Archive).map(_.pageId) shouldBe Vector(None)
+    byType(ItemType.Logging).map(_.pageId) shouldBe Vector(None)
   }

@@ -21,11 +21,8 @@ class BotConfigSpec extends AnyFlatSpec with Matchers:
   it should "refuse a Wikimedia host without an operator contact" in {
     val site = Site.wikimedia("examplewiki", "https://xx.wikipedia.org")
     site.endpoint.toString shouldBe "https://xx.wikipedia.org/w/api.php"
-    an[IllegalArgumentException] should be thrownBy BotConfig.forSite(
-      site,
-      UserAgent.Default,
-      _ => ()
-    )
+    val refused = intercept[UsageError](BotConfig.forSite(site, UserAgent.Default, _ => ()))
+    refused.getMessage shouldBe "set MEDIAWIKI4S_USER_AGENT with an operator contact"
     noException should be thrownBy BotConfig.forSite(site, contact, _ => ())
     noException should be thrownBy
       BotConfig.forSite(
@@ -33,4 +30,13 @@ class BotConfigSpec extends AnyFlatSpec with Matchers:
         UserAgent.Default,
         _ => ()
       )
+  }
+
+  it should "withhold a warning's code or module that is not a plain identifier" in {
+    val printed = Vector.newBuilder[String]
+    val config =
+      BotConfig.forSite(Site("local", uri"http://localhost:8080/api.php"), contact, printed += _)
+    config.onWarning(ApiMessage("x 1 Example Street", "text", Some("query"), ujson.Null))
+    config.onWarning(ApiMessage("x", "text", Some("1 Example Street"), ujson.Null))
+    printed.result() shouldBe Vector("warning withheld from query", "warning x from withheld")
   }

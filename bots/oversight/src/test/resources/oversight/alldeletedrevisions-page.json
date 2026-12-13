@@ -1,0 +1,1 @@
+{"batchcomplete":true,"limits":{"alldeletedrevisions":5000},"query":{"alldeletedrevisions":[{"pageid":0,"revisions":[{"revid":205,"parentid":204,"timestamp":"2026-01-01T00:00:04Z"},{"revid":204,"parentid":0,"timestamp":"2026-01-01T00:00:04Z"}],"ns":0,"title":"Deleted page"}]}}

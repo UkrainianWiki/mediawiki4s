@@ -6,7 +6,12 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 /** What stops the account: a global lock (with or without the hide) or a block on one wiki. */
 enum Stop:
   case GlobalLock(hide: Boolean)
-  case LocalBlock(site: Site, hideName: Boolean)
+
+  /** `reblock`: the account has a block that does not stop it, which this one replaces;
+    * `hideEntry`: the block's own log entry, whose target is the account's name, is suppressed
+    * after it (the name is sensitive).
+    */
+  case LocalBlock(site: Site, hideName: Boolean, reblock: Boolean, hideEntry: Boolean = false)
 
 /** Why an item, or the account, is left to a person. */
 enum HandOffReason:
@@ -19,6 +24,7 @@ enum HandOffReason:
   case HideName
   case Excluded
   case CleanEditStopped // set by the applier
+  case SameTimestamp // set by the applier: a deleted revision shares its second with another
 
 /** Something left to a person on `site`. `parts` are the parts to hide; they are empty when the
   * hand-off is about a whole page, a whole AbuseLog entry or a block. `link` is made of ids only:
@@ -48,7 +54,9 @@ final case class SitePlan(
     handOffs: Vector[HandOff]
 ):
   override def toString: String =
-    val block = stop.fold("none")(s => s"block (hide name ${s.hideName})")
+    val block = stop.fold("none")(s =>
+      s"block (hide name ${s.hideName}${if s.reblock then ", replacing a block" else ""})"
+    )
     s"SitePlan(${site.id}, $oversighters oversighters, stop $block, ${clean.size} clean edits, " +
       s"${suppressions.size} suppressions, ${handOffs.size} hand-offs)"
 
@@ -115,7 +123,9 @@ object Planner:
     account.exists(_.attached.exists(_.id == site.id))
 
   /** Whether a covering lock hides the name on a wiki: it hides the name and the local account was
-    * not already blocked there (CentralAuth skips such a wiki).
+    * not already blocked there. CentralAuth's local suppression places a block of its own and
+    * ignores the failure to place it beside any block in force, partial or finite too, so such a
+    * wiki keeps the name visible.
     */
   private[oversight] def nameHidden(coveringHide: Boolean, local: Option[LocalAccount]): Boolean =
     coveringHide && !local.exists(_.blocked)

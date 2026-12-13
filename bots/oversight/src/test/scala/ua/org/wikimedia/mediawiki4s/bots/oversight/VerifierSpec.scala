@@ -135,9 +135,75 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     failed.accountStopped shouldBe false
     Report.render(plan, Some(Outcome.Refused("x")), Vector(outcome), Vector(failed)) should
       include("rerun")
+    scene.fake.globalHide(Vandal) shouldBe true
     val done = check(Outcome.Done)
     done.notHidden shouldBe empty
     done.accountStopped shouldBe true
+  }
+
+  it should "read the authorship where a block placed after the search kept a done global hide off" in {
+    val scene = RunScene()
+    val central = FakeCentral()
+    central.register(Vandal, 3, attached = Vector(scene.site))
+    central.grant("centralauth-lock", "centralauth-suppress")
+    val found = scene.findings
+    val plan = scene.plan(found, Some(central))
+    plan.global shouldBe Some(Stop.GlobalLock(true))
+    val sp = plan.sites.head
+    // The plan relies on the global hide here: no block, no Author suppressed.
+    sp.stop shouldBe None
+    sp.suppressions.filter(_.hide(Part.Author)) shouldBe empty
+    // Someone else blocks the account (partial or finite) between the search and the hide, so
+    // CentralAuth's local suppression fails here although the lock answers Done.
+    scene.fake.blockedBefore(Vandal, stops = false)
+    val outcome = scene.apply(sp)
+    scene.fake.globalHide(Vandal) shouldBe false
+    val account = central.account(Vandal)
+    val lock = LockResult.on(scene.site, plan.global, Some(Outcome.Done), account)
+    val check = scene.verify(sp, found, lock)
+    ids(check.notHidden, ItemType.Revision) should contain allOf (scene.otherVandal, scene.titled)
+    Report.render(plan, Some(Outcome.Done), Vector(outcome), Vector(check)) should
+      include("rerun")
+  }
+
+  it should "check the authors where a block that does not stop the account kept the name visible" in {
+    val scene = RunScene()
+    scene.fake.blockedBefore(Vandal, stops = false)
+    val central = FakeCentral()
+    central.register(Vandal, 3, attached = Vector(scene.site))
+    central.grant("centralauth-lock", "centralauth-suppress")
+    val found = scene.findings
+    val plan = scene.plan(found, Some(central))
+    plan.global shouldBe Some(Stop.GlobalLock(true))
+    val sp = plan.sites.head
+    sp.stop shouldBe Some(Stop.LocalBlock(scene.site, false, true, true))
+    sp.suppressions.filter(_.hide(Part.Author)) should not be empty
+    val outcome = scene.apply(sp, Refusing(scene.fake.writer, refuseSuppress = true))
+    outcome.stop shouldBe Some(Outcome.Done)
+    scene.fake.writes.collect { case FakeWrite.Blocked(_, _, reblock, _) => reblock } shouldBe
+      Vector(true)
+    val lock = LockResult.on(scene.site, plan.global, Some(Outcome.Done), central.account(Vandal))
+    val check = scene.verify(sp, found, lock)
+    ids(check.notHidden, ItemType.Revision) should contain(scene.titled)
+    check.accountStopped shouldBe true
+  }
+
+  it should "take an infinite sitewide block as the stop, with no block planned" in {
+    val scene = RunScene()
+    scene.fake.blockedBefore(Vandal, stops = true)
+    val found = scene.findings
+    val plan = scene.plan(found)
+    plan.sites.head.stop shouldBe None
+    val check = scene.verify(plan.sites.head, found)
+    check.accountStopped shouldBe true
+  }
+
+  it should "not take a block that does not stop the account as the stop" in {
+    val scene = RunScene()
+    scene.fake.blockedBefore(Vandal, stops = false)
+    val found = scene.findings
+    val plan = scene.plan(found)
+    scene.verify(plan.sites.head, found).accountStopped shouldBe false
   }
 
   "Verification" should "show counts only" in {
