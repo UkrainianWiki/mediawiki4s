@@ -63,8 +63,11 @@ final case class Verification(
   *     hidden, and a rerun plans what is left item by item.
   *   - `stillVisible`: the anonymous reader's window rows since `findings.windowStart` (none
   *     without one) whose title, summary, user or log parameters `metaMatcher` matches, the
-  *     operator's own rows included; and the current revision of each page of a planned clean edit
-  *     whose text `textMatcher` still matches (or cannot be read).
+  *     operator's own rows included; the current revision of each page of a planned clean edit
+  *     whose text `textMatcher` still matches (or cannot be read); and, on those pages, each
+  *     earlier revision of the operator's since `findings.startedAt` (one a clean edit saved on the
+  *     way, such as an undo's) whose text is not hidden and suppressed and still matches (or cannot
+  *     be read).
   *   - `newActivity`: rows of either reader since `findings.startedAt` by the account or matched as
   *     above, and the operator reader's `contributions(name)` and `logsBy(name)` since then (after
   *     a global hide the account's rows may leave the recent changes), each revision or log entry
@@ -97,7 +100,7 @@ object Verifier:
       opRows <- operator.window(since)
       anonRows <- anonymous.window(since)
       states <- hiddenStates(operator, name, items, opRows)
-      pages <- cleanedPages(operator, plan, findings, sensitive.textMatcher)
+      pages <- cleanedPages(operator, me.name, plan, findings, sensitive.textMatcher)
       account <- operator.account(name)
       contribs <- operator.contributions(name)
       logs <- operator.logsBy(name)
@@ -206,30 +209,34 @@ object Verifier:
         more <- FinderItems.each(titles)(reader.logsAbout)
       yield found ++ states(more.flatten)
 
-  /** The current revision of each page of a planned clean edit whose text still matches. */
+  /** On each page of a planned clean edit: its current revision when its text still matches, and
+    * the operator's (`me`) earlier revisions since the search started whose text is not hidden and
+    * suppressed and still matches; a text that cannot be read counts as matching.
+    */
   private def cleanedPages[F[_]](
       reader: SiteReader[F],
+      me: String,
       plan: SitePlan,
       findings: SiteFindings,
       text: Matcher
   )(using m: MonadError[F]): F[Vector[ItemRef]] =
     val pages = plan.clean.distinctBy(_.pageId)
+    def ref(r: Rev) =
+      ItemRef(plan.site, ItemType.Revision, r.revId, Some(r.pageId), Some(r.title))
     FinderItems
       .each(pages) { edit =>
         reader.history(edit.pageId, findings.startedAt).flatMap { revs =>
           revs.lastOption match
-            case None      => m.unit(Option.empty[ItemRef])
+            case None      => m.unit(Vector.empty[ItemRef])
             case Some(cur) =>
-              reader.content(Seq(cur.revId)).map { texts =>
-                Option.when(texts.get(cur.revId).flatten.forall(text.matches))(
-                  ItemRef(
-                    plan.site,
-                    ItemType.Revision,
-                    cur.revId,
-                    Some(cur.pageId),
-                    Some(cur.title)
-                  )
-                )
+              val earlier = revs.init.filter(r =>
+                !r.timestamp.isBefore(findings.startedAt) &&
+                  r.user.exists(FinderItems.sameName(_, me)) &&
+                  !FinderItems.done(Part.Text, r.hidden)
+              )
+              val toRead = earlier :+ cur
+              reader.content(toRead.map(_.revId)).map { texts =>
+                toRead.filter(r => texts.get(r.revId).flatten.forall(text.matches)).map(ref)
               }
         }
       }

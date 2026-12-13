@@ -73,6 +73,7 @@ final class FakeSite(val site: Site):
   private var nextUser = 1L
   private var latest = Instant.EPOCH
   private var oversighterCount = 1
+  private var writesFrom = Instant.EPOCH
 
   // ---- builders ----
 
@@ -208,6 +209,11 @@ final class FakeSite(val site: Site):
     if !exists then edit(title, user, "", "upload", at, ns = 6)
     log("upload", if exists then "overwrite" else "upload", user, Some(title), at, ns = 6)
 
+  /** The writer's revisions and log entries are made after `at` (the time a search started), and
+    * after every event so far.
+    */
+  def writesAfter(at: Instant): Unit = writesFrom = at
+
   /** The number of members of the `suppress` group. */
   def oversighters(n: Int): Unit = oversighterCount = n
 
@@ -222,6 +228,10 @@ final class FakeSite(val site: Site):
   def text(title: String): Option[String] =
     pages.get(title).flatMap(pid => live.findLast(_.pageId == pid)).map(_.text)
 
+  /** Every revision made at or after `at`, oldest first: its id, its text and what is hidden. */
+  def savedSince(at: Instant): Vector[(Long, String, Hidden)] =
+    live.filterNot(_.timestamp.isBefore(at)).map(r => (r.revId, r.text, r.hidden)).toVector
+
   /** Every write received, in order. */
   def writes: Vector[FakeWrite] = written.toVector
 
@@ -235,6 +245,10 @@ final class FakeSite(val site: Site):
   // ---- internals ----
 
   private def missingRev(id: Long) = throw IllegalArgumentException(s"no revision $id")
+
+  /** The time of the writer's next revision or log entry. */
+  private def writeTime: Instant =
+    (if writesFrom.isAfter(latest) then writesFrom else latest).plusSeconds(1)
   private def newUser(count: Long): UserRec =
     nextUser += 1
     UserRec(nextUser - 1, count, blocked = false, stopped = false)
@@ -453,7 +467,7 @@ final class FakeSite(val site: Site):
             (live ++ archive).filter(_.user == name).foreach(r => r.hidden = hide(r.hidden))
             logs.filter(_.user == name).foreach(l => l.hidden = hide(l.hidden))
           val action = if reblock then "reblock" else "block"
-          log("block", action, OperatorName, Some(s"User:$name"), latest, ns = 2, Some(reason))
+          log("block", action, OperatorName, Some(s"User:$name"), writeTime, ns = 2, Some(reason))
           Outcome.Done
 
     def blockEntry(name: String): Option[Long] =
@@ -504,50 +518,73 @@ final class FakeSite(val site: Site):
         suppressed = true
       )
 
-    def clean(edit: CleanEdit, summary: String, matcher: Matcher): Outcome =
+    /** As [[WikiSiteWriter.clean]]: a restore or a redaction saves one revision; an undo saves one
+      * revision per undo (newest first; one the wiki refuses with `nosuchrevid` or `undofailure` is
+      * passed over), then the redaction of what still matches.
+      */
+    def clean(edit: CleanEdit, summary: String, matcher: Matcher): CleanResult =
       written += FakeWrite.Cleaned(edit, summary)
       val pageTitle = pages.collectFirst { case (t, id) if id == edit.pageId => t }
-      pageTitle.flatMap(_ => live.findLast(_.pageId == edit.pageId)) match
-        case None => Outcome.Refused("missingtitle")
+      def current = live.findLast(_.pageId == edit.pageId)
+      pageTitle.flatMap(_ => current) match
+        case None => CleanResult(Outcome.Refused("missingtitle"))
         // as WikiSiteWriter: a redaction (also after undos) reads the page and refuses a move
         case Some(_) if !restores(edit) && !pageTitle.contains(edit.title) =>
-          Outcome.Refused("moved")
+          CleanResult(Outcome.Refused("moved"))
         case Some(cur) =>
-          val result: Either[String, String] = edit.kind match
-            case CleanKind.Redact      => Right(matcher.redact(cur.text))
+          val saved = mutable.ArrayBuffer.empty[Long]
+          def save(text: String): Unit =
+            val c = current.get
+            if text != c.text then saved += saveRev(c, text, summary)
+          val outcome: Outcome = edit.kind match
+            case CleanKind.Redact =>
+              save(matcher.redact(cur.text))
+              if saved.isEmpty then Outcome.Refused("nochange") else Outcome.Done
             case CleanKind.Restore(id) =>
-              live.find(_.revId == id).map(r => Right(r.text)).getOrElse(Left("nosuchrevid"))
-            case CleanKind.Undo(ids) => undo(cur.text, ids)
-          result match
-            case Left(code)                      => Outcome.Refused(code)
-            case Right(text) if text == cur.text => Outcome.Refused("nochange")
-            case Right(text)                     =>
-              if text != cur.text then
-                val at = latest.plusSeconds(1)
-                val r = addRev(
-                  cur.pageId,
-                  cur.ns,
-                  cur.title,
-                  Some(cur.revId),
-                  at,
-                  OperatorName,
-                  Some(summary),
-                  text
-                )
-                changes += Change(
-                  "edit",
-                  cur.ns,
-                  cur.title,
-                  Some(cur.pageId),
-                  Some(r.revId),
-                  Some(cur.revId),
-                  None,
-                  Some(OperatorName),
-                  Some(summary),
-                  Vector.empty,
-                  at
-                )
-              Outcome.Done
+              live.find(_.revId == id) match
+                case None                          => Outcome.Refused("nosuchrevid")
+                case Some(r) if r.text == cur.text => Outcome.Refused("nochange")
+                case Some(r)                       =>
+                  save(r.text)
+                  Outcome.Done
+            case CleanKind.Undo(ids) =>
+              ids.distinct.sorted.reverse.foreach { id =>
+                undo(current.get.text, Vector(id)).foreach(save)
+              }
+              save(matcher.redact(current.get.text))
+              if saved.isEmpty then Outcome.Refused("nochange") else Outcome.Done
+          val carrying = saved.toVector.dropRight(1).filter { id =>
+            live.find(_.revId == id).forall(r => matcher.matches(r.text))
+          }
+          CleanResult(outcome, saved.toVector, carrying)
+
+    /** A revision of the operator's over `cur`'s page, also a recent change. */
+    private def saveRev(cur: RevRec, text: String, summary: String): Long =
+      val at = writeTime
+      val r = addRev(
+        cur.pageId,
+        cur.ns,
+        cur.title,
+        Some(cur.revId),
+        at,
+        OperatorName,
+        Some(summary),
+        text
+      )
+      changes += Change(
+        "edit",
+        cur.ns,
+        cur.title,
+        Some(cur.pageId),
+        Some(r.revId),
+        Some(cur.revId),
+        None,
+        Some(OperatorName),
+        Some(summary),
+        Vector.empty,
+        at
+      )
+      r.revId
 
     private def restores(edit: CleanEdit): Boolean = edit.kind match
       case CleanKind.Restore(_) => true

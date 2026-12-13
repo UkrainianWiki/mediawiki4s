@@ -102,8 +102,8 @@ object RunScene:
           )
         )
       else inner.suppress(s, r)
-    def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
-      if refuseClean then Outcome.Refused("undofailure") else inner.clean(e, s, m)
+    def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
+      if refuseClean then CleanResult(Outcome.Refused("protectedpage")) else inner.clean(e, s, m)
 
   /** `inner` whose recent changes leave out the rows `drop` selects (as a global hide does). */
   final class WindowDropping(inner: SiteReader[Identity], drop: Change => Boolean)

@@ -54,7 +54,11 @@ trait SiteWriter[F[_]]:
   /** The id of the latest block log entry the operator made for the account `name`, if any. */
   def blockEntry(name: String): F[Option[Long]]
   def suppress(s: Suppression, reason: String): F[Vector[ItemOutcome]]
-  def clean(edit: CleanEdit, summary: String, matcher: Matcher): F[Outcome]
+
+  /** The clean edit of one page; [[CleanResult.carrying]] names the revisions it saved before its
+    * last whose text `matcher` still matches.
+    */
+  def clean(edit: CleanEdit, summary: String, matcher: Matcher): F[CleanResult]
 
 trait Central[F[_]]:
   def account(name: String): F[Option[GlobalAccount]]

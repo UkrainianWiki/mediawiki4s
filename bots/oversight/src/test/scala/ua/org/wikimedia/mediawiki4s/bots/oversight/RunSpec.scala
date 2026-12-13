@@ -438,6 +438,35 @@ class RunSpec extends AnyFlatSpec with Matchers:
     terminal.lines.count(_.startsWith("the global lock declined")) shouldBe 1
   }
 
+  it should "leave no revision saved during the run that carries a string visible" in {
+    // Two edits of the account, then someone else's: the clean edit undoes both, newest first,
+    // and the first undo's revision still holds the older edit's string.
+    val fake = FakeSite(siteA)
+    fake.grant("block", "edit", "suppressrevision", "deletedtext")
+    fake.register(Vandal, 2)
+    fake.writesAfter(startedAt)
+    fake.edit("Article", "ExampleUser", "intro\nend", "start", t(1))
+    fake.edit("Article", Vandal, s"intro\n$Street\nend", "x", t(10))
+    fake.edit("Article", Vandal, s"intro\n$Street\nend\nmore", "x", t(11))
+    fake.edit("Article", Patroller, s"INTRO\n$Street\nend\nmore", "copyedit", t(12))
+    val terminal = ScriptedTerminal(Vector(Street), _ => "yes")
+    runOn(
+      Map("a" -> fake),
+      Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}"),
+      terminal,
+      None
+    )
+    val saved = fake.savedSince(startedAt)
+    saved.size should be >= 2
+    fake.text("Article") shouldBe Some("INTRO\nend")
+    val matcher = Matcher(Seq(Street))
+    saved.filter((_, text, _) => matcher.matches(text)).map(_._3) should not be empty
+    all(saved.filter((_, text, _) => matcher.matches(text)).map(_._3)) shouldBe
+      Hidden(true, false, false, true)
+    terminal.lines.find(_.startsWith("wiki a: ")).get should not include "check"
+    terminal.text should include("revisions saved on the way that carry a string: 1, 1 hidden")
+  }
+
   it should "say where the strings come from when they are read from a file, and never delete it" in {
     val h = Harness(scenes())
     val file = Files.createTempFile("oversight-strings", ".txt")
@@ -529,6 +558,6 @@ object RunSpec:
     def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
       events.add("write")
       inner.suppress(s, r)
-    def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
+    def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
       events.add("write")
       inner.clean(e, s, m)

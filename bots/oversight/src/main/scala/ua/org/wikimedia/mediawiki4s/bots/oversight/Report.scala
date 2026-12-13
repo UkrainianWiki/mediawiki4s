@@ -59,8 +59,15 @@ object Report:
         val failed = o.clean.collect {
           case (e, r) if r != Outcome.Done => s"page ${e.pageId}: ${outcome(r)}"
         }
+        val between = o.intermediate.collect {
+          case i if i.outcome != Outcome.Done => s"${item(i.item)}: ${outcome(i.outcome)}"
+        }
+        val saved = Option.when(o.intermediate.nonEmpty)(
+          s"; revisions saved on the way that carry a string: ${o.intermediate.size}, " +
+            s"${o.intermediate.count(_.outcome == Outcome.Done)} hidden"
+        )
         s"clean edits: ${sp.clean.size} planned, ${o.clean.count(_._2 == Outcome.Done)} done" +
-          failed.map("; " + _).mkString
+          failed.map("; " + _).mkString + saved.getOrElse("") + between.map("; " + _).mkString
       }
       val planned = sp.suppressions.map(_.ids.size).sum
       val itemLine = out.fold(s"suppressed items: $planned planned, not applied") { o =>

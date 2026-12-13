@@ -136,3 +136,17 @@ final case class CleanEdit(
     kind: CleanKind,
     preview: String
 )
+
+/** What a clean edit did: its outcome and the revisions it saved, oldest first. A clean edit may
+  * save more than one (an undo of each of the account's revisions, then a redaction); every saved
+  * revision but the last is public history, so `carrying` names those of them whose text still
+  * carries a string (or could not be read back), whose text the applier suppresses. Its text shows
+  * counts only.
+  */
+final case class CleanResult(
+    outcome: Outcome,
+    saved: Vector[Long] = Vector.empty,
+    carrying: Vector[Long] = Vector.empty
+):
+  override def toString: String =
+    s"CleanResult($outcome, ${saved.size} saved, ${carrying.size} carrying)"

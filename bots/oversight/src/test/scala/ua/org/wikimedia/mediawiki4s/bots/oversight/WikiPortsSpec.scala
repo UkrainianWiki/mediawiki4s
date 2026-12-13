@@ -938,33 +938,56 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "baserevid" -> "102",
         "nocreate" -> ""
       )(saved(110))
-    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
+    )(_.clean(edit, Summary, matcher).outcome) shouldBe Outcome.Done
   }
 
   it should "refuse to restore a revision of another page" in {
     val edit = CleanEdit(site, 7, "Example page", 102, CleanKind.Restore(100), "preview")
-    write(readRevision(8))(_.clean(edit, Summary, matcher)) shouldBe
+    write(readRevision(8))(_.clean(edit, Summary, matcher).outcome) shouldBe
       Outcome.Refused("otherpage")
   }
 
+  private def undoing(rev: Long, newRev: Long) =
+    Step.write(
+      "action" -> "edit",
+      "pageid" -> "7",
+      "undo" -> rev.toString,
+      "summary" -> Summary,
+      "nocreate" -> ""
+    )(saved(newRev))
+
+  /** The read back of the texts of the revisions a clean edit saved before its last. */
+  private def readSaved(texts: (Long, String)*): Step =
+    val revisions = texts
+      .map((id, text) => s"""{"revid":$id,"slots":{"main":{"content":"$text"}}}""")
+      .mkString(",")
+    Step.user(
+      "action" -> "query",
+      "revids" -> texts.map(_._1).mkString("|"),
+      "prop" -> "revisions",
+      "rvprop" -> "content|ids",
+      "rvslots" -> "main"
+    )(
+      Reply.json(
+        s"""{"batchcomplete":true,"query":{"pages":[{"pageid":7,"ns":0,
+           |"title":"Example page","revisions":[$revisions]}]}}""".stripMargin
+      )
+    )
+
   it should "undo the account's revisions newest first, then redact what still matches" in {
     val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(103, 105)), "preview")
-    def undo(rev: Long, newRev: Long) =
-      Step.write(
-        "action" -> "edit",
-        "pageid" -> "7",
-        "undo" -> rev.toString,
-        "summary" -> Summary,
-        "nocreate" -> ""
-      )(saved(newRev))
     val fx = TestSession.loggedIn(
       TestSession.csrf(),
-      undo(105, 111),
-      undo(103, 112),
+      undoing(105, 111),
+      undoing(103, 112),
       readPage("Example page", 112, "2026-01-02T00:00:02Z", s"Still at $Street"),
-      redacting("Still at [removed]", 112, "2026-01-02T00:00:02Z")(saved(113))
+      redacting("Still at [removed]", 112, "2026-01-02T00:00:02Z")(saved(113)),
+      readSaved(111L -> s"Between, at $Street", 112L -> s"Still at $Street")
     )
-    WikiSiteWriter(site, fx.wiki).clean(edit, Summary, matcher) shouldBe Outcome.Done
+    // The undos' revisions stay in the page's history: both still carry the string, so the
+    // applier suppresses their text; the redaction's, the last, is clean and current.
+    WikiSiteWriter(site, fx.wiki).clean(edit, Summary, matcher) shouldBe
+      CleanResult(Outcome.Done, Vector(111, 112, 113), Vector(111, 112))
     fx.backend.assertExhausted()
     fx.sent
       .map(r => r.params.get("undo").orElse(r.params.get("text").map(_ => "redact")))
@@ -976,15 +999,39 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(105)), "preview")
     write(
       TestSession.csrf(),
+      undoing(105, 111),
+      readPage("Example page", 111, "2026-01-02T00:00:01Z", "Clean")
+    )(_.clean(edit, Summary, matcher)) shouldBe CleanResult(Outcome.Done, Vector(111))
+  }
+
+  it should "name an undo's revision that still carries the string when a later undo cleaned it" in {
+    // Undoing the newer revision leaves the older one's string in the revision saved; undoing the
+    // older one then cleans the page, and the first undo's revision is left in the history.
+    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(103, 105)), "preview")
+    write(
+      TestSession.csrf(),
+      undoing(105, 111),
+      undoing(103, 112),
+      readPage("Example page", 112, "2026-01-02T00:00:02Z", "Clean"),
+      readSaved(111L -> s"At $Street")
+    )(_.clean(edit, Summary, matcher)) shouldBe
+      CleanResult(Outcome.Done, Vector(111, 112), Vector(111))
+  }
+
+  it should "name the saved revisions when a later step of the clean edit is refused" in {
+    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(103, 105)), "preview")
+    write(
+      TestSession.csrf(),
+      undoing(105, 111),
       Step.write(
         "action" -> "edit",
         "pageid" -> "7",
-        "undo" -> "105",
+        "undo" -> "103",
         "summary" -> Summary,
         "nocreate" -> ""
-      )(saved(111)),
-      readPage("Example page", 111, "2026-01-02T00:00:01Z", "Clean")
-    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
+      )(err("protectedpage", "edit"))
+    )(_.clean(edit, Summary, matcher)) shouldBe
+      CleanResult(Outcome.Refused("protectedpage"), Vector(111))
   }
 
   it should "redact the current text, guarded by the revision it read" in {
@@ -993,20 +1040,20 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       readPage("Example page", 105, "2026-01-01T12:00:00Z", s"At $Street."),
       TestSession.csrf(),
       redacting("At [removed].", 105, "2026-01-01T12:00:00Z")(saved(106))
-    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
+    )(_.clean(edit, Summary, matcher)) shouldBe CleanResult(Outcome.Done, Vector(106))
   }
 
   it should "refuse, sending nothing, when the page was moved since the plan" in {
     val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
     write(readPage("Moved page", 105, "2026-01-01T12:00:00Z", s"At $Street."))(
-      _.clean(edit, Summary, matcher)
+      _.clean(edit, Summary, matcher).outcome
     ) shouldBe Outcome.Refused("moved")
   }
 
   it should "refuse, sending nothing, when the current text no longer matches" in {
     val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
     write(readPage("Example page", 106, "2026-01-01T12:00:00Z", "Clean now"))(
-      _.clean(edit, Summary, matcher)
+      _.clean(edit, Summary, matcher).outcome
     ) shouldBe Outcome.Refused("nochange")
   }
 
@@ -1018,7 +1065,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       redacting("At [removed].", 105, "2026-01-01T12:00:00Z")(err("editconflict", "edit")),
       readPage("Example page", 106, "2026-01-01T12:10:00Z", s"At $Street, again."),
       redacting("At [removed], again.", 106, "2026-01-01T12:10:00Z")(saved(107))
-    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
+    )(_.clean(edit, Summary, matcher).outcome) shouldBe Outcome.Done
   }
 
   it should "redact the current text when later edits conflict with the undo" in {
@@ -1034,7 +1081,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       )(err("undofailure", "edit")),
       readPage("Example page", 106, "2026-01-02T00:00:01Z", s"At $Street, edited later."),
       redacting("At [removed], edited later.", 106, "2026-01-02T00:00:01Z")(saved(107))
-    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
+    )(_.clean(edit, Summary, matcher).outcome) shouldBe Outcome.Done
   }
 
   it should "give any other refused undo as its code" in {
@@ -1048,7 +1095,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "summary" -> Summary,
         "nocreate" -> ""
       )(err("protectedpage", "edit"))
-    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Refused("protectedpage")
+    )(_.clean(edit, Summary, matcher).outcome) shouldBe Outcome.Refused("protectedpage")
   }
 
   it should "redact the current text when the wiki will not undo a revision whose text is hidden" in {
@@ -1066,7 +1113,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       )(err("nosuchrevid", "edit")),
       readPage("Example page", 106, "2026-01-02T00:00:01Z", s"At $Street.\nKept edit."),
       redacting("At [removed].\nKept edit.", 106, "2026-01-02T00:00:01Z")(saved(107))
-    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
+    )(_.clean(edit, Summary, matcher).outcome) shouldBe Outcome.Done
   }
 
   // ---- the central wiki ----
