@@ -198,6 +198,24 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       Vector("clprop" -> Multi(Seq("exampleext")))
   }
 
+  it should "take the prop parameter by another name, as a module whose prop is props" in {
+    val props = meta.copy(parameters =
+      meta.parameters.map(p =>
+        if p.name == "prop" then p.copy(name = "props", wireName = "clprops") else p
+      )
+    )
+    val own = CategoriesParams().param("clprops", Multi(Seq("hidden"))).limit(2).toParams
+    propParameter(props, "props", Categories.title ++ Categories.timestamp, own) shouldBe
+      Vector("clprops" -> Multi(Seq("timestamp")), "cllimit" -> Single("2"))
+    propParameter(props, "props", Categories.title, own) shouldBe Vector("cllimit" -> Single("2"))
+    val e = the[IllegalArgumentException] thrownBy
+      propParameter(props, "props", Categories.title ++ extension, Vector.empty)
+    e.getMessage should startWith("query+categories: clprops has no value exampleext")
+    (the[IllegalStateException] thrownBy
+      propParameter(meta, "props", Categories.timestamp, Vector.empty)).getMessage shouldBe
+      "query+categories has no parameter props"
+  }
+
   it should "refuse an unknown value inside F on every path into it, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)

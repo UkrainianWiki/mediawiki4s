@@ -1,0 +1,58 @@
+{
+  "entities": {
+    "Q101": {
+      "pageid": 101,
+      "ns": 0,
+      "title": "Q101",
+      "lastrevid": 5001,
+      "modified": "2026-01-02T03:04:05Z",
+      "type": "item",
+      "id": "Q101",
+      "labels": {
+        "en": { "language": "en", "value": "Example item" }
+      },
+      "descriptions": {
+        "en": { "language": "en", "value": "an example" }
+      },
+      "aliases": {
+        "en": [{ "language": "en", "value": "Example alias" }]
+      },
+      "claims": {
+        "P101": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P101",
+              "datavalue": { "value": "Example value", "type": "string" },
+              "datatype": "string"
+            },
+            "type": "statement",
+            "id": "Q101$00000000-0000-0000-0000-000000000001",
+            "rank": "normal"
+          }
+        ]
+      },
+      "sitelinks": {
+        "examplewiki": { "site": "examplewiki", "title": "Example page", "badges": [] }
+      }
+    },
+    "P101": {
+      "pageid": 102,
+      "ns": 120,
+      "title": "Property:P101",
+      "lastrevid": 5002,
+      "modified": "2026-01-02T03:04:06Z",
+      "type": "property",
+      "datatype": "string",
+      "id": "P101",
+      "labels": {
+        "en": { "language": "en", "value": "Example property" }
+      },
+      "descriptions": {},
+      "aliases": {},
+      "claims": {}
+    },
+    "Q102": { "id": "Q102", "missing": "" }
+  },
+  "success": 1
+}

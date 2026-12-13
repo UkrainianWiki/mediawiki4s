@@ -1,0 +1,35 @@
+{
+  "searchinfo": { "search": "example" },
+  "search": [
+    {
+      "id": "Q101",
+      "title": "Q101",
+      "pageid": 101,
+      "concepturi": "http://www.example.org/entity/Q101",
+      "repository": "local",
+      "url": "//www.example.org/wiki/Q101",
+      "display": {
+        "label": { "value": "Example item", "language": "en" },
+        "description": { "value": "an example", "language": "en" }
+      },
+      "label": "Example item",
+      "description": "an example",
+      "match": { "type": "label", "language": "en", "text": "Example item" }
+    },
+    {
+      "id": "Q103",
+      "title": "Q103",
+      "pageid": 103,
+      "concepturi": "http://www.example.org/entity/Q103",
+      "repository": "local",
+      "url": "//www.example.org/wiki/Q103",
+      "display": {
+        "label": { "value": "Example item two", "language": "en" }
+      },
+      "label": "Example item two",
+      "match": { "type": "label", "language": "en", "text": "Example item two" }
+    }
+  ],
+  "search-continue": 2,
+  "success": 1
+}

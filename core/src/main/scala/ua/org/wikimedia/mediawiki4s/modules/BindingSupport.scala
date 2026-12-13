@@ -72,7 +72,13 @@ private[mediawiki4s] object BindingSupport:
     * selection still is.
     */
   def propParameter(meta: ModuleMeta, fields: Fields[?, ?], params: Params): Params =
-    val prop = parameter(meta, "prop")
+    propParameter(meta, "prop", fields, params)
+
+  /** The prop parameter of a selection, as above, for a module whose prop parameter has another
+    * unprefixed name, `name` (`wbgetentities`' `props`).
+    */
+  def propParameter(meta: ModuleMeta, name: String, fields: Fields[?, ?], params: Params): Params =
+    val prop = parameter(meta, name)
     val (own, rest) = params.partition(_._1 == prop.wireName)
     val values = fields.values
     if !prop.open then
