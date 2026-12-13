@@ -16,10 +16,10 @@ import ua.org.wikimedia.mediawiki4s.bots.Masking
   *   - Clean edits: one per dirty page, when the wiki is not excluded and the operator has `edit`
   *     (`cleanKind`); without `edit` the current revision's `Text` becomes a `NoRight("edit")`
   *     hand-off.
-  *   - Suppressions: with `suppressrevision`, the findings grouped by type, target and parts, ids
-  *     ascending, at most 50 ids a request (500 with `apihighlimits`); a current revision keeps
-  *     `Text` only when its page gets a clean edit. Without the right, each finding is a
-  *     `NoRight("suppressrevision")` hand-off.
+  *   - Suppressions: with `suppressrevision`, the findings grouped by type, target, parts and (for
+  *     revisions) page id, ids ascending, at most 50 ids a request (500 with `apihighlimits`); a
+  *     current revision keeps `Text` only when its page gets a clean edit. Without the right, each
+  *     finding is a `NoRight("suppressrevision")` hand-off.
   *   - Hand-offs, in this order: the leading ones (the global `HideLimit`), the stop's, those of
   *     the findings in finding order (`PreAttack`, never suppressed; `Excluded` on an excluded
   *     wiki; the missing rights), the titles, the AbuseLog entries, the unreadable items.
@@ -118,11 +118,14 @@ private[oversight] final class PlannerSite(
   private def group(findings: Vector[Finding]): Vector[Suppression] =
     val limit = if operator.highLimits then 500 else 50
     findings
-      .groupBy(f => (f.item.itemType, f.item.target, f.parts))
+      .groupBy { f =>
+        val page = f.item.pageId.filter(_ => f.item.itemType == ItemType.Revision)
+        (f.item.itemType, f.item.target, f.parts, page)
+      }
       .toVector
-      .flatMap { case ((itemType, target, parts), fs) =>
+      .flatMap { case ((itemType, target, parts, page), fs) =>
         fs.map(_.item.id).distinct.sorted.grouped(limit).map { ids =>
-          Suppression(site, itemType, target, ids, parts)
+          Suppression(site, itemType, target, ids, parts, page)
         }
       }
       .sortBy(s => (s.itemType.ordinal, s.target.isDefined, s.target.getOrElse(""), s.ids.head))

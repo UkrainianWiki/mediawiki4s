@@ -182,6 +182,26 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     fake.writes.count(_.isInstanceOf[FakeWrite.Suppressed]) shouldBe 2
   }
 
+  it should "send the summaries' halves of one page's suppressions with the same parts as one" in {
+    val (fake, r1, r2) = newFake()
+    val r3 = fake.edit("Page", "ExampleVandal", s"a\n$Street\nb\nc", "more", t0.plusSeconds(3))
+    val page = Some(fake.pageId("Page"))
+    def on(ids: Vector[Long], hide: Set[Part]) =
+      Suppression(site, ItemType.Revision, Some("Page"), ids, hide, page)
+    val planned = plan(fake, r1, r2, block = false).copy(
+      clean = Vector(CleanEdit(site, page.get, "Page", r3, CleanKind.Redact, "preview")),
+      suppressions =
+        Vector(on(Vector(r3), Set(Part.Text, Part.Summary)), on(Vector(r1), Set(Part.Summary)))
+    )
+    val out = Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+    fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe Vector(
+      (Vector(r1, r3), Set(Part.Summary)),
+      (Vector(r3), Set(Part.Text))
+    )
+    out.items.map(i => (i.item.id, i.outcome)) shouldBe
+      Vector(r3 -> Outcome.Done, r1 -> Outcome.Done)
+  }
+
   /** A writer that answers `Done` to everything and records what it was asked. */
   private final class Recording(val index: Int, log: ConcurrentLinkedQueue[(Int, String, String)])
       extends SiteWriter[Identity]:
@@ -200,7 +220,15 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
   private def spreadPlan: SitePlan =
     def edit(title: String, rev: Long) = CleanEdit(site, rev, title, rev, CleanKind.Redact, "p")
     def rev(title: String, ids: Long*) =
-      Suppression(site, ItemType.Revision, Some(title), ids.toVector, Set(Part.Text, Part.Summary))
+      val page = Map("A" -> 1L, "B" -> 2L, "C" -> 3L, "D" -> 4L)(title)
+      Suppression(
+        site,
+        ItemType.Revision,
+        Some(title),
+        ids.toVector,
+        Set(Part.Text, Part.Summary),
+        Some(page)
+      )
     SitePlan(
       site,
       1,
@@ -233,12 +261,14 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     done.map(_._2).distinct shouldBe Vector("block", "clean", "meta", "text")
     done.map(_._2) shouldBe done.map(_._2).sortBy(Vector("block", "clean", "meta", "text").indexOf)
     done.head shouldBe (0, "block", "")
-    // A page's clean edit and its suppressions stay on one writer, pages dealt in plan order.
+    // A page's clean edit and its suppressions stay on one writer, the one the finder reads the
+    // page with (`Dealing.worker` of its page id).
     def writersOf(page: String) = done.filter(_._3 == page).map(_._1).distinct
-    writersOf("A") shouldBe Vector(0)
-    writersOf("B") shouldBe Vector(1)
-    writersOf("C") shouldBe Vector(0)
-    writersOf("D") shouldBe Vector(1)
+    writersOf("A") shouldBe Vector(Dealing.worker(1, 2))
+    writersOf("B") shouldBe Vector(Dealing.worker(2, 2))
+    writersOf("C") shouldBe Vector(Dealing.worker(3, 2))
+    writersOf("D") shouldBe Vector(Dealing.worker(4, 2))
+    Set(writersOf("A"), writersOf("B")) shouldBe Set(Vector(0), Vector(1))
     done.filter(_._3 == "A").map(_._2) shouldBe Vector("clean", "meta", "text")
     // Log entries, which have no page, are dealt in turn.
     done.collect { case (w, "meta", "Logging 5") => w } shouldBe Vector(0)

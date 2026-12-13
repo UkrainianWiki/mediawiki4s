@@ -189,7 +189,7 @@ object WikiSiteWriter:
   private val DryRunOutcome = Outcome.Refused("dryrun")
 
   /** An item the answer of `revisiondelete` does not list. */
-  private val NotInAnswer = "notinanswer"
+  private[oversight] val NotInAnswer = "notinanswer"
 
   /** A refused item without a code. */
   private val NoCode = "nocode"

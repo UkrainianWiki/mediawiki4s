@@ -107,12 +107,16 @@ enum Outcome:
 
 final case class ItemOutcome(item: ItemRef, outcome: Outcome)
 
+/** One `revisiondelete`. `pageId`: the page of a revision suppression (its ids all belong to it),
+  * which decides the worker that sends it ([[Dealing]]); `None` for the other types.
+  */
 final case class Suppression(
     site: Site,
     itemType: ItemType,
     target: Option[String],
     ids: Vector[Long],
-    hide: Set[Part]
+    hide: Set[Part],
+    pageId: Option[Long] = None
 )
 
 enum CleanKind:

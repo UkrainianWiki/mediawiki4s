@@ -23,7 +23,8 @@ object FanOut:
 
   /** `job` of every key, one virtual thread each, at most `parallelism` at once; the results in the
     * order of the keys, once every job has ended. An interrupt of the caller interrupts the jobs
-    * and is thrown.
+    * and is thrown at once, without waiting for them: a job may still be running, and a write it
+    * has already sent may complete on the wiki with its outcome lost.
     */
   def each[K, A](keys: Vector[K], parallelism: Option[Int])(
       job: K => A

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots
 
 import scala.concurrent.duration.Duration
+import scala.util.control.NonFatal
 import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
@@ -53,13 +54,24 @@ object Sites:
     if !user.hasRight("noratelimit") then OpenSite(site, wiki, user, Vector(wiki))
     else
       val fast = config.copy(writeInterval = Duration.Zero)
-      val opened = Vector.fill(writers) {
-        val writer = Wiki(fast, backend)
-        if writer.session.login(credentials).name != user.name then
-          throw IllegalStateException("a writer logged in as another account")
-        writer
-      }
-      OpenSite(site, wiki, user, opened)
+      val opened = Vector.newBuilder[Wiki[Identity]]
+      try
+        for _ <- 1 to writers do
+          val writer = Wiki(fast, backend)
+          val as = writer.session.login(credentials)
+          opened += writer
+          if as.name != user.name then
+            throw IllegalStateException("a writer logged in as another account")
+        OpenSite(site, wiki, user, opened.result())
+      catch
+        case e: Throwable =>
+          (opened.result().reverse :+ wiki).foreach(logOut)
+          throw e
+
+  /** Logs out of `wiki`, ignoring any failure. */
+  private def logOut(wiki: Wiki[Identity]): Unit =
+    try wiki.session.logout
+    catch case NonFatal(_) => ()
 
   /** A wiki on `config` that never logs in: what any reader sees. */
   def anonymous(site: Site, config: WikiConfig, backend: Backend[Identity])(using

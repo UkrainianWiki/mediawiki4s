@@ -5,7 +5,14 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki, VirtualTime}
+import ua.org.wikimedia.mediawiki4s.testkit.{
+  Reply,
+  ScriptedBackend,
+  Step,
+  TestSession,
+  TestWiki,
+  VirtualTime
+}
 
 class SitesSpec extends AnyFlatSpec with Matchers:
 
@@ -52,6 +59,59 @@ class SitesSpec extends AnyFlatSpec with Matchers:
     an[IllegalArgumentException] should be thrownBy
       Sites.open(site, TestSession.credentials, config, backend, 0)
     backend.sent shouldBe empty
+  }
+
+  private val fast = TestSession.user.copy(rights = TestSession.user.rights + "noratelimit")
+
+  /** The logout of a session logged in as `name`: its csrf token, then `action=logout`. */
+  private def logout(name: String = TestSession.user.name): Seq[Step] = Seq(
+    Step.api(
+      "action" -> "query",
+      "meta" -> "tokens",
+      "type" -> "csrf",
+      "assert" -> "user",
+      "assertuser" -> name
+    )(
+      Reply.json(
+        ujson.write(
+          ujson.Obj(
+            "batchcomplete" -> true,
+            "query" -> ujson.Obj("tokens" -> ujson.Obj("csrftoken" -> TestSession.CsrfToken))
+          )
+        )
+      )
+    ),
+    Step.api("action" -> "logout", "token" -> TestSession.CsrfToken)(Reply.json("{}"))
+  )
+
+  it should "refuse a writer that logs in as another account and log out the sessions it opened" in {
+    val other = fast.copy(id = 7, name = "ExampleOther")
+    val backend = ScriptedBackend.sync(
+      (TestSession.login(fast) ++ TestSession.login(fast) ++ TestSession.login(other) ++
+        logout("ExampleOther") ++ logout() ++ logout())*
+    )
+    val e = intercept[Exception](Sites.open(site, TestSession.credentials, config, backend, 3))
+    e.getMessage should not include "ExampleOther"
+    backend.assertExhausted()
+  }
+
+  it should "log out the sessions it opened when a writer's login fails, and keep that failure" in {
+    val refused = Reply.json(
+      """{"login":{"result":"Failed","reason":"Incorrect username or password entered."}}"""
+    )
+    val failing =
+      TestSession.login(fast).take(1) :+ TestSession.login(fast)(1).copy(reply = refused)
+    // The first writer's logout fails; the probe is still logged out.
+    val lostLogout = logout().take(1) :+ logout()(1).copy(reply =
+      Reply.json("""{"errors":[{"code":"permissiondenied","text":"x","module":"logout"}]}""")
+    )
+    val backend = ScriptedBackend.sync(
+      (TestSession.login(fast) ++ TestSession.login(fast) ++ failing ++ lostLogout ++ logout())*
+    )
+    intercept[ua.org.wikimedia.mediawiki4s.LoginFailed](
+      Sites.open(site, TestSession.credentials, config, backend, 3)
+    )
+    backend.assertExhausted()
   }
 
   "Sites.anonymous" should "open a wiki that sends nothing until asked" in {
