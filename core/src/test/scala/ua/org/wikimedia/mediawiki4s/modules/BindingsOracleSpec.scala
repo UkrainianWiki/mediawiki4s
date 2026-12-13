@@ -344,6 +344,39 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ).request
     ).foreach(r => check(r, "parse") shouldBe empty)
 
+    val everyExpandField =
+      ExpandTemplates.wikitext ++ ExpandTemplates.ttl ++ ExpandTemplates.volatile
+    Seq(
+      ExpandTemplates(
+        everyExpandField,
+        ExpandTemplatesParams("{{PAGENAME}} {{#expr:1+1}}").title("Example page").revid(5001L)
+      ).request,
+      ExpandTemplates("x").request
+    ).foreach(r => check(r, "expandtemplates") shouldBe empty)
+
+    val everyCompareField = Compare.ids ++ Compare.title ++ Compare.diff ++ Compare.diffsize ++
+      Compare.rel ++ Compare.size ++ Compare.timestamp ++ Compare.user ++ Compare.comment ++
+      Compare.parsedcomment ++ Compare.visibility ++ Compare.archive
+    Seq(
+      Compare(
+        Compare.diff ++ Compare.diffsize,
+        CompareParams()
+          .fromslots("main")
+          .fromtextSlot("main", "line one")
+          .toslots("main")
+          .totextSlot("main", "line two")
+      ).request,
+      Compare.revisions(1L, 2L).request,
+      Compare.revisions(1L, 2L, everyCompareField).request,
+      Compare(
+        everyCompareField,
+        CompareParams()
+          .fromtitle("Example page")
+          .torelative(CompareParams.Torelative.Prev)
+          .difftype(CompareParams.Difftype.Unified)
+      ).request
+    ).foreach(r => check(r, "compare") shouldBe empty)
+
     check(ParamInfo("query+revisions").request, "paraminfo") shouldBe empty
 
     val siteInfoRequests = Seq(

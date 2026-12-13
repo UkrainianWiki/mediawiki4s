@@ -47,8 +47,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "Categories" -> "selected",
     "CategoryInfo" -> "fixed",
     "CategoryMembers" -> "fixed",
+    "Compare" -> "selected",
     "Edit" -> "fixed",
     "EmbeddedIn" -> "fixed",
+    "ExpandTemplates" -> "selected",
     "ImageInfo" -> "selected",
     "Images" -> "fixed",
     "Info" -> "selected",
@@ -343,6 +345,14 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       wants("ParseParams")
     typeCheckErrors("Parse.page(Parse.text, \"A\")").head.message should
       include("Required: ua.org.wikimedia.mediawiki4s.query.Fields[N, V]")
+    typeCheckErrors("Compare(CompareParams().fromrev(1L), Compare.diff)").head.message should
+      wants("CompareParams")
+    typeCheckErrors("Compare.revisions(Compare.diff, 1L, 2L)").head.message should
+      include("Required: ua.org.wikimedia.mediawiki4s.query.Fields[N, V]")
+    typeCheckErrors(
+      "ExpandTemplates(ExpandTemplatesParams(\"x\"), ExpandTemplates.ttl)"
+    ).head.message should
+      include("None of the overloaded alternatives of method apply in object ExpandTemplates")
     typeCheckErrors("Search(SearchParams(\"a\"), Search.page)").head.message should
       include("None of the overloaded alternatives of method apply in object Search")
   }
