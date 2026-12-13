@@ -1,0 +1,126 @@
+package ua.org.wikimedia.mediawiki4s.examples
+
+import java.nio.file.{Files, Path, Paths}
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import scala.jdk.CollectionConverters.*
+import scala.util.matching.Regex
+
+/** Every Scala block of the README and of the migration guide is compiled example code: its lines,
+  * trailing spaces removed and common indentation dropped, occur as consecutive lines in one file
+  * under `examples/src/main/scala`. Reads files only; nothing here touches a wiki.
+  */
+class DocSnippetsSpec extends AnyFlatSpec with Matchers:
+
+  private val Readme = Paths.get("README.md")
+  private val Guide = Paths.get("docs/migration-from-legacy.md")
+  private val Sources = Paths.get("examples/src/main/scala")
+
+  private def lines(path: Path): Vector[String] = Files.readAllLines(path).asScala.toVector
+
+  private def normalised(block: Seq[String]): Vector[String] =
+    val trimmed = block.map(_.replaceAll("\\s+$", "")).toVector
+    val indent = trimmed.filter(_.nonEmpty).map(_.takeWhile(_ == ' ').length).minOption.getOrElse(0)
+    trimmed.map(_.drop(indent))
+
+  /** The text between a line "```scala" and the next "```", for each block. */
+  private def blocks(path: Path): Vector[Vector[String]] =
+    val all = lines(path)
+    val result = Vector.newBuilder[Vector[String]]
+    var i = 0
+    while i < all.length do
+      if all(i).trim == "```scala" then
+        val body = all.drop(i + 1).takeWhile(_.trim != "```")
+        result += normalised(body)
+        i += body.length + 1
+      i += 1
+    result.result()
+
+  private lazy val sources: Vector[Vector[String]] =
+    Files
+      .walk(Sources)
+      .iterator()
+      .asScala
+      .filter(p => p.toString.endsWith(".scala"))
+      .map(p => lines(p).map(_.replaceAll("\\s+$", "")).toVector)
+      .toVector
+
+  private def covered(block: Vector[String]): Boolean =
+    // a block is compared as it is; the file's lines are compared with their own indentation dropped
+    // by the block's indentation, so the file's lines are matched by their stripped form
+    val wanted = block.map(_.trim)
+    sources.exists { file =>
+      val stripped = file.map(_.trim)
+      stripped.indexOfSlice(wanted) >= 0 && sameIndentation(file, stripped, block)
+    }
+
+  /** The block's relative indentation equals the file's: each line's indentation differs from the
+    * file line's by one constant.
+    */
+  private def sameIndentation(
+      file: Vector[String],
+      stripped: Vector[String],
+      block: Vector[String]
+  ) =
+    val wanted = block.map(_.trim)
+    Iterator
+      .from(0)
+      .take(file.length)
+      .filter(start => stripped.slice(start, start + wanted.length) == wanted)
+      .exists { start =>
+        val window = normalised(file.slice(start, start + wanted.length))
+        window == block
+      }
+
+  private def firstUncovered(path: Path): Option[String] =
+    blocks(path).find(!covered(_)).map(_.headOption.getOrElse("(empty block)"))
+
+  "README.md" should "have its sections in order" in {
+    val headings = lines(Readme).filter(_.startsWith("## ")).map(_.drop(3).trim)
+    headings shouldBe Vector(
+      "Install",
+      "Quick start",
+      "Streaming",
+      "Logging in and editing",
+      "Three response tiers",
+      "Extension packs",
+      "Etiquette defaults",
+      "Compatibility",
+      "Not in scope"
+    )
+  }
+
+  it should "have a quick start of at most 20 lines" in {
+    val all = lines(Readme)
+    val start = all.indexWhere(_.trim == "## Quick start")
+    val block =
+      all.drop(start + 1).dropWhile(_.trim != "```scala").drop(1).takeWhile(_.trim != "```")
+    block should not be empty
+    block.length should be <= 20
+  }
+
+  "every Scala block of README.md" should "be compiled example code" in {
+    blocks(Readme) should not be empty
+    withClue("first uncovered block starts with: ") {
+      firstUncovered(Readme) shouldBe None
+    }
+  }
+
+  "every Scala block of the migration guide" should "be compiled example code" in {
+    blocks(Guide).length should be >= 17
+    withClue("first uncovered block starts with: ") {
+      firstUncovered(Guide) shouldBe None
+    }
+  }
+
+  "the documents" should "name no secret and no real contact" in {
+    val secret = """(?i)password\s*=\s*"[^"]""".r
+    val address: Regex = """[\w.+-]+@[\w-]+\.[\w.]+""".r
+    Seq(Readme, Guide, Paths.get("docs/mediawiki-client-code-entry.md")).foreach { path =>
+      val text = lines(path).mkString("\n")
+      withClue(s"$path: ") {
+        secret.findFirstIn(text) shouldBe None
+        address.findAllIn(text).filterNot(_.endsWith("@example.org")).toList shouldBe Nil
+      }
+    }
+  }

@@ -1,0 +1,110 @@
+package ua.org.wikimedia.mediawiki4s.examples
+
+/** The snippets of the migration guide, one method each. Compiled, never run. */
+object Migration:
+
+  import scala.concurrent.duration.*
+  import sttp.client4.DefaultSyncBackend
+  import sttp.shared.Identity
+  import ua.org.wikimedia.mediawiki4s.{AssertAs, Wiki, WikiConfig}
+  import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+  import ua.org.wikimedia.mediawiki4s.modules.*
+  import ua.org.wikimedia.mediawiki4s.session.Credentials
+
+  private val wiki: Wiki[Identity] = Wiki("commons.wikimedia.org")
+
+  def login(): Unit =
+    val wiki = Wiki("commons.wikimedia.org")
+    wiki.session.login(Credentials.fromEnv.get)
+
+  def generatorWithProps(): Unit =
+    val rows = wiki.query
+      .generator(CategoryMembers("Category:Example files"))
+      .prop(Info())
+      .prop(Revisions(Revisions.ids ++ Revisions.timestamp))
+      .prop(ImageInfo(ImageInfo.timestamp ++ ImageInfo.url))
+      .pages
+    println(rows.take(100))
+
+  def idsThenDetails(ids: Seq[Long]): Unit =
+    val rows = wiki.query
+      .pageIds(ids)
+      .prop(Info())
+      .prop(Revisions(Revisions.ids ++ Revisions.timestamp))
+      .pages
+    println(rows.all)
+
+  def cheapListing(): Unit =
+    val changes = wiki.pages.revisionIds(CategoryMembers("Category:Example files"))
+    println(changes.all)
+
+  def deleted(titles: Seq[String], ids: Seq[Long]): Unit =
+    println(wiki.pages.exists(titles))
+    println(wiki.query.pageIds(ids).pages.all)
+
+  def text(): Unit =
+    println(wiki.pages.text("Commons:Sandbox"))
+    println(wiki.pages.texts(Seq("Commons:Sandbox", "Commons:Village pump")).all)
+
+  def history(): Unit =
+    val fields = Revisions.ids ++ Revisions.timestamp ++ Revisions.user
+    println(wiki.pager(Revisions.history("Commons:Sandbox", fields)).take(50))
+
+  def save(): Unit =
+    println(wiki.pages.save("User:ExampleUser/Sandbox", "Text", "Summary"))
+
+  def edit(): Unit =
+    println(wiki.pages.edit("User:ExampleUser/Sandbox", "Summary")(_ + "\nA line."))
+
+  def section(): Unit =
+    println(wiki.pages.addSection("User talk:ExampleUser", "Heading", "Text", "Summary"))
+
+  def upload(bytes: Array[Byte]): Unit =
+    val options = UploadOptions(ignoreWarnings = true)
+    println(wiki.pages.upload("Example.png", bytes, "Description", "Comment", options))
+
+  def users(): Unit =
+    println(wiki.pager(Users.byNames(Seq("ExampleUser", "ExampleBot"))).all)
+    println(wiki.pager(UserContribs.byUser("ExampleUser")).take(50))
+    println(wiki.pager(AllUsers()).take(50))
+
+  def globalUserInfo(): Unit =
+    import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
+    println(wiki.call(GlobalUserInfo.byName("ExampleUser")))
+
+  def subcategories(): Unit =
+    val params = CategoryMembersParams()
+      .title("Category:Example files")
+      .`type`(CategoryMembersParams.Type.Subcat)
+    println(wiki.pager(CategoryMembers(params)).all)
+
+  def transclusions(): Unit =
+    println(wiki.pager(EmbeddedIn("Template:Example")).all)
+
+  def links(): Unit =
+    val rows = wiki.query
+      .titles(Seq("Commons:Sandbox"))
+      .prop(Links())
+      .prop(LangLinks())
+      .pages
+    println(rows.all)
+
+  def handBuilt(): Unit =
+    val response = wiki.request(
+      ApiRequest(
+        "query",
+        "list" -> ParamValue.Single("random"),
+        "rnnamespace" -> ParamValue.Single("0")
+      )
+    )
+    println(response.body)
+
+  def switches(): Unit =
+    val config = WikiConfig
+      .forHost("commons.wikimedia.org")
+      .copy(dryRun = true, writeInterval = 30.seconds)
+    println(Wiki(config, DefaultSyncBackend()).config.maxConcurrent)
+
+  def assertBot(): Unit =
+    val config = WikiConfig.forHost("commons.wikimedia.org").copy(assertAs = AssertAs.Bot)
+    println(Wiki(config, DefaultSyncBackend()).config.assertAs)

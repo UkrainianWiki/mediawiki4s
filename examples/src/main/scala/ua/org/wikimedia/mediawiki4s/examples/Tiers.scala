@@ -1,0 +1,38 @@
+package ua.org.wikimedia.mediawiki4s.examples
+
+/** The README's three response tiers and extension packs. Compiled, never run. */
+object Tiers:
+
+  def tiers(): Unit =
+    import ua.org.wikimedia.mediawiki4s.Wiki
+    import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+    import ua.org.wikimedia.mediawiki4s.modules.*
+    import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
+
+    val wiki = Wiki("commons.wikimedia.org")
+
+    // raw: any module, the response as JSON
+    val raw = wiki.request(ApiRequest("query", "meta" -> ParamValue.Single("siteinfo")))
+    val search = wiki.request(OpenSearchParams("Example").limit(5).toRequest)
+    println(raw.body("query"))
+    println(search.body)
+
+    // fixed: typed rows; the module decides the fields
+    val members = wiki.pager(CategoryMembers("Category:Example files")).take(5)
+    println(members.map(_.title))
+
+    // selected: you choose the fields, and a field you did not choose does not compile
+    val fields = Revisions.ids ++ Revisions.user
+    val history = wiki.pager(Revisions.history("Commons:Sandbox", fields)).take(5)
+    println(history.map(row => (row.revid, row.user)))
+
+  def packs(): Unit =
+    import ua.org.wikimedia.mediawiki4s.Wiki
+    import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
+    import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
+    import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GlobalUserInfoParams
+
+    val wiki = Wiki("commons.wikimedia.org")
+    wiki.site.require(GlobalUserInfoParams.meta)
+    println(wiki.call(GlobalUserInfo.byName("ExampleUser")))
+    println(wiki.call(WbGetEntities.byIds(Seq("Q42"))))

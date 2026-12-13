@@ -208,9 +208,23 @@ addCommandAlias("coverageReport", "codegen/run coverage")
 // sbt compatCheck compares the binary and TASTy interfaces with CompatBaseline (docs/compatibility.md).
 addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 
+// Unpublished: the snippets of the README and the migration guide, compiled and never run.
+lazy val examples = project
+  .in(file("examples"))
+  .dependsOn(core % "compile->compile;test->test", cats, extWikibase, extWikimedia)
+  .settings(
+    compatNotPublished,
+    name := "mediawiki4s-examples",
+    publish / skip := true,
+    Test / fork := true,
+    // DocSnippetsSpec reads README.md and docs/ from the repository root
+    Test / baseDirectory := (ThisBuild / baseDirectory).value,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 lazy val root = project
   .in(file("."))
-  .aggregate(model, core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen)
+  .aggregate(model, core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen, examples)
   .settings(compatNotPublished, publish / skip := true)
 
 // Extract dependency source jars to target/dep-sources/ as plain .scala/.java files.
