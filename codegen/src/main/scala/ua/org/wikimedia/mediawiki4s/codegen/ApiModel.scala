@@ -140,7 +140,7 @@ object ApiModel:
       val kind = kindOf(snapshot.path, p, open)
       kind match
         case ParamKind.Unknown(name) =>
-          warnings += s"${snapshot.path}: parameter ${quote(p.name)} has the type ${quote(name)}, " +
+          warnings += s"${Shown(snapshot.path)}: parameter ${quote(p.name)} has the type ${quote(name)}, " +
             "which the generator does not know; it is generated as a string"
         case _ => ()
       ApiParam(
@@ -253,14 +253,5 @@ object ApiModel:
       .orElse(parameters.sortBy(_.index).find(_.tokenType.isDefined))
       .flatMap(_.tokenType)
 
-  /** The text in double quotes for a message, with `"`, `\` and control characters escaped. */
-  private[codegen] def quote(text: String): String =
-    val out = new java.lang.StringBuilder("\"")
-    text.foreach {
-      case '\\'                           => out.append("\\\\")
-      case '"'                            => out.append("\\\"")
-      case c if Character.isISOControl(c) =>
-        out.append("\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt))
-      case c => out.append(c)
-    }
-    out.append('"').toString
+  /** The text in double quotes for a message, escaped by `Shown`'s rule (and `"` as `\"`). */
+  private[codegen] def quote(text: String): String = Shown.quoted(text)

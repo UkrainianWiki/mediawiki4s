@@ -20,7 +20,8 @@ final case class Crawl(mediawiki: String, modules: Vector[ujson.Value])
   *   the bytes of one response body, read no further than this (the wildcard answer of a large wiki
   *   is a few MiB)
   */
-final case class CrawlLimits(maxRequests: Int, maxModules: Int, maxBodyBytes: Int)
+final case class CrawlLimits(maxRequests: Int, maxModules: Int, maxBodyBytes: Int):
+  require(maxRequests > 0 && maxModules > 0 && maxBodyBytes > 0, "every crawl cap is positive")
 
 object CrawlLimits:
   val Default: CrawlLimits =

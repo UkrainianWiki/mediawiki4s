@@ -251,6 +251,20 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     fake.requests.size shouldBe 6 // siteinfo and five paraminfo requests
   }
 
+  it should "write nothing when the crawl is over a cap" in {
+    val root = rootWith(coreSet)
+    intercept[CrawlError](snapshot(root, None, Enabled, endless)).getMessage should
+      include("maxRequests")
+    Files.exists(root.resolve("snapshots/core/manifest.json")) shouldBe false
+    Files.exists(root.resolve("snapshots/core/modules")) shouldBe false
+  }
+
+  it should "refuse a cap that is not positive" in {
+    an[IllegalArgumentException] should be thrownBy CrawlLimits(0, 1, 1)
+    an[IllegalArgumentException] should be thrownBy CrawlLimits(1, -1, 1)
+    an[IllegalArgumentException] should be thrownBy CrawlLimits(1, 1, 0)
+  }
+
   it should "stop with an error naming the cap when the modules pass the module cap" in {
     val fake = wiki("MediaWiki 1.43.5", (0 until 4).map(i => mod(s"m$i")))
     val limits = CrawlLimits(maxRequests = 10, maxModules = 3, maxBodyBytes = 1 << 20)
@@ -327,6 +341,17 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Shown("a\nb") shouldBe "a\\u000ab"
     Shown("\u202e\u2028\u0085") shouldBe "\\u202e\\u2028\\u0085"
     Shown("plain é") shouldBe "plain é"
+    Shown("a\\b") shouldBe "a\\\\b"
+    // supplementary: a Tags-block character, private use of plane 15, an unassigned code point
+    Shown("\ud83d\ude00") shouldBe "\ud83d\ude00"
+    Shown(new String(Character.toChars(0xe0041))) shouldBe "\\udb40\\udc41"
+    Shown(new String(Character.toChars(0xf0000))) shouldBe "\\udb80\\udc00"
+    Shown(new String(Character.toChars(0x2fffe))) shouldBe "\\ud87f\\udffe"
+    Shown("\ud800x") shouldBe "\\ud800x"
+    // a cut never splits a pair or an escape
+    Shown("ab" + new String(Character.toChars(0x1f600)) + "c", 3) shouldBe "ab..."
+    Shown("ab\u202ec", 5) shouldBe "ab..."
+    ApiModel.quote("a\"\\\u202e") shouldBe "\"a\\\"\\\\\\u202e\""
     Shown("x" * 100, 10) shouldBe "x" * 10 + "..."
     Shown("x" * 10, 10) shouldBe "x" * 10
   }
@@ -341,14 +366,9 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   // snapshot
 
-  private val tempDirs = ArrayBuffer.empty[Path]
+  private val temp = TempDirs()
 
-  override protected def afterAll(): Unit =
-    def delete(path: Path): Unit =
-      if Files.isDirectory(path) then
-        Using.resource(Files.list(path))(_.iterator().asScala.toList).foreach(delete)
-      Files.delete(path)
-    tempDirs.foreach(delete)
+  override protected def afterAll(): Unit = temp.deleteAll()
 
   private val coreSet: String =
     val stream = getClass.getResourceAsStream("/core/set.json")
@@ -357,8 +377,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   /** A temporary repository root holding `snapshots/core/set.json`. */
   private def rootWith(setJson: String): Path =
-    val root = Files.createTempDirectory("crawler-spec")
-    tempDirs += root
+    val root = temp.create("crawler-spec")
     val dir = root.resolve("snapshots").resolve("core")
     Files.createDirectories(dir)
     Files.writeString(dir.resolve("set.json"), setJson)

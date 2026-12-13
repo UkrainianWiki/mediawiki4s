@@ -34,20 +34,14 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     module("source") = "Example"
     module
 
-  private val tempDirs = scala.collection.mutable.ArrayBuffer.empty[Path]
+  private val temp = TempDirs()
 
   private def tempDir(): Path =
     // the directory sits in a private parent, so a test that lists the parent sees only its own
-    val parent = Files.createTempDirectory("snapshot-spec")
-    tempDirs += parent
+    val parent = temp.create("snapshot-spec")
     Files.createDirectory(parent.resolve("d"))
 
-  override protected def afterAll(): Unit =
-    def delete(path: Path): Unit =
-      if Files.isDirectory(path) then
-        Using.resource(Files.list(path))(_.iterator().asScala.toList).foreach(delete)
-      Files.delete(path)
-    tempDirs.foreach(delete)
+  override protected def afterAll(): Unit = temp.deleteAll()
 
   private def listing(dir: Path): Vector[String] =
     if !Files.exists(dir) then Vector.empty
@@ -476,4 +470,26 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   "write" should "refuse two module paths that differ only in case, naming both" in {
     rejects(Seq(withPath("query+Samples"), withPath("query+samples")), "query+Samples")
     rejects(Seq(withPath("query+Samples"), withPath("query+samples")), "query+samples")
+  }
+
+  it should "refuse a manifest that lists a module twice" in {
+    val dir = writtenSet()
+    val m = manifest(dir)
+    m("modules") = ujson.Arr("query+other", "query+samples", "query+samples")
+    Files.writeString(dir.resolve("manifest.json"), Snapshot.render(m))
+    intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage should
+      (include("query+samples") and include("more than once"))
+  }
+
+  it should "escape the name of a module file and what a reader says about it" in {
+    val dir = writtenSet()
+    val bad = dir.resolve("modules").resolve("a\u001b[31m\u202eb.json")
+    Files.writeString(bad, "{")
+    val message = intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage
+    message should (include("\\u001b") and include("\\u202e"))
+    message.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+
+    Files.writeString(bad, """{"path":"x\u202e","name":"n"}""")
+    val wrong = intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage
+    wrong.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
   }

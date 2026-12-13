@@ -215,7 +215,7 @@ object Snapshot:
     * line: `snapshots/{set}/{file}: {what}`.
     */
   private def readFile[A](directory: Path, file: String)(read: ujson.Value => A): A =
-    val where = s"snapshots/${directory.getFileName}/$file"
+    val where = s"snapshots/${Shown(directory.getFileName.toString)}/${Shown(file)}"
     val text =
       try Files.readString(directory.resolve(file), StandardCharsets.UTF_8)
       catch
@@ -235,7 +235,7 @@ object Snapshot:
   private def describe(e: Throwable): String =
     val text = Option(e.getMessage).getOrElse(e.getClass.getSimpleName).linesIterator.nextOption()
     val line = text.getOrElse("").trim
-    val short = if line.length > 120 then line.take(120) + "..." else line
+    val short = Shown(line, 120)
     if e.isInstanceOf[NoSuchElementException] then s"missing or wrong key ($short)"
     else if short.isEmpty then s"not valid (${e.getClass.getSimpleName})"
     else short
@@ -358,7 +358,7 @@ object Snapshot:
           catch
             case scala.util.control.NonFatal(e) =>
               throw IllegalArgumentException(
-                s"snapshots/${directory.getFileName}/manifest.json: not valid JSON",
+                s"snapshots/${Shown(directory.getFileName.toString)}/manifest.json: not valid JSON",
                 e
               )
         )
@@ -409,7 +409,7 @@ object Snapshot:
     if !templated then Vector.empty
     else
       def stop(why: String) =
-        throw IllegalArgumentException(s"$module: parameter ${quote(name)}: $why")
+        throw IllegalArgumentException(s"${Shown(module)}: parameter ${quote(name)}: $why")
       val keys = p.value.get("templatevars") match
         case Some(o: ujson.Obj) if o.value.nonEmpty => o.value.keys.toVector
         case _ => stop("a templated parameter needs `templatevars` with at least one variable")
@@ -418,7 +418,7 @@ object Snapshot:
           .findAllMatchIn(name)
           .size
         if count != 1 then
-          stop(s"the variable ${quote(key)} has $count tokens {$key} in the name, not one")
+          stop(s"the variable ${quote(key)} has $count tokens {${Shown(key)}} in the name, not one")
       }
       keys.sortBy(k => name.indexOf("{" + k + "}"))
 
@@ -514,25 +514,37 @@ object Snapshot:
       catch
         case _: java.io.IOException | _: java.io.UncheckedIOException =>
           throw IllegalArgumentException(
-            s"snapshots/${directory.getFileName}/modules: cannot be read"
+            s"snapshots/${Shown(directory.getFileName.toString)}/modules: cannot be read"
           )
     val modules = files
       .map { file =>
         val name = file.getFileName.toString
         val module = readFile(directory, s"modules/$name")(readModule)
+        if !PathPattern.matches(module.path) then
+          throw IllegalArgumentException(
+            s"snapshots/${Shown(directory.getFileName.toString)}/modules/${printable(name)}: " +
+              s"the module's path '${printable(module.path)}' is not a safe name"
+          )
         if s"${module.path}.json" != name then
           throw IllegalArgumentException(
-            s"snapshots/${directory.getFileName}/modules/${printable(name)}: " +
+            s"snapshots/${Shown(directory.getFileName.toString)}/modules/${printable(name)}: " +
               s"the module's path is '${printable(module.path)}', not the file name"
           )
         module
       }
       .sortBy(_.path)
+    manifest.modules.groupBy(identity).collectFirst { case (p, l) if l.size > 1 => p }.foreach {
+      p =>
+        throw IllegalArgumentException(
+          s"snapshots/${Shown(directory.getFileName.toString)}/manifest.json: " +
+            s"lists '${printable(p)}' more than once"
+        )
+    }
     val onDisk = modules.map(_.path).toSet
     val listed = manifest.modules.toSet
     (manifest.modules.filterNot(onDisk) ++ modules.map(_.path).filterNot(listed)).headOption
       .foreach { entry =>
-        val where = s"snapshots/${directory.getFileName}"
+        val where = s"snapshots/${Shown(directory.getFileName.toString)}"
         throw IllegalArgumentException(
           if listed(entry) then
             s"$where/manifest.json: lists '${printable(entry)}', which has no file in modules/"

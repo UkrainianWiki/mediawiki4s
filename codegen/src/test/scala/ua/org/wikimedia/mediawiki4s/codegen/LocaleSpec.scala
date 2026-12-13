@@ -3,8 +3,6 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import java.nio.file.Files
 import java.util.Locale
 
-import scala.jdk.CollectionConverters.*
-
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -17,14 +15,9 @@ import TestModules.{golden, sample}
   */
 class LocaleSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
-  private val tempDirs = scala.collection.mutable.ArrayBuffer.empty[java.nio.file.Path]
+  private val temp = TempDirs()
 
-  override protected def afterAll(): Unit =
-    def delete(path: java.nio.file.Path): Unit =
-      if Files.isDirectory(path) then
-        scala.util.Using.resource(Files.list(path))(_.iterator().asScala.toList).foreach(delete)
-      Files.delete(path)
-    tempDirs.foreach(delete)
+  override protected def afterAll(): Unit = temp.deleteAll()
 
   private val Turkish = Locale.forLanguageTag("tr-TR")
 
@@ -39,8 +32,7 @@ class LocaleSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "refuse I.scala beside i.scala in a Turkish locale" in inTurkish {
-    val parent = Files.createTempDirectory("locale-spec")
-    tempDirs += parent
+    val parent = temp.create("locale-spec")
     val dir = parent.resolve("d")
     val content = Output.Header + "x.\n"
     val e = the[GenerationError] thrownBy
