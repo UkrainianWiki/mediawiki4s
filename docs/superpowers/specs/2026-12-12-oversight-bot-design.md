@@ -1,6 +1,6 @@
 # Oversight bot: cleaning up personal data posted across wikis
 
-Status: draft for the owner's approval, 2026-12-12. Branch `bots-oversight`, started from the Project 5 tip.
+Status: approved and planned ([the plan](../plans/2026-12-12-oversight-bot.md)), built on the branch `bots-oversight`, started from the Project 5 tip; the plan's decisions are recorded below ("Decisions of the plan"). Operator's guide: `bots/README.md`.
 
 ## Intent
 
@@ -82,7 +82,8 @@ bot supports all four combinations.
   the operator may not be alone.
 - The User-Agent carries the operator's contact (`MEDIAWIKI4S_USER_AGENT`); a Wikimedia host without
   one is refused, not warned about, because the bot writes.
-- Wikimedia keeps recent changes for 30 days (`$wgRCMaxAge`); the window sweep reaches no further.
+- Wikimedia keeps recent changes for 30 days (`$wgRCMaxAge`); an older window is read from every
+  revision (`list=allrevisions`) and every log entry instead (see "Decisions of the plan").
   CirrusSearch indexes current text only, with a lag of minutes. No API searches summaries or log
   comments.
 - `revisiondelete` takes at most 50 ids per request (500 with `apihighlimits`); the current
@@ -337,6 +338,42 @@ types):
   hide, an unaware later edit, a noticeboard report), runs the bot, and verifies anonymously.
   CentralAuth is not installed: the global parts are covered by the scripted runs.
 - No test touches a real wiki.
+
+## Decisions of the plan (recorded)
+
+The plan's own decisions, and those taken while it was carried out, recorded here as built:
+
+- **No `AbuseLog` binding and no change to the `wikimedia` set.** The bot reads the ids of the
+  account's AbuseFilter log entries with one raw request (`list=abuselog`, `aflprop=ids`) and hands
+  each off as `Special:AbuseLog/{id}`.
+- **A second raw request**, decided at review: the central wiki's site matrix (`action=sitematrix`)
+  places each wiki of the global account by its database name; a wiki it cannot place is reported
+  as not searched, never dropped. A CentralAuth farm without SiteMatrix cannot run a global search.
+- **No `DeletedRevisions` prop binding.** Deleted revisions are read with `list=alldeletedrevisions`
+  only: by user for the seeds, by page for the followed pages, the deleted titles, the verification
+  and the suppression of deleted revisions (which `revisiondelete` knows by their timestamps).
+- **Old file versions** (`oldimage`, `filearchive`) are not searched. The hand-off of a file
+  uploaded by the account, with its page id, is not built: a Known gap.
+- **Every link in the hand-off list is built from ids**, never from a title or a name: as built,
+  `index.php?curid={pageId}&action=delete` and `Special:AbuseLog/{id}`.
+- **A wiki where the account never acted gets only the stop action**; a wiki where reports may sit
+  without the account (a noticeboard on Meta) is added by the operator with `--site` and `--since`.
+- **Diff sweep:** every edit of the window in every namespace, with no budget and no truncation
+  (owner's correction, 2026-12-12). When recent changes do not reach back to the window's start, the
+  window is read from `list=allrevisions` and `list=logevents` (decided at review, under the same
+  rule), never cut short silently.
+- **Every wiki at once** by default, one virtual thread each, `--parallelism N` to cap it (owner's
+  decision, 2026-12-12).
+- **Speed on a wiki where the operator has `noratelimit`** (owner's direction, 2026-12-12): no write
+  interval and `--writers N` logged-in sessions (default 4), the work split by page, reads included;
+  elsewhere one session with the library's write interval. Order of work on every wiki: the stop,
+  the clean edits, the summaries, authors and log entries, then older revisions' text.
+- **No `hidename`** (the login research): the bot blocks without the hide, suppresses the authors
+  item by item, hands off the name hide, and with a sensitive name suppresses the target of its own
+  block log entry.
+- **A declined global lock** re-plans every wiki without it; a wiki that gains work in the new plan
+  is asked about again, and the report says the lock was declined.
+- **`--lock`** plans the global lock on a steward's own list of wikis (`--site`), without `--global`.
 
 ## Left to the builder
 

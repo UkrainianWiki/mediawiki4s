@@ -1,0 +1,306 @@
+# The oversight bot
+
+`bots/oversight` (the sbt project `botsOversight`) is a command-line program for one job: an
+account has posted someone's personal data (an address, a real name, an insult) on one wiki or on
+many, and every copy has to go. Given the account and the sensitive strings, the bot finds every
+copy the attack left, stops the account, makes a clean edit where the current text still carries a
+string, suppresses exactly the revisions, summaries, authors and log entries that carry one, reads
+everything again as an anonymous reader would, and prints what is left for a person to do. Nothing
+is written before the operator has seen the plan and answered `yes`.
+
+It is meant for a steward (global lock and hide, suppression on every wiki) or a local oversighter
+(suppression on one wiki or a few), against a cross-wiki or a local attack. `bots/common`
+(`botsCommon`) holds what any bot of this repository may share: sites, logging in, the fan-out
+across wikis, masking, safe error text and the terminal. Neither project is published.
+
+The design is [the oversight bot's spec](../docs/superpowers/specs/2026-12-12-oversight-bot-design.md);
+this page describes the program as it is.
+
+## What it does not do
+
+- It searches one attack: the strings as given, and the one account. Paraphrases, other accounts of
+  the same person and IP edits are not searched; add strings or run again for another account.
+- It does not delete pages. A page whose title carries a string is handed off as a link to its
+  deletion form, where the operator ticks "suppress" (the API's `delete` has no suppression, and a
+  public deletion log entry would spread the title).
+- It does not hide AbuseFilter log entries (there is no API for it): it hands off their ids.
+- It does not hide a name with a local block (`hidename`): no grant carries `hideuser`. It blocks
+  without the hide, suppresses the author of each of the account's revisions instead, and hands the
+  name hide off.
+- It does not send reports to anyone: it prints the hand-off list, and the operator sends it.
+- It reads only the live API, from the operator's computer: no dumps, no database replicas.
+
+## Before a run
+
+### The account and its credential
+
+The bot logs in with one credential from the environment and uses it on every wiki (Wikimedia's bot
+passwords and OAuth 2 owner-only consumers are central):
+
+- a bot password: `MEDIAWIKI4S_BOT_USER` (`{account}@{app}`) and `MEDIAWIKI4S_BOT_PASSWORD`;
+- or an OAuth 2 owner-only access token: `MEDIAWIKI4S_OAUTH2_TOKEN`.
+
+(`MEDIAWIKI4S_ACCOUNT_USER` with `MEDIAWIKI4S_ACCOUNT_PASSWORD`, an account's own password, is also
+read, but such a login gives up at a second-factor challenge, so an account with suppression rights
+cannot use it.)
+
+The credential needs these grants: `basic`, `highvolume`, `editpage`, `blockusers`, `viewdeleted`,
+`delete`, `oversight` and `viewrestrictedlogs`, and for a steward also `setglobalaccountstatus`.
+The account itself must have two-factor authentication enrolled (Wikimedia's policy for
+`suppress` and `steward`). What the bot may do on a wiki is what both the grants and the account's
+rights there allow; the bot reads those rights on every wiki and plans nothing else. The rights it
+uses: `edit` (clean edits), `block`, `suppressrevision`, `deletedhistory` and `deletedtext` (deleted
+revisions), `noratelimit` (speed, below) and `apihighlimits` (500 ids a request instead of 50); on
+the central wiki `centralauth-lock` and `centralauth-suppress`.
+
+### The User-Agent
+
+Set `MEDIAWIKI4S_USER_AGENT` to a User-Agent that carries the operator's contact, such as
+`{tool}/{version} ({contact page}; {address})`. On a Wikimedia host the bot refuses to start
+without one (exit 2): it writes, so the wiki's operators must be able to reach a person.
+
+### Building and starting it
+
+The bot needs a console: the strings are typed with the echo off, and every confirmation is asked
+there. Run it with `java` in a terminal, on the classpath sbt prints:
+
+```bash
+CP="$(sbt -batch -error 'export botsOversight/Runtime/fullClasspath' | tail -n 1)"
+java -cp "$CP" ua.org.wikimedia.mediawiki4s.bots.oversight.Main --account {account} --global
+java -cp "$CP" ua.org.wikimedia.mediawiki4s.bots.oversight.Main --account {account} \
+  --site {id}={endpoint} --site {id}={endpoint} --since {date}
+```
+
+## Options
+
+| Option | Meaning |
+|---|---|
+| `--account NAME` | The account (required). |
+| `--name-level not-sensitive\|metadata\|everywhere` | How far the name is sensitive (default `metadata`); see "The name". |
+| `--global` | Work on every wiki where the global account is attached or has an unattached local account, as the central wiki lists them, and plan the global lock. |
+| `--site ID=ENDPOINT` | A wiki by an id of its own and its API endpoint (`https://{host}/w/api.php`); repeatable, each id once. With `--global` the given wikis are added (a noticeboard where the account never acted). |
+| `--lock` | Plan the global lock on a run over the given `--site` wikis alone (a steward's own list). The lock covers a given wiki only when its id is the database name the central wiki gives (`enwiki`). |
+| `--central HOST` | The central wiki (default `meta.wikimedia.org`), read and written only with `--global` or `--lock`. |
+| `--since ISO` | Start the search no later than this time (`2026-01-01T00:00:00Z`) or date (its start in UTC). It widens the window, never narrows it, and opens a window on a wiki where the account did not act. |
+| `--strings-file PATH` | Read the strings from a file, one a line (blank lines ignored). The bot does not delete the file, and says so. |
+| `--search-strings` | Let the strings reach the wikis' search (see "Search"). |
+| `--parallelism N` | Work on at most `N` wikis at once (default: every wiki at once). |
+| `--writers N` | Workers per wiki where the operator has `noratelimit` (default 4); see "Speed and load". |
+| `--exclude ID,...` | Wikis searched and reported but left to their own oversighters: no block, clean edit or suppression is sent there (a global lock still covers them) and their findings are handed off (`Excluded`). |
+| `--plan-out PATH` | Save the plan, ids and actions only. |
+| `--stop-first` | Offer the lock or blocks before the search, confirmed on their own. |
+| `--summary TEXT` | The clean edits' summary (default `Removing personal data`). |
+| `--reason TEXT` | The revision-deletion reason (default `Personal data`). |
+| `--lock-reason TEXT` | The global lock's reason (default `Cross-wiki abuse`). |
+| `--block-reason TEXT` | The local blocks' reason (default `Abuse`). |
+
+One of `--global` and `--site` is required. An override text that the sensitive matcher matches is
+refused before anything is sent (exit 2). A usage message names the option at fault and never
+repeats a value given (it may be a string typed in the wrong place).
+
+## A run
+
+1. **The strings.** Typed with the echo off, one a prompt, until an empty answer, or read from
+   `--strings-file`. They stay in memory.
+2. **The wikis.** With `--global` or `--lock`, the global account is read on the central wiki (one
+   `action=sitematrix` read places each wiki of the account by its database name); with `--global`
+   its wikis are added to the `--site` ones. A wiki the central wiki cannot place is not searched
+   and is reported so. Each wiki is opened and logged in (`wiki {id}: logged in, {n} writer(s)`).
+3. **Stop first** (with `--stop-first`). The lock and blocks alone are planned from the accounts as
+   they are, shown, and sent once the operator answers `yes`. The hide changes nothing the search
+   needs: the operator still sees what is hidden.
+4. **Find**, on every wiki at once. The seeds are the account's contributions, its deleted
+   contributions, its log entries and the log entries about `User:{name}` and `User talk:{name}`,
+   and the ids of its AbuseFilter log entries. The window starts at the account's first action on
+   the wiki (account creation left out), or at `--since` when that is earlier. From the window's
+   start the bot follows the seeds' pages, the account's user and talk pages, their subpages and the
+   pages linking to them, the pages of window rows whose summary or title matches, the search hits
+   (below), and the pages the diff sweep finds: every edit of the window, in every namespace, whose
+   added or removed lines hold a whole string. Each followed page is read from the window's start,
+   with its deleted revisions; diffs locate where a string appears and disappears, and full text is
+   read only there to confirm. A page that carried a string before the account's first edit on it
+   is "pre-attack": its findings are handed off, never suppressed. The bot prints the operator's
+   rights it found on each wiki.
+5. **Plan.** Per wiki: the stop, the clean edits (each with its page id, its title and a preview,
+   both masked), the suppressions (requests and items) and the hand-offs by reason, with the
+   number of the wiki's oversighters; then each wiki not searched with why.
+6. **Confirm.** `apply? (yes / no / per wiki)`. `yes` applies everything, any other answer nothing.
+   `per wiki` asks about the global lock, then about each wiki with work; a wiki without work is
+   still verified. When the operator declines a planned global lock, every wiki is planned again
+   without it (the author hidden item by item, local blocks); wikis answered `yes` and wikis still
+   without work are applied, a wiki that was without work and gains some in the new plan is shown
+   and asked about, and one not accepted is reported `not applied (lock declined)`. The report
+   says `global lock: declined (not applied)`, and the run ends with exit 1.
+7. **Apply.** The global lock first, then every chosen wiki at once, each in the exposure order:
+   the stop, the clean edits (the current text, which every reader sees), the summaries, authors
+   and log entries, then the older revisions' text. Every write is paced by the library and
+   honours `maxlag`; a refused item is recorded with the wiki's code and not retried by the bot.
+8. **Verify.** Each applied wiki is read again by the operator's session (every planned part is
+   hidden and suppressed, the account is stopped) and by an anonymous one (no window row matches,
+   no cleaned page's current text matches), and rows since the search started, by the account or
+   matching, are counted, so an edit made during the run is not missed.
+9. **Report.** The global lock, then per wiki its state, what was done and what failed with the
+   wiki's code, the hand-off list, the saved plan, and a last line: `every wiki verified clean`, or
+   `something is left: ...` with the wikis by state. Every session the bot opened is logged out.
+
+### What each finding becomes
+
+| Finding | Action |
+|---|---|
+| An older revision's text carries a string | `revisiondelete type=revision hide=content suppress=yes` |
+| The current text carries a string | a clean edit first, then the formerly current revision as above |
+| A summary carries a string (anyone's) | `hide=comment` |
+| A revision by the account, the name sensitive and not hidden by the global hide | `hide=user` |
+| A deleted revision | the same with `type=archive` |
+| A log entry's comment or target carries a string | `type=logging`, `hide=comment` or `hide=content` |
+| A page title carries a string | hand-off: `index.php?curid={pageId}&action=delete` |
+| An AbuseFilter log entry of the account | hand-off: `Special:AbuseLog/{id}` |
+| No right for it on that wiki | hand-off |
+
+Parts already suppressed are left alone; a part hidden only from readers (not from administrators)
+is suppressed again.
+
+**The stop.** A steward with `centralauth-lock` gets a global lock, hidden (`suppressed`) when the
+name is sensitive, the operator has `centralauth-suppress` and the account has at most 1000 global
+edits. The global hide does not reach a wiki where the account already holds a block of any kind
+(CentralAuth cannot place its own there), so there the author is suppressed item by item. Every
+wiki where the global hide does not hide the name gets an infinite sitewide block, where the
+operator has `block` and no such block stops the account already; a block that does not stop it
+(partial or finite) is replaced (`reblock`). With a sensitive name the bot then suppresses its own
+block log entry's target, which is the account's name, and hands off the name hide (`HideName`).
+Over 1000 edits the name hide is handed off as `HideLimit:1000` and the authors are suppressed item
+by item. Without `block`, the block is handed off (`NoRight:block`), unless a covering lock already
+stops an account whose name is not sensitive.
+
+**The clean edit.** When every revision since the last clean one is the account's, the bot restores
+the last clean revision. When the revision that brought the string is the account's, it undoes the
+account's revisions, newest first, which keeps later edits. Otherwise (someone else restored or
+quoted the text), and wherever the current text still matches after the undos, it replaces only the
+matched passages with `[removed]`. Each is saved guarded by the revision it read; a redaction reads
+the page by its id first, and a page whose title changed since the search is refused (`moved`) and
+not saved. The summary is fixed and carries no string and no name.
+
+## The name
+
+The account name has one of three levels, chosen per run:
+
+- `not-sensitive`: the name is matched nowhere; the account is locked or blocked without a hide,
+  and the wikis' search is asked for the name;
+- `metadata` (the default): the name is matched in summaries, log comments and targets, titles and
+  the author field, not in page text, so signatures and links to the user page stay;
+- `everywhere`: the name is matched in page text too, for a name that itself carries the data or
+  the insult.
+
+## Matching
+
+A string matches whole, on word boundaries, tolerant of case, punctuation and spacing, invisible
+characters and Cyrillic letters that look like Latin ones (Unicode NFKC first). Combining marks are
+dropped after a Latin, Cyrillic or Greek letter and kept elsewhere; a precomposed accented letter
+stays itself (`é` is not `e`).
+
+## Search
+
+The strings are not sent to the wikis' search unless `--search-strings` is given: search queries are
+logged on the wiki's servers and kept for months, read by people who are not oversighters, and
+suppression does not reach those logs. With it, each string goes as a quoted phrase in a POST
+(never in a URL) and no snippet comes back. Without it, a current copy on an unrelated page is
+found by the window's sweeps alone. A search the server cuts short (CirrusSearch stops at an offset
+of 10,000) fails that wiki's search: it is reported not searched, never as a shorter list.
+
+## What is never written
+
+No sensitive string, and no account name below `not-sensitive`, reaches a file, a log, the screen
+outside the masked display, an error message, the saved plan, the report, the hand-off list or the
+bot's own summaries and reasons. On screen every match is masked (`█`) in the whole text before it
+is cut to a preview, so a cut never leaves part of a string visible; a preview without a match shows
+`(no match to show)` and no page text. Errors are printed as their class and code only, a code that
+is not a plain identifier withheld; warnings as a code and a module. The strings file is the
+operator's: the bot neither writes nor deletes it.
+
+## Speed and load
+
+Every wiki is worked on at once (one virtual thread each; `--parallelism N` caps it), since the
+limits are per wiki. Within a wiki the bot is one logged-in session, its writes spaced by the
+library's write interval (10 s), except where the operator has `noratelimit`: there it opens
+`--writers N` sessions (default 4), each without a write interval and one write at a time, and
+splits the wiki's work between them by page, reads included: a page's history reads, its clean
+edit and the suppressions of its revisions run on one session, in that order. `maxlag` is always
+honoured. The diff sweep reads every edit of the window, so a large wiki takes longer rather than
+being swept in part.
+
+## The report, the hand-off list and the saved plan
+
+A wiki's state after the run is one of:
+
+- `clean`: everything planned is hidden, nothing matched is still visible, the account is stopped;
+- `handed off`: as clean, with hand-offs left;
+- `check`: something matched is still visible to an anonymous reader (a page whose title carries a
+  string stays so until the operator deletes it), or the account was to be stopped there and is not;
+- `rerun`: a planned part is not hidden, or the account (or a matching edit) acted during the run;
+- `not verified`, `not applied (lock declined)`, or `not searched` (with the reason).
+
+The hand-off list has one line per item: `wiki {id}: {type} {id}; hide {parts}; reason {reason};
+link {link}`, built from ids only. The reasons: `NoRight:{right}`, `TitleCarriesString`, `AbuseLog`,
+`PreAttack`, `Unreadable` (a text the operator cannot read), `HideName`, `HideLimit:1000`,
+`Excluded`, `CleanEditStopped` (a clean edit that failed, so the current text is left) and
+`SameTimestamp` (a deleted revision that shares its second with one not planned, which
+`revisiondelete` cannot hide apart).
+
+`--plan-out` saves the plan as lines of ids, part names and actions (`oversight-plan 1`, then
+`global lock`, and per wiki `site`, `block`, `clean`, `suppress` and `handoff` lines, then one
+`unsearched` line per wiki not searched); the format is described on `Report.planFile`. It is a
+record for the operator; the bot does not read it back.
+
+A run can be repeated: a second run, with more strings or after the account struck again, finds only
+what is still visible.
+
+## Exit codes
+
+- `0`: every wiki was searched and verified clean (and the plan, if asked, was saved).
+- `1`: something is left: a wiki to rerun or check, hand-offs, a wiki not applied, not verified or
+  not searched, a declined lock, a plan that could not be saved, or a run stopped by an error.
+- `2`: a usage error: a bad option, no credentials, no console, no strings or an unreadable strings
+  file, an override text that matches a string, or a Wikimedia host without an operator contact.
+
+## Known gaps
+
+- Two raw requests, outside the library's typed bindings: the AbuseFilter log (`list=abuselog`,
+  `aflprop=ids`) and the site matrix on the central wiki (`action=sitematrix`). A CentralAuth farm
+  without SiteMatrix cannot run with `--global` or `--lock` (it fails closed).
+- Old file versions (`oldimage`, `filearchive`) are not searched, and a file the account uploaded
+  is not handed off either; the file page's text and summaries and the upload log are searched like
+  any page and log.
+- AbuseFilter log entries and pages whose title carries a string are handed off, never done by the
+  bot.
+- The matcher's word-boundary rule: a string or the name glued to letters or digits on either side
+  (`x1 Example Street`, `ExampleVandal2`) is not matched, so it is neither found, nor planned, nor
+  masked on screen. A copy whose accents differ from the string's is not matched either.
+- The diff sweep is complete and therefore slow on a large wiki or a long window.
+- Recent changes keep 30 days on Wikimedia. For an older window the bot reads every revision
+  (`list=allrevisions`) and every log entry instead, which is slower and holds no deleted
+  revisions: those are reached through the account's own deleted contributions, the followed pages
+  and the deletion logs that carry a string. Another user's revisions on a page deleted in the
+  window, whose deletion log entry carries no string, are not searched.
+- A diff the wiki refuses with `nosuchrevid` (a revision gone from where the wiki looks, such as
+  one deleted while the search reads it) fails that wiki's search instead of being followed: the
+  wiki is reported not searched; rerun.
+- CentralAuth (the global account, lock and hide) is tested only by scripted answers taken from its
+  source, never against a server; so is a refused lock that left part of the change applied, which
+  the bot reads back and reports. A central wiki without CentralAuth stops the run at the account
+  read; the lock itself would fail there with a missing token type before anything is sent, not as
+  an unavailable module (`ModuleUnavailable`).
+- A wiki answered `yes` before the operator declined the global lock gets its new plan announced in
+  one line, not asked again.
+- `reblock` replaces one block: an account with several blocks (multiblocks) has its block refused.
+- The bot finds its own block log entry as the latest block entry the operator made for the account,
+  with no time bound: replica lag, or another block of the same account by the same operator at the
+  same moment, could make it hide another entry. After `--stop-first` the final report does not
+  repeat whether that entry was hidden (the stop-first lines say it).
+- A planned log entry that none of the verifier's reads returns keeps its wiki at `rerun`.
+- A revision by a bot that only tagged the account's edit makes the clean edit an undo or a
+  redaction, not a restore.
+- `--search-strings` asks for no confirmation and prints no warning before the search.
+- An interrupt (Ctrl-C) stops the run without waiting for the writes in flight: a write already sent
+  may complete on the wiki with its outcome unreported. Rerun to see what is left.
+- The run is blocking (`Identity`, on virtual threads); the engine is free of the console and
+  effect-polymorphic, but only this command line drives it.
