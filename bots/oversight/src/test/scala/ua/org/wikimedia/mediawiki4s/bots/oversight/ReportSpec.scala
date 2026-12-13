@@ -242,3 +242,15 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     Report.planFile(plan, Vector.empty, declined).linesIterator.toVector.take(2) shouldBe
       Vector("oversight-plan 1", "global lock hide=yes declined=yes")
   }
+
+  it should "read check where the search saw near misses, with their count" in {
+    val a = Site("a", uri"http://localhost/a/api.php")
+    val sp = SitePlan(a, 1, None, Vector.empty, Vector.empty, Vector.empty, nearMisses = 3)
+    val clean = Verification(a, Vector.empty, Vector.empty, 0, accountStopped = true, false)
+    Report.state(sp, None, Some(clean)) shouldBe "check"
+    Report.state(sp.copy(nearMisses = 0), None, Some(clean)) shouldBe "clean"
+    val report = Report.render(Plan(None, Vector(sp)), None, Vector.empty, Vector(clean))
+    report.linesIterator.toVector should contain(
+      "  near misses: 3 (a string or the name glued to letters or digits: read by hand)"
+    )
+  }

@@ -505,3 +505,10 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     byType(ItemType.Archive).map(_.pageId) shouldBe Vector(None)
     byType(ItemType.Logging).map(_.pageId) shouldBe Vector(None)
   }
+
+  it should "carry the wiki's near misses into its plan" in {
+    val a = Scene(siteA)
+    val in = a.input()
+    val p = plan(Set.empty, None, Vector(in.copy(findings = in.findings.copy(nearMisses = 2))))
+    p.sites.head.nearMisses shouldBe 2
+  }

@@ -53,14 +53,16 @@ final case class SitePlan(
     stop: Option[Stop.LocalBlock],
     clean: Vector[CleanEdit],
     suppressions: Vector[Suppression],
-    handOffs: Vector[HandOff]
+    handOffs: Vector[HandOff],
+    /** The findings' [[SiteFindings.nearMisses]]: nothing is planned for them. */
+    nearMisses: Int = 0
 ):
   override def toString: String =
     val block = stop.fold("none")(s =>
       s"block (hide name ${s.hideName}${if s.reblock then ", replacing a block" else ""})"
     )
     s"SitePlan(${site.id}, $oversighters oversighters, stop $block, ${clean.size} clean edits, " +
-      s"${suppressions.size} suppressions, ${handOffs.size} hand-offs)"
+      s"${suppressions.size} suppressions, ${handOffs.size} hand-offs, $nearMisses near misses)"
 
 final case class Plan(global: Option[Stop.GlobalLock], sites: Vector[SitePlan]):
   override def toString: String =

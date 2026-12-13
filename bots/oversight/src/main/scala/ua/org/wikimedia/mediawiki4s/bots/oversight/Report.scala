@@ -103,7 +103,7 @@ object Report:
         itemLine,
         s"hand-offs: ${handOffs.size}" +
           (if reasons.isEmpty then "" else reasons.mkString(" (", ", ", ")"))
-      ) ++ verified).map("  " + _)
+      ) ++ nearMisses(sp) ++ verified).map("  " + _)
     }
     val unsearched = notSearched.flatMap { (id, why) =>
       Vector(s"wiki $id: not searched: $why") ++
@@ -113,6 +113,12 @@ object Report:
           .map(o => s"  stop before the search: ${outcome(o)}")
     }
     (head +: (sites ++ unsearched)).mkString("", "\n", "\n")
+
+  /** The line of a wiki whose search saw near misses, none when it saw none. */
+  private[oversight] def nearMisses(sp: SitePlan): Vector[String] =
+    Vector(sp.nearMisses).filter(_ > 0).map { n =>
+      s"near misses: $n (a string or the name glued to letters or digits: read by hand)"
+    }
 
   /** The state of a wiki the operator answered `no` about. */
   val NotApplied: String = "not applied"
@@ -136,9 +142,10 @@ object Report:
       .getOrElse(state(plan, outcome, check))
 
   /** A wiki's state after the run: `rerun` (something planned is not hidden or the account acted
-    * during the run), `check` (something matched is still visible, or the account was to be stopped
-    * here, by a local block or a covering global lock, and is not), `handed off` (hand-offs remain,
-    * the plan's or the apply's), `clean`, or `not verified` (no verification).
+    * during the run), `check` (something matched is still visible, the account was to be stopped
+    * here, by a local block or a covering global lock, and is not, or the search saw near misses,
+    * [[SitePlan.nearMisses]]), `handed off` (hand-offs remain, the plan's or the apply's), `clean`,
+    * or `not verified` (no verification).
     */
   def state(plan: SitePlan, outcome: Option[SiteOutcome], check: Option[Verification]): String =
     val handOffs = plan.handOffs ++ outcome.fold(Vector.empty[HandOff])(_.handOffs)
@@ -147,6 +154,7 @@ object Report:
       case Some(c) if c.rerun                 => "rerun"
       case Some(c) if c.stillVisible.nonEmpty => "check"
       case Some(c) if c.unstopped             => "check"
+      case Some(_) if plan.nearMisses > 0     => "check"
       case Some(_) if handOffs.nonEmpty       => "handed off"
       case Some(_)                            => "clean"
 

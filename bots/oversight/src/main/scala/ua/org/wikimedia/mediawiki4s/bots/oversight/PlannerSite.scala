@@ -92,7 +92,8 @@ private[oversight] final class PlannerSite(
       stop,
       clean,
       suppressions,
-      handOffs.distinct
+      handOffs.distinct,
+      found.nearMisses
     )
 
   private def stop: (Option[Stop.LocalBlock], Vector[HandOff]) =

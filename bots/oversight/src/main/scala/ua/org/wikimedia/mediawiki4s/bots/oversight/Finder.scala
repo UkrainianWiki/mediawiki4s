@@ -48,12 +48,17 @@ final case class SiteFindings(
     windowStart: Option[Instant],
     startedAt: Instant,
     /** The files the account uploaded, one per file. */
-    uploads: Vector[FileUpload] = Vector.empty
+    uploads: Vector[FileUpload] = Vector.empty,
+    /** The texts the search read that hold a near miss ([[Matcher.nearMisses]]): a string, or the
+      * name where it is matched, glued to letters or digits. Never found on that basis, only
+      * counted, so the operator reads them.
+      */
+    nearMisses: Int = 0
 ):
   override def toString: String =
     s"SiteFindings(${site.id}, ${findings.size} findings, ${dirtyPages.size} dirty pages, " +
       s"${titleHits.size} title hits, ${abuseLog.size} abuse log entries, " +
-      s"${unreadable.size} unreadable, ${uploads.size} uploads)"
+      s"${unreadable.size} unreadable, ${uploads.size} uploads, $nearMisses near misses)"
 
 /** A file the account uploaded: the first of its upload log entries (`upload`, `overwrite` or
   * `revert`) for the file, and the id of the page the entry was made for (`logpage`, which follows
@@ -119,7 +124,8 @@ object Finder:
   /** The findings of one wiki read through `readers`, one per worker of the wiki (each logged in as
     * the operator): the account-level reads on the first, each page's reads on the worker of its
     * page ([[Dealing]]), the workers' shares run through `parallel`. The findings are those one
-    * reader gives.
+    * reader gives. Every text read is also checked for near misses ([[NearMissReader]]), whose
+    * count is `nearMisses`.
     */
   def find[F[_]](
       readers: Vector[SiteReader[F]],
@@ -129,6 +135,18 @@ object Finder:
       now: Instant
   )(using m: MonadError[F]): F[SiteFindings] =
     require(readers.nonEmpty, "at least one reader")
+    val seen = NearMisses()
+    val counted =
+      readers.map(NearMissReader(_, sensitive.textMatcher, sensitive.metaMatcher, seen))
+    m.map(findAll(counted, parallel, sensitive, options, now))(_.copy(nearMisses = seen.count))
+
+  private def findAll[F[_]](
+      readers: Vector[SiteReader[F]],
+      parallel: Parallel[F],
+      sensitive: Sensitive,
+      options: FindOptions,
+      now: Instant
+  )(using m: MonadError[F]): F[SiteFindings] =
     val reader = readers.head
     val name = sensitive.name
     m.flatMap(reader.account(name)) { account =>

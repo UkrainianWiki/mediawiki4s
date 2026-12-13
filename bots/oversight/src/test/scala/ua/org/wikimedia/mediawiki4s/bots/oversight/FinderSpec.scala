@@ -377,6 +377,18 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     revision(f, apart) shouldBe None
   }
 
+  it should "count the near misses of the texts it reads, and find nothing on them" in {
+    val fake = FakeSite(site)
+    fake.edit("Page", Vandal, s"a\nx$Street", "c", t(10))
+    fake.edit("Other page", "ExampleUser", "a", s"${Vandal}2", t(11))
+    fake.edit("Other page", "ExampleUser", s"b\n${Street}s", "c", t(12))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    f.findings.filter(_.parts.contains(Part.Text)) shouldBe empty
+    f.dirtyPages shouldBe empty
+    f.nearMisses should be > 0
+    Finder.find(FakeSite(site).reader(), sensitive, defaults, t(100)).nearMisses shouldBe 0
+  }
+
   it should "find the same when the window comes a row at a time" in {
     val whole = Scene()
     val oneByOne = Scene()

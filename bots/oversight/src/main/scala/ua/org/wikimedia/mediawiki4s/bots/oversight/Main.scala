@@ -532,7 +532,7 @@ private final class RunSession(
       s"clean edits ${sp.clean.size}; suppressions ${sp.suppressions.size} requests, " +
       s"$items items; hand-offs ${sp.handOffs.size}" +
       (if reasons.isEmpty then "" else reasons.mkString(" (", ", ", ")"))
-    head +: sp.clean.map { e =>
+    (head +: Report.nearMisses(sp).map("  " + _)) ++ sp.clean.map { e =>
       val kind = e.kind match
         case CleanKind.Restore(_) => "restore"
         case CleanKind.Undo(revs) => s"undo ${revs.size}"
