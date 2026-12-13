@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.api.ApiCall
+import ua.org.wikimedia.mediawiki4s.ModuleError
+import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 
@@ -29,10 +30,14 @@ export generated.CompareParams
   * (`ApiComparePages::setVals` gets no revision for it): every field of a side is `Option`.
   *
   * A side whose text is hidden from this reader (revision deletion) fails the whole call with the
-  * `ApiError` `missingcontent`, never with an empty [[diff]]: an empty `body` means the two sides
-  * do not differ. A reader allowed to see the hidden text gets the diff, with the side's
-  * `texthidden` flag in [[visibility]]. Other failures are `ApiError`s too: `nosuchrevid`,
-  * `missingtitle`, `nosuchfromsection`, `nosuchtosection`.
+  * `ApiError` `missingcontent`, never with an empty [[diff]]. An empty `body` means the two sides
+  * do not differ, with one exception: MediaWiki's `DifferenceEngine` skips a side whose contents
+  * cannot be loaded (a missing storage blob, unrelated to revision deletion) and the server then
+  * answers an empty or partial `body` with the warning `difference-bad-old-revision` or
+  * `difference-bad-new-revision`; that answer fails with [[CompareError.IncompleteDiff]]. A reader
+  * allowed to see the hidden text gets the diff, with the side's `texthidden` flag in
+  * [[visibility]]. Other failures are `ApiError`s too: `nosuchrevid`, `missingtitle`,
+  * `nosuchfromsection`, `nosuchtosection`.
   *
   * `slots` is refused inside `F`, before anything is sent: with it the server answers one body per
   * slot (`bodies`) instead of `body`; send it with `wiki.request`.
@@ -43,8 +48,10 @@ export generated.CompareParams
 object Compare:
 
   /** `prop=ids`: each side's page id, `None` for a revision of a deleted page (the server sends 0);
-    * each side's revision id, `None` for the `next` side made up when `torelative=next` is asked of
-    * the latest revision (the server sends `null`). All `None` for a side given as a text.
+    * each side's revision id, `None` when the side has no revision: `torelative=next` of the latest
+    * revision (and `prev` of the first) gives a null revision, for which the server sends no `to*`
+    * or `from*` field at all, not `null`. All `None` for a side given as a text, which omits them
+    * too.
     */
   val ids: Fields[
     "fromid" *: "fromrevid" *: "toid" *: "torevid" *: EmptyTuple,
@@ -133,7 +140,12 @@ object Compare:
     * whatever the props, so `suppressed` is `false` only for a side that is not suppressed. All
     * `false` for a side given as a text.
     */
-  val visibility =
+  val visibility: Fields[
+    "fromtexthidden" *: "fromuserhidden" *: "fromcommenthidden" *: "fromsuppressed" *:
+      "totexthidden" *: "touserhidden" *: "tocommenthidden" *: "tosuppressed" *: EmptyTuple,
+    Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *:
+      EmptyTuple
+  ] =
     flag("fromtexthidden", Gate.Always) ++ flag("fromuserhidden", Gate.Always) ++
       flag("fromcommenthidden", Gate.Always) ++ flag("fromsuppressed", Gate.Always) ++
       flag("totexthidden", Gate.Always) ++ flag("touserhidden", Gate.Always) ++
@@ -150,7 +162,15 @@ object Compare:
 
   /** What MediaWiki sends without `prop` (`diff`, `ids`, `title`), with the flags it always sends.
     */
-  val default = diff ++ ids ++ title ++ visibility ++ archive
+  val default: Fields[
+    "body" *: "fromid" *: "fromrevid" *: "toid" *: "torevid" *: "fromns" *: "fromtitle" *: "tons" *:
+      "totitle" *: "fromtexthidden" *: "fromuserhidden" *: "fromcommenthidden" *:
+      "fromsuppressed" *: "totexthidden" *: "touserhidden" *: "tocommenthidden" *: "tosuppressed" *:
+      "fromarchive" *: "toarchive" *: EmptyTuple,
+    String *: Option[Long] *: Option[Long] *: Option[Long] *: Option[Long] *: Option[Int] *:
+      Option[String] *: Option[Int] *: Option[String] *: Boolean *: Boolean *: Boolean *: Boolean *:
+      Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: EmptyTuple
+  ] = diff ++ ids ++ title ++ visibility ++ archive
 
   /** Revision `from` against revision `to`, the [[default]] selection. */
   def revisions(from: Long, to: Long): ApiCall[default.Row] = revisions(from, to, default)
@@ -177,4 +197,26 @@ object Compare:
             "selection reads; send it with wiki.request"
         )
       meta.request(propParameter(meta, fields, params.toParams))
-    }(response => fields.decode(objectOf(response.body("compare"), meta.name)))
+    } { response =>
+      CompareError.check(response)
+      fields.decode(objectOf(response.body("compare"), meta.name))
+    }
+
+/** What `action=compare` can fail with beyond the errors every request has. */
+sealed abstract class CompareError(message: String) extends ModuleError(message)
+
+object CompareError:
+
+  /** The answer's diff is incomplete: the server could not load one side's contents and warned
+    * (`code` is `difference-bad-old-revision` or `difference-bad-new-revision`), so an empty `body`
+    * would not mean that the sides do not differ.
+    */
+  final case class IncompleteDiff(code: String, text: String)
+      extends CompareError(s"incomplete diff, the server warned $code: $text")
+
+  private val badSide = Set("difference-bad-old-revision", "difference-bad-new-revision")
+
+  private[modules] def check(response: ApiResponse): Unit =
+    response.warnings.find(w => badSide.contains(w.code)).foreach { w =>
+      throw IncompleteDiff(w.code, w.text)
+    }

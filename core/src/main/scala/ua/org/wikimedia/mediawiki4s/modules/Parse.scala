@@ -30,7 +30,7 @@ export generated.ParseParams
   *
   * Failures are `ApiError`s: `missingtitle` (no such page), `nosuchrevid` (no such revision),
   * `nosuchsection`, `permissiondenied` (a revision whose text is hidden from this reader, asked by
-  * `oldid`), `missingcontent`.
+  * `oldid`), `missingcontent-revid` and `missingcontent-pageid` (the content cannot be loaded).
   * {{{
   * wiki.call(Parse.page("Example page", Parse.text ++ Parse.links)).text
   * }}}

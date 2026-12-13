@@ -236,7 +236,8 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   "Compare" should "decode a diff of two texts, with no side fields for a text side" in {
     val r = run(
       Compare(
-        Compare.diff ++ Compare.diffsize ++ Compare.ids ++ Compare.title,
+        Compare.diff ++ Compare.diffsize ++ Compare.ids ++ Compare.title ++ Compare.size ++
+          Compare.timestamp,
         CompareParams()
           .fromslots("main")
           .fromtextSlot("main", "line one")
@@ -244,7 +245,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
           .totextSlot("main", "line two")
       ),
       "action" -> "compare",
-      "prop" -> "diff|diffsize|ids|title",
+      "prop" -> "diff|diffsize|ids|size|timestamp|title",
       "fromslots" -> "main",
       "fromtext-main" -> "line one",
       "toslots" -> "main",
@@ -255,6 +256,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     r.diffsize shouldBe 462L
     (r.fromid, r.fromrevid, r.fromns, r.fromtitle) shouldBe ((None, None, None, None))
     (r.toid, r.torevid, r.tons, r.totitle) shouldBe ((None, None, None, None))
+    (r.fromsize, r.tosize, r.fromtimestamp, r.totimestamp) shouldBe ((None, None, None, None))
   }
 
   private val everyCompareProp =
@@ -335,6 +337,34 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
         "torev" -> "5002"
       )(err("missingcontent"))
     ).code shouldBe "missingcontent"
+  }
+
+  it should "fail with IncompleteDiff when the server warns it could not load a side" in {
+    val warned = Reply.json(
+      """{"warnings":[{"code":"difference-bad-new-revision","text":"cannot load","module":"compare"}],
+        |"compare":{"body":"","fromrevid":5001,"torevid":5002}}""".stripMargin
+    )
+    val e = intercept[CompareError.IncompleteDiff](
+      run(
+        Compare.revisions(5001L, 5002L, Compare.diff),
+        "action" -> "compare",
+        "prop" -> "diff",
+        "fromrev" -> "5001",
+        "torev" -> "5002"
+      )(warned)
+    )
+    e.code shouldBe "difference-bad-new-revision"
+    e.getMessage should include("incomplete diff")
+  }
+
+  it should "read an empty body without a warning as no difference" in {
+    run(
+      Compare.revisions(5001L, 5002L, Compare.diff),
+      "action" -> "compare",
+      "prop" -> "diff",
+      "fromrev" -> "5001",
+      "torev" -> "5002"
+    )(Reply.json("""{"compare":{"body":"","fromrevid":5001,"torevid":5002}}""")).body shouldBe ""
   }
 
   it should "refuse slots, whose answer has no body, before sending anything" in {
