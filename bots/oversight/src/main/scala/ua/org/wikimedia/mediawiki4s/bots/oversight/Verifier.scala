@@ -67,8 +67,9 @@ final case class Verification(
   *     above, and the operator reader's `contributions(name)` and `logsBy(name)` since then (after
   *     a global hide the account's rows may leave the recent changes), each revision or log entry
   *     counted once; the operator's own rows (the bot's clean edits, its block) are left out.
-  *   - `accountStopped`: the operator reader's `account(name)` is blocked, or a covering lock was
-  *     done; `stopExpected`: the plan has a local block, or `lock` covers the wiki.
+  *   - `accountStopped`: the operator reader's `account(name)` is stopped (an infinite, sitewide
+  *     block), or a covering lock was done; `stopExpected`: the plan has a local block, or `lock`
+  *     covers the wiki.
   */
 object Verifier:
 
@@ -117,7 +118,7 @@ object Verifier:
       val acts = contribs.filter(r => recent(r.timestamp)).map(r => (Some(r.revId), None, None)) ++
         logs.filter(l => recent(l.timestamp)).map(l => (None, Some(l.logId), None))
       val activity = (rows ++ acts).distinct.size
-      val stopped = account.exists(_.blocked) || lock.exists(l => l.covers && l.done)
+      val stopped = account.exists(_.stopped) || lock.exists(l => l.covers && l.done)
       val expected = plan.stop.isDefined || lock.exists(_.covers)
       Verification(plan.site, notHidden, visible, activity, stopped, expected)
 

@@ -97,7 +97,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
         SitePlan(
           a,
           2,
-          Some(Stop.LocalBlock(a, hideName = false)),
+          Some(Stop.LocalBlock(a, hideName = false, reblock = false)),
           Vector(
             CleanEdit(a, 3, "Title", 12, CleanKind.Restore(11), "pre █"),
             CleanEdit(a, 4, "Title", 14, CleanKind.Undo(Vector(14, 13)), "pre"),

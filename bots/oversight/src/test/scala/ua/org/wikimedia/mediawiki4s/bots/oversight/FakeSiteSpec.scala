@@ -50,7 +50,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
   it should "mask the user of a revision hidden by a block in the window" in {
     val fake = FakeSite(site)
     fake.edit("Page", Vandal, "a", "x", t(1))
-    fake.writer.block(Vandal, hideName = true, "Abuse")
+    fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse")
     fake.reader(anonymous = true).window(t(0)).map(_.user) shouldBe Vector(None)
   }
 
@@ -173,20 +173,33 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
   "FakeSite.block" should "refuse to hide the name over 1000 edits and block without hiding" in {
     val fake = FakeSite(site)
     fake.register(Vandal, 1500)
-    fake.writer.block(Vandal, hideName = true, "Abuse") shouldBe Outcome.Refused("ipb_hide_invalid")
+    fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse") shouldBe Outcome.Refused(
+      "ipb_hide_invalid"
+    )
     fake.reader().account(Vandal).map(_.blocked) shouldBe Some(false)
-    fake.writer.block(Vandal, hideName = false, "Abuse") shouldBe Outcome.Done
+    fake.writer.block(Vandal, hideName = false, reblock = false, "Abuse") shouldBe Outcome.Done
     fake.reader().account(Vandal).map(_.blocked) shouldBe Some(true)
     fake.writes shouldBe Vector(
-      FakeWrite.Blocked(Vandal, true, "Abuse"),
-      FakeWrite.Blocked(Vandal, false, "Abuse")
+      FakeWrite.Blocked(Vandal, true, false, "Abuse"),
+      FakeWrite.Blocked(Vandal, false, false, "Abuse")
     )
+  }
+
+  it should "refuse a second block unless it replaces the first" in {
+    val fake = FakeSite(site)
+    fake.register(Vandal, 3)
+    fake.blockedBefore(Vandal, stops = false)
+    fake.reader().account(Vandal).map(a => (a.blocked, a.stopped)) shouldBe Some((true, false))
+    fake.writer.block(Vandal, hideName = false, reblock = false, "Abuse") shouldBe
+      Outcome.Refused("alreadyblocked")
+    fake.writer.block(Vandal, hideName = false, reblock = true, "Abuse") shouldBe Outcome.Done
+    fake.reader().account(Vandal).map(a => (a.blocked, a.stopped)) shouldBe Some((true, true))
   }
 
   it should "hide the name from the edits of a small account" in {
     val fake = FakeSite(site)
     val r1 = fake.edit("Page", Vandal, "a", "x", t(1))
-    fake.writer.block(Vandal, hideName = true, "Abuse") shouldBe Outcome.Done
+    fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse") shouldBe Outcome.Done
     fake.reader(anonymous = true).revisions(Seq(r1)).head.user shouldBe None
   }
 

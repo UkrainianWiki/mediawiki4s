@@ -16,10 +16,14 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
 
   private given m: MonadError[F] = wiki.monad
 
-  /** An infinite block of the account, its name hidden when `hideName`. */
-  def block(name: String, hideName: Boolean, reason: String): F[Outcome] =
+  /** An infinite block of the account, its name hidden when `hideName`, replacing the account's
+    * block when `reblock` (one that does not stop it; without `reblock` the wiki answers
+    * `alreadyblocked`).
+    */
+  def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): F[Outcome] =
     val params = BlockParams().user(name).expiry("infinite").reason(reason)
-    refused(m.map(wiki.call(Block(if hideName then params.hidename() else params))) {
+    val named = if hideName then params.hidename() else params
+    refused(m.map(wiki.call(Block(if reblock then named.reblock() else named))) {
       case BlockResult.Blocked(_, _, _, _) => Outcome.Done
       case BlockResult.DryRun(_)           => DryRunOutcome
     })
@@ -173,10 +177,10 @@ object WikiSiteWriter:
   private final case class Current(revId: Long, timestamp: java.time.Instant, content: String)
 
   /** A page whose title is not the plan's any more. */
-  private val Moved = "moved"
+  private[oversight] val Moved = "moved"
 
   /** A clean edit that would save nothing. */
-  private val NoChange = "nochange"
+  private[oversight] val NoChange = "nochange"
 
   /** A `Restore` whose clean revision belongs to another page. */
   private val OtherPage = "otherpage"

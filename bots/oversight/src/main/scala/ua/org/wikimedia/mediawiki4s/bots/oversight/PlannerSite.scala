@@ -4,13 +4,15 @@ import ua.org.wikimedia.mediawiki4s.bots.Masking
 
 /** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
   *
-  *   - Stop, on a wiki that is not excluded and where the account exists: when it is already
-  *     blocked there, no block (MediaWiki would answer `alreadyblocked`, ruling R14); otherwise,
-  *     unless a covering `GlobalLock(hide = true)` hides the name, a `LocalBlock(hideName = false)`
-  *     when the operator has `block`, else a `NoRight("block")` hand-off (none when a lock already
-  *     stops an account whose name is not sensitive). With a sensitive name, wherever the name is
-  *     not hidden by the lock (already blocked, or blocked now), a `HideName` hand-off (`HideLimit`
-  *     over the local edit limit), since no grant carries `hideuser`.
+  *   - Stop, on a wiki that is not excluded and where the account exists: when a block already
+  *     stops it there (infinite, sitewide), no block (ruling R14); otherwise, unless a covering
+  *     `GlobalLock(hide = true)` hides the name, a `LocalBlock(hideName = false)` when the operator
+  *     has `block`, with `reblock` when the account has a block that does not stop it (partial or
+  *     finite; MediaWiki would answer `alreadyblocked` without it), else a `NoRight("block")`
+  *     hand-off (none when a lock already stops an account whose name is not sensitive). With a
+  *     sensitive name, wherever the name is not hidden by the lock (already blocked, or blocked
+  *     now), a `HideName` hand-off (`HideLimit` over the local edit limit), since no grant carries
+  *     `hideuser`.
   *   - Clean edits: one per dirty page, when the wiki is not excluded and the operator has `edit`
   *     (`cleanKind`); without `edit` the current revision's `Text` becomes a `NoRight("edit")`
   *     hand-off.
@@ -95,9 +97,10 @@ private[oversight] final class PlannerSite(
             else HandOffReason.HideName
           HandOff(site, None, Set(Part.Author), reason, None)
         }
-        if account.blocked then (None, hide.toVector)
+        if account.stopped then (None, hide.toVector)
         else if operator.hasRight("block") then
-          (Some(new Stop.LocalBlock(site, hideName = false)), hide.toVector)
+          val block = new Stop.LocalBlock(site, hideName = false, reblock = account.blocked)
+          (Some(block), hide.toVector)
         else if lock.isEmpty || sensitive then
           val parts = if sensitive then Set(Part.Author) else Set.empty[Part]
           (None, Vector(HandOff(site, None, parts, HandOffReason.NoRight("block"), None)))

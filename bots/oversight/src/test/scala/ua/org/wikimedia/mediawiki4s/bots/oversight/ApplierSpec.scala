@@ -29,7 +29,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     SitePlan(
       site,
       1,
-      Option.when(block)(new Stop.LocalBlock(site, hideName = false)),
+      Option.when(block)(new Stop.LocalBlock(site, hideName = false, reblock = false)),
       Vector(
         CleanEdit(site, fake.pageId("Page"), "Page", r1, CleanKind.Redact, "preview")
       ),
@@ -44,7 +44,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       Vector("Blocked", "Cleaned", "Suppressed")
     out.stop shouldBe Some(Outcome.Done)
     out.clean.map(_._2) shouldBe Vector(Outcome.Done)
-    fake.writes.collect { case FakeWrite.Blocked(_, _, reason) => reason } shouldBe
+    fake.writes.collect { case FakeWrite.Blocked(_, _, _, reason) => reason } shouldBe
       Vector("Abuse")
   }
 
@@ -52,7 +52,9 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val (fake, r1, r2) = newFake()
     fake.register("ExampleVandal", 5000)
     fake.grant("block")
-    val hidden = plan(fake, r1, r2).copy(stop = Some(new Stop.LocalBlock(site, hideName = true)))
+    val hidden = plan(fake, r1, r2).copy(stop =
+      Some(new Stop.LocalBlock(site, hideName = true, reblock = false))
+    )
     val out2 = Applier.site(fake.writer, "ExampleVandal", hidden, matcher, texts)
     out2.stop shouldBe Some(Outcome.Refused("ipb_hide_invalid"))
     out2.items should not be empty
@@ -61,7 +63,8 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
 
   private class Failing(inner: SiteWriter[Identity], raise: Boolean) extends SiteWriter[Identity]:
     def site: Site = inner.site
-    def block(n: String, h: Boolean, r: String): Outcome = inner.block(n, h, r)
+    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+      inner.block(n, h, rb, r)
     def suppress(s: Suppression, r: String): Vector[ItemOutcome] = inner.suppress(s, r)
     def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
       if raise then throw new IllegalStateException(Street)
@@ -85,11 +88,34 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       if raise then out.clean.head._2 shouldBe Outcome.Failed("IllegalStateException")
   }
 
+  it should "keep the old revision's text suppressed when someone else cleaned the page" in {
+    val (fake, r1, r2) = newFake()
+    fake.edit("Page", "ExampleUser", "a\nb", "cleaned", t0.plusSeconds(2))
+    val out =
+      Applier.site(fake.writer, "ExampleVandal", plan(fake, r1, r2, block = false), matcher, texts)
+    out.clean.map(_._2) shouldBe Vector(Outcome.Refused("nochange"))
+    out.handOffs shouldBe empty
+    fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe
+      Vector((Vector(r1, r2), Set(Part.Text)))
+  }
+
+  it should "keep the old revision's text suppressed and hand off a page moved since the plan" in {
+    val (fake, r1, r2) = newFake()
+    val planned = plan(fake, r1, r2, block = false)
+    fake.move("Page", "Moved page", "ExampleUser", t0.plusSeconds(2))
+    val out =
+      Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+    out.clean.map(_._2) shouldBe Vector(Outcome.Refused("moved"))
+    out.handOffs.map(_.reason) shouldBe Vector(HandOffReason.CleanEditStopped)
+    fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe
+      Vector((Vector(r1, r2), Set(Part.Text)))
+  }
+
   it should "turn a raised error from suppress into a failure for each id" in {
     val (fake, r1, r2) = newFake()
     val boom = new SiteWriter[Identity]:
       def site: Site = fake.writer.site
-      def block(n: String, h: Boolean, r: String): Outcome = Outcome.Done
+      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
       def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
         throw new IllegalStateException(Street)
       def clean(e: CleanEdit, s: String, m: Matcher): Outcome = Outcome.Done

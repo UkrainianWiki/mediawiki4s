@@ -71,10 +71,10 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"users":[{"name":"ExampleVandal","missing":true}]}}"""
       )
     ) { r => (r.account(Vandal), r.account(Vandal)) } shouldBe
-      ((Some(LocalAccount(9, 12, blocked = true)), None))
+      ((Some(LocalAccount(9, 12, blocked = true, stopped = true)), None))
   }
 
-  it should "not count a partial or a finite block as stopping the account" in {
+  it should "read a partial or a finite block as a block that does not stop the account" in {
     read(
       userBlocked("infinite", partial = true),
       userBlocked("2026-01-03T00:00:00Z", partial = false),
@@ -83,7 +83,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           |"editcount":12}]}}""".stripMargin
       )
     ) { r => Vector.fill(3)(r.account(Vandal)) } shouldBe
-      Vector.fill(3)(Some(LocalAccount(9, 12, blocked = false)))
+      Vector.fill(2)(Some(LocalAccount(9, 12, blocked = true, stopped = false))) :+
+      Some(LocalAccount(9, 12, blocked = false, stopped = false))
   }
 
   "WikiSiteReader.contributions" should "read the account's edits oldest first, hidden parts flagged" in {
@@ -275,7 +276,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           | "logparams":{"duration":"infinite","flags":["nocreate"]}},
           |{"type":"log","rcid":503,"actionhidden":true,"userhidden":true,"commenthidden":true,
           | "suppressed":true,"timestamp":"2026-01-01T13:00:00Z"}]}}""".stripMargin
-      )
+      ),
+      oldest("2025-12-01T00:00:01Z")
     )(_.window(since))
     rows shouldBe Vector(
       Change(
@@ -308,45 +310,46 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "read revisions and logs instead when recent changes do not reach back that far" in {
-    val rows = read(
-      oldest("2026-01-01T10:30:00Z"),
-      query(
-        "list" -> "allrevisions",
-        "arvstart" -> "2026-01-01T00:00:00Z",
-        "arvdir" -> "newer",
-        "arvlimit" -> "max",
-        "arvprop" -> "comment|ids|timestamp|user"
-      )(
-        """{"continue":{"arvcontinue":"20260101110000|102","continue":"-||"},
-          |"query":{"allrevisions":[{"pageid":7,"ns":0,"title":"Example page","revisions":[
-          |{"revid":101,"parentid":0,"user":"ExampleVandal","timestamp":"2026-01-01T10:00:00Z",
-          | "comment":"new page"}]}]}}""".stripMargin
-      ),
-      query(
-        "list" -> "allrevisions",
-        "arvstart" -> "2026-01-01T00:00:00Z",
-        "arvdir" -> "newer",
-        "arvlimit" -> "max",
-        "arvprop" -> "comment|ids|timestamp|user",
-        "arvcontinue" -> "20260101110000|102",
-        "continue" -> "-||"
-      )(
-        """{"batchcomplete":true,"query":{"allrevisions":[
-          |{"pageid":7,"ns":0,"title":"Example page","revisions":[
-          | {"revid":102,"parentid":101,"userhidden":true,"timestamp":"2026-01-01T11:00:00Z",
-          |  "commenthidden":true}]}]}}""".stripMargin
-      ),
-      query(
-        (Seq("list" -> "logevents", "lestart" -> "2026-01-01T00:00:00Z") ++ logProps)*
-      )(
-        """{"batchcomplete":true,"query":{"logevents":[
-          |{"logid":44,"ns":2,"title":"User:ExampleVandal","pageid":0,"logpage":0,
-          | "params":{"duration":"infinite"},"type":"block","action":"block",
-          | "user":"ExampleAdmin","timestamp":"2026-01-01T10:30:00Z","comment":"Abuse"}]}}""".stripMargin
-      )
-    )(_.window(since))
-    rows shouldBe Vector(
+  /** The window read from revisions and logs: two pages of revisions, one log entry between. */
+  private val historySteps: Seq[Step] = Seq(
+    query(
+      "list" -> "allrevisions",
+      "arvstart" -> "2026-01-01T00:00:00Z",
+      "arvdir" -> "newer",
+      "arvlimit" -> "max",
+      "arvprop" -> "comment|ids|timestamp|user"
+    )(
+      """{"continue":{"arvcontinue":"20260101110000|102","continue":"-||"},
+        |"query":{"allrevisions":[{"pageid":7,"ns":0,"title":"Example page","revisions":[
+        |{"revid":101,"parentid":0,"user":"ExampleVandal","timestamp":"2026-01-01T10:00:00Z",
+        | "comment":"new page"}]}]}}""".stripMargin
+    ),
+    query(
+      "list" -> "allrevisions",
+      "arvstart" -> "2026-01-01T00:00:00Z",
+      "arvdir" -> "newer",
+      "arvlimit" -> "max",
+      "arvprop" -> "comment|ids|timestamp|user",
+      "arvcontinue" -> "20260101110000|102",
+      "continue" -> "-||"
+    )(
+      """{"batchcomplete":true,"query":{"allrevisions":[
+        |{"pageid":7,"ns":0,"title":"Example page","revisions":[
+        | {"revid":102,"parentid":101,"userhidden":true,"timestamp":"2026-01-01T11:00:00Z",
+        |  "commenthidden":true}]}]}}""".stripMargin
+    ),
+    query(
+      (Seq("list" -> "logevents", "lestart" -> "2026-01-01T00:00:00Z") ++ logProps)*
+    )(
+      """{"batchcomplete":true,"query":{"logevents":[
+        |{"logid":44,"ns":2,"title":"User:ExampleVandal","pageid":0,"logpage":0,
+        | "params":{"duration":"infinite"},"type":"block","action":"block",
+        | "user":"ExampleAdmin","timestamp":"2026-01-01T10:30:00Z","comment":"Abuse"}]}}""".stripMargin
+    )
+  )
+
+  private val historyRows =
+    Vector(
       Change(
         "new",
         0,
@@ -387,6 +390,25 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         at("11:00:00")
       )
     )
+
+  it should "read revisions and logs instead when recent changes do not reach back that far" in {
+    read((oldest("2026-01-01T10:30:00Z") +: historySteps)*)(_.window(since)) shouldBe historyRows
+  }
+
+  it should "read revisions and logs instead when recent changes lost rows during the read" in {
+    read(
+      (Seq(
+        oldest("2025-12-01T00:00:00Z"),
+        query(
+          "list" -> "recentchanges",
+          "rcstart" -> "2026-01-01T00:00:00Z",
+          "rcdir" -> "newer",
+          "rclimit" -> "max",
+          "rcprop" -> "comment|ids|loginfo|timestamp|title|user"
+        )("""{"batchcomplete":true,"query":{"recentchanges":[]}}"""),
+        oldest("2026-01-01T10:30:00Z")
+      ) ++ historySteps)*
+    )(_.window(since)) shouldBe historyRows
   }
 
   private val revProps = "comment|ids|sha1|timestamp|user"
@@ -638,19 +660,30 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
 
   "WikiSiteWriter.block" should "block the account for good" in {
-    write(TestSession.csrf(), block()(blocked))(_.block(Vandal, hideName = false, "Abuse")) shouldBe
+    write(TestSession.csrf(), block()(blocked))(
+      _.block(Vandal, hideName = false, reblock = false, "Abuse")
+    ) shouldBe
       Outcome.Done
+  }
+
+  it should "replace a block that does not stop the account" in {
+    write(TestSession.csrf(), block("reblock" -> "")(blocked))(
+      _.block(Vandal, hideName = false, reblock = true, "Abuse")
+    ) shouldBe Outcome.Done
+    write(TestSession.csrf(), block("hidename" -> "", "reblock" -> "")(blocked))(
+      _.block(Vandal, hideName = true, reblock = true, "Abuse")
+    ) shouldBe Outcome.Done
   }
 
   it should "give a typed refusal as its code" in {
     write(TestSession.csrf(), block("hidename" -> "")(err("canthide", "block")))(
-      _.block(Vandal, hideName = true, "Abuse")
+      _.block(Vandal, hideName = true, reblock = false, "Abuse")
     ) shouldBe Outcome.Refused("canthide")
   }
 
   it should "withhold a refusal code that is not a plain identifier" in {
     write(TestSession.csrf(), block()(err(s"odd $Street", "block")))(
-      _.block(Vandal, hideName = false, "Abuse")
+      _.block(Vandal, hideName = false, reblock = false, "Abuse")
     ) shouldBe Outcome.Refused("withheld")
   }
 

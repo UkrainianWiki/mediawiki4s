@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** A write the fake received, whatever its outcome. */
 enum FakeWrite:
-  case Blocked(name: String, hideName: Boolean, reason: String)
+  case Blocked(name: String, hideName: Boolean, reblock: Boolean, reason: String)
   case Suppressed(suppression: Suppression, reason: String)
   case Cleaned(edit: CleanEdit, summary: String)
 
@@ -48,7 +48,12 @@ final class FakeSite(val site: Site):
       val timestamp: Instant,
       var hidden: Hidden
   )
-  private final class UserRec(val id: Long, var editCount: Long, var blocked: Boolean)
+  private final class UserRec(
+      val id: Long,
+      var editCount: Long,
+      var blocked: Boolean,
+      var stopped: Boolean
+  )
 
   private val pages = mutable.LinkedHashMap.empty[String, Long]
   private val live = mutable.ArrayBuffer.empty[RevRec]
@@ -108,6 +113,18 @@ final class FakeSite(val site: Site):
     changes.filterInPlace(_.pageId.forall(_ != pid))
     log("delete", "delete", by, Some(title), at, ns = moving.headOption.fold(0)(_.ns), Some(reason))
 
+  /** Moves the page to `to` as `by`: a null revision under the new title, which becomes current,
+    * and a move log entry. Returns the null revision's id.
+    */
+  def move(from: String, to: String, by: String, at: Instant): Long =
+    val pid = pages.getOrElse(from, throw IllegalArgumentException(s"no page $from"))
+    val cur = live.findLast(_.pageId == pid).get
+    pages -= from
+    pages(to) = pid
+    val rec = addRev(pid, cur.ns, to, Some(cur.revId), at, by, Some("moved"), cur.text)
+    log("move", "move", by, Some(from), at, ns = cur.ns)
+    rec.revId
+
   /** A log entry, also a recent change. Returns the log id. */
   def log(
       logType: String,
@@ -154,6 +171,12 @@ final class FakeSite(val site: Site):
   def register(name: String, editCount: Long): Unit =
     users.getOrElseUpdate(name, newUser(0)).editCount = editCount
 
+  /** A block placed before the run: one that stops the account (infinite, sitewide) or not. */
+  def blockedBefore(name: String, stops: Boolean): Unit =
+    val u = users.getOrElseUpdate(name, newUser(0))
+    u.blocked = true
+    u.stopped = stops
+
   /** The number of members of the `suppress` group. */
   def oversighters(n: Int): Unit = oversighterCount = n
 
@@ -183,7 +206,7 @@ final class FakeSite(val site: Site):
   private def missingRev(id: Long) = throw IllegalArgumentException(s"no revision $id")
   private def newUser(count: Long): UserRec =
     nextUser += 1
-    UserRec(nextUser - 1, count, blocked = false)
+    UserRec(nextUser - 1, count, blocked = false, stopped = false)
 
   private def addRev(
       pid: Long,
@@ -272,7 +295,7 @@ final class FakeSite(val site: Site):
       oversighterCount
     def account(name: String): Option[LocalAccount] =
       count("account")
-      users.get(name).map(u => LocalAccount(u.id, u.editCount, u.blocked))
+      users.get(name).map(u => LocalAccount(u.id, u.editCount, u.blocked, u.stopped))
     def contributions(name: String): Vector[Rev] =
       count("contributions")
       live
@@ -378,13 +401,15 @@ final class FakeSite(val site: Site):
   private final class Writer extends SiteWriter[Identity]:
     def site: Site = FakeSite.this.site
 
-    def block(name: String, hideName: Boolean, reason: String): Outcome =
-      written += FakeWrite.Blocked(name, hideName, reason)
+    def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
+      written += FakeWrite.Blocked(name, hideName, reblock, reason)
       users.get(name) match
         case None                                           => Outcome.Refused("nosuchuser")
+        case Some(u) if u.blocked && !reblock               => Outcome.Refused("alreadyblocked")
         case Some(u) if hideName && u.editCount > HideLimit => Outcome.Refused("ipb_hide_invalid")
         case Some(u)                                        =>
           u.blocked = true
+          u.stopped = true
           if hideName then
             val hide = (h: Hidden) => h.copy(user = true, suppressed = true)
             (live ++ archive).filter(_.user == name).foreach(r => r.hidden = hide(r.hidden))
@@ -436,7 +461,10 @@ final class FakeSite(val site: Site):
       written += FakeWrite.Cleaned(edit, summary)
       val pageTitle = pages.collectFirst { case (t, id) if id == edit.pageId => t }
       pageTitle.flatMap(_ => live.findLast(_.pageId == edit.pageId)) match
-        case None      => Outcome.Refused("missingtitle")
+        case None => Outcome.Refused("missingtitle")
+        // as WikiSiteWriter: a redaction (also after undos) reads the page and refuses a move
+        case Some(_) if !restores(edit) && !pageTitle.contains(edit.title) =>
+          Outcome.Refused("moved")
         case Some(cur) =>
           val result: Either[String, String] = edit.kind match
             case CleanKind.Redact      => Right(matcher.redact(cur.text))
@@ -444,8 +472,9 @@ final class FakeSite(val site: Site):
               live.find(_.revId == id).map(r => Right(r.text)).getOrElse(Left("nosuchrevid"))
             case CleanKind.Undo(ids) => undo(cur.text, ids)
           result match
-            case Left(code)  => Outcome.Refused(code)
-            case Right(text) =>
+            case Left(code)                      => Outcome.Refused(code)
+            case Right(text) if text == cur.text => Outcome.Refused("nochange")
+            case Right(text)                     =>
               if text != cur.text then
                 val at = latest.plusSeconds(1)
                 val r = addRev(
@@ -472,6 +501,10 @@ final class FakeSite(val site: Site):
                   at
                 )
               Outcome.Done
+
+    private def restores(edit: CleanEdit): Boolean = edit.kind match
+      case CleanKind.Restore(_) => true
+      case _                    => false
 
     private def undo(current: String, ids: Vector[Long]): Either[String, String] =
       val revs = ids.map(id => live.find(_.revId == id))

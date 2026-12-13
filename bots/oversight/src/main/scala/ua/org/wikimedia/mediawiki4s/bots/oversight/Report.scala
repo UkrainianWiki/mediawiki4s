@@ -51,7 +51,8 @@ object Report:
           failed.map("; " + _).mkString
       }
       val stop = sp.stop.fold("stop: none") { b =>
-        s"stop: block (hide name ${yesNo(b.hideName)}): " +
+        s"stop: block (hide name ${yesNo(b.hideName)}" +
+          s"${if b.reblock then ", replacing a block" else ""}): " +
           out.flatMap(_.stop).fold("not applied")(outcome)
       }
       val reasons = handOffs
@@ -121,7 +122,9 @@ object Report:
     val sites = plan.sites.flatMap { sp =>
       val id = sp.site.id
       Vector(s"site $id oversighters=${sp.oversighters}") ++
-        sp.stop.map(b => s"block $id hide-name=${yesNo(b.hideName)}") ++
+        sp.stop.map(b =>
+          s"block $id hide-name=${yesNo(b.hideName)}" + (if b.reblock then " reblock=yes" else "")
+        ) ++
         sp.clean.map { e =>
           val kind = e.kind match
             case CleanKind.Restore(rev) => s"restore:$rev"

@@ -140,6 +140,46 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     done.accountStopped shouldBe true
   }
 
+  it should "check the authors where a block that does not stop the account kept the name visible" in {
+    val scene = RunScene()
+    scene.fake.blockedBefore(Vandal, stops = false)
+    val central = FakeCentral()
+    central.register(Vandal, 3, attached = Vector(scene.site))
+    central.grant("centralauth-lock", "centralauth-suppress")
+    val found = scene.findings
+    val plan = scene.plan(found, Some(central))
+    plan.global shouldBe Some(Stop.GlobalLock(true))
+    val sp = plan.sites.head
+    sp.stop shouldBe Some(Stop.LocalBlock(scene.site, false, true))
+    sp.suppressions.filter(_.hide(Part.Author)) should not be empty
+    val outcome = scene.apply(sp, Refusing(scene.fake.writer, refuseSuppress = true))
+    outcome.stop shouldBe Some(Outcome.Done)
+    scene.fake.writes.collect { case FakeWrite.Blocked(_, _, reblock, _) => reblock } shouldBe
+      Vector(true)
+    val lock = LockResult.on(scene.site, plan.global, Some(Outcome.Done), central.account(Vandal))
+    val check = scene.verify(sp, found, lock)
+    ids(check.notHidden, ItemType.Revision) should contain(scene.titled)
+    check.accountStopped shouldBe true
+  }
+
+  it should "take an infinite sitewide block as the stop, with no block planned" in {
+    val scene = RunScene()
+    scene.fake.blockedBefore(Vandal, stops = true)
+    val found = scene.findings
+    val plan = scene.plan(found)
+    plan.sites.head.stop shouldBe None
+    val check = scene.verify(plan.sites.head, found)
+    check.accountStopped shouldBe true
+  }
+
+  it should "not take a block that does not stop the account as the stop" in {
+    val scene = RunScene()
+    scene.fake.blockedBefore(Vandal, stops = false)
+    val found = scene.findings
+    val plan = scene.plan(found)
+    scene.verify(plan.sites.head, found).accountStopped shouldBe false
+  }
+
   "Verification" should "show counts only" in {
     val (scene, found, plan, _) = run(refuseSuppress = true)
     val text = scene.verify(plan.sites.head, found).toString

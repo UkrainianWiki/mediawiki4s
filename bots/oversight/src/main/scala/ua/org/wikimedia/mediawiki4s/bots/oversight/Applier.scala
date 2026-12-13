@@ -46,13 +46,21 @@ object Applier:
   )(using m: MonadError[F]): F[SiteOutcome] =
     val stopStep: F[Option[Outcome]] = plan.stop match
       case Some(block) =>
-        m.map(safely(writer.block(name, block.hideName, texts.blockReason)))(o => Some(o))
+        m.map(safely(writer.block(name, block.hideName, block.reblock, texts.blockReason)))(o =>
+          Some(o)
+        )
       case None => m.unit(None)
     m.flatMap(stopStep) { stop =>
       m.flatMap(cleanAll(writer, plan.clean, matcher, texts)) { clean =>
-        val failed = clean.collect { case (e, o) if o != Outcome.Done => e }
-        val suppressions = withoutText(plan.suppressions, failed)
-        val handOffs = failed.map(e =>
+        val failed = clean.collect { case (e, o) if o != Outcome.Done => (e, o) }
+        val suppressions = withoutText(
+          plan.suppressions,
+          failed.collect { case (e, o) if !Outdated(o) => e }
+        )
+        val stopped = failed.collect {
+          case (e, o) if o != Outcome.Refused(WikiSiteWriter.NoChange) => e
+        }
+        val handOffs = stopped.map(e =>
           HandOff(
             plan.site,
             Some(ItemRef(plan.site, ItemType.Revision, e.baseRevId, Some(e.pageId), None)),
@@ -78,6 +86,13 @@ object Applier:
       "blockReason" -> texts.blockReason
     )
     fields.collectFirst { case (n, t) if matcher.matches(t) => n }.toLeft(texts)
+
+  /** A clean edit refused because the plan's revision is no longer current: the page was edited
+    * (`nochange`, nothing left to clean) or moved (`moved`, a new revision). Its text can still be
+    * suppressed; only a move leaves the current text to a person.
+    */
+  private val Outdated: Set[Outcome] =
+    Set(Outcome.Refused(WikiSiteWriter.NoChange), Outcome.Refused(WikiSiteWriter.Moved))
 
   private def safely[F[_]](action: => F[Outcome])(using m: MonadError[F]): F[Outcome] =
     m.handleError(m.suspend(action)) { case e: Throwable =>
@@ -114,8 +129,9 @@ object Applier:
       }
     }
 
-  /** The suppressions without `Text` on the formerly current revisions of the failed clean edits; a
-    * suppression that also covers other revisions is split so they keep it.
+  /** The suppressions without `Text` on the formerly current revisions of the failed clean edits
+    * (those not [[Outdated]]); a suppression that also covers other revisions is split so they keep
+    * it.
     */
   private def withoutText(
       suppressions: Vector[Suppression],

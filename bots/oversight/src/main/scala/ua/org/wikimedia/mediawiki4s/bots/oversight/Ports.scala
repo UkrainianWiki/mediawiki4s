@@ -43,7 +43,7 @@ trait SiteReader[F[_]]:
 
 trait SiteWriter[F[_]]:
   def site: Site
-  def block(name: String, hideName: Boolean, reason: String): F[Outcome]
+  def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): F[Outcome]
   def suppress(s: Suppression, reason: String): F[Vector[ItemOutcome]]
   def clean(edit: CleanEdit, summary: String, matcher: Matcher): F[Outcome]
 

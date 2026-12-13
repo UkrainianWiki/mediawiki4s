@@ -6,7 +6,9 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 /** What stops the account: a global lock (with or without the hide) or a block on one wiki. */
 enum Stop:
   case GlobalLock(hide: Boolean)
-  case LocalBlock(site: Site, hideName: Boolean)
+
+  /** `reblock`: the account has a block that does not stop it, which this one replaces. */
+  case LocalBlock(site: Site, hideName: Boolean, reblock: Boolean)
 
 /** Why an item, or the account, is left to a person. */
 enum HandOffReason:
@@ -48,7 +50,9 @@ final case class SitePlan(
     handOffs: Vector[HandOff]
 ):
   override def toString: String =
-    val block = stop.fold("none")(s => s"block (hide name ${s.hideName})")
+    val block = stop.fold("none")(s =>
+      s"block (hide name ${s.hideName}${if s.reblock then ", replacing a block" else ""})"
+    )
     s"SitePlan(${site.id}, $oversighters oversighters, stop $block, ${clean.size} clean edits, " +
       s"${suppressions.size} suppressions, ${handOffs.size} hand-offs)"
 
@@ -115,7 +119,9 @@ object Planner:
     account.exists(_.attached.exists(_.id == site.id))
 
   /** Whether a covering lock hides the name on a wiki: it hides the name and the local account was
-    * not already blocked there (CentralAuth skips such a wiki).
+    * not already blocked there. CentralAuth's local suppression places a block of its own and
+    * ignores the failure to place it beside any block in force, partial or finite too, so such a
+    * wiki keeps the name visible.
     */
   private[oversight] def nameHidden(coveringHide: Boolean, local: Option[LocalAccount]): Boolean =
     coveringHide && !local.exists(_.blocked)

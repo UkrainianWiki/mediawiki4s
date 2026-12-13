@@ -90,7 +90,8 @@ object RunScene:
       refuseClean: Boolean = false
   ) extends SiteWriter[Identity]:
     def site: Site = inner.site
-    def block(n: String, h: Boolean, r: String): Outcome = inner.block(n, h, r)
+    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+      inner.block(n, h, rb, r)
     def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
       if refuseSuppress then
         s.ids.map(id =>

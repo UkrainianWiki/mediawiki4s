@@ -65,7 +65,12 @@ final case class Diff(removed: Vector[String], added: Vector[String])
 
 final case class PageRef(pageId: Long, ns: Int, title: String)
 
-final case class LocalAccount(id: Long, editCount: Long, blocked: Boolean)
+/** A local account. `blocked`: any block in force (partial, finite or infinite), so CentralAuth's
+  * local suppression of a global hide cannot place its block here and leaves the name visible.
+  * `stopped`: a block that stops the account for good, infinite and sitewide, so no block of the
+  * bot's is needed.
+  */
+final case class LocalAccount(id: Long, editCount: Long, blocked: Boolean, stopped: Boolean)
 
 /** A global account. `unplaced`: ids of wikis the account is attached to or has an unattached
   * account on that the central wiki could not place (no address), so no work runs there; the report

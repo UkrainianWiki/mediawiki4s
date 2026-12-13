@@ -30,14 +30,14 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
         .all
     )(_.size)
 
-  /** `blocked`: the account is under a block that stops it for good, infinite and sitewide; a
-    * partial or a finite block does not count.
+  /** `blocked`: a block is in force (`list=users` reports only those), partial, finite or infinite;
+    * `stopped`: that block stops the account for good, infinite and sitewide.
     */
   def account(name: String): F[Option[LocalAccount]] =
     m.map(wiki.pager(Users.byNames(Seq(name), AccountFields)).all)(_.collectFirst {
       case UserLookup.Found(u) =>
         val stops = u.block.exists(b => Infinite(b.expiry)) && !u.blockpartial
-        LocalAccount(u.userid, u.editcount, stops)
+        LocalAccount(u.userid, u.editcount, u.block.isDefined, stops)
     })
 
   def contributions(name: String): F[Vector[Rev]] =
@@ -74,16 +74,25 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     * days on Wikimedia): when their oldest row is later than `since`, or there is none, the window
     * is read instead from every revision since then (`list=allrevisions`, `new` for a page
     * creation, else `edit`) and every log entry (`list=logevents`), merged in time order; deleted
-    * revisions are in neither. A read that fails fails the window: it is never shorter than asked.
+    * revisions are in neither. The oldest row is read again after the recent changes: when it is
+    * then later than `since` (rows expired during the read), the window is read the other way. A
+    * read that fails fails the window: it is never shorter than asked.
     */
   def window(since: Instant): F[Vector[Change]] =
     val oldest = RecentChanges(
       RecentChanges.timestamp,
       RecentChangesParams().dir(RecentChangesParams.Dir.Newer).limit(1)
     )
-    m.flatMap(wiki.pager(oldest).take(1)) { first =>
-      if first.headOption.exists(!_.timestamp.isAfter(since)) then recentChanges(since)
-      else fromHistory(since)
+    def reaches =
+      m.map(wiki.pager(oldest).take(1))(_.headOption.exists(!_.timestamp.isAfter(since)))
+    m.flatMap(reaches) { before =>
+      if !before then fromHistory(since)
+      else
+        m.flatMap(recentChanges(since)) { rows =>
+          // Rows expire from the oldest: when the oldest is still at or before `since` after the
+          // read, none of the window expired during it.
+          m.flatMap(reaches)(after => if after then m.unit(rows) else fromHistory(since))
+        }
     }
 
   private def fromHistory(since: Instant): F[Vector[Change]] =
