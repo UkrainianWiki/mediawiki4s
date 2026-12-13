@@ -3,6 +3,9 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import java.nio.file.Files
 import java.util.Locale
 
+import scala.jdk.CollectionConverters.*
+
+import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -12,7 +15,16 @@ import TestModules.{golden, sample}
   * `"I".toLowerCase` is a dotless `ı`. The default locale belongs to the whole JVM, so the build
   * runs the generator's specs in a JVM of their own, one suite after another (`build.sbt`).
   */
-class LocaleSpec extends AnyFlatSpec with Matchers:
+class LocaleSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
+
+  private val tempDirs = scala.collection.mutable.ArrayBuffer.empty[java.nio.file.Path]
+
+  override protected def afterAll(): Unit =
+    def delete(path: java.nio.file.Path): Unit =
+      if Files.isDirectory(path) then
+        scala.util.Using.resource(Files.list(path))(_.iterator().asScala.toList).foreach(delete)
+      Files.delete(path)
+    tempDirs.foreach(delete)
 
   private val Turkish = Locale.forLanguageTag("tr-TR")
 
@@ -27,7 +39,9 @@ class LocaleSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse I.scala beside i.scala in a Turkish locale" in inTurkish {
-    val dir = Files.createTempDirectory("locale-spec").resolve("d")
+    val parent = Files.createTempDirectory("locale-spec")
+    tempDirs += parent
+    val dir = parent.resolve("d")
     val content = Output.Header + "x.\n"
     val e = the[GenerationError] thrownBy
       Output.plan(dir, Map("I.scala" -> content, "i.scala" -> content))

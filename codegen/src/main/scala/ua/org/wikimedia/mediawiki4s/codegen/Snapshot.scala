@@ -266,12 +266,7 @@ object Snapshot:
 
   private val PathPattern = "[A-Za-z0-9_-]+(\\+[A-Za-z0-9_-]+)*".r
 
-  private def printable(text: String): String =
-    val escaped = text.flatMap { c =>
-      if c >= ' ' && c != '\u007f' then c.toString
-      else "\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt)
-    }
-    if escaped.length > 80 then escaped.take(80) + "..." else escaped
+  private def printable(text: String): String = Shown(text)
 
   /** Every kept module has a path that is one safe file name, and no two share one. */
   private def validatePaths(paths: Seq[Option[ujson.Value]]): Unit =
@@ -286,6 +281,19 @@ object Snapshot:
     strings.groupBy(identity).collectFirst { case (p, list) if list.size > 1 => p }.foreach { p =>
       throw new IllegalArgumentException(s"Two modules have the path '${printable(p)}'")
     }
+    strings
+      .groupBy(_.toLowerCase(java.util.Locale.ROOT))
+      .values
+      .map(_.sorted)
+      .toVector
+      .sortBy(_.head)
+      .find(_.size > 1)
+      .foreach { clash =>
+        throw new IllegalArgumentException(
+          "Two modules have paths that differ only in case: " +
+            clash.map(p => s"'${printable(p)}'").mkString(" and ")
+        )
+      }
 
   private def intField(module: String, param: String, key: String, value: ujson.Value): Int =
     longField(module, param, key, value) match
@@ -509,6 +517,26 @@ object Snapshot:
             s"snapshots/${directory.getFileName}/modules: cannot be read"
           )
     val modules = files
-      .map(file => readFile(directory, s"modules/${file.getFileName}")(readModule))
+      .map { file =>
+        val name = file.getFileName.toString
+        val module = readFile(directory, s"modules/$name")(readModule)
+        if s"${module.path}.json" != name then
+          throw IllegalArgumentException(
+            s"snapshots/${directory.getFileName}/modules/${printable(name)}: " +
+              s"the module's path is '${printable(module.path)}', not the file name"
+          )
+        module
+      }
       .sortBy(_.path)
+    val onDisk = modules.map(_.path).toSet
+    val listed = manifest.modules.toSet
+    (manifest.modules.filterNot(onDisk) ++ modules.map(_.path).filterNot(listed)).headOption
+      .foreach { entry =>
+        val where = s"snapshots/${directory.getFileName}"
+        throw IllegalArgumentException(
+          if listed(entry) then
+            s"$where/manifest.json: lists '${printable(entry)}', which has no file in modules/"
+          else s"$where/modules/${printable(entry)}.json: the manifest does not list this module"
+        )
+      }
     SnapshotSet(config, manifest, modules)

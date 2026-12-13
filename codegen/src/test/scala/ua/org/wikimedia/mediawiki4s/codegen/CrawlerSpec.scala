@@ -228,6 +228,117 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       Crawler.crawl(Endpoint, Agent, fake.backend).mediawiki shouldBe version
   }
 
+  // limits and escaping
+
+  /** A wiki whose every answer names one more module that it has not shown yet. */
+  private def endless: FakeWiki =
+    FakeWiki { request =>
+      val params = request.uri.paramsMap
+      params.get("modules") match
+        case None                 => json(siteinfo("MediaWiki 1.43.5"))
+        case Some("main|main+**") => json(paraminfo(mod("main", "s0" -> "s0")))
+        case Some(list)           =>
+          val n = list.split('|').head.drop(1).toInt + 1
+          json(paraminfo(mod(list.split('|').head, s"s$n" -> s"s$n")))
+    }
+
+  it should "stop with an error naming the cap when the wiki keeps naming new modules" in {
+    val fake = endless
+    val limits = CrawlLimits(maxRequests = 5, maxModules = 1000, maxBodyBytes = 1 << 20)
+    val message =
+      intercept[CrawlError](Crawler.crawl(Endpoint, Agent, fake.backend, limits)).getMessage
+    message should (include("maxRequests") and include("5"))
+    fake.requests.size shouldBe 6 // siteinfo and five paraminfo requests
+  }
+
+  it should "stop with an error naming the cap when the modules pass the module cap" in {
+    val fake = wiki("MediaWiki 1.43.5", (0 until 4).map(i => mod(s"m$i")))
+    val limits = CrawlLimits(maxRequests = 10, maxModules = 3, maxBodyBytes = 1 << 20)
+    intercept[CrawlError](Crawler.crawl(Endpoint, Agent, fake.backend, limits)).getMessage should
+      (include("maxModules") and include("3"))
+  }
+
+  it should "have caps that a wiki of a few hundred modules does not reach" in {
+    CrawlLimits.Default.maxRequests should be >= 50
+    CrawlLimits.Default.maxModules should be >= 2000
+    CrawlLimits.Default.maxBodyBytes should be >= (8 << 20)
+  }
+
+  it should "refuse a response body over the byte cap, naming the cap" in {
+    val limits = CrawlLimits(maxRequests = 10, maxModules = 100, maxBodyBytes = 100)
+    val big = FakeWiki(_ => ResponseStub.adjust("x" * 1000, StatusCode.Ok))
+    intercept[CrawlError](Crawler.crawl(Endpoint, Agent, big.backend, limits)).getMessage should
+      (include("maxBodyBytes") and include("100"))
+    val exact = FakeWiki(_ => ResponseStub.adjust("[" + " " * 98 + "]", StatusCode.Ok))
+    // a body of exactly the cap is read (and is not the JSON object the crawl needs)
+    intercept[CrawlError](Crawler.crawl(Endpoint, Agent, exact.backend, limits)).getMessage should
+      not include "maxBodyBytes"
+  }
+
+  it should "read only the cap from a body" in {
+    val limits = CrawlLimits(maxRequests = 10, maxModules = 100, maxBodyBytes = 100)
+    var served = 0L
+    val stream = new java.io.InputStream:
+      def read(): Int = { served += 1; 'x'.toInt }
+      override def read(b: Array[Byte], off: Int, len: Int): Int =
+        val n = math.min(len, 64)
+        java.util.Arrays.fill(b, off, off + n, 'x'.toByte)
+        served += n
+        n
+    intercept[CrawlError](Crawler.readLimited(stream, limits.maxBodyBytes)).getMessage should
+      include("maxBodyBytes")
+    served should be <= 300L
+  }
+
+  it should "show wiki text in a message with control and bidi characters escaped and cut" in {
+    val hostile = "a\nb\u001b[31m\u202ex\u2066y"
+    val fake = FakeWiki { request =>
+      request.uri.paramsMap.get("modules") match
+        case None                 => json(siteinfo("MediaWiki 1.43.5"))
+        case Some("main|main+**") => json(paraminfo(mod("main", hostile -> hostile)))
+        case Some(_)              => json(ujson.Obj("warnings" -> ujson.Str(hostile * 100)))
+    }
+    val message = intercept[CrawlError](Crawler.crawl(Endpoint, Agent, fake.backend)).getMessage
+    message should include("did not return")
+    message.foreach { c =>
+      withClue(f"U+${c.toInt}%04x") {
+        c.isControl shouldBe false
+        Character.getType(c) should not be Character.FORMAT
+      }
+    }
+    message should (include("\\u000a") and include("\\u001b") and include("\\u202e"))
+    message.length should be < 700
+
+    val generator = wiki("MediaWiki " + hostile, twoModules)
+    val bad = intercept[CrawlError](Crawler.crawl(Endpoint, Agent, generator.backend)).getMessage
+    bad.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+    val other = wiki(hostile, twoModules)
+    val none = intercept[CrawlError](Crawler.crawl(Endpoint, Agent, other.backend)).getMessage
+    none.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+
+    val coded =
+      FakeWiki(_ => json(ujson.Obj("errors" -> ujson.Arr(ujson.Obj("code" -> ujson.Str(hostile))))))
+    val codeMessage =
+      intercept[CrawlError](Crawler.crawl(Endpoint, Agent, coded.backend)).getMessage
+    codeMessage.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+  }
+
+  "Shown" should "escape controls, bidi marks and line separators and cut with a marker" in {
+    Shown("a\nb") shouldBe "a\\u000ab"
+    Shown("\u202e\u2028\u0085") shouldBe "\\u202e\\u2028\\u0085"
+    Shown("plain é") shouldBe "plain é"
+    Shown("x" * 100, 10) shouldBe "x" * 10 + "..."
+    Shown("x" * 10, 10) shouldBe "x" * 10
+  }
+
+  it should "cut a long list of names" in {
+    val names = (1 to 100).map(i => f"module$i%03d")
+    val shown = Shown.list(names)
+    shown should startWith("module001, module002")
+    shown should endWith("...")
+    shown.length should be < 250
+  }
+
   // snapshot
 
   private val tempDirs = ArrayBuffer.empty[Path]

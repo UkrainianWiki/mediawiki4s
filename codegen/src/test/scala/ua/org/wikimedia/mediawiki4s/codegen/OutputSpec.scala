@@ -265,6 +265,10 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     val clash = text(modules.resolve("query+samples.json"))
       .replace("\"path\": \"query+samples\"", "\"path\": \"samples\"")
     Files.writeString(modules.resolve("samples.json"), clash)
+    val manifestFile = root.resolve("snapshots/zzz/manifest.json")
+    val listed = ujson.read(text(manifestFile))
+    listed("modules").arr += ujson.Str("samples")
+    Files.writeString(manifestFile, Snapshot.render(listed))
     val e = the[GenerationError] thrownBy Main.generate(root)
     e.getMessage should include("samples")
     Files.exists(root.resolve("out-main")) shouldBe false

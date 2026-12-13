@@ -241,7 +241,12 @@ object ApiModel:
         case ParamKind.Bool | ParamKind.Limit | ParamKind.Upload => ParamRole.OptionalSetter
         case _                                                   => ParamRole.RequiredArgument
 
-  /** The token type of the parameter `token`, else of the first parameter that has one. */
+  /** The token type of the parameter `token`, else of the first parameter that has one (by index).
+    * The fallback is metadata only: `createaccount`'s `createtoken` gives the module the token type
+    * `createaccount`, but `ModuleMeta.request` never sends it as a token type (it does so only for
+    * a parameter whose wire name is exactly `token`, and the session fills it), so the caller
+    * fetches that token and passes it to `apply`.
+    */
   private def tokenTypeOf(parameters: Vector[ApiParam]): Option[String] =
     parameters
       .find(p => p.wireName == "token" && p.tokenType.isDefined)

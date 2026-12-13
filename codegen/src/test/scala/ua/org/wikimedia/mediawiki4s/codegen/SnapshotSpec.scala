@@ -427,3 +427,53 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       Snapshot.render(Snapshot.normalise(ujson.read(text))._1) shouldBe text
     }
   }
+
+  private val SetJson =
+    """{"moduleSources":["MediaWiki"],"output":"o","package":"p","registry":"R","source":"stock-container","testOutput":"t"}"""
+
+  /** A written set of the two modules `query+samples` and `query+other`, with its set.json. */
+  private def writtenSet(): Path =
+    val dir = tempDir()
+    Files.writeString(dir.resolve("set.json"), SetJson)
+    val both = other
+    both("source") = "MediaWiki"
+    Snapshot.write(dir, config, "1.43.5", Seq(ujson.read(raw), both), LocalDate.parse("2026-11-30"))
+    dir
+
+  "read" should "accept a written set whose files and manifest agree" in {
+    Snapshot.read(writtenSet()).modules.map(_.path) shouldBe Vector("query+other", "query+samples")
+  }
+
+  it should "refuse a module file whose path is not its file name, naming the file" in {
+    val dir = writtenSet()
+    val modules = dir.resolve("modules")
+    Files.move(modules.resolve("query+other.json"), modules.resolve("renamed.json"))
+    val e = intercept[IllegalArgumentException](Snapshot.read(dir))
+    e.getMessage should (include("renamed.json") and include("query+other"))
+  }
+
+  it should "refuse a manifest that lists a module without a file, naming it escaped" in {
+    val dir = writtenSet()
+    val manifestFile = dir.resolve("manifest.json")
+    val m = manifest(dir)
+    m("modules") = ujson.Arr("query+other", "query+samples", "gone\n\u001b[0m‮")
+    Files.writeString(manifestFile, Snapshot.render(m))
+    val e = intercept[IllegalArgumentException](Snapshot.read(dir))
+    e.getMessage should (include("gone") and include("\\u000a") and include("\\u001b") and
+      include("\\u202e"))
+    e.getMessage.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+  }
+
+  it should "refuse a module file that the manifest does not list, naming it" in {
+    val dir = writtenSet()
+    val m = manifest(dir)
+    m("modules") = ujson.Arr("query+samples")
+    Files.writeString(dir.resolve("manifest.json"), Snapshot.render(m))
+    intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage should
+      include("query+other")
+  }
+
+  "write" should "refuse two module paths that differ only in case, naming both" in {
+    rejects(Seq(withPath("query+Samples"), withPath("query+samples")), "query+Samples")
+    rejects(Seq(withPath("query+Samples"), withPath("query+samples")), "query+samples")
+  }

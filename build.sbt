@@ -118,6 +118,8 @@ lazy val codegen = project
     // LocaleSpec changes the JVM's default locale: the generator's specs run in a JVM of their own,
     // one suite after another, started in the locale of sbt's JVM.
     Test / fork := true,
+    // the forked tests compare generated text with the repository root, not with `codegen/`
+    Test / baseDirectory := (ThisBuild / baseDirectory).value,
     Test / javaOptions ++= Seq("user.language", "user.country")
       .flatMap(key => sys.props.get(key).map(value => s"-D$key=$value")),
     libraryDependencies ++= Seq(
