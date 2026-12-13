@@ -48,21 +48,25 @@ private[oversight] final class FinderRun[F[_]](
         m.flatMap(sweep(rows, known.map(_.pageId).toSet)) { swept =>
           val followed = (known ++ swept).distinctBy(_.pageId)
           m.flatMap(dealt(followed)(p => Some(p.pageId))(page(seeds))) { pages =>
-            m.flatMap(windowLogs(rows, seeds.logs)) { fromWindow =>
-              val logs = (seeds.logs ++ fromWindow).distinctBy(_.logId)
-              val onPages = followed.map(p => (p.ns, p.title)).toSet
-              val deletedTitles = (seeds.deleted.map(r => (r.ns, r.title)) ++
-                logs
-                  .filter(l => isDeletion(l) && items.logCarries(l))
-                  .flatMap(l => l.title.map(l.ns -> _))).distinct.filterNot(onPages)
-              m.map(dealt(deletedTitles)(_ => None)(archive(seeds))) { archives =>
-                val read = pages ++ archives
-                Found(
-                  FinderItems.merged(read.flatMap(_.findings) ++ logs.flatMap(items.log)),
-                  pages.flatMap(_.dirty),
-                  followed.filter(p => items.meta.matches(p.title)),
-                  read.flatMap(_.unreadable).distinct
-                )
+            m.flatMap(tagging(pages.flatMap(_.dirty))) { tagged =>
+              m.flatMap(windowLogs(rows, seeds.logs)) { fromWindow =>
+                val logs = (seeds.logs ++ fromWindow).distinctBy(_.logId)
+                val onPages = followed.map(p => (p.ns, p.title)).toSet
+                val deletedTitles = (seeds.deleted.map(r => (r.ns, r.title)) ++
+                  logs
+                    .filter(l => isDeletion(l) && items.logCarries(l))
+                    .flatMap(l => l.title.map(l.ns -> _))).distinct.filterNot(onPages)
+                m.map(dealt(deletedTitles)(_ => None)(archive(seeds))) { archives =>
+                  val read = pages ++ archives
+                  Found(
+                    FinderItems.merged(read.flatMap(_.findings) ++ logs.flatMap(items.log)),
+                    pages
+                      .flatMap(_.dirty)
+                      .map(s => s.copy(taggedByBots = tagged.getOrElse(s.page.pageId, Set.empty))),
+                    followed.filter(p => items.meta.matches(p.title)),
+                    read.flatMap(_.unreadable).distinct
+                  )
+                }
               }
             }
           }
@@ -148,11 +152,8 @@ private[oversight] final class FinderRun[F[_]](
                   case Some(text) =>
                     val lastNo = revs.lastIndexWhere(r => carry(r) == Carry.No)
                     val lastClean = Option.when(lastNo >= 0)(revs(lastNo).revId)
-                    val since = revs.drop(lastNo + 1)
-                    m.map(tagging(reader, since)) { tagged =>
-                      val state = PageState(p, cur, text, since, lastClean, tagged)
-                      PageResult(findings, unreadable, Some(state))
-                    }
+                    val state = PageState(p, cur, text, revs.drop(lastNo + 1), lastClean)
+                    m.unit(PageResult(findings, unreadable, Some(state)))
                   case None =>
                     m.unit(PageResult(findings, (unreadable :+ items.revRef(cur)).distinct, None))
               }
@@ -160,24 +161,32 @@ private[oversight] final class FinderRun[F[_]](
       }
     }
 
-  /** The revisions of `since` by a bot that only tagged the page: those whose user is in the group
-    * `bot` and whose change against its parent only adds or removes tags ([[FinderItems.onlyTags]];
-    * a change the reader cannot see does not count). Read only when the account's revision comes
-    * first and another user edited after it, since only then can a restore be planned.
+  /** By page, the revisions since the last clean one by a bot that only tagged the page: those
+    * whose user is in the group `bot` and whose change against its parent only adds tags
+    * ([[FinderItems.onlyTags]]; a change the reader cannot see does not count). Asked only on a
+    * dirty page whose run starts with the account's revision, since only there can a restore be
+    * planned: the groups of every such page's later editors in one read (the first reader), the
+    * bots' diffs on the worker of their page.
     */
-  private def tagging(reader: SiteReader[F], since: Vector[Rev]): F[Set[Long]] =
+  private def tagging(dirty: Vector[PageState]): F[Map[Long, Set[Long]]] =
     def mine(r: Rev) = r.user.exists(FinderItems.sameName(_, name))
-    val others = since.filterNot(mine)
-    val candidates = others.filter(r => r.user.isDefined && r.parentId.exists(_ > 0))
-    if !since.headOption.exists(mine) || candidates.isEmpty then m.unit(Set.empty)
+    val candidates = dirty.flatMap { s =>
+      if !s.sinceClean.headOption.exists(mine) then Vector.empty
+      else s.sinceClean.filter(r => !mine(r) && r.user.isDefined && r.parentId.exists(_ > 0))
+    }
+    if candidates.isEmpty then m.unit(Map.empty)
     else
-      m.flatMap(reader.bots(candidates.flatMap(_.user).distinct)) { bots =>
+      m.flatMap(shared.bots(candidates.flatMap(_.user).distinct)) { bots =>
         val byBots = candidates.filter(_.user.exists(bots))
-        m.map(each(byBots)(r => reader.diff(r.parentId.getOrElse(0L), r.revId))) { diffs =>
+        val diffs = dealt(byBots)(r => Some(r.pageId)) { (reader, r) =>
+          reader.diff(r.parentId.getOrElse(0L), r.revId)
+        }
+        m.map(diffs) { ds =>
           byBots
-            .zip(diffs)
-            .collect { case (r, Some(d)) if FinderItems.onlyTags(d) => r.revId }
-            .toSet
+            .zip(ds)
+            .collect { case (r, Some(d)) if FinderItems.onlyTags(d) => r }
+            .groupMap(_.pageId)(_.revId)
+            .map((page, ids) => page -> ids.toSet)
         }
       }
 

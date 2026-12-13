@@ -127,3 +127,4 @@ object RunScene:
     def search(query: String) = inner.search(query)
     def abuseLog(name: String) = inner.abuseLog(name)
     def bots(names: Seq[String]) = inner.bots(names)
+    def existing(pageIds: Seq[Long]) = inner.existing(pageIds)

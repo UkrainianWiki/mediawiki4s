@@ -202,7 +202,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   private val logAnswer =
     """{"batchcomplete":true,"query":{"logevents":[
-      |{"logid":42,"ns":0,"title":"Example page","pageid":7,"logpage":7,
+      |{"logid":42,"ns":0,"title":"Example page","pageid":8,"logpage":7,
       | "params":{"target_ns":0,"target_title":"Moved page","flags":["noredirect"]},
       | "type":"move","action":"move","user":"ExampleVandal","timestamp":"2026-01-01T11:00:00Z",
       | "comment":"moving","tags":[]},
@@ -261,6 +261,16 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       )
     )(_.bots(names)) shouldBe Set("ExampleUser2", "ExampleUser51")
     read()(_.bots(Seq.empty)) shouldBe empty
+  }
+
+  "WikiSiteReader.existing" should "keep the page ids that are pages now" in {
+    read(
+      query("pageids" -> "7|8")(
+        """{"batchcomplete":true,"query":{"pages":[
+          |{"pageid":7,"ns":6,"title":"File:Example.jpg"},{"pageid":8,"missing":true}]}}""".stripMargin
+      )
+    )(_.existing(Seq(7L, 8L))) shouldBe Set(7L)
+    read()(_.existing(Seq.empty)) shouldBe empty
   }
 
   "WikiSiteReader.logsAbout" should "read the log entries of a target" in {

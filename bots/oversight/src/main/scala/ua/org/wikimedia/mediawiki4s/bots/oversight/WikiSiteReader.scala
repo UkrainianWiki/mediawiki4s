@@ -273,6 +273,16 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
       names.filter(n => named.exists(FinderItems.sameName(_, n))).toSet
     }
 
+  /** The query engine's page set of `pageIds` (split by the multi-value limit), without a prop: the
+    * ids it finds.
+    */
+  def existing(pageIds: Seq[Long]): F[Set[Long]] =
+    if pageIds.isEmpty then m.unit(Set.empty)
+    else
+      m.map(wiki.query.pageIds(pageIds.distinct).pages.all)(_.collect {
+        case PageResult.Found(id, _, _, _, _) => id
+      }.toSet)
+
   private def deleted(params: AllDeletedRevisionsParams): F[Vector[ArchivedRev]] =
     val list =
       AllDeletedRevisions(ArchiveFields, params.slots(AllDeletedRevisionsParams.Slots.Main))
@@ -312,7 +322,7 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
           l.params.fold(Vector.empty[String])(strings),
           l.timestamp,
           Hidden(l.actionhidden, l.commenthidden, l.userhidden, l.suppressed),
-          l.pageid
+          l.logpage
         )
       }
     )

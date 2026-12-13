@@ -354,10 +354,15 @@ The plan's own decisions, and those taken while it was carried out, recorded her
   and the suppression of deleted revisions (which `revisiondelete` knows by their timestamps).
 - **Old file versions** (`oldimage`, `filearchive`) are not searched. Each file the account
   uploaded (its `upload` log entries) is handed off as `FileUploaded`: the upload log entry, and
-  `index.php?curid={pageId}&action=history` while the file has a page.
+  `index.php?curid={pageId}&action=history` for the page the entry was made for (its `logpage`,
+  which follows the file through moves), none when that page does not exist now ("no page": the
+  file may have been deleted, or the id may be gone some other way).
 - **A bot that only tagged** the account's revision, over which the clean edit restores: a later
-  revision whose user is in the group `bot` and whose change only adds or removes template lines,
-  `[[Category:…]]` lines (the canonical name) or empty lines, the account's revision coming first.
+  revision whose user is in the group `bot` and whose change removes no line but empty ones and
+  adds only template lines, `[[Category:…]]` lines (the canonical name) or empty lines, the
+  account's revision coming first. A changed, removed or replaced template or category is more
+  than tagging (the bot undoes instead), and so is a change the reader cannot see. The groups of
+  every dirty page's later editors are read once per wiki (50 names to a request).
 - **`--search-strings`** prints its warning first, before any string is asked for.
 - **Every link in the hand-off list is built from ids**, never from a title or a name: as built,
   `index.php?curid={pageId}&action=delete`, `index.php?curid={pageId}&action=history` and

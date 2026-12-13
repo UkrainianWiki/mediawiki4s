@@ -56,9 +56,10 @@ final case class SiteFindings(
       s"${unreadable.size} unreadable, ${uploads.size} uploads)"
 
 /** A file the account uploaded: the first of its upload log entries (`upload`, `overwrite` or
-  * `revert`) for the file, and the file page's id, `None` when the file has no page any more. Its
-  * versions are not searched (no API reads an old file version's content), so the file is handed
-  * off. It carries no title.
+  * `revert`) for the file, and the id of the page the entry was made for (`logpage`, which follows
+  * the file through moves), `None` when that page does not exist now (no page). Its versions are
+  * not searched (no API reads an old file version's content), so the file is handed off. It carries
+  * no title.
   */
 final case class FileUpload(logId: Long, pageId: Option[Long])
 
@@ -101,7 +102,8 @@ final case class FileUpload(logId: Long, pageId: Option[Long])
   *
   * On a page whose current text carries a string, each later revision by another user than the
   * account is checked as a tagging bot's (`taggedByBots`): its user is in the group `bot` and its
-  * change only adds or removes template and category lines ([[FinderItems.onlyTags]]).
+  * change removes no line but empty ones and adds only template, category or empty lines
+  * ([[FinderItems.onlyTags]]).
   */
 object Finder:
 
@@ -132,45 +134,54 @@ object Finder:
     m.flatMap(reader.account(name)) { account =>
       m.flatMap(reader.abuseLog(name)) { abuse =>
         m.flatMap(seeds(reader, name)) { seeds =>
-          val seedLogs = seeds.logs.flatMap(FinderItems(reader.site, sensitive).log)
-          val nothing = SiteFindings(
-            reader.site,
-            account,
-            FinderItems.merged(seedLogs),
-            Vector.empty,
-            Vector.empty,
-            abuse,
-            Vector.empty,
-            windowStart = None,
-            startedAt = now,
-            uploads = uploads(seeds.by)
-          )
-          val start = (seeds.firstAction ++ options.since).minOption
-          start match
-            case None     => m.unit(nothing)
-            case Some(t0) =>
-              m.map(FinderRun(readers, parallel, sensitive, options, t0).run(seeds)) { found =>
-                nothing.copy(
-                  findings = found.findings,
-                  dirtyPages = found.dirtyPages,
-                  titleHits = found.titleHits,
-                  unreadable = found.unreadable,
-                  windowStart = Some(t0)
-                )
-              }
+          m.flatMap(uploads(reader, seeds.by)) { uploaded =>
+            val seedLogs = seeds.logs.flatMap(FinderItems(reader.site, sensitive).log)
+            val nothing = SiteFindings(
+              reader.site,
+              account,
+              FinderItems.merged(seedLogs),
+              Vector.empty,
+              Vector.empty,
+              abuse,
+              Vector.empty,
+              windowStart = None,
+              startedAt = now,
+              uploads = uploaded
+            )
+            val start = (seeds.firstAction ++ options.since).minOption
+            start match
+              case None     => m.unit(nothing)
+              case Some(t0) =>
+                m.map(FinderRun(readers, parallel, sensitive, options, t0).run(seeds)) { found =>
+                  nothing.copy(
+                    findings = found.findings,
+                    dirtyPages = found.dirtyPages,
+                    titleHits = found.titleHits,
+                    unreadable = found.unreadable,
+                    windowStart = Some(t0)
+                  )
+                }
+          }
         }
       }
     }
 
-  /** The files of the account's upload log entries, oldest first, one per file: by its page id, or
-    * for a file without a page by its title, or else by the entry.
+  /** The files of the account's upload log entries, oldest first, one per file: by the page the
+    * entry was made for (`logpage`, which follows the file through moves), or for an entry without
+    * one by its title, or else by the entry; each with its page id while that page exists (one read
+    * of the ids).
     */
-  private def uploads(by: Vector[Log]): Vector[FileUpload] =
-    by.filter(_.logType == "upload")
+  private def uploads[F[_]](reader: SiteReader[F], by: Vector[Log])(using
+      m: MonadError[F]
+  ): F[Vector[FileUpload]] =
+    val entries = by
+      .filter(_.logType == "upload")
       .distinctBy(l =>
         l.pageId.map(Left(_)).getOrElse(Right(l.title.map((l.ns, _)).toLeft(l.logId)))
       )
-      .map(l => FileUpload(l.logId, l.pageId))
+    m.map(reader.existing(entries.flatMap(_.pageId))) { existing =>
+      entries.map(l => FileUpload(l.logId, l.pageId.filter(existing)))
+    }
 
   private def seeds[F[_]](reader: SiteReader[F], name: String)(using
       m: MonadError[F]

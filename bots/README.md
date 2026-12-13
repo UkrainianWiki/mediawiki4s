@@ -13,8 +13,9 @@ It is meant for a steward (global lock and hide, suppression on every wiki) or a
 (`botsCommon`) holds what any bot of this repository may share: sites, logging in, the fan-out
 across wikis, masking, safe error text and the terminal. Neither project is published.
 
-The design is [the oversight bot's spec](../docs/superpowers/specs/2026-12-12-oversight-bot-design.md);
-this page describes the program as it is.
+The design is
+[the oversight bot's spec](../docs/superpowers/specs/2026-12-12-oversight-bot-design.md); this page
+describes the program as it is.
 
 ## What it does not do
 
@@ -117,8 +118,9 @@ repeats a value given (it may be a string typed in the wrong place).
    needs: the operator still sees what is hidden.
 4. **Find**, on every wiki at once. The seeds are the account's contributions, its deleted
    contributions, its log entries and the log entries about `User:{name}` and `User talk:{name}`,
-   the ids of its AbuseFilter log entries, and the files it uploaded (its `upload` log entries). The window starts at the account's first action on
-   the wiki (account creation left out), or at `--since` when that is earlier. From the window's
+   the ids of its AbuseFilter log entries, and the files it uploaded (its `upload` log entries).
+   The window starts at the account's first action on the wiki (account creation left out), or at
+   `--since` when that is earlier. From the window's
    start the bot follows the seeds' pages, the account's user and talk pages, their subpages and the
    pages linking to them, the pages of window rows whose summary or title matches, the search hits
    (below), and the pages the diff sweep finds: every edit of the window, in every namespace, whose
@@ -161,7 +163,7 @@ repeats a value given (it may be a string typed in the wrong place).
 | A log entry's comment or target carries a string | `type=logging`, `hide=comment` or `hide=content` |
 | A page title carries a string | hand-off: `index.php?curid={pageId}&action=delete` |
 | An AbuseFilter log entry of the account | hand-off: `Special:AbuseLog/{id}` |
-| A file the account uploaded | hand-off: its first upload log entry, and `index.php?curid={pageId}&action=history` while the file has a page |
+| A file the account uploaded | hand-off: its first upload log entry, and `index.php?curid={pageId}&action=history` for the page the entry was made for (it follows the file through moves), none when the file has no page now |
 | No right for it on that wiki | hand-off |
 
 Parts already suppressed are left alone; a part hidden only from readers (not from administrators)
@@ -180,10 +182,12 @@ by item. Without `block`, the block is handed off (`NoRight:block`), unless a co
 stops an account whose name is not sensitive.
 
 **The clean edit.** When every revision since the last clean one is the account's, or a bot's that
-only tagged the page (its user is in the group `bot`, and every line it added or removed is a
-template such as `{{Unreferenced}}`, a `[[Category:…]]` link or empty), the account's coming first,
-the bot restores the last clean revision. When the revision that brought the string is the account's, it undoes the
-account's revisions, newest first, which keeps later edits. Otherwise (someone else restored or
+only added tags (its user is in the group `bot`, its change removed no line but empty ones, and
+every line it added is empty, a template such as `{{Unreferenced}}` or a `[[Category:…]]` link),
+the account's coming first, the bot restores the last clean revision. A bot's edit that changed,
+removed or replaced a template or a category line, or whose change the reader cannot see, is more
+than tagging. When the revision that brought the string is the account's, it undoes the account's
+revisions, newest first, which keeps later edits. Otherwise (someone else restored or
 quoted the text), and wherever the current text still matches after the undos, it replaces only the
 matched passages with `[removed]`. Each is saved guarded by the revision it read; a redaction reads
 the page by its id first, and a page whose title changed since the search is refused (`moved`) and
@@ -203,9 +207,22 @@ The account name has one of three levels, chosen per run:
 ## Matching
 
 A string matches whole, on word boundaries, tolerant of case, punctuation and spacing, invisible
-characters and Cyrillic letters that look like Latin ones (Unicode NFKC first). Combining marks are
-dropped after a Latin, Cyrillic or Greek letter and kept elsewhere; a precomposed accented letter
-stays itself (`é` is not `e`).
+characters and Cyrillic letters that look like Latin ones. The string and the text are normalised
+the same way, one base character with its combining marks at a time:
+
+- Unicode NFKC first, so a base letter and a mark that compose become one letter, which stays
+  itself (`é`, typed precomposed or as `e` with a combining acute, is not `e`); compatibility forms
+  fold (`ﬁ` is `fi`, a full-width letter is the plain one);
+- a mark that does not compose is dropped after a Latin, Cyrillic or Greek letter and kept after
+  any other (it belongs to the word there);
+- format characters (zero-width spaces and joiners, soft hyphens, bidi marks) are removed;
+- case is folded;
+- Cyrillic letters that look like Latin ones are folded to those (`а` to `a`, `с` to `c`, `ё` and
+  `е` to `e`, `і` and `ї` to `i`, and the like);
+- every run of other characters (punctuation, spaces, symbols) is one space.
+
+A match must then start and end on a word boundary: no letter, digit or mark right before or after
+it.
 
 ## Search
 
@@ -269,7 +286,8 @@ what is still visible.
 
 - `0`: every wiki was searched and verified clean (and the plan, if asked, was saved).
 - `1`: something is left: a wiki to rerun or check, hand-offs, a wiki not applied, not verified or
-  not searched, a declined lock, a plan that could not be saved, or a run stopped by an error.
+  not searched, a declined lock, a plan that could not be saved, no wiki to work on, or a run
+  stopped by an error.
 - `2`: a usage error: a bad option, no credentials, no console, no strings or an unreadable strings
   file, an override text that matches a string, or a Wikimedia host without an operator contact.
 
@@ -283,12 +301,14 @@ what is still visible.
   page and log.
 - AbuseFilter log entries, uploaded files and pages whose title carries a string are handed off,
   never done by the bot.
-- A tagging bot's edit is recognised only by templates and by categories under the canonical name
-  `Category:`; a category link under the wiki's local name makes the edit count as more than
-  tagging, so the clean edit undoes the account's revisions instead of restoring (and keeps it).
+- A tagging bot's edit is recognised only by added templates and added categories under the
+  canonical name `Category:`; a category link under the wiki's local name, or any removed or
+  changed line, makes the edit count as more than tagging, so the clean edit undoes the account's
+  revisions instead of restoring (and keeps it).
 - The matcher's word-boundary rule: a string or the name glued to letters or digits on either side
   (`x1 Example Street`, `ExampleVandal2`) is not matched, so it is neither found, nor planned, nor
-  masked on screen. A copy whose accents differ from the string's is not matched either.
+  masked on screen. A copy whose composed accents differ from the string's (`é` against `e`) is
+  not matched either.
 - The diff sweep is complete and therefore slow on a large wiki or a long window.
 - Recent changes keep 30 days on Wikimedia. For an older window the bot reads every revision
   (`list=allrevisions`) and every log entry instead, which is slower and holds no deleted

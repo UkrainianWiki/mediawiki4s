@@ -33,9 +33,9 @@ final case class ArchivedRev(
     hidden: Hidden
 )
 
-/** A log entry; `hidden.text` means the action and the target are hidden. `pageId`: the target
-  * page's id as it is now, `None` when the target has no page (deleted, or never created) or is
-  * hidden.
+/** A log entry; `hidden.text` means the action and the target are hidden. `pageId`: the page the
+  * entry was made for (`logpage`), which stays with the page through moves; `None` when the entry
+  * was made for no page or its action is hidden. The page may no longer exist.
   */
 final case class Log(
     logId: Long,

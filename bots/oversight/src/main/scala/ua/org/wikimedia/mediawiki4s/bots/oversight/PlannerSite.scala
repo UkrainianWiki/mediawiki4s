@@ -22,8 +22,8 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
   *   - Hand-offs, in this order: the leading ones (the global `HideLimit`), the stop's, those of
   *     the findings in finding order (`PreAttack`, never suppressed; `Excluded` on an excluded
   *     wiki; the missing rights), the titles, the AbuseLog entries, the files the account uploaded
-  *     (`FileUploaded`, the upload log entry with a link to the file's history by page id while the
-  *     file has a page; its old versions are not searched), the unreadable items.
+  *     (`FileUploaded`, the upload log entry with a link to the file's history by the entry's page
+  *     id while that page exists; its old versions are not searched), the unreadable items.
   *
   * A revision is the account's when its user is `accountName` (ruling R13); `Part.Author`, which
   * the finder adds only to the account's items, is what the name hide removes.

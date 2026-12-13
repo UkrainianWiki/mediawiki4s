@@ -108,16 +108,16 @@ private[oversight] object FinderItems:
       case Part.Summary            => h.comment
       case Part.Author             => h.user)
 
-  /** Whether a change only tags the page: every line it adds or removes, trimmed, is empty, one
-    * template transclusion (`{{…}}` and nothing else on the line, nested templates allowed) or one
-    * category link (`[[Category:…]]`, the canonical name). A category under the wiki's local name
-    * is not recognised, so such a change counts as more than tagging (the safe side: a restore
-    * would discard it, an undo keeps it).
+  /** Whether a change only adds tags: every line it removes is empty, and every line it adds,
+    * trimmed, is empty, one template transclusion (`{{…}}` and nothing else on the line, nested
+    * templates allowed) or one category link (`[[Category:…]]`, the canonical name). A changed,
+    * removed or replaced tag or category removes a line, so it is more than tagging, and so is a
+    * category under the wiki's local name: the safe side, since a restore would discard the change
+    * and an undo of the account's revisions keeps it.
     */
   def onlyTags(d: Diff): Boolean =
-    (d.removed ++ d.added)
-      .map(_.trim)
-      .forall(l => l.isEmpty || isTemplate(l) || Category.matches(l))
+    d.removed.forall(_.trim.isEmpty) &&
+      d.added.map(_.trim).forall(l => l.isEmpty || isTemplate(l) || Category.matches(l))
 
   private val Category = """\[\[\s*[Cc]ategory\s*:[^\[\]]*\]\]""".r
 

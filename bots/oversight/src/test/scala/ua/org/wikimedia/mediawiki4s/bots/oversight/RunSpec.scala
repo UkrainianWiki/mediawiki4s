@@ -516,6 +516,7 @@ object RunSpec:
     def search(query: String) = inner.search(query)
     def abuseLog(name: String) = inner.abuseLog(name)
     def bots(names: Seq[String]) = inner.bots(names)
+    def existing(pageIds: Seq[Long]) = inner.existing(pageIds)
 
   /** `inner`, adding `write` to `events` before each write. */
   final class Recording(inner: SiteWriter[Identity], events: ConcurrentLinkedQueue[String])

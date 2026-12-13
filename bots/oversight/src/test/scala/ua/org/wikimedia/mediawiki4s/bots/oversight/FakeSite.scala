@@ -46,7 +46,8 @@ final class FakeSite(val site: Site):
       val comment: Option[String],
       val params: Vector[String],
       val timestamp: Instant,
-      var hidden: Hidden
+      var hidden: Hidden,
+      val page: Option[Long] = None
   )
   private final class UserRec(
       val id: Long,
@@ -141,7 +142,9 @@ final class FakeSite(val site: Site):
     val id = nextLog
     nextLog += 1
     latest = if at.isAfter(latest) then at else latest
-    logs += LogRec(id, logType, action, ns, title, user, comment, params, at, hidden)
+    // The page the entry was made for (`logpage`): it stays with the page through moves.
+    val page = title.flatMap(pages.get)
+    logs += LogRec(id, logType, action, ns, title, user, comment, params, at, hidden, page)
     changes += Change(
       "log",
       ns,
@@ -304,8 +307,7 @@ final class FakeSite(val site: Site):
         if textSeen then l.params else Vector.empty,
         l.timestamp,
         l.hidden,
-        // The target page's id as it is now (`pageid`), none for a target without a page.
-        if textSeen then l.title.flatMap(pages.get) else None
+        if textSeen then l.page else None
       )
     private def seenText(r: RevRec): Option[String] =
       if r.hidden.text && !sees(r.hidden) then None else Some(r.text)
@@ -425,6 +427,9 @@ final class FakeSite(val site: Site):
     def bots(names: Seq[String]): Set[String] =
       count("bots")
       names.filter(n => users.get(n).exists(_.bot)).toSet
+    def existing(pageIds: Seq[Long]): Set[Long] =
+      count("existing")
+      pageIds.filter(pages.values.toSet).toSet
 
     private def userSeen(h: Hidden): Boolean = !h.user || sees(h)
     private def currentPages: Vector[RevRec] =

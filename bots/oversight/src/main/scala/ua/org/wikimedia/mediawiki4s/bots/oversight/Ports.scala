@@ -44,6 +44,9 @@ trait SiteReader[F[_]]:
   /** Those of `names` that are in the group `bot`. */
   def bots(names: Seq[String]): F[Set[String]]
 
+  /** Those of `pageIds` that are pages now. */
+  def existing(pageIds: Seq[Long]): F[Set[Long]]
+
 trait SiteWriter[F[_]]:
   def site: Site
   def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): F[Outcome]
