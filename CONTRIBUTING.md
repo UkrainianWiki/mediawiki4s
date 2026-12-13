@@ -10,6 +10,8 @@ git config core.hooksPath .githooks
 
 The hooks need `python3` (or `python`) 3.8+ on the `PATH`; see [Private strings](#private-strings).
 
+The build needs a JDK 21 or newer (CI uses Temurin 21); the published class files target Java 21.
+
 ## CI
 
 Five jobs run on every pull request and on every push to `main`:

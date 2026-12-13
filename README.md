@@ -31,7 +31,7 @@ libraryDependencies ++= Seq(
 )
 ```
 
-It needs Scala 3.9 or a newer minor and Java 17 or newer. A project on an older Scala 3 minor cannot read the library's compiled signatures, and its compiler stops with a message such as:
+It needs Scala 3.9 or a newer minor and Java 21 or newer. A project on an older Scala 3 minor cannot read the library's compiled signatures, and its compiler stops with a message such as:
 
 ```
 error while loading language,
