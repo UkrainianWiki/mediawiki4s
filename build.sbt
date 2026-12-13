@@ -40,15 +40,40 @@ lazy val integrationSettings = Seq(
 lazy val model = project
   .in(file("model"))
   .settings(
+    compatSettings,
     name := "mediawiki4s-model",
     description := "Shared data model of mediawiki4s: titles, namespaces and page, revision, file and account records, without HTTP",
     libraryDependencies += "com.lihaoyi" %% "upickle" % "4.4.1"
   )
 
+// The last released version. None until the first release; the release task sets it.
+val CompatBaseline: Option[String] = sys.props.get("mediawiki4s.compat.baseline").orElse(None)
+
+// MiMa (class files) and TASTy-MiMa (signatures) against the baseline; both succeed on an empty set.
+lazy val compatSettings = Seq(
+  mimaPreviousArtifacts := {
+    val (org, module) = (organization.value, moduleName.value)
+    CompatBaseline.map(version => org %% module % version).toSet
+  },
+  tastyMiMaPreviousArtifacts := mimaPreviousArtifacts.value,
+  tastyMiMaVersionOverride := Some("1.4.1"),
+  tastyMiMaTastyQueryVersionOverride := Some("1.10.0"),
+  tastyMiMaConfig ~= (_.withMoreArtifactPrivatePackages(
+    java.util.Arrays.asList("ua.org.wikimedia.mediawiki4s")
+  ))
+)
+
+// Unpublished projects have no baseline: both gates pass on them without analysing.
+lazy val compatNotPublished = Seq(
+  mimaPreviousArtifacts := Set.empty,
+  tastyMiMaPreviousArtifacts := Set.empty
+)
+
 lazy val core = project
   .in(file("core"))
   .dependsOn(model)
   .settings(
+    compatSettings,
     integrationSettings,
     name := "mediawiki4s-core",
     description := "MediaWiki Action API client for Scala 3: request pipeline, query engine, session and typed module bindings",
@@ -70,6 +95,7 @@ lazy val testkit = project
   .in(file("testkit"))
   .dependsOn(core)
   .settings(
+    compatSettings,
     name := "mediawiki4s-testkit",
     description := "Scripted sttp backend and fixtures for testing code that uses mediawiki4s"
   )
@@ -78,6 +104,7 @@ lazy val cats = project
   .in(file("cats"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
+    compatSettings,
     integrationSettings,
     name := "mediawiki4s-cats",
     description := "fs2 streams and a cats-effect runtime for mediawiki4s",
@@ -93,6 +120,7 @@ lazy val zio = project
   .in(file("zio"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
+    compatSettings,
     integrationSettings,
     name := "mediawiki4s-zio",
     description := "ZIO streams and runtime for mediawiki4s",
@@ -108,6 +136,7 @@ lazy val pekko = project
   .in(file("pekko"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
+    compatSettings,
     integrationSettings,
     name := "mediawiki4s-pekko",
     description := "Pekko Streams sources for mediawiki4s",
@@ -124,6 +153,7 @@ lazy val extWikibase = project
   .in(file("ext-wikibase"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
+    compatSettings,
     integrationSettings,
     name := "mediawiki4s-ext-wikibase",
     description := "Wikibase modules for mediawiki4s, generated from a wikidata.org snapshot",
@@ -134,6 +164,7 @@ lazy val extWikimedia = project
   .in(file("ext-wikimedia"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
+    compatSettings,
     integrationSettings,
     name := "mediawiki4s-ext-wikimedia",
     description := "Wikimedia extension modules for mediawiki4s, generated from a commons.wikimedia.org snapshot",
@@ -144,6 +175,7 @@ lazy val extWikimedia = project
 lazy val codegen = project
   .in(file("codegen"))
   .settings(
+    compatNotPublished,
     name := "mediawiki4s-codegen",
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.codegen.Main"),
@@ -173,10 +205,13 @@ addCommandAlias("generateModules", "codegen/run generate; scalafmtAll")
 // sbt coverageReport writes docs/coverage.md: modules reachable, with generated parameters, typed.
 addCommandAlias("coverageReport", "codegen/run coverage")
 
+// sbt compatCheck compares the binary and TASTy interfaces with CompatBaseline (docs/compatibility.md).
+addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
+
 lazy val root = project
   .in(file("."))
   .aggregate(model, core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen)
-  .settings(publish / skip := true)
+  .settings(compatNotPublished, publish / skip := true)
 
 // Extract dependency source jars to target/dep-sources/ as plain .scala/.java files.
 lazy val extractDepSources = taskKey[File]("Extract dependency source jars to target/dep-sources")

@@ -1,0 +1,38 @@
+# Compatibility
+
+This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ext-wikibase` and `-ext-wikimedia`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
+
+## Versions
+
+Every artifact of a release has the same version, and a classpath holds them at one version. `private[mediawiki4s]` members are the interface between the artifacts and are not covered by anything below.
+
+## Scheme
+
+The versions follow `early-semver`. Before `1.0.0`, `0.y.z` to `0.y.(z+1)` is binary and TASTy compatible and `0.(y+1).0` may break. From `1.0.0`, only a new major version may break.
+
+## What "typed" promises
+
+A generated `{Module}Params` method sends the wire name and the value form that the set's snapshot documents; it does not promise that the target wiki accepts them (`wiki.site.require` answers that).
+
+A field that was not selected does not exist on the row (it does not compile). A field that is not `Option` is one the server always sends for the request the binding makes, decided from the module's PHP source; an `Option` field is `None` only when the server left the value out for a requested property. Unknown keys are ignored. A selected row has exactly the selected fields.
+
+## What the gates see
+
+MiMa compares class files; TASTy-MiMa compares signatures as the compiler sees them. A named tuple erases to a tuple, so a renamed, added or retyped field of a selected row is invisible to MiMa: TASTy-MiMa reports it, and the compile-time tests fail first.
+
+## What a snapshot refresh may change
+
+In a compatible release a refresh may add a module, a parameter method, an enum case or a known case of an open enum; change scaladoc; or mark something deprecated.
+
+These wait for a breaking version: a removed or renamed module, method or enum case; a setter whose argument type changed (a closed enum that became open included); a parameter that became required. Until then the refresh pull request stays open, and a parameter the snapshot lost stays reachable with `param(wireName, value)`.
+
+## Not promised
+
+- Source compatibility: a new enum case can make a `match` without a default non-exhaustive.
+- A new field of a fixed row is a breaking change and is made only in a breaking version; a selection gains new fields without breaking a caller who did not select them.
+- What a wiki answers.
+- `codegen`, `smoke`, `examples` (a later task adds it) and the layout of `snapshots/`.
+
+## Platforms
+
+Built with the Scala version of `build.sbt`; a consumer needs that minor or a newer one. Java 17 or later. No Scala.js, no Scala Native. MediaWiki 1.43 or later for `core`. The packs' snapshots are of MediaWiki 1.48.0-wmf.8 (2026-12-13); what a wiki of another version accepts is `wiki.site.require`'s answer.

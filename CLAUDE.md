@@ -46,6 +46,11 @@ sbt scalafmtAll scalafmtSbt            # Format all sources and the build files
 sbt scalafmtCheckAll scalafmtSbtCheck  # Check formatting (must pass; CI's build job runs it)
 ```
 
+```bash
+sbt compatCheck   # MiMa and TASTy-MiMa of the eight published artifacts against CompatBaseline (empty until the first release; -Dmediawiki4s.compat.baseline={version} probes one); CI's compat job runs it
+```
+The policy (scheme, what "typed" promises, what a snapshot refresh may change) is in [docs/compatibility.md](docs/compatibility.md).
+
 `smoke/` is a consumer of the locally published artifacts, its own sbt build and not a project of the root build: `sbt 'set ThisBuild / version := "0.0.0-SMOKE"' publishLocal`, then `cd smoke && sbt -Dsmoke.scala={Scala version} -Dsmoke.version=0.0.0-SMOKE run` (CI's `smoke` job runs it on the build's Scala and on the newest 3.x); remove `~/.ivy2/local/ua.org.wikimedia` afterwards.
 
 ## Architecture
