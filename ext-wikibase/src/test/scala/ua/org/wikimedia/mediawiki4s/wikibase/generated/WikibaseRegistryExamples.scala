@@ -41,7 +41,7 @@ object WikibaseRegistryExamples:
       () => Vector.empty,
       () =>
         Vector(
-          "wbclcontext" -> WbContentLanguagesParams.Context.values.toVector.map(_.wire),
+          "wbclcontext" -> WbContentLanguagesParams.Context.known.map(_.wire),
           "wbclprop" -> WbContentLanguagesParams.Prop.values.toVector.map(_.wire)
         ),
       () => None

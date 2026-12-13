@@ -20,8 +20,8 @@ final class WbContentLanguagesParams private (private val underlying: Vector[(St
     new WbContentLanguagesParams(ParamsSupport.put(underlying, name, value))
 
   /** `wbclcontext`: enum; default `term`. */
-  def context(value: WbContentLanguagesParams.Context): WbContentLanguagesParams =
-    withParam("wbclcontext", ParamValue.Single(value.wire))
+  def context(value: String | WbContentLanguagesParams.Context): WbContentLanguagesParams =
+    withParam("wbclcontext", ParamValue.Single(ParamsSupport.wire(value)))
 
   /** `wbclprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `code`.
     */
@@ -66,7 +66,8 @@ object WbContentLanguagesParams:
         "context",
         "wbclcontext",
         "enum",
-        values = Vector("monolingualtext", "term", "term-lexicographical")
+        values = Vector("monolingualtext", "term", "term-lexicographical"),
+        open = true
       ),
       ParamMeta(
         "prop",
@@ -78,16 +79,23 @@ object WbContentLanguagesParams:
     )
   )
 
-  /** Values of `wbclcontext`. */
+  /** Values of `wbclcontext`; any other value through `Other`. */
   enum Context extends WireValue:
     case Monolingualtext
     case Term
     case TermLexicographical
-    def wire: String = WbContentLanguagesParams.Context.wires(ordinal)
+    case Other(value: String)
+    def wire: String = this match
+      case WbContentLanguagesParams.Context.Other(value) => value
+      case _ => WbContentLanguagesParams.Context.wires(ordinal)
 
   object Context:
     private val wires: Array[String] =
       Array("monolingualtext", "term", "term-lexicographical")
+    val known: Vector[Context] =
+      Vector(Monolingualtext, Term, TermLexicographical)
+    def of(value: String): Context =
+      known.find(_.wire == value).getOrElse(Other(value))
 
   /** Values of `wbclprop`. */
   enum Prop extends WireValue:

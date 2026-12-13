@@ -50,8 +50,8 @@ final class GeoSearchParams private (private val underlying: Vector[(String, Par
   def limitMax(): GeoSearchParams = withParam("gslimit", ParamValue.Single("max"))
 
   /** `gsglobe`: enum; default `earth`. */
-  def globe(value: GeoSearchParams.Globe): GeoSearchParams =
-    withParam("gsglobe", ParamValue.Single(value.wire))
+  def globe(value: String | GeoSearchParams.Globe): GeoSearchParams =
+    withParam("gsglobe", ParamValue.Single(ParamsSupport.wire(value)))
 
   /** `gsnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `0`.
@@ -123,7 +123,13 @@ object GeoSearchParams:
       ParamMeta("maxdim", "gsmaxdim", "integer"),
       ParamMeta("sort", "gssort", "enum", values = Vector("distance", "relevance")),
       ParamMeta("limit", "gslimit", "limit"),
-      ParamMeta("globe", "gsglobe", "enum", values = Vector("earth", "mars", "moon", "venus")),
+      ParamMeta(
+        "globe",
+        "gsglobe",
+        "enum",
+        values = Vector("earth", "mars", "moon", "venus"),
+        open = true
+      ),
       ParamMeta("namespace", "gsnamespace", "namespace", multi = true),
       ParamMeta(
         "prop",
@@ -147,17 +153,24 @@ object GeoSearchParams:
     private val wires: Array[String] =
       Array("distance", "relevance")
 
-  /** Values of `gsglobe`. */
+  /** Values of `gsglobe`; any other value through `Other`. */
   enum Globe extends WireValue:
     case Earth
     case Mars
     case Moon
     case Venus
-    def wire: String = GeoSearchParams.Globe.wires(ordinal)
+    case Other(value: String)
+    def wire: String = this match
+      case GeoSearchParams.Globe.Other(value) => value
+      case _                                  => GeoSearchParams.Globe.wires(ordinal)
 
   object Globe:
     private val wires: Array[String] =
       Array("earth", "mars", "moon", "venus")
+    val known: Vector[Globe] =
+      Vector(Earth, Mars, Moon, Venus)
+    def of(value: String): Globe =
+      known.find(_.wire == value).getOrElse(Other(value))
 
   /** Values of `gsprop`. */
   enum Prop extends WireValue:

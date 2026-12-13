@@ -117,7 +117,7 @@ object WikimediaRegistryExamples:
       () =>
         Vector(
           "gssort" -> GeoSearchParams.Sort.values.toVector.map(_.wire),
-          "gsglobe" -> GeoSearchParams.Globe.values.toVector.map(_.wire),
+          "gsglobe" -> GeoSearchParams.Globe.known.map(_.wire),
           "gsprop" -> GeoSearchParams.Prop.values.toVector.map(_.wire),
           "gsprimary" -> GeoSearchParams.Primary.values.toVector.map(_.wire)
         ),
