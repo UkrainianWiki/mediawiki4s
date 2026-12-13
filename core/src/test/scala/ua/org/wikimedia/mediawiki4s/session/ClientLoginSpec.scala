@@ -1,15 +1,17 @@
 package ua.org.wikimedia.mediawiki4s.session
 
+import scala.collection.mutable.ArrayBuffer
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.{DecodeError, LoginFailed}
-import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, Pipeline, PipelineTesting}
+import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, LoginFailed, Wiki, WikiConfig}
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, Pipeline, PipelineTesting}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Single}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
-/** The `clientlogin` model: the decoder of an answer, the next step of the login machine and the
-  * two requests. The answers are written by hand from `ApiAuthManagerHelper` of MediaWiki 1.43
+/** The `clientlogin` model (the decoder of an answer, the next step of the login machine and the
+  * two requests) and the flow the session drives with it (`clientLogin`, `login` with an account).
+  * The answers are written by hand from `ApiAuthManagerHelper` of MediaWiki 1.43
   * (`formatAuthenticationResponse`, `formatRequests`, `formatFields`), with the keys it sets for
   * `loginmessageformat=wikitext`, and synthetic values.
   */
@@ -218,8 +220,7 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
 
   "firstRequest" should "post the account on ClientLoginParams, the login token last" in {
     val r = firstRequest(
-      "ExampleAdmin",
-      TestSession.Password,
+      Credentials.Account("ExampleAdmin", TestSession.Password),
       TestSession.LoginToken,
       "https://example.org/w/api.php"
     )
@@ -271,7 +272,11 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
 
   "the two requests" should "go out as session actions: posted, also in a dry run and with maxlag set" in {
     import PipelineTesting.Capturing
-    val first = firstRequest("ExampleAdmin", TestSession.Password, "t+\\", "https://example.org/")
+    val first = firstRequest(
+      Credentials.Account("ExampleAdmin", TestSession.Password),
+      "t+\\",
+      "https://example.org/"
+    )
     val next = continueRequest(Map("OATHToken" -> "123456"), "t+\\")
     val scripted = ScriptedBackend.sync(
       Step.api(
@@ -320,4 +325,246 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
 
   "Pipeline.SessionActions" should "be the three actions the session sends itself" in {
     Pipeline.SessionActions shouldBe Set("login", "clientlogin", "logout")
+  }
+
+  // The flow in the session: `wiki.session.clientLogin` and `login` with an account password.
+
+  private val acct: Credentials.Account = Credentials.Account("ExampleAdmin", TestSession.Password)
+  private val tokenStep = TestSession.login()(0)
+  private val whoStep = TestSession.login()(2)
+  private val ok = Reply.json("""{"batchcomplete":true}""")
+  private def err(code: String) =
+    Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"main"}]}""")
+  private val q = ApiRequest("query", "list" -> Single("allpages"))
+  private val qUser = Step.user("action" -> "query", "list" -> "allpages")(ok)
+
+  private def first(reply: Reply): Step =
+    Step.api(
+      "action" -> "clientlogin",
+      "username" -> "ExampleAdmin",
+      "password" -> TestSession.Password,
+      "loginreturnurl" -> "https://example.org/w/api.php",
+      "loginmessageformat" -> "wikitext",
+      "logintoken" -> TestSession.LoginToken
+    )(reply)
+
+  private def cont(code: String)(reply: Reply): Step =
+    Step.api(
+      "action" -> "clientlogin",
+      "logincontinue" -> "",
+      "OATHToken" -> code,
+      "loginmessageformat" -> "wikitext",
+      "logintoken" -> TestSession.LoginToken
+    )(reply)
+
+  /** A wiki on `config` scripted with `steps`, and the challenges its responders were asked. */
+  private final class Flow(config: WikiConfig, steps: Seq[Step]):
+    val backend: ScriptedBackend[Identity] = ScriptedBackend.sync(steps*)
+    val wiki: Wiki[Identity] = Wiki(config, backend)(using VirtualTime[Identity])
+    val asked: ArrayBuffer[Challenge] = ArrayBuffer.empty
+
+    /** Records each challenge and submits the next of `codes` as `OATHToken`. */
+    def answer(codes: String*): Challenge => Answer =
+      val next = codes.iterator
+      challenge =>
+        asked += challenge
+        Answer.Submit(Map("OATHToken" -> next.next()))
+
+    /** Records each challenge and aborts. */
+    val aborting: Challenge => Answer = challenge =>
+      asked += challenge
+      Answer.Abort
+
+  private def flow(steps: Step*): Flow = Flow(TestWiki.config, steps)
+
+  private def fieldsOf(challenge: Challenge): Vector[String] = challenge match
+    case Status.Ui(_, requests)       => requests.flatMap(_.fields.map(_.name))
+    case Status.Redirect(_, requests) => requests.flatMap(_.fields.map(_.name))
+
+  /** A wiki that has logged in with `acct` through a plain password `PASS`; `steps` follow. */
+  private def accountLoggedIn(steps: Step*): Flow =
+    val f = flow((Seq(tokenStep, first(Reply.json(pass)), whoStep) ++ steps)*)
+    f.wiki.session.login(acct) shouldBe TestSession.user
+    f
+
+  "a plain password login" should "post the password once, without a write promise, and verify the identity" in {
+    val f = flow(tokenStep, first(Reply.json(pass)), whoStep)
+    f.wiki.session.login(acct) shouldBe TestSession.user
+    f.backend.sent.map(_.method) shouldBe Vector("GET", "POST", "GET")
+    f.backend.sent(1).uri should not include "password"
+    f.backend.sent(1).headers.get("promise-non-write-api-action") shouldBe None
+    f.backend.sent(1).headers("cookie") shouldBe TestSession.SessionCookie
+    f.wiki.multiValueLimit shouldBe 500
+    f.backend.assertExhausted()
+  }
+
+  it should "be sent in a dry run and with maxlag configured" in {
+    val config = TestWiki.config.copy(dryRun = true, maxLag = Some(5))
+    val f = Flow(config, Seq(tokenStep, first(Reply.json(pass)), whoStep))
+    f.wiki.session.login(acct) shouldBe TestSession.user
+    f.backend.assertExhausted()
+  }
+
+  it should "send a read after it with assert and assertuser" in {
+    val f = accountLoggedIn(qUser)
+    f.wiki.request(q).batchComplete shouldBe true
+    f.backend.sent.last.params.get("assertuser") shouldBe Some("ExampleAdmin")
+    f.backend.assertExhausted()
+  }
+
+  it should "also run on Future, with a responder whose answer is a Future" in {
+    import scala.concurrent.{Await, ExecutionContext, Future}
+    import scala.concurrent.duration.*
+    given ExecutionContext = ExecutionContext.global
+    val backend = ScriptedBackend.future(
+      tokenStep,
+      first(Reply.json(ui)),
+      cont("123456")(Reply.json(pass)),
+      whoStep
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    val login = wiki.session.clientLogin(acct)(_ =>
+      Future.successful(Answer.Submit(Map("OATHToken" -> "123456")))
+    )
+    Await.result(login, 10.seconds) shouldBe TestSession.user
+    backend.assertExhausted()
+  }
+
+  "a wiki that answers UI twice" should "ask the responder each time and log in on PASS" in {
+    val f = flow(
+      tokenStep,
+      first(Reply.json(ui)),
+      cont("000000")(Reply.json(ui)),
+      cont("111111")(Reply.json(pass)),
+      whoStep
+    )
+    f.wiki.session.clientLogin(acct)(f.answer("000000", "111111")) shouldBe TestSession.user
+    f.asked.toVector.map(fieldsOf) shouldBe Vector(Vector("OATHToken"), Vector("OATHToken"))
+    f.asked.toVector shouldBe Vector.fill(2)(Status.Ui("Enter the code.", Vector(secondFactor)))
+    f.backend.assertExhausted()
+  }
+
+  "a wiki that answers UI for ever" should "stop after 5 answers with LoginFailed" in {
+    val f = flow(
+      (Seq(tokenStep, first(Reply.json(ui))) ++ Seq.fill(5)(cont("000000")(Reply.json(ui))))*
+    )
+    val e = intercept[LoginFailed](
+      f.wiki.session.clientLogin(acct)(f.answer(Seq.fill(5)("000000")*))
+    )
+    (e.result, e.reason) shouldBe ("UI", Some("no PASS after 5 answers"))
+    f.asked should have size 5
+    f.backend.sent should have size 7
+    f.backend.assertExhausted()
+  }
+
+  it should "leave no anonymous session: later requests still assert, without the cookies" in {
+    val f = flow(
+      (Seq(tokenStep, first(Reply.json(ui))) ++ Seq.fill(5)(cont("000000")(Reply.json(ui))) :+
+        qUser.withoutUser)*
+    )
+    intercept[LoginFailed](f.wiki.session.clientLogin(acct)(f.answer(Seq.fill(5)("000000")*)))
+    f.wiki.request(q).batchComplete shouldBe true
+    f.backend.sent.last.headers.get("cookie") shouldBe None
+    f.wiki.multiValueLimit shouldBe 50
+    f.backend.assertExhausted()
+  }
+
+  "login without a responder" should "abort at the first challenge" in {
+    val f = flow(tokenStep, first(Reply.json(ui)))
+    val e = intercept[LoginFailed](f.wiki.session.login(acct))
+    (e.result, e.reason) shouldBe ("Aborted", Some("UI"))
+    f.backend.sent should have size 2
+    f.backend.assertExhausted()
+  }
+
+  "FAIL" should "become LoginFailed and leave the session asserting" in {
+    val f = flow(tokenStep, first(Reply.json(failed)), qUser.withoutUser)
+    val e = intercept[LoginFailed](f.wiki.session.login(acct))
+    (e.result, e.reason) shouldBe ("FAIL", Some("wrongpassword"))
+    f.wiki.request(q).batchComplete shouldBe true
+    f.backend.assertExhausted()
+  }
+
+  "RESTART" should "start over once with a new token, then give up" in {
+    val again =
+      flow(tokenStep, first(Reply.json(restart)), tokenStep, first(Reply.json(pass)), whoStep)
+    again.wiki.session.login(acct) shouldBe TestSession.user
+    again.backend.assertExhausted()
+
+    val twice =
+      flow(tokenStep, first(Reply.json(restart)), tokenStep, first(Reply.json(restart)))
+    val e = intercept[LoginFailed](twice.wiki.session.login(acct))
+    (e.result, e.reason) shouldBe ("RESTART", Some("Start again."))
+    twice.backend.assertExhausted()
+  }
+
+  "REDIRECT" should "be handed to the responder with its target" in {
+    val f = flow(tokenStep, first(Reply.json(redirect)))
+    val e = intercept[LoginFailed](f.wiki.session.clientLogin(acct)(f.aborting))
+    f.asked.toVector shouldBe Vector(Status.Redirect("https://example.org/auth", Vector.empty))
+    (e.result, e.reason) shouldBe ("Aborted", Some("REDIRECT"))
+    f.backend.assertExhausted()
+  }
+
+  "a PASS that leaves an anonymous session" should "fail the identity check" in {
+    val anon = whoStep.copy(reply = Reply.fixture("/session", "userinfo_anon"))
+    val f = flow(tokenStep, first(Reply.json(pass)), anon)
+    intercept[LoginFailed](f.wiki.session.login(acct)).result shouldBe "NoSession"
+    f.backend.assertExhausted()
+  }
+
+  "a PASS for another account" should "fail the identity check" in {
+    val other = """{"clientlogin":{"status":"PASS","username":"ExampleUser"}}"""
+    val f = flow(tokenStep, first(Reply.json(other)), whoStep)
+    val e = intercept[LoginFailed](f.wiki.session.login(acct))
+    (e.result, e.reason) shouldBe ("NoSession", Some("the wiki reports ExampleAdmin"))
+    f.backend.assertExhausted()
+  }
+
+  "a responder that fails" should "fail the login with its failure and forget the session" in {
+    val f = flow(tokenStep, first(Reply.json(ui)), qUser.withoutUser)
+    val boom = IllegalStateException("no code at hand")
+    intercept[IllegalStateException](f.wiki.session.clientLogin(acct)(_ => throw boom)) shouldBe
+      theSameInstanceAs(boom)
+    f.wiki.request(q).batchComplete shouldBe true
+    f.backend.sent.last.headers.get("cookie") shouldBe None
+    f.backend.assertExhausted()
+  }
+
+  "an answer with a field named after a parameter of clientlogin" should "fail inside the effect and send nothing more" in {
+    val f = flow(tokenStep, first(Reply.json(ui)))
+    val e = intercept[IllegalArgumentException](
+      f.wiki.session.clientLogin(acct)(_ => Answer.Submit(Map("logintoken" -> "x")))
+    )
+    e.getMessage should startWith("logintoken:")
+    f.backend.sent should have size 2
+    f.backend.assertExhausted()
+  }
+
+  "a lost session" should "not be repaired for an account login" in {
+    val f =
+      accountLoggedIn(Step.user("action" -> "query", "list" -> "allpages")(err("assertuserfailed")))
+    intercept[ApiError](f.wiki.request(q)).code shouldBe "assertuserfailed"
+    f.backend.assertExhausted()
+  }
+
+  "logout" should "post the csrf token after an account login" in {
+    val f = accountLoggedIn(
+      TestSession.csrf(),
+      Step.api("action" -> "logout", "token" -> TestSession.CsrfToken)(Reply.json("{}"))
+    )
+    f.wiki.session.logout
+    f.backend.sent.last.method shouldBe "POST"
+    f.backend.assertExhausted()
+  }
+
+  "sameAccount" should "match two account logins by user name only" in {
+    import Credentials.{Account, BotPassword, OAuth2}
+    def same(a: Credentials, b: Credentials) = SessionCore.sameAccount(Some(a), Some(b))
+    same(Account("ExampleAdmin", "a"), Account("ExampleAdmin", "b")) shouldBe true
+    same(Account("ExampleAdmin", "a"), Account("ExampleUser", "a")) shouldBe false
+    same(Account("ExampleAdmin", "a"), BotPassword("ExampleAdmin", "a")) shouldBe false
+    same(BotPassword("ExampleAdmin", "a"), Account("ExampleAdmin", "a")) shouldBe false
+    same(Account("ExampleAdmin", "a"), OAuth2("a")) shouldBe false
+    SessionCore.sameAccount(Some(Account("ExampleAdmin", "a")), None) shouldBe false
   }

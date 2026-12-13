@@ -19,9 +19,9 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
   * set: from the first `login` until `logout`, also after a login that failed; and `assertuser`
   * with the user's name while a user is stored, so that a request reaching the wiki in another
   * account's session is refused (`assertnameduserfailed`). The requests the session makes for
-  * itself (the login token, `action=login`, the identity check, `action=logout`) go straight to the
-  * pipeline, so they carry no `assert` and cannot recurse. `execute` also resolves a request's
-  * token and repairs `badtoken` and a failed assertion, each once.
+  * itself (the login token, `action=login` or `clientlogin`, the identity check, `action=logout`)
+  * go straight to the pipeline, so they carry no `assert` and cannot recurse. `execute` also
+  * resolves a request's token and repairs `badtoken` and a failed assertion, each once.
   *
   * The state is one cell. A one-permit limiter serialises logins, the reset of `logout` and the
   * decision of an assertion repair; it is not re-entrant. Locks are taken in one order: the
@@ -32,9 +32,10 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
   * nothing the session sends for itself (a token fetch, a login, a logout) is a write, so none of
   * them waits for the write slot. Construction only allocates.
   *
-  * Secrets: the password and the login token travel only in the body of a POST (`loginRequest`),
-  * the csrf token of `logout` likewise, and the access token only in the bearer header. None of
-  * them reaches an error, a log line or the `toString` of the state.
+  * Secrets: the password and the login token travel only in the body of a POST (`loginRequest`,
+  * `ClientLogin.firstRequest`), so do a responder's answers (`ClientLogin.continueRequest`), the
+  * csrf token of `logout` likewise, and the access token only in the bearer header. None of them
+  * reaches an error, a log line or the `toString` of the state.
   */
 private[mediawiki4s] final class SessionCore[F[_]](
     config: WikiConfig,
@@ -93,7 +94,16 @@ private[mediawiki4s] final class SessionCore[F[_]](
     monad.map(state.get)(s => if s.user.exists(_.highLimits) then HighLimit else Limit)
 
   def login(credentials: Credentials): F[UserInfo] =
-    loginLimiter.withPermit(loginBody(credentials))
+    loginLimiter.withPermit(loginBody(credentials, aborting))
+
+  def clientLogin(account: Credentials.Account)(
+      respond: ClientLogin.Challenge => F[ClientLogin.Answer]
+  ): F[UserInfo] =
+    loginLimiter.withPermit(loginBody(account, respond))
+
+  /** The responder of `login` with an account: it gives up at the first challenge. */
+  private val aborting: ClientLogin.Challenge => F[ClientLogin.Answer] =
+    _ => monad.unit(ClientLogin.Answer.Abort)
 
   def userInfo: F[UserInfo] =
     monad.flatMap(state.get) { s =>
@@ -108,10 +118,10 @@ private[mediawiki4s] final class SessionCore[F[_]](
   def token(tokenType: String): F[String] =
     repaired("query", None, sessionAssert = true)(s => caught(walletToken(tokenType, s), None))
 
-  /** Decides from a snapshot of the state: a bot-password session with a stored user is logged out
-    * on the wiki; with OAuth 2, or after a failed login (no user is stored), nothing is sent. It
-    * fetches the csrf token outside the login limiter (the fetch carries `assert`; a failed
-    * assertion is not repaired, since logging in only to log out would send the password for
+  /** Decides from a snapshot of the state: a bot-password or account session with a stored user is
+    * logged out on the wiki; with OAuth 2, or after a failed login (no user is stored), nothing is
+    * sent. It fetches the csrf token outside the login limiter (the fetch carries `assert`; a
+    * failed assertion is not repaired, since logging in only to log out would send the password for
     * nothing). Inside the limiter it looks again: when the generation moved meanwhile (a login or
     * logout ran), the token may belong to the earlier session, so it is invalidated and the
     * decision is made again from the fresh state, outside the limiter.
@@ -120,7 +130,8 @@ private[mediawiki4s] final class SessionCore[F[_]](
     runtime.loop(()) { _ =>
       monad.flatMap(state.get) { snapshot =>
         def csrf: F[Option[String]] = snapshot.credentials match
-          case Some(Credentials.BotPassword(_, _)) if snapshot.user.isDefined =>
+          case Some(Credentials.BotPassword(_, _) | Credentials.Account(_, _))
+              if snapshot.user.isDefined =>
             monad.map(walletToken("csrf", snapshot))(Some(_))
           case _ => monad.unit(None)
         val fetched: F[Either[Throwable, Option[String]]] =
@@ -290,7 +301,8 @@ private[mediawiki4s] final class SessionCore[F[_]](
     *     with an HTTP or API error) surfaces too, but keeps the earlier user, so the session stays
     *     established and a later request is repaired again: an outage at the moment of a session
     *     loss does not end the repairs for the life of the process;
-    *   - else (OAuth 2, which has no password to log in with) the failure surfaces.
+    *   - else (OAuth 2, which has no password to log in with, or an account, whose login may need
+    *     answers that no responder is there to give) the failure surfaces.
     */
   private def repairSession(action: String, snapshot: State, failure: ApiError): F[Cure] =
     loginLimiter.withPermit {
@@ -312,7 +324,7 @@ private[mediawiki4s] final class SessionCore[F[_]](
               case Some(credentials @ Credentials.BotPassword(_, _)) =>
                 logged("logging in again and sending it again") {
                   // A def, so that a login failing at once (as on `Identity`) is handled too.
-                  def relogged = monad.flatMap(loginBody(credentials)) { _ =>
+                  def relogged = monad.flatMap(loginBody(credentials, aborting)) { _ =>
                     monad.map(state.get)(s => Cure.Relogged(s.generation))
                   }
                   monad.handleError(relogged) {
@@ -393,12 +405,15 @@ private[mediawiki4s] final class SessionCore[F[_]](
     * earlier account's cookies. A failure keeps the credentials, so `assert` is still sent, and
     * forgets the session again (bearer token, cookies, tokens): a login whose `action=login`
     * succeeded but whose identity check failed must not leave the account's cookies in use while
-    * the state says nobody is logged in.
+    * the state says nobody is logged in. `respond` answers the challenges of an account login.
     */
-  private def loginBody(credentials: Credentials): F[UserInfo] =
+  private def loginBody(
+      credentials: Credentials,
+      respond: ClientLogin.Challenge => F[ClientLogin.Answer]
+  ): F[UserInfo] =
     val bearerToken = credentials match
-      case Credentials.OAuth2(accessToken) => Some(accessToken)
-      case Credentials.BotPassword(_, _)   => None
+      case Credentials.OAuth2(accessToken)                           => Some(accessToken)
+      case Credentials.BotPassword(_, _) | Credentials.Account(_, _) => None
     def attempt: F[UserInfo] =
       // A def: on a runtime whose cells change at once (Identity, Future) a val would install the
       // new state before the earlier session is forgotten.
@@ -408,7 +423,7 @@ private[mediawiki4s] final class SessionCore[F[_]](
       monad.flatMap(forgetSession) { _ =>
         monad.flatMap(installed) { _ =>
           monad.flatMap(pipeline.bearer.modify(_ => (bearerToken, ()))) { _ =>
-            monad.flatMap(identify(credentials)) { info =>
+            monad.flatMap(identify(credentials, respond)) { info =>
               state.modify(s => (s.copy(user = Some(info)), info))
             }
           }
@@ -418,8 +433,13 @@ private[mediawiki4s] final class SessionCore[F[_]](
       monad.flatMap(forgetSession)(_ => monad.error(failure))
     }
 
-  /** The login requests of the credentials and the identity check after them. */
-  private def identify(credentials: Credentials): F[UserInfo] = credentials match
+  /** The login requests of the credentials and the identity check after them; `respond` answers the
+    * challenges of an account login.
+    */
+  private def identify(
+      credentials: Credentials,
+      respond: ClientLogin.Challenge => F[ClientLogin.Answer]
+  ): F[UserInfo] = credentials match
     case Credentials.BotPassword(user, password) =>
       monad.flatMap(pipeline.run(loginTokenRequest)) { tokens =>
         monad.flatMap(read(tokenFrom(tokens, "login"))) { loginToken =>
@@ -434,6 +454,53 @@ private[mediawiki4s] final class SessionCore[F[_]](
       }
     case Credentials.OAuth2(_) =>
       monad.flatMap(pipeline.run(UserInfo.request))(r => read(verified(UserInfo.decode(r), None)))
+    case account @ Credentials.Account(_, _) =>
+      monad.flatMap(clientLoginName(account, respond)) { name =>
+        monad.flatMap(pipeline.run(UserInfo.request)) { r =>
+          read(verified(UserInfo.decode(r), Some(name)))
+        }
+      }
+
+  /** Runs the `clientlogin` machine (`ClientLogin.move`) to the user name of its `PASS`: a login
+    * token, then `ClientLogin.firstRequest`; for each challenge `respond`'s answer, sent with the
+    * same token (`ClientLogin.continueRequest`) and counted in `rounds`; on `RESTART` a new token
+    * and the first request again, counted in `restarts` (`rounds` is kept, so
+    * [[ClientLogin.MaxRounds]] bounds the answers of the whole login). An `Abort` fails with
+    * `LoginFailed("Aborted", status)`; a stop of the machine with its `LoginFailed`. Decoding and
+    * building the requests happen inside the effect, so their failures do too.
+    */
+  private def clientLoginName(
+      account: Credentials.Account,
+      respond: ClientLogin.Challenge => F[ClientLogin.Answer]
+  ): F[String] =
+    import ClientLogin.{Answer, Move}
+    def start: F[(String, ApiResponse)] =
+      monad.flatMap(pipeline.run(loginTokenRequest)) { tokens =>
+        monad.flatMap(read(tokenFrom(tokens, "login"))) { token =>
+          val first = ClientLogin.firstRequest(account, token, config.endpoint.toString)
+          monad.map(pipeline.run(first))(token -> _)
+        }
+      }
+    monad.flatMap(start) { started =>
+      runtime.loop((started, 0, 0)) { case ((token, answer), rounds, restarts) =>
+        monad.flatMap(read(ClientLogin.move(ClientLogin.decode(answer), rounds, restarts))) {
+          case Move.Finish(name)   => monad.unit(Right(name))
+          case Move.Stop(failure)  => monad.error(failure)
+          case Move.StartOver      => monad.map(start)(again => Left((again, rounds, restarts + 1)))
+          case Move.Ask(challenge) =>
+            monad.flatMap(monad.suspend(respond(challenge))) {
+              case Answer.Abort =>
+                monad.error(LoginFailed("Aborted", Some(challenge.name)))
+              case Answer.Submit(fields) =>
+                monad.flatMap(read(ClientLogin.continueRequest(fields, token))) { request =>
+                  monad.map(pipeline.run(request)) { next =>
+                    Left(((token, next), rounds + 1, restarts))
+                  }
+                }
+            }
+        }
+      }
+    }
 
   /** Forgets the bearer token, the cookies and the tokens. */
   private def forgetSession: F[Unit] =
@@ -537,14 +604,15 @@ private[mediawiki4s] object SessionCore:
     case Resent
     case Relogged(generation: Long)
 
-  /** Whether two credentials are the same account: both absent, the same bot-password user, or the
-    * same OAuth 2 access token.
+  /** Whether two credentials are the same account: both absent, the same bot-password user, the
+    * same OAuth 2 access token, or the same account user.
     */
   private[session] def sameAccount(a: Option[Credentials], b: Option[Credentials]): Boolean =
     (a, b) match
       case (None, None)                                                               => true
       case (Some(Credentials.BotPassword(x, _)), Some(Credentials.BotPassword(y, _))) => x == y
       case (Some(Credentials.OAuth2(x)), Some(Credentials.OAuth2(y)))                 => x == y
+      case (Some(Credentials.Account(x, _)), Some(Credentials.Account(y, _)))         => x == y
       case _                                                                          => false
 
   /** The line logged before a repair: the action, the error code and what is done. It carries no

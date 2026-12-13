@@ -12,13 +12,40 @@ trait Session[F[_]]:
 
   /** Logs in and returns who the wiki says the session is; never stays anonymous. Fails with
     * [[ua.org.wikimedia.mediawiki4s.LoginFailed LoginFailed]] when the wiki refuses a bot-password
-    * login or, after the login, reports an anonymous user or another account. An OAuth 2 access
-    * token the wiki does not accept is more likely to fail the identity request itself, with an
-    * [[ua.org.wikimedia.mediawiki4s.ApiError ApiError]] or an
+    * or account login or, after the login, reports an anonymous user or another account. An OAuth 2
+    * access token the wiki does not accept is more likely to fail the identity request itself, with
+    * an [[ua.org.wikimedia.mediawiki4s.ApiError ApiError]] or an
     * [[ua.org.wikimedia.mediawiki4s.HttpError HttpError]]; so does any failure of the login's
     * requests. After any failure the earlier session is gone and the credentials stay set.
+    *
+    * An [[Credentials.Account Account]] logs in as [[clientLogin]] does with a responder that gives
+    * up: a wiki that asks for more than the password (a second factor, a new password, a visit
+    * elsewhere) fails the login with `LoginFailed("Aborted", Some(status))`, the status being `UI`
+    * or `REDIRECT`.
     */
   def login(credentials: Credentials): F[UserInfo]
+
+  /** Logs in with the account's own password through `action=clientlogin`, and returns who the wiki
+    * says the session is, as [[login]] does. Each time the wiki asks for more (`UI` or `REDIRECT`),
+    * `respond` gets the challenge, with the fields of that answer, and its
+    * [[ClientLogin.Answer.Submit Submit]] is sent; [[ClientLogin.Answer.Abort Abort]] fails the
+    * login with `LoginFailed("Aborted", Some(status))`. After [[ClientLogin.MaxRounds]] answers
+    * without `PASS` the next challenge fails it with `LoginFailed(status, …)`; `FAIL` fails it with
+    * the wiki's message code; `RESTART` starts over with a new login token once
+    * ([[ClientLogin.MaxRestarts]]), then fails. A failure of `respond` fails the login with it.
+    * After any failure, as after one of [[login]], the earlier session is gone and the credentials
+    * stay set, so later requests still carry `assert`.
+    *
+    * `respond` runs inside the session's login limiter: it must not call `login`, `clientLogin` or
+    * `logout` of the same session, nor send requests through the same `Wiki` (sent while the login
+    * runs, a request fails its assertion, and its repair waits for the login), since either would
+    * wait for itself; and while it waits, other logins, `logout` and the repair of a lost session
+    * wait too. A lost account session is not logged in again: its requests fail with the wiki's
+    * assertion failure.
+    */
+  def clientLogin(account: Credentials.Account)(
+      respond: ClientLogin.Challenge => F[ClientLogin.Answer]
+  ): F[UserInfo]
 
   /** Name, id, groups and rights (`apihighlimits` among them): the logged-in user without a
     * request, else what the wiki reports, not kept.
@@ -28,8 +55,8 @@ trait Session[F[_]]:
   /** A token of the type (`csrf`, `rollback`, ...), fetched on first use and kept. */
   def token(tokenType: String): F[String]
 
-  /** Ends the session: a bot-password session is logged out on the wiki; then the user, the
-    * credentials, the tokens, the cookies and the bearer token are forgotten, also when the logout
-    * request failed.
+  /** Ends the session: a bot-password or account session is logged out on the wiki; then the user,
+    * the credentials, the tokens, the cookies and the bearer token are forgotten, also when the
+    * logout request failed.
     */
   def logout: F[Unit]

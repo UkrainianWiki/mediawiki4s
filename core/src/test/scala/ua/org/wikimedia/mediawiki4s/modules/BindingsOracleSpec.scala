@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.ModuleInfo
-import ua.org.wikimedia.mediawiki4s.session.{ClientLogin, SessionCore, UserInfo}
+import ua.org.wikimedia.mediawiki4s.session.{ClientLogin, Credentials, SessionCore, UserInfo}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
@@ -601,8 +601,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     val dynamic = Set("username", "password", "OATHToken")
     Seq(
       ClientLogin.firstRequest(
-        "ExampleAdmin",
-        "not-a-real-password",
+        Credentials.Account("ExampleAdmin", "not-a-real-password"),
         fakeToken,
         "https://example.org/w/api.php"
       ),

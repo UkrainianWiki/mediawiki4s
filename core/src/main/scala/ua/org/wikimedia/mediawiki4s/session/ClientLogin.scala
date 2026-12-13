@@ -221,15 +221,14 @@ object ClientLogin:
     * apply to it.
     */
   private[mediawiki4s] def firstRequest(
-      user: String,
-      password: String,
+      account: Credentials.Account,
       token: String,
       returnUrl: String
   ): ApiRequest =
     tokenLast(
       ClientLoginParams(token)
-        .param("username", Single(user))
-        .param("password", Single(password))
+        .param("username", Single(account.user))
+        .param("password", Single(account.password))
         .returnurl(returnUrl)
         .messageformat(ClientLoginParams.Messageformat.Wikitext)
         .toRequest
