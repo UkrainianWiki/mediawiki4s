@@ -721,16 +721,75 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "refuse every item when the wiki refuses the whole request" in {
-    val s =
-      Suppression(site, ItemType.Archive, Some("Deleted page"), Vector(204, 205), Set(Part.Author))
-    write(
+  /** The read of deleted revisions' timestamps by their ids, answering `found` (id, timestamp). */
+  private def deletedTimestamps(ids: String, found: (Long, String)*): Step =
+    val revs = found
+      .map((id, time) => s"""{"revid":$id,"parentid":0,"timestamp":"$time"}""")
+      .mkString(",")
+    Step.user(
+      "action" -> "query",
+      "prop" -> "deletedrevisions",
+      "revids" -> ids,
+      "drvprop" -> "ids|timestamp"
+    )(
+      Reply.json(
+        s"""{"batchcomplete":true,"query":{"pages":[{"ns":0,"title":"Deleted page","missing":true,
+           |"deletedrevisions":[$revs]}]}}""".stripMargin
+      )
+    )
+
+  it should "hide deleted revisions by their timestamps, which revisiondelete takes as their ids" in {
+    // RevDelArchiveList (MediaWiki 1.43) selects archived revisions by `ar_timestamp`, and each
+    // item of the answer names its revision id.
+    val s = Suppression(
+      site,
+      ItemType.Archive,
+      Some("Deleted page"),
+      Vector(204, 205, 206),
+      Set(Part.Text, Part.Author)
+    )
+    val outcomes = write(
+      deletedTimestamps(
+        "204|205|206",
+        204L -> "2026-01-01T00:00:04Z",
+        205L -> "2026-01-01T00:00:05Z"
+      ),
       TestSession.csrf(),
       Step.write(
         "action" -> "revisiondelete",
         "type" -> "archive",
         "target" -> "Deleted page",
-        "ids" -> "204|205",
+        "ids" -> "20260101000004|20260101000005",
+        "hide" -> "content|user",
+        "suppress" -> "yes",
+        "reason" -> "Personal data"
+      )(
+        Reply.json(
+          """{"revisiondelete":{"status":"Success","target":"Deleted page","items":[
+            |{"id":204,"status":"Success","texthidden":true,"userhidden":true},
+            |{"id":205,"status":"Success","texthidden":true,"userhidden":true}]}}""".stripMargin
+        )
+      )
+    )(_.suppress(s, "Personal data"))
+    def ref(id: Long) = ItemRef(site, ItemType.Archive, id, None, Some("Deleted page"))
+    outcomes shouldBe Vector(
+      ItemOutcome(ref(204), Outcome.Done),
+      ItemOutcome(ref(205), Outcome.Done),
+      ItemOutcome(ref(206), Outcome.Refused("notdeleted"))
+    )
+  }
+
+  it should "refuse every item when the wiki refuses the whole request" in {
+    val s =
+      Suppression(site, ItemType.Archive, Some("Deleted page"), Vector(204, 205), Set(Part.Author))
+    write(
+      deletedTimestamps("204|205", 204L -> "2026-01-01T00:00:04Z", 205L -> "2026-01-01T00:00:05Z"),
+      TestSession.csrf(),
+      Step.write(
+        "action" -> "revisiondelete",
+        "type" -> "archive",
+        "target" -> "Deleted page",
+        "ids" -> "20260101000004|20260101000005",
         "hide" -> "user",
         "suppress" -> "yes",
         "reason" -> "Personal data"
@@ -915,6 +974,24 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "nocreate" -> ""
       )(err("undofailure", "edit"))
     )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Refused("undofailure")
+  }
+
+  it should "redact the current text when the wiki will not undo a revision whose text is hidden" in {
+    // ApiEditPage (MediaWiki 1.43) answers `nosuchrevid` for an undo of a revision whose text an
+    // administrator has hidden, so the undo cannot clean the page; the redaction still can.
+    val edit = CleanEdit(site, 7, "Example page", 106, CleanKind.Undo(Vector(105)), "preview")
+    write(
+      TestSession.csrf(),
+      Step.write(
+        "action" -> "edit",
+        "pageid" -> "7",
+        "undo" -> "105",
+        "summary" -> Summary,
+        "nocreate" -> ""
+      )(err("nosuchrevid", "edit")),
+      readPage("Example page", 106, "2026-01-02T00:00:01Z", s"At $Street.\nKept edit."),
+      redacting("At [removed].\nKept edit.", 106, "2026-01-02T00:00:01Z")(saved(107))
+    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
   }
 
   // ---- the central wiki ----
