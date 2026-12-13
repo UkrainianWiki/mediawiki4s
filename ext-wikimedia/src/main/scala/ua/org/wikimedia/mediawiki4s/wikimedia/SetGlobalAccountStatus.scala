@@ -3,9 +3,15 @@ package ua.org.wikimedia.mediawiki4s.wikimedia
 import ua.org.wikimedia.mediawiki4s.{ApiError, ApiMessage, ModuleError, WikiError}
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
-import ua.org.wikimedia.mediawiki4s.wikimedia.model.{GlobalStatusResult, HiddenLevel}
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
+  GlobalAccountState,
+  GlobalStatusResult,
+  HiddenLevel
+}
 
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.{answerOf, requiredKey, writeError}
+
+import scala.util.Try
 
 /** The parameters of `action=setglobalaccountstatus` (CentralAuth), generated from the Wikimedia
   * snapshot, in the order they were set. The required `user` goes to `apply`; the token, of the
@@ -16,19 +22,29 @@ export generated.SetGlobalAccountStatusParams
 
 /** Response tier: fixed (`model.GlobalStatusResult`).
   *
-  * Locks, unlocks, hides or unhides a global account; `locked` or `hidden` must be set (else the
-  * `ApiError` `missingparam`, as [[GlobalStatusError.Other]]). Failures: [[GlobalStatusError]].
+  * Locks, unlocks, hides or unhides a global account; `locked` or `hidden` must be set to a value
+  * other than `""` (else the `ApiError` `missingparam`, as [[GlobalStatusError.Other]]), and
+  * `reason` must be set: master's `adminLockHide` takes a non-null string, so a request without it
+  * fails with `internal_api_error_TypeError` (as `Other`) before anything changes. Failures:
+  * [[GlobalStatusError]]; the result's state may differ from what was asked
+  * (`GlobalStatusResult.Changed`).
   *
   * Read from CentralAuth's `ApiSetGlobalAccountStatus::execute` and
   * `CentralAuthUser::adminLockHide` at commit 019564c65350059e90bf73e52ac4218b87326aba of its
-  * master branch (REL1_43 answers the same). The module dies with an API error (`errors`) for a
-  * missing right, an account that does not exist or is suppressed from the caller, and a failed
-  * `statecheck`. A refusal of `adminLockHide` (no right to hide, too many edits to hide, locking
-  * oneself, a state changed meanwhile) is not an API error: the server answers HTTP 200 with the
-  * status's messages under `error` and the account's unchanged state beside them, so this decoder
-  * reads `error` first and fails with the typed error of its first message (the others are the
-  * cause's `others`). `adminLockHide` rolls a lock back when the hide that follows it fails, so a
-  * refusal changed nothing.
+  * master branch, and REL1_43's, whose API module answers in the same shape. The module dies with
+  * an API error (`errors`) for a missing right, an account that does not exist or is suppressed
+  * from the caller, and a failed `statecheck`. A refusal of `adminLockHide` (no right to hide, too
+  * many edits to hide, locking oneself, a state changed meanwhile) is not an API error: the server
+  * answers HTTP 200 with the status's messages under `error` and the account's state beside them,
+  * so this decoder reads `error` first and fails with the typed error of its first message (the
+  * others are the cause's `others`), carrying that state as `stateAfter`.
+  *
+  * A refusal may have left part of the change applied. REL1_43 does not roll back: it locks (the
+  * lock's hook fired, the sessions ended), then sets the hidden level, suppresses the local
+  * accounts whatever that step reported, and merges both failures. Master rolls a lock back when
+  * the hide that follows it fails, but does not check the rollback, so a concurrent change of the
+  * account leaves it locked. After any refusal the caller reads the account again
+  * (`GlobalUserInfo`) rather than trust `stateAfter` or assume nothing changed.
   *
   * On a wiki without CentralAuth the session's fetch of the `setglobalaccountstatus` token fails
   * first, with `DecodeError` (`meta=tokens` does not know the type and sends no token); the
@@ -60,15 +76,20 @@ object SetGlobalAccountStatus:
 
   private def read(response: ApiResponse): GlobalStatusResult =
     response.body.objOpt.flatMap(_.value.get("error")).foreach { error =>
-      throw GlobalStatusError.from(refusal(error))
+      throw GlobalStatusError.refused(refusal(error), Try(state(response)).toOption)
     }
+    val after = state(response)
+    GlobalStatusResult.Changed(after.locked, after.hidden)
+
+  /** The account's state in the answer; an absent key or an unknown level fails loudly. */
+  private def state(response: ApiResponse): GlobalAccountState =
     val answer = answerOf(response, Name)
     val hidden = requiredKey[String](answer, Name, "hidden") match
       case ""           => None
       case "lists"      => Some(HiddenLevel.Lists)
       case "suppressed" => Some(HiddenLevel.Suppressed)
       case other => throw IllegalArgumentException(s"$Name: key hidden: unknown level $other")
-    GlobalStatusResult.Changed(requiredKey[Boolean](answer, Name, "locked"), hidden)
+    GlobalAccountState(requiredKey[Boolean](answer, Name, "locked"), hidden)
 
   /** The `ApiError` of the messages under `error` (`ApiErrorFormatter::arrayFromStatus`, a list
     * that `ApiResult::addValue` appends to `error`), each message's module this one unless it names
@@ -97,7 +118,13 @@ object SetGlobalAccountStatus:
   * case keeps the original error as its cause. The module checks no block of the caller, so there
   * is no blocked case.
   */
-sealed abstract class GlobalStatusError(message: String) extends ModuleError(message)
+sealed abstract class GlobalStatusError(message: String) extends ModuleError(message):
+
+  /** The account's state the server sent beside a refusal of `adminLockHide` (an answer with
+    * `error`), which may show part of the change applied; `None` for a failure the module died with
+    * (`errors`), for exhausted retries, and for a refusal whose state could not be read.
+    */
+  def stateAfter: Option[GlobalAccountState]
 
 object GlobalStatusError:
 
@@ -105,30 +132,37 @@ object GlobalStatusError:
     * (`centralauth-admin-too-many-edits`, `CentralAuthUser::HIDE_CONTRIBLIMIT`, 1000); a lock
     * without a hide is not limited.
     */
-  final case class TooManyEdits(info: String) extends GlobalStatusError(s"too many edits: $info")
+  final case class TooManyEdits(info: String, stateAfter: Option[GlobalAccountState])
+      extends GlobalStatusError(s"too many edits: $info")
 
   /** No global account of that name, or one suppressed from a caller without `centralauth-suppress`
     * (`nosuchuser`).
     */
-  final case class NoSuchAccount(info: String) extends GlobalStatusError(s"no such account: $info")
+  final case class NoSuchAccount(info: String) extends GlobalStatusError(s"no such account: $info"):
+    def stateAfter: Option[GlobalAccountState] = None
 
   /** The account changed since the caller looked: `editconflict`, a `statecheck` that is not the
     * account's state hash, or `centralauth-state-mismatch`, a change made while this one was
     * applied.
     */
-  final case class StateMismatch(info: String) extends GlobalStatusError(s"state mismatch: $info")
+  final case class StateMismatch(info: String, stateAfter: Option[GlobalAccountState])
+      extends GlobalStatusError(s"state mismatch: $info")
 
   /** The caller may not do this; `code` is the server's: `permissiondenied` or a `badaccess-*` code
     * (no `centralauth-lock`), `centralauth-admin-not-authorized` (no `centralauth-suppress` for a
     * hide), `centralauth-admin-cannot-lock-self` or
     * `centralauth-admin-cannot-lock-temporary-account`.
     */
-  final case class NotAllowed(code: String, info: String) extends GlobalStatusError(s"$code: $info")
+  final case class NotAllowed(code: String, info: String, stateAfter: Option[GlobalAccountState])
+      extends GlobalStatusError(s"$code: $info")
   final case class RateLimited(attempts: Int)
-      extends GlobalStatusError(s"rate limited after $attempts attempts")
+      extends GlobalStatusError(s"rate limited after $attempts attempts"):
+    def stateAfter: Option[GlobalAccountState] = None
   final case class ReadOnly(attempts: Int)
-      extends GlobalStatusError(s"read-only after $attempts attempts")
-  final case class Other(error: WikiError) extends GlobalStatusError(error.getMessage):
+      extends GlobalStatusError(s"read-only after $attempts attempts"):
+    def stateAfter: Option[GlobalAccountState] = None
+  final case class Other(error: WikiError, stateAfter: Option[GlobalAccountState])
+      extends GlobalStatusError(error.getMessage):
     initCause(error)
 
   private val NotAllowedCodes: Set[String] = Set(
@@ -144,13 +178,24 @@ object GlobalStatusError:
   private[wikimedia] def from(error: WikiError): WikiError =
     ModuleUnavailable.fromError(SetGlobalAccountStatusParams.meta)(error) match
       case unavailable: ModuleUnavailable => unavailable
-      case _                              => writeError(error)(fromApi, RateLimited(_), ReadOnly(_))
+      case _ => writeError(error)(fromApi(_, None), RateLimited(_), ReadOnly(_))
 
-  private def fromApi(error: ApiError): GlobalStatusError =
+  /** The typed error of a refusal of `adminLockHide` that the server answered beside `stateAfter`.
+    */
+  private[wikimedia] def refused(
+      error: ApiError,
+      stateAfter: Option[GlobalAccountState]
+  ): GlobalStatusError =
+    val typed = fromApi(error, stateAfter)
+    if typed.getCause == null then typed.initCause(error)
+    typed
+
+  private def fromApi(error: ApiError, state: Option[GlobalAccountState]): GlobalStatusError =
     val info = error.info
     error.code match
-      case "centralauth-admin-too-many-edits"                             => TooManyEdits(info)
-      case "nosuchuser"                                                   => NoSuchAccount(info)
-      case "editconflict" | "centralauth-state-mismatch"                  => StateMismatch(info)
-      case code if NotAllowedCodes(code) || code.startsWith("badaccess-") => NotAllowed(code, info)
-      case _                                                              => Other(error)
+      case "centralauth-admin-too-many-edits"            => TooManyEdits(info, state)
+      case "nosuchuser"                                  => NoSuchAccount(info)
+      case "editconflict" | "centralauth-state-mismatch" => StateMismatch(info, state)
+      case code if NotAllowedCodes(code) || code.startsWith("badaccess-") =>
+        NotAllowed(code, info, state)
+      case _ => Other(error, state)

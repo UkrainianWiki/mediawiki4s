@@ -498,8 +498,11 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         .hidden(Hidden.Suppressed)
         .reason("Cross-wiki abuse")
         .statecheck("0123456789abcdef0123456789abcdef"),
-      SetGlobalAccountStatusParams("ExampleVandal").locked(Locked.Unlock).hidden(Hidden.Empty),
-      SetGlobalAccountStatusParams("ExampleVandal").hidden(Hidden.Lists)
+      SetGlobalAccountStatusParams("ExampleVandal")
+        .locked(Locked.Unlock)
+        .hidden(Hidden.Empty)
+        .reason("Cross-wiki abuse"),
+      SetGlobalAccountStatusParams("ExampleVandal").hidden(Hidden.Lists).reason("Cross-wiki abuse")
     ).map(SetGlobalAccountStatus(_).request)
     for request <- writes do
       request.token shouldBe Some(path)

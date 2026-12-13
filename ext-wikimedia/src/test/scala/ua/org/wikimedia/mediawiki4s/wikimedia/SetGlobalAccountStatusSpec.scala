@@ -8,7 +8,11 @@ import ua.org.wikimedia.mediawiki4s.api.{PipelineTesting, RetryPolicy}
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.wikimedia.SetGlobalAccountStatusParams.{Hidden, Locked}
-import ua.org.wikimedia.mediawiki4s.wikimedia.model.{GlobalStatusResult, HiddenLevel}
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
+  GlobalAccountState,
+  GlobalStatusResult,
+  HiddenLevel
+}
 
 import java.net.URLDecoder
 
@@ -57,14 +61,16 @@ class SetGlobalAccountStatusSpec extends AnyFlatSpec with Matchers:
     Reply.json(s"""{"errors":[{"code":"$code","text":"text of $code","module":"$module"}]}""")
 
   /** The answer of a lock or hide that `adminLockHide` refused: the status's errors under `error`
-    * (`ApiResult::addValue('error', null, ...)` of `arrayFromStatus`), and the account as it still
-    * is, without `reason`, in an HTTP 200 answer without `errors`.
+    * (`ApiResult::addValue('error', null, ...)` of `arrayFromStatus`), and the account's state
+    * after the refusal, without `reason`, in an HTTP 200 answer without `errors`.
     */
-  private def refused(code: String) =
+  private def refused(code: String, locked: Boolean = false, hidden: String = "") =
     Reply.json(
       s"""{"error":[[{"code":"$code","text":"text of $code"}]],""" +
-        """"setglobalaccountstatus":{"user":"ExampleVandal","locked":false,"hidden":""}}"""
+        s""""setglobalaccountstatus":{"user":"ExampleVandal","locked":$locked,"hidden":"$hidden"}}"""
     )
+
+  private val untouched = Some(GlobalAccountState(false, None))
 
   private def answer(locked: Boolean, hidden: String) =
     Reply.json(
@@ -126,21 +132,46 @@ class SetGlobalAccountStatusSpec extends AnyFlatSpec with Matchers:
   it should "fail with the typed error of a refusal answered beside the account's state" in {
     def failed(code: String) = intercept[GlobalStatusError](run(refused(code)))
     failed("centralauth-admin-too-many-edits") shouldBe
-      GlobalStatusError.TooManyEdits("text of centralauth-admin-too-many-edits")
+      GlobalStatusError.TooManyEdits("text of centralauth-admin-too-many-edits", untouched)
     failed("centralauth-state-mismatch") shouldBe
-      GlobalStatusError.StateMismatch("text of centralauth-state-mismatch")
+      GlobalStatusError.StateMismatch("text of centralauth-state-mismatch", untouched)
     for code <- Seq(
         "centralauth-admin-not-authorized",
         "centralauth-admin-cannot-lock-self",
         "centralauth-admin-cannot-lock-temporary-account"
       )
-    do withClue(code)(failed(code) shouldBe GlobalStatusError.NotAllowed(code, s"text of $code"))
+    do
+      withClue(code)(
+        failed(code) shouldBe GlobalStatusError.NotAllowed(code, s"text of $code", untouched)
+      )
     val other = failed("centralauth-something-else")
     other shouldBe a[GlobalStatusError.Other]
+    other.stateAfter shouldBe untouched
     for code <- Seq("centralauth-admin-too-many-edits", "centralauth-something-else") do
       withClue(code)(failed(code).getCause should matchPattern {
         case ApiError(`code`, _, Some("setglobalaccountstatus"), _, Nil) =>
       })
+  }
+
+  it should "carry the state sent beside a refusal, also one that looks like success" in {
+    // REL1_43 locks and suppresses before it reports the failed hide; master's rollback of a lock
+    // is not checked: a refusal may have left part of the change applied.
+    val error = intercept[GlobalStatusError](
+      run(refused("centralauth-state-mismatch", locked = true, hidden = "suppressed"))
+    )
+    error shouldBe GlobalStatusError.StateMismatch(
+      "text of centralauth-state-mismatch",
+      Some(GlobalAccountState(true, Some(HiddenLevel.Suppressed)))
+    )
+    error.stateAfter shouldBe Some(GlobalAccountState(true, Some(HiddenLevel.Suppressed)))
+    val lists = intercept[GlobalStatusError](
+      run(refused("centralauth-admin-too-many-edits", hidden = "lists"))
+    )
+    lists.stateAfter shouldBe Some(GlobalAccountState(false, Some(HiddenLevel.Lists)))
+    val unreadable = intercept[GlobalStatusError](
+      run(Reply.json("""{"error":[[{"code":"centralauth-state-mismatch","text":"t"}]]}"""))
+    )
+    unreadable shouldBe GlobalStatusError.StateMismatch("t", None)
   }
 
   it should "keep every message of a refusal, the first as the error" in {
@@ -150,7 +181,7 @@ class SetGlobalAccountStatusSpec extends AnyFlatSpec with Matchers:
         """"setglobalaccountstatus":{"user":"ExampleVandal","locked":false,"hidden":""}}"""
     )
     val error = intercept[GlobalStatusError](run(reply))
-    error shouldBe GlobalStatusError.NotAllowed("centralauth-admin-not-authorized", "a")
+    error shouldBe GlobalStatusError.NotAllowed("centralauth-admin-not-authorized", "a", untouched)
     error.getCause shouldBe ApiError(
       "centralauth-admin-not-authorized",
       "a",
@@ -170,10 +201,14 @@ class SetGlobalAccountStatusSpec extends AnyFlatSpec with Matchers:
   it should "map the codes the module dies with, keeping the API error as the cause" in {
     def failed(code: String) = intercept[GlobalStatusError](run(err(code)))
     failed("nosuchuser") shouldBe GlobalStatusError.NoSuchAccount("text of nosuchuser")
-    failed("editconflict") shouldBe GlobalStatusError.StateMismatch("text of editconflict")
+    failed("editconflict") shouldBe GlobalStatusError.StateMismatch("text of editconflict", None)
     for code <- Seq("permissiondenied", "badaccess-groups") do
-      withClue(code)(failed(code) shouldBe GlobalStatusError.NotAllowed(code, s"text of $code"))
+      withClue(code)(
+        failed(code) shouldBe GlobalStatusError.NotAllowed(code, s"text of $code", None)
+      )
     failed("missingparam") shouldBe a[GlobalStatusError.Other]
+    for code <- Seq("nosuchuser", "editconflict", "permissiondenied", "missingparam") do
+      withClue(code)(failed(code).stateAfter shouldBe None)
     for code <- Seq("nosuchuser", "editconflict", "permissiondenied", "missingparam") do
       withClue(code)(failed(code).getCause should matchPattern {
         case ApiError(`code`, _, _, _, _) =>
@@ -191,6 +226,7 @@ class SetGlobalAccountStatusSpec extends AnyFlatSpec with Matchers:
     val readOnly = intercept[GlobalStatusError](twice("readonly"))
     readOnly shouldBe GlobalStatusError.ReadOnly(2)
     readOnly.getCause shouldBe a[RetriesExhausted]
+    (limited.stateAfter, readOnly.stateAfter) shouldBe (None, None)
   }
 
   it should "leave failures that are not API errors alone" in {
