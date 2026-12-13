@@ -31,8 +31,9 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   )
 
   // mediawiki4s-model, through core
-  require(Sha1.fromHex("0" * 40).isDefined, "Sha1")
-  require(TitleCodec.getClass != null, "TitleCodec")
+  require(Sha1.fromHex("0" * 40).map(_.hex) == Some("0" * 40), "Sha1")
+  val normalized = TitleCodec(Vector.empty).normalize("example_page").toOption
+  require(normalized == Some("Example page"), s"TitleCodec: $normalized")
 
   // the effect adapters compile against the published artifacts
   locally:

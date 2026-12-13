@@ -12,6 +12,7 @@ import BindingSupport.{
   flagOf,
   requiredKey,
   singleValue,
+  wireName,
   writeError
 }
 
@@ -45,7 +46,7 @@ object Delete:
         else read(answerOf(response, "delete"))
 
       override def mapError(error: WikiError): WikiError =
-        DeleteError.from(error, singleValue(params.toParams, "title"))
+        DeleteError.from(error, singleValue(params.toParams, wireName(DeleteParams.meta, "title")))
 
   /** Deletes the page `title`: `DeleteParams().title(title).reason(reason)`. */
   def apply(title: String, reason: String): ApiCall[DeleteResult] =

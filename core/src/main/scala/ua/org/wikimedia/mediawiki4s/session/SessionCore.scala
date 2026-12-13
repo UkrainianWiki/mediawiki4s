@@ -89,6 +89,9 @@ private[mediawiki4s] final class SessionCore[F[_]](
   /** The session's generation (see [[SessionCore.State]]). */
   def generation: F[Long] = monad.map(state.get)(_.generation)
 
+  /** The credentials the state keeps (an `Account`'s password is blank); sends nothing. */
+  def storedCredentials: F[Option[Credentials]] = monad.map(state.get)(_.credentials)
+
   /** 500 when the logged-in user has `apihighlimits`, else 50; sends nothing. */
   def multiValueLimit: F[Int] =
     monad.map(state.get)(s => if s.user.exists(_.highLimits) then HighLimit else Limit)
@@ -418,7 +421,7 @@ private[mediawiki4s] final class SessionCore[F[_]](
       // A def: on a runtime whose cells change at once (Identity, Future) a val would install the
       // new state before the earlier session is forgotten.
       def installed = state.modify { s =>
-        (State(Some(credentials), None, s.generation + 1), ())
+        (State(Some(withoutAccountPassword(credentials)), None, s.generation + 1), ())
       }
       monad.flatMap(forgetSession) { _ =>
         monad.flatMap(installed) { _ =>
@@ -600,6 +603,16 @@ private[mediawiki4s] object SessionCore:
   private[session] enum Cure:
     case Resent
     case Relogged(generation: Long)
+
+  /** What the state keeps of the credentials: an account's password is used once, to log in, and no
+    * path needs it again (a lost account session is not logged in again), so it is not kept. A bot
+    * password stays, because the assertion repair logs in with it; an OAuth 2 token is sent with
+    * every request.
+    */
+  private[session] def withoutAccountPassword(credentials: Credentials): Credentials =
+    credentials match
+      case Credentials.Account(user, _) => Credentials.Account(user, "")
+      case other                        => other
 
   /** Whether two credentials are the same account: both absent, the same bot-password user, the
     * same OAuth 2 access token, or the same account user.

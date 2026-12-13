@@ -12,6 +12,7 @@ import BindingSupport.{
   objectOf,
   requiredKey,
   singleValue,
+  wireName,
   writeError
 }
 
@@ -39,7 +40,10 @@ object Protect:
         else read(answerOf(response, "protect"))
 
       override def mapError(error: WikiError): WikiError =
-        ProtectError.from(error, singleValue(params.toParams, "title"))
+        ProtectError.from(
+          error,
+          singleValue(params.toParams, wireName(ProtectParams.meta, "title"))
+        )
 
   /** Sets the restrictions of `title`. `protections` pairs an action with a level: `"edit" ->
     * "sysop"`; the level `"all"` lifts the restriction. `expiry` applies to each of them. The

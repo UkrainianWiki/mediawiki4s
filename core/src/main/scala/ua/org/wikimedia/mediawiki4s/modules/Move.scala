@@ -13,6 +13,7 @@ import BindingSupport.{
   objectOf,
   requiredKey,
   singleValue,
+  wireName,
   writeError
 }
 
@@ -41,7 +42,7 @@ object Move:
         else read(answerOf(response, "move"))
 
       override def mapError(error: WikiError): WikiError =
-        MoveError.from(error, singleValue(params.toParams, "from"))
+        MoveError.from(error, singleValue(params.toParams, wireName(MoveParams.meta, "from")))
 
   /** Moves the page `from` to `to`, leaving a redirect: `MoveParams(to).from(from).reason(reason)`.
     */
