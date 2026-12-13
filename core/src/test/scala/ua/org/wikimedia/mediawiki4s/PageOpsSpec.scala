@@ -122,7 +122,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = sync(
       text("Bad<Title")(
         pages(
-          """{"title":"Bad<Title","invalidreason":"The title contains \"<\".","invalid":true}"""
+          """{"title":"Bad<Title","invalidreason":{"code":"title-invalid-characters","text":"The title contains \"<\"."},"invalid":true}"""
         )
       ),
       text("Bad<Title")(Reply.json(QueryTestKit.pagesJson(Nil, Some("Bad<Title")))),
@@ -153,7 +153,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = sync(
       text("File:Shared.jpg|Special:RecentChanges|Bad<Title|w:Foo")(
         Reply.json(
-          """{"batchcomplete":true,"query":{"interwiki":[{"title":"w:Foo","iw":"w"}],"pages":[{"ns":6,"title":"File:Shared.jpg","missing":true,"known":true},{"ns":-1,"title":"Special:RecentChanges","special":true},{"title":"Bad<Title","invalidreason":"bad title","invalid":true}]}}"""
+          """{"batchcomplete":true,"query":{"interwiki":[{"title":"w:Foo","iw":"w"}],"pages":[{"ns":6,"title":"File:Shared.jpg","missing":true,"known":true},{"ns":-1,"title":"Special:RecentChanges","special":true},{"title":"Bad<Title","invalidreason":{"code":"title-invalid-characters","text":"bad title"},"invalid":true}]}}"""
         )
       )
     )
@@ -172,7 +172,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = sync(
       exists("Main_Page|Main Page|NoSuchPageXyz123|Bad<Title")(
         Reply.json(
-          """{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,"from":"Main_Page","to":"Main Page"}],"pages":[{"pageid":101,"ns":0,"title":"Main Page"},{"ns":0,"title":"NoSuchPageXyz123","missing":true},{"title":"Bad<Title","invalidreason":"bad title","invalid":true}]}}"""
+          """{"batchcomplete":true,"query":{"normalized":[{"fromencoded":false,"from":"Main_Page","to":"Main Page"}],"pages":[{"pageid":101,"ns":0,"title":"Main Page"},{"ns":0,"title":"NoSuchPageXyz123","missing":true},{"title":"Bad<Title","invalidreason":{"code":"title-invalid-characters","text":"bad title"},"invalid":true}]}}"""
         )
       )
     )

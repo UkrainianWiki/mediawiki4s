@@ -75,7 +75,7 @@ object Move:
   /** `ApiMove::moveSubpages`: an array of subpages, or an object with the `errors` of a refusal. */
   private def subpages(move: ujson.Obj, key: String): SubpageMoves =
     move.value.get(key) match
-      case None | Some(ujson.Null) => SubpageMoves.Done(Vector.empty)
+      case None | Some(ujson.Null) => SubpageMoves.NotAttempted
       case Some(ujson.Arr(items))  =>
         SubpageMoves.Done(items.iterator.map(i => subpage(objectOf(i, key), key)).toVector)
       case Some(refused: ujson.Obj) =>

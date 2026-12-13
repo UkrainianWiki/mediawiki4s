@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.model.{PurgeResult, PurgedPage}
 
 import BindingSupport.{flagOf, objectOf, requiredKey}
@@ -45,8 +46,7 @@ object Purge:
   private def page(page: ujson.Obj): PurgedPage =
     def title = requiredKey[String](page, "purge", "title")
     def ns = requiredKey[Int](page, "purge", "ns")
-    if flagOf(page, "invalid") then
-      PurgedPage.Invalid(title, requiredKey[String](page, "purge", "invalidreason"))
+    if flagOf(page, "invalid") then PurgedPage.Invalid(title, reason(page))
     else if flagOf(page, "special") then PurgedPage.Special(title)
     else if page.value.contains("iw") then
       PurgedPage.Interwiki(title, requiredKey[String](page, "purge", "iw"))
@@ -57,3 +57,13 @@ object Purge:
         PurgedPage.MissingRevision(requiredKey[Long](page, "purge", "revid"))
       else PurgedPage.Missing(ns, title)
     else PurgedPage.Found(ns, title, flagOf(page, "purged"), flagOf(page, "linkupdate"))
+
+  /** `invalidreason`, a message object under `errorformat=plaintext`; anything else fails naming
+    * the key.
+    */
+  private def reason(page: ujson.Obj): ApiMessage =
+    page.value.get("invalidreason") match
+      case Some(obj: ujson.Obj) if obj.value.get("code").exists(_.strOpt.isDefined) =>
+        Pipeline.message(obj)
+      case other =>
+        throw IllegalArgumentException(s"purge: key invalidreason is not a message: $other")

@@ -50,6 +50,10 @@ object QueryTestKit:
     val pages = found.zipWithIndex.map((title, i) =>
       ujson.Obj("pageid" -> (i + 1), "ns" -> 0, "title" -> title)
     ) ++ invalid.map(title =>
-      ujson.Obj("title" -> title, "invalidreason" -> "bad title", "invalid" -> true)
+      ujson.Obj(
+        "title" -> title,
+        "invalidreason" -> ujson.Obj("code" -> "title-invalid-characters", "text" -> "bad title"),
+        "invalid" -> true
+      )
     )
     ujson.write(ujson.Obj("batchcomplete" -> true, "query" -> ujson.Obj("pages" -> pages)))

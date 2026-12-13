@@ -96,15 +96,7 @@ object EditError:
     * title, `None` for an edit by page id.
     */
   private[mediawiki4s] def from(error: WikiError, title: Option[String]): WikiError =
-    val mapped: Option[EditError] = error match
-      case api: ApiError                                            => Some(fromApi(api, title))
-      case RetriesExhausted(n, ApiError("ratelimited", _, _, _, _)) => Some(RateLimited(n))
-      case RetriesExhausted(n, ApiError("readonly", _, _, _, _))    => Some(ReadOnly(n))
-      case _                                                        => None
-    mapped.fold(error) { typed =>
-      if typed.getCause == null then typed.initCause(error)
-      typed
-    }
+    BindingSupport.writeError(error)(fromApi(_, title), RateLimited(_), ReadOnly(_))
 
   private def fromApi(error: ApiError, title: Option[String]): EditError =
     val info = error.info

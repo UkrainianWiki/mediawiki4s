@@ -17,11 +17,19 @@ class PageResultSpec extends AnyFlatSpec with Matchers:
     page("""{"ns":6,"title":"File:Shared.jpg","missing":true,"known":true}""") should matchPattern {
       case Known(6, "File:Shared.jpg", 7, _) =>
     }
-    page("""{"title":"Bad<Title","invalidreason":"bad","invalid":true}""") shouldBe
-      Invalid("Bad<Title", Some("bad"))
+    // errorformat=plaintext: ApiPageSet formats the reason as a message object
+    page(
+      """{"title":"Bad<Title","invalid":true,""" +
+        """"invalidreason":{"code":"title-invalid-characters","text":"bad"}}"""
+    ) shouldBe Invalid("Bad<Title", Some("bad"))
     page("""{"ns":-1,"title":"Special:Version","special":true}""") shouldBe
       Special("Special:Version")
     intercept[NoSuchElementException](page("""{"ns":0,"title":"A"}"""))
+  }
+
+  it should "read a reason given as a bare string, the form of errorformat=bc" in {
+    page("""{"title":"Bad<Title","invalidreason":"bad","invalid":true}""") shouldBe
+      Invalid("Bad<Title", Some("bad"))
   }
 
   it should "give no reason for an invalid title without one" in {

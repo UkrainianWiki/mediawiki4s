@@ -24,7 +24,9 @@ object PageResult:
     def title: Option[String] = title0
     def map[B](f: Nothing => B): PageResult[B] = this
 
-  /** A title that names no page; `reason` is the server's `invalidreason`, when it sends one. */
+  /** A title that names no page; `reason` is the text of the server's `invalidreason`, when it
+    * sends one.
+    */
   final case class Invalid(title0: String, reason: Option[String]) extends PageResult[Nothing]:
     def title: Option[String] = Some(title0)
     def map[B](f: Nothing => B): PageResult[B] = this
@@ -47,6 +49,17 @@ object PageResult:
   private def str(page: ujson.Obj, key: String): Option[String] =
     page.value.get(key).collect { case ujson.Str(s) => s }
 
+  /** The text of `invalidreason`: `ApiPageSet` formats it with the error formatter, which under the
+    * library's `errorformat=plaintext` gives an object with `code` and `text`; a bare string (the
+    * form of `errorformat=bc`) is read as it is.
+    */
+  private def reason(page: ujson.Obj): Option[String] =
+    page.value.get("invalidreason").flatMap {
+      case ujson.Str(s)   => Some(s)
+      case obj: ujson.Obj => obj.value.get("text").flatMap(_.strOpt)
+      case _              => None
+    }
+
   /** `props` is evaluated only for `Found` and `Known`. A malformed page fails with its JSON in the
     * message, cut to 200 characters.
     */
@@ -56,7 +69,7 @@ object PageResult:
     def title = str(page, "title")
     def required = title.getOrElse(fail("title"))
     def ns = page.value.get("ns").collect { case ujson.Num(n) => n.toInt }.getOrElse(fail("ns"))
-    if flag(page, "invalid") then Invalid(required, str(page, "invalidreason"))
+    if flag(page, "invalid") then Invalid(required, reason(page))
     else if flag(page, "special") then Special(required)
     else if flag(page, "missing") && !flag(page, "known") then
       Missing(title, page.value.get("pageid").collect { case ujson.Num(n) => n.toLong })

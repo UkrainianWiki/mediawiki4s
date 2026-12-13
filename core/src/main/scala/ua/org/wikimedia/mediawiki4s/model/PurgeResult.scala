@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 
 /** One page of `action=purge`'s page set, as `ApiPurge::execute` and
@@ -25,8 +26,12 @@ enum PurgedPage:
   /** No revision has this id (`revids`). */
   case MissingRevision(revId: Long)
 
-  /** The title names no page; `reason` is the server's explanation. */
-  case Invalid(title: String, reason: String)
+  /** The title names no page; `reason` is the server's explanation as a message (`code`, such as
+    * `title-invalid-characters`, and `text`): `ApiPageSet::processTitlesArray` always sets
+    * `invalidreason` with the error formatter, which under the library's `errorformat=plaintext`
+    * gives an object, not a string.
+    */
+  case Invalid(title: String, reason: ApiMessage)
 
   /** A special page, which has nothing to purge. */
   case Special(title: String)

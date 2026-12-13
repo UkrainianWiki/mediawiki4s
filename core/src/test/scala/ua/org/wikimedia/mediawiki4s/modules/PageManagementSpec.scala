@@ -86,9 +86,29 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
       redirectCreated = true,
       overRedirect = false,
       talk = Some(TalkMove.Moved("Talk:Example one", "Talk:Example two", overRedirect = false)),
-      subpages = SubpageMoves.Done(Vector.empty),
-      talkSubpages = SubpageMoves.Done(Vector.empty)
+      subpages = SubpageMoves.NotAttempted,
+      talkSubpages = SubpageMoves.NotAttempted
     )
+  }
+
+  it should "read the talk subpages as not attempted when the target has no talk namespace" in {
+    // ApiMove sends subpages-talk only with movetalk and a talk page of the target
+    val call = Move(MoveParams("Example two").from("Example one").movetalk().movesubpages())
+    val step = Step.write(
+      "action" -> "move",
+      "to" -> "Example two",
+      "from" -> "Example one",
+      "movetalk" -> "",
+      "movesubpages" -> ""
+    )(
+      json(
+        """{"move":{"from":"Example one","to":"Example two","reason":"r",""" +
+          """"redirectcreated":true,"moveoverredirect":false,"subpages":[]}}"""
+      )
+    )
+    val moved = run(call, step).asInstanceOf[MoveResult.Moved]
+    (moved.talk, moved.subpages, moved.talkSubpages) shouldBe
+      (None, SubpageMoves.Done(Vector.empty), SubpageMoves.NotAttempted)
   }
 
   it should "decode a move without a talk page" in {
@@ -348,7 +368,15 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
     fx.wiki.call(del)
     fx.wiki.call(purge) shouldBe PurgeResult.Purged(
       Vector(
-        PurgedPage.Invalid("<bad>", "The requested page title contains invalid characters: \"<\"."),
+        PurgedPage.Invalid(
+          "<bad>",
+          ApiMessage(
+            "title-invalid-characters",
+            "The requested page title contains invalid characters: \"<\".",
+            None,
+            ujson.Null
+          )
+        ),
         PurgedPage.Special("Special:Nothing here"),
         PurgedPage.Special("Special:Version"),
         PurgedPage.Missing(0, "Missing page"),
@@ -380,6 +408,13 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
     intercept[DecodeError](runPurge(purge, purgeStep(json(reply)))).getMessage should include(
       "title"
     )
+  }
+
+  it should "fail loudly on an invalid title whose reason is not a message object" in {
+    val reply =
+      """{"batchcomplete":true,"purge":[{"title":"<bad>","invalidreason":"bad","invalid":true}]}"""
+    intercept[DecodeError](runPurge(purge, purgeStep(json(reply)))).getMessage should
+      include("invalidreason")
   }
 
   it should "fail with the ApiError itself, having no typed errors" in {

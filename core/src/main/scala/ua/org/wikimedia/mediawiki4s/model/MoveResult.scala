@@ -15,9 +15,8 @@ enum MoveResult:
     * (`ApiMove::execute` attempts the talk move only then, and sets `talkfrom`/`talkto` or
     * `talkmove-errors` only inside that branch).
     *
-    * `subpages` and `talkSubpages` hold the subpages of the page and of its talk page; each is
-    * `SubpageMoves.Done(Vector.empty)` when `movesubpages` was not set (and `talkSubpages` also
-    * when `movetalk` was not), because the server then sends neither key.
+    * `subpages` and `talkSubpages` hold the subpages of the page and of its talk page, or
+    * `SubpageMoves.NotAttempted` when the server did not try to move them.
     */
   case Moved(
       from: String,
@@ -45,6 +44,13 @@ enum TalkMove:
 
 /** The moves of a page's subpages (`movesubpages`). */
 enum SubpageMoves:
+
+  /** The server did not try: `movesubpages` was not set, or, for the talk page's subpages,
+    * `movetalk` was not set or the target's namespace has no talk namespace (`ApiMove::execute`
+    * sets `subpages` only with `movesubpages`, and `subpages-talk` only with `movetalk` and a talk
+    * page of the target as well).
+    */
+  case NotAttempted
 
   /** Each subpage the server tried, moved or not; empty when there were none to move. */
   case Done(pages: Vector[SubpageMove])
