@@ -41,7 +41,10 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
       .prop(Revisions(fields))
       .pages
       .all
-      .flatMap { case PageResult.Found(_, _, _, props, _) => props.revisions }
+      .flatMap {
+        case PageResult.Found(_, _, _, props, _) => props.revisions
+        case other                               => fail(s"not a found page: $other")
+      }
     operator.map(r => (r.revid, r.texthidden, r.suppressed)).toSet shouldBe
       Set((first.toLong, true, true), (second.toLong, true, true))
 

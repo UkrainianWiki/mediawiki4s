@@ -37,6 +37,13 @@ class BlockSpec extends AnyFlatSpec with Matchers:
     try fx.wiki.call(Block(params))
     finally fx.backend.assertExhausted()
 
+  /** Two attempts, each refused with `code`, under a policy of two attempts. */
+  private def twice(code: String) =
+    val config = TestWiki.config.copy(retry = RetryPolicy(maxAttempts = 2))
+    val fx = TestSession.loggedIn(config)(TestSession.csrf(), step(err(code)), step(err(code)))
+    try fx.wiki.call(Block(params))
+    finally fx.backend.assertExhausted()
+
   private def err(code: String) =
     Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"block"}]}""")
 
@@ -103,6 +110,31 @@ class BlockSpec extends AnyFlatSpec with Matchers:
         case ApiError(`code`, _, _, _, _) =>
       })
     failed("badparams") shouldBe a[BlockError.Other]
+  }
+
+  it should "map a block of the blocking account to Blocked" in {
+    def failed(code: String) = intercept[BlockError](run(err(code)))
+    for code <- Seq("blocked", "autoblocked", "ipbblocked", "ipbnounblockself") do
+      withClue(code) {
+        val error = failed(code)
+        error shouldBe BlockError.Blocked(code)
+        error.getCause should matchPattern { case ApiError(`code`, _, _, _, _) => }
+      }
+  }
+
+  it should "report ratelimited and readonly after the retries" in {
+    val limited = intercept[BlockError](twice("ratelimited"))
+    limited shouldBe BlockError.RateLimited(2)
+    limited.getCause should matchPattern {
+      case RetriesExhausted(2, ApiError("ratelimited", _, _, _, _)) =>
+    }
+    val readOnly = intercept[BlockError](twice("readonly"))
+    readOnly shouldBe BlockError.ReadOnly(2)
+    readOnly.getCause shouldBe a[RetriesExhausted]
+  }
+
+  it should "leave failures that are not API errors alone" in {
+    intercept[HttpError](run(Reply.status(403, "denied"))) shouldBe HttpError(403, None, "denied")
   }
 
   it should "answer a dry run without sending" in {

@@ -43,7 +43,9 @@ object Block:
       }
       .filter(_ > 0)
 
-/** What `action=block` can fail with, beyond the errors every request has. */
+/** What `action=block` can fail with, beyond the errors every request has. Each case keeps the
+  * original error as its cause.
+  */
 sealed abstract class BlockError(message: String) extends ModuleError(message)
 
 object BlockError:
@@ -73,25 +75,37 @@ object BlockError:
   /** The account lacks a right: `permissiondenied` or a `badaccess-*` code. */
   final case class NotAllowed(code: String, info: String) extends BlockError(s"$code: $info")
 
+  /** The blocking account is blocked itself: `BlockPermissionChecker::checkBlockPermissions`
+    * answers `ipbblocked`, or `ipbnounblockself` for a blocked account that may not unblock itself
+    * (MediaWiki 1.43); `blocked` and `autoblocked` are the codes a block has elsewhere.
+    */
+  final case class Blocked(info: String) extends BlockError(s"blocked: $info")
+  final case class RateLimited(attempts: Int)
+      extends BlockError(s"rate limited after $attempts attempts")
+  final case class ReadOnly(attempts: Int) extends BlockError(s"read-only after $attempts attempts")
+
   final case class Other(error: WikiError) extends BlockError(error.getMessage):
     initCause(error)
 
-  /** `Block`'s `mapError`: the typed error for an API failure; other failures stay as they are. A
-    * mapped error keeps the original as its cause.
+  /** The codes of a block of the blocking account. */
+  private val BlockerBlockedCodes: Set[String] =
+    BindingSupport.BlockedCodes ++ Set("ipbblocked", "ipbnounblockself")
+
+  /** `Block`'s `mapError` (`BindingSupport.writeError`): the typed error for an API failure or for
+    * retries exhausted by `ratelimited` or `readonly`; other failures stay as they are.
     */
   private[mediawiki4s] def from(error: WikiError): WikiError =
-    error match
-      case api: ApiError =>
-        val mapped: BlockError = api.code match
-          case "canthide"         => CannotHide(api.info)
-          case "ipb_hide_invalid" => HideTooManyEdits(api.info)
-          case "ipb_expiry_temp"  => HideNotInfinite(api.info)
-          case "ipb_hide_partial" => HideNotSitewide(api.info)
-          case "alreadyblocked"   => AlreadyBlocked(api.info)
-          case "nosuchuser"       => NoSuchUser(api.info)
-          case code if code == "permissiondenied" || code.startsWith("badaccess-") =>
-            NotAllowed(code, api.info)
-          case _ => Other(api)
-        if mapped.getCause == null then mapped.initCause(api)
-        mapped
-      case _ => error
+    BindingSupport.writeError(error)(fromApi, RateLimited(_), ReadOnly(_))
+
+  private def fromApi(error: ApiError): BlockError =
+    error.code match
+      case "canthide"         => CannotHide(error.info)
+      case "ipb_hide_invalid" => HideTooManyEdits(error.info)
+      case "ipb_expiry_temp"  => HideNotInfinite(error.info)
+      case "ipb_hide_partial" => HideNotSitewide(error.info)
+      case "alreadyblocked"   => AlreadyBlocked(error.info)
+      case "nosuchuser"       => NoSuchUser(error.info)
+      case code if code == "permissiondenied" || code.startsWith("badaccess-") =>
+        NotAllowed(code, error.info)
+      case code if BlockerBlockedCodes(code) => Blocked(error.info)
+      case _                                 => Other(error)
