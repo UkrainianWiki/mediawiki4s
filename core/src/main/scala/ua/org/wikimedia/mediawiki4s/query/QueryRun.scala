@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.query
 import scala.util.control.NonFatal
 import ua.org.wikimedia.mediawiki4s.{ApiMessage, DecodeError, Wiki, WikiError}
 import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
 
 /** The requests of one query, as [[QueryBuilder.plan]] gives them for one limit. */
 private[mediawiki4s] enum QueryPlan:
@@ -221,7 +222,24 @@ private[mediawiki4s] final class QueryRun[F[_], R](
     */
   private def send(chunk: Chunk, server: Option[Continuation]): F[ApiResponse] =
     val sent = monad.suspend(wiki.request(server.fold(chunk.request)(chunk.request.continued)))
-    monad.flatMap(sent)(response => guarded(declined(response, chunk.explicit)))
+    monad.flatMap(sent) { response =>
+      guarded {
+        unavailable(chunk.request, response)
+        declined(response, chunk.explicit)
+      }
+    }
+
+  /** Fails with [[ModuleUnavailable]] when the wiki did not recognise the generator or a prop
+    * module of the request (the first, in request order); a value no requested module has leaves
+    * the response as it is.
+    */
+  private def unavailable(request: ApiRequest, response: ApiResponse): Unit =
+    val unrecognized = ModuleUnavailable.unrecognized(response)
+    if unrecognized.nonEmpty then
+      val generator = request.params.collectFirst { case ("generator", ParamValue.Single(g)) => g }
+      (generator.toVector ++ props.map(m => m.name: String))
+        .find(unrecognized)
+        .foreach(name => throw ModuleUnavailable("query+" + name))
 
   /** The response without the continuation keys that its prop modules decline: their keys are
     * dropped and the declining modules join the finished list after `||` in `continue`, so the
