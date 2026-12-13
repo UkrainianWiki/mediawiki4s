@@ -63,8 +63,11 @@ final case class Verification(
   *     hidden, and a rerun plans what is left item by item.
   *   - `stillVisible`: the anonymous reader's window rows since `findings.windowStart` (none
   *     without one) whose title, summary, user or log parameters `metaMatcher` matches, the
-  *     operator's own rows included; and the current revision of each page of a planned clean edit
-  *     whose text `textMatcher` still matches (or cannot be read).
+  *     operator's own rows included; the current revision of each page of a planned clean edit
+  *     whose text `textMatcher` still matches (or cannot be read); and, on those pages, each
+  *     earlier revision of the operator's since `findings.startedAt` (one a clean edit saved on the
+  *     way, such as an undo's) whose text is not hidden and suppressed and still matches (or cannot
+  *     be read).
   *   - `newActivity`: rows of either reader since `findings.startedAt` by the account or matched as
   *     above, and the operator reader's `contributions(name)` and `logsBy(name)` since then (after
   *     a global hide the account's rows may leave the recent changes), each revision or log entry
@@ -92,12 +95,45 @@ object Verifier:
       meta.matches(c.title) || c.comment.exists(meta.matches) || c.user.exists(meta.matches) ||
         c.logParams.exists(meta.matches)
     val items = planned(plan, findings, lock)
+    val archiveTitles =
+      items.map(_._1).filter(_.itemType == ItemType.Archive).flatMap(_.target).toSet
+    val logIds = items.map(_._1).filter(_.itemType == ItemType.Logging).map(_.id).toSet
+    def recent(at: java.time.Instant) = !at.isBefore(findings.startedAt)
+    def mine(c: Change) = c.user.exists(FinderItems.sameName(_, name))
+
+    /** One answer of a reader's window folded into what the verification needs of it. */
+    def keep(me: String, anon: Boolean)(acc: Seen, batch: Vector[Change]): F[Seen] =
+      def own(c: Change) = c.user.exists(FinderItems.sameName(_, me))
+      val visible =
+        if !anon then Vector.empty
+        else
+          findings.windowStart.fold(Vector.empty[ItemRef])(w =>
+            batch.filter(c => !c.timestamp.isBefore(w) && matched(c)).flatMap(rowRef(plan.site))
+          )
+      val acts = batch
+        .filter(c => recent(c.timestamp) && !own(c) && (mine(c) || matched(c)))
+        .map(c => (c.revId, c.logId, Option.when(c.revId.isEmpty && c.logId.isEmpty)(c.timestamp)))
+      val titles = if anon then Vector.empty else batch.filter(c => archiveTitles(c.title))
+      val logRows =
+        if anon then Vector.empty
+        else
+          batch.collect {
+            case c if c.title.nonEmpty && c.logId.exists(logIds) => c.logId.get -> c.title
+          }
+      m.unit(
+        Seen(
+          acc.ns ++ titles.map(c => c.title -> c.ns),
+          acc.logRows ++ logRows,
+          acc.visible ++ visible,
+          (acc.acts ++ acts).distinct
+        )
+      )
     for
       me <- operator.operator
-      opRows <- operator.window(since)
-      anonRows <- anonymous.window(since)
-      states <- hiddenStates(operator, name, items, opRows)
-      pages <- cleanedPages(operator, plan, findings, sensitive.textMatcher)
+      op <- operator.window(since, Seen.Empty)(keep(me.name, anon = false))
+      anon <- anonymous.window(since, Seen.Empty)(keep(me.name, anon = true))
+      states <- hiddenStates(operator, name, items, op.ns, op.logRows)
+      pages <- cleanedPages(operator, me.name, plan, findings, sensitive.textMatcher)
       account <- operator.account(name)
       contribs <- operator.contributions(name)
       logs <- operator.logsBy(name)
@@ -107,19 +143,10 @@ object Verifier:
             if !states.get(key(ref)).exists(h => parts.forall(FinderItems.done(_, h))) =>
           ref
       }
-      val window = findings.windowStart.fold(Vector.empty[Change])(w =>
-        anonRows.filterNot(_.timestamp.isBefore(w))
-      )
-      val visible = (window.filter(matched).flatMap(rowRef(plan.site)) ++ pages).distinct
-      def own(c: Change) = c.user.exists(FinderItems.sameName(_, me.name))
-      def mine(c: Change) = c.user.exists(FinderItems.sameName(_, name))
-      def recent(at: java.time.Instant) = !at.isBefore(findings.startedAt)
-      val rows = (opRows ++ anonRows)
-        .filter(c => recent(c.timestamp) && !own(c) && (mine(c) || matched(c)))
-        .map(c => (c.revId, c.logId, Option.when(c.revId.isEmpty && c.logId.isEmpty)(c.timestamp)))
+      val visible = (anon.visible ++ pages).distinct
       val acts = contribs.filter(r => recent(r.timestamp)).map(r => (Some(r.revId), None, None)) ++
         logs.filter(l => recent(l.timestamp)).map(l => (None, Some(l.logId), None))
-      val activity = (rows ++ acts).distinct.size
+      val activity = (op.acts ++ anon.acts ++ acts).distinct.size
       val stopped = account.exists(_.stopped) || lock.exists(l => l.covers && l.done)
       val expected = plan.stop.isDefined || lock.exists(_.covers)
       Verification(plan.site, notHidden, visible, activity, stopped, expected)
@@ -147,12 +174,16 @@ object Verifier:
 
   private def key(ref: ItemRef): (ItemType, Long) = (ref.itemType, ref.id)
 
-  /** The hidden state of every planned item that the operator reader returns. */
+  /** The hidden state of every planned item that the operator reader returns; `ns`: the namespace
+    * of the planned deleted revisions' titles as the operator's window rows give it; `logRows`: the
+    * titles of the window rows of planned log entries.
+    */
   private def hiddenStates[F[_]](
       reader: SiteReader[F],
       name: String,
       items: Vector[(ItemRef, Set[Part])],
-      rows: Vector[Change]
+      ns: Map[String, Int],
+      logRows: Vector[(Long, String)]
   )(using m: MonadError[F]): F[Map[(ItemType, Long), Hidden]] =
     def of(t: ItemType) = items.map(_._1).filter(_.itemType == t)
     val revs = of(ItemType.Revision)
@@ -166,21 +197,21 @@ object Verifier:
           .map(_.map(r => (ItemType.Revision, r.revId) -> r.hidden).toMap)
     for
       r <- revStates
-      a <- archiveStates(reader, name, archives, rows)
-      l <- logStates(reader, name, logIds, rows)
+      a <- archiveStates(reader, name, archives, ns)
+      l <- logStates(reader, name, logIds, logRows)
     yield r ++ a ++ l
 
   private def archiveStates[F[_]](
       reader: SiteReader[F],
       name: String,
       archives: Vector[ItemRef],
-      rows: Vector[Change]
+      rowNs: Map[String, Int]
   )(using m: MonadError[F]): F[Map[(ItemType, Long), Hidden]] =
     val titles = archives.flatMap(_.target).distinct
     if titles.isEmpty then m.unit(Map.empty)
     else
       reader.deletedContributions(name).flatMap { own =>
-        val ns = (rows.map(c => c.title -> c.ns) ++ own.map(r => r.title -> r.ns)).toMap
+        val ns = rowNs ++ own.map(r => r.title -> r.ns)
         val pages = titles.flatMap(t => ns.get(t).map(_ -> t))
         FinderItems.each(pages)((n, t) => reader.deletedOf(n, t)).map { read =>
           (own ++ read.flatten).map(r => (ItemType.Archive, r.revId) -> r.hidden).toMap
@@ -191,7 +222,7 @@ object Verifier:
       reader: SiteReader[F],
       name: String,
       ids: Set[Long],
-      rows: Vector[Change]
+      rows: Vector[(Long, String)]
   )(using m: MonadError[F]): F[Map[(ItemType, Long), Hidden]] =
     def states(logs: Vector[Log]) = logs.map(l => (ItemType.Logging, l.logId) -> l.hidden).toMap
     if ids.isEmpty then m.unit(Map.empty)
@@ -202,34 +233,38 @@ object Verifier:
         talk <- reader.logsAbout("User talk:" + name)
         found = states(by ++ user ++ talk)
         missing = ids.filterNot(id => found.contains((ItemType.Logging, id)))
-        titles = rows.filter(c => c.logId.exists(missing) && c.title.nonEmpty).map(_.title).distinct
+        titles = rows.collect { case (id, title) if missing(id) => title }.distinct
         more <- FinderItems.each(titles)(reader.logsAbout)
       yield found ++ states(more.flatten)
 
-  /** The current revision of each page of a planned clean edit whose text still matches. */
+  /** On each page of a planned clean edit: its current revision when its text still matches, and
+    * the operator's (`me`) earlier revisions since the search started whose text is not hidden and
+    * suppressed and still matches; a text that cannot be read counts as matching.
+    */
   private def cleanedPages[F[_]](
       reader: SiteReader[F],
+      me: String,
       plan: SitePlan,
       findings: SiteFindings,
       text: Matcher
   )(using m: MonadError[F]): F[Vector[ItemRef]] =
     val pages = plan.clean.distinctBy(_.pageId)
+    def ref(r: Rev) =
+      ItemRef(plan.site, ItemType.Revision, r.revId, Some(r.pageId), Some(r.title))
     FinderItems
       .each(pages) { edit =>
         reader.history(edit.pageId, findings.startedAt).flatMap { revs =>
           revs.lastOption match
-            case None      => m.unit(Option.empty[ItemRef])
+            case None      => m.unit(Vector.empty[ItemRef])
             case Some(cur) =>
-              reader.content(Seq(cur.revId)).map { texts =>
-                Option.when(texts.get(cur.revId).flatten.forall(text.matches))(
-                  ItemRef(
-                    plan.site,
-                    ItemType.Revision,
-                    cur.revId,
-                    Some(cur.pageId),
-                    Some(cur.title)
-                  )
-                )
+              val earlier = revs.init.filter(r =>
+                !r.timestamp.isBefore(findings.startedAt) &&
+                  r.user.exists(FinderItems.sameName(_, me)) &&
+                  !FinderItems.done(Part.Text, r.hidden)
+              )
+              val toRead = earlier :+ cur
+              reader.content(toRead.map(_.revId)).map { texts =>
+                toRead.filter(r => texts.get(r.revId).flatten.forall(text.matches)).map(ref)
               }
         }
       }
@@ -240,3 +275,18 @@ object Verifier:
     c.revId
       .map(id => ItemRef(site, ItemType.Revision, id, c.pageId, Some(c.title)))
       .orElse(c.logId.map(id => ItemRef(site, ItemType.Logging, id, None, None)))
+
+/** What the verifier keeps of one reader's window: the namespaces of the planned deleted revisions'
+  * titles, the titles of the rows of planned log entries, the matched rows an anonymous reader sees
+  * since the window start, and the rows of activity since the search started (by the account or
+  * matched, not the operator's), each once.
+  */
+private final case class Seen(
+    ns: Map[String, Int],
+    logRows: Vector[(Long, String)],
+    visible: Vector[ItemRef],
+    acts: Vector[(Option[Long], Option[Long], Option[java.time.Instant])]
+)
+
+private object Seen:
+  val Empty: Seen = Seen(Map.empty, Vector.empty, Vector.empty, Vector.empty)

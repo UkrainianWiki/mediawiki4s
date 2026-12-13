@@ -21,7 +21,9 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
   *     finding is a `NoRight("suppressrevision")` hand-off.
   *   - Hand-offs, in this order: the leading ones (the global `HideLimit`), the stop's, those of
   *     the findings in finding order (`PreAttack`, never suppressed; `Excluded` on an excluded
-  *     wiki; the missing rights), the titles, the AbuseLog entries, the unreadable items.
+  *     wiki; the missing rights), the titles, the AbuseLog entries, the files the account uploaded
+  *     (`FileUploaded`, the upload log entry with a link to the file's history by the entry's page
+  *     id while that page exists; its old versions are not searched), the unreadable items.
   *
   * A revision is the account's when its user is `accountName` (ruling R13); `Part.Author`, which
   * the finder adds only to the account's items, is what the name hide removes.
@@ -73,18 +75,25 @@ private[oversight] final class PlannerSite(
     val abuse = found.abuseLog.map { id =>
       HandOff(site, None, Set.empty, HandOffReason.AbuseLog, Some(s"Special:AbuseLog/$id"))
     }
+    val files = found.uploads.map { u =>
+      val entry = ItemRef(site, ItemType.Logging, u.logId, u.pageId, None)
+      val link = u.pageId.map(p => s"index.php?curid=$p&action=history")
+      HandOff(site, Some(entry), Set.empty, HandOffReason.FileUploaded, link)
+    }
     val unreadable =
       found.unreadable.map(i =>
         HandOff(site, Some(i), Set(Part.Text), HandOffReason.Unreadable, None)
       )
-    val handOffs = leading ++ stopHandOffs ++ findingHandOffs ++ titles ++ abuse ++ unreadable
+    val handOffs =
+      leading ++ stopHandOffs ++ findingHandOffs ++ titles ++ abuse ++ files ++ unreadable
     SitePlan(
       site,
       input.oversighters,
       stop,
       clean,
       suppressions,
-      handOffs.distinct
+      handOffs.distinct,
+      found.nearMisses
     )
 
   private def stop: (Option[Stop.LocalBlock], Vector[HandOff]) =
@@ -151,16 +160,20 @@ private[oversight] final class PlannerSite(
       Display.masked(text, textMatcher, level, accountName, PreviewContext)
     )
 
-  /** `Restore` when every revision since the last clean one is the account's; `Undo` of the
-    * account's revisions, newest first, when its revision brought the string back; else `Redact`
-    * (someone else restored the text, or quoted it: Review Focus 3).
+  /** `Restore` when every revision since the last clean one is the account's, or a bot's that only
+    * tagged the page (`PageState.taggedByBots`; the spec's "by bots that only tagged it"), the
+    * account's coming first; `Undo` of the account's revisions, newest first, when its revision
+    * brought the string back; else `Redact` (someone else restored the text, or quoted it: Review
+    * Focus 3).
     */
   private def cleanKind(page: PageState): CleanKind =
     val since = page.sinceClean
     def mine(r: Rev) = r.user.exists(FinderItems.sameName(_, accountName))
+    def restorable(r: Rev) = mine(r) || page.taggedByBots(r.revId)
     page.lastClean match
-      case Some(clean) if since.nonEmpty && since.forall(mine) => CleanKind.Restore(clean)
-      case _ if since.headOption.exists(mine)                  =>
+      case Some(clean) if since.headOption.exists(mine) && since.forall(restorable) =>
+        CleanKind.Restore(clean)
+      case _ if since.headOption.exists(mine) =>
         CleanKind.Undo(since.filter(mine).map(_.revId).reverse)
       case _ => CleanKind.Redact
 

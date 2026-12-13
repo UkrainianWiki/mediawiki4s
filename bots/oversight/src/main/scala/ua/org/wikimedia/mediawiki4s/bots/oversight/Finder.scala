@@ -23,7 +23,11 @@ final case class PageState(
     currentText: String,
     /** Revisions after the last revision that does not carry, oldest first. */
     sinceClean: Vector[Rev],
-    lastClean: Option[Long]
+    lastClean: Option[Long],
+    /** Ids of the revisions of `sinceClean` by a bot that only tagged the page
+      * ([[FinderItems.onlyTags]]), which a restore of `lastClean` may discard.
+      */
+    taggedByBots: Set[Long] = Set.empty
 ):
   override def toString: String =
     s"PageState(page ${page.pageId}, current ${current.revId}, ${sinceClean.size} since clean, " +
@@ -42,12 +46,27 @@ final case class SiteFindings(
     abuseLog: Vector[Long],
     unreadable: Vector[ItemRef],
     windowStart: Option[Instant],
-    startedAt: Instant
+    startedAt: Instant,
+    /** The files the account uploaded, one per file. */
+    uploads: Vector[FileUpload] = Vector.empty,
+    /** The texts the search read that hold a near miss ([[Matcher.nearMisses]]): a string, or the
+      * name where it is matched, glued to letters or digits. Never found on that basis, only
+      * counted, so the operator reads them.
+      */
+    nearMisses: Int = 0
 ):
   override def toString: String =
     s"SiteFindings(${site.id}, ${findings.size} findings, ${dirtyPages.size} dirty pages, " +
       s"${titleHits.size} title hits, ${abuseLog.size} abuse log entries, " +
-      s"${unreadable.size} unreadable)"
+      s"${unreadable.size} unreadable, ${uploads.size} uploads, $nearMisses near misses)"
+
+/** A file the account uploaded: the first of its upload log entries (`upload`, `overwrite` or
+  * `revert`) for the file, and the id of the page the entry was made for (`logpage`, which follows
+  * the file through moves), `None` when that page does not exist now (no page). Its versions are
+  * not searched (no API reads an old file version's content), so the file is handed off. It carries
+  * no title.
+  */
+final case class FileUpload(logId: Long, pageId: Option[Long])
 
 /** Finds, on one wiki, every item that carries a sensitive string left by one attack.
   *
@@ -82,6 +101,14 @@ final case class SiteFindings(
   * actions `delete`, `delete_redir` and `delete_redir2`) whose comment or target carries a string,
   * also when that part is already suppressed. Log entries come from the seeds and from the window
   * rows that carry a string (their hidden state read with `logsAbout` of their title).
+  *
+  * The files the account uploaded (its `upload` log entries, any action) are listed in `uploads`,
+  * with or without a window: their versions are not searched, so each is handed off.
+  *
+  * On a page whose current text carries a string, each later revision by another user than the
+  * account is checked as a tagging bot's (`taggedByBots`): its user is in the group `bot` and its
+  * change removes no line but empty ones and adds only template, category or empty lines
+  * ([[FinderItems.onlyTags]]).
   */
 object Finder:
 
@@ -97,7 +124,8 @@ object Finder:
   /** The findings of one wiki read through `readers`, one per worker of the wiki (each logged in as
     * the operator): the account-level reads on the first, each page's reads on the worker of its
     * page ([[Dealing]]), the workers' shares run through `parallel`. The findings are those one
-    * reader gives.
+    * reader gives. Every text read is also checked for near misses ([[NearMissReader]]), whose
+    * count is `nearMisses`.
     */
   def find[F[_]](
       readers: Vector[SiteReader[F]],
@@ -107,38 +135,70 @@ object Finder:
       now: Instant
   )(using m: MonadError[F]): F[SiteFindings] =
     require(readers.nonEmpty, "at least one reader")
+    val seen = NearMisses()
+    val counted =
+      readers.map(NearMissReader(_, sensitive.textMatcher, sensitive.metaMatcher, seen))
+    m.map(findAll(counted, parallel, sensitive, options, now))(_.copy(nearMisses = seen.count))
+
+  private def findAll[F[_]](
+      readers: Vector[SiteReader[F]],
+      parallel: Parallel[F],
+      sensitive: Sensitive,
+      options: FindOptions,
+      now: Instant
+  )(using m: MonadError[F]): F[SiteFindings] =
     val reader = readers.head
     val name = sensitive.name
     m.flatMap(reader.account(name)) { account =>
       m.flatMap(reader.abuseLog(name)) { abuse =>
         m.flatMap(seeds(reader, name)) { seeds =>
-          val seedLogs = seeds.logs.flatMap(FinderItems(reader.site, sensitive).log)
-          val nothing = SiteFindings(
-            reader.site,
-            account,
-            FinderItems.merged(seedLogs),
-            Vector.empty,
-            Vector.empty,
-            abuse,
-            Vector.empty,
-            windowStart = None,
-            startedAt = now
-          )
-          val start = (seeds.firstAction ++ options.since).minOption
-          start match
-            case None     => m.unit(nothing)
-            case Some(t0) =>
-              m.map(FinderRun(readers, parallel, sensitive, options, t0).run(seeds)) { found =>
-                nothing.copy(
-                  findings = found.findings,
-                  dirtyPages = found.dirtyPages,
-                  titleHits = found.titleHits,
-                  unreadable = found.unreadable,
-                  windowStart = Some(t0)
-                )
-              }
+          m.flatMap(uploads(reader, seeds.by)) { uploaded =>
+            val seedLogs = seeds.logs.flatMap(FinderItems(reader.site, sensitive).log)
+            val nothing = SiteFindings(
+              reader.site,
+              account,
+              FinderItems.merged(seedLogs),
+              Vector.empty,
+              Vector.empty,
+              abuse,
+              Vector.empty,
+              windowStart = None,
+              startedAt = now,
+              uploads = uploaded
+            )
+            val start = (seeds.firstAction ++ options.since).minOption
+            start match
+              case None     => m.unit(nothing)
+              case Some(t0) =>
+                m.map(FinderRun(readers, parallel, sensitive, options, t0).run(seeds)) { found =>
+                  nothing.copy(
+                    findings = found.findings,
+                    dirtyPages = found.dirtyPages,
+                    titleHits = found.titleHits,
+                    unreadable = found.unreadable,
+                    windowStart = Some(t0)
+                  )
+                }
+          }
         }
       }
+    }
+
+  /** The files of the account's upload log entries, oldest first, one per file: by the page the
+    * entry was made for (`logpage`, which follows the file through moves), or for an entry without
+    * one by its title, or else by the entry; each with its page id while that page exists (one read
+    * of the ids).
+    */
+  private def uploads[F[_]](reader: SiteReader[F], by: Vector[Log])(using
+      m: MonadError[F]
+  ): F[Vector[FileUpload]] =
+    val entries = by
+      .filter(_.logType == "upload")
+      .distinctBy(l =>
+        l.pageId.map(Left(_)).getOrElse(Right(l.title.map((l.ns, _)).toLeft(l.logId)))
+      )
+    m.map(reader.existing(entries.flatMap(_.pageId))) { existing =>
+      entries.map(l => FileUpload(l.logId, l.pageId.filter(existing)))
     }
 
   private def seeds[F[_]](reader: SiteReader[F], name: String)(using

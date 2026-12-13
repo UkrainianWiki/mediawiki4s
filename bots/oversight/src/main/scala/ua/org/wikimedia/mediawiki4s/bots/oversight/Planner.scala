@@ -18,6 +18,7 @@ enum HandOffReason:
   case NoRight(right: String)
   case TitleCarriesString
   case AbuseLog
+  case FileUploaded
   case PreAttack
   case Unreadable
   case HideLimit
@@ -27,8 +28,9 @@ enum HandOffReason:
   case SameTimestamp // set by the applier: a deleted revision shares its second with another
 
 /** Something left to a person on `site`. `parts` are the parts to hide; they are empty when the
-  * hand-off is about a whole page, a whole AbuseLog entry or a block. `link` is made of ids only:
-  * `index.php?curid={pageId}&action=delete` or `Special:AbuseLog/{id}`. Its text shows ids, part
+  * hand-off is about a whole page, a whole AbuseLog entry, an uploaded file or a block. `link` is
+  * made of ids only: `index.php?curid={pageId}&action=delete`,
+  * `index.php?curid={pageId}&action=history` or `Special:AbuseLog/{id}`. Its text shows ids, part
   * names and the reason, never a title.
   */
 final case class HandOff(
@@ -51,14 +53,16 @@ final case class SitePlan(
     stop: Option[Stop.LocalBlock],
     clean: Vector[CleanEdit],
     suppressions: Vector[Suppression],
-    handOffs: Vector[HandOff]
+    handOffs: Vector[HandOff],
+    /** The findings' [[SiteFindings.nearMisses]]: nothing is planned for them. */
+    nearMisses: Int = 0
 ):
   override def toString: String =
     val block = stop.fold("none")(s =>
       s"block (hide name ${s.hideName}${if s.reblock then ", replacing a block" else ""})"
     )
     s"SitePlan(${site.id}, $oversighters oversighters, stop $block, ${clean.size} clean edits, " +
-      s"${suppressions.size} suppressions, ${handOffs.size} hand-offs)"
+      s"${suppressions.size} suppressions, ${handOffs.size} hand-offs, $nearMisses near misses)"
 
 final case class Plan(global: Option[Stop.GlobalLock], sites: Vector[SitePlan]):
   override def toString: String =
@@ -82,8 +86,10 @@ final case class SiteInput(findings: SiteFindings, operator: UserInfo, oversight
   *     name level and whatever the findings say (ruling R13).
   *   - A lock covers the wikis where the global account is attached (by site id). The name is
   *     hidden on a wiki only under a covering `GlobalLock(hide = true)` where the local account was
-  *     not already blocked (CentralAuth skips such a wiki); there `Part.Author` leaves every
-  *     finding, elsewhere the author is suppressed item by item.
+  *     not already blocked (CentralAuth skips such a wiki) and the global account was not already
+  *     hidden (hiding it again changes nothing, and its earlier local suppression may not have
+  *     landed); there `Part.Author` leaves every finding, elsewhere the author is suppressed item
+  *     by item.
   *   - Everything per wiki: `PlannerSite`.
   *
   * Without `options.stop` nothing is stopped and no name is hidden, so the author stays in the
@@ -113,7 +119,11 @@ object Planner:
       val site = input.findings.site
       val leading = Vector(HandOff(site, None, Set(Part.Author), HandOffReason.HideLimit, None))
         .filter(_ => overLimit && i == limitIndex)
-      val lock = global.filter(_ => covers(account, site))
+      // An account already hidden is not hidden again by the lock: its local suppression may
+      // not have landed, so nothing relies on it.
+      val lock = global
+        .filter(_ => covers(account, site))
+        .map(l => if account.exists(_.hidden) then new Stop.GlobalLock(false) else l)
       PlannerSite(level, accountName, lock, input, textMatcher, options).plan(leading)
     }
     Plan(global, plans)

@@ -22,8 +22,12 @@ trait SiteReader[F[_]]:
   def logsBy(name: String): F[Vector[Log]]
   def logsAbout(title: String): F[Vector[Log]]
 
-  /** Oldest first, all types of change. */
-  def window(since: Instant): F[Vector[Change]]
+  /** Every change since `since`, all types, folded into `zero` one answer of the wiki at a time by
+    * `step`, which may read from the wiki itself; the window is never held whole. The batches come
+    * oldest first; where the recent changes do not reach `since`, every edit comes before every log
+    * entry. A read that must start over (rows expired during it) folds again from `zero`.
+    */
+  def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => F[S]): F[S]
 
   /** The last revision before `since` (if any) first, then every later one. */
   def history(pageId: Long, since: Instant): F[Vector[Rev]]
@@ -41,6 +45,15 @@ trait SiteReader[F[_]]:
   /** Empty without AbuseFilter. */
   def abuseLog(name: String): F[Vector[Long]]
 
+  /** Those of `names` that are in the group `bot`. */
+  def bots(names: Seq[String]): F[Set[String]]
+
+  /** Those of `pageIds` that are pages now. */
+  def existing(pageIds: Seq[Long]): F[Set[Long]]
+
+  /** Those of `titles` (prefixed) that are pages now. */
+  def pages(titles: Seq[String]): F[Vector[PageRef]]
+
 trait SiteWriter[F[_]]:
   def site: Site
   def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): F[Outcome]
@@ -48,7 +61,11 @@ trait SiteWriter[F[_]]:
   /** The id of the latest block log entry the operator made for the account `name`, if any. */
   def blockEntry(name: String): F[Option[Long]]
   def suppress(s: Suppression, reason: String): F[Vector[ItemOutcome]]
-  def clean(edit: CleanEdit, summary: String, matcher: Matcher): F[Outcome]
+
+  /** The clean edit of one page; [[CleanResult.carrying]] names the revisions it saved before its
+    * last whose text `matcher` still matches.
+    */
+  def clean(edit: CleanEdit, summary: String, matcher: Matcher): F[CleanResult]
 
 trait Central[F[_]]:
   def account(name: String): F[Option[GlobalAccount]]

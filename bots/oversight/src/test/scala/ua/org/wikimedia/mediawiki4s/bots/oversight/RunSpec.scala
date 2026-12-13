@@ -145,7 +145,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
     h.run(twoSites, terminal) shouldBe 1
     h.scenes(0).fake.writes should not be empty
     h.scenes(1).fake.writes shouldBe empty
-    terminal.text should include("wiki b: not verified")
+    terminal.lines should contain("wiki b: not applied")
   }
 
   it should "refuse a text that matches a sensitive string before anything is sent" in {
@@ -438,6 +438,92 @@ class RunSpec extends AnyFlatSpec with Matchers:
     terminal.lines.count(_.startsWith("the global lock declined")) shouldBe 1
   }
 
+  it should "leave no revision saved during the run that carries a string visible" in {
+    // Two edits of the account, then someone else's: the clean edit undoes both, newest first,
+    // and the first undo's revision still holds the older edit's string.
+    val fake = FakeSite(siteA)
+    fake.grant("block", "edit", "suppressrevision", "deletedtext")
+    fake.register(Vandal, 2)
+    fake.writesAfter(startedAt)
+    fake.edit("Article", "ExampleUser", "intro\nend", "start", t(1))
+    fake.edit("Article", Vandal, s"intro\n$Street\nend", "x", t(10))
+    fake.edit("Article", Vandal, s"intro\n$Street\nend\nmore", "x", t(11))
+    fake.edit("Article", Patroller, s"INTRO\n$Street\nend\nmore", "copyedit", t(12))
+    val terminal = ScriptedTerminal(Vector(Street), _ => "yes")
+    runOn(
+      Map("a" -> fake),
+      Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}"),
+      terminal,
+      None
+    )
+    val saved = fake.savedSince(startedAt)
+    saved.size should be >= 2
+    fake.text("Article") shouldBe Some("INTRO\nend")
+    val matcher = Matcher(Seq(Street))
+    saved.filter((_, text, _) => matcher.matches(text)).map(_._3) should not be empty
+    all(saved.filter((_, text, _) => matcher.matches(text)).map(_._3)) shouldBe
+      Hidden(true, false, false, true)
+    terminal.lines.find(_.startsWith("wiki a: ")).get should not include "check"
+    terminal.text should include("revisions saved on the way that carry a string: 1, 1 hidden")
+  }
+
+  it should "ask about the global lock first, then show each wiki's new plan before asking" in {
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB))
+    fakeCentral.grant("centralauth-lock", "centralauth-suppress")
+    val h = Harness(scenes(), central = Some(fakeCentral))
+    val terminal = ScriptedTerminal(
+      Vector(Street, Person),
+      {
+        case p if p.startsWith("apply?")      => "per wiki"
+        case p if p.startsWith("apply on a?") => "yes"
+        case _                                => "no"
+      }
+    )
+    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe 1
+    val events = terminal.events
+    val lockAsked = events.indexWhere(_.startsWith("prompt: apply the global lock?"))
+    lockAsked should be >= 0
+    lockAsked should be < events.indexWhere(_.startsWith("prompt: apply on"))
+    // Wiki a was shown with the name hidden by the lock; it is asked about on its new plan,
+    // shown first, with the local block and the authors hidden item by item.
+    val askedA = events.indexWhere(_.startsWith("prompt: apply on a?"))
+    val shownA = events.take(askedA).filter(_.startsWith("line: wiki a: oversighters"))
+    shownA.head should include("stop: none")
+    shownA.last should include("stop: block (hide name no)")
+    terminal.lines should contain("wiki b: not applied (lock declined)")
+  }
+
+  it should "plan the wikis again and ask before writing when the global lock is not done" in {
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB))
+    fakeCentral.grant("centralauth-lock", "centralauth-suppress")
+    fakeCentral.refuseLocks("internal_api_error")
+    val h = Harness(scenes(), central = Some(fakeCentral))
+    val terminal = ScriptedTerminal(
+      Vector(Street, Person),
+      {
+        case p if p.startsWith("apply?")      => "yes"
+        case p if p.startsWith("apply on a?") => "yes"
+        case _                                => "no"
+      }
+    )
+    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe 1
+    fakeCentral.locks.map(_.hide) shouldBe Vector(true)
+    terminal.lines.count(_.startsWith("the global lock was not done")) shouldBe 1
+    // Each wiki's new plan is shown and asked about before anything is written there.
+    terminal.prompts.count(_.startsWith("apply on a?")) shouldBe 1
+    terminal.prompts.count(_.startsWith("apply on b?")) shouldBe 1
+    val writes = h.scenes(0).fake.writes
+    writes should contain(FakeWrite.Blocked(Vandal, false, false, "Abuse"))
+    writes
+      .collect { case FakeWrite.Suppressed(s, _) => s.hide }
+      .exists(_(Part.Author)) shouldBe true
+    h.scenes(1).fake.writes shouldBe empty
+    terminal.lines should contain("global lock (hide name yes): refused internal_api_error")
+    terminal.lines should contain("wiki b: not applied (lock not done)")
+  }
+
   it should "say where the strings come from when they are read from a file, and never delete it" in {
     val h = Harness(scenes())
     val file = Files.createTempFile("oversight-strings", ".txt")
@@ -451,6 +537,20 @@ class RunSpec extends AnyFlatSpec with Matchers:
     finally Files.deleteIfExists(file)
   }
 
+  it should "warn before the strings are asked for that they will reach the wikis' search" in {
+    val warned = ScriptedTerminal(Vector(Street), _ => "no")
+    Harness(scenes()).run(twoSites :+ "--search-strings", warned) shouldBe 1
+    val warning = warned.events.head
+    warning shouldBe s"line: ${Run.SearchWarning}"
+    Run.SearchWarning should include("search")
+    Run.SearchWarning should include("logged")
+    Run.SearchWarning should not include Street
+    warned.events.indexWhere(_.startsWith("prompt: sensitive string 1")) should be > 0
+    val quiet = ScriptedTerminal(Vector(Street), _ => "no")
+    Harness(scenes()).run(twoSites, quiet) shouldBe 1
+    quiet.lines should not contain Run.SearchWarning
+  }
+
 object RunSpec:
 
   /** Gives `strings` to the hidden prompts, then an empty answer; `answer` to the other prompts.
@@ -459,40 +559,31 @@ object RunSpec:
   final class ScriptedTerminal(strings: Vector[String], answer: String => String) extends Terminal:
     private val printed = ConcurrentLinkedQueue[String]()
     private val asked = ConcurrentLinkedQueue[String]()
+    private val ordered = ConcurrentLinkedQueue[String]()
     private var left = strings
     def readHidden(prompt: String): String =
       asked.add(prompt)
+      ordered.add(s"prompt: $prompt")
       val next = left.headOption.getOrElse("")
       left = left.drop(1)
       next
     def readLine(prompt: String): String =
       asked.add(prompt)
+      ordered.add(s"prompt: $prompt")
       answer(prompt)
-    def println(line: String): Unit = printed.add(line)
+    def println(line: String): Unit =
+      printed.add(line)
+      ordered.add(s"line: $line")
+
+    /** The prompts and the lines in the order they came. */
+    def events: Vector[String] = ordered.asScala.toVector
     def lines: Vector[String] = printed.asScala.toVector
     def prompts: Vector[String] = asked.asScala.toVector
     def text: String = (prompts ++ lines).mkString("\n")
 
   /** `inner` whose contributions fail with `error`. */
-  final class Throwing(inner: SiteReader[Identity], error: Throwable) extends SiteReader[Identity]:
-    def site: Site = inner.site
-    def operator = inner.operator
-    def oversighters = inner.oversighters
-    def account(name: String) = inner.account(name)
-    def contributions(name: String) = throw error
-    def deletedContributions(name: String) = inner.deletedContributions(name)
-    def deletedOf(ns: Int, title: String) = inner.deletedOf(ns, title)
-    def logsBy(name: String) = inner.logsBy(name)
-    def logsAbout(title: String) = inner.logsAbout(title)
-    def window(since: Instant) = inner.window(since)
-    def history(pageId: Long, since: Instant) = inner.history(pageId, since)
-    def revisions(revIds: Seq[Long]) = inner.revisions(revIds)
-    def content(revIds: Seq[Long]) = inner.content(revIds)
-    def diff(from: Long, to: Long) = inner.diff(from, to)
-    def backlinks(title: String) = inner.backlinks(title)
-    def subpages(ns: Int, prefix: String) = inner.subpages(ns, prefix)
-    def search(query: String) = inner.search(query)
-    def abuseLog(name: String) = inner.abuseLog(name)
+  final class Throwing(inner: SiteReader[Identity], error: Throwable) extends Forwarding(inner):
+    override def contributions(name: String) = throw error
 
   /** `inner`, adding `write` to `events` before each write. */
   final class Recording(inner: SiteWriter[Identity], events: ConcurrentLinkedQueue[String])
@@ -505,6 +596,6 @@ object RunSpec:
     def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
       events.add("write")
       inner.suppress(s, r)
-    def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
+    def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
       events.add("write")
       inner.clean(e, s, m)

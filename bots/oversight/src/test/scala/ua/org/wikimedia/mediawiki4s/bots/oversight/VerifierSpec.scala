@@ -34,6 +34,31 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     text.linesIterator.find(_.contains("wiki a")).get should include("rerun")
   }
 
+  it should "report the operator's own revision since the search that still carries the string" in {
+    val (scene, found, plan, _) = run()
+    val other = scene.fake.pageId("Other")
+    plan.sites.head.clean.map(_.pageId) should contain(other)
+    // As a clean edit of several steps leaves it: a revision of the operator's that carries the
+    // string, then the clean current one.
+    val between = scene.fake.edit("Other", "ExampleAdmin", s"one\ntwo\n$Street\nx", "s", t(200))
+    scene.fake.edit("Other", "ExampleAdmin", "one\ntwo\nx", "s", t(201))
+    val check = scene.verify(plan.sites.head, found)
+    check.stillVisible.map(_.id) should contain(between)
+    check.newActivity shouldBe 0
+    Report.state(plan.sites.head, None, Some(check)) shouldBe "check"
+    // Once its text is suppressed, it no longer counts.
+    scene.fake.revdel(between, Hidden(true, false, false, true))
+    scene.verify(plan.sites.head, found).stillVisible.map(_.id) should not contain between
+  }
+
+  it should "verify the same when the window comes a row at a time" in {
+    val (scene, found, plan, _) = run()
+    scene.fake.edit("Article", Vandal, s"intro\nend\n$Street", "again", t(200))
+    val whole = scene.verify(plan.sites.head, found)
+    scene.fake.windowBatch(1)
+    scene.verify(plan.sites.head, found) shouldBe whole
+  }
+
   it should "count someone else's edit during the run whose summary matches" in {
     val (scene, found, plan, _) = run()
     scene.fake.edit("Article", Patroller, "intro\nend\nmore", s"about $Person", t(200))
