@@ -11,10 +11,10 @@ import scala.util.control.NonFatal
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.model.Uri
 
-/** The generator's commands: `snapshot {set} [{endpoint}]` and `generate`. */
+/** The generator's commands: `snapshot {set} [{endpoint}]`, `generate` and `coverage`. */
 object Main:
 
-  private val Usage = "usage: snapshot {set} [{endpoint}] | generate"
+  private val Usage = "usage: snapshot {set} [{endpoint}] | generate | coverage"
 
   def main(args: Array[String]): Unit =
     val status = execute(args.toList, Path.of("").toAbsolutePath, System.err)
@@ -47,6 +47,8 @@ object Main:
       case List("snapshot", set, endpoint) => crawl(set, Some(endpoint))
       case List("generate")                =>
         failing(generator(root).foreach(w => err.println(s"warning: ${oneLine(w)}")))
+      case List("coverage") =>
+        failing(Coverage.write(root, ModuleNames.load()))
       case _ =>
         err.println(Usage)
         2
