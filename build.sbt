@@ -20,8 +20,18 @@ lazy val integrationSettings = Seq(
   }
 )
 
+// The shared model (packages title and record): depends on upickle alone, never on sttp, so that
+// dump and database modules can use it without core.
+lazy val model = project
+  .in(file("model"))
+  .settings(
+    name := "mediawiki4s-model",
+    libraryDependencies += "com.lihaoyi" %% "upickle" % "4.4.1"
+  )
+
 lazy val core = project
   .in(file("core"))
+  .dependsOn(model)
   .settings(
     integrationSettings,
     name := "mediawiki4s-core",
@@ -140,7 +150,7 @@ addCommandAlias("coverageReport", "codegen/run coverage")
 
 lazy val root = project
   .in(file("."))
-  .aggregate(core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen)
+  .aggregate(model, core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen)
   .settings(publish / skip := true)
 
 // Extract dependency source jars to target/dep-sources/ as plain .scala/.java files.
