@@ -6,6 +6,7 @@ import scala.concurrent.{Await, ExecutionContext}
 import scala.concurrent.duration.*
 import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.{Continuation, ParamValue}
+import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import sttp.shared.Identity
 import PageResult.*
@@ -618,5 +619,62 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     intercept[DecodeError](
       wiki.query.generator(links).prop(alphaDecliner).pages.all
     ).getMessage should include("did not advance")
+    backend.assertExhausted()
+  }
+
+  private def unrecognized(name: String) =
+    Reply.json(
+      s"""{"batchcomplete":true,"warnings":[{"code":"unrecognizedvalues","text":"x","data":{"values":["$name"]},"module":"query"}],"query":{"pages":[{"pageid":1,"ns":0,"title":"A"}]}}"""
+    )
+
+  "a prop the wiki does not have" should "fail the query with ModuleUnavailable" in {
+    val (backend, wiki) = setup(
+      q("prop" -> "extracts", "titles" -> "A", "extractsx" -> "1")(unrecognized("extracts"))
+    )
+    the[ModuleUnavailable] thrownBy wiki.query
+      .titles(Seq("A"))
+      .prop(counter("extracts"))
+      .pages
+      .all shouldBe ModuleUnavailable("query+extracts")
+    backend.assertExhausted()
+  }
+
+  it should "fail for a generator the wiki does not have, with the wiki's error as the cause" in {
+    val (backend, wiki) = setup(
+      q("generator" -> "links", "gpllimit" -> "max")(
+        Reply.json("""{"errors":[{"code":"badgenerator","text":"x","module":"query"}]}""")
+      )
+    )
+    val failure = the[ModuleUnavailable] thrownBy wiki.query.generator(links).pages.all
+    failure shouldBe ModuleUnavailable("query+links")
+    failure.getCause shouldBe a[ApiError]
+    backend.assertExhausted()
+  }
+
+  it should "leave another error of a generator query alone" in {
+    val (backend, wiki) = setup(
+      q("generator" -> "links", "gpllimit" -> "max")(
+        Reply.json("""{"errors":[{"code":"badvalue","text":"x","module":"query"}]}""")
+      )
+    )
+    val failure = the[ApiError] thrownBy wiki.query.generator(links).pages.all
+    failure.code shouldBe "badvalue"
+    backend.assertExhausted()
+  }
+
+  it should "name the first prop in request order when two are unavailable" in {
+    val (backend, wiki) = setup(
+      q("prop" -> "alpha|beta", "alphax" -> "1", "betax" -> "1", "titles" -> "A")(
+        Reply.json(
+          """{"batchcomplete":true,"warnings":[{"code":"unrecognizedvalues","text":"x","data":{"values":["beta","alpha"]},"module":"query"}],"query":{"pages":[{"pageid":1,"ns":0,"title":"A"}]}}"""
+        )
+      )
+    )
+    the[ModuleUnavailable] thrownBy wiki.query
+      .titles(Seq("A"))
+      .prop(counter("alpha"))
+      .prop(counter("beta"))
+      .pages
+      .all shouldBe ModuleUnavailable("query+alpha")
     backend.assertExhausted()
   }
