@@ -56,9 +56,11 @@ final case class Verification(
   *     the titles of the window's log rows still missing). An item the reader does not return
   *     counts as not hidden (the safe side): a planned log id that none of these reads returns
   *     stays not hidden, and the wiki keeps asking for a rerun. Where the plan relied on a global
-  *     name hide (`lock` covers the wiki, hides the name, and the local account was not blocked)
-  *     and the hide was not done, the findings' `Author` parts count too, so a rerun plans them
-  *     item by item.
+  *     name hide (`lock` covers the wiki, hides the name, and the local account was not blocked
+  *     when the search read it), the findings' `Author` parts count too, whether or not the lock
+  *     was done: a block that someone else placed between the search and the hide makes
+  *     CentralAuth's local suppression fail on that wiki, so the authors are read, never assumed
+  *     hidden, and a rerun plans what is left item by item.
   *   - `stillVisible`: the anonymous reader's window rows since `findings.windowStart` (none
   *     without one) whose title, summary, user or log parameters `metaMatcher` matches, the
   *     operator's own rows included; and the current revision of each page of a planned clean edit
@@ -137,8 +139,7 @@ object Verifier:
     }
     val relied = Planner.nameHidden(lock.exists(l => l.covers && l.hide), findings.account)
     val authors =
-      if relied && !lock.exists(_.done) then
-        findings.findings.filter(_.parts(Part.Author)).map(_.item -> Set(Part.Author))
+      if relied then findings.findings.filter(_.parts(Part.Author)).map(_.item -> Set(Part.Author))
       else Vector.empty
     val all = suppressed ++ authors
     val parts = all.groupMapReduce(p => key(p._1))(_._2)(_ ++ _)

@@ -177,6 +177,21 @@ final class FakeSite(val site: Site):
     u.blocked = true
     u.stopped = stops
 
+  /** What a global hide that succeeded leaves here (CentralAuth's local suppression): a block with
+    * the name hidden, unless a block is already in force, which makes it fail and leaves the name
+    * visible. Returns whether the name was hidden.
+    */
+  def globalHide(name: String): Boolean =
+    val u = users.getOrElseUpdate(name, newUser(0))
+    if u.blocked then false
+    else
+      u.blocked = true
+      u.stopped = true
+      val hide = (h: Hidden) => h.copy(user = true, suppressed = true)
+      (live ++ archive).filter(_.user == name).foreach(r => r.hidden = hide(r.hidden))
+      logs.filter(_.user == name).foreach(l => l.hidden = hide(l.hidden))
+      true
+
   /** The number of members of the `suppress` group. */
   def oversighters(n: Int): Unit = oversighterCount = n
 

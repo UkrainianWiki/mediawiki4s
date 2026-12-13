@@ -1,12 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
+import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.monad.IdentityMonad
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
 
 class ApplierSpec extends AnyFlatSpec with Matchers:
 
@@ -122,6 +124,160 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val out = Applier.site(boom, "ExampleVandal", plan(fake, r1, r2), matcher, texts)
     out.items.map(_.outcome) shouldBe
       Vector.fill(2)(Outcome.Failed("IllegalStateException"))
+  }
+
+  it should "hide summaries, authors and log entries before older revisions' text" in {
+    val (fake, r1, r2) = newFake()
+    val logId = fake.log("move", "move", "ExampleVandal", Some("Page"), t0.plusSeconds(2))
+    val planned = plan(fake, r1, r2).copy(suppressions =
+      Vector(
+        Suppression(
+          site,
+          ItemType.Revision,
+          Some("Page"),
+          Vector(r1),
+          Set(Part.Text, Part.Summary)
+        ),
+        Suppression(site, ItemType.Logging, None, Vector(logId), Set(Part.Summary)),
+        Suppression(site, ItemType.Revision, Some("Other"), Vector(r2), Set(Part.Author))
+      )
+    )
+    val out = Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+    fake.writes.map {
+      case FakeWrite.Blocked(_, _, _, _) => "block"
+      case FakeWrite.Cleaned(_, _)       => "clean"
+      case FakeWrite.Suppressed(s, _)    => s"${s.itemType} ${s.ids.mkString} ${s.hide.mkString}"
+    } shouldBe Vector(
+      "block",
+      "clean",
+      s"Revision $r1 Summary",
+      s"Logging $logId Summary",
+      s"Revision $r2 Author",
+      s"Revision $r1 Text"
+    )
+    // One outcome per planned id, Done when every part was hidden.
+    out.items.map(i => (i.item.itemType, i.item.id, i.outcome)) shouldBe Vector(
+      (ItemType.Revision, r1, Outcome.Done),
+      (ItemType.Logging, logId, Outcome.Done),
+      (ItemType.Revision, r2, Outcome.Done)
+    )
+  }
+
+  it should "report the refusal of either half of a suppression sent in two" in {
+    val (fake, r1, r2) = newFake()
+    // r2 stays the current revision of Other, whose text cannot be hidden.
+    val planned = plan(fake, r1, r2, block = false).copy(suppressions =
+      Vector(
+        Suppression(
+          site,
+          ItemType.Revision,
+          Some("Other"),
+          Vector(r2),
+          Set(Part.Text, Part.Summary)
+        )
+      )
+    )
+    val out = Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+    out.items.map(_.outcome) shouldBe Vector(Outcome.Refused("revdelete-hide-current"))
+    fake.writes.count(_.isInstanceOf[FakeWrite.Suppressed]) shouldBe 2
+  }
+
+  /** A writer that answers `Done` to everything and records what it was asked. */
+  private final class Recording(val index: Int, log: ConcurrentLinkedQueue[(Int, String, String)])
+      extends SiteWriter[Identity]:
+    def site: Site = ApplierSpec.this.site
+    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+      log.add((index, "block", ""))
+      Outcome.Done
+    def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+      val step = if s.itemType != ItemType.Logging && s.hide(Part.Text) then "text" else "meta"
+      log.add((index, step, s.target.getOrElse(s"${s.itemType} ${s.ids.mkString(",")}")))
+      s.ids.map(id => ItemOutcome(ItemRef(site, s.itemType, id, None, s.target), Outcome.Done))
+    def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
+      log.add((index, "clean", e.title))
+      Outcome.Done
+
+  private def spreadPlan: SitePlan =
+    def edit(title: String, rev: Long) = CleanEdit(site, rev, title, rev, CleanKind.Redact, "p")
+    def rev(title: String, ids: Long*) =
+      Suppression(site, ItemType.Revision, Some(title), ids.toVector, Set(Part.Text, Part.Summary))
+    SitePlan(
+      site,
+      1,
+      Some(new Stop.LocalBlock(site, hideName = false, reblock = false)),
+      Vector(edit("A", 1), edit("B", 2), edit("C", 3)),
+      Vector(
+        rev("A", 10, 11),
+        rev("B", 20),
+        Suppression(site, ItemType.Logging, None, Vector(5), Set(Part.Summary)),
+        rev("C", 30),
+        Suppression(site, ItemType.Logging, None, Vector(6), Set(Part.Text)),
+        rev("D", 40)
+      ),
+      Vector.empty
+    )
+
+  it should "split a site's work over its writers by page, step by step" in {
+    val log = ConcurrentLinkedQueue[(Int, String, String)]()
+    val writers = Vector.tabulate(2)(Recording(_, log))
+    val out = Applier.site(
+      writers,
+      Parallel.sequential[Identity],
+      "ExampleVandal",
+      spreadPlan,
+      matcher,
+      texts
+    )
+    val done = log.asScala.toVector
+    // The steps in the exposure order, each ended on every writer before the next.
+    done.map(_._2).distinct shouldBe Vector("block", "clean", "meta", "text")
+    done.map(_._2) shouldBe done.map(_._2).sortBy(Vector("block", "clean", "meta", "text").indexOf)
+    done.head shouldBe (0, "block", "")
+    // A page's clean edit and its suppressions stay on one writer, pages dealt in plan order.
+    def writersOf(page: String) = done.filter(_._3 == page).map(_._1).distinct
+    writersOf("A") shouldBe Vector(0)
+    writersOf("B") shouldBe Vector(1)
+    writersOf("C") shouldBe Vector(0)
+    writersOf("D") shouldBe Vector(1)
+    done.filter(_._3 == "A").map(_._2) shouldBe Vector("clean", "meta", "text")
+    // Log entries, which have no page, are dealt in turn.
+    done.collect { case (w, "meta", "Logging 5") => w } shouldBe Vector(0)
+    done.collect { case (w, "meta", "Logging 6") => w } shouldBe Vector(1)
+    out.clean.map(_._1.title) shouldBe Vector("A", "B", "C")
+    out.items.map(_.item.id) shouldBe Vector(10L, 11L, 20L, 5L, 30L, 6L, 40L)
+    out.items.map(_.outcome).distinct shouldBe Vector(Outcome.Done)
+  }
+
+  it should "run the writers of a step at once and start a step only after the last one ended" in {
+    val writers = 3
+    val events = ConcurrentLinkedQueue[String]()
+    val cleaning = CountDownLatch(writers)
+    val together = ConcurrentLinkedQueue[Boolean]()
+    final class Gated(index: Int) extends SiteWriter[Identity]:
+      def site: Site = ApplierSpec.this.site
+      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
+      def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+        events.add("suppress")
+        s.ids.map(id => ItemOutcome(ItemRef(site, s.itemType, id, None, s.target), Outcome.Done))
+      def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
+        cleaning.countDown()
+        // Returns only once every writer is cleaning: the three ran at once.
+        together.add(cleaning.await(30, TimeUnit.SECONDS))
+        events.add("cleaned")
+        Outcome.Done
+    val out = Applier.site(
+      Vector.tabulate(writers)(Gated(_)),
+      Parallel.threads,
+      "ExampleVandal",
+      spreadPlan,
+      matcher,
+      texts
+    )
+    together.asScala.toVector shouldBe Vector.fill(3)(true)
+    val order = events.asScala.toVector
+    order.lastIndexOf("cleaned") should be < order.indexOf("suppress")
+    out.clean.map(_._1.title) shouldBe Vector("A", "B", "C")
+    out.items.map(_.item.id) shouldBe Vector(10L, 11L, 20L, 5L, 30L, 6L, 40L)
   }
 
   it should "lock globally" in {
