@@ -16,16 +16,17 @@ object Report:
   ): String = render(plan, global, outcomes, checks, Vector.empty)
 
   /** The run report: the global lock, then per wiki its state ([[state]]), what was done and what
-    * failed with the wiki's code, then a line `wiki {id}: not searched` for each id of
+    * failed with the wiki's code, then a line `wiki {id}: not searched: {why}` for each wiki of
     * `notSearched` (a wiki the central wiki could not place, or one the bot could not open or
-    * search).
+    * search; `why` is the bot's own text or a `SafeError` description), followed, when `outcomes`
+    * holds the wiki's block made before the search, by its outcome.
     */
   def render(
       plan: Plan,
       global: Option[Outcome],
       outcomes: Vector[SiteOutcome],
       checks: Vector[Verification],
-      notSearched: Vector[String]
+      notSearched: Vector[(String, String)]
   ): String =
     val head = plan.global match
       case None       => "global lock: none"
@@ -79,7 +80,13 @@ object Report:
           (if reasons.isEmpty then "" else reasons.mkString(" (", ", ", ")"))
       ) ++ verified).map("  " + _)
     }
-    val unsearched = notSearched.map(id => s"wiki $id: not searched")
+    val unsearched = notSearched.flatMap { (id, why) =>
+      Vector(s"wiki $id: not searched: $why") ++
+        outcomes
+          .find(_.site.id == id)
+          .flatMap(_.stop)
+          .map(o => s"  stop before the search: ${outcome(o)}")
+    }
     (head +: (sites ++ unsearched)).mkString("", "\n", "\n")
 
   /** A wiki's state after the run: `rerun` (something planned is not hidden or the account acted

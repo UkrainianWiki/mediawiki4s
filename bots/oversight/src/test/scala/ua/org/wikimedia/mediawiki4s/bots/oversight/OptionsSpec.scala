@@ -19,6 +19,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         "--name-level",
         "everywhere",
         "--global",
+        "--lock",
         "--site",
         "a=http://localhost:8080/api.php",
         "--site",
@@ -60,6 +61,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
           Site("b", uri"http://localhost:8081/api.php")
         ),
         global = true,
+        lock = true,
         central = Site("meta.example.org", uri"https://meta.example.org/w/api.php"),
         since = Some(Instant.parse("2026-01-01T00:00:00Z")),
         stringsFile = Some(Path.of("strings.txt")),
@@ -79,6 +81,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
     options.level shouldBe NameLevel.Metadata
     options.central shouldBe Site("meta.wikimedia.org", uri"https://meta.wikimedia.org/w/api.php")
     options.global shouldBe false
+    options.lock shouldBe false
     options.parallelism shouldBe None
     options.writers shouldBe 4
     options.texts shouldBe Texts.Default
@@ -101,6 +104,18 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
   it should "refuse a missing account, naming the option" in {
     val left = Options.parse(Seq("--site", "a=http://localhost:8080/api.php"))
     left.left.toOption.get should include("--account")
+  }
+
+  it should "refuse an account name without a letter or a digit, naming the option" in {
+    val left = Options.parse(Seq("--account", "!?", "--site", "a=http://localhost:8080/api.php"))
+    left.left.toOption.get should include("--account")
+  }
+
+  it should "take the lock on a given list of sites" in {
+    val options = Options.parse(base :+ "--lock").toOption.get
+    options.lock shouldBe true
+    options.global shouldBe false
+    Options.Usage should include("--lock")
   }
 
   it should "refuse a run without sites" in {

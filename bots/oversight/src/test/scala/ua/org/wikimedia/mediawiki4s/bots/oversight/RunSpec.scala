@@ -196,7 +196,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       fakeCentral.locks.map(_.hide) shouldBe Vector(false)
       events.asScala.toVector.head shouldBe "lock"
       events.asScala.count(_ == "write") should be > 0
-      terminal.text should include("wiki xxwiki: not searched")
+      terminal.lines.count(_.startsWith("wiki xxwiki: not searched")) shouldBe 1
       val file = Files.readString(out, UTF_8)
       file.linesIterator.toVector should contain("unsearched xxwiki")
       terminal.text should include("something is left")
@@ -232,12 +232,96 @@ class RunSpec extends AnyFlatSpec with Matchers:
       prompt =>
         if prompt.startsWith("stop first?") then
           h.scenes.head.fake.reads("contributions") shouldBe 0
-          "yes"
-        else "no"
+        "yes"
     )
     h.run(Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}", "--stop-first"), terminal)
-    h.scenes.head.fake.writes shouldBe Vector(FakeWrite.Blocked(Vandal, false, false, "Abuse"))
+    val writes = h.scenes.head.fake.writes
+    writes.head shouldBe FakeWrite.Blocked(Vandal, false, false, "Abuse")
+    writes.collect { case b: FakeWrite.Blocked => b } should have size 1
+    writes.size should be > 1
     terminal.text should include("block (hide name no): done")
+  }
+
+  it should "keep the outcome of a block made first on a wiki whose search then failed" in {
+    val all = Vector(RunScene(siteA))
+    val failing = Throwing(all.head.fake.reader(), ApiError("badvalue", "x"))
+    val h = Harness(all, readers = Map("a" -> failing))
+    val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
+    h.run(Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}", "--stop-first"), terminal)
+    val lines = terminal.lines
+    val at = lines.indexOf("wiki a: not searched: ApiError(badvalue)")
+    at should be >= 0
+    lines(at + 1) shouldBe "  stop before the search: done"
+  }
+
+  it should "mask every string and the name in a preview or a title before cutting it" in {
+    val fake = FakeSite(siteA)
+    fake.grant("block", "edit", "suppressrevision", "deletedtext")
+    fake.register(Vandal, 3)
+    // The cut 24 characters after the street falls inside the name, and inside the person.
+    fake.edit("Notes", Patroller, "intro", "start", t(1))
+    fake.edit("Notes", Vandal, s"intro\n$Street signed by: [[User:$Vandal]] end", "x", t(10))
+    fake.edit("Other", Patroller, "one", "start", t(2))
+    fake.edit("Other", Vandal, s"one\n$Street ${"x" * 20}$Person tail", "x", t(11))
+    fake.edit(s"Notes on $Street", Patroller, "two", "start", t(3))
+    fake.edit(s"Notes on $Street", Vandal, s"two\n$Street", "x", t(12))
+    val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
+    Run(
+      Options.parse(Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}")).toOption.get,
+      terminal,
+      site => OpenSite(site, idle, TestSession.user, Vector(idle)),
+      _ => fake.reader(anonymous = true),
+      None,
+      _ => Vector(fake.reader()),
+      _ => Vector(fake.writer),
+      Parallel.sequential[Identity],
+      () => startedAt
+    )
+    val printed = terminal.text.toLowerCase(Locale.ROOT)
+    terminal.lines.count(_.startsWith("  clean page ")) shouldBe 3
+    for
+      whole <- Vector(Vandal, "Example Street", Person)
+      n <- 4 to whole.length
+    do printed should not include whole.take(n).toLowerCase(Locale.ROOT)
+    terminal.text should include("█")
+  }
+
+  it should "lock a hand-made list of wikis with --lock, searching only those" in {
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB))
+    fakeCentral.grant("centralauth-lock")
+    val h = Harness(Vector(RunScene(siteA)), central = Some(fakeCentral))
+    val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
+    h.run(Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}", "--lock"), terminal)
+    fakeCentral.locks.map(_.hide) shouldBe Vector(false)
+    terminal.text should include("global lock (hide name no): done")
+    terminal.text should not include "wiki b"
+  }
+
+  it should "plan the chosen wikis again without the lock when the operator declines it" in {
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB))
+    fakeCentral.grant("centralauth-lock", "centralauth-suppress")
+    val h = Harness(scenes(), central = Some(fakeCentral))
+    val terminal = ScriptedTerminal(
+      Vector(Street, Person),
+      {
+        case p if p.startsWith("apply?")      => "per wiki"
+        case p if p.startsWith("apply on a?") => "yes"
+        case _                                => "no"
+      }
+    )
+    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe 1
+    terminal.lines.filter(_.startsWith("plan:")) should have size 1
+    terminal.lines.filter(_.contains("hide name yes")) should not be empty
+    fakeCentral.locks shouldBe empty
+    val writes = h.scenes(0).fake.writes
+    writes should contain(FakeWrite.Blocked(Vandal, false, false, "Abuse"))
+    writes
+      .collect { case FakeWrite.Suppressed(s, _) => s.hide }
+      .exists(_(Part.Author)) shouldBe true
+    h.scenes(1).fake.writes shouldBe empty
+    terminal.lines.count(_.startsWith("the global lock declined")) shouldBe 1
   }
 
   it should "say where the strings come from when they are read from a file, and never delete it" in {

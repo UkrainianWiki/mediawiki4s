@@ -164,6 +164,23 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       "suppress a type=Logging ids=30 hide=Target",
       "unsearched xxwiki"
     )
-    val report = Report.render(plan, None, Vector.empty, Vector.empty, Vector("xxwiki"))
-    report.linesIterator.toVector should contain("wiki xxwiki: not searched")
+    val stopped = SiteOutcome(
+      Site("b", uri"http://localhost/b/api.php"),
+      Some(Outcome.Done),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty
+    )
+    val report = Report.render(
+      plan,
+      None,
+      Vector(stopped),
+      Vector.empty,
+      Vector("xxwiki" -> "no address", "b" -> "ApiError(badvalue)")
+    )
+    report.linesIterator.toVector.takeRight(3) shouldBe Vector(
+      "wiki xxwiki: not searched: no address",
+      "wiki b: not searched: ApiError(badvalue)",
+      "  stop before the search: done"
+    )
   }

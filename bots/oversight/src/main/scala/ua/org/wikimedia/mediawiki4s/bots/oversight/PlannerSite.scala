@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import ua.org.wikimedia.mediawiki4s.bots.Masking
-
 /** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
   *
   *   - Stop, on a wiki that is not excluded and where the account exists: when a block already
@@ -130,6 +128,12 @@ private[oversight] final class PlannerSite(
       }
       .sortBy(s => (s.itemType.ordinal, s.target.isDefined, s.target.getOrElse(""), s.ids.head))
 
+  /** The characters of a preview kept around each masked span. */
+  private val PreviewContext = 24
+
+  /** The clean edit of a dirty page; its preview is the current text with the strings and, unless
+    * the name is not sensitive, the account's name masked ([[Display]]).
+    */
   private def cleanEdit(page: PageState): CleanEdit =
     val text = page.currentText
     CleanEdit(
@@ -138,7 +142,7 @@ private[oversight] final class PlannerSite(
       page.page.title,
       page.current.revId,
       cleanKind(page),
-      Masking.mask(text, textMatcher.spans(text))
+      Display.masked(text, textMatcher, level, accountName, PreviewContext)
     )
 
   /** `Restore` when every revision since the last clean one is the account's; `Undo` of the

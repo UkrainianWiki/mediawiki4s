@@ -11,8 +11,13 @@ import ua.org.wikimedia.mediawiki4s.bots.{Site, Sites}
   *
   * @param sites
   *   the wikis given with `--site`; with `global`, the wikis of the global account are added
+  * @param global
+  *   the wikis of the global account are searched, and the global lock is planned
+  * @param lock
+  *   the global lock is planned on a run over the given wikis alone (a steward's hand-made list);
+  *   it covers the given wikis whose id is the database name the central wiki gives
   * @param central
-  *   the wiki where the global account is read and locked (only with `global`)
+  *   the wiki where the global account is read and locked (only with `global` or `lock`)
   * @param writers
   *   workers per wiki where the operator has `noratelimit`
   * @param excluded
@@ -23,6 +28,7 @@ final case class Options(
     level: NameLevel,
     sites: Vector[Site],
     global: Boolean,
+    lock: Boolean,
     central: Site,
     since: Option[Instant],
     stringsFile: Option[Path],
@@ -35,7 +41,7 @@ final case class Options(
     texts: Texts
 ):
   override def toString: String =
-    s"Options($level, ${sites.size} sites, global $global, writers $writers)"
+    s"Options($level, ${sites.size} sites, global $global, lock $lock, writers $writers)"
 
 object Options:
 
@@ -46,8 +52,11 @@ object Options:
   val Usage: String =
     """usage: oversight --account NAME (--global | --site ID=ENDPOINT ...) [options]
       |  --name-level not-sensitive|metadata|everywhere   how far the name is sensitive (metadata)
-      |  --global                 the wikis of the global account, read on the central wiki
+      |  --global                 the wikis of the global account, read on the central wiki,
+      |                           and the global lock
       |  --site ID=ENDPOINT       a wiki by its API endpoint (repeatable)
+      |  --lock                   the global lock on a run over the given sites alone (the lock
+      |                           needs --global or --lock; a site's ID must be its database name)
       |  --central HOST           the central wiki (meta.wikimedia.org)
       |  --since ISO              start the search no later than this time or date
       |  --strings-file PATH      read the strings from a file (one a line; not deleted)
@@ -62,7 +71,7 @@ object Options:
       |  --lock-reason TEXT       the global lock's reason
       |  --block-reason TEXT      the local block's reason""".stripMargin
 
-  private val Flags = Set("--global", "--search-strings", "--stop-first")
+  private val Flags = Set("--global", "--lock", "--search-strings", "--stop-first")
   private val Valued = Set(
     "--account",
     "--name-level",
@@ -112,7 +121,12 @@ object Options:
       case Some(t) if t.trim.isEmpty => Left(s"$name needs a text that is not blank")
       case Some(t)                   => Right(t)
     for
-      account <- last("--account").filter(_.trim.nonEmpty).toRight("--account NAME is required")
+      account <- last("--account").toRight("--account NAME is required")
+      _ <- Either.cond(
+        Matcher.normalised(account).nonEmpty,
+        (),
+        "--account: a name with letters or digits"
+      )
       level <- last("--name-level").fold(Right(NameLevel.Metadata))(nameLevel)
       sites <- traverse(all("--site"))(site)
       _ <- Either.cond(
@@ -145,6 +159,7 @@ object Options:
       level,
       sites,
       has("--global"),
+      has("--lock"),
       Site.wikimedia(central, "https://" + central),
       since,
       stringsFile.headOption,

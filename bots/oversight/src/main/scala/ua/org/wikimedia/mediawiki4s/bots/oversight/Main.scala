@@ -31,9 +31,10 @@ import ua.org.wikimedia.mediawiki4s.session.Credentials
 object Run:
 
   /** `open` logs in to a wiki; `anonymous` reads it as anyone does; `central` reads and locks the
-    * global account (needed with `--global`); `readersOf` and `writersOf` give one reader and one
-    * writer per worker of an open wiki (the first reader is the one the account-level reads use);
-    * `parallel` runs the workers' shares; `clock` gives the time the search starts.
+    * global account (needed with `--global` or `--lock`); `readersOf` and `writersOf` give one
+    * reader and one writer per worker of an open wiki (the first reader is the one the
+    * account-level reads use); `parallel` runs the workers' shares; `clock` gives the time the
+    * search starts.
     */
   def apply(
       options: Options,
@@ -134,12 +135,13 @@ private final class RunSession(
       else Right(strings)
     }
 
-  /** The global account and the operator's rights on the central wiki, with `--global`. */
+  /** The global account and the operator's rights on the central wiki, with `--global` or `--lock`.
+    */
   private def globalAccount(): Either[Int, Global] =
-    if !options.global then Right(Global(None, Set.empty))
+    if !options.global && !options.lock then Right(Global(None, Set.empty))
     else
       central match
-        case None    => throw UsageError("--global needs the central wiki")
+        case None    => throw UsageError("--global and --lock need the central wiki")
         case Some(c) =>
           val account = c.account(name)
           val rights = c.rights
@@ -147,28 +149,37 @@ private final class RunSession(
           Right(Global(account, rights))
 
   private def work(sensitive: Sensitive, global: Global): Int =
-    val fromCentral = global.account.toVector.flatMap(a => a.attached ++ a.unattached)
+    val fromCentral =
+      global.account.filter(_ => options.global).toVector.flatMap(a => a.attached ++ a.unattached)
     val sites = (fromCentral ++ options.sites).distinctBy(_.id)
-    val unplaced =
-      global.account.toVector.flatMap(_.unplaced).distinct.filterNot(id => sites.exists(_.id == id))
-    unplaced.foreach(id => say(s"wiki $id: not searched (the central wiki gives no address)"))
+    val unplaced = global.account
+      .filter(_ => options.global)
+      .toVector
+      .flatMap(_.unplaced)
+      .distinct
+      .filterNot(id => sites.exists(_.id == id))
+      .map(_ -> "no address on the central wiki")
     if sites.isEmpty then
       say("no wiki to work on")
       1
     else
       val opened = FanOut.run(sites, options.parallelism)(open)
-      opened.collectFirst { case (_, Left(e: UsageError)) => e } match
-        case Some(e) => throw e
-        case None    =>
-          val ready = opened.collect { case (_, Right(o)) => o }
-          val unopened = opened.collect { case (site, Left(e)) =>
-            say(s"wiki ${site.id}: not opened: ${SafeError.describe(e)}")
-            site.id
-          }
-          ready.foreach(o => say(s"wiki ${o.site.id}: logged in, ${o.writers.size} writer(s)"))
-          val stopped =
-            if options.stopFirst then stopFirst(sensitive, global, ready) else StopFirst.None
-          searchAndClean(sensitive, global, ready, stopped, unplaced ++ unopened)
+      opened.collectFirst { case (_, Left(e: UsageError)) => e }.foreach(e => throw e)
+      val ready = opened.collect { case (_, Right(o)) => o }
+      val unopened = opened.collect { case (site, Left(e)) =>
+        site.id -> s"not opened, ${SafeError.describe(e)}"
+      }
+      ready.foreach(o => say(s"wiki ${o.site.id}: logged in, ${o.writers.size} writer(s)"))
+      val stopped =
+        if options.stopFirst then stopFirst(sensitive, global, ready) else StopFirst.None
+      val searched = search(sensitive, ready, stopped)
+      val notSearched = unplaced ++ unopened ++ searched.failed
+      val plan = planOf(sensitive, global, searched.inputs.map(_._2), global.rights)
+      show(plan, sensitive, stopped, notSearched)
+      val run = choose(plan, stopped).map(replanned(_, plan, sensitive, global, searched))
+      val applied = applyChosen(run, plan, sensitive, global, ready, searched, stopped)
+      val checks = verify(applied, sensitive, global, searched)
+      report(applied.plan, applied.global, applied.outcomes, checks, notSearched)
 
   /** The stop alone (the global lock, the local blocks), planned from the accounts as they are now,
     * shown, and applied once the operator answers `yes`.
@@ -185,15 +196,7 @@ private final class RunSession(
         say(s"wiki ${o.site.id}: cannot be stopped first: ${SafeError.describe(e)}")
         None
     }
-    val plan = Planner.plan(
-      options.level,
-      name,
-      global.account,
-      global.rights,
-      inputs,
-      sensitive.textMatcher,
-      PlanOptions(stop = true, excluded = options.excluded)
-    )
+    val plan = planOf(sensitive, global, inputs, global.rights)
     val blocks = plan.sites.filter(_.stop.isDefined)
     if plan.global.isEmpty && blocks.isEmpty then
       say("stop first: nothing to stop")
@@ -238,13 +241,10 @@ private final class RunSession(
           inputs.map(i => i.findings.site.id -> i.findings.account).toMap
         )
 
-  private def searchAndClean(
-      sensitive: Sensitive,
-      global: Global,
-      ready: Vector[OpenSite],
-      stopped: StopFirst,
-      unsearchedSoFar: Vector[String]
-  ): Int =
+  /** The findings of every open wiki, each with the operator's rights there (printed); the wikis
+    * whose search failed, with the failure's safe description.
+    */
+  private def search(sensitive: Sensitive, ready: Vector[OpenSite], stopped: StopFirst): Searched =
     val startedAt = clock()
     val findOptions = FindOptions(options.since, options.searchStrings)
     val searched = FanOut.each(ready, options.parallelism) { o =>
@@ -260,58 +260,105 @@ private final class RunSession(
       o -> input.copy(findings = input.findings.copy(account = account))
     }
     val failed = ready.zip(searched).collect { case (o, Left(e)) =>
-      say(s"wiki ${o.site.id}: not searched: ${SafeError.describe(e)}")
-      o.site.id
+      o.site.id -> SafeError.describe(e)
     }
     inputs.foreach { (o, input) =>
       val rights = ShownRights.map(r => s"$r ${Report.yesNo(input.operator.hasRight(r))}")
       say(s"wiki ${o.site.id}: rights: ${rights.mkString(", ")}")
     }
-    val notSearched = unsearchedSoFar ++ failed
-    val plan = Planner.plan(
+    Searched(inputs, failed)
+
+  private def planOf(
+      sensitive: Sensitive,
+      global: Global,
+      inputs: Vector[SiteInput],
+      centralRights: Set[String]
+  ): Plan =
+    Planner.plan(
       options.level,
       name,
       global.account,
-      global.rights,
-      inputs.map(_._2),
+      centralRights,
+      inputs,
       sensitive.textMatcher,
       PlanOptions(stop = true, excluded = options.excluded)
     )
-    show(plan, sensitive, stopped, notSearched)
-    val opened = inputs.map((o, i) => o.site.id -> (o, i.findings)).toMap
-    val pendingGlobal = plan.global.filter(_ => !stopped.lock.contains(Outcome.Done))
-    def pendingStop(sp: SitePlan) =
-      sp.stop.filter(_ => !stopped.blocks.get(sp.site.id).contains(Outcome.Done))
+
+  /** The global lock still to send: planned and not done by a stop first. */
+  private def pendingGlobal(plan: Plan, stopped: StopFirst): Option[Stop.GlobalLock] =
+    plan.global.filter(_ => !stopped.lock.contains(Outcome.Done))
+
+  /** What the operator applies: everything (`yes`), nothing (any other answer), or the lock and
+    * each wiki with work by its own answer (`per wiki`); a wiki without work is always taken, so
+    * that it is verified.
+    */
+  private def choose(plan: Plan, stopped: StopFirst): Option[Choice] =
+    val pending = pendingGlobal(plan, stopped)
     def hasWork(sp: SitePlan) =
-      pendingStop(sp).isDefined || sp.clean.nonEmpty || sp.suppressions.nonEmpty
+      sp.stop.exists(_ => !stopped.blocks.get(sp.site.id).contains(Outcome.Done)) ||
+        sp.clean.nonEmpty || sp.suppressions.nonEmpty
+    val all = plan.sites.map(_.site.id).toSet
     val working = plan.sites.filter(hasWork)
-    val choice: Option[Choice] =
-      if pendingGlobal.isEmpty && working.isEmpty then
-        say("nothing to apply")
-        Some(Choice(lock = false, sites = plan.sites.map(_.site.id).toSet))
-      else
-        ask("apply? (yes / no / per wiki) ") match
-          case "yes"      => Some(Choice(pendingGlobal.isDefined, plan.sites.map(_.site.id).toSet))
-          case "per wiki" =>
-            val lock = pendingGlobal.isDefined && ask("apply the global lock? (yes / no) ") == "yes"
-            val chosen = working.filter(sp => ask(s"apply on ${sp.site.id}? (yes / no) ") == "yes")
-            val idle = plan.sites.filterNot(hasWork)
-            Some(Choice(lock, (chosen ++ idle).map(_.site.id).toSet))
-          case _ =>
-            say("nothing applied")
-            None
-    val globalOutcome = choice match
-      case Some(c) if c.lock =>
-        val outcome = Applier.global(central.get, name, pendingGlobal.get, texts)
+    if pending.isEmpty && working.isEmpty then
+      say("nothing to apply")
+      Some(Choice(lock = false, lockDeclined = false, all))
+    else
+      ask("apply? (yes / no / per wiki) ") match
+        case "yes"      => Some(Choice(pending.isDefined, lockDeclined = false, all))
+        case "per wiki" =>
+          val lock = pending.isDefined && ask("apply the global lock? (yes / no) ") == "yes"
+          val chosen = working.filter(sp => ask(s"apply on ${sp.site.id}? (yes / no) ") == "yes")
+          val idle = plan.sites.filterNot(hasWork)
+          Some(Choice(lock, pending.isDefined && !lock, (chosen ++ idle).map(_.site.id).toSet))
+        case _ =>
+          say("nothing applied")
+          None
+
+  /** The plan to apply: as shown, or, when the operator declined the global lock, planned again
+    * without it (the author hidden item by item, the local blocks), which the operator is told.
+    */
+  private def replanned(
+      choice: Choice,
+      plan: Plan,
+      sensitive: Sensitive,
+      global: Global,
+      searched: Searched
+  ): (Choice, Plan) =
+    if !choice.lockDeclined then (choice, plan)
+    else
+      say(
+        "the global lock declined: the chosen wikis are planned again without it " +
+          "(the author hidden item by item, local blocks)"
+      )
+      (choice, planOf(sensitive, global, searched.inputs.map(_._2), Set.empty))
+
+  /** The global lock (when chosen), then every chosen wiki at once; a block already done by a stop
+    * first is not sent again and keeps its outcome, also on a wiki not applied or not searched.
+    */
+  private def applyChosen(
+      run: Option[(Choice, Plan)],
+      shown: Plan,
+      sensitive: Sensitive,
+      global: Global,
+      ready: Vector[OpenSite],
+      searched: Searched,
+      stopped: StopFirst
+  ): Applied =
+    val plan = run.fold(shown)(_._2)
+    val chosen = run.fold(Set.empty[String])(_._1.sites)
+    val globalOutcome = run match
+      case Some((c, _)) if c.lock =>
+        val outcome = Applier.global(central.get, name, pendingGlobal(shown, stopped).get, texts)
         say(s"global lock: ${Report.outcome(outcome)}")
         Some(outcome)
       case _ => stopped.lock
-    val chosenPlans = plan.sites.filter(sp => choice.exists(_.sites(sp.site.id)))
+    val byId = searched.inputs.map((o, _) => o.site.id -> o).toMap
+    val chosenPlans = plan.sites.filter(sp => chosen(sp.site.id))
     val applied = FanOut.each(chosenPlans, options.parallelism) { sp =>
-      val (o, _) = opened(sp.site.id)
       val done = stopped.blocks.get(sp.site.id).filter(_ == Outcome.Done)
       val toApply = if done.isDefined then sp.copy(stop = None) else sp
-      val out = Applier.site(writersOf(o), parallel, name, toApply, sensitive.textMatcher, texts)
+      val out = Applier
+        .site(writersOf(byId(sp.site.id)), parallel, name, toApply, sensitive.textMatcher, texts)
       if done.isDefined then out.copy(stop = done) else out
     }
     val appliedOutcomes = chosenPlans.zip(applied).flatMap {
@@ -320,44 +367,49 @@ private final class RunSession(
         say(s"wiki ${sp.site.id}: apply stopped: ${SafeError.describe(e)}")
         None
     }
-    // A wiki stopped first but not applied keeps the outcome of its block.
-    val stopOnly = plan.sites.collect {
-      case sp if !chosenPlans.contains(sp) && stopped.blocks.contains(sp.site.id) =>
-        SiteOutcome(
-          sp.site,
-          stopped.blocks.get(sp.site.id),
-          Vector.empty,
-          Vector.empty,
-          Vector.empty
-        )
+    val withOutcome = appliedOutcomes.map(_.site.id).toSet
+    val stopOnly = ready.collect {
+      case o if stopped.blocks.contains(o.site.id) && !withOutcome(o.site.id) =>
+        SiteOutcome(o.site, stopped.blocks.get(o.site.id), Vector.empty, Vector.empty, Vector.empty)
     }
-    val outcomes = appliedOutcomes ++ stopOnly
-    val toVerify = appliedOutcomes.map(_.site.id).toSet
-    val verifyPlans = plan.sites.filter(sp => toVerify(sp.site.id))
-    val verified = FanOut.each(verifyPlans, options.parallelism) { sp =>
-      val (o, findings) = opened(sp.site.id)
-      val lock = LockResult.on(sp.site, plan.global, globalOutcome, global.account)
-      Verifier.verify(
-        readersOf(o).head,
-        anonymous(sp.site),
-        name,
-        sp,
-        findings,
-        sensitive,
-        lock
-      )
+    Applied(plan, globalOutcome, appliedOutcomes ++ stopOnly, withOutcome)
+
+  /** Every applied wiki read again: the operator's reader, an anonymous one, and the planned lock
+    * as it bears on the wiki (with the global account the planner used).
+    */
+  private def verify(
+      applied: Applied,
+      sensitive: Sensitive,
+      global: Global,
+      searched: Searched
+  ): Vector[Verification] =
+    val inputs = searched.inputs.map((o, i) => o.site.id -> (o, i.findings)).toMap
+    val toVerify = applied.plan.sites.filter(sp => applied.applied(sp.site.id))
+    val verified = FanOut.each(toVerify, options.parallelism) { sp =>
+      val (o, findings) = inputs(sp.site.id)
+      val lock = LockResult.on(sp.site, applied.plan.global, applied.global, global.account)
+      Verifier.verify(readersOf(o).head, anonymous(sp.site), name, sp, findings, sensitive, lock)
     }
-    val checks = verifyPlans.zip(verified).flatMap {
+    toVerify.zip(verified).flatMap {
       case (_, Right(check)) => Some(check)
       case (sp, Left(e))     =>
         say(s"wiki ${sp.site.id}: not verified: ${SafeError.describe(e)}")
         None
     }
+
+  /** The report, the hand-offs, the saved plan and the last line; the exit code. */
+  private def report(
+      plan: Plan,
+      globalOutcome: Option[Outcome],
+      outcomes: Vector[SiteOutcome],
+      checks: Vector[Verification],
+      notSearched: Vector[(String, String)]
+  ): Int =
     Report.render(plan, globalOutcome, outcomes, checks, notSearched).linesIterator.foreach(say)
     Report.handOffs(plan, outcomes).linesIterator.foreach(say)
     val saved = options.planOut.forall { path =>
       try
-        Files.writeString(path, Report.planFile(plan, notSearched), UTF_8)
+        Files.writeString(path, Report.planFile(plan, notSearched.map(_._1)), UTF_8)
         say("plan saved")
         true
       catch
@@ -372,7 +424,7 @@ private final class RunSession(
         checks.find(_.site.id == sp.site.id)
       )
     }
-    val left = states.filter(_._2 != "clean") ++ notSearched.map(_ -> "not searched")
+    val left = states.filter(_._2 != "clean") ++ notSearched.map(_._1 -> "not searched")
     if left.isEmpty && saved then
       say("every wiki verified clean")
       0
@@ -386,17 +438,18 @@ private final class RunSession(
       1
 
   /** The plan as the operator reviews it: per wiki its stop, counts, hand-off reasons and each
-    * clean edit's page with its title and preview masked.
+    * clean edit's page with its title and preview masked ([[Display]]); the wikis not searched by
+    * id (the report says why).
     */
   private def show(
       plan: Plan,
       sensitive: Sensitive,
       stopped: StopFirst,
-      notSearched: Vector[String]
+      notSearched: Vector[(String, String)]
   ): Unit =
-    val meta = sensitive.metaMatcher
-    def masked(text: String) =
-      Masking.mask(text, meta.spans(text), text.length).replace("\r\n", "\n").replace("\n", " ⏎ ")
+    def line(text: String) = text.replace("\r\n", "\n").replace("\n", " ⏎ ")
+    def title(text: String) =
+      line(Display.whole(text, sensitive.textMatcher, options.level, name))
     say("plan:")
     say(plan.global.fold("global lock: none") { g =>
       val done = if stopped.lock.contains(Outcome.Done) then ", done before the search" else ""
@@ -426,10 +479,12 @@ private final class RunSession(
           case CleanKind.Restore(_) => "restore"
           case CleanKind.Undo(revs) => s"undo ${revs.size}"
           case CleanKind.Redact     => "redact"
-        say(s"  clean page ${e.pageId} (${masked(e.title)}, $kind): ${masked(e.preview)}")
+        // The preview was masked whole before it was cut (PlannerSite, Display).
+        say(s"  clean page ${e.pageId} (${title(e.title)}, $kind): ${line(e.preview)}")
       }
     }
-    notSearched.foreach(id => say(s"wiki $id: not searched"))
+    if notSearched.nonEmpty then
+      say(s"not searched (the report says why): ${notSearched.map(_._1).mkString(", ")}")
 
   private def blockText(b: Stop.LocalBlock): String =
     s"block (hide name ${Report.yesNo(b.hideName)}${
@@ -450,7 +505,8 @@ private final class RunSession(
       startedAt = clock()
     )
 
-/** The global account (with `--global`) and the operator's rights on the central wiki. */
+/** The global account (with `--global` or `--lock`) and the operator's rights on the central wiki.
+  */
 private final case class Global(account: Option[GlobalAccount], rights: Set[String]):
   override def toString: String = s"Global(${account.isDefined}, ${rights.size} rights)"
 
@@ -466,12 +522,33 @@ private final case class StopFirst(
 private object StopFirst:
   val None: StopFirst = StopFirst(Option.empty, Map.empty, Map.empty)
 
-/** What the operator chose to apply: the global lock, and the wikis by id. */
-private final case class Choice(lock: Boolean, sites: Set[String])
+/** The open wikis searched, each with its input to the planner, and the wikis whose search failed
+  * with why.
+  */
+private final case class Searched(
+    inputs: Vector[(OpenSite, SiteInput)],
+    failed: Vector[(String, String)]
+)
+
+/** What the apply did: the plan applied, the global lock's outcome, each wiki's outcome (those
+  * applied, and the blocks of a stop first on the others), and the ids of the wikis applied.
+  */
+private final case class Applied(
+    plan: Plan,
+    global: Option[Outcome],
+    outcomes: Vector[SiteOutcome],
+    applied: Set[String]
+)
+
+/** What the operator chose to apply: the global lock, whether a pending lock was declined, and the
+  * wikis by id.
+  */
+private final case class Choice(lock: Boolean, lockDeclined: Boolean, sites: Set[String])
 
 /** The bot's entry point: the options, the credentials from the environment, the console, one
   * logged-in `Wiki` per site (several where the operator has `noratelimit`), an anonymous one per
-  * site, and the central wiki with `--global`; every session it opened is logged out at the end.
+  * site, and the central wiki with `--global` or `--lock`; every session it opened is logged out at
+  * the end.
   */
 object Main:
 
@@ -516,10 +593,13 @@ object Main:
     val backend = DefaultSyncBackend()
     def config(site: Site) = BotConfig.forSite(site, userAgent, terminal.println)
     val opened = ConcurrentLinkedQueue[OpenSite]()
-    val central = Option.when(options.global)(
-      LoggingInCentral(credentials, config(options.central), backend)
-    )
+    var central = Option.empty[LoggingInCentral]
     try
+      // A refused central configuration (a Wikimedia host without a contact) still closes the
+      // backend below.
+      central = Option.when(options.global || options.lock)(
+        LoggingInCentral(credentials, config(options.central), backend)
+      )
       Run(
         options,
         terminal,
