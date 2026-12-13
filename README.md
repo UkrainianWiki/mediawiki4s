@@ -158,7 +158,7 @@ The raw tier takes any module, even one the library has never seen, and gives it
 
 ## Extension packs
 
-`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages` and `extracts`. The other modules of a pack have generated parameters, and their answers are raw.
+`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). The other modules of a pack have generated parameters, and their answers are raw.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -196,6 +196,6 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 - OAuth 1.0a.
 - A Wikibase datamodel and typed Wikibase edits.
 - Wikitext parsing.
-- A bot framework.
+- A bot framework in the published packages. The bots under `bots/` are unpublished applications built on the library.
 - `{{bots}}` exclusion compliance (the caller's responsibility).
 - Anything but the JVM.
