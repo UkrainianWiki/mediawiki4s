@@ -7,7 +7,7 @@ The template name and parameters in the block are a guess: before posting, check
 ```
 * {{API client code/entry
  |name=mediawiki4s
- |url=https://github.com/UkrainianWiki/scalawiki-new
+ |url=https://github.com/UkrainianWiki/mediawiki4s
  |language=Scala 3
  |license=Apache-2.0
  |minimum MediaWiki version=1.43
