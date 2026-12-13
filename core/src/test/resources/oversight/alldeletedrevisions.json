@@ -1,0 +1,28 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "alldeletedrevisions": [
+      {
+        "pageid": 0,
+        "revisions": [
+          {
+            "revid": 7101,
+            "parentid": 0,
+            "user": "ExampleUser",
+            "timestamp": "2026-01-01T00:00:00Z",
+            "slots": {
+              "main": {
+                "contentmodel": "wikitext",
+                "contentformat": "text/x-wiki",
+                "content": "Example text"
+              }
+            },
+            "comment": "Example summary"
+          }
+        ],
+        "ns": 0,
+        "title": "Example page"
+      }
+    ]
+  }
+}

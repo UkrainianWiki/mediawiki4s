@@ -21,9 +21,11 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
 
   /** The tier each binding states: a selection of fields, or a fixed row or model. */
   private val Tiers: Map[String, String] = Map(
+    "AllDeletedRevisions" -> "selected",
     "AllPages" -> "fixed",
     "AllUsers" -> "selected",
     "Backlinks" -> "fixed",
+    "Block" -> "fixed",
     "Categories" -> "selected",
     "CategoryInfo" -> "fixed",
     "CategoryMembers" -> "fixed",
@@ -44,6 +46,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "Protect" -> "fixed",
     "Purge" -> "fixed",
     "RecentChanges" -> "selected",
+    "RevisionDelete" -> "fixed",
     "Revisions" -> "selected",
     "Search" -> "selected",
     "SiteInfo" -> "fixed",
@@ -108,6 +111,18 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   private val hits = Search.page ++ Search.snippet
 
   private val forms: Seq[Form] = Seq(
+    form(
+      "AllDeletedRevisions.apply(Fields, AllDeletedRevisionsParams)",
+      AllDeletedRevisionsParams.meta
+    )(
+      AllDeletedRevisions(revisions, AllDeletedRevisionsParams().user("ExampleUser")).request.params
+    ),
+    form("AllDeletedRevisions.byUser(String, Fields)", AllDeletedRevisionsParams.meta)(
+      AllDeletedRevisions.byUser("ExampleUser", revisions).request.params
+    ),
+    form("AllDeletedRevisions.ofPage(int, String, Fields)", AllDeletedRevisionsParams.meta)(
+      AllDeletedRevisions.ofPage(2, "User:ExampleUser", revisions).request.params
+    ),
     form("AllPages.apply()", AllPagesParams.meta)(AllPages().request.params),
     generatorForm("AllPages.apply()", AllPagesParams.meta)(AllPages().generatorParams),
     form("AllPages.apply(AllPagesParams)", AllPagesParams.meta)(

@@ -55,11 +55,29 @@ object ContainerWiki:
   val AdminUserVariable = "MEDIAWIKI4S_CONTAINER_ADMIN_USER"
   val AdminPasswordVariable = "MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD"
 
-  /** The container's bot password, from the environment; an `IllegalStateException` names a
-    * variable that is unset or blank, never a value.
+  /** The variables of the vandal and patroller accounts `setup.sh` creates. */
+  val VandalUserVariable = "MEDIAWIKI4S_CONTAINER_VANDAL_USER"
+  val VandalPasswordVariable = "MEDIAWIKI4S_CONTAINER_VANDAL_PASSWORD"
+  val PatrollerUserVariable = "MEDIAWIKI4S_CONTAINER_PATROLLER_USER"
+  val PatrollerPasswordVariable = "MEDIAWIKI4S_CONTAINER_PATROLLER_PASSWORD"
+
+  private def botPassword(
+      userVariable: String,
+      passwordVariable: String
+  ): Credentials.BotPassword =
+    Credentials.BotPassword(required(userVariable), required(passwordVariable))
+
+  /** The container's bot password (the oversighter `ExampleAdmin`), from the environment; an
+    * `IllegalStateException` names a variable that is unset or blank, never a value.
     */
-  def credentials: Credentials.BotPassword =
-    Credentials.BotPassword(required(BotUserVariable), required(BotPasswordVariable))
+  def credentials: Credentials.BotPassword = botPassword(BotUserVariable, BotPasswordVariable)
+
+  /** The account `ExampleVandal`, which has no rights beyond a user's. */
+  def vandal: Credentials.BotPassword = botPassword(VandalUserVariable, VandalPasswordVariable)
+
+  /** The sysop `ExamplePatroller`. */
+  def patroller: Credentials.BotPassword =
+    botPassword(PatrollerUserVariable, PatrollerPasswordVariable)
 
   /** The container's main account and its password, for `clientlogin`, from the environment; an
     * `IllegalStateException` names a variable that is unset or blank, never a value. Log in with it
