@@ -261,6 +261,46 @@ private[mediawiki4s] object BindingSupport:
           case NonFatal(e) =>
             throw IllegalArgumentException(s"$where: key $key: $e in ${show(obj)}", e)
 
+  /** The value of `key` in `obj`, read as an `A`; `None` for an absent or `null` key. A value the
+    * reader refuses fails as in [[requiredKey]], naming `where` and the key.
+    */
+  def optionalKey[A](obj: ujson.Obj, where: String, key: String)(using FieldReader[A]): Option[A] =
+    obj.value.get(key) match
+      case None | Some(ujson.Null) => None
+      case Some(_)                 => Some(requiredKey[A](obj, where, key))
+
+  /** A field the server may omit, or send with a value that stands for none: `None` for an absent
+    * or `null` key, else what `read` makes of the value (`None` for a value that means none, such
+    * as an image whose address could not be built). Two fragments are joined with `orElse`, as
+    * `Fields.optional`'s are. A failure of `read` becomes an `IllegalArgumentException` naming the
+    * field and the key.
+    */
+  def optionalBy[A](label: String & Singleton, gate: Gate, key: String)(
+      read: ujson.Value => Option[A]
+  ): Fields[label.type *: EmptyTuple, Option[A] *: EmptyTuple] =
+    if Fields.Reserved(label) then
+      throw IllegalArgumentException(
+        s"$label is a member of every named tuple; give the field another label"
+      )
+    def cell(obj: ujson.Obj): Option[A] =
+      obj.value.get(key) match
+        case None | Some(ujson.Null) => None
+        case Some(value)             =>
+          try read(value)
+          catch
+            case NonFatal(cause) =>
+              throw IllegalArgumentException(s"field $label: key $key: $cause", cause)
+    new Fields(
+      Vector(
+        Fields.Spec(
+          label,
+          gate,
+          cell,
+          (earlier, later) => earlier.asInstanceOf[Option[A]].orElse(later.asInstanceOf[Option[A]])
+        )
+      )
+    )
+
   /** A presence flag of `obj`: `true` when `key` is present and neither `false` nor `null`. */
   def flagOf(obj: ujson.Obj, key: String): Boolean =
     obj.value.get(key) match

@@ -23,10 +23,9 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
   UnattachedAccount
 }
 
-import java.nio.file.{Files, Path, Paths}
+import java.nio.file.Path
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
-import scala.jdk.CollectionConverters.*
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
   * extensions' PHP source (CentralAuth `ApiQueryGlobalUserInfo`, GlobalUsage `ApiQueryGlobalUsage`,
@@ -277,9 +276,13 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       (
         Some("Example.jpg"),
         Some(
-          ImageSource("https://upload.example.org/thumb/Example.jpg/100px-Example.jpg", 100, 75)
+          ImageSource(
+            "https://upload.example.org/thumb/Example.jpg/100px-Example.jpg",
+            Some(100),
+            Some(75)
+          )
         ),
-        Some(ImageSource("https://upload.example.org/Example.jpg", 800, 600))
+        Some(ImageSource("https://upload.example.org/Example.jpg", Some(800), Some(600)))
       )
     file.globalusage.map(u => (u.title, u.wiki, u.url, u.pageid, u.ns)) shouldBe Vector(
       ("Example_page", "en.example.org", Some("https://en.example.org/wiki/Example_page"), 201L, 0),
@@ -315,6 +318,23 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       obj("""{"pageid":101,"ns":6,"title":"File:Example.jpg","extract":""}""")
     ) shouldBe
       None
+  }
+
+  it should "read an unknown image size as None, and an image without an address as no image" in {
+    val page = (images: String) =>
+      PageImages(everyImage).decode(
+        obj(s"""{"pageid":103,"ns":6,"title":"File:Example.ogg",$images}""")
+      )
+    val sound = page(
+      """"pageimage":"Example.ogg","original":{"source":"https://upload.example.org/Example.ogg","width":0,"height":0}"""
+    )
+    (sound.pageimage, sound.original) shouldBe
+      (Some("Example.ogg"), Some(ImageSource("https://upload.example.org/Example.ogg", None, None)))
+    val unexpanded = page(
+      """"pageimage":"Example.ogg","thumbnail":{"source":null,"width":50,"height":50},"original":{"source":null,"width":0,"height":0}"""
+    )
+    (unexpanded.pageimage, unexpanded.thumbnail, unexpanded.original) shouldBe
+      (Some("Example.ogg"), None, None)
   }
 
   it should "fail with ModuleUnavailable on a wiki without GlobalUsage" in {
@@ -405,7 +425,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     GlobalUsage().merge(a, b).map(_.title) shouldBe Vector("A", "B")
     val images = PageImages(everyImage)
-    val src = ImageSource("https://upload.example.org/A.jpg", 800, 600)
+    val src = ImageSource("https://upload.example.org/A.jpg", Some(800), Some(600))
     val first = images.decode(obj("""{"pageimage":"A.jpg"}"""))
     val second = images.decode(
       obj(
@@ -471,33 +491,24 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
 
   // The binding style, as BindingStyleSpec checks it for core
 
+  /** The pack's binding files, found as core's are: the files of the package that export a
+    * generated class.
+    */
+  private val files: Vector[Path] = BindingStyle.bindingFiles(
+    BindingStyle.sourceDir("ext-wikimedia", "src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia")
+  )
+
   private val objects: Vector[Class[?]] =
-    Vector("Extracts", "GlobalUsage", "GlobalUserInfo", "PageImages").map(n =>
-      Class.forName(s"ua.org.wikimedia.mediawiki4s.wikimedia.$n$$")
-    )
+    BindingStyle.bindingObjects(files, "ua.org.wikimedia.mediawiki4s.wikimedia")
 
   "Each binding of the pack" should "state its response tier once, on a line of its own" in {
-    val tierLine =
-      """^\s*(?:/\*\*|\*) Response tier: (fixed|selected)(?: \([^)]*\))?\.(?: \*/)?$""".r
-    val stated = objects.map { cls =>
-      val name = BindingStyle.simpleName(cls)
-      val tiers = Files.readAllLines(bindingFile(name)).asScala.collect { case tierLine(t) => t }
-      name -> tiers.mkString(" and ")
-    }.toMap
-    stated shouldBe Map(
+    BindingStyle.statedTiers(files) shouldBe Map(
       "Extracts" -> "fixed",
       "GlobalUsage" -> "selected",
       "GlobalUserInfo" -> "selected",
       "PageImages" -> "selected"
     )
   }
-
-  private def bindingFile(name: String): Path =
-    val relative = s"src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/$name.scala"
-    val dir = Paths.get(sys.props("user.dir"))
-    Seq(dir.resolve("ext-wikimedia").resolve(relative), dir.resolve(relative))
-      .find(Files.isRegularFile(_))
-      .getOrElse(fail(s"no file $relative under the working directory or its ext-wikimedia folder"))
 
   it should "have no default argument: overloads instead" in {
     BindingStyle.defaultArguments(objects) shouldBe empty

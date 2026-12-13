@@ -356,6 +356,41 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       withClue(key)(e.getMessage should startWith(s"delete: key $key"))
   }
 
+  "optionalKey" should "read a key, None for an absent or null one, and name a mistyped one" in {
+    val o = obj("""{"method":"new","none":null,"count":5}""")
+    BindingSupport.optionalKey[String](o, "merged", "method") shouldBe Some("new")
+    BindingSupport.optionalKey[String](o, "merged", "none") shouldBe None
+    BindingSupport.optionalKey[String](o, "merged", "absent") shouldBe None
+    (the[IllegalArgumentException] thrownBy BindingSupport.optionalKey[Long](
+      o,
+      "merged",
+      "method"
+    )).getMessage should startWith("merged: key method")
+  }
+
+  "optionalBy" should "read a present value that may stand for none, and join fragments with orElse" in {
+    val field = BindingSupport.optionalBy("width", Gate.anyOf("size"), "w") {
+      case ujson.Num(0) => None
+      case value        => Some(value.num.toInt)
+    }
+    field.values shouldBe Set("size")
+    Seq("""{"w":4}""", """{"w":0}""", """{"w":null}""", "{}").map(j =>
+      field.decode(obj(j)).width
+    ) shouldBe Seq(Some(4), None, None, None)
+    val none = field.decode(obj("{}"))
+    val four = field.decode(obj("""{"w":4}"""))
+    field.merge(none, four).width shouldBe Some(4)
+    field.merge(four, field.decode(obj("""{"w":5}"""))).width shouldBe Some(4)
+    (the[IllegalArgumentException] thrownBy field.decode(obj("""{"w":"x"}"""))).getMessage should
+      startWith("field width: key w: ")
+  }
+
+  it should "refuse a label every named tuple has" in {
+    (the[IllegalArgumentException] thrownBy BindingSupport.optionalBy("head", Gate.Always, "x")(_ =>
+      None
+    )).getMessage should include("member of every named tuple")
+  }
+
   "flagOf" should "be true for a present key that is neither false nor null" in {
     val o = obj("""{"a":true,"b":"","c":false,"d":null}""")
     Seq("a", "b", "c", "d", "e").map(BindingSupport.flagOf(o, _)) shouldBe

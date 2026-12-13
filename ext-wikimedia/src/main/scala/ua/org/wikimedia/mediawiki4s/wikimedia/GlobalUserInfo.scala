@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.model.{LocalBlock, MergedAccount, 
 
 import java.time.Instant
 
-import BindingSupport.{flagOf, objectOf, propParameter, requiredKey, wholeNumber}
+import BindingSupport.{flagOf, objectOf, optionalKey, propParameter, requiredKey, wholeNumber}
 
 /** The parameters of `meta=globaluserinfo` (CentralAuth), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:CentralAuth/API
@@ -91,8 +91,10 @@ object GlobalUserInfo:
   ] = identity ++ editcount
 
   /** The global account: `globalId` is the CentralAuth id; `localId` is not known from this module.
-    * An account id inside a `Contributor` is always local, so a caller who matches a contributor
-    * with a global account compares names, or looks the name up here.
+    * `registered` is what the server sends as the registration, which for an account without a
+    * recorded date is CentralAuth's stand-in, the time of the request (`wfTimestamp` of null). An
+    * account id inside a `Contributor` is always local, so a caller who matches a contributor with
+    * a global account compares names, or looks the name up here.
     */
   def toRecord(row: recordFields.Row): AccountRecord =
     AccountRecord(
@@ -167,16 +169,6 @@ object GlobalUserInfo:
   /** The local groups; the server sets the key only for an account with groups. */
   private def groupsOf(account: ujson.Obj, where: String): Vector[String] =
     optionalKey[Vector[String]](account, where, "groups").getOrElse(Vector.empty)
-
-  /** The value of `key`, `None` for an absent or `null` key; a mistyped value fails naming it. */
-  private def optionalKey[A: FieldReader](
-      account: ujson.Obj,
-      where: String,
-      key: String
-  ): Option[A] =
-    account.value.get(key) match
-      case None | Some(ujson.Null) => None
-      case Some(_)                 => Some(requiredKey[A](account, where, key))
 
   /** The block; the server sets the key only for a block it may disclose. */
   private def blockOf(account: ujson.Obj, where: String): Option[LocalBlock] =

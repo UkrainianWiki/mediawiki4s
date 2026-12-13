@@ -2,11 +2,11 @@ package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
-import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.query.Fields.optional
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.ImageSource
 
-import BindingSupport.{objectOf, propForm, propParameter, requiredKey, sized}
+import BindingSupport.{objectOf, optionalBy, propForm, propParameter, requiredKey, sized}
 
 /** The parameters of `prop=pageimages` (PageImages), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:PageImages
@@ -25,7 +25,8 @@ export generated.PageImagesParams
   *
   * Every field is an `Option`: PageImages' `ApiQueryPageImages::execute` (master) sends nothing for
   * a page without a page image, and `setResultValues` sends `thumbnail` and `original` only when
-  * the file is found (`thumbnail` also only when a thumbnail with an address could be made).
+  * the file is found (`thumbnail` also only when a thumbnail with an address could be made). An
+  * image whose `source` the server sends as null (`UrlUtils::expand` failed) reads as `None` too.
   * {{{
   * wiki.query.titles(Seq("Example")).prop(PageImages(PageImages.name ++ PageImages.original)).pages
   * }}}
@@ -39,17 +40,17 @@ object PageImages:
     optional[String]("pageimage", Gate.anyOf("name"), "pageimage")
 
   /** `piprop=thumbnail`: a thumbnail `PageImagesParams.thumbsize` pixels wide (50 by default);
-    * `None` for a page without an image, a file that is not found, or one no thumbnail can be made
-    * of.
+    * `None` for a page without an image, a file that is not found, one no thumbnail can be made of,
+    * or a thumbnail sent without an address.
     */
   val thumbnail: Fields["thumbnail" *: EmptyTuple, Option[ImageSource] *: EmptyTuple] =
-    optional[ImageSource]("thumbnail", Gate.anyOf("thumbnail"))
+    optionalBy("thumbnail", Gate.anyOf("thumbnail"), "thumbnail")(image)
 
-  /** `piprop=original`: the file itself; `None` for a page without an image or a file that is not
-    * found.
+  /** `piprop=original`: the file itself; `None` for a page without an image, a file that is not
+    * found, or one sent without an address.
     */
   val original: Fields["original" *: EmptyTuple, Option[ImageSource] *: EmptyTuple] =
-    optional[ImageSource]("original", Gate.anyOf("original"))
+    optionalBy("original", Gate.anyOf("original"), "original")(image)
 
   /** What the server sends without `piprop` (its default is `thumbnail|name`); sent explicitly. */
   val default: Fields[
@@ -67,13 +68,19 @@ object PageImages:
       params: PageImagesParams
   ): PropModule["pageimages", RowOf[N, V]] = Prop(fields, params)
 
-  private given FieldReader[ImageSource] = value =>
-    val image = objectOf(value, "image")
-    ImageSource(
-      requiredKey[String](image, "image", "source"),
-      requiredKey[Int](image, "image", "width"),
-      requiredKey[Int](image, "image", "height")
-    )
+  /** The image under its key: `None` for one whose `source` is null (no address); a size of 0 is
+    * `None` ([[ImageSource]]).
+    */
+  private def image(value: ujson.Value): Option[ImageSource] =
+    val obj = objectOf(value, "image")
+    Option.when(obj.value.get("source").exists(_ != ujson.Null)) {
+      def size(key: String) = requiredKey[Int](obj, "image", key)
+      ImageSource(
+        requiredKey[String](obj, "image", "source"),
+        Option.when(size("width") != 0)(size("width")),
+        Option.when(size("height") != 0)(size("height"))
+      )
+    }
 
   /** `pilimit=max` unless `params` set a limit; `piprop` from the selection. */
   private final class Prop[N <: Tuple, V <: Tuple](fields: Fields[N, V], options: PageImagesParams)
