@@ -19,10 +19,17 @@ object SafeError:
 
   private def name(error: Throwable): String = error.getClass.getSimpleName
 
+  /** A `code` field of the error; else, for an `Other(error)` case, the wrapped error's code (an
+    * `ApiError`'s) or its own safe description.
+    */
   private def codeOf(error: ModuleError): Option[String] =
     error match
       case product: Product =>
-        product.productElementNames
-          .zip(product.productIterator)
+        val fields = product.productElementNames.zip(product.productIterator).toVector
+        fields
           .collectFirst { case ("code", code: String) => code }
+          .orElse(fields.collectFirst {
+            case ("error", ApiError(code, _, _, _, _)) => code
+            case ("error", wrapped: WikiError)         => describe(wrapped)
+          })
       case _ => None

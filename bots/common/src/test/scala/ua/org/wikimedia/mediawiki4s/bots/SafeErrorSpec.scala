@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.*
-import ua.org.wikimedia.mediawiki4s.modules.{EditError, RevisionDeleteError}
+import ua.org.wikimedia.mediawiki4s.modules.{DeleteError, EditError, RevisionDeleteError}
 
 class SafeErrorSpec extends AnyFlatSpec with Matchers:
 
@@ -20,7 +20,11 @@ class SafeErrorSpec extends AnyFlatSpec with Matchers:
       IllegalStateException(secret) -> "IllegalStateException",
       LoginFailed("Failed", Some(secret)) -> "LoginFailed(Failed)",
       RevisionDeleteError.NotAllowed("permissiondenied", secret) ->
-        "NotAllowed(permissiondenied)"
+        "NotAllowed(permissiondenied)",
+      RevisionDeleteError.Other(ApiError("badparams", secret, data = ujson.Str(secret))) ->
+        "Other(badparams)",
+      DeleteError.Other(HttpError(502, None, secret)) -> "Other(HttpError(502))",
+      DeleteError.Other(DecodeError(secret, RuntimeException(secret))) -> "Other(DecodeError)"
     )
     for (error, expected) <- cases do
       val text = SafeError.describe(error)

@@ -1,0 +1,8 @@
+{
+  "setglobalaccountstatus": {
+    "user": "ExampleVandal",
+    "locked": true,
+    "hidden": "suppressed",
+    "reason": "Cross-wiki abuse"
+  }
+}

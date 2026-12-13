@@ -58,7 +58,9 @@ object RevisionDelete:
       flag(item, "userhidden")
     )
 
-/** What `action=revisiondelete` can fail with as a whole, beyond the errors every request has. */
+/** What `action=revisiondelete` can fail with as a whole, beyond the errors every request has. Each
+  * case keeps the original error as its cause.
+  */
 sealed abstract class RevisionDeleteError(message: String) extends ModuleError(message)
 
 object RevisionDeleteError:
@@ -76,21 +78,30 @@ object RevisionDeleteError:
   final case class NotAllowed(code: String, info: String)
       extends RevisionDeleteError(s"$code: $info")
 
+  /** The account is blocked from the target page (`ApiRevisionDelete::execute` asks
+    * `PermissionManager::isBlockedFrom` and answers `blocked` or `autoblocked`).
+    */
+  final case class Blocked(info: String) extends RevisionDeleteError(s"blocked: $info")
+  final case class RateLimited(attempts: Int)
+      extends RevisionDeleteError(s"rate limited after $attempts attempts")
+  final case class ReadOnly(attempts: Int)
+      extends RevisionDeleteError(s"read-only after $attempts attempts")
+
   final case class Other(error: WikiError) extends RevisionDeleteError(error.getMessage):
     initCause(error)
 
-  /** `RevisionDelete`'s `mapError`: the typed error for an API failure; other failures stay as they
-    * are. A mapped error keeps the original as its cause.
+  /** `RevisionDelete`'s `mapError` (`BindingSupport.writeError`): the typed error for an API
+    * failure or for retries exhausted by `ratelimited` or `readonly`; other failures stay as they
+    * are.
     */
   private[mediawiki4s] def from(error: WikiError): WikiError =
-    error match
-      case api: ApiError =>
-        val mapped: RevisionDeleteError = api.code match
-          case "needtarget" | "revdel-needtarget" => NeedTarget(api.info)
-          case "revdelete-only-restricted"        => OnlyRestricted(api.info)
-          case code if code == "permissiondenied" || code.startsWith("badaccess-") =>
-            NotAllowed(code, api.info)
-          case _ => Other(api)
-        if mapped.getCause == null then mapped.initCause(api)
-        mapped
-      case _ => error
+    BindingSupport.writeError(error)(fromApi, RateLimited(_), ReadOnly(_))
+
+  private def fromApi(error: ApiError): RevisionDeleteError =
+    error.code match
+      case "needtarget" | "revdel-needtarget" => NeedTarget(error.info)
+      case "revdelete-only-restricted"        => OnlyRestricted(error.info)
+      case code if code == "permissiondenied" || code.startsWith("badaccess-") =>
+        NotAllowed(code, error.info)
+      case code if BindingSupport.BlockedCodes(code) => Blocked(error.info)
+      case _                                         => Other(error)

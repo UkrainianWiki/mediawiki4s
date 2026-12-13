@@ -489,6 +489,30 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       Some(Multi(Seq("editcount", "groups", "merged", "rights", "unattached")))
   }
 
+  they should "send a write only with what the snapshot lists, the session's token included" in {
+    import SetGlobalAccountStatusParams.{Hidden, Locked}
+    val path = "setglobalaccountstatus"
+    val writes = Seq(
+      SetGlobalAccountStatusParams("ExampleVandal")
+        .locked(Locked.Lock)
+        .hidden(Hidden.Suppressed)
+        .reason("Cross-wiki abuse")
+        .statecheck("0123456789abcdef0123456789abcdef"),
+      SetGlobalAccountStatusParams("ExampleVandal")
+        .locked(Locked.Unlock)
+        .hidden(Hidden.Empty)
+        .reason("Cross-wiki abuse"),
+      SetGlobalAccountStatusParams("ExampleVandal").hidden(Hidden.Lists).reason("Cross-wiki abuse")
+    ).map(SetGlobalAccountStatus(_).request)
+    for request <- writes do
+      request.token shouldBe Some(path)
+      ParamInfoOracle.violations(
+        request.action,
+        request.params :+ ("token" -> Single("t+\\")),
+        Seq(snapshot.info(path))
+      ) shouldBe empty
+  }
+
   // The binding style, as BindingStyleSpec checks it for core
 
   /** The pack's binding files, found as core's are: the files of the package that export a
@@ -506,7 +530,8 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       "Extracts" -> "fixed",
       "GlobalUsage" -> "selected",
       "GlobalUserInfo" -> "selected",
-      "PageImages" -> "selected"
+      "PageImages" -> "selected",
+      "SetGlobalAccountStatus" -> "fixed"
     )
   }
 
@@ -551,10 +576,11 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     wrong shouldBe empty
   }
 
-  it should "list the other entry points: GlobalUserInfo's, whose module has no limit" in {
+  it should "list the other entry points: those of modules without a limit" in {
     BindingStyle.entryPoints(objects).map(_.key).toSet -- limitForms.keySet shouldBe Set(
       "GlobalUserInfo.apply(Fields, GlobalUserInfoParams)",
       "GlobalUserInfo.byName(String)",
-      "GlobalUserInfo.byName(String, Fields)"
+      "GlobalUserInfo.byName(String, Fields)",
+      "SetGlobalAccountStatus.apply(SetGlobalAccountStatusParams)"
     )
   }

@@ -34,6 +34,13 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
     try fx.wiki.call(RevisionDelete(params))
     finally fx.backend.assertExhausted()
 
+  /** Two attempts, each refused with `code`, under a policy of two attempts. */
+  private def twice(code: String) =
+    val config = TestWiki.config.copy(retry = RetryPolicy(maxAttempts = 2))
+    val fx = TestSession.loggedIn(config)(TestSession.csrf(), step(err(code)), step(err(code)))
+    try fx.wiki.call(RevisionDelete(params))
+    finally fx.backend.assertExhausted()
+
   private def err(code: String) =
     Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"revisiondelete"}]}""")
 
@@ -104,6 +111,30 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
         case ApiError(`code`, _, _, _, _) =>
       })
     failed("badparams") shouldBe a[RevisionDeleteError.Other]
+  }
+
+  it should "map a block of the account to Blocked" in {
+    for code <- Seq("blocked", "autoblocked") do
+      withClue(code) {
+        val error = intercept[RevisionDeleteError](run(err(code)))
+        error shouldBe RevisionDeleteError.Blocked(code)
+        error.getCause should matchPattern { case ApiError(`code`, _, _, _, _) => }
+      }
+  }
+
+  it should "report ratelimited and readonly after the retries" in {
+    val limited = intercept[RevisionDeleteError](twice("ratelimited"))
+    limited shouldBe RevisionDeleteError.RateLimited(2)
+    limited.getCause should matchPattern {
+      case RetriesExhausted(2, ApiError("ratelimited", _, _, _, _)) =>
+    }
+    val readOnly = intercept[RevisionDeleteError](twice("readonly"))
+    readOnly shouldBe RevisionDeleteError.ReadOnly(2)
+    readOnly.getCause shouldBe a[RetriesExhausted]
+  }
+
+  it should "leave failures that are not API errors alone" in {
+    intercept[HttpError](run(Reply.status(403, "denied"))) shouldBe HttpError(403, None, "denied")
   }
 
   it should "answer a dry run without sending" in {
