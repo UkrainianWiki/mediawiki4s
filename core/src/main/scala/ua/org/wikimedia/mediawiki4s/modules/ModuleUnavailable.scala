@@ -3,8 +3,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, WikiError}
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 
-/** The target wiki does not have this module: the extension is absent, or the module is disabled.
-  */
+/** The target wiki does not have this module: the extension is absent. */
 final case class ModuleUnavailable(path: String)
     extends ModuleError(s"the wiki does not have the module $path")
 

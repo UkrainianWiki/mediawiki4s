@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.query
 
 import scala.util.control.NonFatal
-import ua.org.wikimedia.mediawiki4s.{ApiMessage, DecodeError, Wiki, WikiError}
+import ua.org.wikimedia.mediawiki4s.{ApiError, ApiMessage, DecodeError, Wiki, WikiError}
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
 
@@ -221,23 +221,34 @@ private[mediawiki4s] final class QueryRun[F[_], R](
   /** Sends the chunk's request from `server`; every pager reads the response through [[declined]].
     */
   private def send(chunk: Chunk, server: Option[Continuation]): F[ApiResponse] =
-    val sent = monad.suspend(wiki.request(server.fold(chunk.request)(chunk.request.continued)))
+    val request = server.fold(chunk.request)(chunk.request.continued)
+    val sent = monad.handleError(monad.suspend(wiki.request(request))) {
+      case e: ApiError if e.code == "badgenerator" && generatorOf(request).isDefined =>
+        val unavailable = ModuleUnavailable("query+" + generatorOf(request).get)
+        unavailable.initCause(e)
+        monad.error(unavailable)
+    }
     monad.flatMap(sent) { response =>
       guarded {
-        unavailable(chunk.request, response)
+        unavailable(response)
         declined(response, chunk.explicit)
       }
     }
 
-  /** Fails with [[ModuleUnavailable]] when the wiki did not recognise the generator or a prop
-    * module of the request (the first, in request order); a value no requested module has leaves
-    * the response as it is.
+  private def generatorOf(request: ApiRequest): Option[String] =
+    request.params.collectFirst { case ("generator", ParamValue.Single(g)) => g }
+
+  /** Fails with [[ModuleUnavailable]] when the wiki did not recognise a prop module of the query
+    * (the first, in request order); a value no requested module has leaves the response as it is.
+    * An unknown generator is not a warning: the wiki answers it with the error `badgenerator`,
+    * which [[send]] maps. That answer has no warnings, so a missing generator wins over a missing
+    * prop.
     */
-  private def unavailable(request: ApiRequest, response: ApiResponse): Unit =
+  private def unavailable(response: ApiResponse): Unit =
     val unrecognized = ModuleUnavailable.unrecognized(response)
     if unrecognized.nonEmpty then
-      val generator = request.params.collectFirst { case ("generator", ParamValue.Single(g)) => g }
-      (generator.toVector ++ props.map(m => m.name: String))
+      props
+        .map(m => m.name: String)
         .find(unrecognized)
         .foreach(name => throw ModuleUnavailable("query+" + name))
 

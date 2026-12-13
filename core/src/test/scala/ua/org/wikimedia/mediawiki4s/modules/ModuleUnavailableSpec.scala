@@ -8,21 +8,7 @@ import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 class ModuleUnavailableSpec extends AnyFlatSpec with Matchers:
 
   private def meta(path: String, name: String, group: ModuleGroup) =
-    ModuleMeta(
-      path,
-      name,
-      "",
-      group,
-      "Example",
-      false,
-      false,
-      false,
-      false,
-      false,
-      false,
-      None,
-      Vector.empty
-    )
+    ModuleMetaTesting.meta(path, name, group)
 
   private def warn(values: String*): ApiMessage = warnIn("query", values*)
 
