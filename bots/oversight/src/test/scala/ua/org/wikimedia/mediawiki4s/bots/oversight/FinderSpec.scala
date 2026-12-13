@@ -337,6 +337,57 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     finding(f, ItemType.Logging, suppressLog).map(_.parts) shouldBe Some(Set(Part.Summary))
   }
 
+  it should "read the archive of every page deleted in the window, its log carrying no string" in {
+    // Someone else's copy of the string on a page an administrator then deleted without naming
+    // it: nothing but the deletion log row of the window leads to it.
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    fake.edit("Page", Vandal, "a", "c", t(10))
+    val copied = fake.edit("Copy page", "ExampleUser", s"Copied: $Street", "c", t(20))
+    fake.delete("Copy page", "ExampleAdmin", "cleanup", t(21))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    finding(f, ItemType.Archive, copied).map(x => (x.parts, x.item.target)) shouldBe
+      Some((Set(Part.Text), Some("Copy page")))
+  }
+
+  it should "list the account's user page made before its first action, its title the name" in {
+    val fake = FakeSite(site)
+    fake.edit(s"User:$Vandal", "ExampleUser", "Hello", "c", t(1), ns = 2)
+    fake.edit("Page", Vandal, "a", "c", t(10))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    f.titleHits.map(_.title) shouldBe Vector(s"User:$Vandal")
+    // Not where the name is not sensitive: its title carries nothing then.
+    val plain = Sensitive(Seq(Street), Vandal, NameLevel.NotSensitive)
+    Finder.find(fake.reader(), plain, defaults, t(100)).titleHits shouldBe empty
+  }
+
+  it should "not take a page as dirty when its current text no longer matches" in {
+    // A string split over two lines, then a line put between them: a diff without its context
+    // shows no word of the string, so the history still reads the page as carrying it.
+    val fake = FakeSite(site)
+    val split = fake.edit("Page", Vandal, "1 Example\nStreet", "c", t(10))
+    val apart = fake.edit("Page", "ExampleUser", "1 Example\nother\nStreet", "c", t(11))
+    val noContext = new Forwarding(fake.reader()):
+      override def diff(from: Long, to: Long) =
+        fake.reader().diff(from, to).map(_.copy(context = Vector.empty))
+    val f = Finder.find(noContext, sensitive, defaults, t(100))
+    revision(f, split).map(_.parts) shouldBe Some(Set(Part.Text, Part.Author))
+    f.dirtyPages shouldBe empty
+    // Its current text was read: it does not carry, so it is no finding.
+    revision(f, apart) shouldBe None
+  }
+
+  it should "find the same when the window comes a row at a time" in {
+    val whole = Scene()
+    val oneByOne = Scene()
+    oneByOne.fake.windowBatch(1)
+    val (a, b) = (whole.find(), oneByOne.find())
+    b.findings shouldBe a.findings
+    b.dirtyPages shouldBe a.dirtyPages
+    b.titleHits shouldBe a.titleHits
+    b.unreadable shouldBe a.unreadable
+  }
+
   it should "read the deleted revisions of a followed page" in {
     val fake = FakeSite(site)
     fake.edit("Mixed", "ExampleUser", "x", "c", t(20))
@@ -543,28 +594,8 @@ class FinderSpec extends AnyFlatSpec with Matchers:
   }
 
   /** `inner` whose diffs the reader may not see. */
-  private final class NoDiff(inner: SiteReader[sttp.shared.Identity])
-      extends SiteReader[sttp.shared.Identity]:
-    def site: Site = inner.site
-    def operator = inner.operator
-    def oversighters = inner.oversighters
-    def account(name: String) = inner.account(name)
-    def contributions(name: String) = inner.contributions(name)
-    def deletedContributions(name: String) = inner.deletedContributions(name)
-    def deletedOf(ns: Int, title: String) = inner.deletedOf(ns, title)
-    def logsBy(name: String) = inner.logsBy(name)
-    def logsAbout(title: String) = inner.logsAbout(title)
-    def window(since: Instant) = inner.window(since)
-    def history(pageId: Long, since: Instant) = inner.history(pageId, since)
-    def revisions(revIds: Seq[Long]) = inner.revisions(revIds)
-    def content(revIds: Seq[Long]) = inner.content(revIds)
-    def diff(from: Long, to: Long) = None
-    def backlinks(title: String) = inner.backlinks(title)
-    def subpages(ns: Int, prefix: String) = inner.subpages(ns, prefix)
-    def search(query: String) = inner.search(query)
-    def abuseLog(name: String) = inner.abuseLog(name)
-    def bots(names: Seq[String]) = inner.bots(names)
-    def existing(pageIds: Seq[Long]) = inner.existing(pageIds)
+  private final class NoDiff(inner: SiteReader[sttp.shared.Identity]) extends Forwarding(inner):
+    override def diff(from: Long, to: Long) = None
 
   /** `inner` for one worker of several: every read runs under `lock`, since the fake is not safe
     * for threads; `history` first calls `entered` with the worker's index and the page, outside the
@@ -589,7 +620,10 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def deletedOf(ns: Int, title: String) = locked(inner.deletedOf(ns, title))
     def logsBy(name: String) = locked(inner.logsBy(name))
     def logsAbout(title: String) = locked(inner.logsAbout(title))
-    def window(since: Instant) = locked(inner.window(since))
+    // The step may read through the other workers: it runs outside the lock.
+    def window[S](since: Instant, zero: S)(
+        step: (S, Vector[Change]) => sttp.shared.Identity[S]
+    ): S = step(zero, locked(Forwarding.rows(inner, since)))
     def history(pageId: Long, since: Instant) =
       entered(index, pageId)
       locked(inner.history(pageId, since))
@@ -602,6 +636,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def abuseLog(name: String) = locked(inner.abuseLog(name))
     def bots(names: Seq[String]) = locked(inner.bots(names))
     def existing(pageIds: Seq[Long]) = locked(inner.existing(pageIds))
+    def pages(titles: Seq[String]) = locked(inner.pages(titles))
 
   "Finder over several readers" should "find what one reader finds" in {
     val scene = Scene()

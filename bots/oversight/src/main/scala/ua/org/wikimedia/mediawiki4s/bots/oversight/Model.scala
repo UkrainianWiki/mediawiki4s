@@ -51,6 +51,9 @@ final case class Log(
     pageId: Option[Long] = None
 )
 
+/** One row of the window. A log entry's row carries its type and action (`""` when they are hidden
+  * from the reader, or for an edit).
+  */
 final case class Change(
     kind: String,
     ns: Int,
@@ -62,10 +65,19 @@ final case class Change(
     user: Option[String],
     comment: Option[String],
     logParams: Vector[String],
-    timestamp: Instant
+    timestamp: Instant,
+    logType: String = "",
+    logAction: String = ""
 )
 
-final case class Diff(removed: Vector[String], added: Vector[String])
+/** The lines a diff removed and added, and the unchanged lines it shows around them (`context`),
+  * which tell whether a change touched a string split over lines.
+  */
+final case class Diff(
+    removed: Vector[String],
+    added: Vector[String],
+    context: Vector[String] = Vector.empty
+)
 
 final case class PageRef(pageId: Long, ns: Int, title: String)
 

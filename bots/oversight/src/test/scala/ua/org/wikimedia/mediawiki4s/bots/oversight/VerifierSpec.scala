@@ -51,6 +51,14 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     scene.verify(plan.sites.head, found).stillVisible.map(_.id) should not contain between
   }
 
+  it should "verify the same when the window comes a row at a time" in {
+    val (scene, found, plan, _) = run()
+    scene.fake.edit("Article", Vandal, s"intro\nend\n$Street", "again", t(200))
+    val whole = scene.verify(plan.sites.head, found)
+    scene.fake.windowBatch(1)
+    scene.verify(plan.sites.head, found) shouldBe whole
+  }
+
   it should "count someone else's edit during the run whose summary matches" in {
     val (scene, found, plan, _) = run()
     scene.fake.edit("Article", Patroller, "intro\nend\nmore", s"about $Person", t(200))

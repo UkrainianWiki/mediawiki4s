@@ -273,6 +273,18 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     read()(_.existing(Seq.empty)) shouldBe empty
   }
 
+  "WikiSiteReader.pages" should "keep the titles that are pages now, in one query" in {
+    read(
+      query("titles" -> s"User:$Vandal|User talk:$Vandal")(
+        """{"batchcomplete":true,"query":{"pages":[
+          |{"pageid":7,"ns":2,"title":"User:ExampleVandal"},
+          |{"ns":3,"title":"User talk:ExampleVandal","missing":true}]}}""".stripMargin
+      )
+    )(_.pages(Seq(s"User:$Vandal", s"User talk:$Vandal"))) shouldBe
+      Vector(PageRef(7, 2, s"User:$Vandal"))
+    read()(_.pages(Seq.empty)) shouldBe empty
+  }
+
   "WikiSiteReader.logsAbout" should "read the log entries of a target" in {
     read(
       query((Seq("list" -> "logevents", "letitle" -> "User:ExampleVandal") ++ logProps)*)(logAnswer)
@@ -309,7 +321,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           | "suppressed":true,"timestamp":"2026-01-01T13:00:00Z"}]}}""".stripMargin
       ),
       oldest("2025-12-01T00:00:01Z")
-    )(_.window(since))
+    )(Forwarding.rows(_, since))
     rows shouldBe Vector(
       Change(
         "edit",
@@ -335,13 +347,15 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         Some("ExampleAdmin"),
         Some("Abuse"),
         Vector("infinite", "nocreate"),
-        at("12:00:00")
+        at("12:00:00"),
+        logType = "block",
+        logAction = "block"
       ),
       Change("log", 0, "", None, None, None, None, None, None, Vector.empty, at("13:00:00"))
     )
   }
 
-  /** The window read from revisions and logs: two pages of revisions, one log entry between. */
+  /** The window read from revisions and logs: two pages of revisions, then the log entries. */
   private val historySteps: Seq[Step] = Seq(
     query(
       "list" -> "allrevisions",
@@ -379,6 +393,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
   )
 
+  /** The window read from revisions and logs: every edit, then every log entry. */
   private val historyRows =
     Vector(
       Change(
@@ -395,19 +410,6 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         at("10:00:00")
       ),
       Change(
-        "log",
-        2,
-        "User:ExampleVandal",
-        None,
-        None,
-        None,
-        Some(44),
-        Some("ExampleAdmin"),
-        Some("Abuse"),
-        Vector("infinite"),
-        at("10:30:00")
-      ),
-      Change(
         "edit",
         0,
         "Example page",
@@ -419,11 +421,63 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         None,
         Vector.empty,
         at("11:00:00")
+      ),
+      Change(
+        "log",
+        2,
+        "User:ExampleVandal",
+        None,
+        None,
+        None,
+        Some(44),
+        Some("ExampleAdmin"),
+        Some("Abuse"),
+        Vector("infinite"),
+        at("10:30:00"),
+        logType = "block",
+        logAction = "block"
       )
     )
 
+  it should "give the step each answer's rows before it asks for the next" in {
+    def rc(continued: Boolean)(answer: String) =
+      query(
+        (Seq(
+          "list" -> "recentchanges",
+          "rcstart" -> "2026-01-01T00:00:00Z",
+          "rcdir" -> "newer",
+          "rclimit" -> "max",
+          "rcprop" -> "comment|ids|loginfo|timestamp|title|user"
+        ) ++ (if continued then Seq("rccontinue" -> "x", "continue" -> "-||") else Nil))*
+      )(answer)
+    def row(id: Long) =
+      s"""{"type":"edit","ns":0,"title":"Example page","rcid":$id,"pageid":7,"revid":$id,
+         |"old_revid":0,"user":"ExampleUser","timestamp":"2026-01-01T11:00:00Z",
+         |"comment":"c"}""".stripMargin
+    val backend = ScriptedBackend.sync(
+      oldest("2025-12-01T00:00:00Z"),
+      rc(continued = false)(
+        s"""{"continue":{"rccontinue":"x","continue":"-||"},"query":{"recentchanges":[${row(
+            101
+          )}]}}"""
+      ),
+      rc(continued = true)(s"""{"batchcomplete":true,"query":{"recentchanges":[${row(102)}]}}"""),
+      oldest("2025-12-01T00:00:01Z")
+    )
+    val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[Identity])
+    // Each step sees one answer's rows and how many requests were sent by then: the window is
+    // folded as it is read, never held whole.
+    val steps = WikiSiteReader(site, wiki).window(since, Vector.empty[(Vector[Long], Int)]) {
+      (acc, batch) => acc :+ (batch.flatMap(_.revId) -> backend.sent.size)
+    }
+    steps shouldBe Vector(Vector(101L) -> 2, Vector(102L) -> 3)
+    backend.assertExhausted()
+  }
+
   it should "read revisions and logs instead when recent changes do not reach back that far" in {
-    read((oldest("2026-01-01T10:30:00Z") +: historySteps)*)(_.window(since)) shouldBe historyRows
+    read((oldest("2026-01-01T10:30:00Z") +: historySteps)*)(
+      Forwarding.rows(_, since)
+    ) shouldBe historyRows
   }
 
   it should "read revisions and logs instead when recent changes lost rows during the read" in {
@@ -439,7 +493,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         )("""{"batchcomplete":true,"query":{"recentchanges":[]}}"""),
         oldest("2026-01-01T10:30:00Z")
       ) ++ historySteps)*
-    )(_.window(since)) shouldBe historyRows
+    )(Forwarding.rows(_, since)) shouldBe historyRows
   }
 
   private val revProps = "comment|ids|sha1|timestamp|user"
@@ -553,11 +607,13 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   private def compare(reply: Reply): Step =
     Step.api("action" -> "compare", "fromrev" -> "101", "torev" -> "102", "prop" -> "diff")(reply)
 
-  "WikiSiteReader.diff" should "give the changed lines of the diff without markup" in {
+  "WikiSiteReader.diff" should "give the changed lines of the diff and their context without markup" in {
     read(compare(Reply.fixture("oversight", "compare")))(_.diff(101, 102)) shouldBe Some(
       Diff(
         Vector("Lives at 2 Example Road & more", "Removed <ref>note</ref>"),
-        Vector(s"Lives at $Street & more", "Call \"Example Person\" 'now' ☺ ☃", "")
+        Vector(s"Lives at $Street & more", "Call \"Example Person\" 'now' ☺ ☃", ""),
+        // The unchanged lines shown around the changes, once each (from the old side).
+        Vector("Unchanged <b> line")
       )
     )
   }
@@ -582,6 +638,12 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   it should "give None when the reader may not read" in {
     read(compare(err("permissiondenied")))(_.diff(101, 102)) shouldBe None
     read(compare(err("readapidenied")))(_.diff(101, 102)) shouldBe None
+  }
+
+  it should "give None when a side is gone from where the wiki looks" in {
+    // `nosuchrevid`: a revision deleted while the search reads, so the page is followed (the
+    // sweep) or the revision read whole (its history), never the wiki's search failed.
+    read(compare(err("nosuchrevid")))(_.diff(101, 102)) shouldBe None
   }
 
   "WikiSiteReader.backlinks" should "read the pages that link to a title" in {

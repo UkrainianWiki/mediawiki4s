@@ -74,6 +74,7 @@ final class FakeSite(val site: Site):
   private var latest = Instant.EPOCH
   private var oversighterCount = 1
   private var writesFrom = Instant.EPOCH
+  private var batch = Int.MaxValue
 
   // ---- builders ----
 
@@ -157,7 +158,9 @@ final class FakeSite(val site: Site):
       Some(user),
       comment,
       params,
-      at
+      at,
+      logType,
+      action
     )
     id
 
@@ -213,6 +216,9 @@ final class FakeSite(val site: Site):
     * after every event so far.
     */
   def writesAfter(at: Instant): Unit = writesFrom = at
+
+  /** The window comes `n` rows a batch (the default: all in one). */
+  def windowBatch(n: Int): Unit = batch = n
 
   /** The number of members of the `suppress` group. */
   def oversighters(n: Int): Unit = oversighterCount = n
@@ -383,24 +389,28 @@ final class FakeSite(val site: Site):
         .sortBy(_.timestamp)
         .map(logEntry)
         .toVector
-    def window(since: Instant): Vector[Change] =
+    def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => Identity[S]): S =
       count("window")
-      changes.toVector.filter(!_.timestamp.isBefore(since)).sortBy(_.timestamp).map { c =>
-        c.logId.flatMap(id => logs.find(_.logId == id)) match
-          case Some(l) =>
-            val e = logEntry(l)
-            c.copy(
-              title = e.title.getOrElse(""),
-              user = e.user,
-              comment = e.comment,
-              logParams = e.params
-            )
-          case None =>
-            val h = c.revId
-              .flatMap(id => (live ++ archive).find(_.revId == id))
-              .fold(Hidden.Visible)(_.hidden)
-            c.copy(user = c.user.flatMap(userOf(h, _)), comment = commentOf(h, c.comment))
-      }
+      val rows =
+        changes.toVector.filter(!_.timestamp.isBefore(since)).sortBy(_.timestamp).map { c =>
+          c.logId.flatMap(id => logs.find(_.logId == id)) match
+            case Some(l) =>
+              val e = logEntry(l)
+              c.copy(
+                title = e.title.getOrElse(""),
+                user = e.user,
+                comment = e.comment,
+                logParams = e.params,
+                logType = if e.action.isEmpty then "" else c.logType,
+                logAction = e.action
+              )
+            case None =>
+              val h = c.revId
+                .flatMap(id => (live ++ archive).find(_.revId == id))
+                .fold(Hidden.Visible)(_.hidden)
+              c.copy(user = c.user.flatMap(userOf(h, _)), comment = commentOf(h, c.comment))
+        }
+      rows.grouped(batch).foldLeft(zero)(step)
     def history(pageId: Long, since: Instant): Vector[Rev] =
       count("history")
       val all = live.filter(_.pageId == pageId).sortBy(_.timestamp).toVector
@@ -421,8 +431,17 @@ final class FakeSite(val site: Site):
         a <- live.find(_.revId == from).flatMap(seenText)
         b <- live.find(_.revId == to).flatMap(seenText)
       yield
-        val hs = hunks(lines(a), lines(b))
-        Diff(hs.flatMap(_.removed), hs.flatMap(_.added))
+        val old = lines(a)
+        val hs = hunks(old, lines(b))
+        // As the wiki's diff: up to two unchanged lines before and after each change.
+        val shown = hs.flatMap { h =>
+          val end = h.start + h.removed.size
+          ((h.start - 2).max(0) until h.start) ++ (end until (end + 2).min(old.size))
+        }
+        val context = shown.distinct.sorted.filterNot { i =>
+          hs.exists(h => i >= h.start && i < h.start + h.removed.size)
+        }
+        Diff(hs.flatMap(_.removed), hs.flatMap(_.added), context.map(old).toVector)
     def backlinks(title: String): Vector[PageRef] =
       count("backlinks")
       currentPages
@@ -443,11 +462,19 @@ final class FakeSite(val site: Site):
       names.filter(n => users.get(n).exists(_.bot)).toSet
     def existing(pageIds: Seq[Long]): Set[Long] =
       count("existing")
-      pageIds.filter(pages.values.toSet).toSet
+      pageIds.filter(FakeSite.this.pages.values.toSet).toSet
+    def pages(titles: Seq[String]): Vector[PageRef] =
+      count("pages")
+      titles.distinct
+        .flatMap(FakeSite.this.pages.get)
+        .flatMap { pid =>
+          live.findLast(_.pageId == pid).map(ref)
+        }
+        .toVector
 
     private def userSeen(h: Hidden): Boolean = !h.user || sees(h)
     private def currentPages: Vector[RevRec] =
-      pages.values.toVector.flatMap(pid => live.findLast(_.pageId == pid))
+      FakeSite.this.pages.values.toVector.flatMap(pid => live.findLast(_.pageId == pid))
     private def ref(r: RevRec): PageRef = PageRef(r.pageId, r.ns, r.title)
 
   private final class Writer extends SiteWriter[Identity]:

@@ -107,24 +107,6 @@ object RunScene:
 
   /** `inner` whose recent changes leave out the rows `drop` selects (as a global hide does). */
   final class WindowDropping(inner: SiteReader[Identity], drop: Change => Boolean)
-      extends SiteReader[Identity]:
-    def site: Site = inner.site
-    def operator = inner.operator
-    def oversighters = inner.oversighters
-    def account(name: String) = inner.account(name)
-    def contributions(name: String) = inner.contributions(name)
-    def deletedContributions(name: String) = inner.deletedContributions(name)
-    def deletedOf(ns: Int, title: String) = inner.deletedOf(ns, title)
-    def logsBy(name: String) = inner.logsBy(name)
-    def logsAbout(title: String) = inner.logsAbout(title)
-    def window(since: Instant) = inner.window(since).filterNot(drop)
-    def history(pageId: Long, since: Instant) = inner.history(pageId, since)
-    def revisions(revIds: Seq[Long]) = inner.revisions(revIds)
-    def content(revIds: Seq[Long]) = inner.content(revIds)
-    def diff(from: Long, to: Long) = inner.diff(from, to)
-    def backlinks(title: String) = inner.backlinks(title)
-    def subpages(ns: Int, prefix: String) = inner.subpages(ns, prefix)
-    def search(query: String) = inner.search(query)
-    def abuseLog(name: String) = inner.abuseLog(name)
-    def bots(names: Seq[String]) = inner.bots(names)
-    def existing(pageIds: Seq[Long]) = inner.existing(pageIds)
+      extends Forwarding(inner):
+    override def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => Identity[S]): S =
+      inner.window(since, zero)((s, batch) => step(s, batch.filterNot(drop)))

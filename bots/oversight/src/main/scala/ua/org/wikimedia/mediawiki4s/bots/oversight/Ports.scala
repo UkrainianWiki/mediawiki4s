@@ -22,8 +22,12 @@ trait SiteReader[F[_]]:
   def logsBy(name: String): F[Vector[Log]]
   def logsAbout(title: String): F[Vector[Log]]
 
-  /** Oldest first, all types of change. */
-  def window(since: Instant): F[Vector[Change]]
+  /** Every change since `since`, all types, folded into `zero` one answer of the wiki at a time by
+    * `step`, which may read from the wiki itself; the window is never held whole. The batches come
+    * oldest first; where the recent changes do not reach `since`, every edit comes before every log
+    * entry. A read that must start over (rows expired during it) folds again from `zero`.
+    */
+  def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => F[S]): F[S]
 
   /** The last revision before `since` (if any) first, then every later one. */
   def history(pageId: Long, since: Instant): F[Vector[Rev]]
@@ -46,6 +50,9 @@ trait SiteReader[F[_]]:
 
   /** Those of `pageIds` that are pages now. */
   def existing(pageIds: Seq[Long]): F[Set[Long]]
+
+  /** Those of `titles` (prefixed) that are pages now. */
+  def pages(titles: Seq[String]): F[Vector[PageRef]]
 
 trait SiteWriter[F[_]]:
   def site: Site

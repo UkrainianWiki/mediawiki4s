@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 import sttp.monad.MonadError
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
-import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, PagedCall, ParamValue}
+import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, Continuation, PagedCall, Pager, ParamValue}
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.*
@@ -70,16 +70,17 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
 
   def logsAbout(title: String): F[Vector[Log]] = logs(LogEventsParams().title(title))
 
-  /** Every change since `since`, oldest first; a log entry's action hidden from this reader reads
-    * with no title, page, log id or parameters. Recent changes keep only the last `$wgRCMaxAge` (30
-    * days on Wikimedia): when their oldest row is later than `since`, or there is none, the window
-    * is read instead from every revision since then (`list=allrevisions`, `new` for a page
-    * creation, else `edit`) and every log entry (`list=logevents`), merged in time order; deleted
-    * revisions are in neither. The oldest row is read again after the recent changes: when it is
-    * then later than `since` (rows expired during the read), the window is read the other way. A
-    * read that fails fails the window: it is never shorter than asked.
+  /** Every change since `since`, folded one answer at a time; a log entry's action hidden from this
+    * reader reads with no title, page, log id, type, action or parameters. Recent changes keep only
+    * the last `$wgRCMaxAge` (30 days on Wikimedia): when their oldest row is later than `since`, or
+    * there is none, the window is read instead from every revision since then (`list=allrevisions`,
+    * `new` for a page creation, else `edit`, each answer's rows in time order), then every log
+    * entry (`list=logevents`); deleted revisions are in neither. The oldest row is read again after
+    * the recent changes: when it is then later than `since` (rows expired during the read), the
+    * window is folded again from `zero` the other way. A read that fails fails the window: it is
+    * never shorter than asked. Nothing of the window is held beyond one answer and the state.
     */
-  def window(since: Instant): F[Vector[Change]] =
+  def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => F[S]): F[S] =
     val oldest = RecentChanges(
       RecentChanges.timestamp,
       RecentChangesParams().dir(RecentChangesParams.Dir.Newer).limit(1)
@@ -87,16 +88,30 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     def reaches =
       m.map(wiki.pager(oldest).take(1))(_.headOption.exists(!_.timestamp.isAfter(since)))
     m.flatMap(reaches) { before =>
-      if !before then fromHistory(since)
+      if !before then fromHistory(since, zero)(step)
       else
-        m.flatMap(recentChanges(since)) { rows =>
+        m.flatMap(recentChanges(since, zero)(step)) { folded =>
           // Rows expire from the oldest: when the oldest is still at or before `since` after the
           // read, none of the window expired during it.
-          m.flatMap(reaches)(after => if after then m.unit(rows) else fromHistory(since))
+          m.flatMap(reaches)(after =>
+            if after then m.unit(folded) else fromHistory(since, zero)(step)
+          )
         }
     }
 
-  private def fromHistory(since: Instant): F[Vector[Change]] =
+  /** `pager`'s answers folded into `zero` by `step`, one at a time, each read only once the step of
+    * the one before has ended (stack-safe).
+    */
+  private def fold[A, S](pager: Pager[F, A], zero: S)(step: (S, Vector[A]) => F[S]): F[S] =
+    wiki.runtime.loop[(Option[Continuation], S), S]((None, zero)) { (continuation, state) =>
+      m.flatMap(pager.step(continuation)) { batch =>
+        m.map(step(state, batch.items)) { next =>
+          batch.next.fold(Right(next))(c => Left((Some(c), next)))
+        }
+      }
+    }
+
+  private def fromHistory[S](since: Instant, zero: S)(step: (S, Vector[Change]) => F[S]): F[S] =
     val meta = AllRevisionsParams.meta
     val params = AllRevisionsParams().start(since).dir(AllRevisionsParams.Dir.Newer)
     val revisions = ListModule(
@@ -124,44 +139,62 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
         )
       }
     }
-    m.flatMap(wiki.pager(revisions).all) { edits =>
-      m.map(logRows(LogEventsParams().start(since))) { logs =>
-        val entries = logs.map { l =>
-          Change(
-            "log",
-            l.ns.getOrElse(0),
-            l.title.getOrElse(""),
-            l.pageid,
-            None,
-            None,
-            Some(l.logid),
-            l.user,
-            l.comment,
-            l.params.fold(Vector.empty[String])(strings),
-            l.timestamp
-          )
-        }
-        (edits.flatten ++ entries).sortBy(_.timestamp)
+    val logs = wiki.pager(
+      LogEvents(LogEvents.default, LogEventsParams().start(since).dir(LogEventsParams.Dir.Newer))
+    )
+    m.flatMap(fold(wiki.pager(revisions), zero) { (state, pages) =>
+      step(state, pages.flatten.sortBy(c => (c.timestamp, c.revId)))
+    }) { edits =>
+      fold(logs, edits) { (state, entries) =>
+        step(
+          state,
+          entries.map { l =>
+            Change(
+              "log",
+              l.ns.getOrElse(0),
+              l.title.getOrElse(""),
+              l.pageid,
+              None,
+              None,
+              Some(l.logid),
+              l.user,
+              l.comment,
+              l.params.fold(Vector.empty[String])(strings),
+              l.timestamp,
+              l.logtype,
+              l.action
+            )
+          }
+        )
       }
     }
 
-  private def recentChanges(since: Instant): F[Vector[Change]] =
+  private def recentChanges[S](since: Instant, zero: S)(
+      step: (S, Vector[Change]) => F[S]
+  ): F[S] =
     val params = RecentChangesParams().start(since).dir(RecentChangesParams.Dir.Newer)
-    m.map(wiki.pager(RecentChanges(ChangeFields, params)).all)(_.map { c =>
-      Change(
-        c.changetype,
-        c.ns.getOrElse(0),
-        c.title.getOrElse(""),
-        c.pageid,
-        c.revid,
-        c.old_revid,
-        c.logid,
-        c.user,
-        c.comment,
-        c.logparams.fold(Vector.empty[String])(strings),
-        c.timestamp
+    fold(wiki.pager(RecentChanges(ChangeFields, params)), zero) { (state, rows) =>
+      step(
+        state,
+        rows.map { c =>
+          Change(
+            c.changetype,
+            c.ns.getOrElse(0),
+            c.title.getOrElse(""),
+            c.pageid,
+            c.revid,
+            c.old_revid,
+            c.logid,
+            c.user,
+            c.comment,
+            c.logparams.fold(Vector.empty[String])(strings),
+            c.timestamp,
+            c.logtype.getOrElse(""),
+            c.logaction.getOrElse("")
+          )
+        }
       )
-    })
+    }
 
   /** The revision at or before `since` (one request, `rvdir=older`, `rvlimit=1`), then every later
     * one, oldest first; the last is the page's current revision.
@@ -204,8 +237,9 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
       }
 
   /** `None` when the server cannot show the diff to this reader: a side hidden from it
-    * (`missingcontent`), a side it could not load (`CompareError.IncompleteDiff`), or no right to
-    * read; never an empty or partial diff in those cases.
+    * (`missingcontent`), a side it could not load (`CompareError.IncompleteDiff`), a side gone from
+    * where the wiki looks (`nosuchrevid`: deleted while the search reads), or no right to read;
+    * never an empty or partial diff in those cases.
     */
   def diff(from: Long, to: Long): F[Option[Diff]] =
     def read = m.map(wiki.call(Compare.revisions(from, to, Compare.diff)))(row =>
@@ -272,6 +306,14 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
       val named = found.flatten.toSet
       names.filter(n => named.exists(FinderItems.sameName(_, n))).toSet
     }
+
+  /** The query engine's page set of `titles`, without a prop: the pages it finds. */
+  def pages(titles: Seq[String]): F[Vector[PageRef]] =
+    if titles.isEmpty then m.unit(Vector.empty)
+    else
+      m.map(wiki.query.titles(titles.distinct).pages.all)(_.collect {
+        case PageResult.Found(id, ns, title, _, _) => PageRef(id, ns, title)
+      })
 
   /** The query engine's page set of `pageIds` (split by the multi-value limit), without a prop: the
     * ids it finds.
@@ -357,7 +399,8 @@ object WikiSiteReader:
       .map(_.toLong)
 
   /** The codes with which `compare` refuses to show a side to this reader. */
-  private val Unseen: Set[String] = Set("missingcontent", "permissiondenied", "readapidenied")
+  private val Unseen: Set[String] =
+    Set("missingcontent", "nosuchrevid", "permissiondenied", "readapidenied")
 
   /** `blockpartial` is sent with every block (`ApiBlockInfoTrait::getBlockDetails`, MediaWiki
     * 1.43); `Users.block` does not read it.
@@ -438,9 +481,10 @@ object WikiSiteReader:
   private val Entity = "&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z]+);".r
 
   /** The changed lines of a diff's HTML table rows (`action=compare`, `prop=diff`): the text of
-    * each `diff-deletedline` cell is a removed line and of each `diff-addedline` cell an added one,
-    * tags removed and entities decoded (an empty cell is an empty line). Context, line numbers and
-    * empty sides are left out.
+    * each `diff-deletedline` cell is a removed line, of each `diff-addedline` cell an added one and
+    * of each `diff-context` cell of the old side (`diff-side-added` left out, so a line is taken
+    * once) a context line, tags removed and entities decoded (an empty cell is an empty line). Line
+    * numbers and empty sides are left out.
     */
   private[oversight] def changedLines(html: String): Diff =
     val cells = Cell.findAllMatchIn(html).toVector.flatMap { cell =>
@@ -450,11 +494,13 @@ object WikiSiteReader:
           _.group(1).split("\\s+").toSet
         )
       val text = decode(Tag.replaceAllIn(cell.group(2), ""))
-      if classes("diff-deletedline") then Some(true -> text)
-      else if classes("diff-addedline") then Some(false -> text)
+      if classes("diff-deletedline") then Some("removed" -> text)
+      else if classes("diff-addedline") then Some("added" -> text)
+      else if classes("diff-context") && !classes("diff-side-added") then Some("context" -> text)
       else None
     }
-    Diff(cells.collect { case (true, t) => t }, cells.collect { case (false, t) => t })
+    def of(kind: String) = cells.collect { case (`kind`, t) => t }
+    Diff(of("removed"), of("added"), of("context"))
 
   private val Named: Map[String, String] =
     Map("amp" -> "&", "lt" -> "<", "gt" -> ">", "quot" -> "\"", "apos" -> "'", "nbsp" -> "\u00a0")

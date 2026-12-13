@@ -34,7 +34,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", "ExampleUser", "a", "first", t(1))
     fake.log("move", "move", "ExampleUser", Some("Page"), t(3))
     fake.edit("Page", Vandal, "b", "second", t(2))
-    val w = fake.reader().window(t(2))
+    val w = Forwarding.rows(fake.reader(), t(2))
     w.map(c => (c.kind, c.timestamp)) shouldBe Vector(("edit", t(2)), ("log", t(3)))
     w.head.oldRevId should not be empty
   }
@@ -43,7 +43,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     val id = fake.log("move", "move", Vandal, Some(Street), t(1), params = Vector("Elsewhere"))
     fake.revdelLog(id, Hidden(text = true, comment = true, user = false, suppressed = true))
-    val c = fake.reader(anonymous = true).window(t(0)).head
+    val c = Forwarding.rows(fake.reader(anonymous = true), t(0)).head
     (c.title, c.logParams, c.comment, c.logId) shouldBe ("", Vector.empty, None, Some(id))
   }
 
@@ -52,7 +52,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", Vandal, "a", "x", t(1))
     fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse")
     // The edit's user is masked; the block's own log entry, by the operator, follows it.
-    fake.reader(anonymous = true).window(t(0)).map(c => (c.kind, c.user)) shouldBe
+    Forwarding.rows(fake.reader(anonymous = true), t(0)).map(c => (c.kind, c.user)) shouldBe
       Vector(("new", None), ("log", Some("ExampleAdmin")))
   }
 
@@ -62,7 +62,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", Vandal, "b", "x", t(2))
     fake.edit("Keep", "ExampleUser", "k", "x", t(2))
     fake.delete("Page", "ExampleAdmin", "spam", t(3))
-    fake.reader().window(t(0)).map(c => (c.kind, c.title)) shouldBe
+    Forwarding.rows(fake.reader(), t(0)).map(c => (c.kind, c.title)) shouldBe
       Vector(("new", "Keep"), ("log", "Page"))
   }
 
@@ -89,11 +89,12 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.reader().content(Seq(r1)) shouldBe Map(r1 -> Some("secret"))
   }
 
-  it should "give the changed lines of a line diff" in {
+  it should "give the changed lines of a line diff, with the unchanged lines around them" in {
     val fake = FakeSite(site)
     val r1 = fake.edit("Page", "ExampleUser", "one\ntwo\nthree", "x", t(1))
     val r2 = fake.edit("Page", "ExampleUser", "one\n2\nthree\nfour", "y", t(2))
-    fake.reader().diff(r1, r2) shouldBe Some(Diff(Vector("two"), Vector("2", "four")))
+    fake.reader().diff(r1, r2) shouldBe
+      Some(Diff(Vector("two"), Vector("2", "four"), Vector("one", "three")))
   }
 
   it should "start the history with the last revision before `since`" in {
