@@ -1,0 +1,7 @@
+// A consumer of the locally published artifacts, its own build and not a project of the root build:
+// run it with -Dsmoke.scala={Scala version} -Dsmoke.version={published version} (CONTRIBUTING.md).
+name := "mediawiki4s-smoke"
+scalaVersion := sys.props("smoke.scala")
+publish / skip := true
+libraryDependencies ++= Seq("core", "testkit", "cats", "zio", "pekko", "ext-wikibase", "ext-wikimedia")
+  .map(m => "ua.org.wikimedia" %% s"mediawiki4s-$m" % sys.props("smoke.version"))

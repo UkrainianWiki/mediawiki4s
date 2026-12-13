@@ -1,0 +1,25 @@
+package ua.org.wikimedia.mediawiki4s.examples
+
+/** The README's login and edit snippets. Compiled, never run. */
+object LoginAndEdit:
+
+  def editSandbox(): Unit =
+    import ua.org.wikimedia.mediawiki4s.Wiki
+    import ua.org.wikimedia.mediawiki4s.modules.EditError
+    import ua.org.wikimedia.mediawiki4s.session.Credentials
+
+    val wiki = Wiki("test.wikipedia.org")
+    Credentials.fromEnv match
+      case None              => println("Set MEDIAWIKI4S_BOT_USER and MEDIAWIKI4S_BOT_PASSWORD")
+      case Some(credentials) =>
+        wiki.session.login(credentials)
+        try println(wiki.pages.edit("Sandbox", "Add a line")(_ + "\nA line."))
+        catch case EditError.Conflict(info) => println(s"Edit conflict: $info")
+
+  def dryRun(): Unit =
+    import sttp.client4.DefaultSyncBackend
+    import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+
+    val config = WikiConfig.forHost("test.wikipedia.org").copy(dryRun = true)
+    val wiki = Wiki(config, DefaultSyncBackend())
+    println(wiki.pages.save("Sandbox", "Text", "Summary"))

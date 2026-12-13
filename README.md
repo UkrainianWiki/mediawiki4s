@@ -1,0 +1,190 @@
+# mediawiki4s
+
+mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of the API is reachable, and the most used are typed: you read their answers as rows with named fields. Protocol concerns (the fixed parameters, `maxlag`, retries, continuation, tokens, sessions, pacing of writes) are handled once, in one request pipeline, so a call site only says what it wants.
+
+## Install
+
+Eight artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+
+| Artifact | What it is |
+|---|---|
+| `mediawiki4s-model` | titles, namespaces and the page, revision, file and account records, without HTTP (it comes with `core`) |
+| `mediawiki4s-core` | `Wiki`, the pipeline, the query engine, the generated request classes and the typed modules |
+| `mediawiki4s-testkit` | a scripted backend and fixtures for testing code that uses the library |
+| `mediawiki4s-cats` | the effect runtime for cats-effect and fs2 streams |
+| `mediawiki4s-zio` | the same for ZIO |
+| `mediawiki4s-pekko` | pekko-stream sources over `Future` |
+| `mediawiki4s-ext-wikibase` | the Wikibase modules |
+| `mediawiki4s-ext-wikimedia` | the Wikimedia extension modules |
+
+```
+libraryDependencies += "ua.org.wikimedia" %% "mediawiki4s-core" % "{version}"
+```
+
+It needs Scala 3.9 or a newer minor and Java 17 or newer. A project on an older Scala 3 minor cannot read the library's compiled signatures, and its compiler stops with a message such as:
+
+```
+error while loading language,
+TASTy file scala/language.tasty could not be read, failing with:
+Forward incompatible TASTy file has version 28.9, produced by Scala 3.9.0-bin-nonbootstrapped,
+expected stable TASTy from 28.0 to 28.8.
+```
+
+The consumer's compiler is older than the one that built the library: raise the project's `scalaVersion` to 3.9 or newer.
+
+## Quick start
+
+```scala
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.query.PageResult
+
+val wiki = Wiki("commons.wikimedia.org")
+val pages = wiki.query
+  .generator(CategoryMembers("Category:Example files"))
+  .prop(Info())
+  .prop(Revisions(Revisions.ids ++ Revisions.timestamp))
+  .pages
+  .take(10)
+pages.foreach {
+  case PageResult.Found(_, _, title, row, _) =>
+    println(
+      s"$title: revision ${row.info.lastrevid.fold("-")(_.toString)}, ${row.revisions.head.timestamp}"
+    )
+  case _ => ()
+}
+println(wiki.pages.text("Commons:Sandbox"))
+```
+
+`pages` is a pager of complete pages: a `Found` page carries the props you asked for, as named fields, and a field you did not select does not compile. `Wiki(host)` runs with no effect library, each call returning its value.
+
+## Streaming
+
+The same pagers become streams with the adapter of your effect library. With cats-effect (`mediawiki4s-cats`):
+
+```scala
+import cats.effect.IO
+import cats.effect.unsafe.implicits.global
+import sttp.client4.httpclient.cats.HttpClientCatsBackend
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.cats.syntax.{*, given}
+import ua.org.wikimedia.mediawiki4s.modules.CategoryMembers
+
+val titles = HttpClientCatsBackend.resource[IO]().use { backend =>
+  val wiki = Wiki("commons.wikimedia.org", backend)
+  wiki
+    .pager(CategoryMembers("Category:Example files"))
+    .stream
+    .map(_.title)
+    .take(100)
+    .compile
+    .toList
+}
+println(titles.unsafeRunSync())
+```
+
+With ZIO, `import ua.org.wikimedia.mediawiki4s.zio.syntax.{*, given}` adds `pager.zstream`. With pekko, `import ua.org.wikimedia.mediawiki4s.pekko.syntax.*` adds `pager.source`, a `Source` over a `Pager[Future, A]`.
+
+## Logging in and editing
+
+Credentials come from the environment, never from code. Set one of three pairs of variables: `MEDIAWIKI4S_BOT_USER` with `MEDIAWIKI4S_BOT_PASSWORD` (a bot password), `MEDIAWIKI4S_OAUTH2_TOKEN` (an OAuth 2 bearer token), or `MEDIAWIKI4S_ACCOUNT_USER` with `MEDIAWIKI4S_ACCOUNT_PASSWORD` (an account's own password). `Credentials.fromEnv` reads them.
+
+```scala
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.modules.EditError
+import ua.org.wikimedia.mediawiki4s.session.Credentials
+
+val wiki = Wiki("test.wikipedia.org")
+Credentials.fromEnv match
+  case None              => println("Set MEDIAWIKI4S_BOT_USER and MEDIAWIKI4S_BOT_PASSWORD")
+  case Some(credentials) =>
+    wiki.session.login(credentials)
+    try println(wiki.pages.edit("Sandbox", "Add a line")(_ + "\nA line."))
+    catch case EditError.Conflict(info) => println(s"Edit conflict: $info")
+```
+
+`edit` reads the page, applies your function and saves guarded by that read; an edit made since is never overwritten, and a conflict the wiki cannot merge fails with `EditError.Conflict` (inside `F`; thrown for `Identity`). With `dryRun` a write is not sent:
+
+```scala
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+
+val config = WikiConfig.forHost("test.wikipedia.org").copy(dryRun = true)
+val wiki = Wiki(config, DefaultSyncBackend())
+println(wiki.pages.save("Sandbox", "Text", "Summary"))
+```
+
+An account that the wiki asks for more (a second factor) logs in with `wiki.session.clientLogin(account)(respond)`, where the responder you pass answers each challenge.
+
+## Three response tiers
+
+Every module is reachable in the raw tier; the most used have typed answers.
+
+```scala
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
+
+val wiki = Wiki("commons.wikimedia.org")
+
+// raw: any module, the response as JSON
+val raw = wiki.request(ApiRequest("query", "meta" -> ParamValue.Single("siteinfo")))
+val search = wiki.request(OpenSearchParams("Example").limit(5).toRequest)
+println(raw.body("query"))
+println(search.body)
+
+// fixed: typed rows; the module decides the fields
+val members = wiki.pager(CategoryMembers("Category:Example files")).take(5)
+println(members.map(_.title))
+
+// selected: you choose the fields, and a field you did not choose does not compile
+val fields = Revisions.ids ++ Revisions.user
+val history = wiki.pager(Revisions.history("Commons:Sandbox", fields)).take(5)
+println(history.map(row => (row.revid, row.user)))
+```
+
+The raw tier takes any module, even one the library has never seen, and gives its JSON. The fixed tier gives typed rows whose fields the module decides. The selected tier takes the fields you choose. [docs/coverage.md](docs/coverage.md) lists, for each set, the modules reachable, those with generated parameters and the typed ones.
+
+## Extension packs
+
+`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages` and `extracts`. The other modules of a pack have generated parameters, and their answers are raw.
+
+```scala
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
+import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
+import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GlobalUserInfoParams
+
+val wiki = Wiki("commons.wikimedia.org")
+wiki.site.require(GlobalUserInfoParams.meta)
+println(wiki.call(GlobalUserInfo.byName("ExampleUser")))
+println(wiki.call(WbGetEntities.byIds(Seq("Q42"))))
+```
+
+`wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata or Commons on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
+
+## Etiquette defaults
+
+- `maxlag=5` is sent with every request, and the library waits when the wiki is lagged.
+- One request at a time per wiki (`maxConcurrent`, up to 3).
+- 10 seconds between writes (`writeInterval`).
+- Retries with back-off, honouring `Retry-After`.
+- `assert=user` once logged in, so a request that reaches the wiki in another account's session is refused.
+- The default User-Agent names only this project. A bot's operator sets the environment variable `MEDIAWIKI4S_USER_AGENT`, for example `ExampleBot/1.0 (https://example.org/ExampleBot; bot@example.org)`. A Wikimedia host asked without that contact gives a warning.
+- Excluding bots with `{{bots}}` and `{{nobots}}` is the caller's responsibility.
+
+## Compatibility
+
+The artifacts follow `early-semver`, and CI compares each release's binary and TASTy interfaces with the previous one. The policy, and what a snapshot refresh may change, is in [docs/compatibility.md](docs/compatibility.md).
+
+## Not in scope
+
+- The REST API.
+- A response cache.
+- OAuth 1.0a.
+- A Wikibase datamodel and typed Wikibase edits.
+- Wikitext parsing.
+- A bot framework.
+- `{{bots}}` exclusion compliance (the caller's responsibility).
+- Anything but the JVM.
