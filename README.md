@@ -158,7 +158,7 @@ The raw tier takes any module, even one the library has never seen, and gives it
 
 ## Extension packs
 
-`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages` and `extracts`. The other modules of a pack have generated parameters, and their answers are raw.
+`mediawiki4s-ext-wikibase` types `wbgetentities` and `wbsearchentities`; `mediawiki4s-ext-wikimedia` types `globaluserinfo`, `globalusage`, `pageimages`, `extracts` and `setglobalaccountstatus` (CentralAuth's global lock and hide, a write). The other modules of a pack have generated parameters, and their answers are raw.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.Wiki
