@@ -439,27 +439,24 @@ private[mediawiki4s] final class SessionCore[F[_]](
   private def identify(
       credentials: Credentials,
       respond: ClientLogin.Challenge => F[ClientLogin.Answer]
-  ): F[UserInfo] = credentials match
-    case Credentials.BotPassword(user, password) =>
-      monad.flatMap(pipeline.run(loginTokenRequest)) { tokens =>
-        monad.flatMap(read(tokenFrom(tokens, "login"))) { loginToken =>
-          monad.flatMap(pipeline.run(loginRequest(user, password, loginToken))) { answer =>
-            monad.flatMap(read(loggedInName(answer))) { name =>
-              monad.flatMap(pipeline.run(UserInfo.request)) { r =>
-                read(verified(UserInfo.decode(r), Some(name)))
-              }
+  ): F[UserInfo] =
+    /** The identity check: the wiki's user, unless anonymous or not `expected`. */
+    def checked(expected: Option[String]): F[UserInfo] =
+      monad.flatMap(pipeline.run(UserInfo.request))(r =>
+        read(verified(UserInfo.decode(r), expected))
+      )
+    credentials match
+      case Credentials.BotPassword(user, password) =>
+        monad.flatMap(pipeline.run(loginTokenRequest)) { tokens =>
+          monad.flatMap(read(tokenFrom(tokens, "login"))) { loginToken =>
+            monad.flatMap(pipeline.run(loginRequest(user, password, loginToken))) { answer =>
+              monad.flatMap(read(loggedInName(answer)))(name => checked(Some(name)))
             }
           }
         }
-      }
-    case Credentials.OAuth2(_) =>
-      monad.flatMap(pipeline.run(UserInfo.request))(r => read(verified(UserInfo.decode(r), None)))
-    case account @ Credentials.Account(_, _) =>
-      monad.flatMap(clientLoginName(account, respond)) { name =>
-        monad.flatMap(pipeline.run(UserInfo.request)) { r =>
-          read(verified(UserInfo.decode(r), Some(name)))
-        }
-      }
+      case Credentials.OAuth2(_)               => checked(None)
+      case account @ Credentials.Account(_, _) =>
+        monad.flatMap(clientLoginName(account, respond))(name => checked(Some(name)))
 
   /** Runs the `clientlogin` machine (`ClientLogin.move`) to the user name of its `PASS`: a login
     * token, then `ClientLogin.firstRequest`; for each challenge `respond`'s answer, sent with the

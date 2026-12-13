@@ -568,3 +568,47 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
     same(Account("ExampleAdmin", "a"), OAuth2("a")) shouldBe false
     SessionCore.sameAccount(Some(Account("ExampleAdmin", "a")), None) shouldBe false
   }
+
+  "a read sent through the same Wiki while the responder waits" should "fail its assertion once, wait in its repair, and go out once more as the account after PASS" in {
+    import scala.concurrent.{Await, ExecutionContext, Future, Promise}
+    import scala.concurrent.duration.*
+    given ExecutionContext = ExecutionContext.global
+    def await[A](f: Future[A]): A = Await.result(f, 5.seconds)
+    // Halfway through the login the session carries `assert` but no user yet, and the wiki's
+    // session is not logged in, so it refuses the assertion.
+    val halfway =
+      Step.user("action" -> "query", "list" -> "allpages")(err("assertuserfailed")).withoutUser
+    val scripted = ScriptedBackend.future(
+      tokenStep,
+      first(Reply.json(ui)),
+      halfway,
+      cont("123456")(Reply.json(pass)),
+      whoStep,
+      qUser
+    )
+    val counting = PipelineTesting.CountingLimiters(VirtualTime[Future])
+    val gates = PipelineTesting.HeldGrants(counting)
+    val wiki = Wiki(TestWiki.config, scripted)(using gates)
+    val reading = Promise[Future[ApiResponse]]()
+    val answer = Promise[Answer]()
+    val login = wiki.session.clientLogin(acct) { _ =>
+      reading.success(wiki.request(q))
+      answer.future
+    }
+    val read = await(reading.future)
+    // The login took the first permit, of the login limiter, which it holds while the responder
+    // waits; the read, refused, waits for that limiter in its repair.
+    val loginLimiter = gates.granted.head
+    counting.awaitWaitingAt(loginLimiter, 1)
+    scripted.sent should have size 3
+    read.isCompleted shouldBe false
+    answer.success(Answer.Submit(Map("OATHToken" -> "123456")))
+    await(login) shouldBe TestSession.user
+    await(read).batchComplete shouldBe true
+    val reads = scripted.sent.filter(_.params.get("list").contains("allpages"))
+    reads.map(r => (r.params.get("assert"), r.params.get("assertuser"))) shouldBe Vector(
+      (Some("user"), None),
+      (Some("user"), Some("ExampleAdmin"))
+    )
+    scripted.assertExhausted()
+  }

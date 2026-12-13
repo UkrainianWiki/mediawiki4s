@@ -36,12 +36,14 @@ trait Session[F[_]]:
     * After any failure, as after one of [[login]], the earlier session is gone and the credentials
     * stay set, so later requests still carry `assert`.
     *
-    * `respond` runs inside the session's login limiter: it must not call `login`, `clientLogin` or
-    * `logout` of the same session, nor send requests through the same `Wiki` (sent while the login
-    * runs, a request fails its assertion, and its repair waits for the login), since either would
-    * wait for itself; and while it waits, other logins, `logout` and the repair of a lost session
-    * wait too. A lost account session is not logged in again: its requests fail with the wiki's
-    * assertion failure.
+    * `respond` runs inside the session's login limiter, so the whole `Wiki` waits for it. Every
+    * request of the same `Wiki` sent while the login runs carries `assert` without a logged-in
+    * session, so the wiki refuses it; it then waits in its repair until the login ends and goes out
+    * again as the account. A slow responder (a person typing a code) therefore stalls every request
+    * of the `Wiki`, at one wasted round trip each; other logins and `logout` wait as well.
+    * `respond` must not call `login`, `clientLogin` or `logout` of the same session, nor wait for a
+    * request of the same `Wiki`: either would wait for itself. A lost account session is not logged
+    * in again: its requests fail with the wiki's assertion failure.
     */
   def clientLogin(account: Credentials.Account)(
       respond: ClientLogin.Challenge => F[ClientLogin.Answer]
