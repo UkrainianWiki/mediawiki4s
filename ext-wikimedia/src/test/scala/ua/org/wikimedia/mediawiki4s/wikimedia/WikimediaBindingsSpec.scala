@@ -1,0 +1,549 @@
+package ua.org.wikimedia.mediawiki4s.wikimedia
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.{DecodeError, Wiki}
+import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, ParamValue}
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
+import ua.org.wikimedia.mediawiki4s.modules.{
+  BindingStyle,
+  BindingSupport,
+  ModuleMeta,
+  ModuleUnavailable,
+  SetSnapshot
+}
+import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.record.AccountRecord
+import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
+  ImageSource,
+  LocalBlock,
+  MergedAccount,
+  UnattachedAccount
+}
+
+import java.nio.file.{Files, Path, Paths}
+import java.time.Instant
+import scala.compiletime.testing.typeCheckErrors
+import scala.jdk.CollectionConverters.*
+
+/** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
+  * extensions' PHP source (CentralAuth `ApiQueryGlobalUserInfo`, GlobalUsage `ApiQueryGlobalUsage`,
+  * PageImages `ApiQueryPageImages`, TextExtracts `ApiQueryExtracts`).
+  */
+class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
+
+  private val snapshot = SetSnapshot("wikimedia")
+
+  private def wiki(backend: ScriptedBackend[Identity]) = Wiki(TestWiki.config, backend)
+
+  private def response(json: String): ApiResponse = ApiResponse(ujson.read(json), Nil, None, true)
+
+  private def obj(json: String): ujson.Obj = ujson.read(json).obj
+
+  private def at(text: String) = Instant.parse(text)
+
+  private val unrecognized =
+    """{"batchcomplete":true,"warnings":[{"code":"unrecognizedvalues","text":"x","data":{"values":["%s"]},"module":"query"}],"query":{}}"""
+
+  // GlobalUserInfo
+
+  private def gui(pairs: (String, String)*)(reply: Reply) =
+    Step.api(
+      Seq("action" -> "query", "meta" -> "globaluserinfo", "guiuser" -> "ExampleUser") ++ pairs*
+    )(reply)
+
+  private val everyGlobal = GlobalUserInfo.identity ++ GlobalUserInfo.groups ++
+    GlobalUserInfo.rights ++ GlobalUserInfo.merged ++ GlobalUserInfo.unattached ++
+    GlobalUserInfo.editcount
+
+  private val identityJson =
+    """"home":"examplewiki","id":1001,"registration":"2020-01-02T03:04:05Z","name":"ExampleUser""""
+
+  "GlobalUserInfo" should "decode a global account with its local accounts" in {
+    val backend = ScriptedBackend.sync(
+      gui("guiprop" -> "editcount|groups|merged|rights|unattached")(
+        Reply.fixture("/wikimedia", "globaluserinfo")
+      )
+    )
+    val u = wiki(backend).call(GlobalUserInfo.byName("ExampleUser", everyGlobal)).get
+    (u.id, u.name, u.home, u.registration, u.locked, u.hidden, u.editcount) shouldBe
+      (1001L, "ExampleUser", Some("examplewiki"), at("2020-01-02T03:04:05Z"), false, false, 42L)
+    (u.groups, u.rights) shouldBe (Vector.empty, Vector.empty)
+    u.merged shouldBe Vector(
+      MergedAccount(
+        "examplewiki",
+        "https://example.org",
+        5001L,
+        at("2020-01-02T03:04:05Z"),
+        Some("new"),
+        40L,
+        at("2020-01-02T03:04:05Z"),
+        Vector("sysop"),
+        None
+      ),
+      MergedAccount(
+        "example2wiki",
+        "https://two.example.org",
+        5002L,
+        at("2021-02-03T04:05:06Z"),
+        Some("login"),
+        2L,
+        at("2021-02-03T04:05:06Z"),
+        Vector.empty,
+        Some(LocalBlock("infinity", "Example reason"))
+      )
+    )
+    u.unattached shouldBe Vector(
+      UnattachedAccount("example3wiki", 7L, at("2022-03-04T05:06:07Z"), Vector.empty, None)
+    )
+    backend.assertExhausted()
+  }
+
+  it should "offer in one selection what an oversight check reads" in {
+    val oversight = GlobalUserInfo.identity ++ GlobalUserInfo.editcount ++
+      GlobalUserInfo.merged ++ GlobalUserInfo.unattached
+    val row = GlobalUserInfo(oversight, GlobalUserInfoParams().user("ExampleUser"))
+      .decode(response(Fixtures.load("/wikimedia", "globaluserinfo")))
+      .get
+    (row.locked, row.hidden, row.editcount) shouldBe (false, false, 42L)
+    (row.merged.map(_.wiki), row.unattached.map(_.wiki)) shouldBe
+      (Vector("examplewiki", "example2wiki"), Vector("example3wiki"))
+  }
+
+  it should "read the flags, and an account without a home wiki, an attachment method or groups" in {
+    val answer = response(
+      """{"batchcomplete":true,"query":{"globaluserinfo":{"home":null,"id":1002,""" +
+        """"registration":"2020-01-02T03:04:05Z","name":"ExampleBot","locked":true,"hidden":true,""" +
+        """"merged":[{"wiki":"examplewiki","url":"https://example.org","id":5003,""" +
+        """"timestamp":"2020-01-02T03:04:05Z","method":null,"editcount":0,""" +
+        """"registration":"2020-01-02T03:04:05Z"}]}}}"""
+    )
+    val row = GlobalUserInfo(
+      GlobalUserInfo.identity ++ GlobalUserInfo.merged,
+      GlobalUserInfoParams().user("ExampleBot")
+    ).decode(answer).get
+    (row.home, row.locked, row.hidden) shouldBe (None, true, true)
+    row.merged.map(a => (a.method, a.groups, a.blocked)) shouldBe Vector((None, Vector.empty, None))
+    val homeless = response(
+      """{"query":{"globaluserinfo":{"id":1002,"registration":"2020-01-02T03:04:05Z","name":"ExampleBot"}}}"""
+    )
+    GlobalUserInfo(GlobalUserInfo.identity, GlobalUserInfoParams())
+      .decode(homeless)
+      .get
+      .home shouldBe
+      None
+  }
+
+  it should "give None for a name without a global account" in {
+    val backend = ScriptedBackend.sync(
+      gui()(Reply.json("""{"batchcomplete":true,"query":{"globaluserinfo":{"missing":true}}}"""))
+    )
+    wiki(backend).call(GlobalUserInfo.byName("ExampleUser")) shouldBe None
+    backend.assertExhausted()
+  }
+
+  it should "send no guiprop for the default selection and the sorted selection otherwise" in {
+    val backend = ScriptedBackend.sync(
+      gui()(Reply.json(s"""{"batchcomplete":true,"query":{"globaluserinfo":{$identityJson}}}""")),
+      gui("guiprop" -> "editcount|merged")(
+        Reply.json(
+          s"""{"batchcomplete":true,"query":{"globaluserinfo":{$identityJson,"merged":[],"editcount":3}}}"""
+        )
+      )
+    )
+    val w = wiki(backend)
+    w.call(GlobalUserInfo.byName("ExampleUser")).map(u => (u.id, u.home)) shouldBe
+      Some((1001L, Some("examplewiki")))
+    val call = GlobalUserInfo.byName(
+      "ExampleUser",
+      GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.editcount
+    )
+    w.call(call).map(u => (u.merged, u.editcount)) shouldBe Some((Vector.empty, 3L))
+    backend.assertExhausted()
+  }
+
+  it should "fail with ModuleUnavailable on a wiki without CentralAuth" in {
+    val backend = ScriptedBackend.sync(
+      gui("guiprop" -> "editcount|merged")(Reply.json(unrecognized.format("globaluserinfo")))
+    )
+    val call = GlobalUserInfo.byName(
+      "ExampleUser",
+      GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.editcount
+    )
+    the[ModuleUnavailable] thrownBy wiki(backend).call(call) shouldBe
+      ModuleUnavailable("query+globaluserinfo")
+    backend.assertExhausted()
+  }
+
+  it should "fail loudly, naming the field, for an account without a selected field" in {
+    val fields = GlobalUserInfo.identity ++ GlobalUserInfo.editcount ++ GlobalUserInfo.merged
+    val call = GlobalUserInfo(fields, GlobalUserInfoParams().user("ExampleUser"))
+    val noCount = the[NoSuchElementException] thrownBy call.decode(
+      response(s"""{"query":{"globaluserinfo":{$identityJson,"merged":[]}}}""")
+    )
+    noCount.getMessage should include("editcount")
+    val noWiki = the[IllegalArgumentException] thrownBy call.decode(
+      response(
+        s"""{"query":{"globaluserinfo":{$identityJson,"editcount":1,"merged":[{"url":"https://example.org"}]}}}"""
+      )
+    )
+    noWiki.getMessage should (include("field merged") and include("key wiki is absent"))
+    val noAnswer = the[IllegalArgumentException] thrownBy call.decode(response("""{"query":{}}"""))
+    noAnswer.getMessage should include("globaluserinfo")
+  }
+
+  it should "not compile a read of a field that was not selected or a duplicate selection" in {
+    typeCheckErrors(
+      """GlobalUserInfo.byName("A").decode(response("{}")).get.editcount"""
+    ).head.message should include("value editcount is not a member of")
+    typeCheckErrors(
+      """GlobalUserInfo.byName("A", GlobalUserInfo.merged).decode(response("{}")).get.unattached"""
+    ).head.message should include("value unattached is not a member of")
+    typeCheckErrors("GlobalUserInfo.identity ++ GlobalUserInfo.identity").head.message should
+      include("selected twice")
+    typeCheckErrors("GlobalUserInfo.recordFields ++ GlobalUserInfo.editcount").head.message should
+      include("selected twice")
+  }
+
+  "GlobalUserInfo.toRecord" should "carry the global id and leave the local id open" in {
+    val row = GlobalUserInfo.recordFields.decode(
+      obj(
+        """{"home":"examplewiki","id":7001,"registration":"2020-01-02T03:04:05Z","name":"ExampleUser","editcount":420}"""
+      )
+    )
+    GlobalUserInfo.toRecord(row) shouldBe
+      AccountRecord("ExampleUser", None, Some(7001L), Some(at("2020-01-02T03:04:05Z")), Some(420L))
+  }
+
+  it should "not accept a row of another selection" in {
+    typeCheckErrors(
+      """GlobalUserInfo.toRecord(GlobalUserInfo.identity.decode(ujson.Obj()))"""
+    ).head.message should include("Required")
+  }
+
+  // The three props
+
+  "the three props" should "name their modules and send their limits" in {
+    (GlobalUsage().name, PageImages().name, Extracts().name) shouldBe
+      ("globalusage", "pageimages", "extracts")
+    GlobalUsage().params shouldBe
+      Vector("guprop" -> Multi(Seq("url")), "gulimit" -> Single("max"))
+    PageImages().params shouldBe
+      Vector("piprop" -> Multi(Seq("name", "thumbnail")), "pilimit" -> Single("max"))
+    Extracts().params shouldBe Vector("exlimit" -> Single("max"))
+    Extracts(ExtractsParams().intro().plaintext()).params shouldBe
+      Vector("exintro" -> Flag, "explaintext" -> Flag, "exlimit" -> Single("max"))
+    GlobalUsage(GlobalUsage.page, GlobalUsageParams().limit(2)).params shouldBe
+      Vector("gulimit" -> Single("2"))
+    PageImages(PageImages.original, PageImagesParams().limit(5)).params shouldBe
+      Vector("piprop" -> Multi(Seq("original")), "pilimit" -> Single("5"))
+    Extracts(ExtractsParams().limit(3)).params shouldBe Vector("exlimit" -> Single("3"))
+  }
+
+  private val everyImage = PageImages.name ++ PageImages.thumbnail ++ PageImages.original
+  private val everyUse =
+    GlobalUsage.page ++ GlobalUsage.url ++ GlobalUsage.pageid ++ GlobalUsage.namespace
+
+  private val propTitles = Seq("File:Example.jpg", "Example page", "Missing page")
+
+  it should "decode a row per page in one query" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "prop" -> "pageimages|extracts|globalusage",
+        "titles" -> propTitles.mkString("|"),
+        "piprop" -> "name|original|thumbnail",
+        "pithumbsize" -> "100",
+        "pilimit" -> "max",
+        "exintro" -> "",
+        "explaintext" -> "",
+        "exlimit" -> "max",
+        "guprop" -> "namespace|pageid|url",
+        "gulimit" -> "max"
+      )(Reply.fixture("/wikimedia", "pageprops"))
+    )
+    val results = wiki(backend).query
+      .titles(propTitles)
+      .prop(PageImages(everyImage, PageImagesParams().thumbsize(100L)))
+      .prop(Extracts(ExtractsParams().intro().plaintext()))
+      .prop(GlobalUsage(everyUse))
+      .pages
+      .all
+    val rows = results.collect { case PageResult.Found(id, _, _, r, _) => id -> r }.toMap
+    val file = rows(101L)
+    (file.pageimages.pageimage, file.pageimages.thumbnail, file.pageimages.original) shouldBe
+      (
+        Some("Example.jpg"),
+        Some(
+          ImageSource("https://upload.example.org/thumb/Example.jpg/100px-Example.jpg", 100, 75)
+        ),
+        Some(ImageSource("https://upload.example.org/Example.jpg", 800, 600))
+      )
+    file.globalusage.map(u => (u.title, u.wiki, u.url, u.pageid, u.ns)) shouldBe Vector(
+      ("Example_page", "en.example.org", Some("https://en.example.org/wiki/Example_page"), 201L, 0),
+      (
+        "Project:Example_two",
+        "uk.example.org",
+        Some("https://uk.example.org/wiki/Project:Example_two"),
+        202L,
+        4
+      )
+    )
+    file.extracts shouldBe None
+    val page = rows(102L)
+    page.extracts shouldBe Some("Example extract.")
+    (page.pageimages.pageimage, page.pageimages.thumbnail, page.pageimages.original) shouldBe
+      (None, None, None)
+    page.globalusage shouldBe Vector.empty
+    results should contain(PageResult.Missing(Some("Missing page"), None))
+    backend.assertExhausted()
+  }
+
+  it should "read a use sent with numbers, and an empty url as None" in {
+    val page = obj(
+      """{"pageid":101,"ns":6,"title":"File:Example.jpg","globalusage":[{"title":"Example_page","wiki":"en.example.org","url":"","pageid":201,"ns":0}]}"""
+    )
+    GlobalUsage(everyUse).decode(page).map(u => (u.url, u.pageid, u.ns)) shouldBe
+      Vector((None, 201L, 0))
+  }
+
+  it should "read an extract beyond the limit, and a page without one, as None" in {
+    Extracts().decode(obj("""{"pageid":102,"ns":0,"title":"Example page"}""")) shouldBe None
+    Extracts().decode(
+      obj("""{"pageid":101,"ns":6,"title":"File:Example.jpg","extract":""}""")
+    ) shouldBe
+      None
+  }
+
+  it should "fail with ModuleUnavailable on a wiki without GlobalUsage" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "prop" -> "globalusage",
+        "titles" -> propTitles.mkString("|"),
+        "guprop" -> "url",
+        "gulimit" -> "max"
+      )(Reply.json(unrecognized.format("globalusage")))
+    )
+    val pages = wiki(backend).query.titles(propTitles).prop(GlobalUsage()).pages
+    the[ModuleUnavailable] thrownBy pages.all shouldBe ModuleUnavailable("query+globalusage")
+    backend.assertExhausted()
+  }
+
+  it should "fail loudly, naming the field, for a row without a selected field or a malformed one" in {
+    val noPageId = the[NoSuchElementException] thrownBy GlobalUsage(everyUse).decode(
+      obj(
+        """{"globalusage":[{"title":"Example_page","wiki":"en.example.org","url":"","ns":"0"}]}"""
+      )
+    )
+    noPageId.getMessage should include("field pageid")
+    val noWidth = the[IllegalArgumentException] thrownBy PageImages(everyImage).decode(
+      obj("""{"thumbnail":{"source":"https://upload.example.org/a.jpg","height":75}}""")
+    )
+    noWidth.getMessage should (include("field thumbnail") and include("key width is absent"))
+    val notText = the[IllegalArgumentException] thrownBy Extracts().decode(obj("""{"extract":5}"""))
+    notText.getMessage should include("extract")
+    val failed = the[DecodeError] thrownBy {
+      val backend = ScriptedBackend.sync(
+        Step.api(
+          "action" -> "query",
+          "prop" -> "globalusage",
+          "titles" -> "File:Example.jpg",
+          "guprop" -> "pageid",
+          "gulimit" -> "max"
+        )(
+          Reply.json(
+            """{"batchcomplete":true,"query":{"pages":[{"pageid":101,"ns":6,"title":"File:Example.jpg","globalusage":[{"title":"A","wiki":"en.example.org"}]}]}}"""
+          )
+        )
+      )
+      wiki(backend).query
+        .titles(Seq("File:Example.jpg"))
+        .prop(GlobalUsage(GlobalUsage.page ++ GlobalUsage.pageid))
+        .pages
+        .all
+    }
+    failed.getMessage should
+      (include("prop globalusage") and include("field pageid: key pageid is absent"))
+  }
+
+  it should "refuse a caller's continue inside F, naming it" in {
+    val refused = Seq(
+      () => GlobalUsage(GlobalUsage.page, GlobalUsageParams().continue("x")).params,
+      () => PageImages(PageImages.name, PageImagesParams().continue(5L)).params,
+      () => Extracts(ExtractsParams().continue(5L)).params
+    )
+    refused.map(r =>
+      (the[IllegalArgumentException] thrownBy r()).getMessage.takeWhile(_ != ' ')
+    ) shouldBe
+      Seq("gucontinue", "picontinue", "excontinue")
+  }
+
+  it should "not compile a read of a field that was not selected or a duplicate selection" in {
+    typeCheckErrors("""GlobalUsage().decode(ujson.Obj()).head.pageid""").head.message should
+      include("value pageid is not a member of")
+    typeCheckErrors("""PageImages().decode(ujson.Obj()).original""").head.message should
+      include("value original is not a member of")
+    typeCheckErrors("GlobalUsage.default ++ GlobalUsage.url").head.message should
+      include("selected twice")
+    typeCheckErrors("PageImages.default ++ PageImages.name").head.message should
+      include("selected twice")
+  }
+
+  "merge" should "append uses and keep the first image fields and extract" in {
+    val a = GlobalUsage().decode(
+      obj(
+        """{"globalusage":[{"title":"A","wiki":"en.example.org","url":"https://en.example.org/wiki/A"}]}"""
+      )
+    )
+    val b = GlobalUsage().decode(
+      obj(
+        """{"globalusage":[{"title":"B","wiki":"uk.example.org","url":"https://uk.example.org/wiki/B"}]}"""
+      )
+    )
+    GlobalUsage().merge(a, b).map(_.title) shouldBe Vector("A", "B")
+    val images = PageImages(everyImage)
+    val src = ImageSource("https://upload.example.org/A.jpg", 800, 600)
+    val first = images.decode(obj("""{"pageimage":"A.jpg"}"""))
+    val second = images.decode(
+      obj(
+        """{"pageimage":"B.jpg","original":{"source":"https://upload.example.org/A.jpg","width":800,"height":600}}"""
+      )
+    )
+    val merged = images.merge(first, second)
+    (merged.pageimage, merged.thumbnail, merged.original) shouldBe (Some("A.jpg"), None, Some(src))
+    Extracts().merge(None, Some("x")) shouldBe Some("x")
+    Extracts().merge(Some("y"), Some("x")) shouldBe Some("y")
+  }
+
+  // Against the snapshot
+
+  "the bindings" should "send only what the snapshot lists" in {
+    def check(path: String, params: Vector[(String, ParamValue)]) =
+      withClue(path)(
+        ParamInfoOracle.violations("query", params, Seq(snapshot.info(path))) shouldBe empty
+      )
+    check(
+      "query+globalusage",
+      GlobalUsage(
+        everyUse,
+        GlobalUsageParams()
+          .limit(2)
+          .namespace(0, 4)
+          .site("enwiki")
+          .filterlocal()
+      ).params
+    )
+    check(
+      "query+pageimages",
+      PageImages(
+        everyImage,
+        PageImagesParams()
+          .thumbsize(100L)
+          .license(PageImagesParams.License.Any)
+          .langcode("uk")
+      ).params
+    )
+    check(
+      "query+extracts",
+      Extracts(
+        ExtractsParams()
+          .intro()
+          .plaintext()
+          .sentences(2L)
+          .sectionformat(ExtractsParams.Sectionformat.Plain)
+      ).params
+    )
+    check(
+      "query+globaluserinfo",
+      GlobalUserInfo.byName("ExampleUser", everyGlobal).request.params.filterNot(_._1 == "meta")
+    )
+    check(
+      "query+globaluserinfo",
+      GlobalUserInfo(GlobalUserInfo.identity, GlobalUserInfoParams().id(1001L)).request.params
+        .filterNot(_._1 == "meta")
+    )
+    GlobalUserInfo.byName("ExampleUser", everyGlobal).request.params.toMap.get("guiprop") shouldBe
+      Some(Multi(Seq("editcount", "groups", "merged", "rights", "unattached")))
+  }
+
+  // The binding style, as BindingStyleSpec checks it for core
+
+  private val objects: Vector[Class[?]] =
+    Vector("Extracts", "GlobalUsage", "GlobalUserInfo", "PageImages").map(n =>
+      Class.forName(s"ua.org.wikimedia.mediawiki4s.wikimedia.$n$$")
+    )
+
+  "Each binding of the pack" should "state its response tier once, on a line of its own" in {
+    val tierLine =
+      """^\s*(?:/\*\*|\*) Response tier: (fixed|selected)(?: \([^)]*\))?\.(?: \*/)?$""".r
+    val stated = objects.map { cls =>
+      val name = BindingStyle.simpleName(cls)
+      val tiers = Files.readAllLines(bindingFile(name)).asScala.collect { case tierLine(t) => t }
+      name -> tiers.mkString(" and ")
+    }.toMap
+    stated shouldBe Map(
+      "Extracts" -> "fixed",
+      "GlobalUsage" -> "selected",
+      "GlobalUserInfo" -> "selected",
+      "PageImages" -> "selected"
+    )
+  }
+
+  private def bindingFile(name: String): Path =
+    val relative = s"src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/$name.scala"
+    val dir = Paths.get(sys.props("user.dir"))
+    Seq(dir.resolve("ext-wikimedia").resolve(relative), dir.resolve(relative))
+      .find(Files.isRegularFile(_))
+      .getOrElse(fail(s"no file $relative under the working directory or its ext-wikimedia folder"))
+
+  it should "have no default argument: overloads instead" in {
+    BindingStyle.defaultArguments(objects) shouldBe empty
+  }
+
+  private val limitForms: Map[String, () => Vector[(String, ParamValue)]] = Map(
+    "Extracts.apply()" -> (() => Extracts().params),
+    "Extracts.apply(ExtractsParams)" -> (() => Extracts(ExtractsParams().intro()).params),
+    "GlobalUsage.apply()" -> (() => GlobalUsage().params),
+    "GlobalUsage.apply(Fields)" -> (() => GlobalUsage(GlobalUsage.pageid).params),
+    "GlobalUsage.apply(Fields, GlobalUsageParams)" ->
+      (() => GlobalUsage(GlobalUsage.pageid, GlobalUsageParams().filterlocal()).params),
+    "PageImages.apply()" -> (() => PageImages().params),
+    "PageImages.apply(Fields)" -> (() => PageImages(PageImages.original).params),
+    "PageImages.apply(Fields, PageImagesParams)" ->
+      (() => PageImages(PageImages.original, PageImagesParams().thumbsize(100L)).params)
+  )
+
+  it should "send the limit max from every entry point of a module with a limit" in {
+    def hasLimit(meta: ModuleMeta) = meta.parameters.exists(_.name == "limit")
+    val withLimit = BindingStyle
+      .entryPoints(objects)
+      .filter(e =>
+        objects
+          .find(BindingStyle.simpleName(_) == e.objectName)
+          .flatMap(BindingStyle.metaOf)
+          .exists(hasLimit)
+      )
+      .map(_.key)
+      .toSet
+    withLimit shouldBe limitForms.keySet
+    val wrong = limitForms.toSeq.flatMap { (label, sent) =>
+      val meta = BindingStyle
+        .metaOf(objects.find(c => label.startsWith(BindingStyle.simpleName(c) + ".")).get)
+        .get
+      val name = BindingSupport.wireName(meta, "limit")
+      val limit = sent().collectFirst { case (`name`, value) => value }
+      Option.when(limit != Some(Single("max")))(s"$label: $name is $limit")
+    }
+    wrong shouldBe empty
+  }
+
+  it should "list the other entry points: GlobalUserInfo's, whose module has no limit" in {
+    BindingStyle.entryPoints(objects).map(_.key).toSet -- limitForms.keySet shouldBe Set(
+      "GlobalUserInfo.apply(Fields, GlobalUserInfoParams)",
+      "GlobalUserInfo.byName(String)",
+      "GlobalUserInfo.byName(String, Fields)"
+    )
+  }

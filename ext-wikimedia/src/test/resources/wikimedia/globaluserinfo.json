@@ -1,0 +1,48 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "globaluserinfo": {
+      "home": "examplewiki",
+      "id": 1001,
+      "registration": "2020-01-02T03:04:05Z",
+      "name": "ExampleUser",
+      "groups": [],
+      "rights": [],
+      "merged": [
+        {
+          "wiki": "examplewiki",
+          "url": "https://example.org",
+          "id": 5001,
+          "timestamp": "2020-01-02T03:04:05Z",
+          "method": "new",
+          "editcount": 40,
+          "registration": "2020-01-02T03:04:05Z",
+          "groups": [
+            "sysop"
+          ]
+        },
+        {
+          "wiki": "example2wiki",
+          "url": "https://two.example.org",
+          "id": 5002,
+          "timestamp": "2021-02-03T04:05:06Z",
+          "method": "login",
+          "editcount": 2,
+          "registration": "2021-02-03T04:05:06Z",
+          "blocked": {
+            "expiry": "infinity",
+            "reason": "Example reason"
+          }
+        }
+      ],
+      "editcount": 42,
+      "unattached": [
+        {
+          "wiki": "example3wiki",
+          "editcount": "7",
+          "registration": "2022-03-04T05:06:07Z"
+        }
+      ]
+    }
+  }
+}
