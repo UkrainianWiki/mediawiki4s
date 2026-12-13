@@ -53,6 +53,8 @@ The policy (scheme, what "typed" promises, what a snapshot refresh may change) i
 
 `smoke/` is a consumer of the locally published artifacts, its own sbt build and not a project of the root build: `sbt 'set ThisBuild / version := "0.0.0-SMOKE"' publishLocal`, then `cd smoke && sbt -Dsmoke.scala={Scala version} -Dsmoke.version=0.0.0-SMOKE run` (CI's `smoke` job runs it on the build's Scala and on the newest 3.x); remove `~/.ivy2/local/ua.org.wikimedia` afterwards.
 
+Releases run from a `v{version}` tag through the protected `release` environment ([docs/releasing.md](docs/releasing.md)); nothing is published by a task.
+
 ## Architecture
 
 **mediawiki4s** is a Scala 3 (3.9.0, the long-term-support line) library for interacting with the MediaWiki API, using sttp4 for HTTP and upickle for JSON.
