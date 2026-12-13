@@ -164,19 +164,28 @@ Then run `sbt "snapshotParamInfo {set} {endpoint}"` with an operator contact in
 `sbt generateModules`. The generator and the `generated` job pick the set up without a change; the
 `Snapshot refresh` workflow records `core` only.
 
+### Adding a field to a selection
+
+A response type never uses `Option` to mean "this prop was not requested": a module with selectable
+props takes a `Fields` selection, one `Fields` value per prop value, and a field that was not
+selected does not compile. Inside a selection a field is plain when the server always sends it for
+that prop, `Boolean` for a flag, and `Option` only when the server can omit it for a selected prop.
+Which of these applies is decided by reading the module's PHP source in MediaWiki, at the minimum
+version, not by a recording, which cannot show an omission; the field's scaladoc gives the reason.
+An empty string or 0 that means "none" reads as `None`. The selection's prop value must be one the
+module's generated metadata lists, or the binding refuses it.
+
 ## Extension packs
 
 `snapshots/` holds three sets: `core` (the stock container), `wikibase` (recorded from
 `www.wikidata.org`) and `wikimedia` (recorded from `commons.wikimedia.org`); the packs
-`ext-wikibase` and `ext-wikimedia` generate their request sides from the last two. In a set's
-`set.json`, `moduleSources` lists the `source` values that `paraminfo` reports for the modules to
-keep (not always the extension that owns a module: Wikidata's repository modules report
-`WikibaseClient`), and `enumsAsString` lists the unprefixed parameter names whose values people
-define on the wiki, so the snapshot stores none of them.
+`ext-wikibase` and `ext-wikimedia` generate their request sides from the last two. What a set's
+`set.json` holds (`moduleSources`, `enumsAsString`) is under
+[A second snapshot set](#a-second-snapshot-set).
 
-A Wikimedia set is refreshed by hand, by a maintainer, never by a workflow or CI: one wiki at a
-time, at least 60 seconds between two crawls, with an operator contact in `MEDIAWIKI4S_USER_AGENT`
-on the command and never in a file:
+Only a maintainer refreshes a Wikimedia set, by hand, never from a workflow or CI: one wiki at a
+time, at least 60 seconds between two crawls, with the operator contact in
+`MEDIAWIKI4S_USER_AGENT` on the command and never in a file:
 
 ```bash
 MEDIAWIKI4S_USER_AGENT='{operator user agent with contact}' \
@@ -189,17 +198,6 @@ appear among the recorded values (add the parameter to `enumsAsString` and recor
 does), and a removed value or parameter is a break for callers, which the `compat` job names.
 Commit the snapshot, then the generated files, each apart from hand-written changes. A snapshot
 file is never edited by hand. A pack describes the wiki on the day it was recorded.
-
-### Adding a field to a selection
-
-A response type never uses `Option` to mean "this prop was not requested": a module with selectable
-props takes a `Fields` selection, one `Fields` value per prop value, and a field that was not
-selected does not compile. Inside a selection a field is plain when the server always sends it for
-that prop, `Boolean` for a flag, and `Option` only when the server can omit it for a selected prop.
-Which of these applies is decided by reading the module's PHP source in MediaWiki, at the minimum
-version, not by a recording, which cannot show an omission; the field's scaladoc gives the reason.
-An empty string or 0 that means "none" reads as `None`. The selection's prop value must be one the
-module's generated metadata lists, or the binding refuses it.
 
 ## Compatibility
 

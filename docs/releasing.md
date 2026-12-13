@@ -9,8 +9,10 @@ Central Portal. All artifacts share one version, taken from the tag (sbt-dynver)
 
 Everything here is the owner's; no task, script or workflow does it.
 
-1. The organisation `ua.org.wikimedia` (the group id) and the Apache-2.0 licence are confirmed, as is the POM's `developers` entry. If the namespace ever changes, change `organization` in `build.sbt` first
-   (and the coordinates in `README.md`, `smoke/` and `docs/compatibility.md`).
+1. The organisation `ua.org.wikimedia` (the group id), the Apache-2.0 licence and the POM's
+   `developers` entry are confirmed. If the namespace ever changes, change `organization` in
+   `build.sbt` first (and the coordinates in `README.md`, `smoke/` and
+   `docs/compatibility.md`).
 2. Register and verify the namespace on the Central Portal (a DNS record on the organisation's
    domain), or name another namespace that is verified.
 3. Create a signing key used for this project only, whose user id names the project and not a
