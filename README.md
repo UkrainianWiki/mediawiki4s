@@ -48,7 +48,9 @@ val pages = wiki.query
   .take(10)
 pages.foreach {
   case PageResult.Found(_, _, title, row, _) =>
-    println(s"$title: revision ${row.info.lastrevid}, ${row.revisions.head.timestamp}")
+    println(
+      s"$title: revision ${row.info.lastrevid.fold("-")(_.toString)}, ${row.revisions.head.timestamp}"
+    )
   case _ => ()
 }
 println(wiki.pages.text("Commons:Sandbox"))
@@ -101,7 +103,7 @@ Credentials.fromEnv match
     catch case EditError.Conflict(info) => println(s"Edit conflict: $info")
 ```
 
-`edit` reads the page, applies your function and saves guarded by that read; an edit made since is never overwritten, and a conflict the wiki cannot merge is an `EditError.Conflict`. With `dryRun` a write is not sent:
+`edit` reads the page, applies your function and saves guarded by that read; an edit made since is never overwritten, and a conflict the wiki cannot merge fails with `EditError.Conflict` (inside `F`; thrown for `Identity`). With `dryRun` a write is not sent:
 
 ```scala
 import sttp.client4.DefaultSyncBackend

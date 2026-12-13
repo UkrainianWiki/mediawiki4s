@@ -2,10 +2,12 @@
 
 For the owner to post; not posted by an agent.
 
+The template name and parameters in the block are a guess: before posting, check the current format of the "API:Client code" page on mediawiki.org and adapt the block to it.
+
 ```
 * {{API client code/entry
  |name=mediawiki4s
- |url={project-url}
+ |url=https://github.com/UkrainianWiki/scalawiki-new
  |language=Scala 3
  |license=Apache-2.0
  |minimum MediaWiki version=1.43

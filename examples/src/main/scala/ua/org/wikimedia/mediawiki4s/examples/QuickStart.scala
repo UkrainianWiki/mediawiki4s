@@ -17,7 +17,9 @@ object QuickStart:
       .take(10)
     pages.foreach {
       case PageResult.Found(_, _, title, row, _) =>
-        println(s"$title: revision ${row.info.lastrevid}, ${row.revisions.head.timestamp}")
+        println(
+          s"$title: revision ${row.info.lastrevid.fold("-")(_.toString)}, ${row.revisions.head.timestamp}"
+        )
       case _ => ()
     }
     println(wiki.pages.text("Commons:Sandbox"))

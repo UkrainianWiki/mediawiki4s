@@ -31,6 +31,8 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
     while i < all.length do
       if all(i).trim == "```scala" then
         val body = all.drop(i + 1).takeWhile(_.trim != "```")
+        if i + 1 + body.length >= all.length then
+          fail(s"$path: unclosed fence at line ${i + 1}: ${all(i + 1 min (all.length - 1))}")
         result += normalised(body)
         i += body.length + 1
       i += 1
@@ -46,6 +48,9 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       .toVector
 
   private def covered(block: Vector[String]): Boolean =
+    block.exists(_.nonEmpty) && occurs(block)
+
+  private def occurs(block: Vector[String]): Boolean =
     // a block is compared as it is; the file's lines are compared with their own indentation dropped
     // by the block's indentation, so the file's lines are matched by their stripped form
     val wanted = block.map(_.trim)
