@@ -1,0 +1,45 @@
+package smoke
+
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
+import ua.org.wikimedia.mediawiki4s.record.Sha1
+import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
+import ua.org.wikimedia.mediawiki4s.wikibase.WbGetEntities
+import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
+import ua.org.wikimedia.mediawiki4s.query.PageResult
+
+/** A consumer's view of the published artifacts: public API only. */
+@main def smoke(): Unit =
+  val reply = Reply.json(
+    """{"batchcomplete":true,"query":{"pages":[{"pageid":101,"ns":0,"title":"Example page","lastrevid":5001}]}}"""
+  )
+  val backend = ScriptedBackend.sync(
+    Step.api("action" -> "query", "prop" -> "info", "titles" -> "Example page")(reply)
+  )
+  val wiki = Wiki(TestWiki.config, backend)
+  val rows = wiki.query.titles(Seq("Example page")).prop(Info()).pages.all
+  val revisions = rows.collect { case PageResult.Found(_, _, _, props, _) => props.info.lastrevid }
+  require(revisions == Vector(Some(5001L)), s"unexpected rows: $revisions")
+  backend.assertExhausted()
+
+  // requests built and not run
+  val _ = (
+    Move("A", "B", "r"),
+    GlobalUserInfo.byName("ExampleUser"),
+    WbGetEntities.byIds(Seq("Q101"))
+  )
+
+  // mediawiki4s-model, through core
+  require(Sha1.fromHex("0" * 40).isDefined, "Sha1")
+  require(TitleCodec.getClass != null, "TitleCodec")
+
+  // the effect adapters compile against the published artifacts
+  locally:
+    import ua.org.wikimedia.mediawiki4s.cats.syntax.{*, given}
+  locally:
+    import ua.org.wikimedia.mediawiki4s.zio.syntax.{*, given}
+  locally:
+    import ua.org.wikimedia.mediawiki4s.pekko.syntax.*
+
+  println("smoke ok")
