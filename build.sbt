@@ -222,9 +222,38 @@ lazy val examples = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+// The unpublished bots: shared helpers, and the oversight bot (its pack dependency is added with the pack).
+lazy val botsCommon = project
+  .in(file("bots/common"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    integrationSettings,
+    name := "mediawiki4s-bots-common",
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+lazy val botsOversight = project
+  .in(file("bots/oversight"))
+  .dependsOn(botsCommon % "compile->compile;test->test")
+  .settings(
+    integrationSettings,
+    name := "mediawiki4s-bots-oversight",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.oversight.Main"),
+    run / fork := true,
+    run / connectInput := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+lazy val bots = project
+  .in(file("bots"))
+  .aggregate(botsCommon, botsOversight)
+  .settings(publish / skip := true)
+
 lazy val root = project
   .in(file("."))
-  .aggregate(model, core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen, examples)
+  .aggregate(model, core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen, examples, bots)
   .settings(compatNotPublished, publish / skip := true)
 
 // Extract dependency source jars to target/dep-sources/ as plain .scala/.java files.

@@ -1,0 +1,152 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import ua.org.wikimedia.mediawiki4s.bots.Masking
+
+/** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
+  *
+  *   - Stop, on a wiki that is not excluded and where the account exists: when it is already
+  *     blocked there, no block (MediaWiki would answer `alreadyblocked`, ruling R14); otherwise,
+  *     unless a covering `GlobalLock(hide = true)` hides the name, a `LocalBlock(hideName = false)`
+  *     when the operator has `block`, else a `NoRight("block")` hand-off (none when a lock already
+  *     stops an account whose name is not sensitive). With a sensitive name, wherever the name is
+  *     not hidden by the lock (already blocked, or blocked now), a `HideName` hand-off (`HideLimit`
+  *     over the local edit limit), since no grant carries `hideuser`.
+  *   - Clean edits: one per dirty page, when the wiki is not excluded and the operator has `edit`
+  *     (`cleanKind`); without `edit` the current revision's `Text` becomes a `NoRight("edit")`
+  *     hand-off.
+  *   - Suppressions: with `suppressrevision`, the findings grouped by type, target and parts, ids
+  *     ascending, at most 50 ids a request (500 with `apihighlimits`); a current revision keeps
+  *     `Text` only when its page gets a clean edit. Without the right, each finding is a
+  *     `NoRight("suppressrevision")` hand-off.
+  *   - Hand-offs, in this order: the leading ones (the global `HideLimit`), the stop's, those of
+  *     the findings in finding order (`PreAttack`, never suppressed; `Excluded` on an excluded
+  *     wiki; the missing rights), the titles, the AbuseLog entries, the unreadable items.
+  *
+  * A revision is the account's when its user is `accountName` (ruling R13); `Part.Author`, which
+  * the finder adds only to the account's items, is what the name hide removes.
+  */
+private[oversight] final class PlannerSite(
+    level: NameLevel,
+    accountName: String,
+    lock: Option[Stop.GlobalLock],
+    input: SiteInput,
+    textMatcher: Matcher,
+    options: PlanOptions
+):
+  private val found = input.findings
+  private val site = found.site
+  private val operator = input.operator
+  private val sensitive = level != NameLevel.NotSensitive
+  private val excluded = options.excluded(site.id)
+  private val nameHidden = Planner.nameHidden(lock.exists(_.hide), found.account)
+  private val canEdit = !excluded && operator.hasRight("edit")
+  private val canSuppress = operator.hasRight("suppressrevision")
+
+  def plan(leading: Vector[HandOff]): SitePlan =
+    val (stop, stopHandOffs) = this.stop
+    val clean = if canEdit then found.dirtyPages.map(cleanEdit) else Vector.empty
+    val cleaned = clean.map(_.pageId).toSet
+    val findings = found.findings.flatMap { f =>
+      val parts = if nameHidden then f.parts - Part.Author else f.parts
+      Option.when(parts.nonEmpty)(f.copy(parts = parts))
+    }
+    val actionable = findings.filter(f => !f.preAttack && !excluded)
+    val hideable = actionable.flatMap(toHide(cleaned))
+    val suppressions = if canSuppress then group(hideable) else Vector.empty
+    val findingHandOffs = findings.flatMap { f =>
+      if f.preAttack then Vector(handOff(f, f.parts, HandOffReason.PreAttack))
+      else if excluded then Vector(handOff(f, f.parts, HandOffReason.Excluded))
+      else
+        val noEdit = Option.when(!canEdit && f.current && f.parts(Part.Text))(
+          handOff(f, Set(Part.Text), HandOffReason.NoRight("edit"))
+        )
+        val noSuppress = toHide(cleaned)(f)
+          .filter(_ => !canSuppress)
+          .map(h => handOff(h, h.parts, HandOffReason.NoRight("suppressrevision")))
+        noEdit.toVector ++ noSuppress
+    }
+    val titles = found.titleHits.map { page =>
+      val link = s"index.php?curid=${page.pageId}&action=delete"
+      HandOff(site, None, Set.empty, HandOffReason.TitleCarriesString, Some(link))
+    }
+    val abuse = found.abuseLog.map { id =>
+      HandOff(site, None, Set.empty, HandOffReason.AbuseLog, Some(s"Special:AbuseLog/$id"))
+    }
+    val unreadable =
+      found.unreadable.map(i =>
+        HandOff(site, Some(i), Set(Part.Text), HandOffReason.Unreadable, None)
+      )
+    val handOffs = leading ++ stopHandOffs ++ findingHandOffs ++ titles ++ abuse ++ unreadable
+    SitePlan(
+      site,
+      input.oversighters,
+      stop,
+      clean,
+      suppressions,
+      handOffs.distinct
+    )
+
+  private def stop: (Option[Stop.LocalBlock], Vector[HandOff]) =
+    found.account match
+      case Some(account) if options.stop && !excluded && !nameHidden =>
+        val hide = Option.when(sensitive) {
+          val reason =
+            if account.editCount > Planner.HideLimit then HandOffReason.HideLimit
+            else HandOffReason.HideName
+          HandOff(site, None, Set(Part.Author), reason, None)
+        }
+        if account.blocked then (None, hide.toVector)
+        else if operator.hasRight("block") then
+          (Some(new Stop.LocalBlock(site, hideName = false)), hide.toVector)
+        else if lock.isEmpty || sensitive then
+          val parts = if sensitive then Set(Part.Author) else Set.empty[Part]
+          (None, Vector(HandOff(site, None, parts, HandOffReason.NoRight("block"), None)))
+        else (None, Vector.empty)
+      case _ => (None, Vector.empty)
+
+  /** The finding as it is suppressed: a current revision whose page gets no clean edit loses `Text`
+    * (the current version cannot be hidden).
+    */
+  private def toHide(cleaned: Set[Long])(f: Finding): Option[Finding] =
+    val keepsText = !f.current || f.item.pageId.exists(cleaned)
+    val parts = if keepsText then f.parts else f.parts - Part.Text
+    Option.when(parts.nonEmpty)(f.copy(parts = parts))
+
+  private def group(findings: Vector[Finding]): Vector[Suppression] =
+    val limit = if operator.highLimits then 500 else 50
+    findings
+      .groupBy(f => (f.item.itemType, f.item.target, f.parts))
+      .toVector
+      .flatMap { case ((itemType, target, parts), fs) =>
+        fs.map(_.item.id).distinct.sorted.grouped(limit).map { ids =>
+          Suppression(site, itemType, target, ids, parts)
+        }
+      }
+      .sortBy(s => (s.itemType.ordinal, s.target.isDefined, s.target.getOrElse(""), s.ids.head))
+
+  private def cleanEdit(page: PageState): CleanEdit =
+    val text = page.currentText
+    CleanEdit(
+      site,
+      page.page.pageId,
+      page.page.title,
+      page.current.revId,
+      cleanKind(page),
+      Masking.mask(text, textMatcher.spans(text))
+    )
+
+  /** `Restore` when every revision since the last clean one is the account's; `Undo` of the
+    * account's revisions, newest first, when its revision brought the string back; else `Redact`
+    * (someone else restored the text, or quoted it: Review Focus 3).
+    */
+  private def cleanKind(page: PageState): CleanKind =
+    val since = page.sinceClean
+    def mine(r: Rev) = r.user.exists(FinderItems.sameName(_, accountName))
+    page.lastClean match
+      case Some(clean) if since.nonEmpty && since.forall(mine) => CleanKind.Restore(clean)
+      case _ if since.headOption.exists(mine)                  =>
+        CleanKind.Undo(since.filter(mine).map(_.revId).reverse)
+      case _ => CleanKind.Redact
+
+  private def handOff(f: Finding, parts: Set[Part], reason: HandOffReason): HandOff =
+    HandOff(site, Some(f.item), parts, reason, None)
