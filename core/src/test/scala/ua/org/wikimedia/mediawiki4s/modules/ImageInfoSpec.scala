@@ -397,7 +397,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       .prop(ImageInfo(ImageInfo.thumb, ImageInfoParams().urlwidth(0)))
       .pages
     the[IllegalArgumentException] thrownBy query.all should
-      have message "requirement failed: iiurlwidth must be at least 1: 0"
+      have message "iiurlwidth must be at least 1 pixel, not 0"
     val history =
       ImageInfo.history(
         "File:A.jpg",
@@ -405,7 +405,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
         ImageInfoParams().urlwidth(320).urlheight(-1)
       )
     the[IllegalArgumentException] thrownBy wiki(backend).pager(history).all should
-      have message "requirement failed: iiurlheight must be at least 1: -1"
+      have message "iiurlheight must be at least 1 pixel, not -1"
     backend.sent shouldBe empty
     backend.assertExhausted()
   }
@@ -417,13 +417,13 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
         wiki(backend).query.titles(Seq("File:A.jpg")).prop(ImageInfo(ImageInfo.thumb, params)).pages
       (the[IllegalArgumentException] thrownBy query.all).getMessage
     refused(ImageInfoParams().param("iiurlwidth", Multi(Seq("0")))) shouldBe
-      "requirement failed: iiurlwidth must be at least 1: 0"
+      "iiurlwidth must be at least 1 pixel, not 0"
     refused(ImageInfoParams().param("iiurlheight", Multi(Seq("320", "200")))) shouldBe
-      "iiurlheight must be one whole number of pixels, not Multi(List(320, 200))"
+      "iiurlheight must be one whole number of pixels, not 320|200"
     refused(ImageInfoParams().param("iiurlwidth", Flag)) shouldBe
-      "iiurlwidth must be one whole number of pixels, not Flag"
+      "iiurlwidth must be one whole number of pixels, not a flag"
     refused(ImageInfoParams().param("iiurlwidth", Single("wide"))) shouldBe
-      "iiurlwidth must be one whole number of pixels, not Single(wide)"
+      "iiurlwidth must be one whole number of pixels, not wide"
     backend.sent shouldBe empty
     backend.assertExhausted()
     ImageInfo(ImageInfo.thumb, ImageInfoParams().param("iiurlwidth", Multi(Seq("320")))).params

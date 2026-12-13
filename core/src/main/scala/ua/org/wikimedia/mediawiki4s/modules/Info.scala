@@ -9,6 +9,8 @@ import ua.org.wikimedia.mediawiki4s.title.Title
 
 import java.time.Instant
 
+import BindingSupport.{propForm, propParameter}
+
 /** The parameters of `prop=info`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Info
   *
@@ -19,8 +21,10 @@ import java.time.Instant
   */
 export generated.InfoParams
 
-/** Response tier: selected. The fields are read from the page object itself, so a page's row is
-  * `(info: row)`; a page the server sends in two fragments joins them field by field.
+/** Response tier: selected.
+  *
+  * The fields are read from the page object itself, so a page's row is `(info: row)`; a page the
+  * server sends in two fragments joins them field by field.
   * {{{
   * wiki.query.titles(Seq("Example")).prop(Info(Info.default ++ Info.url)).pages
   * }}}
@@ -93,9 +97,9 @@ object Info:
     def name: "info" = "info"
 
     def params: Vector[(String, ParamValue)] =
-      BindingSupport.propForm(
+      propForm(
         InfoParams.meta,
-        BindingSupport.propParameter(InfoParams.meta, fields, options.toParams)
+        propParameter(InfoParams.meta, fields, options.toParams)
       )
 
     def decode(page: ujson.Obj): RowOf[N, V] = fields.decode(page)

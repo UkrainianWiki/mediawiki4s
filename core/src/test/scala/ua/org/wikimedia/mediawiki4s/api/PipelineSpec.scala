@@ -293,7 +293,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     val config = TestWiki.config.copy(dryRun = true, onDryRun = _ => ())
     val pipeline = new Pipeline(config, backend, runtime)
     Pipeline.isDryRun(pipeline.run(w)) shouldBe true
-    Pipeline.isDryRun(pipeline.run(w, paced = false)) shouldBe true
+    Pipeline.isDryRun(pipeline.run(w, Pacing.Unpaced)) shouldBe true
     (runtime.permitsTaken, runtime.events.toList) shouldBe (0, Nil)
     backend.assertExhausted()
   }
@@ -340,7 +340,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     runtime.events.toList shouldBe
       List("enter/1", "sleep", "enter/2", "send", "sleep", "send", "exit/2", "exit/1")
     runtime.events.clear()
-    pipeline.run(w, paced = false).batchComplete shouldBe true
+    pipeline.run(w, Pacing.Unpaced).batchComplete shouldBe true
     runtime.events.toList shouldBe List("enter/2", "send", "exit/2")
     scripted.assertExhausted()
   }
@@ -412,8 +412,8 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
   it should "not space unpaced writes, and space the next paced one from the last paced one" in {
     val (pipeline, backend, time) = fixture(wStep, wStep, wStep, wStep)()
     pipeline.run(w)
-    pipeline.run(w, paced = false)
-    pipeline.run(w, paced = false)
+    pipeline.run(w, Pacing.Unpaced)
+    pipeline.run(w, Pacing.Unpaced)
     pipeline.run(w)
     time.slept shouldBe Vector(10.seconds)
     backend.assertExhausted()
@@ -518,6 +518,24 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     pipeline.run(purge)
     pipeline.run(purge)
     time.slept shouldBe Vector(7.seconds, 3.seconds, 10.seconds)
+    backend.assertExhausted()
+  }
+
+  it should "release the write slot when its body throws and record no write for it" in {
+    val (pipeline, backend, time) = fixture(
+      Step.api("action" -> "purge")(ok),
+      Step.api("action" -> "purge")(ok)
+    )()
+    val purge = ApiRequest("purge", write = true)
+    pipeline.run(purge)
+    intercept[IllegalStateException](
+      pipeline.withWriteSlot(_ => throw new IllegalStateException("body failed"))
+    )
+    // The slot waited out the interval after the real write; it sent nothing, so the next paced
+    // write waits for nothing more: one interval since the last real write, not two.
+    time.slept shouldBe Vector(10.seconds)
+    pipeline.run(purge)
+    time.slept shouldBe Vector(10.seconds)
     backend.assertExhausted()
   }
 

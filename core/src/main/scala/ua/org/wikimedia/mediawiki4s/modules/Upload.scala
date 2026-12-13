@@ -27,12 +27,14 @@ final case class UploadOptions(
     s"chunkSize must be at least ${Upload.MinChunkSize} bytes, not $chunkSize"
   )
 
-/** Response tier: fixed (`model.UploadResult`). Every request is a write with a csrf token: a whole
-  * file ([[file]]), one chunk of a file going to the stash ([[chunk]]), or the publication of a
-  * stashed file ([[publish]]). Warnings are values, never failures. Inside `F`, before anything is
-  * sent, each refuses params without a `filename`, params that carry a file part of their own
-  * (`UploadParams.file`, `chunk`) and params that set `async` or `checkstatus`; [[file]] and
-  * [[publish]] also refuse `stash`, which [[chunk]] needs.
+/** Response tier: fixed (`model.UploadResult`).
+  *
+  * Every request is a write with a csrf token: a whole file ([[file]]), one chunk of a file going
+  * to the stash ([[chunk]]), or the publication of a stashed file ([[publish]]). Warnings are
+  * values, never failures. Inside `F`, before anything is sent, each refuses params without a
+  * `filename`, params that carry a file part of their own (`UploadParams.file`, `chunk`) and params
+  * that set `async` or `checkstatus`; [[file]] and [[publish]] also refuse `stash`, which [[chunk]]
+  * needs.
   */
 object Upload:
 
@@ -100,6 +102,18 @@ object Upload:
 
   /** Sends one chunk, the file part `chunk`; `params` carry `stash`, `filesize`, `offset` and,
     * after the first chunk, the `filekey` of the previous answer.
+    *
+    * `wiki.pages.upload` sends a file in chunks for you; to drive a chunked upload by hand, send
+    * the first chunk with `UploadParams().filename(name).stash().filesize(total).offset(0)` and
+    * each next one with `offset(next).filekey(key)` from the [[ChunkResult.Continue]] of the chunk
+    * before, its bytes starting at `next`; [[ChunkResult.Stashed]] names the key of the assembled
+    * file, which `wiki.call(Upload.publish(UploadParams().filename(name).filekey(key)))` publishes
+    * (without `stash`). A loop must also handle [[ChunkResult.Warnings]] (the wiki raised warnings
+    * and the chunk is only a fragment, with no file key to go on with) and [[ChunkResult.DryRun]]
+    * (under `config.dryRun` nothing was sent). Sent with `wiki.call`, each chunk is a paced write,
+    * one `config.writeInterval` after the write before, where `wiki.pages.upload` paces only the
+    * publication. A chunk whose answer is lost has an unknown outcome: do not send it again
+    * blindly, as `wiki.pages.upload` does not.
     */
   def chunk(params: UploadParams, bytes: Array[Byte]): ApiCall[ChunkResult] =
     new ApiCall[ChunkResult]:
@@ -181,10 +195,10 @@ object Upload:
   private def write(params: UploadParams, files: () => Vector[FilePart]): ApiRequest =
     val carried = params.toFiles.map(_.name)
     if carried.nonEmpty then
-      val parts = if carried.size == 1 then "part" else "parts"
+      val verb = if carried.size == 1 then "is" else "are"
       throw IllegalArgumentException(
-        s"UploadParams carry the file $parts ${carried.mkString(", ")}: Upload sends its own; " +
-          "build the params without file(...) and chunk(...)"
+        s"${carried.mkString(" and ")} $verb set: Upload sends the file part itself; build the " +
+          "params without file(...) and chunk(...)"
       )
     Queued.find(params.contains).foreach { name =>
       throw IllegalArgumentException(

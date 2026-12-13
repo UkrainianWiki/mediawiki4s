@@ -1279,7 +1279,7 @@ Documentation:
 - Start `Snapshot refresh` once by hand from `main` (expected: it ends without a pull request when nothing changed); it has never run, so its container and commit steps are unproven on a hosted runner.
 - The `schedule` lines (`cron: "17 4 * * 1"`, in the workflow's header comment) are the owner's to add, after the split into two jobs and the image digest carried to the next plan; until then the refresh runs only by hand.
 - Do the account names of maintainers inside cited public repository URLs in `docs/research/` fall under the privacy rule? They were kept; deciding otherwise changes four files.
-- Are the parentheses on `limitMax()` and `namespaceAll()` wanted? Either way it is a one-line generator change and a regeneration, best decided before the first release fixes the public surface.
+- Decided by the owner on 2026-12-01, after this plan was marked as executed: generated zero-argument setters keep their parentheses (`limitMax()`, `namespaceAll()`, `bot()`); readers (`get`, `contains`, `toParams`, `meta`) have none.
 - The full live-test run (`MEDIAWIKI4S_INTEGRATION=1 sbt test`) with an operator's User-Agent (Task 15, Step 3) is the owner's; until it runs, `ListModulesIntegrationSpec` has passed only once, with the default agent.
 - The Docker daemon started on the development machine stayed running through this project for the container crawls. Is that acceptable for later projects, or should it be stopped after each use?
 - `core`'s class files grew about threefold with the generated classes (at Task 9: 427 files and 2.0 MB before, 1,484 files and 6.4 MB after, enums dominating; a clean compile of `core` from 15 s to 26 s). Is that acceptable for the published artifact? A question for the publication plan.

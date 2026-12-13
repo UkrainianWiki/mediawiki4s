@@ -15,7 +15,9 @@ import BindingSupport.{SelectedRows, propParameter, sized}
   */
 export generated.LangLinksParams
 
-/** Rows are the interlanguage links of a page, with the selected fields, in a page's row as
+/** Response tier: selected.
+  *
+  * Rows are the interlanguage links of a page, with the selected fields, in a page's row as
   * `(langlinks: Vector[row])`, empty for a page without any. `limit` defaults to `max`. `langlinks`
   * is not a generator.
   */

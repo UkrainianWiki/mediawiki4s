@@ -1,12 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, required}
 
 import java.time.Instant
 
-import BindingSupport.{SelectedRows, propParameter, sized}
+import BindingSupport.{SelectedRows, propGenerator, propParameter, sized}
 
 /** The parameters of `prop=categories`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Categories
@@ -18,7 +17,9 @@ import BindingSupport.{SelectedRows, propParameter, sized}
   */
 export generated.CategoriesParams
 
-/** Rows are the categories of a page, with the selected fields, in a page's row as
+/** Response tier: selected.
+  *
+  * Rows are the categories of a page, with the selected fields, in a page's row as
   * `(categories: Vector[row])`, empty for a page without any. `limit` defaults to `max`.
   * {{{
   * wiki.query.titles(Seq("Example")).prop(Categories(Categories.title ++ Categories.hidden)).pages
@@ -57,9 +58,11 @@ object Categories:
   ): PropModule["categories", Vector[RowOf[N, V]]] = module(fields, params)
 
   /** The categories of the queried pages as a generator of a query. */
-  def generator(params: CategoriesParams = CategoriesParams().limitMax()): GeneratorModule =
-    new GeneratorModule:
-      def generatorParams: Vector[(String, ParamValue)] = params.toGeneratorParams
+  def generator(): GeneratorModule = generator(CategoriesParams())
+
+  /** `gcllimit=max` unless `params` set a limit. */
+  def generator(params: CategoriesParams): GeneratorModule =
+    propGenerator(CategoriesParams.meta, params.toParams)
 
   /** `cllimit=max` unless `params` set a limit; `clprop` from the selection. */
   private def module[N <: Tuple, V <: Tuple](

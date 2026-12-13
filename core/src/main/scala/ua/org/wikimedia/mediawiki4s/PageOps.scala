@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s
 import java.text.Normalizer
 import java.time.Instant
 import scala.util.control.NonFatal
-import ua.org.wikimedia.mediawiki4s.api.{Batch, Pager}
+import ua.org.wikimedia.mediawiki4s.api.{Batch, Pacing, Pager}
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult}
 import ua.org.wikimedia.mediawiki4s.modules.{Edit, EditError, EditParams, Revisions}
 import ua.org.wikimedia.mediawiki4s.modules.{Upload, UploadOptions, UploadParams}
@@ -116,12 +116,20 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * and [[edit]] is the call that builds on the current text. The same text as the current one
     * gives `EditResult.Unchanged` from the wiki. Under `config.dryRun` the read is sent and the
     * result is `EditResult.DryRun`.
+    *
+    * Pacing: it first waits for the wiki's write slot (`config.writeInterval` since the last write
+    * of this `Wiki`, writers served in order), then reads, then saves at once in that slot, so the
+    * save is based on a read made after the wait. Other writers of this `Wiki` wait until the save
+    * is done; reads do not.
     */
   def save(title: String, text: String, summary: String): F[EditResult] =
-    monad.flatMap(this.text(title)) {
-      case Some(page) => wiki.call(Edit(guarded(title, page, text, summary)))
-      case None       =>
-        wiki.call(Edit(EditParams().title(title).text(text).summary(summary).createonly()))
+    wiki.withWriteSlot { pacing =>
+      monad.flatMap(this.text(title)) {
+        case Some(page) => wiki.callWith(Edit(guarded(title, page, text, summary)), pacing)
+        case None       =>
+          val created = EditParams().title(title).text(text).summary(summary).createonly()
+          wiki.callWith(Edit(created), pacing)
+      }
     }
 
   /** Reads the current text of `title`, applies `transform` and saves the result guarded by that
@@ -131,8 +139,10 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * them. On [[EditError.Conflict]] it reads the page again and applies `transform` to the fresh
     * text, at most [[PageOps.ConflictRetries]] times; the conflict of the last attempt is the
     * failure. `transform` may therefore run up to `1 + ConflictRetries` times, each time on the
-    * text of a new read; it runs inside `F`, outside any permit, and a failure it throws fails the
-    * result without saving.
+    * text of a new read; it runs inside `F`, in the write slot (see Pacing below), and a failure it
+    * throws fails the result without saving. Because no other write of this `Wiki` can go out while
+    * it runs, `transform` must not write to this `Wiki` and wait for that write: the wait would
+    * never end.
     *
     * No other failure is retried here: a write whose answer was lost (a timeout, a broken
     * connection) is not sent again, nor is one the wiki refused for another reason. A missing page
@@ -140,24 +150,34 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * When `transform` returns the text unchanged, nothing is sent and the result is
     * `EditResult.Unchanged`. Under `config.dryRun` the read is sent, `transform` runs once and the
     * result is `EditResult.DryRun`.
+    *
+    * Pacing: each attempt, the first and each retry after a conflict, first waits for the wiki's
+    * write slot (`config.writeInterval` since the last write of this `Wiki`, writers served in
+    * order), then reads, applies `transform` and saves at once in that slot, so every save is based
+    * on a read made after its wait. Other writers of this `Wiki` wait until the attempt is done
+    * (`transform` included); reads do not. An attempt that sends no edit leaves the time of the
+    * last write as it was.
     */
   def edit(title: String, summary: String)(transform: String => String): F[EditResult] =
-    def attempt(retriesLeft: Int): F[EditResult] =
+    def once: F[EditResult] = wiki.withWriteSlot { pacing =>
       monad.flatMap(text(title)) {
         case None       => monad.error(EditError.Missing(title))
         case Some(page) =>
           monad.flatMap(applied(transform, page.content)) { updated =>
-            def send: F[EditResult] = wiki.call(Edit(guarded(title, page, updated, summary)))
             if updated == page.content then
               monad.unit(EditResult.Unchanged(page.pageId, page.title))
-            else if retriesLeft == 0 then send
-            else monad.handleError(send) { case _: EditError.Conflict => attempt(retriesLeft - 1) }
+            else wiki.callWith(Edit(guarded(title, page, updated, summary)), pacing)
           }
       }
+    }
+    // A conflict is handled outside the slot, so the retry waits for the slot again.
+    def attempt(retriesLeft: Int): F[EditResult] =
+      if retriesLeft == 0 then once
+      else monad.handleError(once) { case _: EditError.Conflict => attempt(retriesLeft - 1) }
     attempt(PageOps.ConflictRetries)
 
   /** Appends a new section headed `heading` to `title`, in one request without a read; a missing
-    * page is created.
+    * page is created. A paced write: it waits out `config.writeInterval` since the last write.
     */
   def addSection(title: String, heading: String, text: String, summary: String): F[EditResult] =
     wiki.call(
@@ -231,7 +251,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
       val end = math.min(offset.toLong + chunkSize, total.toLong).toInt
       val params = key.fold(stashing.offset(offset.toLong))(stashing.offset(offset.toLong).filekey)
       val slice = java.util.Arrays.copyOfRange(bytes, offset, end)
-      monad.flatMap(wiki.callUnpaced(Upload.chunk(params, slice))) {
+      monad.flatMap(wiki.callWith(Upload.chunk(params, slice), Pacing.Unpaced)) {
         case Upload.ChunkResult.Continue(next, nextKey) =>
           if end < total && next == end.toLong then monad.unit(Left((end, Some(nextKey))))
           else if end == total then

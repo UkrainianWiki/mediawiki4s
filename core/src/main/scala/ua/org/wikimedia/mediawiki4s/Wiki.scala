@@ -28,12 +28,23 @@ final class Wiki[F[_]] private (
   /** Sends `call.request`, read inside `F`, and decodes the response. A decoder that throws
     * anything but a [[WikiError]] fails with [[DecodeError]].
     */
-  def call[R](call: ApiCall[R]): F[R] = decoded(call, paced = true)
+  def call[R](call: ApiCall[R]): F[R] = callWith(call, Pacing.Paced)
 
-  /** As [[call]], but a write takes no pacing wait and does not count as the last write: for the
-    * chunks of one upload, whose publication is the paced write.
+  /** As [[call]], with a write spaced as `pacing` says: `Pacing.Unpaced` for the chunks of one
+    * upload, whose publication is the paced write; `Pacing.InSlot` for a write in the slot that
+    * [[withWriteSlot]] holds.
     */
-  private[mediawiki4s] def callUnpaced[R](call: ApiCall[R]): F[R] = decoded(call, paced = false)
+  private[mediawiki4s] def callWith[R](call: ApiCall[R], pacing: Pacing): F[R] =
+    val sent = monad.handleError(monad.suspend(core.execute(call.request, pacing))) {
+      case e: WikiError => monad.error(call.mapError(e))
+    }
+    monad.flatMap(sent) { response => guarded(call.decode(response)) }
+
+  /** Runs `body` in the wiki's write slot (`Pipeline.withWriteSlot`): once `writeInterval` has
+    * passed since the last write, with no other write until `body` ends; `body` passes the `Pacing`
+    * it is given to its write, which then goes out without a second wait.
+    */
+  private[mediawiki4s] def withWriteSlot[A](body: Pacing => F[A]): F[A] = core.withWriteSlot(body)
 
   /** Every response of the request, following its continuation. */
   def pager(request: ApiRequest): Pager[F, ApiResponse] =
@@ -70,13 +81,6 @@ final class Wiki[F[_]] private (
     * `apihighlimits`, else 50.
     */
   private[mediawiki4s] def multiValueLimit: F[Int] = core.multiValueLimit
-
-  /** Sends `call.request`, read inside `F`, and decodes the response. */
-  private def decoded[R](call: ApiCall[R], paced: Boolean): F[R] =
-    val sent = monad.handleError(monad.suspend(core.execute(call.request, paced))) {
-      case e: WikiError => monad.error(call.mapError(e))
-    }
-    monad.flatMap(sent) { response => guarded(call.decode(response)) }
 
   private def withContinuation(
       request: ApiRequest,

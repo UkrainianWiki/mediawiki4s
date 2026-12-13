@@ -7,7 +7,7 @@ import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
 
 import java.time.Instant
 
-import BindingSupport.{objectOf, propParameter}
+import BindingSupport.{objectOf, propParameter, wireName}
 
 /** The parameters of `list=users`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Users
@@ -19,7 +19,9 @@ import BindingSupport.{objectOf, propParameter}
   */
 export generated.UsersParams
 
-/** Looks users up by name or id. A row of the pager is a [[UserLookup]]: `Found` holds the selected
+/** Response tier: selected.
+  *
+  * Looks users up by name or id. A row of the pager is a [[UserLookup]]: `Found` holds the selected
   * fields as a named tuple, `MissingName`, `MissingId` and `Invalid` the rest. MediaWiki does not
   * continue the list and it is not a generator.
   *
@@ -91,9 +93,10 @@ object Users:
       editCount = Some(row.editcount)
     )
 
+  /** The users that `params` name (`users`, `userids`); the count is not checked. */
   def apply[N <: Tuple, V <: Tuple](
-      params: UsersParams,
-      fields: Fields[N, V]
+      fields: Fields[N, V],
+      params: UsersParams
   ): ListModule[UserLookup[RowOf[N, V]]] =
     ListModule("users", propParameter(UsersParams.meta, fields, params.toParams))(lookup(fields, _))
 
@@ -112,9 +115,14 @@ object Users:
     )
 
   private def named(names: Seq[String]): UsersParams =
-    if names.isEmpty then throw IllegalArgumentException("no user name given")
+    val users = wireName(UsersParams.meta, "users")
+    if names.isEmpty then
+      throw IllegalArgumentException(s"$users is empty: give Users.byNames at least one name")
     if names.size > MaxNames then
-      throw IllegalArgumentException(s"${names.size} names: at most $MaxNames in one request")
+      throw IllegalArgumentException(
+        s"$users has ${names.size} names, at most $MaxNames in one request: split them over " +
+          "several requests"
+      )
     UsersParams().users(names*)
 
   private def lookup[N <: Tuple, V <: Tuple](

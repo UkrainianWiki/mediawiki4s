@@ -1,16 +1,18 @@
 package ua.org.wikimedia.mediawiki4s
 
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
+import scala.concurrent.duration.FiniteDuration
 import sttp.capabilities.Effect
 import sttp.client4.{Backend, GenericRequest, Response}
 import sttp.monad.MonadError
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 /** What the write specs share: the read of `Sandbox` that `wiki.pages` sends before a guarded edit,
-  * the guarded edit itself, the two answers an edit gets most often, a count of the edits sent, and
-  * the end of every scripted write case.
+  * the guarded edit itself, the two answers an edit gets most often, a count of the edits sent, the
+  * end of every scripted write case, and a backend that notes when each request was sent.
   */
 private[mediawiki4s] object EditTesting:
 
@@ -94,6 +96,67 @@ private[mediawiki4s] object EditTesting:
     wiki.set(Wiki(TestWiki.config, backend)(using VirtualTime[Identity]))
     wiki.get.session.login(Credentials.OAuth2("example-access-token"))
     (wiki.get, scripted)
+
+  /** A backend that passes each request to `scripted` and notes the instant of `time`'s clock at
+    * which it was handed over, so that a spec can tell when a request went out, not only in which
+    * order. For cases that send one request at a time: [[timeline]] pairs the requests and the
+    * instants by their order.
+    */
+  final class Timed[F[_]](val scripted: ScriptedBackend[F], time: ApiRuntime[F]) extends Backend[F]:
+    private val instants = new AtomicReference(Vector.empty[FiniteDuration])
+    val monad: MonadError[F] = scripted.monad
+
+    def send[T](request: GenericRequest[T, Any & Effect[F]]): F[Response[T]] =
+      monad.flatMap(time.monotonic) { now =>
+        instants.updateAndGet(_ :+ now)
+        scripted.send(request)
+      }
+
+    def close(): F[Unit] = monad.unit(())
+
+    /** Each request sent, named by [[label]], with the instant it was sent at. */
+    def timeline: Vector[(String, FiniteDuration)] =
+      val sent = scripted.sent
+      val at = instants.get
+      if sent.size != at.size then
+        throw new AssertionError(s"${sent.size} requests recorded, ${at.size} instants noted")
+      sent.map(label).zip(at)
+
+  /** `read` for a read of page text, `token/{type}` for a token request, `query` for another query,
+    * else the action.
+    */
+  def label(r: SentRequest): String = r.params.get("action") match
+    case Some("query") if r.params.contains("prop")               => "read"
+    case Some("query") if r.params.get("meta").contains("tokens") => s"token/${r.params("type")}"
+    case Some(action)                                             => action
+    case None                                                     => "?"
+
+  /** A synchronous wiki on `config` over a [[Timed]] backend and virtual time, logged in with
+    * `TestSession.credentials`; `steps` follow the login. The timeline starts after the login.
+    */
+  def timedLogin(config: WikiConfig = TestWiki.config)(steps: Step*): TimedWiki =
+    val scripted = ScriptedBackend.sync((TestSession.login() ++ steps)*)
+    val time = VirtualTime[Identity]
+    val backend = Timed(scripted, time)
+    val wiki = Wiki(config, backend)(using time)
+    wiki.session.login(TestSession.credentials)
+    TimedWiki(wiki, backend, time)
+
+  /** A logged-in wiki of [[timedLogin]], its backend and its virtual time. */
+  final case class TimedWiki(
+      wiki: Wiki[Identity],
+      backend: Timed[Identity],
+      time: VirtualTime[Identity]
+  ):
+
+    /** The requests sent after the login, each with its instant. */
+    def timeline: Vector[(String, FiniteDuration)] =
+      backend.timeline.drop(TestSession.login().size)
+
+    /** `body`, then `assertExhausted()` of the script, also when `body` fails. */
+    def exhausted[A](body: => A): A =
+      try body
+      finally backend.scripted.assertExhausted()
 
   /** The failure of a write whose session changed while it was being prepared. */
   def isRestartError(failure: Throwable): Boolean = failure match

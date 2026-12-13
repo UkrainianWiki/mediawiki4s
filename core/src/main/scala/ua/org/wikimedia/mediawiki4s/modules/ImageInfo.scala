@@ -22,7 +22,9 @@ import BindingSupport.{SelectedRows, propParameter, sized}
   */
 export generated.ImageInfoParams
 
-/** Response tier: selected. A row holds exactly the fields that were selected, combined with `++`:
+/** Response tier: selected.
+  *
+  * A row holds exactly the fields that were selected, combined with `++`:
   * {{{
   * val file = ImageInfo.url ++ ImageInfo.user ++ ImageInfo.timestamp
   * wiki.query.titles(Seq("File:Example.jpg")).prop(ImageInfo(file)).pages
@@ -188,8 +190,13 @@ object ImageInfo:
 
   /** The versions of each file in a query: a page's row is `(imageinfo: Vector[row])`. */
   def apply[N <: Tuple, V <: Tuple](
+      fields: Fields[N, V]
+  ): PropModule["imageinfo", Vector[RowOf[N, V]]] = apply(fields, ImageInfoParams())
+
+  /** No `iilimit` is added: it counts the versions of each file, and without it the latest only. */
+  def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
-      params: ImageInfoParams = ImageInfoParams()
+      params: ImageInfoParams
   ): PropModule["imageinfo", Vector[RowOf[N, V]]] =
     new SelectedRows(
       "imageinfo",
@@ -205,12 +212,16 @@ object ImageInfo:
       override def declinedContinuation: Set[String] = Set("iistart")
 
   /** The versions of one file, latest first; a missing file, or a page without `imageinfo`, gives
-    * no items. Without a limit in `params`, `iilimit=max` is sent.
+    * no items.
     */
+  def history[N <: Tuple, V <: Tuple](title: String, fields: Fields[N, V]): PagedCall[RowOf[N, V]] =
+    history(title, fields, ImageInfoParams())
+
+  /** Without a limit in `params`, `iilimit=max` is sent. */
   def history[N <: Tuple, V <: Tuple](
       title: String,
       fields: Fields[N, V],
-      params: ImageInfoParams = ImageInfoParams()
+      params: ImageInfoParams
   ): PagedCall[RowOf[N, V]] =
     val target = "titles" -> Multi(Seq(title))
     PagedCall {
@@ -239,7 +250,17 @@ object ImageInfo:
         case Multi(Seq(text))           => text.toLongOption
         case Multi(_) | ParamValue.Flag => None
       pixels match
-        case Some(n) => require(n >= 1, s"$name must be at least 1: $n")
-        case None    =>
-          throw IllegalArgumentException(s"$name must be one whole number of pixels, not $value")
+        case Some(n) if n >= 1 => ()
+        case Some(n)           =>
+          throw IllegalArgumentException(s"$name must be at least 1 pixel, not $n")
+        case None =>
+          throw IllegalArgumentException(
+            s"$name must be one whole number of pixels, not ${shown(value)}"
+          )
     propParameter(ImageInfoParams.meta, fields, params)
+
+  /** A value as the wire would carry it. */
+  private def shown(value: ParamValue): String = value match
+    case Single(text)    => text
+    case Multi(texts)    => texts.mkString("|")
+    case ParamValue.Flag => "a flag"

@@ -277,12 +277,15 @@ private[mediawiki4s] object Pipeline:
   * it fails with `HttpError`. On a `dryRun` configuration a write is not sent. Construction only
   * allocates.
   *
-  * Permits: a read takes a permit of the main limiter around its attempts and their retry waits. A
-  * paced write first takes the single write permit, waits out `writeInterval` holding only that
-  * permit, then takes a main permit around its attempts and their retry waits, and records the end
-  * of the write before it gives the write permit back. Reads never take the write permit, so the
-  * locks are always taken in one order, and a write waiting for its interval does not hold up
-  * reads.
+  * Permits: a read takes a permit of the main limiter around its attempts and their retry waits.
+  * The single write permit is the wiki's write slot. A paced write first takes it, waits out
+  * `writeInterval` since the end of the last write holding only that permit, then takes a main
+  * permit around its attempts and their retry waits, and records the end of the write before it
+  * gives the write permit back. [[withWriteSlot]] takes the slot and waits the same way, then runs
+  * a whole read-then-write in it: its reads take main permits as any read does, and its writes
+  * ([[Pacing.InSlot]]) take no second write permit. Nothing takes the write permit while it holds a
+  * main permit, so the locks are always taken in one order, and a writer waiting for its interval
+  * does not hold up reads.
   */
 private[mediawiki4s] final class Pipeline[F[_]](
     config: WikiConfig,
@@ -308,14 +311,13 @@ private[mediawiki4s] final class Pipeline[F[_]](
   /** An OAuth 2 access token, sent as `Authorization: Bearer` with every attempt once set. */
   val bearer: Cell[F, Option[String]] = runtime.unsafeCell(None)
 
-  /** Sends the request. A write with `paced = false` (the chunks of one upload) takes no write
-    * permit, does not wait for `writeInterval` and does not count as the last write; it still takes
-    * a main permit. For a read, `paced` changes nothing. On a `dryRun` configuration a write is
+  /** Sends the request. A write is spaced from the other writes of this wiki as `pacing` says
+    * ([[Pacing]]); for a read, `pacing` changes nothing. On a `dryRun` configuration a write is
     * passed to `config.onDryRun` and answered with `dryRunResponse`: nothing is encoded or sent, no
     * permit is taken and no time passes. A request with two parameters named `token` fails inside
     * `F` before anything else, a dry run included.
     */
-  def run(request: ApiRequest, paced: Boolean = true): F[ApiResponse] =
+  def run(request: ApiRequest, pacing: Pacing = Pacing.Paced): F[ApiResponse] =
     monad.suspend {
       requireOneToken(request)
       if request.write && config.dryRun then
@@ -328,9 +330,39 @@ private[mediawiki4s] final class Pipeline[F[_]](
             r
           }
         }
+        // A def: on Identity a val would send before the write permit is taken.
+        def spaced: F[ApiResponse] = monad.flatMap(untilInterval)(_ => recorded(send))
         monad.flatMap(warnAboutContact) { _ =>
-          if request.write && paced then writeLimiter.withPermit(afterInterval(send)) else send
+          if !request.write then send
+          else
+            pacing match
+              case Pacing.Paced     => writeLimiter.withPermit(spaced)
+              case Pacing.InSlot(_) => spaced
+              case Pacing.Unpaced   => send
         }
+    }
+
+  /** Runs `body` in the write slot: it takes the write permit, waits until `writeInterval` has
+    * passed since the end of the last write, exactly as a paced write does, and then runs `body`
+    * with [[Pacing.InSlot]], keeping the permit until `body` ends, however it ends (a success, a
+    * failure, a cancellation). So `body` can read and then write with no wait between the two: its
+    * first write goes out at once, and no other paced write or slot can come between. A write of
+    * `body` sent again (a repair of the session) waits out the interval since the end of the one
+    * before, as a paced write would. A slot that `body` does not use for a write leaves the time of
+    * the last write as it was, so the next writer waits at most what remains of the interval after
+    * the last real write. A wait that fails ends here: `body` does not run and nothing is recorded.
+    *
+    * Later writers queue behind the whole of `body`, its reads included; `body` must not take the
+    * slot again (the write permit is not re-entrant). On a `dryRun` configuration `body` runs at
+    * once with [[Pacing.Paced]]: no permit is taken, no time passes, and its writes are dry runs.
+    */
+  def withWriteSlot[A](body: Pacing => F[A]): F[A] =
+    monad.suspend {
+      if config.dryRun then body(Pacing.Paced)
+      else
+        writeLimiter.withPermit(
+          monad.flatMap(untilInterval)(_ => body(Pacing.InSlot(new WriteSlot)))
+        )
     }
 
   private def warnAboutContact: F[Unit] =
@@ -362,23 +394,25 @@ private[mediawiki4s] final class Pipeline[F[_]](
           .post(config.endpoint)
           .followRedirects(false)
 
-  /** Waits until `writeInterval` has passed since the previous paced write finished, then writes,
-    * and records when this write finished, whether it succeeded or failed. A wait that fails ends
-    * here and records nothing.
+  /** Completes once `writeInterval` has passed since the previous write finished (at once when
+    * there was none). Only a holder of the write permit calls it, so no write ends meanwhile; a
+    * wait that fails ends there, and what follows it does not run.
     */
-  private def afterInterval(write: => F[ApiResponse]): F[ApiResponse] =
+  private def untilInterval: F[Unit] =
     monad.flatMap(runtime.monotonic) { now =>
       monad.flatMap(lastWrite.get) { last =>
         val wait = last.fold(Duration.Zero)(_ + config.writeInterval - now)
-        val waited = if wait > Duration.Zero then runtime.sleep(wait) else monad.unit(())
-        monad.flatMap(waited) { _ =>
-          monad.ensure2(
-            write,
-            monad.flatMap(runtime.monotonic)(end => lastWrite.modify(_ => (Some(end), ())))
-          )
-        }
+        if wait > Duration.Zero then runtime.sleep(wait) else monad.unit(())
       }
     }
+
+  /** Writes, and records when this write finished, whether it succeeded, failed or was cancelled.
+    */
+  private def recorded(write: => F[ApiResponse]): F[ApiResponse] =
+    monad.ensure2(
+      write,
+      monad.flatMap(runtime.monotonic)(end => lastWrite.modify(_ => (Some(end), ())))
+    )
 
   private def attempts(
       http: Request[String],

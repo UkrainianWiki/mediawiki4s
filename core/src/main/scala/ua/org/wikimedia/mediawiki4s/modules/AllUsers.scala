@@ -18,7 +18,9 @@ import BindingSupport.{objectOf, propParameter, selectedList, sized, wireName}
   */
 export generated.AllUsersParams
 
-/** Lists the registered users in name order; a row is a named tuple of the selected fields. The
+/** Response tier: selected.
+  *
+  * Lists the registered users in name order; a row is a named tuple of the selected fields. The
   * fields are those of [[Users]] that `auprop` knows (`identity`, `editcount`, `registration`,
   * `groups`, `implicitgroups`, `rights` and `block`; `emailable` and `gender` are `list=users`
   * only). MediaWiki continues the list with `aufrom`; it is not a generator.
@@ -49,10 +51,23 @@ object AllUsers:
   ): ListModule[RowOf[N, V]] =
     selectedList(AllUsersParams.meta, fields, sized(AllUsersParams.meta, params.toParams))
 
-  /** Only active users (`auactiveusers`), each with the number of its recent actions. */
+  /** Only active users (`auactiveusers`), each with the number of its recent actions; `identity`
+    * only, `aulimit=max`.
+    */
+  def active(): ListModule[ActiveUser[Users.default.Row]] = active(Users.default)
+
+  /** Only active users (`auactiveusers`), each with the number of its recent actions; the user data
+    * from `fields`, `aulimit=max`.
+    */
+  def active[N <: Tuple, V <: Tuple](fields: Fields[N, V]): ListModule[ActiveUser[RowOf[N, V]]] =
+    active(fields, AllUsersParams())
+
+  /** Only active users (`auactiveusers`), each with the number of its recent actions; the user data
+    * from `fields`, `aulimit=max` unless `params` set a limit.
+    */
   def active[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
-      params: AllUsersParams = AllUsersParams()
+      params: AllUsersParams
   ): ListModule[ActiveUser[RowOf[N, V]]] =
     ListModule("allusers", activeParams(fields, params)) { item =>
       val obj = objectOf(item, "allusers")

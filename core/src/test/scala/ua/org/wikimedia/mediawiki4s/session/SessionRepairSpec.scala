@@ -10,7 +10,7 @@ import sttp.monad.MonadError
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.EditTesting.edits
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, Pipeline, PipelineTesting}
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, Pacing, Pipeline, PipelineTesting}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
@@ -1034,7 +1034,7 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
     await(wiki.session.login(TestSession.credentials))
     await(wiki.session.token("csrf")) shouldBe TestSession.CsrfToken
     // Unpaced, so that both writes are in flight with the same token at once.
-    val writes = Seq.fill(2)(wiki.core.execute(e, paced = false))
+    val writes = Seq.fill(2)(wiki.core.execute(e, Pacing.Unpaced))
     var seen = Set.empty[Int]
     while !(seen(firstEdit) && seen(firstEdit + 1)) do seen += held.nextSend()
     // The first refused write invalidates the token and fetches a new one, in A's session.

@@ -98,14 +98,14 @@ class UploadSpec extends AnyFlatSpec with Matchers:
     val withFile = p.file("Other.png", "image/png", bytes)
     val withChunk = p.chunk("Other.png", "image/png", bytes)
     val both = withFile.chunk("Other.png", "image/png", bytes)
-    val expected = "UploadParams carry the file part file: Upload sends its own; build the " +
-      "params without file(...) and chunk(...)"
+    val expected = "file is set: Upload sends the file part itself; build the params without " +
+      "file(...) and chunk(...)"
     refusal(Upload.file(withFile, bytes, "image/gif")) shouldBe expected
     refusal(Upload.chunk(withFile, bytes)) shouldBe expected
     refusal(Upload.publish(withFile)) shouldBe expected
-    refusal(Upload.publish(withChunk)) should startWith("UploadParams carry the file part chunk:")
+    refusal(Upload.publish(withChunk)) should startWith("chunk is set: ")
     refusal(Upload.file(both, bytes, "image/gif")) should
-      startWith("UploadParams carry the file parts file, chunk:")
+      startWith("file and chunk are set: ")
   }
 
   it should "refuse async and checkstatus, whose queued answer it cannot read" in {

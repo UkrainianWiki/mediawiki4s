@@ -99,7 +99,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         "ususers" -> Multi(Seq("A"))
       )
     val ignored = UsersParams().users("A").prop(UsersParams.Prop.Rights)
-    Users(ignored, Users.identity).request.params.map(_._1) should not contain "usprop"
+    Users(Users.identity, ignored).request.params.map(_._1) should not contain "usprop"
   }
 
   it should "fail inside the pager for no name and for more than 50, sending nothing" in {
@@ -107,8 +107,10 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     val none = wiki.pager(Users.byNames(Nil))
     val many = wiki.pager(Users.byNames((1 to 51).map(i => s"ExampleUser$i")))
-    an[IllegalArgumentException] should be thrownBy none.all
-    an[IllegalArgumentException] should be thrownBy many.all
+    (the[IllegalArgumentException] thrownBy none.all).getMessage shouldBe
+      "ususers is empty: give Users.byNames at least one name"
+    (the[IllegalArgumentException] thrownBy many.all).getMessage shouldBe
+      "ususers has 51 names, at most 50 in one request: split them over several requests"
     Users.byNames((1 to 50).map(i => s"ExampleUser$i")).params.size shouldBe 1
     backend.sent shouldBe empty
   }
@@ -384,7 +386,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     UserContribs.byUser("ExampleUser", UserContribs.user).request.params.map(_._1) shouldBe
       Vector("list", "ucuser", "uclimit")
     val ignored = UserContribsParams().user("A").limit(5).prop(UserContribsParams.Prop.Tags)
-    UserContribs(ignored, UserContribs.user ++ UserContribs.ids).request.params shouldBe
+    UserContribs(UserContribs.user ++ UserContribs.ids, ignored).request.params shouldBe
       Vector(
         "list" -> Single("usercontribs"),
         "ucprop" -> Multi(Seq("ids")),

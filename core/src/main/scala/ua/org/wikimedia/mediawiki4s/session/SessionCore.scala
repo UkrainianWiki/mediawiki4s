@@ -25,9 +25,12 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
   *
   * The state is one cell. A one-permit limiter serialises logins, the reset of `logout` and the
   * decision of an assertion repair; it is not re-entrant. Locks are taken in one order: the
-  * wallet's permit (a token fetch), then the login limiter, then the pipeline's permits; no code
-  * holds a pipeline permit while it asks for a token or logs in, and no login runs inside the
-  * wallet's permit. Construction only allocates.
+  * pipeline's write slot (`withWriteSlot`, which a read-then-write of `wiki.pages` holds across its
+  * read, its token fetch, its write and the repairs of that write), then the wallet's permit (a
+  * token fetch), then the login limiter, then the pipeline's main permits; no code holds a main
+  * permit while it asks for a token or logs in, no login runs inside the wallet's permit, and
+  * nothing the session sends for itself (a token fetch, a login, a logout) is a write, so none of
+  * them waits for the write slot. Construction only allocates.
   *
   * Secrets: the password and the login token travel only in the body of a POST (`loginRequest`),
   * the csrf token of `logout` likewise, and the access token only in the bearer header. None of
@@ -67,13 +70,20 @@ private[mediawiki4s] final class SessionCore[F[_]](
     *
     * A write on a `dryRun` configuration goes straight to the pipeline's interpreter: no token is
     * fetched, no `assert` is added and nothing is sent.
+    *
+    * Every send of the request, a repaired one included, is spaced as `pacing` says ([[Pacing]]): a
+    * paced write sent again waits out the write interval again, and one sent in a write slot waits
+    * what remains of it since the attempt before.
     */
-  def execute(request: ApiRequest, paced: Boolean = true): F[ApiResponse] =
-    if config.dryRun && request.write then pipeline.run(request, paced)
+  def execute(request: ApiRequest, pacing: Pacing = Pacing.Paced): F[ApiResponse] =
+    if config.dryRun && request.write then pipeline.run(request, pacing)
     else
       repaired(request.action, request.token, assertsForSession(request))(
-        attempt(request, paced, _)
+        attempt(request, pacing, _)
       )
+
+  /** Runs `body` in the pipeline's write slot (`Pipeline.withWriteSlot`). */
+  def withWriteSlot[A](body: Pacing => F[A]): F[A] = pipeline.withWriteSlot(body)
 
   /** The session's generation (see [[SessionCore.State]]). */
   def generation: F[Long] = monad.map(state.get)(_.generation)
@@ -243,7 +253,7 @@ private[mediawiki4s] final class SessionCore[F[_]](
     */
   private def attempt(
       request: ApiRequest,
-      paced: Boolean,
+      pacing: Pacing,
       snapshot: State
   ): F[Either[Miss, ApiResponse]] =
     // A def, so that a fetch failing at once (as on `Identity`) is caught by `caught` too.
@@ -262,7 +272,7 @@ private[mediawiki4s] final class SessionCore[F[_]](
             if now.generation != snapshot.generation then monad.unit(Left(Moved))
             else
               val withToken = token.fold(request)(t => request.param("token", Single(t)))
-              caught(pipeline.run(asserted(withToken, snapshot), paced), token)
+              caught(pipeline.run(asserted(withToken, snapshot), pacing), token)
           }
       }
 

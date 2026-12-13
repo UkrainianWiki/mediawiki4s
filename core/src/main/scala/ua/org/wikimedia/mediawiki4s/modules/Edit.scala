@@ -11,7 +11,10 @@ import ua.org.wikimedia.mediawiki4s.model.EditResult
   */
 export generated.EditParams
 
-/** Response tier: fixed (`model.EditResult`). Failures: `EditError`. */
+/** Response tier: fixed (`model.EditResult`).
+  *
+  * Failures: `EditError`.
+  */
 object Edit:
 
   def apply(params: EditParams): ApiCall[EditResult] =

@@ -20,7 +20,9 @@ import BindingSupport.{SelectedRows, propParameter, sized}
   */
 export generated.RevisionsParams
 
-/** Response tier: selected. A row holds exactly the fields that were selected, combined with `++`:
+/** Response tier: selected.
+  *
+  * A row holds exactly the fields that were selected, combined with `++`:
   * {{{
   * val meta = Revisions.ids ++ Revisions.timestamp ++ Revisions.user
   * wiki.query.titles(Seq("Main Page")).prop(Revisions(meta)).pages   // the latest revision
@@ -168,13 +170,19 @@ object Revisions:
     )
 
   /** The latest revision of each page in a query: a page's row is `(revisions: Vector[row])`, empty
-    * for a page without revisions. A limit, a direction, a start or end (time or id), a user or an
-    * excluded user in `params` fails inside `F` when the query runs: it would page through the
-    * history of every page; use [[history]].
+    * for a page without revisions.
+    */
+  def apply[N <: Tuple, V <: Tuple](
+      fields: Fields[N, V]
+  ): PropModule["revisions", Vector[RowOf[N, V]]] = apply(fields, RevisionsParams())
+
+  /** A limit, a direction, a start or end (time or id), a user or an excluded user in `params`
+    * fails inside `F` when the query runs: it would page through the history of every page; use
+    * [[history]].
     */
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
-      params: RevisionsParams = RevisionsParams()
+      params: RevisionsParams
   ): PropModule["revisions", Vector[RowOf[N, V]]] =
     new SelectedRows(
       "revisions",
@@ -185,20 +193,31 @@ object Revisions:
     ):
       override def pageLimit: Option[Int] = Option.when(fields.values("content"))(ContentPageLimit)
 
-  /** The revisions of one page, latest first unless `params` set `dir(RevisionsParams.Dir.Newer)`;
-    * no page, or a missing one, gives no items. Without a limit in `params`, `rvlimit=max` is sent.
+  /** The revisions of one page, latest first; no page, or a missing one, gives no items. */
+  def history[N <: Tuple, V <: Tuple](title: String, fields: Fields[N, V]): PagedCall[RowOf[N, V]] =
+    history(title, fields, RevisionsParams())
+
+  /** Oldest first when `params` set `dir(RevisionsParams.Dir.Newer)`. Without a limit in `params`,
+    * `rvlimit=max` is sent.
     */
   def history[N <: Tuple, V <: Tuple](
       title: String,
       fields: Fields[N, V],
-      params: RevisionsParams = RevisionsParams()
+      params: RevisionsParams
   ): PagedCall[RowOf[N, V]] =
     historyOf("titles" -> Multi(Seq(title)), fields, params)
+
+  /** [[history]] of the page with this id. */
+  def historyById[N <: Tuple, V <: Tuple](
+      pageId: Long,
+      fields: Fields[N, V]
+  ): PagedCall[RowOf[N, V]] =
+    historyById(pageId, fields, RevisionsParams())
 
   def historyById[N <: Tuple, V <: Tuple](
       pageId: Long,
       fields: Fields[N, V],
-      params: RevisionsParams = RevisionsParams()
+      params: RevisionsParams
   ): PagedCall[RowOf[N, V]] =
     historyOf("pageids" -> Multi(Seq(pageId.toString)), fields, params)
 
