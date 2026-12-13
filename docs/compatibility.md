@@ -35,4 +35,4 @@ These wait for a breaking version: a removed or renamed module, method or enum c
 
 ## Platforms
 
-Built with the Scala version of `build.sbt`; a consumer needs that minor or a newer one. Java 17 or later. No Scala.js, no Scala Native. MediaWiki 1.43 or later for `core`. The packs' snapshots are of MediaWiki 1.48.0-wmf.8 (2026-12-13); what a wiki of another version accepts is `wiki.site.require`'s answer.
+Built with the Scala version of `build.sbt`; a consumer needs that minor or a newer one. Java 21 or later. No Scala.js, no Scala Native. MediaWiki 1.43 or later for `core`. The packs' snapshots are of MediaWiki 1.48.0-wmf.8 (2026-12-13); what a wiki of another version accepts is `wiki.site.require`'s answer.

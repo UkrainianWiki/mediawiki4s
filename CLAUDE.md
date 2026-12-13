@@ -177,7 +177,7 @@ The six projects of the plan (guard rails, request core, query engine, session a
 ### Known gaps
 
 - There is no response cache: a caller caches, keyed by `wiki.pages.revisionIds`.
-- JVM only (class files for Java 17); Scala.js and Scala Native are not attempted.
+- JVM only (class files for Java 21); Scala.js and Scala Native are not attempted.
 - A pack describes one wiki's configuration on one day (Wikidata or Commons at its snapshot's date); a module or value that wiki lacks is sent with `param(wireName, value)`.
 - No OAuth 2 authorisation-code flow: a bearer token is supplied by the caller.
 - A lost `Account` session is not logged in again (a responder may be needed and none is at hand): its requests fail with the wiki's assertion failure until the caller logs in again.

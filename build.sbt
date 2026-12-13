@@ -11,7 +11,7 @@ inThisBuild(
     ),
     scmInfo := Some(ScmInfo(url(ProjectUrl), s"scm:git:$ProjectUrl.git")),
     versionScheme := Some("early-semver"),
-    scalacOptions ++= Seq("-java-output-version", "17")
+    scalacOptions ++= Seq("-java-output-version", "21")
   )
 )
 
