@@ -1,0 +1,30 @@
+{
+  "classname": "WikibaseQuality\\ConstraintReport\\Api\\CheckConstraintParameters",
+  "group": "action",
+  "name": "wbcheckconstraintparameters",
+  "parameters": [
+    {
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "propertyid",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 2,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "constraintid",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "wbcheckconstraintparameters",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseQualityConstraints",
+  "templatedparameters": []
+}

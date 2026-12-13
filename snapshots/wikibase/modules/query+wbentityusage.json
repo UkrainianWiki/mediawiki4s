@@ -1,0 +1,67 @@
+{
+  "classname": "Wikibase\\Client\\Api\\ApiPropsEntityUsage",
+  "group": "prop",
+  "name": "wbentityusage",
+  "parameters": [
+    {
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "url"
+      ]
+    },
+    {
+      "highlimit": 500,
+      "index": 2,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "aspect",
+      "required": false,
+      "type": [
+        "C",
+        "D",
+        "L",
+        "O",
+        "S",
+        "T",
+        "X"
+      ]
+    },
+    {
+      "highlimit": 500,
+      "index": 3,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "entities",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 10,
+      "highmax": 5000,
+      "index": 4,
+      "max": 500,
+      "min": 1,
+      "multi": false,
+      "name": "limit",
+      "required": false,
+      "type": "limit"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "continue",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "query+wbentityusage",
+  "prefix": "wbeu",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

@@ -1,0 +1,100 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalAllUsers",
+  "group": "list",
+  "name": "globalallusers",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "from",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "to",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "prefix",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "ascending",
+      "index": 4,
+      "multi": false,
+      "name": "dir",
+      "required": false,
+      "type": [
+        "ascending",
+        "descending"
+      ]
+    },
+    {
+      "highlimit": 500,
+      "index": 5,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "group",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 6,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "excludegroup",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 7,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "existslocally",
+        "groups",
+        "lockinfo"
+      ]
+    },
+    {
+      "default": 10,
+      "highmax": 5000,
+      "index": 8,
+      "max": 500,
+      "min": 1,
+      "multi": false,
+      "name": "limit",
+      "required": false,
+      "type": "limit"
+    },
+    {
+      "index": 9,
+      "multi": false,
+      "name": "excludenamed",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "index": 10,
+      "multi": false,
+      "name": "excludetemp",
+      "required": false,
+      "type": "boolean"
+    }
+  ],
+  "path": "query+globalallusers",
+  "prefix": "agu",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": []
+}

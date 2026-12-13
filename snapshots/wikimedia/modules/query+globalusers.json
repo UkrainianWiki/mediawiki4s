@@ -1,0 +1,54 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalUsers",
+  "group": "list",
+  "name": "globalusers",
+  "parameters": [
+    {
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "editcount",
+        "groupmemberships",
+        "groups",
+        "localinfo",
+        "locked",
+        "registration",
+        "rights"
+      ]
+    },
+    {
+      "highlimit": 500,
+      "index": 2,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "users",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 3,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "centralids",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "localgroups",
+      "required": false,
+      "type": "boolean"
+    }
+  ],
+  "path": "query+globalusers",
+  "prefix": "gus",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": []
+}

@@ -1,0 +1,32 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\FormatEntities",
+  "group": "action",
+  "name": "wbformatentities",
+  "parameters": [
+    {
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "ids",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": "text/html",
+      "index": 2,
+      "multi": false,
+      "name": "generate",
+      "required": false,
+      "type": [
+        "text/html",
+        "text/plain"
+      ]
+    }
+  ],
+  "path": "wbformatentities",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

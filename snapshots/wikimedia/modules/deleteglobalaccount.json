@@ -1,0 +1,37 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiDeleteGlobalAccount",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "deleteglobalaccount",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "user",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "deleteglobalaccount",
+      "type": "string"
+    }
+  ],
+  "path": "deleteglobalaccount",
+  "prefix": "",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": [],
+  "writerights": true
+}

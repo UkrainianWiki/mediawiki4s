@@ -1,0 +1,38 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\MetaContentLanguages",
+  "group": "meta",
+  "name": "wbcontentlanguages",
+  "parameters": [
+    {
+      "default": "term",
+      "index": 1,
+      "multi": false,
+      "name": "context",
+      "required": false,
+      "type": [
+        "monolingualtext",
+        "term",
+        "term-lexicographical"
+      ]
+    },
+    {
+      "default": "code",
+      "highlimit": 500,
+      "index": 2,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "autonym",
+        "code",
+        "name"
+      ]
+    }
+  ],
+  "path": "query+wbcontentlanguages",
+  "prefix": "wbcl",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

@@ -1,0 +1,26 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalRenameStatus",
+  "group": "meta",
+  "name": "globalrenamestatus",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "user",
+      "required": false,
+      "subtypes": [
+        "name",
+        "ip",
+        "temp",
+        "cidr",
+        "interwiki"
+      ],
+      "type": "user"
+    }
+  ],
+  "path": "query+globalrenamestatus",
+  "prefix": "grs",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": []
+}

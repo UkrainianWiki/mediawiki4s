@@ -1,0 +1,12 @@
+{
+  "classname": "Wikibase\\Repo\\Domains\\Reuse\\Infrastructure\\GraphQL\\ActionWikibaseGraphQL",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "wbgraphql",
+  "parameters": [],
+  "path": "wbgraphql",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

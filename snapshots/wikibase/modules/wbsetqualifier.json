@@ -1,0 +1,116 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\SetQualifier",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "wbsetqualifier",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "claim",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "property",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "value",
+      "required": false,
+      "type": "text"
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "snaktype",
+      "required": false,
+      "type": [
+        "novalue",
+        "somevalue",
+        "value"
+      ]
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "snakhash",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "name": "summary",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 7,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "tags",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 8,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    },
+    {
+      "index": 9,
+      "multi": false,
+      "name": "baserevid",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 10,
+      "multi": false,
+      "name": "bot",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "index": 11,
+      "multi": false,
+      "mustExist": false,
+      "name": "returnto",
+      "required": false,
+      "type": "title"
+    },
+    {
+      "default": "",
+      "index": 12,
+      "multi": false,
+      "name": "returntoquery",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "index": 13,
+      "multi": false,
+      "name": "returntoanchor",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "wbsetqualifier",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": [],
+  "writerights": true
+}

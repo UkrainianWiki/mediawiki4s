@@ -1,0 +1,122 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\SetDescription",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "wbsetdescription",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "new",
+      "required": false,
+      "type": [
+        "item",
+        "property"
+      ]
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "site",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "title",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "baserevid",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "name": "summary",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 7,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "tags",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 8,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    },
+    {
+      "index": 9,
+      "multi": false,
+      "name": "bot",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "index": 10,
+      "multi": false,
+      "mustExist": false,
+      "name": "returnto",
+      "required": false,
+      "type": "title"
+    },
+    {
+      "default": "",
+      "index": 11,
+      "multi": false,
+      "name": "returntoquery",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "index": 12,
+      "multi": false,
+      "name": "returntoanchor",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 13,
+      "multi": false,
+      "name": "language",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 14,
+      "multi": false,
+      "name": "value",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "wbsetdescription",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": [],
+  "writerights": true
+}

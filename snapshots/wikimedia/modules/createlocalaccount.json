@@ -1,0 +1,37 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiCreateLocalAccount",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "createlocalaccount",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "username",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    }
+  ],
+  "path": "createlocalaccount",
+  "prefix": "",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": [],
+  "writerights": true
+}

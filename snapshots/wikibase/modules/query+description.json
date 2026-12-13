@@ -1,0 +1,32 @@
+{
+  "classname": "Wikibase\\Client\\Api\\Description",
+  "group": "prop",
+  "internal": true,
+  "name": "description",
+  "parameters": [
+    {
+      "default": 0,
+      "index": 1,
+      "multi": false,
+      "name": "continue",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": "local",
+      "index": 2,
+      "multi": false,
+      "name": "prefersource",
+      "required": false,
+      "type": [
+        "central",
+        "local"
+      ]
+    }
+  ],
+  "path": "query+description",
+  "prefix": "desc",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

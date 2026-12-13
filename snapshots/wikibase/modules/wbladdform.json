@@ -1,0 +1,85 @@
+{
+  "classname": "Wikibase\\Lexeme\\MediaWiki\\Api\\AddForm",
+  "group": "action",
+  "internal": true,
+  "mustbeposted": true,
+  "name": "wbladdform",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "lexemeId",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "data",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "baserevid",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "highlimit": 500,
+      "index": 4,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "tags",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "bot",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "mustExist": false,
+      "name": "returnto",
+      "required": false,
+      "type": "title"
+    },
+    {
+      "default": "",
+      "index": 7,
+      "multi": false,
+      "name": "returntoquery",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "index": 8,
+      "multi": false,
+      "name": "returntoanchor",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 9,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    }
+  ],
+  "path": "wbladdform",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseLexeme",
+  "templatedparameters": [],
+  "writerights": true
+}

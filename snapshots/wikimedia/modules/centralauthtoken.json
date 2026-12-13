@@ -1,0 +1,11 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiCentralAuthToken",
+  "group": "action",
+  "name": "centralauthtoken",
+  "parameters": [],
+  "path": "centralauthtoken",
+  "prefix": "",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": []
+}

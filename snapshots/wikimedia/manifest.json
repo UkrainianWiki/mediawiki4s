@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-13",
+  "droppedKeys": [],
+  "mediawiki": "1.48.0-wmf.8",
+  "modules": [
+    "centralauthtoken",
+    "createlocalaccount",
+    "deleteglobalaccount",
+    "globaluserrights",
+    "query+coordinates",
+    "query+extracts",
+    "query+geosearch",
+    "query+globalallusers",
+    "query+globalgroups",
+    "query+globalrenamequeue",
+    "query+globalrenamestatus",
+    "query+globalusage",
+    "query+globaluserinfo",
+    "query+globalusers",
+    "query+mostviewed",
+    "query+pageimages",
+    "query+pageviews",
+    "query+siteviews",
+    "query+wikisets",
+    "setglobalaccountstatus"
+  ],
+  "set": "wikimedia",
+  "source": "commons.wikimedia.org"
+}

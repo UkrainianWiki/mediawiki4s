@@ -1,0 +1,82 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\LinkTitles",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "wblinktitles",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "mustExist": false,
+      "name": "returnto",
+      "required": false,
+      "type": "title"
+    },
+    {
+      "default": "",
+      "index": 2,
+      "multi": false,
+      "name": "returntoquery",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "index": 3,
+      "multi": false,
+      "name": "returntoanchor",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "tosite",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "totitle",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "name": "fromsite",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 7,
+      "multi": false,
+      "name": "fromtitle",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 8,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    },
+    {
+      "index": 9,
+      "multi": false,
+      "name": "bot",
+      "required": false,
+      "type": "boolean"
+    }
+  ],
+  "path": "wblinktitles",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": [],
+  "writerights": true
+}

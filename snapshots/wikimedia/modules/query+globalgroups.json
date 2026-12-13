@@ -1,0 +1,23 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalGroups",
+  "group": "list",
+  "name": "globalgroups",
+  "parameters": [
+    {
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "rights"
+      ]
+    }
+  ],
+  "path": "query+globalgroups",
+  "prefix": "ggp",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": []
+}

@@ -1,0 +1,88 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiGlobalUserRights",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "globaluserrights",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "user",
+      "required": false,
+      "subtypes": [
+        "name",
+        "id"
+      ],
+      "type": "user"
+    },
+    {
+      "deprecated": true,
+      "index": 2,
+      "multi": false,
+      "name": "userid",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "highlimit": 500,
+      "index": 3,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "add",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "allowsduplicates": true,
+      "default": "infinite",
+      "highlimit": 500,
+      "index": 4,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "expiry",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 5,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "remove",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "index": 6,
+      "multi": false,
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 7,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "userrights",
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 8,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "tags",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "globaluserrights",
+  "prefix": "",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": [],
+  "writerights": true
+}

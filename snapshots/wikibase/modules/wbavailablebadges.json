@@ -1,0 +1,11 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\AvailableBadges",
+  "group": "action",
+  "name": "wbavailablebadges",
+  "parameters": [],
+  "path": "wbavailablebadges",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

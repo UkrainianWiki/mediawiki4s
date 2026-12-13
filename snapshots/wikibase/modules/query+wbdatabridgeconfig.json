@@ -1,0 +1,12 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\MetaDataBridgeConfig",
+  "group": "meta",
+  "internal": true,
+  "name": "wbdatabridgeconfig",
+  "parameters": [],
+  "path": "query+wbdatabridgeconfig",
+  "prefix": "wbdbc",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

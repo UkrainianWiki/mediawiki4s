@@ -1,0 +1,56 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\GetClaims",
+  "group": "action",
+  "name": "wbgetclaims",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "entity",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "property",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "claim",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "rank",
+      "required": false,
+      "type": [
+        "deprecated",
+        "normal",
+        "preferred"
+      ]
+    },
+    {
+      "default": "references",
+      "highlimit": 500,
+      "index": 5,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "props",
+      "required": false,
+      "type": [
+        "references"
+      ]
+    }
+  ],
+  "path": "wbgetclaims",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

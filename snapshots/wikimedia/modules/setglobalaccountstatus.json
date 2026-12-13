@@ -1,0 +1,66 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiSetGlobalAccountStatus",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "setglobalaccountstatus",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "user",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "locked",
+      "required": false,
+      "type": [
+        "",
+        "lock",
+        "unlock"
+      ]
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "hidden",
+      "required": false,
+      "type": [
+        "",
+        "lists",
+        "suppressed"
+      ]
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "statecheck",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "setglobalaccountstatus",
+      "type": "string"
+    }
+  ],
+  "path": "setglobalaccountstatus",
+  "prefix": "",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": [],
+  "writerights": true
+}
