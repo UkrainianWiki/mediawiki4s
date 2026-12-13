@@ -131,7 +131,10 @@ private[mediawiki4s] object Pipeline:
     def enc(s: String) = URLEncoder.encode(s, StandardCharsets.UTF_8)
     encoded.map((k, v) => s"${enc(k)}=${enc(v)}").mkString("&").length
 
-  private def message(value: ujson.Value): ApiMessage =
+  /** One message object of an `errors` or `warnings` array, or of a module's answer: a missing
+    * `code` or `text` reads as `""`.
+    */
+  def message(value: ujson.Value): ApiMessage =
     ApiMessage(
       value.obj.get("code").flatMap(_.strOpt).getOrElse(""),
       value.obj.get("text").flatMap(_.strOpt).getOrElse(""),
@@ -139,7 +142,10 @@ private[mediawiki4s] object Pipeline:
       value.obj.getOrElse("data", ujson.Null)
     )
 
-  private def messages(value: Option[ujson.Value]): List[ApiMessage] = value match
+  /** The messages of an `errors` or `warnings` array (or of a list of messages inside a module's
+    * answer, such as `action=move`'s `talkmove-errors`): none for anything that is not an array.
+    */
+  def messages(value: Option[ujson.Value]): List[ApiMessage] = value match
     case Some(ujson.Arr(items)) => items.iterator.filter(_.objOpt.isDefined).map(message).toList
     case _                      => Nil
 

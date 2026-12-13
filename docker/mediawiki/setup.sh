@@ -18,7 +18,7 @@ $wgPasswordAttemptThrottle = [];
 PHP
 # createBotPassword echoes the password on success; keep it out of the output of up.
 php maintenance/run.php createBotPassword --appid ExampleBot \
-  --grants basic,highvolume,editpage,createeditmovepage,uploadfile,uploadeditmovefile \
+  --grants basic,highvolume,editpage,createeditmovepage,uploadfile,uploadeditmovefile,delete,protect \
   ExampleAdmin "$BOT_PASSWORD" > /dev/null
 chown -R www-data:www-data /var/www/data images cache
 umask 077

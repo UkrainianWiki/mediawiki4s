@@ -303,3 +303,69 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     (the[IllegalArgumentException] thrownBy field.decode(obj("""{"key":5}"""))).getMessage should
       startWith("field label: ")
   }
+
+  "answerOf" should "give the action's object and name it when it is absent or not an object" in {
+    def response(json: String) = ApiResponse(ujson.read(json), Nil, None, true)
+    BindingSupport.answerOf(response("""{"move":{"from":"A"}}"""), "move") shouldBe
+      obj("""{"from":"A"}""")
+    (the[IllegalArgumentException] thrownBy BindingSupport.answerOf(
+      response("{}"),
+      "move"
+    )).getMessage should include("no move")
+    (the[IllegalArgumentException] thrownBy BindingSupport.answerOf(
+      response("""{"move":[]}"""),
+      "move"
+    )).getMessage should startWith("move: not an object")
+  }
+
+  "requiredKey" should "read a key and name the object and the key when it is absent, null or mistyped" in {
+    val o = obj("""{"title":"A","logid":21,"none":null}""")
+    BindingSupport.requiredKey[String](o, "delete", "title") shouldBe "A"
+    BindingSupport.requiredKey[Long](o, "delete", "logid") shouldBe 21L
+    for key <- Seq("absent", "none", "title") do
+      val e = the[IllegalArgumentException] thrownBy
+        (if key == "title" then BindingSupport.requiredKey[Long](o, "delete", key)
+         else BindingSupport.requiredKey[String](o, "delete", key))
+      withClue(key)(e.getMessage should startWith(s"delete: key $key"))
+  }
+
+  "flagOf" should "be true for a present key that is neither false nor null" in {
+    val o = obj("""{"a":true,"b":"","c":false,"d":null}""")
+    Seq("a", "b", "c", "d", "e").map(BindingSupport.flagOf(o, _)) shouldBe
+      Seq(true, true, false, false, false)
+  }
+
+  "singleValue" should "give the single value of a parameter, if set" in {
+    val params = DeleteParams().title("A").deletetalk().toParams
+    BindingSupport.singleValue(params, "title") shouldBe Some("A")
+    BindingSupport.singleValue(params, "deletetalk") shouldBe None
+    BindingSupport.singleValue(params, "pageid") shouldBe None
+  }
+
+  "writeError" should "map an API error and exhausted retries, keep the cause, and leave the rest" in {
+    import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, HttpError, RetriesExhausted}
+    def map(error: ua.org.wikimedia.mediawiki4s.WikiError) =
+      BindingSupport.writeError(error)(
+        e => MoveError.NotAllowed(e.code, e.info),
+        MoveError.RateLimited(_),
+        MoveError.ReadOnly(_)
+      )
+    val api = ApiError("cantmove", "no")
+    val mapped = map(api)
+    mapped shouldBe MoveError.NotAllowed("cantmove", "no")
+    mapped.getCause should be theSameInstanceAs api
+    val limited = RetriesExhausted(3, ApiError("ratelimited", "slow down"))
+    map(limited) shouldBe MoveError.RateLimited(3)
+    map(limited).getCause should be theSameInstanceAs limited
+    map(RetriesExhausted(2, ApiError("readonly", "locked"))) shouldBe MoveError.ReadOnly(2)
+    val other = MoveError.Other(api)
+    BindingSupport
+      .writeError(api)(_ => other, MoveError.RateLimited(_), MoveError.ReadOnly(_))
+      .getCause should be theSameInstanceAs api
+    val untouched = Seq(
+      HttpError(503, None, ""),
+      DecodeError("bad", new RuntimeException("x")),
+      RetriesExhausted(2, ApiError("maxlag", "lag"))
+    )
+    untouched.foreach(e => map(e) should be theSameInstanceAs e)
+  }
