@@ -150,7 +150,9 @@ Create `snapshots/{set}/set.json` with:
   endpoint the crawl takes as an argument;
 - `mediawiki` (optional): the version the wiki must report, such as `1.43`;
 - `moduleSources`: the `source` values that `paraminfo` reports for the modules to keep
-  (`MediaWiki` for core);
+  (`MediaWiki` for core). The code is not always the extension's name: Wikidata's repository
+  modules (`wbgetentities`, `wbeditentity`, …) report `WikibaseClient`, which is why the Wikibase
+  set lists it;
 - `package`: under `ua.org.wikimedia.mediawiki4s`, because the generated classes use the
   package-private `ParamsSupport`;
 - `output` and `testOutput`: directories inside the repository, one per set and kind;

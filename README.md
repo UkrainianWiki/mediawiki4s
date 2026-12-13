@@ -21,6 +21,16 @@ Eight artifacts, all under the organization `ua.org.wikimedia` and all at one ve
 libraryDependencies += "ua.org.wikimedia" %% "mediawiki4s-core" % "{version}"
 ```
 
+Every mediawiki4s artifact of a build must have the same version; mixing versions is not supported. Keep it in one value:
+
+```
+val mediawiki4sVersion = "{version}"
+libraryDependencies ++= Seq(
+  "ua.org.wikimedia" %% "mediawiki4s-core" % mediawiki4sVersion,
+  "ua.org.wikimedia" %% "mediawiki4s-ext-wikibase" % mediawiki4sVersion
+)
+```
+
 It needs Scala 3.9 or a newer minor and Java 17 or newer. A project on an older Scala 3 minor cannot read the library's compiled signatures, and its compiler stops with a message such as:
 
 ```
@@ -159,7 +169,8 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GlobalUserInfoParams
 val wiki = Wiki("commons.wikimedia.org")
 wiki.site.require(GlobalUserInfoParams.meta)
 println(wiki.call(GlobalUserInfo.byName("ExampleUser")))
-println(wiki.call(WbGetEntities.byIds(Seq("Q42"))))
+val wikidata = Wiki("www.wikidata.org")
+println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 ```
 
 `wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata or Commons on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.

@@ -43,7 +43,7 @@ enum PurgedPage:
 enum PurgeResult:
 
   /** Each page of the request's page set, in the server's order: invalid titles, special pages,
-    * missing ids, missing titles, interwiki titles, then the existing pages.
+    * missing ids, missing revision ids, missing titles, interwiki titles, then the existing pages.
     */
   case Purged(pages: Vector[PurgedPage])
 

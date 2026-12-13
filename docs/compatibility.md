@@ -31,7 +31,7 @@ These wait for a breaking version: a removed or renamed module, method or enum c
 - Source compatibility: a new enum case can make a `match` without a default non-exhaustive.
 - A new field of a fixed row is a breaking change and is made only in a breaking version; a selection gains new fields without breaking a caller who did not select them.
 - What a wiki answers.
-- `codegen`, `smoke`, `examples` (a later task adds it) and the layout of `snapshots/`.
+- `codegen`, `smoke`, `examples` and the layout of `snapshots/`.
 
 ## Platforms
 

@@ -20,8 +20,9 @@ Everything here is the owner's; no task, script or workflow does it.
    the repository.
 4. Create a Central Portal user token.
 5. Create the GitHub environment `release` with a required reviewer, with a deployment tag rule `v*` (Deployment branches and tags), and add
-   four secrets to the environment (not to the repository): `PGP_SECRET` (the armored secret key,
-   as `sbt-ci-release` reads it), `PGP_PASSPHRASE`, `SONATYPE_USERNAME` and `SONATYPE_PASSWORD` (the
+   four secrets to the environment (not to the repository): `PGP_SECRET` (the armored secret key, base64-encoded as
+   `sbt-ci-release` decodes it: `gpg --armor --export-secret-keys {key id} | base64 -w0`, or without
+   `-w0` on macOS), `PGP_PASSPHRASE`, `SONATYPE_USERNAME` and `SONATYPE_PASSWORD` (the
    user token's two parts). Only the last step of the workflow reads them.
 6. Add a tag ruleset that lets only maintainers create tags matching `v*`.
 7. Add `smoke`, `compat` and `generated` to the required checks of the branch ruleset, beside

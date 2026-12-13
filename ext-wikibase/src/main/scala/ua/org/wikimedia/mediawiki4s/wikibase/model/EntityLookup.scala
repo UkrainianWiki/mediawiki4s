@@ -12,7 +12,8 @@ enum EntityLookup[+R]:
   /** The entity was asked for by id and does not exist (or is a redirect, with `redirects=no`). */
   case MissingId(id: String)
 
-  /** The entity was asked for by a sitelink (`sites` and `titles`) and no entity has it; `title` as
-    * the server looked it up: trimmed to NFC, and normalised by the client wiki with `normalize`.
+  /** The entity was asked for by a sitelink (`sites` and `titles`) and no entity has it; `title` is
+    * the title as asked for, as the server echoes it; a normalised form, if the wiki gives one, is
+    * not read.
     */
   case MissingTitle(site: String, title: String)

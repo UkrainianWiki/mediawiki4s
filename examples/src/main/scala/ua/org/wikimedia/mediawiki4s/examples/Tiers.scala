@@ -35,4 +35,5 @@ object Tiers:
     val wiki = Wiki("commons.wikimedia.org")
     wiki.site.require(GlobalUserInfoParams.meta)
     println(wiki.call(GlobalUserInfo.byName("ExampleUser")))
-    println(wiki.call(WbGetEntities.byIds(Seq("Q42"))))
+    val wikidata = Wiki("www.wikidata.org")
+    println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
