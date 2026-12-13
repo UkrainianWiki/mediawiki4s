@@ -22,7 +22,7 @@ MEDIAWIKI4S_INTEGRATION=1 sbt test   # Also run the live-API tests (tagged Integ
 The write and session specs tagged `Container` run against a disposable MediaWiki in Docker, only with `MEDIAWIKI4S_CONTAINER=1`:
 ```bash
 scripts/mediawiki-container.sh up                # Start the container (loopback only), print the endpoint
-eval "$(scripts/mediawiki-container.sh env)"     # Set MEDIAWIKI4S_CONTAINER=1, the endpoint and the generated bot credentials
+eval "$(scripts/mediawiki-container.sh env)"     # Set MEDIAWIKI4S_CONTAINER=1, the endpoint and the generated bot and account credentials
 sbt test                                         # Now with the Container specs
 scripts/mediawiki-container.sh down              # Remove the container and its data
 ```
@@ -138,7 +138,7 @@ No change to `Wiki` or `QueryBuilder`, no stream code and no hand-written parame
 - The generator: `GeneratorSpec` compares the classes, registry and examples generated from the sample set in `codegen/src/test/resources/golden/snapshots/` with the golden files in `golden/expected/`; `SnapshotSpec`, `CrawlerSpec`, `NamingSpec`, `NameFilesSpec`, `ApiModelSpec`, `RendererSpec` and `OutputSpec` cover its parts, and `LocaleSpec` runs it in a Turkish default locale (the generator's specs run in a forked JVM, one suite after another).
 - The generated code: `GeneratedParamsSpec` checks every generated class against `snapshots/core/` (each module's flags, token type and parameters; each parameter's type, values and openness; each setter's wire name and each enumeration's wire values through the generated examples, `ModuleRegistryExamples`; each action's request; a hand-kept table of the actions whose request is a write, with their token types) and that every sensitive parameter is a secret to `ApiRequest.isSecret`. `GeneratedNamesSpec` covers names that are keywords or not identifiers. `CoreSnapshot` reads the snapshot from the test classpath for these specs and `BindingsOracleSpec`. CI's `generated` job regenerates and fails on any difference.
 - A scripted session: `TestSession.loggedIn(steps*)` is a wiki that has logged in, and `fx.sent` the requests after the login. `Step.user` adds `assert=user` and `assertuser=ExampleAdmin`, `Step.write` also `token=` the fixed csrf token; `step.withoutUser` is the step as sent while no user is stored (after a failed login), `step.anonymous` as a wiki that never logged in sends it. A spec that writes without a login sets `anonymousWrites = true`. The kit's messages show a secret parameter as `<redacted>`. The edit-step helpers are shared (`EditTesting`), not copied.
-- `ContainerWiki` refuses an endpoint that is not on a loopback host, builds the credentials from `MEDIAWIKI4S_CONTAINER_BOT_USER` and `MEDIAWIKI4S_CONTAINER_BOT_PASSWORD`, and checks that the sitename is `ExampleWiki` before the first login or write (`ContainerWiki.loggedIn`).
+- `ContainerWiki` refuses an endpoint that is not on a loopback host, builds the bot credentials from `MEDIAWIKI4S_CONTAINER_BOT_USER` and `MEDIAWIKI4S_CONTAINER_BOT_PASSWORD` and the account of a `clientlogin` (`ContainerWiki.account`) from `MEDIAWIKI4S_CONTAINER_ADMIN_USER` and `MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD`, and checks that the sitename is `ExampleWiki` before the first login or write (`ContainerWiki.loggedIn`; `ClientLoginContainerSpec` calls `requireExampleWiki` before each account login).
 - A spec that must see only the public API lives in package `ua.org.wikimedia.caller` (as `HandDrivenUploadSpec`), outside the library's packages.
 - Concurrency tests hold replies and use observable gates, never sleeps, and pass on a one-thread pool; `PipelineTestingSpec` pins the gate they rely on (`CountingLimiters`).
 
@@ -180,6 +180,7 @@ plan in the same commit.
 - `wiki.pages.save` and `edit` hold the write slot from the end of their wait to the end of their save: a slow read (its retries and `maxlag` waits) or a slow function of `edit` delays the other writers of the same `Wiki` by as long, and an `edit` that ends `Unchanged` has still waited for the slot. Writers on other `Wiki` instances are not affected.
 - `wiki.pages.save`, `edit` and `addSection` cannot set `bot`, `minor` or `tags` yet: use `Edit` with `EditParams` and its guard parameters.
 - OAuth 2 login has never been run against a real server.
+- The `UI`, `REDIRECT` and `RESTART` answers of `clientlogin` (a second factor, a third-party provider) have never been run against a real server: the container has no extension that gives them, so `ClientLoginContainerSpec` checks only `PASS`, `FAIL` and the logout.
 - Upload publication is synchronous (`Upload` refuses `async` and `checkstatus`), so a gateway timeout on a large file leaves the outcome unknown.
 - A transport exception, an `HttpError` 5xx and a `DecodeError` on a write all mean the outcome is unknown: the write may have been saved.
 - `Upload` has no typed errors (`Edit` maps its own codes to `EditError`).

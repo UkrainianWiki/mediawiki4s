@@ -183,6 +183,7 @@ The output of `env` contains a generated password: do not print or save it. The 
 - `MEDIAWIKI4S_CONTAINER`: `1` runs the `Container` specs.
 - `MEDIAWIKI4S_CONTAINER_URL`: the API endpoint, by default `http://localhost:8080/api.php`; a host that is not a loopback host is refused. `MEDIAWIKI4S_CONTAINER_PORT` sets the port the script uses.
 - `MEDIAWIKI4S_CONTAINER_BOT_USER` and `MEDIAWIKI4S_CONTAINER_BOT_PASSWORD`: the bot password generated at install, which the container specs log in with.
+- `MEDIAWIKI4S_CONTAINER_ADMIN_USER` and `MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD`: the main account and its password generated at install, which `ClientLoginContainerSpec` logs in with through `clientlogin`.
 - `MEDIAWIKI4S_BOT_USER`, `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, `MEDIAWIKI4S_ACCOUNT_USER` and `MEDIAWIKI4S_ACCOUNT_PASSWORD`: what `Credentials.fromEnv` reads for a program that uses the library, in that order of preference. No test reads them from the environment.
 
 ## Private strings
