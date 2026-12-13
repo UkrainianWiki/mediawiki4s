@@ -157,7 +157,10 @@ class ReportSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    Report.planFile(plan, Vector("xxwiki")).linesIterator.toVector shouldBe Vector(
+    Report
+      .planFile(plan, Vector("xxwiki"), Declined.Nothing)
+      .linesIterator
+      .toVector shouldBe Vector(
       "oversight-plan 1",
       "site a oversighters=1",
       "suppress a type=Revision page=3 ids=10,12 hide=Text",
@@ -176,11 +179,23 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       None,
       Vector(stopped),
       Vector.empty,
-      Vector("xxwiki" -> "no address", "b" -> "ApiError(badvalue)")
+      Vector("xxwiki" -> "no address", "b" -> "ApiError(badvalue)"),
+      Declined.Nothing
     )
     report.linesIterator.toVector.takeRight(3) shouldBe Vector(
       "wiki xxwiki: not searched: no address",
       "wiki b: not searched: ApiError(badvalue)",
       "  stop before the search: done"
     )
+  }
+
+  it should "say a declined lock was not applied, in the report and the saved plan" in {
+    val a = Site("a", uri"http://localhost/a/api.php")
+    val plan = Plan(None, Vector(SitePlan(a, 1, None, Vector.empty, Vector.empty, Vector.empty)))
+    val declined = Declined(Some(Stop.GlobalLock(true)), Set("a"))
+    val report = Report.render(plan, None, Vector.empty, Vector.empty, Vector.empty, declined)
+    report.linesIterator.toVector.take(2) shouldBe
+      Vector("global lock: declined (not applied)", "wiki a: not applied (lock declined)")
+    Report.planFile(plan, Vector.empty, declined).linesIterator.toVector.take(2) shouldBe
+      Vector("oversight-plan 1", "global lock hide=yes declined=yes")
   }

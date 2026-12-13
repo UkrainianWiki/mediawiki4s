@@ -5,6 +5,16 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
   * link forms of a hand-off (`index.php?curid={pageId}&action=delete`, `Special:AbuseLog/{id}`);
   * never a title, a text, a summary, a preview or an account name.
   */
+/** What the operator declined: the planned global lock (its outcome `None`, the global account
+  * untouched), and the wikis whose plan the decline changed and that the operator did not then
+  * accept.
+  */
+final case class Declined(lock: Option[Stop.GlobalLock], sites: Set[String]):
+  override def toString: String = s"Declined(lock ${lock.isDefined}, ${sites.size} wikis)"
+
+object Declined:
+  val Nothing: Declined = Declined(None, Set.empty)
+
 object Report:
 
   /** [[render]] of a run that searched every wiki. */
@@ -13,31 +23,37 @@ object Report:
       global: Option[Outcome],
       outcomes: Vector[SiteOutcome],
       checks: Vector[Verification]
-  ): String = render(plan, global, outcomes, checks, Vector.empty)
+  ): String = render(plan, global, outcomes, checks, Vector.empty, Declined.Nothing)
 
   /** The run report: the global lock, then per wiki its state ([[state]]), what was done and what
     * failed with the wiki's code, then a line `wiki {id}: not searched: {why}` for each wiki of
     * `notSearched` (a wiki the central wiki could not place, or one the bot could not open or
     * search; `why` is the bot's own text or a `SafeError` description), followed, when `outcomes`
-    * holds the wiki's block made before the search, by its outcome.
+    * holds the wiki's block made before the search, by its outcome. A `declined` lock is
+    * `global lock: declined (not applied)`, and a wiki of `declined.sites` is
+    * `not applied (lock declined)`.
     */
   def render(
       plan: Plan,
       global: Option[Outcome],
       outcomes: Vector[SiteOutcome],
       checks: Vector[Verification],
-      notSearched: Vector[(String, String)]
+      notSearched: Vector[(String, String)],
+      declined: Declined
   ): String =
     val head = plan.global match
-      case None       => "global lock: none"
-      case Some(lock) =>
+      case None if declined.lock.isDefined => "global lock: declined (not applied)"
+      case None                            => "global lock: none"
+      case Some(lock)                      =>
         val done = global.fold("not applied")(outcome)
         s"global lock (hide name ${yesNo(lock.hide)}): $done"
     val sites = plan.sites.flatMap { sp =>
       val out = outcomes.find(_.site.id == sp.site.id)
       val check = checks.find(_.site.id == sp.site.id)
       val handOffs = sp.handOffs ++ out.fold(Vector.empty[HandOff])(_.handOffs)
-      val state = this.state(sp, out, check)
+      val state =
+        if declined.sites(sp.site.id) && check.isEmpty then DeclinedState
+        else this.state(sp, out, check)
       val cleanLine = out.fold(s"clean edits: ${sp.clean.size} planned, not applied") { o =>
         val failed = o.clean.collect {
           case (e, r) if r != Outcome.Done => s"page ${e.pageId}: ${outcome(r)}"
@@ -89,6 +105,9 @@ object Report:
     }
     (head +: (sites ++ unsearched)).mkString("", "\n", "\n")
 
+  /** The state of a wiki left unapplied because the operator declined the global lock. */
+  val DeclinedState: String = "not applied (lock declined)"
+
   /** A wiki's state after the run: `rerun` (something planned is not hidden or the account acted
     * during the run), `check` (something matched is still visible, or the account was to be stopped
     * here, by a local block or a covering global lock, and is not), `handed off` (hand-offs remain,
@@ -127,7 +146,7 @@ object Report:
     *
     * {{{
     * oversight-plan 1
-    * global lock hide={yes|no}                         (only with a global lock)
+    * global lock hide={yes|no} [declined=yes]          (only with a global lock)
     * then, per wiki, its line followed by its actions:
     * site {wiki} oversighters={n}
     * block {wiki} hide-name={yes|no} [reblock=yes]
@@ -142,11 +161,15 @@ object Report:
     * `HandOffReason` names, `NoRight:{right}` for a missing right and `HideLimit:1000` for the edit
     * limit of a name hide. An archive suppression's target title is left out, so a deleted
     * revision's line names its id alone. `page` is the page of a revision suppression, where the
-    * plan has it (all its ids belong to that page).
+    * plan has it (all its ids belong to that page). A lock the operator declined is kept with
+    * `declined=yes`; the plan of the wikis is then the one made without it.
     */
-  def planFile(plan: Plan, notSearched: Vector[String]): String =
+  def planFile(plan: Plan, notSearched: Vector[String], declined: Declined): String =
     val head = Vector("oversight-plan 1") ++
-      plan.global.map(g => s"global lock hide=${yesNo(g.hide)}")
+      plan.global.map(g => s"global lock hide=${yesNo(g.hide)}") ++
+      declined.lock
+        .filter(_ => plan.global.isEmpty)
+        .map(g => s"global lock hide=${yesNo(g.hide)} declined=yes")
     val sites = plan.sites.flatMap { sp =>
       val id = sp.site.id
       Vector(s"site $id oversighters=${sp.oversighters}") ++
@@ -174,7 +197,7 @@ object Report:
     (head ++ sites ++ notSearched.map(id => s"unsearched $id")).mkString("", "\n", "\n")
 
   /** [[planFile]] of a plan that searched every wiki. */
-  def planFile(plan: Plan): String = planFile(plan, Vector.empty)
+  def planFile(plan: Plan): String = planFile(plan, Vector.empty, Declined.Nothing)
 
   private[oversight] def outcome(o: Outcome): String = o match
     case Outcome.Done              => "done"
