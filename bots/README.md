@@ -24,6 +24,8 @@ this page describes the program as it is.
   deletion form, where the operator ticks "suppress" (the API's `delete` has no suppression, and a
   public deletion log entry would spread the title).
 - It does not hide AbuseFilter log entries (there is no API for it): it hands off their ids.
+- It does not search the files the account uploaded (no API reads an old file version's content):
+  it hands each one off with the page id of the file's history.
 - It does not hide a name with a local block (`hidename`): no grant carries `hideuser`. It blocks
   without the hide, suppresses the author of each of the account's revisions instead, and hands the
   name hide off.
@@ -71,6 +73,10 @@ java -cp "$CP" ua.org.wikimedia.mediawiki4s.bots.oversight.Main --account {accou
   --site {id}={endpoint} --site {id}={endpoint} --since {date}
 ```
 
+Without a terminal it stops at once (`no console: ...`, exit 2). A wiki that does not answer is
+tried again by the library, ten attempts over about ten minutes, and then reported as
+`not searched: {id} (not opened, RetriesExhausted(10, ConnectException))`; the other wikis go on.
+
 ## Options
 
 | Option | Meaning |
@@ -111,7 +117,7 @@ repeats a value given (it may be a string typed in the wrong place).
    needs: the operator still sees what is hidden.
 4. **Find**, on every wiki at once. The seeds are the account's contributions, its deleted
    contributions, its log entries and the log entries about `User:{name}` and `User talk:{name}`,
-   and the ids of its AbuseFilter log entries. The window starts at the account's first action on
+   the ids of its AbuseFilter log entries, and the files it uploaded (its `upload` log entries). The window starts at the account's first action on
    the wiki (account creation left out), or at `--since` when that is earlier. From the window's
    start the bot follows the seeds' pages, the account's user and talk pages, their subpages and the
    pages linking to them, the pages of window rows whose summary or title matches, the search hits
@@ -155,6 +161,7 @@ repeats a value given (it may be a string typed in the wrong place).
 | A log entry's comment or target carries a string | `type=logging`, `hide=comment` or `hide=content` |
 | A page title carries a string | hand-off: `index.php?curid={pageId}&action=delete` |
 | An AbuseFilter log entry of the account | hand-off: `Special:AbuseLog/{id}` |
+| A file the account uploaded | hand-off: its first upload log entry, and `index.php?curid={pageId}&action=history` while the file has a page |
 | No right for it on that wiki | hand-off |
 
 Parts already suppressed are left alone; a part hidden only from readers (not from administrators)
@@ -172,8 +179,10 @@ Over 1000 edits the name hide is handed off as `HideLimit:1000` and the authors 
 by item. Without `block`, the block is handed off (`NoRight:block`), unless a covering lock already
 stops an account whose name is not sensitive.
 
-**The clean edit.** When every revision since the last clean one is the account's, the bot restores
-the last clean revision. When the revision that brought the string is the account's, it undoes the
+**The clean edit.** When every revision since the last clean one is the account's, or a bot's that
+only tagged the page (its user is in the group `bot`, and every line it added or removed is a
+template such as `{{Unreferenced}}`, a `[[Category:…]]` link or empty), the account's coming first,
+the bot restores the last clean revision. When the revision that brought the string is the account's, it undoes the
 account's revisions, newest first, which keeps later edits. Otherwise (someone else restored or
 quoted the text), and wherever the current text still matches after the undos, it replaces only the
 matched passages with `[removed]`. Each is saved guarded by the revision it read; a redaction reads
@@ -202,7 +211,8 @@ stays itself (`é` is not `e`).
 
 The strings are not sent to the wikis' search unless `--search-strings` is given: search queries are
 logged on the wiki's servers and kept for months, read by people who are not oversighters, and
-suppression does not reach those logs. With it, each string goes as a quoted phrase in a POST
+suppression does not reach those logs. With it, the bot prints that warning first, before any
+string is asked for, and each string goes as a quoted phrase in a POST
 (never in a URL) and no snippet comes back. Without it, a current copy on an unrelated page is
 found by the window's sweeps alone. A search the server cuts short (CirrusSearch stops at an offset
 of 10,000) fails that wiki's search: it is reported not searched, never as a shorter list.
@@ -241,7 +251,8 @@ A wiki's state after the run is one of:
 
 The hand-off list has one line per item: `wiki {id}: {type} {id}; hide {parts}; reason {reason};
 link {link}`, built from ids only. The reasons: `NoRight:{right}`, `TitleCarriesString`, `AbuseLog`,
-`PreAttack`, `Unreadable` (a text the operator cannot read), `HideName`, `HideLimit:1000`,
+`FileUploaded` (a file the account uploaded, whose versions the operator checks in the file's
+history), `PreAttack`, `Unreadable` (a text the operator cannot read), `HideName`, `HideLimit:1000`,
 `Excluded`, `CleanEditStopped` (a clean edit that failed, so the current text is left) and
 `SameTimestamp` (a deleted revision that shares its second with one not planned, which
 `revisiondelete` cannot hide apart).
@@ -267,11 +278,14 @@ what is still visible.
 - Two raw requests, outside the library's typed bindings: the AbuseFilter log (`list=abuselog`,
   `aflprop=ids`) and the site matrix on the central wiki (`action=sitematrix`). A CentralAuth farm
   without SiteMatrix cannot run with `--global` or `--lock` (it fails closed).
-- Old file versions (`oldimage`, `filearchive`) are not searched, and a file the account uploaded
-  is not handed off either; the file page's text and summaries and the upload log are searched like
-  any page and log.
-- AbuseFilter log entries and pages whose title carries a string are handed off, never done by the
-  bot.
+- Old file versions (`oldimage`, `filearchive`) are not searched: each file the account uploaded is
+  handed off instead; the file page's text and summaries and the upload log are searched like any
+  page and log.
+- AbuseFilter log entries, uploaded files and pages whose title carries a string are handed off,
+  never done by the bot.
+- A tagging bot's edit is recognised only by templates and by categories under the canonical name
+  `Category:`; a category link under the wiki's local name makes the edit count as more than
+  tagging, so the clean edit undoes the account's revisions instead of restoring (and keeps it).
 - The matcher's word-boundary rule: a string or the name glued to letters or digits on either side
   (`x1 Example Street`, `ExampleVandal2`) is not matched, so it is neither found, nor planned, nor
   masked on screen. A copy whose accents differ from the string's is not matched either.
@@ -297,9 +311,6 @@ what is still visible.
   same moment, could make it hide another entry. After `--stop-first` the final report does not
   repeat whether that entry was hidden (the stop-first lines say it).
 - A planned log entry that none of the verifier's reads returns keeps its wiki at `rerun`.
-- A revision by a bot that only tagged the account's edit makes the clean edit an undo or a
-  redaction, not a restore.
-- `--search-strings` asks for no confirmation and prints no warning before the search.
 - An interrupt (Ctrl-C) stops the run without waiting for the writes in flight: a write already sent
   may complete on the wiki with its outcome unreported. Rerun to see what is left.
 - The run is blocking (`Identity`, on virtual threads); the engine is free of the console and

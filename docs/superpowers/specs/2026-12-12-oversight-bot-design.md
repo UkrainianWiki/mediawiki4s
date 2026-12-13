@@ -352,10 +352,16 @@ The plan's own decisions, and those taken while it was carried out, recorded her
 - **No `DeletedRevisions` prop binding.** Deleted revisions are read with `list=alldeletedrevisions`
   only: by user for the seeds, by page for the followed pages, the deleted titles, the verification
   and the suppression of deleted revisions (which `revisiondelete` knows by their timestamps).
-- **Old file versions** (`oldimage`, `filearchive`) are not searched. The hand-off of a file
-  uploaded by the account, with its page id, is not built: a Known gap.
+- **Old file versions** (`oldimage`, `filearchive`) are not searched. Each file the account
+  uploaded (its `upload` log entries) is handed off as `FileUploaded`: the upload log entry, and
+  `index.php?curid={pageId}&action=history` while the file has a page.
+- **A bot that only tagged** the account's revision, over which the clean edit restores: a later
+  revision whose user is in the group `bot` and whose change only adds or removes template lines,
+  `[[Category:…]]` lines (the canonical name) or empty lines, the account's revision coming first.
+- **`--search-strings`** prints its warning first, before any string is asked for.
 - **Every link in the hand-off list is built from ids**, never from a title or a name: as built,
-  `index.php?curid={pageId}&action=delete` and `Special:AbuseLog/{id}`.
+  `index.php?curid={pageId}&action=delete`, `index.php?curid={pageId}&action=history` and
+  `Special:AbuseLog/{id}`.
 - **A wiki where the account never acted gets only the stop action**; a wiki where reports may sit
   without the account (a noticeboard on Meta) is added by the operator with `--site` and `--since`.
 - **Diff sweep:** every edit of the window in every namespace, with no budget and no truncation
