@@ -94,7 +94,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       SiteInput(found(site, account, findings, Vector(page)), op, oversighters = 2)
 
   private def global(editCount: Long, sites: Site*): Option[GlobalAccount] =
-    Some(GlobalAccount(locked = false, editCount, sites.toVector, Vector.empty))
+    Some(GlobalAccount(locked = false, editCount, sites.toVector, Vector.empty, Vector.empty))
 
   private def plan(
       central: Set[String],

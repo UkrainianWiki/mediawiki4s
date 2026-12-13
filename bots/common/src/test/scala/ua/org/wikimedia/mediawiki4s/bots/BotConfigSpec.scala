@@ -34,3 +34,12 @@ class BotConfigSpec extends AnyFlatSpec with Matchers:
         _ => ()
       )
   }
+
+  it should "withhold a warning's code or module that is not a plain identifier" in {
+    val printed = Vector.newBuilder[String]
+    val config =
+      BotConfig.forSite(Site("local", uri"http://localhost:8080/api.php"), contact, printed += _)
+    config.onWarning(ApiMessage("x 1 Example Street", "text", Some("query"), ujson.Null))
+    config.onWarning(ApiMessage("x", "text", Some("1 Example Street"), ujson.Null))
+    printed.result() shouldBe Vector("warning withheld from query", "warning x from withheld")
+  }

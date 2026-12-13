@@ -54,20 +54,36 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )(_.oversighters) shouldBe 2
   }
 
-  "WikiSiteReader.account" should "read the id, the edit count and whether a block holds" in {
-    val users = Seq("list" -> "users", "ususers" -> Vandal, "usprop" -> "blockinfo|editcount")
+  private val users = Seq("list" -> "users", "ususers" -> Vandal, "usprop" -> "blockinfo|editcount")
+
+  private def userBlocked(expiry: String, partial: Boolean) =
+    query(users*)(
+      s"""{"batchcomplete":true,"query":{"users":[{"userid":9,"name":"ExampleVandal",
+         |"editcount":12,"blockid":5,"blockedby":"ExampleAdmin","blockedbyid":1,
+         |"blockreason":"Abuse","blockedtimestamp":"2026-01-02T00:00:00Z",
+         |"blockexpiry":"$expiry","blockpartial":$partial}]}}""".stripMargin
+    )
+
+  "WikiSiteReader.account" should "read the id, the edit count and an infinite sitewide block" in {
     read(
-      query(users*)(
-        """{"batchcomplete":true,"query":{"users":[{"userid":9,"name":"ExampleVandal",
-          |"editcount":12,"blockid":5,"blockedby":"ExampleAdmin","blockedbyid":1,
-          |"blockreason":"Abuse","blockedtimestamp":"2026-01-02T00:00:00Z",
-          |"blockexpiry":"infinite"}]}}""".stripMargin
-      ),
+      userBlocked("infinite", partial = false),
       query(users*)(
         """{"batchcomplete":true,"query":{"users":[{"name":"ExampleVandal","missing":true}]}}"""
       )
     ) { r => (r.account(Vandal), r.account(Vandal)) } shouldBe
       ((Some(LocalAccount(9, 12, blocked = true)), None))
+  }
+
+  it should "not count a partial or a finite block as stopping the account" in {
+    read(
+      userBlocked("infinite", partial = true),
+      userBlocked("2026-01-03T00:00:00Z", partial = false),
+      query(users*)(
+        """{"batchcomplete":true,"query":{"users":[{"userid":9,"name":"ExampleVandal",
+          |"editcount":12}]}}""".stripMargin
+      )
+    ) { r => Vector.fill(3)(r.account(Vandal)) } shouldBe
+      Vector.fill(3)(Some(LocalAccount(9, 12, blocked = false)))
   }
 
   "WikiSiteReader.contributions" should "read the account's edits oldest first, hidden parts flagged" in {
@@ -231,8 +247,18 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )(_.logsAbout("User:ExampleVandal")) shouldBe logRows
   }
 
+  private val oldestChange =
+    Seq("list" -> "recentchanges", "rcdir" -> "newer", "rclimit" -> "1", "rcprop" -> "timestamp")
+
+  private def oldest(time: String) =
+    query(oldestChange*)(
+      s"""{"continue":{"rccontinue":"x","continue":"-||"},"query":{"recentchanges":[
+         |{"type":"edit","timestamp":"$time"}]}}""".stripMargin
+    )
+
   "WikiSiteReader.window" should "read every change since a time, oldest first" in {
     val rows = read(
+      oldest("2025-12-01T00:00:00Z"),
       query(
         "list" -> "recentchanges",
         "rcstart" -> "2026-01-01T00:00:00Z",
@@ -279,6 +305,87 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         at("12:00:00")
       ),
       Change("log", 0, "", None, None, None, None, None, None, Vector.empty, at("13:00:00"))
+    )
+  }
+
+  it should "read revisions and logs instead when recent changes do not reach back that far" in {
+    val rows = read(
+      oldest("2026-01-01T10:30:00Z"),
+      query(
+        "list" -> "allrevisions",
+        "arvstart" -> "2026-01-01T00:00:00Z",
+        "arvdir" -> "newer",
+        "arvlimit" -> "max",
+        "arvprop" -> "comment|ids|timestamp|user"
+      )(
+        """{"continue":{"arvcontinue":"20260101110000|102","continue":"-||"},
+          |"query":{"allrevisions":[{"pageid":7,"ns":0,"title":"Example page","revisions":[
+          |{"revid":101,"parentid":0,"user":"ExampleVandal","timestamp":"2026-01-01T10:00:00Z",
+          | "comment":"new page"}]}]}}""".stripMargin
+      ),
+      query(
+        "list" -> "allrevisions",
+        "arvstart" -> "2026-01-01T00:00:00Z",
+        "arvdir" -> "newer",
+        "arvlimit" -> "max",
+        "arvprop" -> "comment|ids|timestamp|user",
+        "arvcontinue" -> "20260101110000|102",
+        "continue" -> "-||"
+      )(
+        """{"batchcomplete":true,"query":{"allrevisions":[
+          |{"pageid":7,"ns":0,"title":"Example page","revisions":[
+          | {"revid":102,"parentid":101,"userhidden":true,"timestamp":"2026-01-01T11:00:00Z",
+          |  "commenthidden":true}]}]}}""".stripMargin
+      ),
+      query(
+        (Seq("list" -> "logevents", "lestart" -> "2026-01-01T00:00:00Z") ++ logProps)*
+      )(
+        """{"batchcomplete":true,"query":{"logevents":[
+          |{"logid":44,"ns":2,"title":"User:ExampleVandal","pageid":0,"logpage":0,
+          | "params":{"duration":"infinite"},"type":"block","action":"block",
+          | "user":"ExampleAdmin","timestamp":"2026-01-01T10:30:00Z","comment":"Abuse"}]}}""".stripMargin
+      )
+    )(_.window(since))
+    rows shouldBe Vector(
+      Change(
+        "new",
+        0,
+        "Example page",
+        Some(7),
+        Some(101),
+        None,
+        None,
+        Some(Vandal),
+        Some("new page"),
+        Vector.empty,
+        at("10:00:00")
+      ),
+      Change(
+        "log",
+        2,
+        "User:ExampleVandal",
+        None,
+        None,
+        None,
+        Some(44),
+        Some("ExampleAdmin"),
+        Some("Abuse"),
+        Vector("infinite"),
+        at("10:30:00")
+      ),
+      Change(
+        "edit",
+        0,
+        "Example page",
+        Some(7),
+        Some(102),
+        Some(101),
+        None,
+        None,
+        None,
+        Vector.empty,
+        at("11:00:00")
+      )
     )
   }
 
@@ -421,6 +528,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   it should "give None when the reader may not read" in {
     read(compare(err("permissiondenied")))(_.diff(101, 102)) shouldBe None
+    read(compare(err("readapidenied")))(_.diff(101, 102)) shouldBe None
   }
 
   "WikiSiteReader.backlinks" should "read the pages that link to a title" in {
@@ -448,18 +556,44 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  "WikiSiteReader.search" should "search every namespace with a POST" in {
+  private def searchStep(query: String)(answer: String): Step =
+    Step.api(
+      "action" -> "query",
+      "list" -> "search",
+      "srsearch" -> query,
+      "srnamespace" -> "*",
+      "srlimit" -> "max",
+      "srprop" -> "",
+      "srinfo" -> "totalhits"
+    )(Reply.json(answer))
+
+  private def hits(total: Int, rows: String, extra: String = "") =
+    s"""{"batchcomplete":true$extra,"query":{"searchinfo":{"totalhits":$total},"search":[$rows]}}"""
+
+  private val hit = """{"ns":0,"title":"Example page","pageid":7}"""
+
+  "WikiSiteReader.search" should "search every namespace for the phrase, with a POST and no snippets" in {
     val backend = ScriptedBackend.sync(
-      query("list" -> "search", "srsearch" -> Street, "srnamespace" -> "*", "srlimit" -> "max")(
-        """{"batchcomplete":true,"query":{"search":[{"ns":0,"title":"Example page","pageid":7,
-          |"size":30,"wordcount":5,"snippet":"","timestamp":"2026-01-01T11:00:00Z"}]}}""".stripMargin
-      )
+      searchStep("\"Say \\\"1 Example Street\\\"\"")(hits(1, hit))
     )
     val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[Identity])
-    WikiSiteReader(site, wiki).search(Street) shouldBe Vector(PageRef(7, 0, "Example page"))
+    WikiSiteReader(site, wiki).search(s"Say \"$Street\"") shouldBe
+      Vector(PageRef(7, 0, "Example page"))
     backend.assertExhausted()
     backend.sent.map(_.method) shouldBe Vector("POST")
     backend.sent.head.uri should not include "Example"
+  }
+
+  it should "fail rather than give fewer pages than the server counted" in {
+    an[WikiSiteReader.IncompleteRead] should be thrownBy
+      read(searchStep(s"\"$Street\"")(hits(10001, hit)))(_.search(Street))
+  }
+
+  it should "fail when the server truncated its answer" in {
+    val truncated =
+      ""","warnings":[{"code":"truncatedresult","text":"truncated","module":"main"}]"""
+    an[WikiSiteReader.IncompleteRead] should be thrownBy
+      read(searchStep(s"\"$Street\"")(hits(1, hit, truncated)))(_.search(Street))
   }
 
   private val abuse =
@@ -554,6 +688,28 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "refuse every item when the wiki refuses the whole request" in {
+    val s =
+      Suppression(site, ItemType.Archive, Some("Deleted page"), Vector(204, 205), Set(Part.Author))
+    write(
+      TestSession.csrf(),
+      Step.write(
+        "action" -> "revisiondelete",
+        "type" -> "archive",
+        "target" -> "Deleted page",
+        "ids" -> "204|205",
+        "hide" -> "user",
+        "suppress" -> "yes",
+        "reason" -> "Personal data"
+      )(err("permissiondenied"))
+    )(_.suppress(s, "Personal data")) shouldBe Vector(204L, 205L).map(id =>
+      ItemOutcome(
+        ItemRef(site, ItemType.Archive, id, None, Some("Deleted page")),
+        Outcome.Refused("permissiondenied")
+      )
+    )
+  }
+
   it should "hide a log entry's target and performer without a target of its own" in {
     val s = Suppression(site, ItemType.Logging, None, Vector(43), Set(Part.Target, Part.Author))
     write(
@@ -581,22 +737,47 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
          |"oldrevid":${newRev - 1},"newrevid":$newRev,"newtimestamp":"2026-01-02T00:00:00Z"}}""".stripMargin
     )
 
+  /** The read of page 7's current text by its id, answering it as `title`. */
+  private def readPage(title: String, revId: Long, time: String, text: String): Step =
+    Step.user(
+      "action" -> "query",
+      "pageids" -> "7",
+      "prop" -> "revisions",
+      "rvprop" -> "content|ids|timestamp",
+      "rvslots" -> "main"
+    )(Reply.json(TestSession.pageJson(title, 7, revId, time, text)))
+
+  /** The redacting edit of page 7, guarded by the revision read. */
+  private def redacting(text: String, baseRev: Long, time: String)(reply: Reply): Step =
+    Step.write(
+      "action" -> "edit",
+      "pageid" -> "7",
+      "text" -> text,
+      "summary" -> Summary,
+      "baserevid" -> baseRev.toString,
+      "starttimestamp" -> time,
+      "nocreate" -> ""
+    )(reply)
+
+  private def readRevision(answerPageId: Long): Step =
+    Step.user(
+      "action" -> "query",
+      "revids" -> "100",
+      "prop" -> "revisions",
+      "rvprop" -> "content|ids",
+      "rvslots" -> "main"
+    )(
+      Reply.json(
+        s"""{"batchcomplete":true,"query":{"pages":[{"pageid":$answerPageId,"ns":0,
+           |"title":"Example page","revisions":[{"revid":100,"parentid":0,
+           |"slots":{"main":{"content":"Clean text"}}}]}]}}""".stripMargin
+      )
+    )
+
   "WikiSiteWriter.clean" should "restore a clean revision's text, guarded by the base revision" in {
     val edit = CleanEdit(site, 7, "Example page", 102, CleanKind.Restore(100), "preview")
     write(
-      Step.user(
-        "action" -> "query",
-        "revids" -> "100",
-        "prop" -> "revisions",
-        "rvprop" -> "content|ids",
-        "rvslots" -> "main"
-      )(
-        Reply.json(
-          s"""{"batchcomplete":true,"query":{"pages":[${page(
-              """{"revid":100,"parentid":0,"slots":{"main":{"content":"Clean text"}}}"""
-            )}]}}"""
-        )
-      ),
+      readRevision(7),
       TestSession.csrf(),
       Step.write(
         "action" -> "edit",
@@ -607,6 +788,12 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "nocreate" -> ""
       )(saved(110))
     )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
+  }
+
+  it should "refuse to restore a revision of another page" in {
+    val edit = CleanEdit(site, 7, "Example page", 102, CleanKind.Restore(100), "preview")
+    write(readRevision(8))(_.clean(edit, Summary, matcher)) shouldBe
+      Outcome.Refused("otherpage")
   }
 
   it should "undo the account's revisions newest first, then redact what still matches" in {
@@ -623,20 +810,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       TestSession.csrf(),
       undo(105, 111),
       undo(103, 112),
-      TestSession.readText("Example page")(
-        Reply.json(
-          TestSession.pageJson("Example page", 7, 112, "2026-01-02T00:00:02Z", s"Still at $Street")
-        )
-      ),
-      Step.write(
-        "action" -> "edit",
-        "title" -> "Example page",
-        "text" -> "Still at [removed]",
-        "summary" -> Summary,
-        "baserevid" -> "112",
-        "starttimestamp" -> "2026-01-02T00:00:02Z",
-        "nocreate" -> ""
-      )(saved(113))
+      readPage("Example page", 112, "2026-01-02T00:00:02Z", s"Still at $Street"),
+      redacting("Still at [removed]", 112, "2026-01-02T00:00:02Z")(saved(113))
     )
     WikiSiteWriter(site, fx.wiki).clean(edit, Summary, matcher) shouldBe Outcome.Done
     fx.backend.assertExhausted()
@@ -657,30 +832,41 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "summary" -> Summary,
         "nocreate" -> ""
       )(saved(111)),
-      TestSession.readText("Example page")(
-        Reply.json(TestSession.pageJson("Example page", 7, 111, "2026-01-02T00:00:01Z", "Clean"))
-      )
+      readPage("Example page", 111, "2026-01-02T00:00:01Z", "Clean")
     )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
   }
 
   it should "redact the current text, guarded by the revision it read" in {
     val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
     write(
-      TestSession.readText("Example page")(
-        Reply.json(
-          TestSession.pageJson("Example page", 7, 105, "2026-01-01T12:00:00Z", s"At $Street.")
-        )
-      ),
+      readPage("Example page", 105, "2026-01-01T12:00:00Z", s"At $Street."),
       TestSession.csrf(),
-      Step.write(
-        "action" -> "edit",
-        "title" -> "Example page",
-        "text" -> "At [removed].",
-        "summary" -> Summary,
-        "baserevid" -> "105",
-        "starttimestamp" -> "2026-01-01T12:00:00Z",
-        "nocreate" -> ""
-      )(saved(106))
+      redacting("At [removed].", 105, "2026-01-01T12:00:00Z")(saved(106))
+    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
+  }
+
+  it should "refuse, sending nothing, when the page was moved since the plan" in {
+    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
+    write(readPage("Moved page", 105, "2026-01-01T12:00:00Z", s"At $Street."))(
+      _.clean(edit, Summary, matcher)
+    ) shouldBe Outcome.Refused("moved")
+  }
+
+  it should "refuse, sending nothing, when the current text no longer matches" in {
+    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
+    write(readPage("Example page", 106, "2026-01-01T12:00:00Z", "Clean now"))(
+      _.clean(edit, Summary, matcher)
+    ) shouldBe Outcome.Refused("nochange")
+  }
+
+  it should "read the page again after an edit conflict" in {
+    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
+    write(
+      readPage("Example page", 105, "2026-01-01T12:00:00Z", s"At $Street."),
+      TestSession.csrf(),
+      redacting("At [removed].", 105, "2026-01-01T12:00:00Z")(err("editconflict", "edit")),
+      readPage("Example page", 106, "2026-01-01T12:10:00Z", s"At $Street, again."),
+      redacting("At [removed], again.", 106, "2026-01-01T12:10:00Z")(saved(107))
     )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
   }
 
@@ -729,20 +915,35 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
             | "timestamp":"2020-01-02T03:04:05Z","method":"new","editcount":40,
             | "registration":"2020-01-02T03:04:05Z"}],
             |"editcount":42,
-            |"unattached":[{"wiki":"xxwiki","editcount":"7","registration":"2022-03-04T05:06:07Z"}]
+            |"unattached":[
+            | {"wiki":"specialwiki","editcount":"7","registration":"2022-03-04T05:06:07Z"},
+            | {"wiki":"closedwiki","editcount":1,"registration":"2022-03-04T05:06:07Z"},
+            | {"wiki":"privatewiki","editcount":1,"registration":"2022-03-04T05:06:07Z"},
+            | {"wiki":"unknownwiki","editcount":1,"registration":"2022-03-04T05:06:07Z"}]
             |}}}""".stripMargin
         )
-      )
+      ),
+      siteMatrix
     )(_.account(Vandal))
     account shouldBe Some(
       GlobalAccount(
         locked = true,
         42,
         Vector(Site.wikimedia("examplewiki", "https://example.org")),
-        Vector(Site.wikimedia("xxwiki", "https://xx.wikipedia.org"))
+        Vector(
+          Site.wikimedia("specialwiki", "https://special.example.org"),
+          Site.wikimedia("closedwiki", "https://closed.example.org"),
+          Site.wikimedia("privatewiki", "https://private.example.org")
+        ),
+        unplaced = Vector("unknownwiki")
       )
     )
   }
+
+  private val siteMatrix =
+    Step.user("action" -> "sitematrix", "smsiteprop" -> "dbname|url", "smlimit" -> "max")(
+      Reply.fixture("oversight", "sitematrix")
+    )
 
   it should "read None for a name without a global account" in {
     central(
@@ -801,6 +1002,21 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Outcome.Done
   }
 
+  it should "report a lock answered short of the asked hide" in {
+    central(gasTokenStep, lockStep(hide = true)(lockAnswer(true, "lists")))(
+      _.lock(Vandal, hide = true, "Cross-wiki abuse")
+    ) shouldBe Outcome.Refused("notapplied; now locked, hidden (lists)")
+  }
+
+  it should "keep the hide level the refusal sent when the account reads hidden again" in {
+    central(
+      gasTokenStep,
+      lockStep(hide = true)(refusal("centralauth-state-mismatch", true, "lists")),
+      reread(account(locked = true, hidden = true))
+    )(_.lock(Vandal, hide = true, "Cross-wiki abuse")) shouldBe
+      Outcome.Refused("centralauth-state-mismatch; now locked, hidden (lists)")
+  }
+
   it should "lock without a hide" in {
     central(gasTokenStep, lockStep(hide = false)(lockAnswer(true, "")))(
       _.lock(Vandal, hide = false, "Cross-wiki abuse")
@@ -832,21 +1048,4 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       reread(Reply.json("""{"batchcomplete":true,"query":{"globaluserinfo":{"missing":true}}}"""))
     )(_.lock(Vandal, hide = false, "Cross-wiki abuse")) shouldBe
       Outcome.Refused("nosuchuser; state unknown")
-  }
-
-  "WikiCentral.wikimediaUrl" should "place a wiki by its database name" in {
-    val cases = Seq(
-      "enwiki" -> Some("https://en.wikipedia.org"),
-      "zh_min_nanwiki" -> Some("https://zh-min-nan.wikipedia.org"),
-      "dewiktionary" -> Some("https://de.wiktionary.org"),
-      "frwikisource" -> Some("https://fr.wikisource.org"),
-      "commonswiki" -> Some("https://commons.wikimedia.org"),
-      "metawiki" -> Some("https://meta.wikimedia.org"),
-      "wikidatawiki" -> Some("https://www.wikidata.org"),
-      "mediawikiwiki" -> Some("https://www.mediawiki.org"),
-      "sourceswiki" -> Some("https://wikisource.org"),
-      "ruwikimedia" -> Some("https://ru.wikimedia.org"),
-      "examplewikifoo" -> None
-    )
-    for (db, url) <- cases do WikiCentral.wikimediaUrl(db) shouldBe url
   }

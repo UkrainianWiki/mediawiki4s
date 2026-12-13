@@ -14,6 +14,9 @@ object BotConfig:
       endpoint = site.endpoint,
       userAgent = userAgent,
       dryRun = false,
-      onWarning = m => print(s"warning ${m.code}${m.module.fold("")(" from " + _)}"),
+      onWarning = m =>
+        print(
+          s"warning ${SafeError.code(m.code)}${m.module.fold("")(" from " + SafeError.code(_))}"
+        ),
       onDryRun = _ => ()
     )

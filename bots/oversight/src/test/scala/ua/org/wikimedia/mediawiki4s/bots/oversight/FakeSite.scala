@@ -579,7 +579,9 @@ final class FakeCentral extends Central[Identity]:
   def locks: Vector[FakeLock] = asked.toVector
 
   def account(name: String): Option[GlobalAccount] =
-    accounts.get(name).map(r => GlobalAccount(r.locked, r.editCount, r.attached, r.unattached))
+    accounts
+      .get(name)
+      .map(r => GlobalAccount(r.locked, r.editCount, r.attached, r.unattached, Vector.empty))
   def rights: Set[String] = granted.toSet
   def lock(name: String, hide: Boolean, reason: String): Outcome =
     asked += FakeLock(name, hide, reason)

@@ -3,10 +3,11 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 import sttp.monad.MonadError
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
-import ua.org.wikimedia.mediawiki4s.api.{PagedCall, ParamValue}
+import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, PagedCall, ParamValue}
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.modules.generated.AllRevisionsParams
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, PageResult}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
@@ -29,9 +30,14 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
         .all
     )(_.size)
 
+  /** `blocked`: the account is under a block that stops it for good, infinite and sitewide; a
+    * partial or a finite block does not count.
+    */
   def account(name: String): F[Option[LocalAccount]] =
     m.map(wiki.pager(Users.byNames(Seq(name), AccountFields)).all)(_.collectFirst {
-      case UserLookup.Found(u) => LocalAccount(u.userid, u.editcount, u.block.isDefined)
+      case UserLookup.Found(u) =>
+        val stops = u.block.exists(b => Infinite(b.expiry)) && !u.blockpartial
+        LocalAccount(u.userid, u.editcount, stops)
     })
 
   def contributions(name: String): F[Vector[Rev]] =
@@ -64,9 +70,72 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
   def logsAbout(title: String): F[Vector[Log]] = logs(LogEventsParams().title(title))
 
   /** Every change since `since`, oldest first; a log entry's action hidden from this reader reads
-    * with no title, page, log id or parameters.
+    * with no title, page, log id or parameters. Recent changes keep only the last `$wgRCMaxAge` (30
+    * days on Wikimedia): when their oldest row is later than `since`, or there is none, the window
+    * is read instead from every revision since then (`list=allrevisions`, `new` for a page
+    * creation, else `edit`) and every log entry (`list=logevents`), merged in time order; deleted
+    * revisions are in neither. A read that fails fails the window: it is never shorter than asked.
     */
   def window(since: Instant): F[Vector[Change]] =
+    val oldest = RecentChanges(
+      RecentChanges.timestamp,
+      RecentChangesParams().dir(RecentChangesParams.Dir.Newer).limit(1)
+    )
+    m.flatMap(wiki.pager(oldest).take(1)) { first =>
+      if first.headOption.exists(!_.timestamp.isAfter(since)) then recentChanges(since)
+      else fromHistory(since)
+    }
+
+  private def fromHistory(since: Instant): F[Vector[Change]] =
+    val meta = AllRevisionsParams.meta
+    val params = AllRevisionsParams().start(since).dir(AllRevisionsParams.Dir.Newer)
+    val revisions = ListModule(
+      meta.name,
+      BindingSupport.propParameter(meta, AllRevFields, BindingSupport.sized(meta, params.toParams))
+    ) { item =>
+      val page = item.obj
+      val pageId = page.get("pageid").map(_.num.toLong).filter(_ != 0L)
+      val ns = page.get("ns").fold(0)(_.num.toInt)
+      val title = page.get("title").fold("")(_.str)
+      AllRevFields.decodeArray(item, "revisions").map { r =>
+        val kind = if r.parentid.isEmpty then "new" else "edit"
+        Change(
+          kind,
+          ns,
+          title,
+          pageId,
+          Some(r.revid),
+          r.parentid,
+          None,
+          r.user,
+          r.comment,
+          Vector.empty,
+          r.timestamp
+        )
+      }
+    }
+    m.flatMap(wiki.pager(revisions).all) { edits =>
+      m.map(logRows(LogEventsParams().start(since))) { logs =>
+        val entries = logs.map { l =>
+          Change(
+            "log",
+            l.ns.getOrElse(0),
+            l.title.getOrElse(""),
+            l.pageid,
+            None,
+            None,
+            Some(l.logid),
+            l.user,
+            l.comment,
+            l.params.fold(Vector.empty[String])(strings),
+            l.timestamp
+          )
+        }
+        (edits.flatten ++ entries).sortBy(_.timestamp)
+      }
+    }
+
+  private def recentChanges(since: Instant): F[Vector[Change]] =
     val params = RecentChangesParams().start(since).dir(RecentChangesParams.Dir.Newer)
     m.map(wiki.pager(RecentChanges(ChangeFields, params)).all)(_.map { c =>
       Change(
@@ -145,13 +214,27 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     val params = AllPagesParams().namespace(ns).prefix(unprefixed(ns, prefix) + "/")
     m.map(wiki.pager(AllPages(params)).all)(_.map(p => PageRef(p.pageId, p.ns, p.title)))
 
-  /** The wiki's search in every namespace, sent as a POST (`ApiRequest.post`), so the query, which
-    * may be a sensitive string, is in no URL and no server's access log.
+  /** The pages that hold `query` as a phrase (quoted, its own quotes escaped), in every namespace.
+    * Sent as a POST (`ApiRequest.post`), so the query, which may be a sensitive string, is in no
+    * URL and no server's access log, with `srprop` empty, so no snippet of the text comes back.
+    * Fails with [[WikiSiteReader.IncompleteRead]] when the server truncated an answer or stopped
+    * short of the total it counted (CirrusSearch stops at an offset of 10,000): never a shorter
+    * list.
     */
   def search(query: String): F[Vector[PageRef]] =
-    val list = Search(Search.page, SearchParams(query).namespaceAll())
-    val posted = PagedCall(list.request.copy(post = true))(list.decodeBatch)
-    m.map(wiki.pager(posted).all)(_.map(p => PageRef(p.pageid, p.ns, p.title)))
+    val params =
+      SearchParams(phrase(query)).namespaceAll().info(SearchParams.Info.Totalhits)
+    val list = Search(Search.page, params)
+    val request = list.request.copy(post = true).param("srprop", ParamValue.Single(""))
+    m.flatMap(wiki.pager(request).all) { responses =>
+      val rows = responses.flatMap(list.decodeBatch)
+      val total = responses.headOption.flatMap(totalHits)
+      if responses.exists(_.warnings.exists(_.code == Truncated)) then
+        m.error(IncompleteRead("search: the server truncated an answer"))
+      else if total.exists(_ > rows.size) then
+        m.error(IncompleteRead(s"search: ${rows.size} of ${total.getOrElse(0L)} pages read"))
+      else m.unit(rows.map(p => PageRef(p.pageid, p.ns, p.title)))
+    }
 
   /** The bot's one raw request (no `AbuseLog` binding): `list=abuselog` with `aflprop=ids`. A wiki
     * without AbuseFilter warns about the unknown list and sends no `abuselog`, which reads as none.
@@ -189,8 +272,11 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
         .sortBy(r => (r.timestamp, r.revId))
     }
 
+  private def logRows(params: LogEventsParams) =
+    wiki.pager(LogEvents(LogEvents.default, params.dir(LogEventsParams.Dir.Newer))).all
+
   private def logs(params: LogEventsParams): F[Vector[Log]] =
-    m.map(wiki.pager(LogEvents(LogEvents.default, params.dir(LogEventsParams.Dir.Newer))).all)(
+    m.map(logRows(params))(
       _.map { l =>
         Log(
           l.logid,
@@ -209,10 +295,41 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
 
 object WikiSiteReader:
 
+  /** A read the server answered only in part; its message names the read and counts, never a
+    * string.
+    */
+  final class IncompleteRead(what: String) extends Exception(what)
+
+  /** The warning of an answer cut at the server's size limit (`ApiResult`). */
+  private val Truncated = "truncatedresult"
+
+  /** How the API writes an expiry that never comes (`ApiResult::formatExpiry`, `infinite`), with
+    * the other spellings MediaWiki accepts.
+    */
+  private val Infinite: Set[String] = Set("infinite", "infinity", "indefinite", "never")
+
+  /** `query` as a phrase: in double quotes, its own double quotes escaped. */
+  private[oversight] def phrase(query: String): String =
+    "\"" + query.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
+  private def totalHits(response: ApiResponse): Option[Long] =
+    response.body.objOpt
+      .flatMap(_.get("query"))
+      .flatMap(_.objOpt)
+      .flatMap(_.get("searchinfo"))
+      .flatMap(_.objOpt)
+      .flatMap(_.get("totalhits"))
+      .flatMap(_.numOpt)
+      .map(_.toLong)
+
   /** The codes with which `compare` refuses to show a side to this reader. */
   private val Unseen: Set[String] = Set("missingcontent", "permissiondenied", "readapidenied")
 
-  private val AccountFields = Users.identity ++ Users.editcount ++ Users.block
+  /** `blockpartial` is sent with every block (`ApiBlockInfoTrait::getBlockDetails`, MediaWiki
+    * 1.43); `Users.block` does not read it.
+    */
+  private val AccountFields = Users.identity ++ Users.editcount ++ Users.block ++
+    Fields.flag("blockpartial", Gate.anyOf("blockinfo"))
 
   /** `ApiQueryUserContribs::extractRowInfo` (MediaWiki 1.43) sends `texthidden` and `userhidden`
     * whatever `ucprop` says, `commenthidden` with `comment`, and `suppressed` when one of those it
@@ -231,6 +348,9 @@ object WikiSiteReader:
   private val RevFields = Revisions.ids ++ Revisions.timestamp ++ Revisions.user ++
     Revisions.userhidden ++ Revisions.comment ++ Revisions.commenthidden ++ Revisions.sha1hidden ++
     Revisions.suppressed
+
+  private val AllRevFields = Revisions.ids ++ Revisions.timestamp ++ Revisions.user ++
+    Revisions.comment
 
   private val ContentFields =
     Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed

@@ -67,11 +67,16 @@ final case class PageRef(pageId: Long, ns: Int, title: String)
 
 final case class LocalAccount(id: Long, editCount: Long, blocked: Boolean)
 
+/** A global account. `unplaced`: ids of wikis the account is attached to or has an unattached
+  * account on that the central wiki could not place (no address), so no work runs there; the report
+  * lists them as wikis not searched.
+  */
 final case class GlobalAccount(
     locked: Boolean,
     editCount: Long,
     attached: Vector[Site],
-    unattached: Vector[Site]
+    unattached: Vector[Site],
+    unplaced: Vector[String]
 )
 
 enum Part:
