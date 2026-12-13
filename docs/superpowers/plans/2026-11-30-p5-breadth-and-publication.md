@@ -76,6 +76,42 @@ Items Project 4 left open, to be placed in the task that touches the code concer
 - **No documentation generator.** Every Scala block of `README.md` and of the migration guide is a run of lines of a compiled file of the unpublished `examples` project, checked by a test.
 - **The first release is uploaded, not auto-published** (`CI_SONATYPE_RELEASE=sonaUpload`): the owner publishes or drops the deployment in the Central Portal.
 
+## Decisions taken during execution
+
+The plan was executed task by task (2026-12-13); the tasks below are kept as written, and where they
+disagree with the code the code and `CLAUDE.md` win. Each decision changed behaviour, a signature or
+the text of a task, in the order made. Two came from the repository owner:
+
+- **From the owner: response types follow the rule of Project 4** (no `Option` for "not requested").
+  `LogEvents`, `RecentChanges`, `Search`, `Parse`, `ExpandTemplates`, `Compare`, `GlobalUserInfo` and
+  `WbGetEntities` take field selections; `AllPages`, `Backlinks`, `UserInfo`, `GlobalUsage` and
+  `WbSearchEntities` have fixed rows; lookups are case types (`EntityLookup`). No model carries `raw`
+  beside typed fields; `docs/compatibility.md` states the rule.
+- **From the owner: the licence is Apache-2.0 and the organisation `ua.org.wikimedia`.**
+- **Added tasks.** 2a (one binding style before the first release: the limit `max` in every form,
+  the selection before the params, overloads instead of default arguments, a tier line in every
+  binding, the style check by reflection shared with the packs), 2b (save and edit wait for the write
+  slot before they read; `Upload.chunk` stays public), 8a (the generator's crawl caps, `Shown` and a
+  third-party set checked when read, before any crawl of a live wiki) and 12a (the shared model as
+  the eighth artifact, `mediawiki4s-model`). Tasks 3–6, 9, 10, 13 and 16 were split; 10a merged
+  into 10.
+- **`model.PageRef` is `model.PageEntry`**; `modules.UserInfo` has only `apply()`; the names that a
+  binding shares with a model type (`SiteInfo`, `CategoryInfo`, `UserInfo`) stay, in different
+  packages.
+- **An incomplete diff fails** (`CompareError.IncompleteDiff`) instead of reading as no difference.
+- **`clientlogin` fields carry `value` and `options`**; an account password logs in through the
+  existing login path, and once the login succeeds the session keeps no account password.
+- **An unknown generator is `ModuleUnavailable`**, from the `badgenerator` error (the brief's warning
+  rule never fires against a real wiki).
+- **The crawl caps fail the crawl loudly** and write nothing; no crawl deadline in code (the Wikimedia
+  crawls run under an external timeout). The two Wikimedia sets were recorded by a task with the
+  default User-Agent, one wiki at a time.
+- **`globe` and `context` are open enumerations**; an image size of 0 reads as `None`.
+- **Publication.** `model` is published and checked like the others (eight artifacts); the gates'
+  probes ran in a throw-away worktree; Task 15, Step 5 (the first baseline) and Task 17, Step 6 (the
+  live run with an operator contact) are the owner's, with the other owner actions listed in
+  `docs/releasing.md`. `PGP_SECRET` is the base64 of the armored key.
+
 ## File structure
 
 Roots: `MAIN` = `core/src/main/scala/ua/org/wikimedia/mediawiki4s`, `TEST` = `core/src/test/scala/ua/org/wikimedia/mediawiki4s`, `RES` = `core/src/test/resources`, `KIT` = `testkit/src/main/scala/ua/org/wikimedia/mediawiki4s/testkit`, `CG` = `codegen/src/main/scala/ua/org/wikimedia/mediawiki4s/codegen`, `CGT` = `codegen/src/test/scala/ua/org/wikimedia/mediawiki4s/codegen`, `WB` = `ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase`, `WBT` = `ext-wikibase/src/test/scala/ua/org/wikimedia/mediawiki4s/wikibase`, `WM` = `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia`, `WMT` = `ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia`, `EX` = `examples/src/main/scala/ua/org/wikimedia/mediawiki4s/examples`.
