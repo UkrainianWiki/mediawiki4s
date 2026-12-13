@@ -228,6 +228,7 @@ lazy val botsCommon = project
   .in(file("bots/common"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
+    compatNotPublished,
     integrationSettings,
     name := "mediawiki4s-bots-common",
     publish / skip := true,
@@ -238,6 +239,7 @@ lazy val botsOversight = project
   .in(file("bots/oversight"))
   .dependsOn(botsCommon % "compile->compile;test->test", extWikimedia)
   .settings(
+    compatNotPublished,
     integrationSettings,
     name := "mediawiki4s-bots-oversight",
     publish / skip := true,
@@ -250,11 +252,23 @@ lazy val botsOversight = project
 lazy val bots = project
   .in(file("bots"))
   .aggregate(botsCommon, botsOversight)
-  .settings(publish / skip := true)
+  .settings(compatNotPublished, publish / skip := true)
 
 lazy val root = project
   .in(file("."))
-  .aggregate(model, core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen, examples, bots)
+  .aggregate(
+    model,
+    core,
+    testkit,
+    cats,
+    zio,
+    pekko,
+    extWikibase,
+    extWikimedia,
+    codegen,
+    examples,
+    bots
+  )
   .settings(compatNotPublished, publish / skip := true)
 
 // Extract dependency source jars to target/dep-sources/ as plain .scala/.java files.
