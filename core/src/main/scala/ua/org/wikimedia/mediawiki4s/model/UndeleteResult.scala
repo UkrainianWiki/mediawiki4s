@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 enum UndeleteResult:
 
   /** Deleted revisions and file versions were restored; at least one of the two counts is above 0
-    * (the server answers `cantundelete` when nothing was restored).
+    * (the server answers `undelete-no-results` or `cantundelete` when nothing was restored).
     */
   case Restored(title: String, revisions: Int, fileVersions: Int)
 

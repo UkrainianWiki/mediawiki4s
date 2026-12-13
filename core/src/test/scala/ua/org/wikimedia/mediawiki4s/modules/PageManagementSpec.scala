@@ -284,12 +284,23 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
       HttpError(403, None, "denied")
   }
 
-  "Undelete" should "decode a restoration and map cantundelete" in {
+  "Undelete" should "decode a restoration and map undelete-no-results and cantundelete" in {
     run(undel, undelStep(Reply.fixture("/manage", "undelete"))) shouldBe
       UndeleteResult.Restored("Example one", 2, 0)
-    val e = intercept[UndeleteError](run(undel, undelStep(err("cantundelete"))))
-    e shouldBe UndeleteError.NothingToRestore("text of cantundelete")
-    e.getCause should matchPattern { case ApiError("cantundelete", _, _, _, _) => }
+    // What the container answers for a page with nothing in the deletion archive: the status's
+    // non-fatal undelete-no-results, then the cantundelete that ApiUndelete fails with.
+    val nothing = json(
+      """{"errors":[{"code":"undelete-no-results","text":"text of undelete-no-results",""" +
+        """"module":"undelete"},{"code":"cantundelete","text":"text of cantundelete",""" +
+        """"module":"undelete"}]}"""
+    )
+    val e = intercept[UndeleteError](run(undel, undelStep(nothing)))
+    e shouldBe UndeleteError.NothingToRestore("text of undelete-no-results")
+    e.getCause should matchPattern {
+      case ApiError("undelete-no-results", _, _, _, List(ApiMessage("cantundelete", _, _, _))) =>
+    }
+    intercept[UndeleteError](run(undel, undelStep(err("cantundelete")))) shouldBe
+      UndeleteError.NothingToRestore("text of cantundelete")
   }
 
   it should "map the permission, protection and block codes, and Other for the rest" in {

@@ -56,8 +56,12 @@ sealed abstract class UndeleteError(message: String) extends ModuleError(message
 
 object UndeleteError:
 
-  /** Nothing was restored: the page has no deleted revisions, or none of those named
-    * (`cantundelete`).
+  /** Nothing was restored: the page has no deleted revisions, or none of those named. For a page
+    * with nothing in the archive `UndeletePage::undeleteRevisions` returns a status that is OK with
+    * the non-fatal error `undelete-no-results`; `ApiUndelete::execute` adds it to the answer's
+    * errors and then, nothing being restored, fails with `cantundelete`. The answer lists both,
+    * `undelete-no-results` first, so the `ApiError` has that code and `cantundelete` in `others`;
+    * `cantundelete` alone is mapped too.
     */
   final case class NothingToRestore(info: String)
       extends UndeleteError(s"nothing to restore: $info")
@@ -72,6 +76,8 @@ object UndeleteError:
   final case class Other(error: WikiError) extends UndeleteError(error.getMessage):
     initCause(error)
 
+  private val nothingRestored = Set("undelete-no-results", "cantundelete")
+
   /** `Undelete`'s `mapError`. */
   private[mediawiki4s] def from(error: WikiError): WikiError =
     writeError(error)(fromApi, RateLimited(_), ReadOnly(_))
@@ -79,7 +85,7 @@ object UndeleteError:
   private def fromApi(error: ApiError): UndeleteError =
     val info = error.info
     error.code match
-      case "cantundelete"                                         => NothingToRestore(info)
+      case code if nothingRestored(code)                          => NothingToRestore(info)
       case code if ProtectionCodes(code) || NotAllowedCodes(code) => NotAllowed(code, info)
       case code if BlockedCodes(code)                             => Blocked(info)
       case _                                                      => Other(error)
