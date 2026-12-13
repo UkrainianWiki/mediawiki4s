@@ -1,0 +1,60 @@
+{
+  "classname": "WikibaseQuality\\ConstraintReport\\Api\\CheckConstraints",
+  "group": "action",
+  "name": "wbcheckconstraints",
+  "parameters": [
+    {
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "id",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 2,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "claimid",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 3,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "constraintid",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "allspecifier": "*",
+      "default": "violation|warning|suggestion|bad-parameters",
+      "highlimit": 500,
+      "index": 4,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "status",
+      "required": false,
+      "type": [
+        "bad-parameters",
+        "compliance",
+        "deprecated",
+        "exception",
+        "not-in-scope",
+        "suggestion",
+        "todo",
+        "violation",
+        "warning"
+      ]
+    }
+  ],
+  "path": "wbcheckconstraints",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseQualityConstraints",
+  "templatedparameters": []
+}

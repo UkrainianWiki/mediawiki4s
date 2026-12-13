@@ -1,0 +1,46 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalUserInfo",
+  "group": "meta",
+  "name": "globaluserinfo",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "user",
+      "required": false,
+      "subtypes": [
+        "name",
+        "temp",
+        "interwiki"
+      ],
+      "type": "user"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "id",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "highlimit": 500,
+      "index": 3,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "editcount",
+        "groups",
+        "merged",
+        "rights",
+        "unattached"
+      ]
+    }
+  ],
+  "path": "query+globaluserinfo",
+  "prefix": "gui",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": []
+}

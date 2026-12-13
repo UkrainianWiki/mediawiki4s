@@ -1,7 +1,13 @@
 # {family}<TAB>{module path glob}<TAB>{parameter name glob}, sorted. Enumerations of these parameters stay open.
 contentformat	*	*contentformat*
+contentlanguagecontexts	query+wbcontentlanguages	context
 contentmodel	*	*contentmodel*
 contentmodel	changecontentmodel	model
+datatypes	wb*	datatype
+datatypes	wbparsevalue	parser
+entitytypes	wb*	new
+entitytypes	wbsearchentities	type
+globes	query+geosearch	globe
 groups	*	excludegroup
 groups	*	group
 groups	userrights	add
@@ -17,6 +23,7 @@ protocols	*	protocol
 rights	*	excluderights
 rights	*	rights
 searchprofiles	query+search	sort
+searchprofiles	wbsearchentities	profile
 skins	parse	useskin
 slots	*	*slots
 slots	query+recentchanges	slot
@@ -31,5 +38,4 @@ tokentypes	query+tokens	type
 # parameter); they are kept for other sets.
 # blockactions	block	actionrestrictions
 # icons	query+codexicons	names
-# searchprofiles	*	profile
 # searchprofiles	query+search	q?profile

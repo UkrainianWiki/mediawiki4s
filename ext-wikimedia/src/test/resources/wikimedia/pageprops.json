@@ -1,0 +1,58 @@
+{
+  "batchcomplete": true,
+  "warnings": [
+    {
+      "code": "textextracts-title-in-file-namespace",
+      "text": "Extraction of text from pages in the File namespace is not supported.",
+      "module": "query+extracts"
+    }
+  ],
+  "query": {
+    "pages": [
+      {
+        "ns": 0,
+        "title": "Missing page",
+        "missing": true
+      },
+      {
+        "pageid": 101,
+        "ns": 6,
+        "title": "File:Example.jpg",
+        "thumbnail": {
+          "source": "https://upload.example.org/thumb/Example.jpg/100px-Example.jpg",
+          "width": 100,
+          "height": 75
+        },
+        "original": {
+          "source": "https://upload.example.org/Example.jpg",
+          "width": 800,
+          "height": 600
+        },
+        "pageimage": "Example.jpg",
+        "extract": "",
+        "globalusage": [
+          {
+            "title": "Example_page",
+            "wiki": "en.example.org",
+            "url": "https://en.example.org/wiki/Example_page",
+            "pageid": "201",
+            "ns": "0"
+          },
+          {
+            "title": "Project:Example_two",
+            "wiki": "uk.example.org",
+            "url": "https://uk.example.org/wiki/Project:Example_two",
+            "pageid": "202",
+            "ns": "4"
+          }
+        ]
+      },
+      {
+        "pageid": 102,
+        "ns": 0,
+        "title": "Example page",
+        "extract": "Example extract."
+      }
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "enumsAsString": ["badges", "fromsite", "language", "languages", "linksite", "site", "sitefilter", "sites", "tags", "tosite"],
+  "moduleSources": ["PropertySuggester", "WikibaseClient", "WikibaseLexeme", "WikibaseQualityConstraints"],
+  "output": "ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated",
+  "package": "ua.org.wikimedia.mediawiki4s.wikibase.generated",
+  "registry": "WikibaseRegistry",
+  "source": "www.wikidata.org",
+  "testOutput": "ext-wikibase/src/test/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated"
+}

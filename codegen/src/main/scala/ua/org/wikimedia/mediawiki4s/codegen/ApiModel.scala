@@ -140,7 +140,7 @@ object ApiModel:
       val kind = kindOf(snapshot.path, p, open)
       kind match
         case ParamKind.Unknown(name) =>
-          warnings += s"${snapshot.path}: parameter ${quote(p.name)} has the type ${quote(name)}, " +
+          warnings += s"${Shown(snapshot.path)}: parameter ${quote(p.name)} has the type ${quote(name)}, " +
             "which the generator does not know; it is generated as a string"
         case _ => ()
       ApiParam(
@@ -241,21 +241,17 @@ object ApiModel:
         case ParamKind.Bool | ParamKind.Limit | ParamKind.Upload => ParamRole.OptionalSetter
         case _                                                   => ParamRole.RequiredArgument
 
-  /** The token type of the parameter `token`, else of the first parameter that has one. */
+  /** The token type of the parameter `token`, else of the first parameter that has one (by index).
+    * The fallback is metadata only: `createaccount`'s `createtoken` gives the module the token type
+    * `createaccount`, but `ModuleMeta.request` never sends it as a token type (it does so only for
+    * a parameter whose wire name is exactly `token`, and the session fills it), so the caller
+    * fetches that token and passes it to `apply`.
+    */
   private def tokenTypeOf(parameters: Vector[ApiParam]): Option[String] =
     parameters
       .find(p => p.wireName == "token" && p.tokenType.isDefined)
       .orElse(parameters.sortBy(_.index).find(_.tokenType.isDefined))
       .flatMap(_.tokenType)
 
-  /** The text in double quotes for a message, with `"`, `\` and control characters escaped. */
-  private[codegen] def quote(text: String): String =
-    val out = new java.lang.StringBuilder("\"")
-    text.foreach {
-      case '\\'                           => out.append("\\\\")
-      case '"'                            => out.append("\\\"")
-      case c if Character.isISOControl(c) =>
-        out.append("\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt))
-      case c => out.append(c)
-    }
-    out.append('"').toString
+  /** The text in double quotes for a message, escaped by `Shown`'s rule (and `"` as `\"`). */
+  private[codegen] def quote(text: String): String = Shown.quoted(text)

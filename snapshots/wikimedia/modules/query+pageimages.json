@@ -1,0 +1,70 @@
+{
+  "classname": "PageImages\\ApiQueryPageImages",
+  "group": "prop",
+  "name": "pageimages",
+  "parameters": [
+    {
+      "default": "thumbnail|name",
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "name",
+        "original",
+        "thumbnail"
+      ]
+    },
+    {
+      "default": 50,
+      "index": 2,
+      "multi": false,
+      "name": "thumbsize",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": 50,
+      "highmax": 100,
+      "index": 3,
+      "max": 50,
+      "min": 1,
+      "multi": false,
+      "name": "limit",
+      "required": false,
+      "type": "limit"
+    },
+    {
+      "default": "free",
+      "index": 4,
+      "multi": false,
+      "name": "license",
+      "required": false,
+      "type": [
+        "any",
+        "free"
+      ]
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "continue",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "name": "langcode",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "query+pageimages",
+  "prefix": "pi",
+  "readrights": true,
+  "source": "PageImages",
+  "templatedparameters": []
+}

@@ -1,0 +1,102 @@
+{
+  "classname": "PropertySuggester\\GetSuggestions",
+  "group": "action",
+  "name": "wbsgetsuggestions",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "entity",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 2,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "properties",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 3,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "types",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": 7,
+      "highmax": 500,
+      "index": 4,
+      "max": 50,
+      "min": 0,
+      "multi": false,
+      "name": "limit",
+      "required": false,
+      "type": "limit"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "continue",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": "en",
+      "index": 6,
+      "multi": false,
+      "name": "language",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "item",
+      "index": 7,
+      "multi": false,
+      "name": "context",
+      "required": false,
+      "type": [
+        "item",
+        "qualifier",
+        "reference"
+      ]
+    },
+    {
+      "default": "",
+      "index": 8,
+      "multi": false,
+      "name": "include",
+      "required": false,
+      "type": [
+        "",
+        "all"
+      ]
+    },
+    {
+      "default": "",
+      "index": 9,
+      "multi": false,
+      "name": "search",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "index": 10,
+      "multi": false,
+      "name": "event",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "wbsgetsuggestions",
+  "prefix": "",
+  "readrights": true,
+  "source": "PropertySuggester",
+  "templatedparameters": []
+}

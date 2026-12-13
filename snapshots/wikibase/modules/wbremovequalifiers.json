@@ -1,0 +1,93 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\RemoveQualifiers",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "wbremovequalifiers",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "claim",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 2,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "qualifiers",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "summary",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 4,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "tags",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "name": "baserevid",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 7,
+      "multi": false,
+      "name": "bot",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "index": 8,
+      "multi": false,
+      "mustExist": false,
+      "name": "returnto",
+      "required": false,
+      "type": "title"
+    },
+    {
+      "default": "",
+      "index": 9,
+      "multi": false,
+      "name": "returntoquery",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "index": 10,
+      "multi": false,
+      "name": "returntoanchor",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "wbremovequalifiers",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": [],
+  "writerights": true
+}

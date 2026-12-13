@@ -1,0 +1,98 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\SetClaim",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "wbsetclaim",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "claim",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "index",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "summary",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 4,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "tags",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "name": "baserevid",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 7,
+      "multi": false,
+      "name": "bot",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "index": 8,
+      "multi": false,
+      "name": "ignoreduplicatemainsnak",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "index": 9,
+      "multi": false,
+      "mustExist": false,
+      "name": "returnto",
+      "required": false,
+      "type": "title"
+    },
+    {
+      "default": "",
+      "index": 10,
+      "multi": false,
+      "name": "returntoquery",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "index": 11,
+      "multi": false,
+      "name": "returntoanchor",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "wbsetclaim",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": [],
+  "writerights": true
+}

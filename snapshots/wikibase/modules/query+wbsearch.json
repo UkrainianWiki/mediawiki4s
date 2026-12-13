@@ -1,0 +1,71 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\QuerySearchEntities",
+  "generator": true,
+  "group": "list",
+  "internal": true,
+  "name": "wbsearch",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "search",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "language",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "strictlanguage",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "default": "item",
+      "index": 4,
+      "multi": false,
+      "name": "type",
+      "required": false,
+      "type": [
+        "form",
+        "item",
+        "lexeme",
+        "property",
+        "sense"
+      ]
+    },
+    {
+      "default": 7,
+      "highmax": 500,
+      "index": 5,
+      "max": 50,
+      "min": 0,
+      "multi": false,
+      "name": "limit",
+      "required": false,
+      "type": "limit"
+    },
+    {
+      "default": "default",
+      "index": 6,
+      "multi": false,
+      "name": "profile",
+      "required": false,
+      "type": [
+        "default",
+        "language"
+      ]
+    }
+  ],
+  "path": "query+wbsearch",
+  "prefix": "wbs",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

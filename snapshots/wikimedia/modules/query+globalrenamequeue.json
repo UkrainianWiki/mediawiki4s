@@ -1,0 +1,106 @@
+{
+  "classname": "MediaWiki\\Extension\\CentralAuth\\Api\\ApiQueryGlobalRenameQueue",
+  "group": "list",
+  "name": "globalrenamequeue",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "queue",
+      "required": true,
+      "type": [
+        "closed",
+        "open"
+      ]
+    },
+    {
+      "default": "all",
+      "index": 2,
+      "multi": false,
+      "name": "status",
+      "required": false,
+      "type": [
+        "all",
+        "approved",
+        "rejected"
+      ]
+    },
+    {
+      "default": "all",
+      "index": 3,
+      "multi": false,
+      "name": "type",
+      "required": false,
+      "type": [
+        "all",
+        "rename",
+        "vanish"
+      ]
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "user",
+      "required": false,
+      "subtypes": [
+        "name",
+        "ip",
+        "temp",
+        "cidr",
+        "interwiki"
+      ],
+      "type": "user"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "newname",
+      "required": false,
+      "subtypes": [
+        "name",
+        "ip",
+        "temp",
+        "cidr",
+        "interwiki"
+      ],
+      "type": "user"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "name": "performer",
+      "required": false,
+      "subtypes": [
+        "name",
+        "ip",
+        "temp",
+        "cidr",
+        "interwiki"
+      ],
+      "type": "user"
+    },
+    {
+      "default": 10,
+      "highmax": 5000,
+      "index": 7,
+      "max": 500,
+      "min": 1,
+      "multi": false,
+      "name": "limit",
+      "required": false,
+      "type": "limit"
+    },
+    {
+      "index": 8,
+      "multi": false,
+      "name": "continue",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "query+globalrenamequeue",
+  "prefix": "grq",
+  "readrights": true,
+  "source": "CentralAuth",
+  "templatedparameters": []
+}

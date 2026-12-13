@@ -1,0 +1,84 @@
+{
+  "classname": "Wikibase\\Lexeme\\MediaWiki\\Api\\MergeLexemes",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "wblmergelexemes",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "source",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "target",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "summary",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "highlimit": 500,
+      "index": 4,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "tags",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "bot",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "mustExist": false,
+      "name": "returnto",
+      "required": false,
+      "type": "title"
+    },
+    {
+      "default": "",
+      "index": 7,
+      "multi": false,
+      "name": "returntoquery",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "",
+      "index": 8,
+      "multi": false,
+      "name": "returntoanchor",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 9,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    }
+  ],
+  "path": "wblmergelexemes",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseLexeme",
+  "templatedparameters": [],
+  "writerights": true
+}

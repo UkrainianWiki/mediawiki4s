@@ -72,7 +72,13 @@ private[mediawiki4s] object BindingSupport:
     * selection still is.
     */
   def propParameter(meta: ModuleMeta, fields: Fields[?, ?], params: Params): Params =
-    val prop = parameter(meta, "prop")
+    propParameter(meta, "prop", fields, params)
+
+  /** The prop parameter of a selection, as above, for a module whose prop parameter has another
+    * unprefixed name, `name` (`wbgetentities`' `props`).
+    */
+  def propParameter(meta: ModuleMeta, name: String, fields: Fields[?, ?], params: Params): Params =
+    val prop = parameter(meta, name)
     val (own, rest) = params.partition(_._1 == prop.wireName)
     val values = fields.values
     if !prop.open then
@@ -207,6 +213,31 @@ private[mediawiki4s] object BindingSupport:
           throw IllegalArgumentException(s"key $key is not a string: ${show(other)}")
     }
 
+  private val MaxExactDouble = 9007199254740992.0
+
+  /** A whole number that MediaWiki sends as a JSON number or as a string of digits: an extension
+    * that passes a database value on unconverted sends the string (GlobalUsage's `pageid` and `ns`,
+    * CentralAuth's `editcount` of an unattached account). A JSON number is taken while it is exact
+    * (up to 2 to the 53rd in size); anything else (a fraction, text, another JSON type) fails with
+    * an `IllegalArgumentException` that shows the value. Pass it to a field as its reader:
+    * `Fields.required[Long]("pageid", gate)(using BindingSupport.wholeNumber)`.
+    */
+  val wholeNumber: FieldReader[Long] = value =>
+    val number = value match
+      case ujson.Num(n) if n.isWhole && math.abs(n) <= MaxExactDouble => Some(n.toLong)
+      case ujson.Str(text) if text.matches("-?[0-9]+")                => text.toLongOption
+      case _                                                          => None
+    number.getOrElse(throw IllegalArgumentException(s"not a whole number: ${show(value)}"))
+
+  /** [[wholeNumber]] within the range of an `Int` (a namespace). */
+  val wholeInt: FieldReader[Int] = value =>
+    val number = wholeNumber.read(value)
+    if number.isValidInt then number.toInt
+    else
+      throw IllegalArgumentException(
+        s"not a whole number within the range of an Int: ${show(value)}"
+      )
+
   /** The item of a list as an object, or an `IllegalArgumentException` naming the list. */
   def objectOf(item: ujson.Value, list: String): ujson.Obj = item match
     case obj: ujson.Obj => obj
@@ -235,6 +266,46 @@ private[mediawiki4s] object BindingSupport:
         catch
           case NonFatal(e) =>
             throw IllegalArgumentException(s"$where: key $key: $e in ${show(obj)}", e)
+
+  /** The value of `key` in `obj`, read as an `A`; `None` for an absent or `null` key. A value the
+    * reader refuses fails as in [[requiredKey]], naming `where` and the key.
+    */
+  def optionalKey[A](obj: ujson.Obj, where: String, key: String)(using FieldReader[A]): Option[A] =
+    obj.value.get(key) match
+      case None | Some(ujson.Null) => None
+      case Some(_)                 => Some(requiredKey[A](obj, where, key))
+
+  /** A field the server may omit, or send with a value that stands for none: `None` for an absent
+    * or `null` key, else what `read` makes of the value (`None` for a value that means none, such
+    * as an image whose address could not be built). Two fragments are joined with `orElse`, as
+    * `Fields.optional`'s are. A failure of `read` becomes an `IllegalArgumentException` naming the
+    * field and the key.
+    */
+  def optionalBy[A](label: String & Singleton, gate: Gate, key: String)(
+      read: ujson.Value => Option[A]
+  ): Fields[label.type *: EmptyTuple, Option[A] *: EmptyTuple] =
+    if Fields.Reserved(label) then
+      throw IllegalArgumentException(
+        s"$label is a member of every named tuple; give the field another label"
+      )
+    def cell(obj: ujson.Obj): Option[A] =
+      obj.value.get(key) match
+        case None | Some(ujson.Null) => None
+        case Some(value)             =>
+          try read(value)
+          catch
+            case NonFatal(cause) =>
+              throw IllegalArgumentException(s"field $label: key $key: $cause", cause)
+    new Fields(
+      Vector(
+        Fields.Spec(
+          label,
+          gate,
+          cell,
+          (earlier, later) => earlier.asInstanceOf[Option[A]].orElse(later.asInstanceOf[Option[A]])
+        )
+      )
+    )
 
   /** A presence flag of `obj`: `true` when `key` is present and neither `false` nor `null`. */
   def flagOf(obj: ujson.Obj, key: String): Boolean =

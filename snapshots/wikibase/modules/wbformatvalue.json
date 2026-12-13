@@ -1,0 +1,73 @@
+{
+  "classname": "Wikibase\\Repo\\Api\\FormatSnakValue",
+  "group": "action",
+  "name": "wbformatvalue",
+  "parameters": [
+    {
+      "default": "text/x-wiki",
+      "index": 1,
+      "multi": false,
+      "name": "generate",
+      "required": false,
+      "type": [
+        "text/html",
+        "text/html; disposition=verbose",
+        "text/html; disposition=verbose-preview",
+        "text/plain",
+        "text/x-wiki"
+      ]
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "datavalue",
+      "required": true,
+      "type": "text"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "datatype",
+      "required": false,
+      "type": [
+        "commonsMedia",
+        "entity-schema",
+        "external-id",
+        "geo-shape",
+        "globe-coordinate",
+        "math",
+        "monolingualtext",
+        "musical-notation",
+        "quantity",
+        "string",
+        "tabular-data",
+        "time",
+        "url",
+        "wikibase-form",
+        "wikibase-item",
+        "wikibase-lexeme",
+        "wikibase-property",
+        "wikibase-sense"
+      ]
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "property",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "options",
+      "required": false,
+      "type": "text"
+    }
+  ],
+  "path": "wbformatvalue",
+  "prefix": "",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

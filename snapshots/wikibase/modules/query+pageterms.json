@@ -1,0 +1,41 @@
+{
+  "classname": "Wikibase\\Client\\Api\\PageTerms",
+  "group": "prop",
+  "name": "pageterms",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "continue",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": "uselang",
+      "index": 2,
+      "multi": false,
+      "name": "language",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "default": "alias|label|description",
+      "highlimit": 500,
+      "index": 3,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "terms",
+      "required": false,
+      "type": [
+        "alias",
+        "description",
+        "label"
+      ]
+    }
+  ],
+  "path": "query+pageterms",
+  "prefix": "wbpt",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

@@ -1,0 +1,25 @@
+{
+  "classname": "Wikibase\\Client\\Api\\ApiClientInfo",
+  "group": "meta",
+  "name": "wikibase",
+  "parameters": [
+    {
+      "default": "url|siteid",
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "siteid",
+        "url"
+      ]
+    }
+  ],
+  "path": "query+wikibase",
+  "prefix": "wb",
+  "readrights": true,
+  "source": "WikibaseClient",
+  "templatedparameters": []
+}

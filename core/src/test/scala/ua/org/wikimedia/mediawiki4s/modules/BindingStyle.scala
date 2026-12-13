@@ -4,6 +4,9 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiCall, PagedCall}
 import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule, PropModule}
 
 import java.lang.reflect.{Method, Modifier}
+import java.nio.file.{Files, Path, Paths}
+import scala.jdk.CollectionConverters.*
+import scala.util.matching.Regex
 
 /** The style check of the bindings, by reflection on the binding objects, so that the core bindings
   * and each extension pack's bindings run the same one: `BindingStyleSpec` for the core ones, a
@@ -33,6 +36,53 @@ object BindingStyle:
   private val NotEntryPoints: Set[String] = Set("toRecord", "toRecordWithContent")
 
   def simpleName(cls: Class[?]): String = cls.getSimpleName.stripSuffix("$")
+
+  /** The folder `relative` of the project folder `project`, whether sbt runs from the repository
+    * root or from that folder; `IllegalStateException` naming it when neither has it.
+    */
+  def sourceDir(project: String, relative: String): Path =
+    val dir = Paths.get(sys.props("user.dir"))
+    Seq(dir.resolve(project).resolve(relative), dir.resolve(relative))
+      .find(Files.isDirectory(_))
+      .getOrElse(
+        throw IllegalStateException(
+          s"no folder $relative under the working directory or its $project folder"
+        )
+      )
+
+  private val Export = """^export generated\.[A-Za-z]+Params$""".r
+
+  /** The binding files of a folder: the `.scala` files directly in it that export a generated
+    * class, sorted.
+    */
+  def bindingFiles(dir: Path): Vector[Path] =
+    val stream = Files.list(dir)
+    val files =
+      try stream.iterator.asScala.filter(_.toString.endsWith(".scala")).toVector.sorted
+      finally stream.close()
+    files.filter(f => Files.readAllLines(f).asScala.exists(Export.matches))
+
+  /** A line that states the tier and nothing else: the tier word, optionally the model in
+    * parentheses, and a full stop.
+    */
+  val TierLine: Regex =
+    """^\s*(?:/\*\*|\*) Response tier: (fixed|selected)(?: \([^)]*\))?\.(?: \*/)?$""".r
+
+  /** The tier each file states, by the file's name without `.scala`: the tiers of its tier lines
+    * joined with ` and `, so a file that states none maps to the empty string and one that states
+    * two shows both.
+    */
+  def statedTiers(files: Seq[Path]): Map[String, String] =
+    files.map { file =>
+      val tiers = Files.readAllLines(file).asScala.collect { case TierLine(tier) => tier }
+      file.getFileName.toString.stripSuffix(".scala") -> tiers.mkString(" and ")
+    }.toMap
+
+  /** The binding object of each file, `{pkg}.{Name}$`. */
+  def bindingObjects(files: Seq[Path], pkg: String): Vector[Class[?]] =
+    files.toVector.map { file =>
+      Class.forName(s"$pkg.${file.getFileName.toString.stripSuffix(".scala")}$$")
+    }
 
   private def methods(cls: Class[?]): Vector[Method] =
     cls.getDeclaredMethods.toVector

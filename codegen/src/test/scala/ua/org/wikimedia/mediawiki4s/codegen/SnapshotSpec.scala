@@ -34,20 +34,14 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     module("source") = "Example"
     module
 
-  private val tempDirs = scala.collection.mutable.ArrayBuffer.empty[Path]
+  private val temp = TempDirs()
 
   private def tempDir(): Path =
     // the directory sits in a private parent, so a test that lists the parent sees only its own
-    val parent = Files.createTempDirectory("snapshot-spec")
-    tempDirs += parent
+    val parent = temp.create("snapshot-spec")
     Files.createDirectory(parent.resolve("d"))
 
-  override protected def afterAll(): Unit =
-    def delete(path: Path): Unit =
-      if Files.isDirectory(path) then
-        Using.resource(Files.list(path))(_.iterator().asScala.toList).foreach(delete)
-      Files.delete(path)
-    tempDirs.foreach(delete)
+  override protected def afterAll(): Unit = temp.deleteAll()
 
   private def listing(dir: Path): Vector[String] =
     if !Files.exists(dir) then Vector.empty
@@ -335,6 +329,60 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
   }
 
+  it should "read enumsAsString and default it to empty" in {
+    val dir = tempDir().resolve("demo")
+    Files.createDirectories(dir)
+    Files.writeString(
+      dir.resolve("set.json"),
+      """{"enumsAsString":["site","tags"],"moduleSources":["MediaWiki"],"output":"o","package":"p.q","registry":"R","source":"live","testOutput":"t"}"""
+    )
+    Snapshot.readConfig(dir).enumsAsString shouldBe Vector("site", "tags")
+    val core = tempDir().resolve("core")
+    Files.createDirectories(core)
+    Files.copy(Path.of(getClass.getResource("/core/set.json").toURI), core.resolve("set.json"))
+    Snapshot.readConfig(core).enumsAsString shouldBe Vector.empty
+  }
+
+  /** The set directory that `write` leaves for the sample module with these names as strings. */
+  private def writtenWith(names: String*)(edit: ujson.Value => Unit = _ => ()): Path =
+    val dir = tempDir()
+    Files.writeString(dir.resolve("set.json"), setJson)
+    val module = ujson.read(raw)
+    edit(module)
+    Snapshot.write(
+      dir,
+      config.copy(enumsAsString = names.toVector),
+      "1.43.5",
+      Seq(module),
+      LocalDate.parse("2026-11-30")
+    )
+    dir
+
+  private def storedModule(dir: Path): String =
+    Files.readString(dir.resolve("modules").resolve("query+samples.json"), StandardCharsets.UTF_8)
+
+  "write" should "record a listed enum as a string and keep the others" in {
+    val dir = writtenWith("prop") { m =>
+      m("parameters")(1)("deprecatedvalues") = ujson.Arr("ids")
+      m("parameters")(1)("internalvalues") = ujson.Arr("title")
+    }
+    val m = Snapshot.read(dir).modules.head
+    (m.parameters(0).name, m.parameters(0).typeName, m.parameters(0).values) shouldBe
+      ("prop", "string", Vector.empty)
+    m.parameters(0).multi shouldBe true
+    m.templated.head.typeName shouldBe "enum"
+    storedModule(dir) should not include "\"ids\""
+    storedModule(dir) should not include "internalvalues"
+
+    val templated = Snapshot.read(writtenWith("contentformat-{slot}")()).modules.head
+    templated.templated.head.typeName shouldBe "string"
+    templated.parameters(0).typeName shouldBe "enum"
+  }
+
+  it should "ignore a listed name whose parameter is not an enum" in {
+    storedModule(writtenWith("limit")()) shouldBe storedModule(writtenWith()())
+  }
+
   "the recorded core set" should "read, with one file per listed module, named by its path" in {
     val dir = Path.of(getClass.getResource("/core/set.json").toURI).getParent
     val set = Snapshot.read(dir)
@@ -372,4 +420,76 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       val text = Files.readString(dir.resolve("modules").resolve(file), StandardCharsets.UTF_8)
       Snapshot.render(Snapshot.normalise(ujson.read(text))._1) shouldBe text
     }
+  }
+
+  private val SetJson =
+    """{"moduleSources":["MediaWiki"],"output":"o","package":"p","registry":"R","source":"stock-container","testOutput":"t"}"""
+
+  /** A written set of the two modules `query+samples` and `query+other`, with its set.json. */
+  private def writtenSet(): Path =
+    val dir = tempDir()
+    Files.writeString(dir.resolve("set.json"), SetJson)
+    val both = other
+    both("source") = "MediaWiki"
+    Snapshot.write(dir, config, "1.43.5", Seq(ujson.read(raw), both), LocalDate.parse("2026-11-30"))
+    dir
+
+  "read" should "accept a written set whose files and manifest agree" in {
+    Snapshot.read(writtenSet()).modules.map(_.path) shouldBe Vector("query+other", "query+samples")
+  }
+
+  it should "refuse a module file whose path is not its file name, naming the file" in {
+    val dir = writtenSet()
+    val modules = dir.resolve("modules")
+    Files.move(modules.resolve("query+other.json"), modules.resolve("renamed.json"))
+    val e = intercept[IllegalArgumentException](Snapshot.read(dir))
+    e.getMessage should (include("renamed.json") and include("query+other"))
+  }
+
+  it should "refuse a manifest that lists a module without a file, naming it escaped" in {
+    val dir = writtenSet()
+    val manifestFile = dir.resolve("manifest.json")
+    val m = manifest(dir)
+    m("modules") = ujson.Arr("query+other", "query+samples", "gone\n\u001b[0m‮")
+    Files.writeString(manifestFile, Snapshot.render(m))
+    val e = intercept[IllegalArgumentException](Snapshot.read(dir))
+    e.getMessage should (include("gone") and include("\\u000a") and include("\\u001b") and
+      include("\\u202e"))
+    e.getMessage.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+  }
+
+  it should "refuse a module file that the manifest does not list, naming it" in {
+    val dir = writtenSet()
+    val m = manifest(dir)
+    m("modules") = ujson.Arr("query+samples")
+    Files.writeString(dir.resolve("manifest.json"), Snapshot.render(m))
+    intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage should
+      include("query+other")
+  }
+
+  "write" should "refuse two module paths that differ only in case, naming both" in {
+    rejects(Seq(withPath("query+Samples"), withPath("query+samples")), "query+Samples")
+    rejects(Seq(withPath("query+Samples"), withPath("query+samples")), "query+samples")
+  }
+
+  it should "refuse a manifest that lists a module twice" in {
+    val dir = writtenSet()
+    val m = manifest(dir)
+    m("modules") = ujson.Arr("query+other", "query+samples", "query+samples")
+    Files.writeString(dir.resolve("manifest.json"), Snapshot.render(m))
+    intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage should
+      (include("query+samples") and include("more than once"))
+  }
+
+  it should "escape the name of a module file and what a reader says about it" in {
+    val dir = writtenSet()
+    val bad = dir.resolve("modules").resolve("a\u001b[31m\u202eb.json")
+    Files.writeString(bad, "{")
+    val message = intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage
+    message should (include("\\u001b") and include("\\u202e"))
+    message.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+
+    Files.writeString(bad, """{"path":"x\u202e","name":"n"}""")
+    val wrong = intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage
+    wrong.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
   }

@@ -1,0 +1,39 @@
+{
+  "classname": "MediaWiki\\Extension\\PageViewInfo\\ApiQueryPageViews",
+  "group": "prop",
+  "name": "pageviews",
+  "parameters": [
+    {
+      "default": "pageviews",
+      "index": 1,
+      "multi": false,
+      "name": "metric",
+      "required": false,
+      "type": [
+        "pageviews"
+      ]
+    },
+    {
+      "default": 60,
+      "index": 2,
+      "max": 60,
+      "min": 1,
+      "multi": false,
+      "name": "days",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "continue",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "query+pageviews",
+  "prefix": "pvip",
+  "readrights": true,
+  "source": "PageViewInfo",
+  "templatedparameters": []
+}

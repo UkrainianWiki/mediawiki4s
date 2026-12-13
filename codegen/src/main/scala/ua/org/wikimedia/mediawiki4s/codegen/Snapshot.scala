@@ -7,7 +7,13 @@ import java.time.LocalDate
 import scala.collection.immutable.TreeSet
 import scala.jdk.CollectionConverters.*
 
-/** The configuration of a snapshot set, read from `snapshots/{name}/set.json`. */
+/** The configuration of a snapshot set, read from `snapshots/{name}/set.json`.
+  *
+  * @param enumsAsString
+  *   the unprefixed names of parameters whose values people define on a wiki (tag names, wiki ids,
+  *   language codes, ...): `write` records an enumeration of such a name as a plain string, so the
+  *   snapshot keeps none of its values (the optional key `enumsAsString`)
+  */
 final case class SetConfig(
     name: String,
     source: String,
@@ -16,7 +22,8 @@ final case class SetConfig(
     pkg: String,
     output: String,
     testOutput: String,
-    registry: String
+    registry: String,
+    enumsAsString: Vector[String] = Vector.empty
 )
 
 /** What a crawl wrote about a set, from `manifest.json`. */
@@ -176,6 +183,28 @@ object Snapshot:
     }
     (ujson.Obj.from(kept.sortBy(_._1)), TreeSet.from(reported).toVector)
 
+  /** The kept module with every parameter or templated parameter that is an enumeration (its `type`
+    * a list) and whose name is listed turned into a plain string: `"type": "string"`, without
+    * `deprecatedvalues` and `internalvalues`. Other parameters are left as they are.
+    */
+  private def enumsAsString(module: ujson.Obj, names: Set[String]): ujson.Obj =
+    if names.isEmpty then module
+    else
+      def plain(parameter: ujson.Value): ujson.Value = parameter match
+        case p: ujson.Obj
+            if p.value.get("name").exists(n => n.strOpt.exists(names)) &&
+              p.value.get("type").exists(_.arrOpt.isDefined) =>
+          ujson.Obj.from(p.value.toVector.collect {
+            case ("type", _) => "type" -> ujson.Str("string")
+            case (k, v) if k != "deprecatedvalues" && k != "internalvalues" => k -> v
+          })
+        case other => other
+      ujson.Obj.from(module.value.toVector.map {
+        case (key @ ("parameters" | "templatedparameters"), list: ujson.Arr) =>
+          key -> ujson.Arr.from(list.value.map(plain))
+        case other => other
+      })
+
   /** Sorted keys at every level, two-space indent, UTF-8 characters as they are, a final newline.
     */
   def render(value: ujson.Value): String =
@@ -186,7 +215,7 @@ object Snapshot:
     * line: `snapshots/{set}/{file}: {what}`.
     */
   private def readFile[A](directory: Path, file: String)(read: ujson.Value => A): A =
-    val where = s"snapshots/${directory.getFileName}/$file"
+    val where = s"snapshots/${Shown(directory.getFileName.toString)}/${Shown(file)}"
     val text =
       try Files.readString(directory.resolve(file), StandardCharsets.UTF_8)
       catch
@@ -206,7 +235,7 @@ object Snapshot:
   private def describe(e: Throwable): String =
     val text = Option(e.getMessage).getOrElse(e.getClass.getSimpleName).linesIterator.nextOption()
     val line = text.getOrElse("").trim
-    val short = if line.length > 120 then line.take(120) + "..." else line
+    val short = Shown(line, 120)
     if e.isInstanceOf[NoSuchElementException] then s"missing or wrong key ($short)"
     else if short.isEmpty then s"not valid (${e.getClass.getSimpleName})"
     else short
@@ -220,7 +249,9 @@ object Snapshot:
       pkg = json("package").str,
       output = json("output").str,
       testOutput = json("testOutput").str,
-      registry = json("registry").str
+      registry = json("registry").str,
+      enumsAsString =
+        json.obj.get("enumsAsString").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty)
     )
   }
 
@@ -235,12 +266,7 @@ object Snapshot:
 
   private val PathPattern = "[A-Za-z0-9_-]+(\\+[A-Za-z0-9_-]+)*".r
 
-  private def printable(text: String): String =
-    val escaped = text.flatMap { c =>
-      if c >= ' ' && c != '\u007f' then c.toString
-      else "\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt)
-    }
-    if escaped.length > 80 then escaped.take(80) + "..." else escaped
+  private def printable(text: String): String = Shown(text)
 
   /** Every kept module has a path that is one safe file name, and no two share one. */
   private def validatePaths(paths: Seq[Option[ujson.Value]]): Unit =
@@ -255,6 +281,19 @@ object Snapshot:
     strings.groupBy(identity).collectFirst { case (p, list) if list.size > 1 => p }.foreach { p =>
       throw new IllegalArgumentException(s"Two modules have the path '${printable(p)}'")
     }
+    strings
+      .groupBy(_.toLowerCase(java.util.Locale.ROOT))
+      .values
+      .map(_.sorted)
+      .toVector
+      .sortBy(_.head)
+      .find(_.size > 1)
+      .foreach { clash =>
+        throw new IllegalArgumentException(
+          "Two modules have paths that differ only in case: " +
+            clash.map(p => s"'${printable(p)}'").mkString(" and ")
+        )
+      }
 
   private def intField(module: String, param: String, key: String, value: ujson.Value): Int =
     longField(module, param, key, value) match
@@ -285,6 +324,7 @@ object Snapshot:
     val normalised = modules
       .filter(_.obj.get("source").exists(s => config.moduleSources.contains(s.str)))
       .map(normalise)
+      .map((kept, reported) => (enumsAsString(kept, config.enumsAsString.toSet), reported))
       .sortBy((kept, _) => kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
     validatePaths(normalised.map((kept, _) => kept.value.get("path")))
     Files.createDirectories(modulesDirectory)
@@ -318,7 +358,7 @@ object Snapshot:
           catch
             case scala.util.control.NonFatal(e) =>
               throw IllegalArgumentException(
-                s"snapshots/${directory.getFileName}/manifest.json: not valid JSON",
+                s"snapshots/${Shown(directory.getFileName.toString)}/manifest.json: not valid JSON",
                 e
               )
         )
@@ -369,7 +409,7 @@ object Snapshot:
     if !templated then Vector.empty
     else
       def stop(why: String) =
-        throw IllegalArgumentException(s"$module: parameter ${quote(name)}: $why")
+        throw IllegalArgumentException(s"${Shown(module)}: parameter ${quote(name)}: $why")
       val keys = p.value.get("templatevars") match
         case Some(o: ujson.Obj) if o.value.nonEmpty => o.value.keys.toVector
         case _ => stop("a templated parameter needs `templatevars` with at least one variable")
@@ -378,7 +418,7 @@ object Snapshot:
           .findAllMatchIn(name)
           .size
         if count != 1 then
-          stop(s"the variable ${quote(key)} has $count tokens {$key} in the name, not one")
+          stop(s"the variable ${quote(key)} has $count tokens {${Shown(key)}} in the name, not one")
       }
       keys.sortBy(k => name.indexOf("{" + k + "}"))
 
@@ -474,9 +514,41 @@ object Snapshot:
       catch
         case _: java.io.IOException | _: java.io.UncheckedIOException =>
           throw IllegalArgumentException(
-            s"snapshots/${directory.getFileName}/modules: cannot be read"
+            s"snapshots/${Shown(directory.getFileName.toString)}/modules: cannot be read"
           )
     val modules = files
-      .map(file => readFile(directory, s"modules/${file.getFileName}")(readModule))
+      .map { file =>
+        val name = file.getFileName.toString
+        val module = readFile(directory, s"modules/$name")(readModule)
+        if !PathPattern.matches(module.path) then
+          throw IllegalArgumentException(
+            s"snapshots/${Shown(directory.getFileName.toString)}/modules/${printable(name)}: " +
+              s"the module's path '${printable(module.path)}' is not a safe name"
+          )
+        if s"${module.path}.json" != name then
+          throw IllegalArgumentException(
+            s"snapshots/${Shown(directory.getFileName.toString)}/modules/${printable(name)}: " +
+              s"the module's path is '${printable(module.path)}', not the file name"
+          )
+        module
+      }
       .sortBy(_.path)
+    manifest.modules.groupBy(identity).collectFirst { case (p, l) if l.size > 1 => p }.foreach {
+      p =>
+        throw IllegalArgumentException(
+          s"snapshots/${Shown(directory.getFileName.toString)}/manifest.json: " +
+            s"lists '${printable(p)}' more than once"
+        )
+    }
+    val onDisk = modules.map(_.path).toSet
+    val listed = manifest.modules.toSet
+    (manifest.modules.filterNot(onDisk) ++ modules.map(_.path).filterNot(listed)).headOption
+      .foreach { entry =>
+        val where = s"snapshots/${Shown(directory.getFileName.toString)}"
+        throw IllegalArgumentException(
+          if listed(entry) then
+            s"$where/manifest.json: lists '${printable(entry)}', which has no file in modules/"
+          else s"$where/modules/${printable(entry)}.json: the manifest does not list this module"
+        )
+      }
     SnapshotSet(config, manifest, modules)

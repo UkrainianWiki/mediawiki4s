@@ -198,6 +198,24 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       Vector("clprop" -> Multi(Seq("exampleext")))
   }
 
+  it should "take the prop parameter by another name, as a module whose prop is props" in {
+    val props = meta.copy(parameters =
+      meta.parameters.map(p =>
+        if p.name == "prop" then p.copy(name = "props", wireName = "clprops") else p
+      )
+    )
+    val own = CategoriesParams().param("clprops", Multi(Seq("hidden"))).limit(2).toParams
+    propParameter(props, "props", Categories.title ++ Categories.timestamp, own) shouldBe
+      Vector("clprops" -> Multi(Seq("timestamp")), "cllimit" -> Single("2"))
+    propParameter(props, "props", Categories.title, own) shouldBe Vector("cllimit" -> Single("2"))
+    val e = the[IllegalArgumentException] thrownBy
+      propParameter(props, "props", Categories.title ++ extension, Vector.empty)
+    e.getMessage should startWith("query+categories: clprops has no value exampleext")
+    (the[IllegalStateException] thrownBy
+      propParameter(meta, "props", Categories.timestamp, Vector.empty)).getMessage shouldBe
+      "query+categories has no parameter props"
+  }
+
   it should "refuse an unknown value inside F on every path into it, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)
@@ -304,6 +322,33 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       startWith("field label: ")
   }
 
+  "wholeNumber" should "read a whole number sent as a JSON number or as a string of digits" in {
+    val values = Seq("201", "\"201\"", "\"-4\"", "0", "\"9007199254740993\"")
+    values.map(v => BindingSupport.wholeNumber.read(ujson.read(v))) shouldBe
+      Seq(201L, 201L, -4L, 0L, 9007199254740993L)
+    BindingSupport.wholeInt.read(ujson.read("\"4\"")) shouldBe 4
+  }
+
+  it should "refuse a fraction, text, another JSON type and an Int out of range, showing the value" in {
+    for value <- Seq("1.5", "\"1.5\"", "\"\"", "\"x1\"", "true", "null", "[]", "{}", "1e300") do
+      val e =
+        the[IllegalArgumentException] thrownBy BindingSupport.wholeNumber.read(ujson.read(value))
+      withClue(value)(e.getMessage should startWith("not a whole number: "))
+    val e = the[IllegalArgumentException] thrownBy BindingSupport.wholeInt.read(
+      ujson.read("\"3000000000\"")
+    )
+    e.getMessage should startWith("not a whole number within the range of an Int: ")
+  }
+
+  it should "name the field when a selection reads it" in {
+    val field = Fields.required[Long]("pageid", Gate.Always)(using BindingSupport.wholeNumber)
+    field.decode(obj("""{"pageid":"201"}""")).pageid shouldBe 201L
+    (the[IllegalArgumentException] thrownBy field.decode(
+      obj("""{"pageid":"x"}""")
+    )).getMessage should
+      startWith("field pageid: key pageid: ")
+  }
+
   "answerOf" should "give the action's object and name it when it is absent or not an object" in {
     def response(json: String) = ApiResponse(ujson.read(json), Nil, None, true)
     BindingSupport.answerOf(response("""{"move":{"from":"A"}}"""), "move") shouldBe
@@ -327,6 +372,41 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
         (if key == "title" then BindingSupport.requiredKey[Long](o, "delete", key)
          else BindingSupport.requiredKey[String](o, "delete", key))
       withClue(key)(e.getMessage should startWith(s"delete: key $key"))
+  }
+
+  "optionalKey" should "read a key, None for an absent or null one, and name a mistyped one" in {
+    val o = obj("""{"method":"new","none":null,"count":5}""")
+    BindingSupport.optionalKey[String](o, "merged", "method") shouldBe Some("new")
+    BindingSupport.optionalKey[String](o, "merged", "none") shouldBe None
+    BindingSupport.optionalKey[String](o, "merged", "absent") shouldBe None
+    (the[IllegalArgumentException] thrownBy BindingSupport.optionalKey[Long](
+      o,
+      "merged",
+      "method"
+    )).getMessage should startWith("merged: key method")
+  }
+
+  "optionalBy" should "read a present value that may stand for none, and join fragments with orElse" in {
+    val field = BindingSupport.optionalBy("width", Gate.anyOf("size"), "w") {
+      case ujson.Num(0) => None
+      case value        => Some(value.num.toInt)
+    }
+    field.values shouldBe Set("size")
+    Seq("""{"w":4}""", """{"w":0}""", """{"w":null}""", "{}").map(j =>
+      field.decode(obj(j)).width
+    ) shouldBe Seq(Some(4), None, None, None)
+    val none = field.decode(obj("{}"))
+    val four = field.decode(obj("""{"w":4}"""))
+    field.merge(none, four).width shouldBe Some(4)
+    field.merge(four, field.decode(obj("""{"w":5}"""))).width shouldBe Some(4)
+    (the[IllegalArgumentException] thrownBy field.decode(obj("""{"w":"x"}"""))).getMessage should
+      startWith("field width: key w: ")
+  }
+
+  it should "refuse a label every named tuple has" in {
+    (the[IllegalArgumentException] thrownBy BindingSupport.optionalBy("head", Gate.Always, "x")(_ =>
+      None
+    )).getMessage should include("member of every named tuple")
   }
 
   "flagOf" should "be true for a present key that is neither false nor null" in {

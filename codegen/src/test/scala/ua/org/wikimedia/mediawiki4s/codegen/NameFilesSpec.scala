@@ -1,9 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
-import java.nio.file.Paths
+import java.nio.file.{Files, Paths}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+
+import scala.jdk.CollectionConverters.*
 
 class NameFilesSpec extends AnyFlatSpec with Matchers:
 
@@ -84,7 +86,16 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
     e.getMessage should include("line 1")
   }
 
-  it should "have no line that matches nothing in the core snapshot" in {
-    val dir = Paths.get(getClass.getResource("/core/set.json").toURI).getParent
-    OpenEnums.load().unmatched(Seq(Snapshot.read(dir))) shouldBe empty
+  it should "have no line that matches nothing in any snapshot set" in {
+    val root = Paths.get(getClass.getResource("/core/set.json").toURI).getParent.getParent
+    val directories =
+      val stream = Files.list(root)
+      try stream.iterator().asScala.toVector
+      finally stream.close()
+    val allSets = directories
+      .filter(dir => Files.isRegularFile(dir.resolve("manifest.json")))
+      .sortBy(_.getFileName.toString)
+      .map(Snapshot.read)
+    allSets.map(_.config.name) should contain("core")
+    OpenEnums.load().unmatched(allSets) shouldBe empty
   }
