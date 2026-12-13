@@ -548,6 +548,19 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
     f.backend.assertExhausted()
   }
 
+  "the session state" should "keep no account password after login or clientLogin" in {
+    val plain = accountLoggedIn()
+    plain.wiki.core.storedCredentials shouldBe Some(Credentials.Account("ExampleAdmin", ""))
+    val f = flow(
+      tokenStep,
+      first(Reply.json(ui)),
+      cont("000000")(Reply.json(pass)),
+      whoStep
+    )
+    f.wiki.session.clientLogin(acct)(f.answer("000000")) shouldBe TestSession.user
+    f.wiki.core.storedCredentials shouldBe Some(Credentials.Account("ExampleAdmin", ""))
+  }
+
   "logout" should "post the csrf token after an account login" in {
     val f = accountLoggedIn(
       TestSession.csrf(),
