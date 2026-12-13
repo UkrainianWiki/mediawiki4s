@@ -1,0 +1,87 @@
+package ua.org.wikimedia.mediawiki4s.modules
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.model.DeletedPage
+import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
+import ua.org.wikimedia.mediawiki4s.testkit.*
+
+class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
+
+  private def reply(name: String) = Reply.fixture("/oversight", name)
+
+  "Revisions" should "read texthidden and suppressed" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "prop" -> "revisions",
+        "revids" -> "7002",
+        "rvprop" -> "content|ids",
+        "rvslots" -> "main"
+      )(reply("revisions-hidden"))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed
+    wiki.query.revIds(Seq(7002L)).prop(Revisions(fields)).pages.all match
+      case Vector(Found(_, _, _, props, _)) =>
+        val row = props.revisions.head
+        (row.revid, row.texthidden, row.suppressed, row.content) shouldBe
+          (7002L, true, true, None)
+      case other => fail(s"not one found page: $other")
+    backend.assertExhausted()
+  }
+
+  it should "read a revision without the keys as not hidden and not suppressed" in {
+    val row = (Revisions.texthidden ++ Revisions.suppressed)
+      .decode(ujson.read("""{"revid": 7001, "slots": {"main": {"content": "Example text"}}}""").obj)
+    (row.texthidden, row.suppressed) shouldBe (false, false)
+  }
+
+  it should "ask for the prop that brings each flag" in {
+    Revisions.texthidden.values shouldBe Set("content")
+    Revisions.suppressed.values shouldBe Set("user")
+    (Revisions.suppressed ++ Revisions.comment).values shouldBe Set("comment")
+  }
+
+  "AllDeletedRevisions" should "group deleted revisions by page" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "alldeletedrevisions",
+        "adruser" -> "ExampleUser",
+        "adrprop" -> "comment|ids",
+        "adrlimit" -> "max"
+      )(reply("alldeletedrevisions"))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    val fields = Revisions.ids ++ Revisions.comment
+    wiki.pager(AllDeletedRevisions.byUser("ExampleUser", fields)).all shouldBe Vector(
+      DeletedPage(None, 0, "Example page", Vector((7101L, None, Some("Example summary"))))
+    )
+    backend.assertExhausted()
+  }
+
+  it should "read one page's deleted revisions" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "alldeletedrevisions",
+        "adrfrom" -> "ExampleUser",
+        "adrto" -> "ExampleUser",
+        "adrnamespace" -> "2",
+        "adrprop" -> "ids",
+        "adrlimit" -> "max"
+      )(reply("alldeletedrevisions"))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    wiki
+      .pager(AllDeletedRevisions.ofPage(2, "User:ExampleUser", Revisions.ids))
+      .all should have size 1
+    backend.assertExhausted()
+  }
+
+  it should "keep a title's own colon after a namespace prefix" in {
+    val params = AllDeletedRevisions.ofPage(0, "Example: page", Revisions.ids).params.toMap
+    params("adrfrom") shouldBe ua.org.wikimedia.mediawiki4s.api.ParamValue.Single("Example: page")
+  }

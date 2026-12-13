@@ -97,6 +97,26 @@ object Revisions:
   val content: Fields["content" *: EmptyTuple, Option[String] *: EmptyTuple] =
     computed("content", Gate.anyOf("content"))(slotsOf(_).get("main").flatMap(_.content))
 
+  /** The main slot's text is hidden (`slots.main.texthidden`); `content` is then `None` unless the
+    * user may see it. The server sends the key only as `true` and only when content is requested
+    * (`ApiQueryRevisionsBase::extractSlotInfo`), so a revision without it reads `false`; the field
+    * itself is never absent.
+    */
+  val texthidden: Fields["texthidden" *: EmptyTuple, Boolean *: EmptyTuple] =
+    computed("texthidden", Gate.anyOf("content"))(slotsOf(_).get("main").exists(_.texthidden))
+
+  /** Some part of the revision is suppressed (`suppressed`), not merely deleted. The server sends
+    * `true` only when it also sent a hidden flag (`userhidden`, `commenthidden`, `sha1hidden` or
+    * `texthidden`) for a prop that was requested, and the revision is restricted
+    * (`ApiQueryRevisionsBase::extractRevisionInfo`); it never sends `false`, so a revision without
+    * it reads `false` and the field is never absent. Selected alone it asks for `user`.
+    */
+  val suppressed: Fields["suppressed" *: EmptyTuple, Boolean *: EmptyTuple] =
+    flag(
+      "suppressed",
+      Gate.anyOf("user", "userid", "sha1", "comment", "parsedcomment", "content")
+    )
+
   /** Every slot that was sent, by role; empty when there are none. All roles need
     * `RevisionsParams().slotsAll()`; without `rvslots` only `main` is sent.
     */

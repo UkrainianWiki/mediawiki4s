@@ -207,6 +207,9 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Users.implicitgroups ++ Users.rights ++ Users.emailable ++ Users.gender ++ Users.block
     val allAllUsersFields = Users.identity ++ Users.editcount ++ Users.registration ++
       Users.groups ++ Users.implicitgroups ++ Users.rights ++ Users.block
+    val allRevisionFields = Revisions.ids ++ Revisions.timestamp ++ Revisions.user ++
+      Revisions.comment ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed ++
+      Revisions.userhidden ++ Revisions.commenthidden
     val allContribFields = UserContribs.user ++ UserContribs.ids ++ UserContribs.title ++
       UserContribs.timestamp ++ UserContribs.flags ++ UserContribs.comment ++ UserContribs.size ++
       UserContribs.sizediff ++ UserContribs.tags
@@ -376,6 +379,16 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .difftype(CompareParams.Difftype.Unified)
       ).request
     ).foreach(r => check(r, "compare") shouldBe empty)
+
+    val deleted = Seq(
+      AllDeletedRevisions.byUser("ExampleUser", allRevisionFields).request,
+      AllDeletedRevisions.ofPage(2, "User:ExampleUser", Revisions.ids).request,
+      AllDeletedRevisions
+        .byUser("ExampleUser", Revisions.ids)
+        .request
+        .continued(c("adrcontinue"))
+    )
+    deleted.foreach(r => check(r, "query", "alldeletedrevisions") shouldBe empty)
 
     check(ParamInfo("query+revisions").request, "paraminfo") shouldBe empty
 
@@ -589,6 +602,34 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Upload.publish(p.filekey("k").comment("c")).request
     )
     uploads.foreach(r => check(asSent(r), "upload") shouldBe empty)
+    check(
+      asSent(
+        RevisionDelete(
+          RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("1", "2"))
+            .target("A")
+            .hide(RevisionDeleteParams.Hide.Content, RevisionDeleteParams.Hide.Comment)
+            .show(RevisionDeleteParams.Show.User)
+            .suppress(RevisionDeleteParams.Suppress.Yes)
+            .reason("r")
+        ).request
+      ),
+      "revisiondelete"
+    ) shouldBe empty
+    check(
+      asSent(
+        Block(
+          BlockParams()
+            .user("A")
+            .expiry("infinite")
+            .hidename()
+            .reblock()
+            .nocreate()
+            .autoblock()
+            .reason("r")
+        ).request
+      ),
+      "block"
+    ) shouldBe empty
     Seq(SessionCore.loginTokenRequest, SessionCore.tokenRequest("csrf"), UserInfo.request)
       .foreach(r => check(asSent(r), "query", "tokens", "userinfo") shouldBe empty)
     check(

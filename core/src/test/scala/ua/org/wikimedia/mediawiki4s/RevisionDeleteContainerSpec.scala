@@ -1,0 +1,131 @@
+package ua.org.wikimedia.mediawiki4s
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.model.{BlockResult, RevisionDeleteResult}
+import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
+
+/** `revisiondelete` against the disposable wiki, as the bot password that holds the oversight
+  * grants.
+  */
+class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
+
+  "RevisionDelete" should "hide two old revisions, refuse the current one, and show the hiding to a reader" taggedAs Container in {
+    val wiki = ContainerWiki.loggedIn()
+    val title = ContainerWiki.uniqueTitle("RevDel")
+    Seq("line A", "line B", "line C").foreach(wiki.pages.save(title, _, "s"))
+    val ids = wiki.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid)
+    val Seq(first, second, current) = ids.sorted.map(_.toString)
+
+    val hidden = wiki.call(
+      RevisionDelete(
+        RevisionDeleteParams(Type.Revision, Seq(first, second))
+          .target(title)
+          .hide(Hide.Content)
+          .suppress(Suppress.Yes)
+          .reason("Personal data")
+      )
+    )
+    hidden should matchPattern { case RevisionDeleteResult.Done(items) if items.size == 2 => }
+    val RevisionDeleteResult.Done(items) = hidden: @unchecked
+    items.map(_.id).toSet shouldBe Set(first.toLong, second.toLong)
+    all(items.map(_.ok)) shouldBe true
+    all(items.map(_.textHidden)) shouldBe true
+
+    // The wiki reports no suppression per item: read it back as the operator.
+    val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed
+    val operator = wiki.query
+      .revIds(Seq(first.toLong, second.toLong))
+      .prop(Revisions(fields))
+      .pages
+      .all
+      .flatMap { case PageResult.Found(_, _, _, props, _) => props.revisions }
+    operator.map(r => (r.revid, r.texthidden, r.suppressed)).toSet shouldBe
+      Set((first.toLong, true, true), (second.toLong, true, true))
+
+    val refused = wiki.call(
+      RevisionDelete(
+        RevisionDeleteParams(Type.Revision, Seq(current)).target(title).hide(Hide.Content)
+      )
+    )
+    val RevisionDeleteResult.Done(refusedItems) = refused: @unchecked
+    refusedItems.map(i => (i.id, i.ok, i.errors, i.textHidden)) shouldBe
+      Vector((current.toLong, false, Vector("revdelete-hide-current"), false))
+
+    val rows = ContainerWiki
+      .wiki()
+      .pager(Revisions.history(title, Revisions.ids ++ Revisions.texthidden))
+      .all
+    rows.filter(_.revid.toString == first).map(_.texthidden) shouldBe Vector(true)
+    rows.filter(_.revid.toString == second).map(_.texthidden) shouldBe Vector(true)
+    rows.filter(_.revid.toString == current).map(_.texthidden) shouldBe Vector(false)
+  }
+
+  it should "fail with NotAllowed for an account without the right" taggedAs Container in {
+    val wiki = ContainerWiki.wiki()
+    wiki.session.login(ContainerWiki.patroller)
+    val title = ContainerWiki.uniqueTitle("RevDel")
+    val admin = ContainerWiki.loggedIn()
+    admin.pages.save(title, "x", "s")
+    val error = intercept[RevisionDeleteError.NotAllowed](
+      wiki.call(
+        RevisionDelete(
+          RevisionDeleteParams(Type.Revision, Seq("1")).target(title).hide(Hide.Content)
+        )
+      )
+    )
+    error.code shouldBe "permissiondenied"
+  }
+
+  /** Lifts any block on `ExampleVandal`, whatever state a case left it in. */
+  private def unblockVandal(wiki: Wiki[sttp.shared.Identity]): Unit =
+    try wiki.request(generated.UnblockParams().user("ExampleVandal").reason("test").toRequest)
+    catch case _: ApiError => () // not blocked
+
+  "Block" should "block an ordinary user, and refuse to hide the name as NotAllowed for want of the grant" taggedAs Container in {
+    val wiki = ContainerWiki.loggedIn()
+    unblockVandal(wiki)
+    try
+      wiki.call(
+        Block(BlockParams().user("ExampleVandal").expiry("infinite").reason("Abuse"))
+      ) should matchPattern { case BlockResult.Blocked(Some(_), Some(_), "infinite", false) => }
+
+      // The bot password's grants cannot carry `hideuser`, though the account holds the right:
+      // stock 1.43 answers `permissiondenied` (not `canthide`, which no source of it raises).
+      val refused = intercept[BlockError](
+        wiki.call(
+          Block(
+            BlockParams().user("ExampleVandal").expiry("infinite").hidename().reblock()
+          )
+        )
+      )
+      refused should matchPattern { case BlockError.NotAllowed("permissiondenied", _) => }
+    finally unblockVandal(wiki)
+  }
+
+  it should "refuse a second block without reblock and a user that does not exist" taggedAs Container in {
+    val wiki = ContainerWiki.loggedIn()
+    unblockVandal(wiki)
+    try
+      val block = BlockParams().user("ExampleVandal").expiry("1 day")
+      wiki.call(Block(block)) shouldBe a[BlockResult.Blocked]
+      intercept[BlockError](wiki.call(Block(block))) shouldBe a[BlockError.AlreadyBlocked]
+      wiki.call(Block(block.reblock().expiry("infinite"))) should matchPattern {
+        case BlockResult.Blocked(_, _, "infinite", false) =>
+      }
+      intercept[BlockError](
+        wiki.call(Block(BlockParams().user("ExampleNobodyHere").expiry("1 day")))
+      ) shouldBe a[BlockError.NoSuchUser]
+    finally unblockVandal(wiki)
+  }
+
+  it should "fail with NotAllowed for an account without the right" taggedAs Container in {
+    val wiki = ContainerWiki.wiki()
+    wiki.session.login(ContainerWiki.vandal)
+    val error = intercept[BlockError.NotAllowed](
+      wiki.call(Block(BlockParams().user("ExampleVandal").expiry("1 day")))
+    )
+    error.code shouldBe "permissiondenied"
+  }
