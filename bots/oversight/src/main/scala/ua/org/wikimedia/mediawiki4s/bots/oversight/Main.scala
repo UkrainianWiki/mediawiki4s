@@ -226,12 +226,16 @@ private final class RunSession(
               sensitive.textMatcher,
               texts
             )
-            .stop
         }
         val outcomes = blocks.zip(done).flatMap { (sp, result) =>
-          val outcome = result.fold(e => Some(Outcome.Failed(SafeError.describe(e))), identity)
+          val outcome =
+            result.fold(e => Some(Outcome.Failed(SafeError.describe(e))), _.stop)
+          val entry = result.toOption.flatMap(_.entry)
           outcome.foreach(o =>
-            say(s"wiki ${sp.site.id}: ${blockText(sp.stop.get)}: ${Report.outcome(o)}")
+            say(
+              s"wiki ${sp.site.id}: ${blockText(sp.stop.get)}: ${Report.outcome(o)}" +
+                entry.fold("")(e => s"; its log entry hidden: ${Report.outcome(e)}")
+            )
           )
           outcome.map(sp.site.id -> _)
         }

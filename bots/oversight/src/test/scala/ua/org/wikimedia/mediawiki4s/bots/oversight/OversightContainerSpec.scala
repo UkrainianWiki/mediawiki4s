@@ -38,6 +38,10 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
   import OversightContainerSpec.*
 
   "The oversight bot" should "clean, hide and hand off one attack on three wikis" taggedAs Container in {
+    assume(
+      ContainerSites.started,
+      "needs the three wikis: MEDIAWIKI4S_CONTAINER_WIKIS=3 scripts/mediawiki-container.sh up"
+    )
     val backend = DefaultSyncBackend()
     try endToEnd(backend)
     finally backend.close()
@@ -114,6 +118,8 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
       try Files.readString(planOut, UTF_8)
       finally Files.deleteIfExists(planOut)
     val output = terminal.text
+    // The bot's own output, masked: wiki ids, numeric ids, counts, codes and verdicts.
+    info(terminal.lines.mkString("\n"))
 
     withClue(s"terminal output:\n${terminal.lines.mkString("\n")}\n") {
       exit shouldBe 1
@@ -127,7 +133,36 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
           l.contains(s"link index.php?curid=${talk.pageId}&action=delete")
       ) shouldBe true
 
+      // The verdicts. w1 keeps the talk page, whose title names the account (handed off by
+      // curid), visible to every reader; on w2 and w3 only hand-offs remain. Every block's own
+      // log entry is hidden, and w3's deleted revision is suppressed by its timestamp.
       val anon1 = w1.anonymous(backend)
+      verdict(terminal.lines, w1.site.id) shouldBe "check"
+      verdict(terminal.lines, w2.site.id) shouldBe "handed off"
+      verdict(terminal.lines, w3.site.id) shouldBe "handed off"
+      sites.foreach { s =>
+        val lines = verdictLines(terminal.lines, s.site.id)
+        lines should contain("stop: block (hide name no): done; its log entry hidden: done")
+        lines.filter(_.startsWith("not hidden: ")) shouldBe Vector("not hidden: 0")
+        lines.filter(_.startsWith("suppressed items: ")).foreach { l =>
+          val counts = "[0-9]+".r.findAllIn(l).toVector
+          (l.contains(";"), counts(0) == counts(1)) shouldBe (false, true)
+        }
+      }
+      val talkRevisions = anon1
+        .pager(Revisions.history(s"User talk:$Vandal", Revisions.ids))
+        .all
+        .map(r => s"Revision ${r.revid}")
+        .toSet
+      val stillVisible = verdictLines(terminal.lines, w1.site.id)
+        .collectFirst { case l if l.startsWith("still visible: ") => l }
+        .getOrElse(fail("no still-visible line on w1"))
+      val listed = "Revision [0-9]+".r.findAllIn(stillVisible).toSet
+      listed should not be empty
+      listed.subsetOf(talkRevisions) shouldBe true
+      stillVisible should not include "Logging"
+      verdictLines(terminal.lines, w3.site.id).find(_.startsWith("suppressed items: ")).get should
+        not include "Archive"
       val anon2 = w2.anonymous(backend)
       val anon3 = w3.anonymous(backend)
 
@@ -244,6 +279,22 @@ object OversightContainerSpec:
   /** A revision's id and hidden flags. */
   val Flags = Revisions.ids ++ Revisions.texthidden ++ Revisions.commenthidden ++
     Revisions.userhidden
+
+  private val States = Set("check", "rerun", "handed off", "clean", "not verified")
+
+  /** The state the run report gives the wiki `id` (its line `wiki {id}: {state}`). */
+  def verdict(lines: Vector[String], id: String): String =
+    lines
+      .collectFirst {
+        case l if States.exists(st => l == s"wiki $id: $st") => l.drop(s"wiki $id: ".length)
+      }
+      .getOrElse(throw IllegalStateException(s"no verdict for $id"))
+
+  /** The report's lines under the wiki `id`'s verdict, without their indent. */
+  def verdictLines(lines: Vector[String], id: String): Vector[String] =
+    val start = lines.indexWhere(l => States.exists(st => l == s"wiki $id: $st"))
+    if start < 0 then Vector.empty
+    else lines.drop(start + 1).takeWhile(_.startsWith("  ")).map(_.drop(2))
 
   /** The texts the terminal and the saved plan must not show, at any length of 4 or more. */
   def forbiddenPrefixes(text: String): Vector[String] =

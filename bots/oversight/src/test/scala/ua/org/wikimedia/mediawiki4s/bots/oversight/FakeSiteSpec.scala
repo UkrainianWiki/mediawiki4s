@@ -51,7 +51,9 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     fake.edit("Page", Vandal, "a", "x", t(1))
     fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse")
-    fake.reader(anonymous = true).window(t(0)).map(_.user) shouldBe Vector(None)
+    // The edit's user is masked; the block's own log entry, by the operator, follows it.
+    fake.reader(anonymous = true).window(t(0)).map(c => (c.kind, c.user)) shouldBe
+      Vector(("new", None), ("log", Some("ExampleAdmin")))
   }
 
   it should "drop a deleted page's edit rows from the window and keep the delete log" in {

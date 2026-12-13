@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import sttp.monad.MonadError
 import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, PageOps, RetriesExhausted, Wiki}
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.model.{BlockResult, EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
@@ -29,76 +28,102 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
       case BlockResult.DryRun(_)           => DryRunOutcome
     })
 
+  /** The latest block log entry the session's user made for `User:{name}` (`list=logevents`,
+    * `letype=block`, `letitle`, `leuser`, newest first, one row).
+    */
+  def blockEntry(name: String): F[Option[Long]] =
+    m.flatMap(wiki.session.userInfo) { me =>
+      val params = LogEventsParams()
+        .`type`(LogEventsParams.Type.Block)
+        .title(s"User:$name")
+        .user(me.name)
+        .dir(LogEventsParams.Dir.Older)
+        .limit(1)
+      m.map(wiki.pager(LogEvents(LogEvents.ids, params)).take(1))(_.headOption.map(_.logid))
+    }
+
   /** One `revisiondelete` with suppression for the suppression's ids: `Text` and `Target` hide the
     * content (a log entry's action and target), `Summary` the comment, `Author` the user. The
     * target is sent when the suppression has one (a revision's or an archived revision's page).
     *
-    * A deleted revision is named by its timestamp, which is how `revisiondelete` selects archived
-    * revisions (`RevDelArchiveList`, MediaWiki 1.43: `ar_timestamp` on the target page; its answer
-    * names each item by its revision id): the timestamps are read first by revision id
-    * (`prop=deletedrevisions`), and an id the wiki does not hold as deleted is
-    * `Refused("notdeleted")` without being sent. Another deleted revision of the page with the same
-    * timestamp to the second is hidden with it.
+    * A deleted revision is known to `revisiondelete` by its timestamp: `RevDelArchiveList`
+    * (MediaWiki 1.43) selects archived revisions of the target page by `ar_timestamp`, and
+    * `ApiRevisionDelete` names each item of its answer by that timestamp (`yyyyMMddHHmmss`), every
+    * revision of one second being one item. So the target page's deleted revisions are read first
+    * (`AllDeletedRevisions` by page, its namespace from the wiki's title codec), and then:
+    *   - a planned id that is not a deleted revision of the target is `Refused("notarchived")`;
+    *   - a planned id whose timestamp is shared with a deleted revision of the target that is not
+    *     planned is `Refused("sametimestamp")`, since hiding it would hide that other revision too;
+    *   - the rest are sent by their timestamps, and each takes the outcome of its timestamp's item.
+    *
+    * A refused read of the deleted revisions (an `ApiError`, such as `permissiondenied`) refuses
+    * every id with its code; nothing is sent.
     */
   def suppress(s: Suppression, reason: String): F[Vector[ItemOutcome]] =
-    if s.itemType != ItemType.Archive then sendSuppression(s, s.ids.map(_.toString), reason)
+    def ref(id: Long) = ItemRef(site, s.itemType, id, None, s.target)
+    if s.itemType != ItemType.Archive then
+      m.map(revisionDelete(s, s.ids.map(_.toString), reason)) { answer =>
+        s.ids.map(id => ItemOutcome(ref(id), answer.fold(Outcome.Refused(_), _(id))))
+      }
     else
-      m.flatMap(deletedTimestamps(s.ids)) { stamps =>
-        val (known, unknown) = s.ids.partition(stamps.contains)
-        val absent = unknown.map(id =>
-          ItemOutcome(ItemRef(site, s.itemType, id, None, s.target), Outcome.Refused(NotDeleted))
-        )
-        val sent =
-          if known.isEmpty then m.unit(Vector.empty[ItemOutcome])
-          else
-            sendSuppression(
-              s.copy(ids = known),
-              known.map(stamps).distinct.map(TsMw.format),
-              reason
-            )
-        m.map(sent) { done =>
-          val byId = (done ++ absent).map(o => o.item.id -> o).toMap
-          s.ids.map(byId)
-        }
+      m.flatMap(archived(s.target)) {
+        case Left(code)   => m.unit(s.ids.map(id => ItemOutcome(ref(id), Outcome.Refused(code))))
+        case Right(found) =>
+          val stamps = found.toMap
+          val planned = s.ids.toSet
+          val shared = found.collect { case (id, at) if !planned(id) => at }.toSet
+          val (sendable, held) = s.ids.partition(id => stamps.get(id).exists(t => !shared(t)))
+          def key(id: Long) = TsMw.format(stamps(id)).toLong
+          val sent =
+            if sendable.isEmpty then m.unit(Right(Map.empty[Long, Outcome]))
+            else revisionDelete(s, sendable.map(key).distinct.map(_.toString), reason)
+          m.map(sent) { answer =>
+            s.ids.map { id =>
+              val outcome =
+                if !stamps.contains(id) then Outcome.Refused(NotArchived)
+                else if held.contains(id) then Outcome.Refused(SameTimestamp)
+                else answer.fold(Outcome.Refused(_), _(key(id)))
+              ItemOutcome(ref(id), outcome)
+            }
+          }
       }
 
-  /** The timestamps of deleted revisions by their ids; an id the wiki does not hold as deleted is
-    * left out.
+  /** The deleted revisions of the page `target` (prefixed), with their timestamps; `Left` the code
+    * of a refused read.
     */
-  private def deletedTimestamps(ids: Vector[Long]): F[Map[Long, java.time.Instant]] =
-    val request = ApiRequest(
-      "query",
-      "prop" -> ParamValue.Multi(Seq("deletedrevisions")),
-      "revids" -> ParamValue.Multi(ids.map(_.toString)),
-      "drvprop" -> ParamValue.Multi(Seq("ids", "timestamp"))
-    )
-    m.map(wiki.pager(request).all) { responses =>
-      responses.flatMap { response =>
-        val pages = response.body.objOpt
-          .flatMap(_.get("query"))
-          .flatMap(_.objOpt)
-          .flatMap(_.get("pages"))
-          .flatMap(_.arrOpt)
-          .fold(Vector.empty[ujson.Value])(_.toVector)
-        for
-          page <- pages
-          revs <- page.objOpt.flatMap(_.get("deletedrevisions")).flatMap(_.arrOpt).toVector
-          rev <- revs
-          id <- rev.objOpt.flatMap(_.get("revid")).flatMap(_.numOpt)
-          time <- rev.objOpt.flatMap(_.get("timestamp")).flatMap(_.strOpt)
-        yield id.toLong -> java.time.Instant.parse(time)
-      }.toMap
-    }
+  private def archived(
+      target: Option[String]
+  ): F[Either[String, Vector[(Long, java.time.Instant)]]] =
+    target match
+      case None        => m.unit(Right(Vector.empty))
+      case Some(title) =>
+        def read: F[Either[String, Vector[(Long, java.time.Instant)]]] =
+          m.flatMap(wiki.site.titleCodec) { codec =>
+            codec.parse(title) match
+              case Left(_)       => m.unit(Right(Vector.empty))
+              case Right(parsed) =>
+                val list = AllDeletedRevisions.ofPage(
+                  parsed.ns,
+                  title,
+                  Revisions.ids ++ Revisions.timestamp
+                )
+                m.map(wiki.pager(list).all)(pages =>
+                  Right(pages.flatMap(_.revisions).map(r => r.revid -> r.timestamp))
+                )
+          }
+        m.handleError(read) { case ApiError(code, _, _, _, _) =>
+          m.unit(Left(SafeError.code(code)))
+        }
 
-  /** One `revisiondelete` of `ids` (revision or log ids, or archived revisions' timestamps), each
-    * outcome keyed by the suppression's id the answer names.
+  /** One `revisiondelete` of `ids` (revision or log ids, or deleted revisions' timestamps): the
+    * outcome of each id the answer names (`Refused("notinanswer")` for any other), or `Left` the
+    * code of a refusal of the whole request.
     */
-  private def sendSuppression(
+  private def revisionDelete(
       s: Suppression,
       ids: Vector[String],
       reason: String
-  ): F[Vector[ItemOutcome]] =
-    def ref(id: Long) = ItemRef(site, s.itemType, id, None, s.target)
+  ): F[Either[String, Long => Outcome]] =
     val base = RevisionDeleteParams(typeOf(s.itemType), ids)
     val targeted =
       s.target.filter(_ => s.itemType != ItemType.Logging).fold(base)(base.target)
@@ -109,24 +134,22 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
     def sent = m.map(wiki.call(RevisionDelete(params))) {
       case RevisionDeleteResult.Done(items) =>
         val byId = items.map(i => i.id -> i).toMap
-        s.ids.map { id =>
-          val outcome = byId.get(id) match
+        Right((id: Long) =>
+          byId.get(id) match
             case Some(item) if item.ok => Outcome.Done
             case Some(item) => Outcome.Refused(item.errors.headOption.fold(NoCode)(SafeError.code))
             case None       => Outcome.Refused(NotInAnswer)
-          ItemOutcome(ref(id), outcome)
-        }
-      case RevisionDeleteResult.DryRun(_) => s.ids.map(id => ItemOutcome(ref(id), DryRunOutcome))
+        ): Either[String, Long => Outcome]
+      case RevisionDeleteResult.DryRun(_) => Right((_: Long) => DryRunOutcome)
     }
-    m.handleError(sent) { case e: ModuleError =>
-      m.unit(s.ids.map(id => ItemOutcome(ref(id), Outcome.Refused(refusal(e)))))
-    }
+    m.handleError(sent) { case e: ModuleError => m.unit(Left(refusal(e))) }
 
   /** `Restore`: the clean revision's text (which must belong to the page) saved over the page,
     * guarded by `baseRevId`. `Undo`: an undo of each revision, newest first (the server undoes a
     * revision against the one before it), then the redaction of what still matches; an undo the
     * wiki refuses with `nosuchrevid` (it does for a revision whose text is hidden, `ApiEditPage`,
-    * MediaWiki 1.43) is passed over, and the redaction cleans what it would have. `Redact`: the
+    * MediaWiki 1.43) or `undofailure` (later edits conflict with it) is passed over, and the
+    * redaction, which keeps the later edits, removes every match it would have. `Redact`: the
     * page's current text, read by its id, with every match replaced, saved over that page guarded
     * by the revision read (`baserevid`, `starttimestamp`); an edit conflict reads it again, at most
     * `PageOps.ConflictRetries` times.
@@ -178,10 +201,10 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
         case Right(wrote) =>
           val params = EditParams().pageid(edit.pageId).undo(revId).summary(summary).nocreate()
           m.map(refused(m.map(wiki.call(Edit(params)))(saved))) {
-            case Outcome.Done                    => Right(true)
-            case Outcome.Refused(NoChange)       => Right(wrote)
-            case Outcome.Refused(HiddenRevision) => Right(wrote)
-            case other                           => Left(other)
+            case Outcome.Done                        => Right(true)
+            case Outcome.Refused(NoChange)           => Right(wrote)
+            case Outcome.Refused(c) if Unundoable(c) => Right(wrote)
+            case other                               => Left(other)
           }
         case refusal => m.unit(refusal)
       }
@@ -247,12 +270,19 @@ object WikiSiteWriter:
   /** A page whose title is not the plan's any more. */
   private[oversight] val Moved = "moved"
 
-  /** An undo the wiki refuses: the revision, or the one before it, has its text hidden or is gone.
+  /** An undo the wiki refuses that the redaction still cleans: `nosuchrevid` (the revision, or the
+    * one before it, has its text hidden or is gone) and `undofailure` (later edits conflict with
+    * it).
     */
-  private val HiddenRevision = "nosuchrevid"
+  private val Unundoable: Set[String] = Set("nosuchrevid", "undofailure")
 
-  /** A planned deleted revision that the wiki does not hold as deleted. */
-  private val NotDeleted = "notdeleted"
+  /** A planned deleted revision that is not a deleted revision of its target page. */
+  private val NotArchived = "notarchived"
+
+  /** A planned deleted revision that shares its timestamp, the id `revisiondelete` knows it by,
+    * with a deleted revision of its page that is not planned.
+    */
+  private[oversight] val SameTimestamp = "sametimestamp"
 
   /** The form of a timestamp `revisiondelete` takes as the id of a deleted revision. */
   private val TsMw =

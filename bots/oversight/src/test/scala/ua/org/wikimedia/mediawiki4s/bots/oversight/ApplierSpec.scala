@@ -50,6 +50,73 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       Vector("Abuse")
   }
 
+  it should "suppress the target of its own block's log entry when the name is sensitive" in {
+    val (fake, r1, r2) = newFake()
+    val hiding = plan(fake, r1, r2).copy(stop =
+      Some(new Stop.LocalBlock(site, hideName = false, reblock = false, hideEntry = true))
+    )
+    val out = Applier.site(fake.writer, "ExampleVandal", hiding, matcher, texts)
+    out.stop shouldBe Some(Outcome.Done)
+    out.entry shouldBe Some(Outcome.Done)
+    val entry = fake.reader().logsAbout("User:ExampleVandal").filter(_.logType == "block")
+    entry.map(l => (l.hidden.text, l.hidden.suppressed)) shouldBe Vector((true, true))
+    // Right after the block, before the clean edits.
+    fake.writes.map(_.getClass.getSimpleName.takeWhile(_ != '(')) shouldBe
+      Vector("Blocked", "Suppressed", "Cleaned", "Suppressed")
+    fake.writes.collectFirst { case FakeWrite.Suppressed(s, _) => (s.itemType, s.hide) } shouldBe
+      Some((ItemType.Logging, Set(Part.Target)))
+  }
+
+  it should "leave its block's log entry alone without hideEntry, and say when it finds none" in {
+    val (fake, r1, r2) = newFake()
+    val out = Applier.site(fake.writer, "ExampleVandal", plan(fake, r1, r2), matcher, texts)
+    out.entry shouldBe None
+    fake.writes.count(_.isInstanceOf[FakeWrite.Suppressed]) shouldBe 1
+
+    val (other, s1, s2) = newFake()
+    val noEntry = new Failing(other.writer, raise = false):
+      override def blockEntry(n: String): Option[Long] = None
+    val hiding = plan(other, s1, s2).copy(
+      clean = Vector.empty,
+      stop = Some(new Stop.LocalBlock(site, hideName = false, reblock = false, hideEntry = true))
+    )
+    Applier.site(noEntry, "ExampleVandal", hiding, matcher, texts).entry shouldBe
+      Some(Outcome.Refused("noentry"))
+  }
+
+  it should "hand off a deleted revision that shares its timestamp with an unplanned one" in {
+    val (fake, r1, r2) = newFake()
+    val sharing = new Failing(fake.writer, raise = false):
+      override def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+        s.ids.map(id =>
+          ItemOutcome(
+            ItemRef(s.site, s.itemType, id, None, s.target),
+            Outcome.Refused("sametimestamp")
+          )
+        )
+    val archived = SitePlan(
+      site,
+      1,
+      None,
+      Vector.empty,
+      Vector(
+        Suppression(site, ItemType.Archive, Some("Gone"), Vector(204), Set(Part.Text, Part.Author))
+      ),
+      Vector.empty
+    )
+    val out = Applier.site(sharing, "ExampleVandal", archived, matcher, texts)
+    out.items.map(_.outcome) shouldBe Vector(Outcome.Refused("sametimestamp"))
+    out.handOffs shouldBe Vector(
+      HandOff(
+        site,
+        Some(ItemRef(site, ItemType.Archive, 204, None, Some("Gone"))),
+        Set(Part.Text, Part.Author),
+        HandOffReason.SameTimestamp,
+        None
+      )
+    )
+  }
+
   it should "report a refused block and still suppress" in {
     val (fake, r1, r2) = newFake()
     fake.register("ExampleVandal", 5000)
@@ -67,6 +134,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     def site: Site = inner.site
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       inner.block(n, h, rb, r)
+    def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
     def suppress(s: Suppression, r: String): Vector[ItemOutcome] = inner.suppress(s, r)
     def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
       if raise then throw new IllegalStateException(Street)
@@ -118,6 +186,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val boom = new SiteWriter[Identity]:
       def site: Site = fake.writer.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
+      def blockEntry(n: String): Option[Long] = None
       def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
         throw new IllegalStateException(Street)
       def clean(e: CleanEdit, s: String, m: Matcher): Outcome = Outcome.Done
@@ -209,6 +278,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       log.add((index, "block", ""))
       Outcome.Done
+    def blockEntry(n: String): Option[Long] = None
     def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
       val step = if s.itemType != ItemType.Logging && s.hide(Part.Text) then "text" else "meta"
       log.add((index, step, s.target.getOrElse(s"${s.itemType} ${s.ids.mkString(",")}")))
@@ -286,6 +356,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     final class Gated(index: Int) extends SiteWriter[Identity]:
       def site: Site = ApplierSpec.this.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
+      def blockEntry(n: String): Option[Long] = None
       def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
         events.add("suppress")
         s.ids.map(id => ItemOutcome(ItemRef(site, s.itemType, id, None, s.target), Outcome.Done))

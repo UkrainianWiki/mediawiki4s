@@ -687,6 +687,25 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Outcome.Refused("withheld")
   }
 
+  "WikiSiteWriter.blockEntry" should "find the latest block entry the operator made for the account" in {
+    write(
+      Step.user(
+        "action" -> "query",
+        "list" -> "logevents",
+        "leprop" -> "ids",
+        "letype" -> "block",
+        "letitle" -> s"User:$Vandal",
+        "leuser" -> "ExampleAdmin",
+        "ledir" -> "older",
+        "lelimit" -> "1"
+      )(
+        Reply.json(
+          """{"batchcomplete":true,"query":{"logevents":[{"logid":51,"pageid":0,"logpage":0}]}}"""
+        )
+      )
+    )(_.blockEntry(Vandal)) shouldBe Some(51L)
+  }
+
   "WikiSiteWriter.suppress" should "hide the parts of each item with suppression, item by item" in {
     val s = Suppression(
       site,
@@ -721,26 +740,44 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  /** The read of deleted revisions' timestamps by their ids, answering `found` (id, timestamp). */
-  private def deletedTimestamps(ids: String, found: (Long, String)*): Step =
-    val revs = found
-      .map((id, time) => s"""{"revid":$id,"parentid":0,"timestamp":"$time"}""")
-      .mkString(",")
+  /** The wiki's siteinfo, read once per `Wiki` for its title codec. */
+  private val siteinfoStep: Step =
     Step.user(
       "action" -> "query",
-      "prop" -> "deletedrevisions",
-      "revids" -> ids,
-      "drvprop" -> "ids|timestamp"
-    )(
-      Reply.json(
-        s"""{"batchcomplete":true,"query":{"pages":[{"ns":0,"title":"Deleted page","missing":true,
-           |"deletedrevisions":[$revs]}]}}""".stripMargin
-      )
-    )
+      "meta" -> "siteinfo",
+      "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
+    )(Reply.fixture("siteinfo", "site"))
 
-  it should "hide deleted revisions by their timestamps, which revisiondelete takes as their ids" in {
-    // RevDelArchiveList (MediaWiki 1.43) selects archived revisions by `ar_timestamp`, and each
-    // item of the answer names its revision id.
+  /** The read of the deleted revisions of `Deleted page` (namespace 0) with their timestamps. */
+  private def deletedOfPage(reply: Reply): Step =
+    Step.user(
+      "action" -> "query",
+      "list" -> "alldeletedrevisions",
+      "adrprop" -> "ids|timestamp",
+      "adrlimit" -> "max",
+      "adrnamespace" -> "0",
+      "adrfrom" -> "Deleted page",
+      "adrto" -> "Deleted page"
+    )(reply)
+
+  /** The suppression of `Deleted page`'s deleted revisions of the second `stamp`. */
+  private def archiveDelete(stamp: String, hide: String)(reply: Reply): Step =
+    Step.write(
+      "action" -> "revisiondelete",
+      "type" -> "archive",
+      "target" -> "Deleted page",
+      "ids" -> stamp,
+      "hide" -> hide,
+      "suppress" -> "yes",
+      "reason" -> "Personal data"
+    )(reply)
+
+  private def archiveRef(id: Long) =
+    ItemRef(site, ItemType.Archive, id, None, Some("Deleted page"))
+
+  it should "hide deleted revisions by their timestamp, the id the answer names them by" in {
+    // Recorded from the container: 204 and 205 were saved in one second, so revisiondelete
+    // knows them as one item, `20260101000004`; 206 is not a deleted revision of the page.
     val s = Suppression(
       site,
       ItemType.Archive,
@@ -748,34 +785,35 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Vector(204, 205, 206),
       Set(Part.Text, Part.Author)
     )
-    val outcomes = write(
-      deletedTimestamps(
-        "204|205|206",
-        204L -> "2026-01-01T00:00:04Z",
-        205L -> "2026-01-01T00:00:05Z"
-      ),
+    write(
+      siteinfoStep,
+      deletedOfPage(Reply.fixture("oversight", "alldeletedrevisions-page")),
       TestSession.csrf(),
-      Step.write(
-        "action" -> "revisiondelete",
-        "type" -> "archive",
-        "target" -> "Deleted page",
-        "ids" -> "20260101000004|20260101000005",
-        "hide" -> "content|user",
-        "suppress" -> "yes",
-        "reason" -> "Personal data"
-      )(
-        Reply.json(
-          """{"revisiondelete":{"status":"Success","target":"Deleted page","items":[
-            |{"id":204,"status":"Success","texthidden":true,"userhidden":true},
-            |{"id":205,"status":"Success","texthidden":true,"userhidden":true}]}}""".stripMargin
-        )
+      archiveDelete("20260101000004", "content|user")(
+        Reply.fixture("oversight", "revisiondelete-archive")
       )
-    )(_.suppress(s, "Personal data"))
-    def ref(id: Long) = ItemRef(site, ItemType.Archive, id, None, Some("Deleted page"))
-    outcomes shouldBe Vector(
-      ItemOutcome(ref(204), Outcome.Done),
-      ItemOutcome(ref(205), Outcome.Done),
-      ItemOutcome(ref(206), Outcome.Refused("notdeleted"))
+    )(_.suppress(s, "Personal data")) shouldBe Vector(
+      ItemOutcome(archiveRef(204), Outcome.Done),
+      ItemOutcome(archiveRef(205), Outcome.Done),
+      ItemOutcome(archiveRef(206), Outcome.Refused("notarchived"))
+    )
+  }
+
+  it should "not hide a deleted revision that shares its second with one that is not planned" in {
+    val s =
+      Suppression(site, ItemType.Archive, Some("Deleted page"), Vector(204), Set(Part.Text))
+    write(siteinfoStep, deletedOfPage(Reply.fixture("oversight", "alldeletedrevisions-page")))(
+      _.suppress(s, "Personal data")
+    ) shouldBe Vector(ItemOutcome(archiveRef(204), Outcome.Refused("sametimestamp")))
+  }
+
+  it should "refuse every item, sending nothing, when the deleted revisions cannot be read" in {
+    val s =
+      Suppression(site, ItemType.Archive, Some("Deleted page"), Vector(204, 205), Set(Part.Text))
+    write(siteinfoStep, deletedOfPage(err("permissiondenied")))(
+      _.suppress(s, "Personal data")
+    ) shouldBe Vector(204L, 205L).map(id =>
+      ItemOutcome(archiveRef(id), Outcome.Refused("permissiondenied"))
     )
   }
 
@@ -783,22 +821,12 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     val s =
       Suppression(site, ItemType.Archive, Some("Deleted page"), Vector(204, 205), Set(Part.Author))
     write(
-      deletedTimestamps("204|205", 204L -> "2026-01-01T00:00:04Z", 205L -> "2026-01-01T00:00:05Z"),
+      siteinfoStep,
+      deletedOfPage(Reply.fixture("oversight", "alldeletedrevisions-page")),
       TestSession.csrf(),
-      Step.write(
-        "action" -> "revisiondelete",
-        "type" -> "archive",
-        "target" -> "Deleted page",
-        "ids" -> "20260101000004|20260101000005",
-        "hide" -> "user",
-        "suppress" -> "yes",
-        "reason" -> "Personal data"
-      )(err("permissiondenied"))
+      archiveDelete("20260101000004", "user")(err("permissiondenied"))
     )(_.suppress(s, "Personal data")) shouldBe Vector(204L, 205L).map(id =>
-      ItemOutcome(
-        ItemRef(site, ItemType.Archive, id, None, Some("Deleted page")),
-        Outcome.Refused("permissiondenied")
-      )
+      ItemOutcome(archiveRef(id), Outcome.Refused("permissiondenied"))
     )
   }
 
@@ -962,7 +990,23 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
   }
 
-  it should "give a refused undo as its code" in {
+  it should "redact the current text when later edits conflict with the undo" in {
+    val edit = CleanEdit(site, 7, "Example page", 106, CleanKind.Undo(Vector(105)), "preview")
+    write(
+      TestSession.csrf(),
+      Step.write(
+        "action" -> "edit",
+        "pageid" -> "7",
+        "undo" -> "105",
+        "summary" -> Summary,
+        "nocreate" -> ""
+      )(err("undofailure", "edit")),
+      readPage("Example page", 106, "2026-01-02T00:00:01Z", s"At $Street, edited later."),
+      redacting("At [removed], edited later.", 106, "2026-01-02T00:00:01Z")(saved(107))
+    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Done
+  }
+
+  it should "give any other refused undo as its code" in {
     val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(105)), "preview")
     write(
       TestSession.csrf(),
@@ -972,8 +1016,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "undo" -> "105",
         "summary" -> Summary,
         "nocreate" -> ""
-      )(err("undofailure", "edit"))
-    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Refused("undofailure")
+      )(err("protectedpage", "edit"))
+    )(_.clean(edit, Summary, matcher)) shouldBe Outcome.Refused("protectedpage")
   }
 
   it should "redact the current text when the wiki will not undo a revision whose text is hidden" in {

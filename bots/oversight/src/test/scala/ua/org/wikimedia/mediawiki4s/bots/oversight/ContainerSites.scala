@@ -21,18 +21,15 @@ final class ContainerSite private[oversight] (val n: Int):
   /** `ExampleWiki`, `ExampleWiki2`, `ExampleWiki3`. */
   val siteName: String = ContainerWiki.SiteName + (if n == 1 then "" else n.toString)
 
-  /** `MEDIAWIKI4S_CONTAINER_URL{suffix}`, by default `http://localhost:{8079 + n}/api.php`; a host
-    * that is not a loopback host is refused ([[ContainerWiki.requireLoopback]]).
+  /** `MEDIAWIKI4S_CONTAINER_URL{suffix}`: for wiki 1 by default `http://localhost:8080/api.php`
+    * ([[ContainerWiki.endpoint]]); for the others required, so a wiki that was not started fails at
+    * once, naming the variable. A host that is not a loopback host is refused
+    * ([[ContainerWiki.requireLoopback]]).
     */
   val endpoint: Uri =
-    ContainerWiki.requireLoopback(
-      Uri.unsafeParse(
-        sys.env.getOrElse(
-          "MEDIAWIKI4S_CONTAINER_URL" + suffix,
-          s"http://localhost:${8079 + n}/api.php"
-        )
-      )
-    )
+    if n == 1 then ContainerWiki.endpoint
+    else
+      ContainerWiki.requireLoopback(Uri.unsafeParse(required("MEDIAWIKI4S_CONTAINER_URL" + suffix)))
 
   val site: Site = Site(s"w$n", endpoint)
 
@@ -87,6 +84,11 @@ object ContainerSites:
 
   /** How many wikis `MEDIAWIKI4S_CONTAINER_WIKIS=3` starts. */
   val Count: Int = 3
+
+  /** Whether the third wiki's environment is set (`scripts/mediawiki-container.sh env` after
+    * `MEDIAWIKI4S_CONTAINER_WIKIS=3 ... up`).
+    */
+  def started: Boolean = sys.env.get(s"MEDIAWIKI4S_CONTAINER_$Count").contains("1")
 
   /** Wiki `n`, 1 to [[Count]]. */
   def apply(n: Int): ContainerSite =

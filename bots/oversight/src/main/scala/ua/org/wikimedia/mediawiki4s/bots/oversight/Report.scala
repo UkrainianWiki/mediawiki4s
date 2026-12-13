@@ -72,7 +72,8 @@ object Report:
       val stop = sp.stop.fold("stop: none") { b =>
         s"stop: block (hide name ${yesNo(b.hideName)}" +
           s"${if b.reblock then ", replacing a block" else ""}): " +
-          out.flatMap(_.stop).fold("not applied")(outcome)
+          out.flatMap(_.stop).fold("not applied")(outcome) +
+          out.flatMap(_.entry).fold("")(e => s"; its log entry hidden: ${outcome(e)}")
       }
       val reasons = handOffs
         .groupMapReduce(h => reason(h.reason))(_ => 1)(_ + _)
@@ -149,7 +150,7 @@ object Report:
     * global lock hide={yes|no} [declined=yes]          (only with a global lock)
     * then, per wiki, its line followed by its actions:
     * site {wiki} oversighters={n}
-    * block {wiki} hide-name={yes|no} [reblock=yes]
+    * block {wiki} hide-name={yes|no} [reblock=yes] [hide-entry=yes]
     * clean {wiki} page={pageId} base={revId} kind={restore:{revId} | undo:{revId,...} | redact}
     * suppress {wiki} type={Revision|Archive|Logging} [page={pageId}] ids={id,...} hide={part,...}
     * handoff {wiki} reason={reason} item={type:id | -} hide={part,... | -} link={link | -}
@@ -174,7 +175,8 @@ object Report:
       val id = sp.site.id
       Vector(s"site $id oversighters=${sp.oversighters}") ++
         sp.stop.map(b =>
-          s"block $id hide-name=${yesNo(b.hideName)}" + (if b.reblock then " reblock=yes" else "")
+          s"block $id hide-name=${yesNo(b.hideName)}" + (if b.reblock then " reblock=yes" else "") +
+            (if b.hideEntry then " hide-entry=yes" else "")
         ) ++
         sp.clean.map { e =>
           val kind = e.kind match

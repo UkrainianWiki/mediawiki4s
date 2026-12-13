@@ -7,8 +7,11 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 enum Stop:
   case GlobalLock(hide: Boolean)
 
-  /** `reblock`: the account has a block that does not stop it, which this one replaces. */
-  case LocalBlock(site: Site, hideName: Boolean, reblock: Boolean)
+  /** `reblock`: the account has a block that does not stop it, which this one replaces;
+    * `hideEntry`: the block's own log entry, whose target is the account's name, is suppressed
+    * after it (the name is sensitive).
+    */
+  case LocalBlock(site: Site, hideName: Boolean, reblock: Boolean, hideEntry: Boolean = false)
 
 /** Why an item, or the account, is left to a person. */
 enum HandOffReason:
@@ -21,6 +24,7 @@ enum HandOffReason:
   case HideName
   case Excluded
   case CleanEditStopped // set by the applier
+  case SameTimestamp // set by the applier: a deleted revision shares its second with another
 
 /** Something left to a person on `site`. `parts` are the parts to hide; they are empty when the
   * hand-off is about a whole page, a whole AbuseLog entry or a block. `link` is made of ids only:

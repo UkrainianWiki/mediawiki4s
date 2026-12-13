@@ -119,7 +119,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val p = plan(Steward, global(10, siteA), Vector(a.input()))
     p.global shouldBe Some(Stop.GlobalLock(true))
     val pa = p.sites.head
-    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, true))
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, true, true))
     pa.handOffs shouldBe Vector(
       HandOff(siteA, None, Set(Part.Author), HandOffReason.HideName, None)
     )
@@ -165,7 +165,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val p = plan(Set.empty, global(10, siteA, siteB), Vector(a.input(), b.input(operator())))
     p.global shouldBe None
     val Vector(pa, pb) = p.sites
-    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false))
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
     pa.handOffs shouldBe Vector(
       HandOff(siteA, None, Set(Part.Author), HandOffReason.HideName, None)
     )
@@ -197,7 +197,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     pa.handOffs.count(_ == limit) shouldBe 1
     pa.handOffs.map(_.reason).toSet shouldBe Set(HandOffReason.HideLimit)
     pb.handOffs.map(_.reason) shouldBe Vector(HandOffReason.HideLimit)
-    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false))
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
     hideOf(pa, 10) shouldBe Set(Part.Text, Part.Author)
     hideOf(pb, 30) shouldBe Set(Part.Summary, Part.Author)
   }
@@ -213,7 +213,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     )
     val p = plan(Steward, global(10, siteA), Vector(nameless), level = NameLevel.NotSensitive)
     p.global shouldBe Some(Stop.GlobalLock(false))
-    p.sites.head.stop shouldBe Some(Stop.LocalBlock(siteA, false, false))
+    p.sites.head.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, hideEntry = false))
     p.sites.head.handOffs shouldBe empty
   }
 
@@ -304,7 +304,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val p = plan(Steward, global(10, siteA), Vector(Scene(siteA).input(), Scene(siteB).input()))
     p.global shouldBe Some(Stop.GlobalLock(true))
     val pb = p.sites(1)
-    pb.stop shouldBe Some(Stop.LocalBlock(siteB, false, false))
+    pb.stop shouldBe Some(Stop.LocalBlock(siteB, false, false, true))
     pb.handOffs shouldBe Vector(
       HandOff(siteB, None, Set(Part.Author), HandOffReason.HideName, None)
     )
@@ -381,7 +381,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       options = PlanOptions(excluded = Set("b"))
     )
     val Vector(pa, pb) = p.sites
-    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false))
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
     pa.suppressions should not be empty
     pb.stop shouldBe None
     pb.clean shouldBe empty

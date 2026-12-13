@@ -6,7 +6,8 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
   *     stops it there (infinite, sitewide), no block (ruling R14); otherwise, unless a covering
   *     `GlobalLock(hide = true)` hides the name, a `LocalBlock(hideName = false)` when the operator
   *     has `block`, with `reblock` when the account has a block that does not stop it (partial or
-  *     finite; MediaWiki would answer `alreadyblocked` without it), else a `NoRight("block")`
+  *     finite; MediaWiki would answer `alreadyblocked` without it) and, with a sensitive name,
+  *     `hideEntry` (the block's own log entry names the account), else a `NoRight("block")`
   *     hand-off (none when a lock already stops an account whose name is not sensitive). With a
   *     sensitive name, wherever the name is not hidden by the lock (already blocked, or blocked
   *     now), a `HideName` hand-off (`HideLimit` over the local edit limit), since no grant carries
@@ -97,7 +98,12 @@ private[oversight] final class PlannerSite(
         }
         if account.stopped then (None, hide.toVector)
         else if operator.hasRight("block") then
-          val block = new Stop.LocalBlock(site, hideName = false, reblock = account.blocked)
+          val block = new Stop.LocalBlock(
+            site,
+            hideName = false,
+            reblock = account.blocked,
+            hideEntry = sensitive
+          )
           (Some(block), hide.toVector)
         else if lock.isEmpty || sensitive then
           val parts = if sensitive then Set(Part.Author) else Set.empty[Part]

@@ -176,7 +176,7 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     val plan = scene.plan(found, Some(central))
     plan.global shouldBe Some(Stop.GlobalLock(true))
     val sp = plan.sites.head
-    sp.stop shouldBe Some(Stop.LocalBlock(scene.site, false, true))
+    sp.stop shouldBe Some(Stop.LocalBlock(scene.site, false, true, true))
     sp.suppressions.filter(_.hide(Part.Author)) should not be empty
     val outcome = scene.apply(sp, Refusing(scene.fake.writer, refuseSuppress = true))
     outcome.stop shouldBe Some(Outcome.Done)

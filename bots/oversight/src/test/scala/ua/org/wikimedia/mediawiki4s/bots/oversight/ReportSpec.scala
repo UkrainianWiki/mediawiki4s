@@ -189,6 +189,27 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "show the hiding of the block's own log entry, in the report and the saved plan" in {
+    val a = Site("a", uri"http://localhost/a/api.php")
+    val block = new Stop.LocalBlock(a, hideName = false, reblock = false, hideEntry = true)
+    val plan =
+      Plan(None, Vector(SitePlan(a, 1, Some(block), Vector.empty, Vector.empty, Vector.empty)))
+    val out = SiteOutcome(
+      a,
+      Some(Outcome.Done),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Some(Outcome.Done)
+    )
+    Report.render(plan, None, Vector(out), Vector.empty).linesIterator.toVector should contain(
+      "  stop: block (hide name no): done; its log entry hidden: done"
+    )
+    Report.planFile(plan).linesIterator.toVector should contain(
+      "block a hide-name=no hide-entry=yes"
+    )
+  }
+
   it should "say a declined lock was not applied, in the report and the saved plan" in {
     val a = Site("a", uri"http://localhost/a/api.php")
     val plan = Plan(None, Vector(SitePlan(a, 1, None, Vector.empty, Vector.empty, Vector.empty)))

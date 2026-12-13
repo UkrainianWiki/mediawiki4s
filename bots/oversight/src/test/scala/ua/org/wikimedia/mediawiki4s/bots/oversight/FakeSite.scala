@@ -429,7 +429,16 @@ final class FakeSite(val site: Site):
             val hide = (h: Hidden) => h.copy(user = true, suppressed = true)
             (live ++ archive).filter(_.user == name).foreach(r => r.hidden = hide(r.hidden))
             logs.filter(_.user == name).foreach(l => l.hidden = hide(l.hidden))
+          val action = if reblock then "reblock" else "block"
+          log("block", action, OperatorName, Some(s"User:$name"), latest, ns = 2, Some(reason))
           Outcome.Done
+
+    def blockEntry(name: String): Option[Long] =
+      logs
+        .findLast(l =>
+          l.logType == "block" && l.title.contains(s"User:$name") && l.user == OperatorName
+        )
+        .map(_.logId)
 
     def suppress(s: Suppression, reason: String): Vector[ItemOutcome] =
       written += FakeWrite.Suppressed(s, reason)

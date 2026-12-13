@@ -501,6 +501,7 @@ object RunSpec:
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       events.add("write")
       inner.block(n, h, rb, r)
+    def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
     def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
       events.add("write")
       inner.suppress(s, r)

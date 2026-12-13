@@ -15,15 +15,17 @@ final case class Texts(
 object Texts:
   val Default: Texts = Texts("Removing personal data", "Personal data", "Cross-wiki abuse", "Abuse")
 
-/** What was done on one wiki. `handOffs` are those the applier added (a stopped clean edit). Its
-  * text shows counts only.
+/** What was done on one wiki. `handOffs` are those the applier added (a stopped clean edit, a
+  * deleted revision sharing its timestamp); `entry` is the outcome of suppressing the block's own
+  * log entry (a block with `hideEntry`). Its text shows counts only.
   */
 final case class SiteOutcome(
     site: Site,
     stop: Option[Outcome],
     clean: Vector[(CleanEdit, Outcome)],
     items: Vector[ItemOutcome],
-    handOffs: Vector[HandOff]
+    handOffs: Vector[HandOff],
+    entry: Option[Outcome] = None
 ):
   override def toString: String =
     s"SiteOutcome(${site.id}, stop ${stop.fold("none")(_.toString)}, ${clean.size} clean edits, " +
@@ -48,9 +50,11 @@ object Applier:
     site(Vector(writer), Parallel.sequential[F], name, plan, matcher, texts)
 
   /** Carries out one wiki's plan over `writers`, in the exposure order: the stop (on the first
-    * writer), then the clean edits (the current text, which every reader sees), then the summaries,
-    * the authors and the log entries, then the older revisions' text. Each step ends on every
-    * writer before the next starts; `parallel` runs the writers' shares of a step.
+    * writer; a block done with `hideEntry` then has its own log entry's target suppressed, the
+    * entry found by `SiteWriter.blockEntry`), then the clean edits (the current text, which every
+    * reader sees), then the summaries, the authors and the log entries, then the older revisions'
+    * text. Each step ends on every writer before the next starts; `parallel` runs the writers'
+    * shares of a step.
     *
     * Within a step the work is split by page ([[Dealing]]): a clean edit and a revision suppression
     * go to the writer of their page id, the one the finder read the page with, so a page's clean
@@ -64,7 +68,9 @@ object Applier:
     * most 50 a request, or 500 when the plan already holds a request of more than 50, which the
     * planner makes only with `apihighlimits`). Each planned id's outcome is the first refusal or
     * failure among its requests, else `Done`, so there is one outcome per planned id, in plan
-    * order.
+    * order. A deleted revision refused as sharing its timestamp with an unplanned one
+    * (`WikiSiteWriter.SameTimestamp`) is also handed off (`HandOffReason.SameTimestamp`) with its
+    * planned parts.
     */
   def site[F[_]](
       writers: Vector[SiteWriter[F]],
@@ -84,7 +90,14 @@ object Applier:
           safely(writers.head.block(name, block.hideName, block.reblock, texts.blockReason))
         )(o => Some(o))
       case None => m.unit(None)
-    m.flatMap(stopStep) { stop =>
+    val withEntry: F[(Option[Outcome], Option[Outcome])] = m.flatMap(stopStep) {
+      case Some(Outcome.Done) if plan.stop.exists(_.hideEntry) =>
+        m.map(hideEntry(writers.head, plan.site, name, texts.revdelReason))(e =>
+          (Some(Outcome.Done), Some(e))
+        )
+      case stop => m.unit((stop, None))
+    }
+    m.flatMap(withEntry) { (stop, entry) =>
       val cleaning = work(plan.clean)(e => Some(e.pageId)) { (writer, edit) =>
         safely(writer.clean(edit, texts.summary, matcher))
       }
@@ -109,10 +122,38 @@ object Applier:
         val send = (part: Vector[Suppression]) =>
           work(part)(pageOf)((writer, s) => suppressOne(writer, plan.site, s, texts.revdelReason))
         m.map(suppressAll(send, suppressions)) { items =>
-          SiteOutcome(plan.site, stop, clean, items, handOffs)
+          val parts = plan.suppressions
+            .flatMap(s => s.ids.map(id => (s.itemType, id) -> s.hide))
+            .groupMapReduce(_._1)(_._2)(_ ++ _)
+          val shared = items
+            .filter(_.outcome == Outcome.Refused(WikiSiteWriter.SameTimestamp))
+            .distinctBy(i => (i.item.itemType, i.item.id))
+            .map { i =>
+              val hide = parts.getOrElse((i.item.itemType, i.item.id), Set.empty[Part])
+              HandOff(plan.site, Some(i.item), hide, HandOffReason.SameTimestamp, None)
+            }
+          SiteOutcome(plan.site, stop, clean, items, handOffs ++ shared, entry)
         }
       }
     }
+
+  /** The block's own log entry found (`SiteWriter.blockEntry`) and its target (the account's name)
+    * suppressed; `Refused("noentry")` when no entry is found.
+    */
+  private def hideEntry[F[_]](writer: SiteWriter[F], site: Site, name: String, reason: String)(using
+      m: MonadError[F]
+  ): F[Outcome] =
+    safely(m.flatMap(m.suspend(writer.blockEntry(name))) {
+      case None     => m.unit(Outcome.Refused(NoEntry): Outcome)
+      case Some(id) =>
+        val s = Suppression(site, ItemType.Logging, None, Vector(id), Set(Part.Target))
+        m.map(suppressOne(writer, site, s, reason))(
+          _.headOption.fold(Outcome.Refused(WikiSiteWriter.NotInAnswer): Outcome)(_.outcome)
+        )
+    })
+
+  /** No block log entry of the operator's was found for the account. */
+  private val NoEntry = "noentry"
 
   /** Left names the first text that the matcher matches (`summary`, `revdelReason`, `lockReason` or
     * `blockReason`), never the text.
