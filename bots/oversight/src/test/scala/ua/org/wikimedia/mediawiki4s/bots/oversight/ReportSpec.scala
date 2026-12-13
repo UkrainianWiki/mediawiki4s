@@ -97,7 +97,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
         SitePlan(
           a,
           2,
-          Some(Stop.LocalBlock(a, hideName = false)),
+          Some(Stop.LocalBlock(a, hideName = false, reblock = false)),
           Vector(
             CleanEdit(a, 3, "Title", 12, CleanKind.Restore(11), "pre █"),
             CleanEdit(a, 4, "Title", 14, CleanKind.Undo(Vector(14, 13)), "pre"),
@@ -137,4 +137,86 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       "handoff a reason=AbuseLog item=- hide=- link=Special:AbuseLog/7",
       "site b oversighters=0"
     )
+  }
+
+  it should "name each revision suppression's page and list the wikis not searched" in {
+    val a = Site("a", uri"http://localhost/a/api.php")
+    val plan = Plan(
+      None,
+      Vector(
+        SitePlan(
+          a,
+          1,
+          None,
+          Vector.empty,
+          Vector(
+            Suppression(a, ItemType.Revision, None, Vector(10, 12), Set(Part.Text), Some(3)),
+            Suppression(a, ItemType.Logging, None, Vector(30), Set(Part.Target))
+          ),
+          Vector.empty
+        )
+      )
+    )
+    Report
+      .planFile(plan, Vector("xxwiki"), Declined.Nothing)
+      .linesIterator
+      .toVector shouldBe Vector(
+      "oversight-plan 1",
+      "site a oversighters=1",
+      "suppress a type=Revision page=3 ids=10,12 hide=Text",
+      "suppress a type=Logging ids=30 hide=Target",
+      "unsearched xxwiki"
+    )
+    val stopped = SiteOutcome(
+      Site("b", uri"http://localhost/b/api.php"),
+      Some(Outcome.Done),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty
+    )
+    val report = Report.render(
+      plan,
+      None,
+      Vector(stopped),
+      Vector.empty,
+      Vector("xxwiki" -> "no address", "b" -> "ApiError(badvalue)"),
+      Declined.Nothing
+    )
+    report.linesIterator.toVector.takeRight(3) shouldBe Vector(
+      "wiki xxwiki: not searched: no address",
+      "wiki b: not searched: ApiError(badvalue)",
+      "  stop before the search: done"
+    )
+  }
+
+  it should "show the hiding of the block's own log entry, in the report and the saved plan" in {
+    val a = Site("a", uri"http://localhost/a/api.php")
+    val block = new Stop.LocalBlock(a, hideName = false, reblock = false, hideEntry = true)
+    val plan =
+      Plan(None, Vector(SitePlan(a, 1, Some(block), Vector.empty, Vector.empty, Vector.empty)))
+    val out = SiteOutcome(
+      a,
+      Some(Outcome.Done),
+      Vector.empty,
+      Vector.empty,
+      Vector.empty,
+      Some(Outcome.Done)
+    )
+    Report.render(plan, None, Vector(out), Vector.empty).linesIterator.toVector should contain(
+      "  stop: block (hide name no): done; its log entry hidden: done"
+    )
+    Report.planFile(plan).linesIterator.toVector should contain(
+      "block a hide-name=no hide-entry=yes"
+    )
+  }
+
+  it should "say a declined lock was not applied, in the report and the saved plan" in {
+    val a = Site("a", uri"http://localhost/a/api.php")
+    val plan = Plan(None, Vector(SitePlan(a, 1, None, Vector.empty, Vector.empty, Vector.empty)))
+    val declined = Declined(Some(Stop.GlobalLock(true)), Set("a"))
+    val report = Report.render(plan, None, Vector.empty, Vector.empty, Vector.empty, declined)
+    report.linesIterator.toVector.take(2) shouldBe
+      Vector("global lock: declined (not applied)", "wiki a: not applied (lock declined)")
+    Report.planFile(plan, Vector.empty, declined).linesIterator.toVector.take(2) shouldBe
+      Vector("oversight-plan 1", "global lock hide=yes declined=yes")
   }

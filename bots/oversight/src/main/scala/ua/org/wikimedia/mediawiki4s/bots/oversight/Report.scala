@@ -5,36 +5,55 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
   * link forms of a hand-off (`index.php?curid={pageId}&action=delete`, `Special:AbuseLog/{id}`);
   * never a title, a text, a summary, a preview or an account name.
   */
+/** What the operator declined: the planned global lock (its outcome `None`, the global account
+  * untouched), and the wikis whose plan the decline changed and that the operator did not then
+  * accept.
+  */
+final case class Declined(lock: Option[Stop.GlobalLock], sites: Set[String]):
+  override def toString: String = s"Declined(lock ${lock.isDefined}, ${sites.size} wikis)"
+
+object Declined:
+  val Nothing: Declined = Declined(None, Set.empty)
+
 object Report:
 
-  /** The run report: the global lock, then per wiki its state (`rerun`: something planned is not
-    * hidden or the account acted during the run; `check`: something matched is still visible, or
-    * the account was to be stopped here (a local block, or a covering global lock) and is not;
-    * `handed off`: hand-offs remain; `clean`; `not verified`: no verification), what was done and
-    * what failed with the wiki's code.
-    */
+  /** [[render]] of a run that searched every wiki. */
   def render(
       plan: Plan,
       global: Option[Outcome],
       outcomes: Vector[SiteOutcome],
       checks: Vector[Verification]
+  ): String = render(plan, global, outcomes, checks, Vector.empty, Declined.Nothing)
+
+  /** The run report: the global lock, then per wiki its state ([[state]]), what was done and what
+    * failed with the wiki's code, then a line `wiki {id}: not searched: {why}` for each wiki of
+    * `notSearched` (a wiki the central wiki could not place, or one the bot could not open or
+    * search; `why` is the bot's own text or a `SafeError` description), followed, when `outcomes`
+    * holds the wiki's block made before the search, by its outcome. A `declined` lock is
+    * `global lock: declined (not applied)`, and a wiki of `declined.sites` is
+    * `not applied (lock declined)`.
+    */
+  def render(
+      plan: Plan,
+      global: Option[Outcome],
+      outcomes: Vector[SiteOutcome],
+      checks: Vector[Verification],
+      notSearched: Vector[(String, String)],
+      declined: Declined
   ): String =
     val head = plan.global match
-      case None       => "global lock: none"
-      case Some(lock) =>
+      case None if declined.lock.isDefined => "global lock: declined (not applied)"
+      case None                            => "global lock: none"
+      case Some(lock)                      =>
         val done = global.fold("not applied")(outcome)
         s"global lock (hide name ${yesNo(lock.hide)}): $done"
     val sites = plan.sites.flatMap { sp =>
       val out = outcomes.find(_.site.id == sp.site.id)
       val check = checks.find(_.site.id == sp.site.id)
       val handOffs = sp.handOffs ++ out.fold(Vector.empty[HandOff])(_.handOffs)
-      val state = check match
-        case None                               => "not verified"
-        case Some(c) if c.rerun                 => "rerun"
-        case Some(c) if c.stillVisible.nonEmpty => "check"
-        case Some(c) if c.unstopped             => "check"
-        case Some(_) if handOffs.nonEmpty       => "handed off"
-        case Some(_)                            => "clean"
+      val state =
+        if declined.sites(sp.site.id) && check.isEmpty then DeclinedState
+        else this.state(sp, out, check)
       val cleanLine = out.fold(s"clean edits: ${sp.clean.size} planned, not applied") { o =>
         val failed = o.clean.collect {
           case (e, r) if r != Outcome.Done => s"page ${e.pageId}: ${outcome(r)}"
@@ -51,8 +70,10 @@ object Report:
           failed.map("; " + _).mkString
       }
       val stop = sp.stop.fold("stop: none") { b =>
-        s"stop: block (hide name ${yesNo(b.hideName)}): " +
-          out.flatMap(_.stop).fold("not applied")(outcome)
+        s"stop: block (hide name ${yesNo(b.hideName)}" +
+          s"${if b.reblock then ", replacing a block" else ""}): " +
+          out.flatMap(_.stop).fold("not applied")(outcome) +
+          out.flatMap(_.entry).fold("")(e => s"; its log entry hidden: ${outcome(e)}")
       }
       val reasons = handOffs
         .groupMapReduce(h => reason(h.reason))(_ => 1)(_ + _)
@@ -76,7 +97,32 @@ object Report:
           (if reasons.isEmpty then "" else reasons.mkString(" (", ", ", ")"))
       ) ++ verified).map("  " + _)
     }
-    (head +: sites).mkString("", "\n", "\n")
+    val unsearched = notSearched.flatMap { (id, why) =>
+      Vector(s"wiki $id: not searched: $why") ++
+        outcomes
+          .find(_.site.id == id)
+          .flatMap(_.stop)
+          .map(o => s"  stop before the search: ${outcome(o)}")
+    }
+    (head +: (sites ++ unsearched)).mkString("", "\n", "\n")
+
+  /** The state of a wiki left unapplied because the operator declined the global lock. */
+  val DeclinedState: String = "not applied (lock declined)"
+
+  /** A wiki's state after the run: `rerun` (something planned is not hidden or the account acted
+    * during the run), `check` (something matched is still visible, or the account was to be stopped
+    * here, by a local block or a covering global lock, and is not), `handed off` (hand-offs remain,
+    * the plan's or the apply's), `clean`, or `not verified` (no verification).
+    */
+  def state(plan: SitePlan, outcome: Option[SiteOutcome], check: Option[Verification]): String =
+    val handOffs = plan.handOffs ++ outcome.fold(Vector.empty[HandOff])(_.handOffs)
+    check match
+      case None                               => "not verified"
+      case Some(c) if c.rerun                 => "rerun"
+      case Some(c) if c.stillVisible.nonEmpty => "check"
+      case Some(c) if c.unstopped             => "check"
+      case Some(_) if handOffs.nonEmpty       => "handed off"
+      case Some(_)                            => "clean"
 
   /** One line per hand-off, the plan's first, then those of the apply: wiki, item, parts to hide,
     * reason and link.
@@ -101,27 +147,37 @@ object Report:
     *
     * {{{
     * oversight-plan 1
-    * global lock hide={yes|no}                         (only with a global lock)
+    * global lock hide={yes|no} [declined=yes]          (only with a global lock)
     * then, per wiki, its line followed by its actions:
     * site {wiki} oversighters={n}
-    * block {wiki} hide-name={yes|no}
+    * block {wiki} hide-name={yes|no} [reblock=yes] [hide-entry=yes]
     * clean {wiki} page={pageId} base={revId} kind={restore:{revId} | undo:{revId,...} | redact}
-    * suppress {wiki} type={Revision|Archive|Logging} ids={id,...} hide={part,...}
+    * suppress {wiki} type={Revision|Archive|Logging} [page={pageId}] ids={id,...} hide={part,...}
     * handoff {wiki} reason={reason} item={type:id | -} hide={part,... | -} link={link | -}
+    * then one line per wiki not searched:
+    * unsearched {wiki}
     * }}}
     *
     * Parts are `Text`, `Summary`, `Author`, `Target`, in that order. Reasons are the
     * `HandOffReason` names, `NoRight:{right}` for a missing right and `HideLimit:1000` for the edit
     * limit of a name hide. An archive suppression's target title is left out, so a deleted
-    * revision's line names its id alone.
+    * revision's line names its id alone. `page` is the page of a revision suppression, where the
+    * plan has it (all its ids belong to that page). A lock the operator declined is kept with
+    * `declined=yes`; the plan of the wikis is then the one made without it.
     */
-  def planFile(plan: Plan): String =
+  def planFile(plan: Plan, notSearched: Vector[String], declined: Declined): String =
     val head = Vector("oversight-plan 1") ++
-      plan.global.map(g => s"global lock hide=${yesNo(g.hide)}")
+      plan.global.map(g => s"global lock hide=${yesNo(g.hide)}") ++
+      declined.lock
+        .filter(_ => plan.global.isEmpty)
+        .map(g => s"global lock hide=${yesNo(g.hide)} declined=yes")
     val sites = plan.sites.flatMap { sp =>
       val id = sp.site.id
       Vector(s"site $id oversighters=${sp.oversighters}") ++
-        sp.stop.map(b => s"block $id hide-name=${yesNo(b.hideName)}") ++
+        sp.stop.map(b =>
+          s"block $id hide-name=${yesNo(b.hideName)}" + (if b.reblock then " reblock=yes" else "") +
+            (if b.hideEntry then " hide-entry=yes" else "")
+        ) ++
         sp.clean.map { e =>
           val kind = e.kind match
             case CleanKind.Restore(rev) => s"restore:$rev"
@@ -130,7 +186,9 @@ object Report:
           s"clean $id page=${e.pageId} base=${e.baseRevId} kind=$kind"
         } ++
         sp.suppressions.map { s =>
-          s"suppress $id type=${s.itemType} ids=${s.ids.mkString(",")} hide=${parts(s.hide, ",")}"
+          val page = s.pageId.fold("")(p => s" page=$p")
+          s"suppress $id type=${s.itemType}$page ids=${s.ids.mkString(",")} " +
+            s"hide=${parts(s.hide, ",")}"
         } ++
         sp.handOffs.map { h =>
           val what = h.item.fold("-")(i => s"${i.itemType}:${i.id}")
@@ -138,9 +196,12 @@ object Report:
             s"link=${h.link.getOrElse("-")}"
         }
     }
-    (head ++ sites).mkString("", "\n", "\n")
+    (head ++ sites ++ notSearched.map(id => s"unsearched $id")).mkString("", "\n", "\n")
 
-  private def outcome(o: Outcome): String = o match
+  /** [[planFile]] of a plan that searched every wiki. */
+  def planFile(plan: Plan): String = planFile(plan, Vector.empty, Declined.Nothing)
+
+  private[oversight] def outcome(o: Outcome): String = o match
     case Outcome.Done              => "done"
     case Outcome.Refused(code)     => s"refused $code"
     case Outcome.Failed(described) => s"failed $described"
@@ -153,9 +214,9 @@ object Report:
   private def parts(ps: Set[Part], sep: String): String =
     if ps.isEmpty then "-" else ps.toVector.sortBy(_.ordinal).mkString(sep)
 
-  private def reason(r: HandOffReason): String = r match
+  private[oversight] def reason(r: HandOffReason): String = r match
     case HandOffReason.NoRight(right) => s"NoRight:$right"
     case HandOffReason.HideLimit      => s"HideLimit:${Planner.HideLimit}"
     case other                        => other.toString
 
-  private def yesNo(b: Boolean): String = if b then "yes" else "no"
+  private[oversight] def yesNo(b: Boolean): String = if b then "yes" else "no"

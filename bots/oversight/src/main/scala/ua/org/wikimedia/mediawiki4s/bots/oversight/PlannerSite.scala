@@ -1,23 +1,24 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import ua.org.wikimedia.mediawiki4s.bots.Masking
-
 /** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
   *
-  *   - Stop, on a wiki that is not excluded and where the account exists: when it is already
-  *     blocked there, no block (MediaWiki would answer `alreadyblocked`, ruling R14); otherwise,
-  *     unless a covering `GlobalLock(hide = true)` hides the name, a `LocalBlock(hideName = false)`
-  *     when the operator has `block`, else a `NoRight("block")` hand-off (none when a lock already
-  *     stops an account whose name is not sensitive). With a sensitive name, wherever the name is
-  *     not hidden by the lock (already blocked, or blocked now), a `HideName` hand-off (`HideLimit`
-  *     over the local edit limit), since no grant carries `hideuser`.
+  *   - Stop, on a wiki that is not excluded and where the account exists: when a block already
+  *     stops it there (infinite, sitewide), no block (ruling R14); otherwise, unless a covering
+  *     `GlobalLock(hide = true)` hides the name, a `LocalBlock(hideName = false)` when the operator
+  *     has `block`, with `reblock` when the account has a block that does not stop it (partial or
+  *     finite; MediaWiki would answer `alreadyblocked` without it) and, with a sensitive name,
+  *     `hideEntry` (the block's own log entry names the account), else a `NoRight("block")`
+  *     hand-off (none when a lock already stops an account whose name is not sensitive). With a
+  *     sensitive name, wherever the name is not hidden by the lock (already blocked, or blocked
+  *     now), a `HideName` hand-off (`HideLimit` over the local edit limit), since no grant carries
+  *     `hideuser`.
   *   - Clean edits: one per dirty page, when the wiki is not excluded and the operator has `edit`
   *     (`cleanKind`); without `edit` the current revision's `Text` becomes a `NoRight("edit")`
   *     hand-off.
-  *   - Suppressions: with `suppressrevision`, the findings grouped by type, target and parts, ids
-  *     ascending, at most 50 ids a request (500 with `apihighlimits`); a current revision keeps
-  *     `Text` only when its page gets a clean edit. Without the right, each finding is a
-  *     `NoRight("suppressrevision")` hand-off.
+  *   - Suppressions: with `suppressrevision`, the findings grouped by type, target, parts and (for
+  *     revisions) page id, ids ascending, at most 50 ids a request (500 with `apihighlimits`); a
+  *     current revision keeps `Text` only when its page gets a clean edit. Without the right, each
+  *     finding is a `NoRight("suppressrevision")` hand-off.
   *   - Hand-offs, in this order: the leading ones (the global `HideLimit`), the stop's, those of
   *     the findings in finding order (`PreAttack`, never suppressed; `Excluded` on an excluded
   *     wiki; the missing rights), the titles, the AbuseLog entries, the unreadable items.
@@ -95,9 +96,15 @@ private[oversight] final class PlannerSite(
             else HandOffReason.HideName
           HandOff(site, None, Set(Part.Author), reason, None)
         }
-        if account.blocked then (None, hide.toVector)
+        if account.stopped then (None, hide.toVector)
         else if operator.hasRight("block") then
-          (Some(new Stop.LocalBlock(site, hideName = false)), hide.toVector)
+          val block = new Stop.LocalBlock(
+            site,
+            hideName = false,
+            reblock = account.blocked,
+            hideEntry = sensitive
+          )
+          (Some(block), hide.toVector)
         else if lock.isEmpty || sensitive then
           val parts = if sensitive then Set(Part.Author) else Set.empty[Part]
           (None, Vector(HandOff(site, None, parts, HandOffReason.NoRight("block"), None)))
@@ -115,15 +122,24 @@ private[oversight] final class PlannerSite(
   private def group(findings: Vector[Finding]): Vector[Suppression] =
     val limit = if operator.highLimits then 500 else 50
     findings
-      .groupBy(f => (f.item.itemType, f.item.target, f.parts))
+      .groupBy { f =>
+        val page = f.item.pageId.filter(_ => f.item.itemType == ItemType.Revision)
+        (f.item.itemType, f.item.target, f.parts, page)
+      }
       .toVector
-      .flatMap { case ((itemType, target, parts), fs) =>
+      .flatMap { case ((itemType, target, parts, page), fs) =>
         fs.map(_.item.id).distinct.sorted.grouped(limit).map { ids =>
-          Suppression(site, itemType, target, ids, parts)
+          Suppression(site, itemType, target, ids, parts, page)
         }
       }
       .sortBy(s => (s.itemType.ordinal, s.target.isDefined, s.target.getOrElse(""), s.ids.head))
 
+  /** The characters of a preview kept around each masked span. */
+  private val PreviewContext = 24
+
+  /** The clean edit of a dirty page; its preview is the current text with the strings and, unless
+    * the name is not sensitive, the account's name masked ([[Display]]).
+    */
   private def cleanEdit(page: PageState): CleanEdit =
     val text = page.currentText
     CleanEdit(
@@ -132,7 +148,7 @@ private[oversight] final class PlannerSite(
       page.page.title,
       page.current.revId,
       cleanKind(page),
-      Masking.mask(text, textMatcher.spans(text))
+      Display.masked(text, textMatcher, level, accountName, PreviewContext)
     )
 
   /** `Restore` when every revision since the last clean one is the account's; `Undo` of the

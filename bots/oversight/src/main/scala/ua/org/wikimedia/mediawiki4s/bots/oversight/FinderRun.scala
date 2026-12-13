@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import sttp.monad.MonadError
+import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import FinderItems.each
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */
@@ -19,22 +20,34 @@ private final case class PageResult(
     dirty: Option[PageState]
 )
 
-/** The reads of [[Finder.find]] on one wiki once the window start `t0` is known. */
+/** The reads of [[Finder.find]] on one wiki once the window start `t0` is known. The account-level
+  * reads (the window, the account's pages, subpages, links and search, the window's logs) go to the
+  * first reader; the per-page reads (a followed page's history, diffs, texts and deleted revisions,
+  * the diff sweep's diffs, a deleted title's revisions) are dealt over `readers` by page
+  * ([[Dealing]]) and run through `parallel`. The results are merged in the order a single reader
+  * gives, so the findings do not depend on the number of readers.
+  */
 private[oversight] final class FinderRun[F[_]](
-    reader: SiteReader[F],
+    readers: Vector[SiteReader[F]],
+    parallel: Parallel[F],
     sensitive: Sensitive,
     options: FindOptions,
     t0: Instant
 )(using m: MonadError[F]):
-  private val items = FinderItems(reader.site, sensitive)
+  private val shared = readers.head
+  private val items = FinderItems(shared.site, sensitive)
   private val name = sensitive.name
 
+  private def dealt[A, B](work: Vector[A])(pageOf: A => Option[Long])(
+      act: (SiteReader[F], A) => F[B]
+  ): F[Vector[B]] = Dealing.deal(readers, parallel, work)(pageOf)(act)
+
   def run(seeds: Seeds): F[Found] =
-    m.flatMap(reader.window(t0)) { rows =>
+    m.flatMap(shared.window(t0)) { rows =>
       m.flatMap(listed(seeds, rows)) { known =>
         m.flatMap(sweep(rows, known.map(_.pageId).toSet)) { swept =>
           val followed = (known ++ swept).distinctBy(_.pageId)
-          m.flatMap(each(followed)(page(seeds))) { pages =>
+          m.flatMap(dealt(followed)(p => Some(p.pageId))(page(seeds))) { pages =>
             m.flatMap(windowLogs(rows, seeds.logs)) { fromWindow =>
               val logs = (seeds.logs ++ fromWindow).distinctBy(_.logId)
               val onPages = followed.map(p => (p.ns, p.title)).toSet
@@ -42,7 +55,7 @@ private[oversight] final class FinderRun[F[_]](
                 logs
                   .filter(l => isDeletion(l) && items.logCarries(l))
                   .flatMap(l => l.title.map(l.ns -> _))).distinct.filterNot(onPages)
-              m.map(each(deletedTitles)(archive(seeds))) { archives =>
+              m.map(dealt(deletedTitles)(_ => None)(archive(seeds))) { archives =>
                 val read = pages ++ archives
                 Found(
                   FinderItems.merged(read.flatMap(_.findings) ++ logs.flatMap(items.log)),
@@ -67,9 +80,9 @@ private[oversight] final class FinderRun[F[_]](
       Vector(name).filter(_ => sensitive.level == NameLevel.NotSensitive) ++
         sensitive.strings.filter(_ => options.searchStrings)
     val accountPages = Vector(2 -> s"User:$name", 3 -> s"User talk:$name")
-    m.flatMap(each(accountPages)((ns, title) => reader.subpages(ns, title))) { subs =>
-      m.flatMap(each(accountPages)((_, title) => reader.backlinks(title))) { links =>
-        m.map(each(queries)(reader.search)) { found =>
+    m.flatMap(each(accountPages)((ns, title) => shared.subpages(ns, title))) { subs =>
+      m.flatMap(each(accountPages)((_, title) => shared.backlinks(title))) { links =>
+        m.map(each(queries)(shared.search)) { found =>
           val pages = subs.flatten ++ links.flatten ++ found.flatten
           val bases = (fromSeeds ++ rows.flatMap(pageOf) ++ pages)
             .filter(p => items.isAccountPage(p.ns, p.title))
@@ -78,24 +91,33 @@ private[oversight] final class FinderRun[F[_]](
       }
     }
 
-  /** The diff sweep of every window edit on a page not yet followed, one read after the other. */
+  /** The diff sweep of every window edit on a page not yet followed: each page's edits one after
+    * the other until one hits, the pages dealt over the readers; the pages hit in the order of the
+    * hitting edits.
+    */
   private def sweep(rows: Vector[Change], followed: Set[Long]): F[Vector[PageRef]] =
-    val edits = rows.filter(r =>
+    val edits = rows.zipWithIndex.filter((r, _) =>
       r.logId.isEmpty && r.revId.isDefined && pageOf(r).exists(p => !followed(p.pageId))
     )
-    edits.foldLeft(m.unit(Vector.empty[PageRef])) { (acc, row) =>
-      m.flatMap(acc) { found =>
-        val ref = pageOf(row).toVector
-        if found.exists(p => ref.exists(_.pageId == p.pageId)) then m.unit(found)
-        else m.map(changeCarries(row))(hit => if hit then found ++ ref else found)
+    val byPage = edits
+      .groupBy((r, _) => pageOf(r).fold(0L)(_.pageId))
+      .toVector
+      .sortBy((_, pageEdits) => pageEdits.head._2)
+    val hits = dealt(byPage)((page, _) => Some(page)) { (r, group) =>
+      group._2.foldLeft(m.unit(Option.empty[Int])) { case (acc, (row, i)) =>
+        m.flatMap(acc) {
+          case None => m.map(changeCarries(r, row))(hit => Option.when(hit)(i))
+          case hit  => m.unit(hit)
+        }
       }
     }
+    m.map(hits)(_.flatten.sorted.flatMap(i => pageOf(rows(i))))
 
   /** Whether the edit's joined added lines or joined removed lines hold a whole string (ruling R7:
     * not `fragmentHit`, which would follow nearly every page). A page creation is tested on its
     * whole text; a side the reader cannot see counts as a hit, so the page's history decides.
     */
-  private def changeCarries(row: Change): F[Boolean] =
+  private def changeCarries(reader: SiteReader[F], row: Change): F[Boolean] =
     val rev = row.revId.getOrElse(0L)
     row.oldRevId.filter(_ > 0) match
       case Some(old) =>
@@ -106,9 +128,9 @@ private[oversight] final class FinderRun[F[_]](
         m.map(reader.content(Vector(rev)))(_.get(rev).flatten.forall(items.text.matches))
 
   /** A followed page: its revisions from `t0` on and its deleted revisions since `t0`. */
-  private def page(seeds: Seeds)(p: PageRef): F[PageResult] =
+  private def page(seeds: Seeds)(reader: SiteReader[F], p: PageRef): F[PageResult] =
     m.flatMap(reader.history(p.pageId, t0)) { revs =>
-      m.flatMap(deleted(seeds, p.ns, p.title)) { archived =>
+      m.flatMap(deleted(reader, seeds, p.ns, p.title)) { archived =>
         m.flatMap(History.carriers(revs, items.text, reader)) { carries =>
           def carry(r: Rev): Carry = carries.getOrElse(r.revId, Carry.Unknown)
           val preAttack = items.preAttack(revs, carry, archived, seeds.revIds, t0)
@@ -136,15 +158,23 @@ private[oversight] final class FinderRun[F[_]](
     }
 
   /** A deleted title that is not a followed page: its deleted revisions since `t0`. */
-  private def archive(seeds: Seeds)(ns: Int, title: String): F[PageResult] =
-    m.map(deleted(seeds, ns, title)) { archived =>
+  private def archive(
+      seeds: Seeds
+  )(reader: SiteReader[F], deletedTitle: (Int, String)): F[PageResult] =
+    val (ns, title) = deletedTitle
+    m.map(deleted(reader, seeds, ns, title)) { archived =>
       val preAttack = items.preAttack(Vector.empty, _ => Carry.No, archived, seeds.revIds, t0)
       val (findings, unreadable) = items.archive(sinceT0(archived), preAttack)
       PageResult(findings, unreadable, None)
     }
 
   /** The deleted revisions of a title, the account's own included, oldest first. */
-  private def deleted(seeds: Seeds, ns: Int, title: String): F[Vector[ArchivedRev]] =
+  private def deleted(
+      reader: SiteReader[F],
+      seeds: Seeds,
+      ns: Int,
+      title: String
+  ): F[Vector[ArchivedRev]] =
     m.map(reader.deletedOf(ns, title)) { revs =>
       val mine = seeds.deleted.filter(r => r.ns == ns && r.title == title)
       (revs ++ mine).distinctBy(_.revId).sortBy(r => (r.timestamp, r.revId))
@@ -169,7 +199,7 @@ private[oversight] final class FinderRun[F[_]](
         (r.comment.exists(items.meta.matches) || items.meta.matches(r.title) ||
           r.logParams.exists(items.meta.matches))
     )
-    m.map(each(matched.map(_.title).filter(_.nonEmpty).distinct)(reader.logsAbout)) { about =>
+    m.map(each(matched.map(_.title).filter(_.nonEmpty).distinct)(shared.logsAbout)) { about =>
       val byId = about.flatten.map(l => l.logId -> l).toMap
       matched.flatMap(r => r.logId.map(id => byId.getOrElse(id, logOf(id, r))))
     }

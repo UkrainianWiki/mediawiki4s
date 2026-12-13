@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 # Installs the throw-away wiki. Run by scripts/mediawiki-container.sh up; does nothing the second time.
+# From the environment up passes: MEDIAWIKI4S_SERVER, the wiki's address; MEDIAWIKI4S_SITENAME, its
+# name (ExampleWiki); MEDIAWIKI4S_VARIABLE_SUFFIX, appended to every variable name of the environment
+# file (empty for the first wiki, _2 and _3 for the others).
 set -euo pipefail
+SITENAME="${MEDIAWIKI4S_SITENAME:-ExampleWiki}"
+S="${MEDIAWIKI4S_VARIABLE_SUFFIX:-}"
 cd /var/www/html
 ENV_FILE=/var/www/data/mediawiki4s.env
 [ -f "$ENV_FILE" ] && exit 0
@@ -13,7 +18,7 @@ PATROLLER_PASSWORD="$(secret)"
 # loopback wiki (createBotPassword has no file option).
 php maintenance/run.php install --dbtype=sqlite --dbpath=/var/www/data \
   --server="${MEDIAWIKI4S_SERVER:?}" --scriptpath="" --lang=en --pass="$ADMIN_PASSWORD" \
-  ExampleWiki ExampleAdmin
+  "$SITENAME" ExampleAdmin
 cat >> LocalSettings.php <<'PHP'
 $wgEnableUploads = true;
 $wgPasswordAttemptThrottle = [];
@@ -44,14 +49,14 @@ done
 chown -R www-data:www-data /var/www/data images cache
 umask 077
 cat > "$ENV_FILE" <<EOF
-export MEDIAWIKI4S_CONTAINER=1
-export MEDIAWIKI4S_CONTAINER_URL=${MEDIAWIKI4S_SERVER}/api.php
-export MEDIAWIKI4S_CONTAINER_BOT_USER=ExampleAdmin@ExampleBot
-export MEDIAWIKI4S_CONTAINER_BOT_PASSWORD=${BOT_PASSWORD}
-export MEDIAWIKI4S_CONTAINER_ADMIN_USER=ExampleAdmin
-export MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD=${ADMIN_PASSWORD}
-export MEDIAWIKI4S_CONTAINER_VANDAL_USER=ExampleVandal@ExampleBot
-export MEDIAWIKI4S_CONTAINER_VANDAL_PASSWORD=${VANDAL_PASSWORD}
-export MEDIAWIKI4S_CONTAINER_PATROLLER_USER=ExamplePatroller@ExampleBot
-export MEDIAWIKI4S_CONTAINER_PATROLLER_PASSWORD=${PATROLLER_PASSWORD}
+export MEDIAWIKI4S_CONTAINER${S}=1
+export MEDIAWIKI4S_CONTAINER_URL${S}=${MEDIAWIKI4S_SERVER}/api.php
+export MEDIAWIKI4S_CONTAINER_BOT_USER${S}=ExampleAdmin@ExampleBot
+export MEDIAWIKI4S_CONTAINER_BOT_PASSWORD${S}=${BOT_PASSWORD}
+export MEDIAWIKI4S_CONTAINER_ADMIN_USER${S}=ExampleAdmin
+export MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD${S}=${ADMIN_PASSWORD}
+export MEDIAWIKI4S_CONTAINER_VANDAL_USER${S}=ExampleVandal@ExampleBot
+export MEDIAWIKI4S_CONTAINER_VANDAL_PASSWORD${S}=${VANDAL_PASSWORD}
+export MEDIAWIKI4S_CONTAINER_PATROLLER_USER${S}=ExamplePatroller@ExampleBot
+export MEDIAWIKI4S_CONTAINER_PATROLLER_PASSWORD${S}=${PATROLLER_PASSWORD}
 EOF

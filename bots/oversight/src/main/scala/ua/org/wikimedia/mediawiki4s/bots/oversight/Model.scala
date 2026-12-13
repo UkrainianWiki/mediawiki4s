@@ -65,13 +65,23 @@ final case class Diff(removed: Vector[String], added: Vector[String])
 
 final case class PageRef(pageId: Long, ns: Int, title: String)
 
-final case class LocalAccount(id: Long, editCount: Long, blocked: Boolean)
+/** A local account. `blocked`: any block in force (partial, finite or infinite), so CentralAuth's
+  * local suppression of a global hide cannot place its block here and leaves the name visible.
+  * `stopped`: a block that stops the account for good, infinite and sitewide, so no block of the
+  * bot's is needed.
+  */
+final case class LocalAccount(id: Long, editCount: Long, blocked: Boolean, stopped: Boolean)
 
+/** A global account. `unplaced`: ids of wikis the account is attached to or has an unattached
+  * account on that the central wiki could not place (no address), so no work runs there; the report
+  * lists them as wikis not searched.
+  */
 final case class GlobalAccount(
     locked: Boolean,
     editCount: Long,
     attached: Vector[Site],
-    unattached: Vector[Site]
+    unattached: Vector[Site],
+    unplaced: Vector[String]
 )
 
 enum Part:
@@ -97,12 +107,16 @@ enum Outcome:
 
 final case class ItemOutcome(item: ItemRef, outcome: Outcome)
 
+/** One `revisiondelete`. `pageId`: the page of a revision suppression (its ids all belong to it),
+  * which decides the worker that sends it ([[Dealing]]); `None` for the other types.
+  */
 final case class Suppression(
     site: Site,
     itemType: ItemType,
     target: Option[String],
     ids: Vector[Long],
-    hide: Set[Part]
+    hide: Set[Part],
+    pageId: Option[Long] = None
 )
 
 enum CleanKind:

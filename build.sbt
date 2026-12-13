@@ -222,7 +222,8 @@ lazy val examples = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
-// The unpublished bots: shared helpers, and the oversight bot (its pack dependency is added with the pack).
+// The unpublished bots: shared helpers, and the oversight bot, which reads and writes global accounts
+// through the Wikimedia pack. Nothing published depends on them.
 lazy val botsCommon = project
   .in(file("bots/common"))
   .dependsOn(core % "compile->compile;test->test")
@@ -235,7 +236,7 @@ lazy val botsCommon = project
 
 lazy val botsOversight = project
   .in(file("bots/oversight"))
-  .dependsOn(botsCommon % "compile->compile;test->test")
+  .dependsOn(botsCommon % "compile->compile;test->test", extWikimedia)
   .settings(
     integrationSettings,
     name := "mediawiki4s-bots-oversight",

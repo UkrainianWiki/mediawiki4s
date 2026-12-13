@@ -1,11 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
+import java.util.concurrent.{ConcurrentLinkedQueue, CountDownLatch, TimeUnit}
+import java.util.concurrent.locks.ReentrantLock
+import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import sttp.monad.IdentityMonad
-import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
 
 class FinderSpec extends AnyFlatSpec with Matchers:
 
@@ -421,4 +424,85 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     )
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
     finding(f, ItemType.Archive, redirect).map(_.parts) shouldBe Some(Set(Part.Text))
+  }
+
+  /** `inner` for one worker of several: every read runs under `lock`, since the fake is not safe
+    * for threads; `history` first calls `entered` with the worker's index and the page, outside the
+    * lock.
+    */
+  private final class Worker(
+      inner: SiteReader[sttp.shared.Identity],
+      lock: ReentrantLock,
+      index: Int,
+      entered: (Int, Long) => Unit
+  ) extends SiteReader[sttp.shared.Identity]:
+    private def locked[A](read: => A): A =
+      lock.lock()
+      try read
+      finally lock.unlock()
+    def site: Site = inner.site
+    def operator = locked(inner.operator)
+    def oversighters = locked(inner.oversighters)
+    def account(name: String) = locked(inner.account(name))
+    def contributions(name: String) = locked(inner.contributions(name))
+    def deletedContributions(name: String) = locked(inner.deletedContributions(name))
+    def deletedOf(ns: Int, title: String) = locked(inner.deletedOf(ns, title))
+    def logsBy(name: String) = locked(inner.logsBy(name))
+    def logsAbout(title: String) = locked(inner.logsAbout(title))
+    def window(since: Instant) = locked(inner.window(since))
+    def history(pageId: Long, since: Instant) =
+      entered(index, pageId)
+      locked(inner.history(pageId, since))
+    def revisions(revIds: Seq[Long]) = locked(inner.revisions(revIds))
+    def content(revIds: Seq[Long]) = locked(inner.content(revIds))
+    def diff(from: Long, to: Long) = locked(inner.diff(from, to))
+    def backlinks(title: String) = locked(inner.backlinks(title))
+    def subpages(ns: Int, prefix: String) = locked(inner.subpages(ns, prefix))
+    def search(query: String) = locked(inner.search(query))
+    def abuseLog(name: String) = locked(inner.abuseLog(name))
+
+  "Finder over several readers" should "find what one reader finds" in {
+    val scene = Scene()
+    val one = scene.find()
+    val fake = scene.fake
+    val sequential = Finder.find(
+      Vector.fill(3)(fake.reader()),
+      Parallel.sequential[sttp.shared.Identity],
+      sensitive,
+      defaults,
+      t(100)
+    )
+    sequential shouldBe one
+    val lock = ReentrantLock()
+    val read = ConcurrentLinkedQueue[(Int, Long)]()
+    val workers =
+      Vector.tabulate(3)(i => Worker(fake.reader(), lock, i, (w, p) => read.add(w -> p)))
+    Finder.find(workers, Parallel.threads, sensitive, defaults, t(100)) shouldBe one
+    // Each page's history is read by the worker the applier gives the page's writes to.
+    read.asScala.toVector.foreach((w, page) => w shouldBe Dealing.worker(page, 3))
+    read.asScala.map(_._1).toSet shouldBe Set(0, 1, 2)
+  }
+
+  it should "read the pages of different workers at once" in {
+    val fake = FakeSite(site)
+    val pages = Vector("One", "Two", "Three")
+    pages.foreach(p => fake.edit(p, Vandal, s"a\n$Street", "c", t(10)))
+    pages.map(fake.pageId).map(Dealing.worker(_, 3)).toSet shouldBe Set(0, 1, 2)
+    val reading = CountDownLatch(3)
+    val together = ConcurrentLinkedQueue[Boolean]()
+    val lock = ReentrantLock()
+    val workers = Vector.tabulate(3)(i =>
+      Worker(
+        fake.reader(),
+        lock,
+        i,
+        (_, _) =>
+          reading.countDown()
+          // Returns only once every worker is reading a page: the three ran at once.
+          together.add(reading.await(30, TimeUnit.SECONDS))
+      )
+    )
+    val f = Finder.find(workers, Parallel.threads, sensitive, defaults, t(100))
+    together.asScala.toVector shouldBe Vector.fill(3)(true)
+    f shouldBe Finder.find(fake.reader(), sensitive, defaults, t(100))
   }

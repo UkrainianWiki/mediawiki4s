@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import sttp.monad.MonadError
-import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`
   * moves it earlier (never later), or starts it on a wiki where the account did not act (a
@@ -85,12 +85,29 @@ final case class SiteFindings(
   */
 object Finder:
 
+  /** [[find]] with one reader, every read in turn. */
   def find[F[_]](
       reader: SiteReader[F],
       sensitive: Sensitive,
       options: FindOptions,
       now: Instant
   )(using m: MonadError[F]): F[SiteFindings] =
+    find(Vector(reader), Parallel.sequential[F], sensitive, options, now)
+
+  /** The findings of one wiki read through `readers`, one per worker of the wiki (each logged in as
+    * the operator): the account-level reads on the first, each page's reads on the worker of its
+    * page ([[Dealing]]), the workers' shares run through `parallel`. The findings are those one
+    * reader gives.
+    */
+  def find[F[_]](
+      readers: Vector[SiteReader[F]],
+      parallel: Parallel[F],
+      sensitive: Sensitive,
+      options: FindOptions,
+      now: Instant
+  )(using m: MonadError[F]): F[SiteFindings] =
+    require(readers.nonEmpty, "at least one reader")
+    val reader = readers.head
     val name = sensitive.name
     m.flatMap(reader.account(name)) { account =>
       m.flatMap(reader.abuseLog(name)) { abuse =>
@@ -111,7 +128,7 @@ object Finder:
           start match
             case None     => m.unit(nothing)
             case Some(t0) =>
-              m.map(FinderRun(reader, sensitive, options, t0).run(seeds)) { found =>
+              m.map(FinderRun(readers, parallel, sensitive, options, t0).run(seeds)) { found =>
                 nothing.copy(
                   findings = found.findings,
                   dirtyPages = found.dirtyPages,
