@@ -608,7 +608,8 @@ final class FakeCentral extends Central[Identity]:
       var locked: Boolean,
       val editCount: Long,
       val attached: Vector[Site],
-      val unattached: Vector[Site]
+      val unattached: Vector[Site],
+      val unplaced: Vector[String]
   )
   private val accounts = mutable.LinkedHashMap.empty[String, Rec]
   private val granted = mutable.Set.empty[String]
@@ -618,8 +619,9 @@ final class FakeCentral extends Central[Identity]:
       name: String,
       editCount: Long,
       attached: Vector[Site] = Vector.empty,
-      unattached: Vector[Site] = Vector.empty
-  ): Unit = accounts(name) = Rec(false, editCount, attached, unattached)
+      unattached: Vector[Site] = Vector.empty,
+      unplaced: Vector[String] = Vector.empty
+  ): Unit = accounts(name) = Rec(false, editCount, attached, unattached, unplaced)
 
   def grant(newRights: String*): Unit = granted ++= newRights
 
@@ -629,7 +631,7 @@ final class FakeCentral extends Central[Identity]:
   def account(name: String): Option[GlobalAccount] =
     accounts
       .get(name)
-      .map(r => GlobalAccount(r.locked, r.editCount, r.attached, r.unattached, Vector.empty))
+      .map(r => GlobalAccount(r.locked, r.editCount, r.attached, r.unattached, r.unplaced))
   def rights: Set[String] = granted.toSet
   def lock(name: String, hide: Boolean, reason: String): Outcome =
     asked += FakeLock(name, hide, reason)

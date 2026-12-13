@@ -138,3 +138,32 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       "site b oversighters=0"
     )
   }
+
+  it should "name each revision suppression's page and list the wikis not searched" in {
+    val a = Site("a", uri"http://localhost/a/api.php")
+    val plan = Plan(
+      None,
+      Vector(
+        SitePlan(
+          a,
+          1,
+          None,
+          Vector.empty,
+          Vector(
+            Suppression(a, ItemType.Revision, None, Vector(10, 12), Set(Part.Text), Some(3)),
+            Suppression(a, ItemType.Logging, None, Vector(30), Set(Part.Target))
+          ),
+          Vector.empty
+        )
+      )
+    )
+    Report.planFile(plan, Vector("xxwiki")).linesIterator.toVector shouldBe Vector(
+      "oversight-plan 1",
+      "site a oversighters=1",
+      "suppress a type=Revision page=3 ids=10,12 hide=Text",
+      "suppress a type=Logging ids=30 hide=Target",
+      "unsearched xxwiki"
+    )
+    val report = Report.render(plan, None, Vector.empty, Vector.empty, Vector("xxwiki"))
+    report.linesIterator.toVector should contain("wiki xxwiki: not searched")
+  }

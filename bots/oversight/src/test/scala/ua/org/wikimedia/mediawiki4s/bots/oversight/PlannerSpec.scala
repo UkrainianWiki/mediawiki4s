@@ -403,3 +403,28 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     p.sites.head.handOffs shouldBe empty
     hideOf(p.sites.head, 10) shouldBe Set(Part.Text, Part.Author)
   }
+
+  it should "give a revision suppression its finding's page, and none to an archive or log one" in {
+    val a = Scene(siteA)
+    val archived = Finding(
+      ItemRef(siteA, ItemType.Archive, 70, None, Some("Gone")),
+      Set(Part.Text),
+      false,
+      false
+    )
+    val input = SiteInput(
+      found(siteA, a.account, a.findings :+ archived, Vector(a.page)),
+      oversighter,
+      2
+    )
+    val sp = plan(Set.empty, None, Vector(input)).sites.head
+    val byType = sp.suppressions.groupBy(_.itemType)
+    byType(ItemType.Revision).foreach { s =>
+      val pages = s.ids.map(id => a.findings.find(_.item.id == id).get.item.pageId)
+      pages.distinct shouldBe Vector(s.pageId)
+      s.pageId should not be empty
+    }
+    byType(ItemType.Revision).flatMap(_.pageId).toSet shouldBe Set(1L, 2L)
+    byType(ItemType.Archive).map(_.pageId) shouldBe Vector(None)
+    byType(ItemType.Logging).map(_.pageId) shouldBe Vector(None)
+  }

@@ -114,6 +114,16 @@ class SitesSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "pass an interrupt on without logging out" in {
+    val interrupted =
+      TestSession.login(fast).take(1) :+
+        TestSession.login(fast)(1).copy(reply = Reply.fail(InterruptedException()))
+    val backend = ScriptedBackend.sync((TestSession.login(fast) ++ interrupted)*)
+    intercept[InterruptedException](Sites.open(site, TestSession.credentials, config, backend, 2))
+    backend.sent should have size (TestSession.login(fast).size + interrupted.size)
+    backend.assertExhausted()
+  }
+
   "Sites.anonymous" should "open a wiki that sends nothing until asked" in {
     val backend = ScriptedBackend.sync()
     Sites.anonymous(site, config, backend).config shouldBe config

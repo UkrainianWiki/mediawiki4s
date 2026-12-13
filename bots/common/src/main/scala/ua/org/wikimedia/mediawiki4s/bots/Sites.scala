@@ -38,8 +38,9 @@ object Sites:
     * operator's owner-given speed rule: remove a disclosure as fast as possible), opens `writers`
     * more wikis on `config` with `writeInterval = 0`, each logged in with the same credentials, one
     * after another; elsewhere the logged-in wiki is the only writer. A login that fails, or a
-    * writer that logs in as another account, fails the call. `writers` below 1 is refused before
-    * anything is sent.
+    * writer that logs in as another account, fails the call, after logging out every session it
+    * opened; an interrupt is passed on at once, without logging out. `writers` below 1 is refused
+    * before anything is sent.
     */
   def open(
       site: Site,
@@ -64,7 +65,7 @@ object Sites:
             throw IllegalStateException("a writer logged in as another account")
         OpenSite(site, wiki, user, opened.result())
       catch
-        case e: Throwable =>
+        case NonFatal(e) =>
           (opened.result().reverse :+ wiki).foreach(logOut)
           throw e
 

@@ -1,0 +1,311 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Files
+import java.time.Instant
+import java.util.Locale
+import java.util.concurrent.ConcurrentLinkedQueue
+import scala.jdk.CollectionConverters.*
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import sttp.monad.IdentityMonad
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Parallel, Site, Terminal}
+import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
+
+class RunSpec extends AnyFlatSpec with Matchers:
+  import RunScene.*
+  import RunSpec.*
+
+  private given sttp.monad.MonadError[Identity] = IdentityMonad
+
+  private val siteA = Site("a", uri"http://localhost/a/api.php")
+  private val siteB = Site("b", uri"http://localhost/b/api.php")
+  private val twoSites =
+    Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}", "--site", s"b=${siteB.endpoint}")
+
+  /** A wiki that never sends: the fakes stand for every read and write. */
+  private val idle = Wiki(TestWiki.config, ScriptedBackend.sync())
+
+  private final class Harness(
+      val scenes: Vector[RunScene],
+      central: Option[Central[Identity]] = None,
+      readers: Map[String, SiteReader[Identity]] = Map.empty,
+      writers: Map[String, SiteWriter[Identity]] = Map.empty,
+      open: Site => OpenSite = site => OpenSite(site, idle, TestSession.user, Vector(idle))
+  ):
+    private def scene(id: String) = scenes.find(_.site.id == id).get
+    def run(args: Seq[String], terminal: Terminal): Int =
+      val options = Options.parse(args).fold(e => fail(e), identity)
+      Run(
+        options,
+        terminal,
+        open,
+        site => scene(site.id).fake.reader(anonymous = true),
+        central,
+        o => Vector(readers.getOrElse(o.site.id, scene(o.site.id).fake.reader())),
+        o => Vector(writers.getOrElse(o.site.id, scene(o.site.id).fake.writer)),
+        Parallel.sequential[Identity],
+        () => startedAt
+      )
+
+  private def scenes(level: NameLevel = NameLevel.Metadata) =
+    Vector(RunScene(siteA, level), RunScene(siteB, level))
+
+  "Run" should "apply nothing when the operator answers no" in {
+    val h = Harness(scenes())
+    val terminal = ScriptedTerminal(Vector(Street, Person), _ => "no")
+    h.run(twoSites, terminal) shouldBe 1
+    h.scenes.foreach(_.fake.writes shouldBe empty)
+    terminal.text should include("nothing applied")
+    terminal.prompts.exists(_.startsWith("apply? (yes / no / per wiki)")) shouldBe true
+  }
+
+  it should "show no string on the terminal except masked" in {
+    val h = Harness(scenes())
+    val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
+    h.run(twoSites, terminal)
+    h.scenes.foreach(_.fake.writes should not be empty)
+    val folded = terminal.text.toLowerCase(Locale.ROOT)
+    Vector(Street, Person, Vandal).foreach(s =>
+      folded should not include s.toLowerCase(Locale.ROOT)
+    )
+    terminal.text should include("█")
+  }
+
+  it should "print an echoing API error safely" in {
+    val echoing = Throwing(
+      RunScene(siteA).fake.reader(),
+      ApiError("badvalue", s"Unrecognized value 1 Example Street for $Vandal")
+    )
+    val h = Harness(scenes(), readers = Map("a" -> echoing))
+    val terminal = ScriptedTerminal(Vector(Street, Person), _ => "no")
+    h.run(twoSites, terminal) shouldBe 1
+    terminal.text should include("wiki a: not searched: ApiError(badvalue)")
+    terminal.text should not include "Unrecognized"
+    terminal.text should not include "Example Street"
+    terminal.text should include("wiki b: oversighters 1")
+  }
+
+  it should "exit 1 and say rerun when the account acted during the run" in {
+    val h = Harness(Vector(RunScene(siteA)))
+    val terminal = ScriptedTerminal(
+      Vector(Street, Person),
+      prompt =>
+        if prompt.startsWith("apply?") then
+          h.scenes.head.fake.edit("Article", Vandal, "again", "x", t(200))
+        "yes"
+    )
+    h.run(Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}"), terminal) shouldBe 1
+    terminal.text should include("wiki a: rerun")
+    terminal.text should include("something is left: rerun a")
+  }
+
+  it should "exit 0 when every wiki verified clean" in {
+    val fake = FakeSite(siteA)
+    fake.grant("block", "edit", "suppressrevision", "deletedtext")
+    fake.register(Vandal, 3)
+    fake.edit("Article", "ExampleUser", "intro", "start", t(1))
+    fake.edit("Article", Vandal, s"intro\n$Street", "x", t(10))
+    fake.edit("Article", Patroller, "intro", "rv", t(11))
+    val terminal = ScriptedTerminal(Vector(Street), _ => "yes")
+    val code = Run(
+      Options
+        .parse(
+          Seq("--account", Vandal, "--name-level", "not-sensitive", "--site", "a=" + siteA.endpoint)
+        )
+        .toOption
+        .get,
+      terminal,
+      site => OpenSite(site, idle, TestSession.user, Vector(idle)),
+      _ => fake.reader(anonymous = true),
+      None,
+      _ => Vector(fake.reader()),
+      _ => Vector(fake.writer),
+      Parallel.sequential[Identity],
+      () => startedAt
+    )
+    terminal.text should include("wiki a: clean")
+    terminal.text should include("every wiki verified clean")
+    code shouldBe 0
+  }
+
+  it should "apply only the wikis the operator chooses one by one" in {
+    val h = Harness(scenes())
+    val terminal = ScriptedTerminal(
+      Vector(Street, Person),
+      {
+        case p if p.startsWith("apply?")      => "per wiki"
+        case p if p.startsWith("apply on a?") => "yes"
+        case _                                => "no"
+      }
+    )
+    h.run(twoSites, terminal) shouldBe 1
+    h.scenes(0).fake.writes should not be empty
+    h.scenes(1).fake.writes shouldBe empty
+    terminal.text should include("wiki b: not verified")
+  }
+
+  it should "refuse a text that matches a sensitive string before anything is sent" in {
+    val h = Harness(scenes())
+    val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
+    h.run(twoSites ++ Seq("--summary", "about 1 Example Street"), terminal) shouldBe 2
+    h.scenes.foreach(_.fake.writes shouldBe empty)
+    h.scenes.foreach(_.fake.reads("account") shouldBe 0)
+    terminal.text should include("summary")
+    terminal.text should not include "Example Street"
+  }
+
+  it should "refuse a Wikimedia host without an operator contact, naming the variable only" in {
+    val wikimedia = Site("w", uri"https://xx.wikipedia.org/w/api.php")
+    val h = Harness(
+      scenes(),
+      open = site =>
+        BotConfig.forSite(site, UserAgent.Default, _ => ())
+        OpenSite(site, idle, TestSession.user, Vector(idle))
+    )
+    val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
+    h.run(Seq("--account", Vandal, "--site", s"a=${wikimedia.endpoint}"), terminal) shouldBe 2
+    terminal.lines shouldBe Vector("set MEDIAWIKI4S_USER_AGENT with an operator contact")
+    h.scenes.foreach(_.fake.writes shouldBe empty)
+  }
+
+  it should "lock globally before any wiki's write, and report an unplaced wiki as not searched" in {
+    val events = ConcurrentLinkedQueue[String]()
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB), unplaced = Vector("xxwiki"))
+    fakeCentral.grant("centralauth-lock")
+    val central = new Central[Identity]:
+      def account(name: String) = fakeCentral.account(name)
+      def rights = fakeCentral.rights
+      def lock(name: String, hide: Boolean, reason: String) =
+        events.add("lock")
+        fakeCentral.lock(name, hide, reason)
+    val all = scenes()
+    val recording = all.map(s => s.site.id -> Recording(s.fake.writer, events)).toMap
+    val h = Harness(all, central = Some(central), writers = recording)
+    val out = Files.createTempFile("oversight-plan", ".txt")
+    try
+      val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
+      h.run(
+        Seq("--account", Vandal, "--global", "--plan-out", out.toString),
+        terminal
+      ) shouldBe 1
+      fakeCentral.locks.map(_.hide) shouldBe Vector(false)
+      events.asScala.toVector.head shouldBe "lock"
+      events.asScala.count(_ == "write") should be > 0
+      terminal.text should include("wiki xxwiki: not searched")
+      val file = Files.readString(out, UTF_8)
+      file.linesIterator.toVector should contain("unsearched xxwiki")
+      terminal.text should include("something is left")
+    finally Files.deleteIfExists(out)
+  }
+
+  it should "save a plan of ids, sites and parts, with each revision suppression's page" in {
+    val h = Harness(scenes())
+    val out = Files.createTempFile("oversight-plan", ".txt")
+    try
+      h.run(
+        twoSites ++ Seq("--plan-out", out.toString),
+        ScriptedTerminal(Vector(Street, Person), _ => "no")
+      )
+      val file = Files.readString(out, UTF_8)
+      val folded = file.toLowerCase(Locale.ROOT)
+      Vector(Street, Person, Vandal, "Article", "Other").foreach(s =>
+        folded should not include s.toLowerCase(Locale.ROOT)
+      )
+      file should not include "█"
+      val page = h.scenes.head.fake.pageId("Article")
+      file.linesIterator.toVector.exists(
+        _.startsWith(s"suppress a type=Revision page=$page ")
+      ) shouldBe
+        true
+    finally Files.deleteIfExists(out)
+  }
+
+  it should "stop first when asked and confirmed, before the search, and not stop again" in {
+    val h = Harness(Vector(RunScene(siteA)))
+    val terminal = ScriptedTerminal(
+      Vector(Street, Person),
+      prompt =>
+        if prompt.startsWith("stop first?") then
+          h.scenes.head.fake.reads("contributions") shouldBe 0
+          "yes"
+        else "no"
+    )
+    h.run(Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}", "--stop-first"), terminal)
+    h.scenes.head.fake.writes shouldBe Vector(FakeWrite.Blocked(Vandal, false, false, "Abuse"))
+    terminal.text should include("block (hide name no): done")
+  }
+
+  it should "say where the strings come from when they are read from a file, and never delete it" in {
+    val h = Harness(scenes())
+    val file = Files.createTempFile("oversight-strings", ".txt")
+    try
+      Files.writeString(file, s"$Street\n\n$Person\n", UTF_8)
+      val terminal = ScriptedTerminal(Vector.empty, _ => "no")
+      h.run(twoSites ++ Seq("--strings-file", file.toString), terminal) shouldBe 1
+      terminal.prompts.exists(_.contains("string")) shouldBe false
+      terminal.text should include("the bot does not delete it")
+      Files.exists(file) shouldBe true
+    finally Files.deleteIfExists(file)
+  }
+
+object RunSpec:
+
+  /** Gives `strings` to the hidden prompts, then an empty answer; `answer` to the other prompts.
+    * Records the prompts and the lines.
+    */
+  final class ScriptedTerminal(strings: Vector[String], answer: String => String) extends Terminal:
+    private val printed = ConcurrentLinkedQueue[String]()
+    private val asked = ConcurrentLinkedQueue[String]()
+    private var left = strings
+    def readHidden(prompt: String): String =
+      asked.add(prompt)
+      val next = left.headOption.getOrElse("")
+      left = left.drop(1)
+      next
+    def readLine(prompt: String): String =
+      asked.add(prompt)
+      answer(prompt)
+    def println(line: String): Unit = printed.add(line)
+    def lines: Vector[String] = printed.asScala.toVector
+    def prompts: Vector[String] = asked.asScala.toVector
+    def text: String = (prompts ++ lines).mkString("\n")
+
+  /** `inner` whose contributions fail with `error`. */
+  final class Throwing(inner: SiteReader[Identity], error: Throwable) extends SiteReader[Identity]:
+    def site: Site = inner.site
+    def operator = inner.operator
+    def oversighters = inner.oversighters
+    def account(name: String) = inner.account(name)
+    def contributions(name: String) = throw error
+    def deletedContributions(name: String) = inner.deletedContributions(name)
+    def deletedOf(ns: Int, title: String) = inner.deletedOf(ns, title)
+    def logsBy(name: String) = inner.logsBy(name)
+    def logsAbout(title: String) = inner.logsAbout(title)
+    def window(since: Instant) = inner.window(since)
+    def history(pageId: Long, since: Instant) = inner.history(pageId, since)
+    def revisions(revIds: Seq[Long]) = inner.revisions(revIds)
+    def content(revIds: Seq[Long]) = inner.content(revIds)
+    def diff(from: Long, to: Long) = inner.diff(from, to)
+    def backlinks(title: String) = inner.backlinks(title)
+    def subpages(ns: Int, prefix: String) = inner.subpages(ns, prefix)
+    def search(query: String) = inner.search(query)
+    def abuseLog(name: String) = inner.abuseLog(name)
+
+  /** `inner`, adding `write` to `events` before each write. */
+  final class Recording(inner: SiteWriter[Identity], events: ConcurrentLinkedQueue[String])
+      extends SiteWriter[Identity]:
+    def site: Site = inner.site
+    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+      events.add("write")
+      inner.block(n, h, rb, r)
+    def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+      events.add("write")
+      inner.suppress(s, r)
+    def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
+      events.add("write")
+      inner.clean(e, s, m)
