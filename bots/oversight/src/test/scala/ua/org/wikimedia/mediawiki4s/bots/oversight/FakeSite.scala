@@ -675,6 +675,7 @@ object FakeSite:
 final class FakeCentral extends Central[Identity]:
   private final class Rec(
       var locked: Boolean,
+      var hidden: Boolean,
       val editCount: Long,
       val attached: Vector[Site],
       val unattached: Vector[Site],
@@ -683,6 +684,7 @@ final class FakeCentral extends Central[Identity]:
   private val accounts = mutable.LinkedHashMap.empty[String, Rec]
   private val granted = mutable.Set.empty[String]
   private val asked = mutable.ArrayBuffer.empty[FakeLock]
+  private var refusal = Option.empty[String]
 
   def register(
       name: String,
@@ -690,9 +692,17 @@ final class FakeCentral extends Central[Identity]:
       attached: Vector[Site] = Vector.empty,
       unattached: Vector[Site] = Vector.empty,
       unplaced: Vector[String] = Vector.empty
-  ): Unit = accounts(name) = Rec(false, editCount, attached, unattached, unplaced)
+  ): Unit = accounts(name) = Rec(false, false, editCount, attached, unattached, unplaced)
 
   def grant(newRights: String*): Unit = granted ++= newRights
+
+  /** Every later lock is refused with `code` and changes nothing. */
+  def refuseLocks(code: String): Unit = refusal = Some(code)
+
+  /** The account is already locked and hidden, as by an earlier run. */
+  def hidden(name: String): Unit =
+    accounts(name).locked = true
+    accounts(name).hidden = true
 
   /** Every lock asked, in order, whatever its outcome. */
   def locks: Vector[FakeLock] = asked.toVector
@@ -700,14 +710,18 @@ final class FakeCentral extends Central[Identity]:
   def account(name: String): Option[GlobalAccount] =
     accounts
       .get(name)
-      .map(r => GlobalAccount(r.locked, r.editCount, r.attached, r.unattached, r.unplaced))
+      .map(r =>
+        GlobalAccount(r.locked, r.editCount, r.attached, r.unattached, r.unplaced, r.hidden)
+      )
   def rights: Set[String] = granted.toSet
   def lock(name: String, hide: Boolean, reason: String): Outcome =
     asked += FakeLock(name, hide, reason)
     accounts.get(name) match
+      case _ if refusal.isDefined                              => Outcome.Refused(refusal.get)
       case None                                                => Outcome.Refused("nosuchuser")
       case Some(r) if hide && r.editCount > FakeSite.HideLimit =>
         Outcome.Refused("centralauth-admin-too-many-edits")
       case Some(r) =>
         r.locked = true
+        r.hidden = r.hidden || hide
         Outcome.Done

@@ -1,21 +1,23 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+/** What the operator did not apply: the planned global lock declined (its outcome `None`, the
+  * global account untouched), and the wikis left unapplied, each with its state:
+  * [[Report.NotApplied]] (answered `no`), [[Report.DeclinedState]] (planned again without the
+  * declined lock and not accepted then) or [[Report.LockNotDoneState]] (planned again because the
+  * lock was not done and not accepted then).
+  */
+final case class Declined(lock: Option[Stop.GlobalLock], sites: Map[String, String]):
+  override def toString: String = s"Declined(lock ${lock.isDefined}, ${sites.size} wikis)"
+
+object Declined:
+  val Nothing: Declined = Declined(None, Map.empty)
+
 /** The three texts the operator sees: the run report, the hand-off list and the saved plan. They
   * show wiki ids, item types with numeric ids, part names, reason names, outcome codes and the link
   * forms of a hand-off (`index.php?curid={pageId}&action=delete`,
   * `index.php?curid={pageId}&action=history`, `Special:AbuseLog/{id}`); never a title, a text, a
   * summary, a preview or an account name.
   */
-/** What the operator declined: the planned global lock (its outcome `None`, the global account
-  * untouched), and the wikis whose plan the decline changed and that the operator did not then
-  * accept.
-  */
-final case class Declined(lock: Option[Stop.GlobalLock], sites: Set[String]):
-  override def toString: String = s"Declined(lock ${lock.isDefined}, ${sites.size} wikis)"
-
-object Declined:
-  val Nothing: Declined = Declined(None, Set.empty)
-
 object Report:
 
   /** [[render]] of a run that searched every wiki. */
@@ -31,8 +33,8 @@ object Report:
     * `notSearched` (a wiki the central wiki could not place, or one the bot could not open or
     * search; `why` is the bot's own text or a `SafeError` description), followed, when `outcomes`
     * holds the wiki's block made before the search, by its outcome. A `declined` lock is
-    * `global lock: declined (not applied)`, and a wiki of `declined.sites` is
-    * `not applied (lock declined)`.
+    * `global lock: declined (not applied)`, and a wiki of `declined.sites` without a verification
+    * has the state given there.
     */
   def render(
       plan: Plan,
@@ -52,9 +54,7 @@ object Report:
       val out = outcomes.find(_.site.id == sp.site.id)
       val check = checks.find(_.site.id == sp.site.id)
       val handOffs = sp.handOffs ++ out.fold(Vector.empty[HandOff])(_.handOffs)
-      val state =
-        if declined.sites(sp.site.id) && check.isEmpty then DeclinedState
-        else this.state(sp, out, check)
+      val state = this.state(sp, out, check, declined)
       val cleanLine = out.fold(s"clean edits: ${sp.clean.size} planned, not applied") { o =>
         val failed = o.clean.collect {
           case (e, r) if r != Outcome.Done => s"page ${e.pageId}: ${outcome(r)}"
@@ -114,8 +114,26 @@ object Report:
     }
     (head +: (sites ++ unsearched)).mkString("", "\n", "\n")
 
+  /** The state of a wiki the operator answered `no` about. */
+  val NotApplied: String = "not applied"
+
   /** The state of a wiki left unapplied because the operator declined the global lock. */
   val DeclinedState: String = "not applied (lock declined)"
+
+  /** The state of a wiki planned again because the global lock was not done, and not accepted. */
+  val LockNotDoneState: String = "not applied (lock not done)"
+
+  /** [[state]], or the state `declined` gives a wiki that was not applied and so not verified. */
+  def state(
+      plan: SitePlan,
+      outcome: Option[SiteOutcome],
+      check: Option[Verification],
+      declined: Declined
+  ): String =
+    declined.sites
+      .get(plan.site.id)
+      .filter(_ => check.isEmpty)
+      .getOrElse(state(plan, outcome, check))
 
   /** A wiki's state after the run: `rerun` (something planned is not hidden or the account acted
     * during the run), `check` (something matched is still visible, or the account was to be stopped

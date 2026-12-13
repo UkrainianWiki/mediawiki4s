@@ -185,7 +185,7 @@ private final class RunSession(
       val notSearched = unplaced ++ unopened ++ searched.failed
       val plan = planOf(sensitive, global, searched.inputs.map(_._2), global.rights)
       show(plan, sensitive, stopped, notSearched)
-      val toApply = choose(plan, stopped).map(decide(_, plan, sensitive, global, searched, stopped))
+      val toApply = confirm(plan, sensitive, global, searched, stopped)
       val applied = applyChosen(toApply, plan, sensitive, ready, searched, stopped)
       val checks = verify(applied, sensitive, global, searched)
       report(applied, checks, notSearched)
@@ -308,67 +308,88 @@ private final class RunSession(
     sp.stop.exists(_ => !stopped.blocks.get(sp.site.id).contains(Outcome.Done)) ||
       sp.clean.nonEmpty || sp.suppressions.nonEmpty
 
-  /** What the operator applies: everything (`yes`), nothing (any other answer), or the lock and
-    * each wiki with work by its own answer (`per wiki`); a wiki without work is taken too, so that
-    * it is verified.
+  /** What the operator applies, asked and decided in this order:
+    *
+    *   - `apply? (yes / no / per wiki)`: any answer but `yes` or `per wiki` applies nothing;
+    *   - the global lock still to send: taken with `yes`, asked about with `per wiki`, and sent at
+    *     once when taken, before anything is asked about a wiki;
+    *   - when the lock was declined or is not done, every wiki is planned again without it (the
+    *     author hidden item by item, the local blocks), which the operator is told; the plan shown
+    *     relied on it;
+    *   - the wikis with work: with `per wiki` each is asked about, its new plan shown first when
+    *     the wikis were planned again; with `yes` each is taken, except one whose plan changed,
+    *     which is shown and asked about. A wiki without work is taken too, so that it is verified.
+    *
+    * A wiki not taken is reported [[Report.NotApplied]], or, when its plan changed,
+    * [[Report.DeclinedState]] or [[Report.LockNotDoneState]].
     */
-  private def choose(plan: Plan, stopped: StopFirst): Option[Choice] =
-    val pending = pendingGlobal(plan, stopped)
-    val all = plan.sites.map(_.site.id).toSet
-    val working = plan.sites.filter(hasWork(_, stopped))
-    if pending.isEmpty && working.isEmpty then
-      say("nothing to apply")
-      Some(Choice(lock = false, lockDeclined = false, all, answered = Set.empty))
-    else
-      ask("apply? (yes / no / per wiki) ") match
-        case "yes"      => Some(Choice(pending.isDefined, lockDeclined = false, all, all))
-        case "per wiki" =>
-          val lock = pending.isDefined && ask("apply the global lock? (yes / no) ") == "yes"
-          val chosen = working
-            .filter(sp => ask(s"apply on ${sp.site.id}? (yes / no) ") == "yes")
-            .map(_.site.id)
-            .toSet
-          val idle = plan.sites.filterNot(hasWork(_, stopped)).map(_.site.id)
-          Some(Choice(lock, pending.isDefined && !lock, chosen ++ idle, chosen))
-        case _ =>
-          say("nothing applied")
-          None
-
-  /** The plan to apply and the wikis to apply it on. As shown, unless the operator declined the
-    * global lock: then every wiki is planned again without it (the author hidden item by item, the
-    * local blocks), which the operator is told, and applied are (a) the wikis answered `yes`, (b)
-    * the wikis still without work, and (c) each wiki that was without work in the shown plan and
-    * has work in the new one, once its new plan is shown and the operator answers `yes` to it; a
-    * wiki of (c) not accepted is left unapplied and reported as declined.
-    */
-  private def decide(
-      choice: Choice,
+  private def confirm(
       shown: Plan,
       sensitive: Sensitive,
       global: Global,
       searched: Searched,
       stopped: StopFirst
-  ): ToApply =
-    if !choice.lockDeclined then ToApply(choice.lock, choice.sites, shown, Declined.Nothing)
+  ): Option[ToApply] =
+    val pending = pendingGlobal(shown, stopped)
+    val working = shown.sites.filter(hasWork(_, stopped))
+    if pending.isEmpty && working.isEmpty then
+      say("nothing to apply")
+      Some(ToApply(shown.sites.map(_.site.id).toSet, shown, stopped.lock, Declined.Nothing))
     else
-      say(
-        "the global lock declined: the wikis are planned again without it " +
-          "(the author hidden item by item, local blocks)"
-      )
-      val again = planOf(sensitive, global, searched.inputs.map(_._2), Set.empty)
-      val wasIdle = shown.sites.filterNot(hasWork(_, stopped)).map(_.site.id).toSet
-      val (idle, working) = again.sites.partition(sp => !hasWork(sp, stopped))
-      val gained = working.filter(sp => wasIdle(sp.site.id) && !choice.answered(sp.site.id))
-      val accepted = gained.filter { sp =>
-        siteLines(sp, sensitive, stopped).foreach(say)
-        ask(s"apply on ${sp.site.id}? (yes / no) ") == "yes"
-      }
-      val sites = choice.answered ++ idle.map(_.site.id) ++ accepted.map(_.site.id)
-      val left = gained.map(_.site.id).toSet -- accepted.map(_.site.id)
-      ToApply(lock = false, sites, again, Declined(pendingGlobal(shown, stopped), left))
+      ask("apply? (yes / no / per wiki) ") match
+        case answer @ ("yes" | "per wiki") =>
+          val perWiki = answer == "per wiki"
+          val taken =
+            pending.isDefined && (!perWiki || ask("apply the global lock? (yes / no) ") == "yes")
+          val lockOutcome = pending.filter(_ => taken).map { lock =>
+            val outcome = Applier.global(central.get, name, lock, texts)
+            say(s"global lock: ${Report.outcome(outcome)}")
+            outcome
+          }
+          val declined = pending.isDefined && !taken
+          val notDone = lockOutcome.exists(_ != Outcome.Done)
+          val plan =
+            if declined then
+              say(
+                "the global lock declined: the wikis are planned again without it " +
+                  "(the author hidden item by item, local blocks)"
+              )
+              planOf(sensitive, global, searched.inputs.map(_._2), Set.empty)
+            else if notDone then
+              say(
+                "the global lock was not done: the wikis are planned again without it " +
+                  "(the author hidden item by item, local blocks)"
+              )
+              planOf(sensitive, global, searched.inputs.map(_._2), Set.empty)
+                .copy(global = shown.global)
+            else shown
+          val replanned = declined || notDone
+          def changed(sp: SitePlan) = !shown.sites.contains(sp)
+          val (idle, withWork) = plan.sites.partition(!hasWork(_, stopped))
+          val accepted = withWork.filter { sp =>
+            if perWiki || changed(sp) then
+              if replanned then siteLines(sp, sensitive, stopped).foreach(say)
+              ask(s"apply on ${sp.site.id}? (yes / no) ") == "yes"
+            else true
+          }
+          val chosen = (idle ++ accepted).map(_.site.id).toSet
+          val left = withWork.filterNot(accepted.contains).map { sp =>
+            val state =
+              if !changed(sp) then Report.NotApplied
+              else if declined then Report.DeclinedState
+              else Report.LockNotDoneState
+            sp.site.id -> state
+          }
+          val lockState = lockOutcome.orElse(stopped.lock)
+          val unapplied = Declined(pending.filter(_ => declined), left.toMap)
+          Some(ToApply(chosen, plan, lockState, unapplied))
+        case _ =>
+          say("nothing applied")
+          None
 
-  /** The global lock (when chosen), then every chosen wiki at once; a block already done by a stop
-    * first is not sent again and keeps its outcome, also on a wiki not applied or not searched.
+  /** Every chosen wiki at once (the global lock was sent when the operator took it); a block
+    * already done by a stop first is not sent again and keeps its outcome, also on a wiki not
+    * applied or not searched.
     */
   private def applyChosen(
       toApply: Option[ToApply],
@@ -381,12 +402,7 @@ private final class RunSession(
     val plan = toApply.fold(shown)(_.plan)
     val chosen = toApply.fold(Set.empty[String])(_.sites)
     val declined = toApply.fold(Declined.Nothing)(_.declined)
-    val globalOutcome = toApply match
-      case Some(t) if t.lock =>
-        val outcome = Applier.global(central.get, name, pendingGlobal(shown, stopped).get, texts)
-        say(s"global lock: ${Report.outcome(outcome)}")
-        Some(outcome)
-      case _ => stopped.lock
+    val globalOutcome = toApply.fold(stopped.lock)(_.global)
     val byId = searched.inputs.map((o, _) => o.site.id -> o).toMap
     val chosenPlans = plan.sites.filter(sp => chosen(sp.site.id))
     val applied = FanOut.each(chosenPlans, options.parallelism) { sp =>
@@ -458,10 +474,7 @@ private final class RunSession(
     }
     val states = plan.sites.map { sp =>
       val check = checks.find(_.site.id == sp.site.id)
-      sp.site.id -> (
-        if declined.sites(sp.site.id) && check.isEmpty then Report.DeclinedState
-        else Report.state(sp, outcomes.find(_.site.id == sp.site.id), check)
-      )
+      sp.site.id -> Report.state(sp, outcomes.find(_.site.id == sp.site.id), check, declined)
     }
     // A declined lock leaves the global account untouched: something is left.
     val lock = declined.lock.map(_ => "global lock" -> "declined").toVector
@@ -583,19 +596,14 @@ private final case class Applied(
     declined: Declined
 )
 
-/** The plan to apply, whether to send the global lock, the wikis to apply it on, and what the
-  * operator declined.
+/** The plan to apply, the wikis to apply it on, the global lock's outcome (sent at the
+  * confirmation, or by a stop first) and what the operator did not apply.
   */
-private final case class ToApply(lock: Boolean, sites: Set[String], plan: Plan, declined: Declined)
-
-/** What the operator chose to apply: the global lock, whether a pending lock was declined, the
-  * wikis by id (those answered `yes` and those without work), and those answered `yes`.
-  */
-private final case class Choice(
-    lock: Boolean,
-    lockDeclined: Boolean,
+private final case class ToApply(
     sites: Set[String],
-    answered: Set[String]
+    plan: Plan,
+    global: Option[Outcome],
+    declined: Declined
 )
 
 /** The bot's entry point: the options, the credentials from the environment, the console, one

@@ -145,7 +145,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
     h.run(twoSites, terminal) shouldBe 1
     h.scenes(0).fake.writes should not be empty
     h.scenes(1).fake.writes shouldBe empty
-    terminal.text should include("wiki b: not verified")
+    terminal.lines should contain("wiki b: not applied")
   }
 
   it should "refuse a text that matches a sensitive string before anything is sent" in {
@@ -465,6 +465,63 @@ class RunSpec extends AnyFlatSpec with Matchers:
       Hidden(true, false, false, true)
     terminal.lines.find(_.startsWith("wiki a: ")).get should not include "check"
     terminal.text should include("revisions saved on the way that carry a string: 1, 1 hidden")
+  }
+
+  it should "ask about the global lock first, then show each wiki's new plan before asking" in {
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB))
+    fakeCentral.grant("centralauth-lock", "centralauth-suppress")
+    val h = Harness(scenes(), central = Some(fakeCentral))
+    val terminal = ScriptedTerminal(
+      Vector(Street, Person),
+      {
+        case p if p.startsWith("apply?")      => "per wiki"
+        case p if p.startsWith("apply on a?") => "yes"
+        case _                                => "no"
+      }
+    )
+    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe 1
+    val events = terminal.events
+    val lockAsked = events.indexWhere(_.startsWith("prompt: apply the global lock?"))
+    lockAsked should be >= 0
+    lockAsked should be < events.indexWhere(_.startsWith("prompt: apply on"))
+    // Wiki a was shown with the name hidden by the lock; it is asked about on its new plan,
+    // shown first, with the local block and the authors hidden item by item.
+    val askedA = events.indexWhere(_.startsWith("prompt: apply on a?"))
+    val shownA = events.take(askedA).filter(_.startsWith("line: wiki a: oversighters"))
+    shownA.head should include("stop: none")
+    shownA.last should include("stop: block (hide name no)")
+    terminal.lines should contain("wiki b: not applied (lock declined)")
+  }
+
+  it should "plan the wikis again and ask before writing when the global lock is not done" in {
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB))
+    fakeCentral.grant("centralauth-lock", "centralauth-suppress")
+    fakeCentral.refuseLocks("internal_api_error")
+    val h = Harness(scenes(), central = Some(fakeCentral))
+    val terminal = ScriptedTerminal(
+      Vector(Street, Person),
+      {
+        case p if p.startsWith("apply?")      => "yes"
+        case p if p.startsWith("apply on a?") => "yes"
+        case _                                => "no"
+      }
+    )
+    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe 1
+    fakeCentral.locks.map(_.hide) shouldBe Vector(true)
+    terminal.lines.count(_.startsWith("the global lock was not done")) shouldBe 1
+    // Each wiki's new plan is shown and asked about before anything is written there.
+    terminal.prompts.count(_.startsWith("apply on a?")) shouldBe 1
+    terminal.prompts.count(_.startsWith("apply on b?")) shouldBe 1
+    val writes = h.scenes(0).fake.writes
+    writes should contain(FakeWrite.Blocked(Vandal, false, false, "Abuse"))
+    writes
+      .collect { case FakeWrite.Suppressed(s, _) => s.hide }
+      .exists(_(Part.Author)) shouldBe true
+    h.scenes(1).fake.writes shouldBe empty
+    terminal.lines should contain("global lock (hide name yes): refused internal_api_error")
+    terminal.lines should contain("wiki b: not applied (lock not done)")
   }
 
   it should "say where the strings come from when they are read from a file, and never delete it" in {

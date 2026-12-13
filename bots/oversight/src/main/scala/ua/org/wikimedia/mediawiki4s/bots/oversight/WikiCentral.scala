@@ -20,13 +20,13 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
 
   private given m: MonadError[F] = wiki.monad
 
-  /** The global account: its lock, its global edit count, the wikis it is attached to and the wikis
-    * where a local account of the name is not attached, each a `Site.wikimedia` of its database
-    * name and the url the central wiki's site matrix gives (one `action=sitematrix` read; an
-    * attached wiki the matrix lacks keeps the url CentralAuth sent). An unattached wiki the matrix
-    * cannot place is in `unplaced`, never dropped. A closed or private wiki is placed like any
-    * other: the account's edits are still there, and the operator's rights there decide what can be
-    * done.
+  /** The global account: its lock and hide, its global edit count, the wikis it is attached to and
+    * the wikis where a local account of the name is not attached, each a `Site.wikimedia` of its
+    * database name and the url the central wiki's site matrix gives (one `action=sitematrix` read;
+    * an attached wiki the matrix lacks keeps the url CentralAuth sent). An unattached wiki the
+    * matrix cannot place is in `unplaced`, never dropped. A closed or private wiki is placed like
+    * any other: the account's edits are still there, and the operator's rights there decide what
+    * can be done.
     */
   def account(name: String): F[Option[GlobalAccount]] =
     val fields =
@@ -44,7 +44,8 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
               a.editcount,
               a.merged.map(w => site(w.wiki, matrix.get(w.wiki).fold(w.url)(_.url))),
               placed.map(w => site(w, matrix(w).url)),
-              unplaced
+              unplaced,
+              a.hidden
             )
           )
         }

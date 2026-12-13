@@ -1132,7 +1132,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     try use(WikiCentral(fx.wiki))
     finally fx.backend.assertExhausted()
 
-  "WikiCentral.account" should "read the global account with its attached and unattached wikis" in {
+  "WikiCentral.account" should "read the global account, its hide and its attached and unattached wikis" in {
     val account = central(
       Step.user(
         "action" -> "query",
@@ -1143,6 +1143,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         Reply.json(
           """{"batchcomplete":true,"query":{"globaluserinfo":{"home":"examplewiki","id":1001,
             |"registration":"2020-01-02T03:04:05Z","name":"ExampleVandal","locked":true,
+            |"hidden":true,
             |"merged":[{"wiki":"examplewiki","url":"https://example.org","id":9,
             | "timestamp":"2020-01-02T03:04:05Z","method":"new","editcount":40,
             | "registration":"2020-01-02T03:04:05Z"}],
@@ -1167,7 +1168,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           Site.wikimedia("closedwiki", "https://closed.example.org"),
           Site.wikimedia("privatewiki", "https://private.example.org")
         ),
-        unplaced = Vector("unknownwiki")
+        unplaced = Vector("unknownwiki"),
+        hidden = true
       )
     )
   }

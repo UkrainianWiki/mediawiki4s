@@ -127,6 +127,21 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     hideOf(pa, 30) shouldBe Set(Part.Summary, Part.Author)
   }
 
+  it should "not rely on the global hide for an account that is already hidden" in {
+    // A hide made earlier whose local suppression did not land (a block placed by someone else,
+    // a failed job, a job still queued): hiding again changes nothing, so the author is
+    // suppressed item by item and the account blocked here.
+    val a = Scene(siteA)
+    val hidden = global(10, siteA).map(_.copy(locked = true, hidden = true))
+    val p = plan(Steward, hidden, Vector(a.input()))
+    p.global shouldBe Some(Stop.GlobalLock(true))
+    val pa = p.sites.head
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
+    hideOf(pa, 10) shouldBe Set(Part.Text, Part.Author)
+    hideOf(pa, 30) shouldBe Set(Part.Summary, Part.Author)
+    pa.handOffs.map(_.reason) shouldBe Vector(HandOffReason.HideName)
+  }
+
   it should "plan no block for an account an infinite sitewide block stops" in {
     val p = plan(Set.empty, None, Vector(Scene(siteA, blocked = true, stopped = true).input()))
     p.sites.head.stop shouldBe None

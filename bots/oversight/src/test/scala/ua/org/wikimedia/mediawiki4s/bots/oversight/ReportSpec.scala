@@ -235,7 +235,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
   it should "say a declined lock was not applied, in the report and the saved plan" in {
     val a = Site("a", uri"http://localhost/a/api.php")
     val plan = Plan(None, Vector(SitePlan(a, 1, None, Vector.empty, Vector.empty, Vector.empty)))
-    val declined = Declined(Some(Stop.GlobalLock(true)), Set("a"))
+    val declined = Declined(Some(Stop.GlobalLock(true)), Map("a" -> Report.DeclinedState))
     val report = Report.render(plan, None, Vector.empty, Vector.empty, Vector.empty, declined)
     report.linesIterator.toVector.take(2) shouldBe
       Vector("global lock: declined (not applied)", "wiki a: not applied (lock declined)")

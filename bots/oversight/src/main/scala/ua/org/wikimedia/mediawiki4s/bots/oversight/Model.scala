@@ -78,14 +78,16 @@ final case class LocalAccount(id: Long, editCount: Long, blocked: Boolean, stopp
 
 /** A global account. `unplaced`: ids of wikis the account is attached to or has an unattached
   * account on that the central wiki could not place (no address), so no work runs there; the report
-  * lists them as wikis not searched.
+  * lists them as wikis not searched. `hidden`: the account is already hidden (at any level), so a
+  * hide asked now changes nothing on the wikis, where its local suppression may not have landed.
   */
 final case class GlobalAccount(
     locked: Boolean,
     editCount: Long,
     attached: Vector[Site],
     unattached: Vector[Site],
-    unplaced: Vector[String]
+    unplaced: Vector[String],
+    hidden: Boolean = false
 )
 
 enum Part:
