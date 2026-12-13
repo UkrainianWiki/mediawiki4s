@@ -123,3 +123,14 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
       Sensitive(Seq("x"), " ", NameLevel.Metadata)
     ).getMessage shouldBe "requirement failed: the sensitive name is blank"
   }
+
+  "nearMisses" should "count a string glued to letters or digits, which it does not match" in {
+    street.nearMisses("x1 Example Street") shouldBe 1
+    street.nearMisses("1 Example Streets, and 11 example street") shouldBe 2
+    street.nearMisses("1 Example Street") shouldBe 0
+    street.nearMisses("at 1 Example Street; x1 Example Street") shouldBe 1
+    street.nearMisses("nothing here") shouldBe 0
+    Matcher(Seq("ExampleVandal")).nearMisses("by ExampleVandal2") shouldBe 1
+    // Within a whole match of a longer string: not a near miss.
+    Matcher(Seq("Example", "1 Example Street")).nearMisses("1 Example Street") shouldBe 0
+  }

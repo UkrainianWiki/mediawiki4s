@@ -34,7 +34,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", "ExampleUser", "a", "first", t(1))
     fake.log("move", "move", "ExampleUser", Some("Page"), t(3))
     fake.edit("Page", Vandal, "b", "second", t(2))
-    val w = fake.reader().window(t(2))
+    val w = Forwarding.rows(fake.reader(), t(2))
     w.map(c => (c.kind, c.timestamp)) shouldBe Vector(("edit", t(2)), ("log", t(3)))
     w.head.oldRevId should not be empty
   }
@@ -43,7 +43,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     val id = fake.log("move", "move", Vandal, Some(Street), t(1), params = Vector("Elsewhere"))
     fake.revdelLog(id, Hidden(text = true, comment = true, user = false, suppressed = true))
-    val c = fake.reader(anonymous = true).window(t(0)).head
+    val c = Forwarding.rows(fake.reader(anonymous = true), t(0)).head
     (c.title, c.logParams, c.comment, c.logId) shouldBe ("", Vector.empty, None, Some(id))
   }
 
@@ -52,7 +52,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", Vandal, "a", "x", t(1))
     fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse")
     // The edit's user is masked; the block's own log entry, by the operator, follows it.
-    fake.reader(anonymous = true).window(t(0)).map(c => (c.kind, c.user)) shouldBe
+    Forwarding.rows(fake.reader(anonymous = true), t(0)).map(c => (c.kind, c.user)) shouldBe
       Vector(("new", None), ("log", Some("ExampleAdmin")))
   }
 
@@ -62,7 +62,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", Vandal, "b", "x", t(2))
     fake.edit("Keep", "ExampleUser", "k", "x", t(2))
     fake.delete("Page", "ExampleAdmin", "spam", t(3))
-    fake.reader().window(t(0)).map(c => (c.kind, c.title)) shouldBe
+    Forwarding.rows(fake.reader(), t(0)).map(c => (c.kind, c.title)) shouldBe
       Vector(("new", "Keep"), ("log", "Page"))
   }
 
@@ -89,11 +89,12 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.reader().content(Seq(r1)) shouldBe Map(r1 -> Some("secret"))
   }
 
-  it should "give the changed lines of a line diff" in {
+  it should "give the changed lines of a line diff, with the unchanged lines around them" in {
     val fake = FakeSite(site)
     val r1 = fake.edit("Page", "ExampleUser", "one\ntwo\nthree", "x", t(1))
     val r2 = fake.edit("Page", "ExampleUser", "one\n2\nthree\nfour", "y", t(2))
-    fake.reader().diff(r1, r2) shouldBe Some(Diff(Vector("two"), Vector("2", "four")))
+    fake.reader().diff(r1, r2) shouldBe
+      Some(Diff(Vector("two"), Vector("2", "four"), Vector("one", "three")))
   }
 
   it should "start the history with the last revision before `since`" in {
@@ -211,7 +212,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val cur = fake.edit("Page", Vandal, "keep\nnear " + Street + " here", "y", t(2))
     val pid = fake.pageId("Page")
     val e = CleanEdit(site, pid, "Page", cur, CleanKind.Redact, "")
-    fake.writer.clean(e, "Removing personal data", matcher) shouldBe Outcome.Done
+    fake.writer.clean(e, "Removing personal data", matcher).outcome shouldBe Outcome.Done
     fake.text("Page") shouldBe Some("keep\nnear [removed] here")
     fake.writes shouldBe Vector(FakeWrite.Cleaned(e, "Removing personal data"))
   }
@@ -221,7 +222,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val r1 = fake.edit("Page", "ExampleUser", "good", "x", t(1))
     val cur = fake.edit("Page", Vandal, "bad " + Street, "y", t(2))
     val e = CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Restore(r1), "")
-    fake.writer.clean(e, "s", matcher) shouldBe Outcome.Done
+    fake.writer.clean(e, "s", matcher).outcome shouldBe Outcome.Done
     fake.text("Page") shouldBe Some("good")
     fake.reader().revisions(Seq(cur)).head.current shouldBe false
   }
@@ -232,18 +233,36 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val bad = fake.edit("Page", Vandal, "one\ntwo\n" + Street + "\nthree", "y", t(2))
     val cur = fake.edit("Page", "ExamplePatroller", "ONE\ntwo\n" + Street + "\nthree", "z", t(3))
     val e = CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Undo(Vector(bad)), "")
-    fake.writer.clean(e, "s", matcher) shouldBe Outcome.Done
+    fake.writer.clean(e, "s", matcher).outcome shouldBe Outcome.Done
     fake.text("Page") shouldBe Some("ONE\ntwo\nthree")
   }
 
-  it should "refuse an undo whose lines are gone" in {
+  it should "pass over an undo whose lines are gone, as the wiki's undofailure, and redact" in {
     val fake = FakeSite(site)
     fake.edit("Page", "ExampleUser", "one", "x", t(1))
     val bad = fake.edit("Page", Vandal, "one\n" + Street, "y", t(2))
-    val cur = fake.edit("Page", "ExamplePatroller", "one\nother", "z", t(3))
+    val cur = fake.edit("Page", "ExamplePatroller", "one\nother " + Street, "z", t(3))
     val e = CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Undo(Vector(bad)), "")
-    fake.writer.clean(e, "s", matcher) shouldBe Outcome.Refused("undofailure")
-    fake.text("Page") shouldBe Some("one\nother")
+    fake.writer.clean(e, "s", matcher).outcome shouldBe Outcome.Done
+    fake.text("Page") shouldBe Some("one\nother [removed]")
+  }
+
+  it should "save one revision per undo, and name an earlier one that still carries the string" in {
+    val fake = FakeSite(site)
+    fake.edit("Page", "ExampleUser", "one\ntwo", "x", t(1))
+    val a1 = fake.edit("Page", Vandal, "one\n" + Street + "\ntwo", "y", t(2))
+    val a2 = fake.edit("Page", Vandal, "one\n" + Street + "\ntwo\nmore", "y", t(3))
+    val cur = fake.edit("Page", "ExamplePatroller", "ONE\n" + Street + "\ntwo\nmore", "z", t(4))
+    val e =
+      CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Undo(Vector(a2, a1)), "")
+    val result = fake.writer.clean(e, "s", matcher)
+    result.outcome shouldBe Outcome.Done
+    result.saved should have size 2
+    // Undoing a2 alone leaves a1's string in the revision it saves.
+    result.carrying shouldBe result.saved.take(1)
+    result.saved.map(id => fake.reader().content(Seq(id))(id).exists(matcher.matches)) shouldBe
+      Vector(true, false)
+    fake.text("Page") shouldBe Some("ONE\ntwo")
   }
 
   "FakeSite pages" should "find backlinks, subpages and searches" in {

@@ -1,6 +1,6 @@
 # Oversight bot: cleaning up personal data posted across wikis
 
-Status: draft for the owner's approval, 2026-12-12. Branch `bots-oversight`, started from the Project 5 tip.
+Status: approved and planned ([the plan](../plans/2026-12-12-oversight-bot.md)), built on the branch `bots-oversight`, started from the Project 5 tip; the plan's decisions are recorded below ("Decisions of the plan"). Operator's guide: `bots/README.md`.
 
 ## Intent
 
@@ -82,7 +82,8 @@ bot supports all four combinations.
   the operator may not be alone.
 - The User-Agent carries the operator's contact (`MEDIAWIKI4S_USER_AGENT`); a Wikimedia host without
   one is refused, not warned about, because the bot writes.
-- Wikimedia keeps recent changes for 30 days (`$wgRCMaxAge`); the window sweep reaches no further.
+- Wikimedia keeps recent changes for 30 days (`$wgRCMaxAge`); an older window is read from every
+  revision (`list=allrevisions`) and every log entry instead (see "Decisions of the plan").
   CirrusSearch indexes current text only, with a lag of minutes. No API searches summaries or log
   comments.
 - `revisiondelete` takes at most 50 ids per request (500 with `apihighlimits`); the current
@@ -212,9 +213,12 @@ undoes each of the account's revisions (`action=edit` with `undo` and `undoafter
 edits. Where the current text still matches after that (an undo conflict, a noticeboard report that
 quotes the data, an editor who restored the vandal's version), the bot replaces only the matched
 passage with a neutral placeholder (`[removed]`). Every clean edit is in the plan as a masked diff and
-is made only after confirmation, so no one's other text is lost silently; it is saved with the
-library's guarded `edit` (based on the revision it read, an edit conflict read again). The bot's own
-summary is fixed and neutral and carries no string and no account name.
+is made only after confirmation, so no one's other text is lost silently; a restore and a redaction
+are saved with the library's guarded `edit` (based on the revision it read, an edit conflict read
+again), an undo without a guard (the later edits are what it keeps). Every revision a clean edit
+saves before its last is read back, and the text of one that still carries a string is suppressed
+with the older revisions (decided at the final review). The bot's own summary is fixed and neutral
+and carries no string and no account name.
 
 ### Search (decided: the builder's call, recorded)
 
@@ -337,6 +341,66 @@ types):
   hide, an unaware later edit, a noticeboard report), runs the bot, and verifies anonymously.
   CentralAuth is not installed: the global parts are covered by the scripted runs.
 - No test touches a real wiki.
+
+## Decisions of the plan (recorded)
+
+The plan's own decisions, and those taken while it was carried out, recorded here as built:
+
+- **No `AbuseLog` binding and no change to the `wikimedia` set.** The bot reads the ids of the
+  account's AbuseFilter log entries with one raw request (`list=abuselog`, `aflprop=ids`) and hands
+  each off as `Special:AbuseLog/{id}`.
+- **A second raw request**, decided at review: the central wiki's site matrix (`action=sitematrix`)
+  places each wiki of the global account by its database name; a wiki it cannot place is reported
+  as not searched, never dropped. A CentralAuth farm without SiteMatrix cannot run a global search.
+- **No `DeletedRevisions` prop binding.** Deleted revisions are read with `list=alldeletedrevisions`
+  only: by user for the seeds, by page for the followed pages, the deleted titles, the verification
+  and the suppression of deleted revisions (which `revisiondelete` knows by their timestamps).
+- **Old file versions** (`oldimage`, `filearchive`) are not searched. Each file the account
+  uploaded (its `upload` log entries) is handed off as `FileUploaded`: the upload log entry, and
+  `index.php?curid={pageId}&action=history` for the page the entry was made for (its `logpage`,
+  which follows the file through moves), none when that page does not exist now ("no page": the
+  file may have been deleted, or the id may be gone some other way).
+- **A bot that only tagged** the account's revision, over which the clean edit restores: a later
+  revision whose user is in the group `bot` and whose change removes no line but empty ones and
+  adds only template lines, `[[Category:…]]` lines (the canonical name) or empty lines, the
+  account's revision coming first. A changed, removed or replaced template or category is more
+  than tagging (the bot undoes instead), and so is a change the reader cannot see. The groups of
+  every dirty page's later editors are read once per wiki (50 names to a request).
+- **`--search-strings`** prints its warning first, before any string is asked for.
+- **Every link in the hand-off list is built from ids**, never from a title or a name: as built,
+  `index.php?curid={pageId}&action=delete`, `index.php?curid={pageId}&action=history` and
+  `Special:AbuseLog/{id}`.
+- **A wiki where the account never acted gets only the stop action**; a wiki where reports may sit
+  without the account (a noticeboard on Meta) is added by the operator with `--site` and `--since`.
+- **Diff sweep:** every edit of the window in every namespace, with no budget and no truncation
+  (owner's correction, 2026-12-12). When recent changes do not reach back to the window's start, the
+  window is read from `list=allrevisions` and `list=logevents` (decided at review, under the same
+  rule), never cut short silently.
+- **Every wiki at once** by default, one virtual thread each, `--parallelism N` to cap it (owner's
+  decision, 2026-12-12).
+- **Speed on a wiki where the operator has `noratelimit`** (owner's direction, 2026-12-12): no write
+  interval and `--writers N` logged-in sessions (default 4), the work split by page, reads included;
+  elsewhere one session with the library's write interval. Order of work on every wiki: the stop,
+  the clean edits, the summaries, authors and log entries, then older revisions' text.
+- **No `hidename`** (the login research): the bot blocks without the hide, suppresses the authors
+  item by item, hands off the name hide, and with a sensitive name suppresses the target of its own
+  block log entry.
+- **The global lock is asked about first** (decided at the final review): with `per wiki` it is
+  asked alone and sent at once; when declined, or sent and not done, every wiki is planned again
+  without it before any wiki is asked about, each wiki is asked on the plan it then has (shown
+  first), and the report says the lock was declined. An account that is already hidden is never
+  relied on to be hidden again: its wikis get the author suppressed item by item. CentralAuth
+  suppresses a hidden name on the wikis through the job queue, so a first verification may read
+  `rerun` or `check` until those jobs run.
+- **The window is folded as it is read** (decided at the final review, under the owner's rule
+  "clean all, never cap"): no sweep bound, and neither the finder nor the verifier holds the window
+  whole; every page deletion of the window has its deleted revisions read; `User:{name}` and
+  `User talk:{name}` are looked up by title; a diff the wiki refuses with `nosuchrevid` is a diff
+  the reader cannot see.
+- **Near misses** (decided at the final review): an occurrence of a string or the name that misses
+  the word boundary is counted in every text the search reads, never matched; a wiki with any reads
+  `check` with the count, for the operator to read by hand.
+- **`--lock`** plans the global lock on a steward's own list of wikis (`--site`), without `--global`.
 
 ## Left to the builder
 

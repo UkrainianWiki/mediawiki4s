@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import scala.util.control.NonFatal
 import sttp.monad.MonadError
 import ua.org.wikimedia.mediawiki4s.bots.{Parallel, SafeError, Site}
 
@@ -17,7 +18,9 @@ object Texts:
 
 /** What was done on one wiki. `handOffs` are those the applier added (a stopped clean edit, a
   * deleted revision sharing its timestamp); `entry` is the outcome of suppressing the block's own
-  * log entry (a block with `hideEntry`). Its text shows counts only.
+  * log entry (a block with `hideEntry`); `intermediate`, of suppressing the text of each revision a
+  * clean edit saved before its last that still carries a string ([[CleanResult.carrying]]). Its
+  * text shows counts only.
   */
 final case class SiteOutcome(
     site: Site,
@@ -25,11 +28,12 @@ final case class SiteOutcome(
     clean: Vector[(CleanEdit, Outcome)],
     items: Vector[ItemOutcome],
     handOffs: Vector[HandOff],
-    entry: Option[Outcome] = None
+    entry: Option[Outcome] = None,
+    intermediate: Vector[ItemOutcome] = Vector.empty
 ):
   override def toString: String =
     s"SiteOutcome(${site.id}, stop ${stop.fold("none")(_.toString)}, ${clean.size} clean edits, " +
-      s"${items.size} items, ${handOffs.size} hand-offs)"
+      s"${items.size} items, ${intermediate.size} intermediate, ${handOffs.size} hand-offs)"
 
 /** Carries out a reviewed plan. A write that fails is an `Outcome`, never an error in `F`. */
 object Applier:
@@ -71,6 +75,13 @@ object Applier:
     * order. A deleted revision refused as sharing its timestamp with an unplanned one
     * (`WikiSiteWriter.SameTimestamp`) is also handed off (`HandOffReason.SameTimestamp`) with its
     * planned parts.
+    *
+    * A clean edit that saved more than one revision (undos, then a redaction) names those of them
+    * before its last whose text still carries a string; each gets its text suppressed in the text
+    * step, merged with the planned suppressions of its page, and its outcome is in
+    * `SiteOutcome.intermediate`. A clean edit that saved something and then stopped leaves its last
+    * revision current: that revision is handed off (`CleanEditStopped`), and the planned text
+    * suppression of the plan's base revision, no longer current, is kept.
     */
   def site[F[_]](
       writers: Vector[SiteWriter[F]],
@@ -99,29 +110,45 @@ object Applier:
     }
     m.flatMap(withEntry) { (stop, entry) =>
       val cleaning = work(plan.clean)(e => Some(e.pageId)) { (writer, edit) =>
-        safely(writer.clean(edit, texts.summary, matcher))
+        safelyClean(writer.clean(edit, texts.summary, matcher))
       }
-      m.flatMap(m.map(cleaning)(plan.clean.zip(_))) { clean =>
-        val failed = clean.collect { case (e, o) if o != Outcome.Done => (e, o) }
+      m.flatMap(m.map(cleaning)(plan.clean.zip(_))) { results =>
+        val clean = results.map((e, r) => (e, r.outcome))
+        val failed = results.filter(_._2.outcome != Outcome.Done)
+        // A failed clean edit that saved nothing leaves the plan's base revision current.
         val suppressions = withoutText(
           plan.suppressions,
-          failed.collect { case (e, o) if !Outdated(o) => e }
+          failed.collect { case (e, r) if !Outdated(r.outcome) && r.saved.isEmpty => e }
         )
         val stopped = failed.collect {
-          case (e, o) if o != Outcome.Refused(WikiSiteWriter.NoChange) => e
+          case (e, r) if r.outcome != Outcome.Refused(WikiSiteWriter.NoChange) =>
+            (e, r.saved.lastOption.getOrElse(e.baseRevId))
         }
-        val handOffs = stopped.map(e =>
+        val handOffs = stopped.map((e, current) =>
           HandOff(
             plan.site,
-            Some(ItemRef(plan.site, ItemType.Revision, e.baseRevId, Some(e.pageId), None)),
+            Some(ItemRef(plan.site, ItemType.Revision, current, Some(e.pageId), None)),
             Set(Part.Text),
             HandOffReason.CleanEditStopped,
             Some(s"index.php?curid=${e.pageId}&action=delete")
           )
         )
+        val carrying = results.collect {
+          case (e, r) if r.carrying.nonEmpty =>
+            Suppression(
+              plan.site,
+              ItemType.Revision,
+              Some(e.title),
+              r.carrying.distinct.sorted,
+              Set(Part.Text),
+              Some(e.pageId)
+            )
+        }
         val send = (part: Vector[Suppression]) =>
           work(part)(pageOf)((writer, s) => suppressOne(writer, plan.site, s, texts.revdelReason))
-        m.map(suppressAll(send, suppressions)) { items =>
+        val planned = suppressions.map(_.ids.size).sum
+        m.map(suppressAll(send, suppressions ++ carrying)) { all =>
+          val (items, intermediate) = all.splitAt(planned)
           val parts = plan.suppressions
             .flatMap(s => s.ids.map(id => (s.itemType, id) -> s.hide))
             .groupMapReduce(_._1)(_._2)(_ ++ _)
@@ -132,7 +159,7 @@ object Applier:
               val hide = parts.getOrElse((i.item.itemType, i.item.id), Set.empty[Part])
               HandOff(plan.site, Some(i.item), hide, HandOffReason.SameTimestamp, None)
             }
-          SiteOutcome(plan.site, stop, clean, items, handOffs ++ shared, entry)
+          SiteOutcome(plan.site, stop, clean, items, handOffs ++ shared, entry, intermediate)
         }
       }
     }
@@ -175,8 +202,16 @@ object Applier:
     Set(Outcome.Refused(WikiSiteWriter.NoChange), Outcome.Refused(WikiSiteWriter.Moved))
 
   private def safely[F[_]](action: => F[Outcome])(using m: MonadError[F]): F[Outcome] =
-    m.handleError(m.suspend(action)) { case e: Throwable =>
+    m.handleError(m.suspend(action)) { case NonFatal(e) =>
       m.unit(Outcome.Failed(SafeError.describe(e)): Outcome)
+    }
+
+  /** [[safely]] for a clean edit: a failure names no revision saved (the verifier reads the
+    * operator's revisions on the page again).
+    */
+  private def safelyClean[F[_]](action: => F[CleanResult])(using m: MonadError[F]): F[CleanResult] =
+    m.handleError(m.suspend(action)) { case NonFatal(e) =>
+      m.unit(CleanResult(Outcome.Failed(SafeError.describe(e))))
     }
 
   /** The page that decides a suppression's writer: a revision suppression's page id. */
@@ -252,7 +287,7 @@ object Applier:
       s: Suppression,
       reason: String
   )(using m: MonadError[F]): F[Vector[ItemOutcome]] =
-    m.handleError(m.suspend(writer.suppress(s, reason))) { case e: Throwable =>
+    m.handleError(m.suspend(writer.suppress(s, reason))) { case NonFatal(e) =>
       val failed = Outcome.Failed(SafeError.describe(e))
       m.unit(s.ids.map(id => ItemOutcome(ItemRef(site, s.itemType, id, None, s.target), failed)))
     }

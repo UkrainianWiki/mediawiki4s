@@ -25,6 +25,27 @@ final class Matcher private (
       yield (n.starts(i), n.ends(i + needle.length - 1))
       Matcher.merge(found.sorted)
 
+  /** The occurrences of a pattern in `text` that do not match because a letter, digit or mark is
+    * right before or after them (`x1 Example Street`, `ExampleVandal2`), outside every whole match.
+    * They are counted, never matched: such a copy may or may not be the string, so a person reads
+    * it.
+    */
+  def nearMisses(text: String): Int =
+    if needles.isEmpty then 0
+    else
+      val n = Matcher.Normalised.of(text).text
+      val whole = for
+        needle <- needles
+        i <- Matcher.occurrences(n, needle)
+      yield (i, i + needle.length)
+      val near = for
+        needle <- needles
+        i <- Matcher.occurrences(n, needle, bounded = false)
+        span = (i, i + needle.length)
+        if !whole.exists((s, e) => s <= span._1 && span._2 <= e)
+      yield span
+      near.distinct.size
+
   /** The text with each matched passage replaced by the placeholder. */
   def redact(text: String, placeholder: String = "[removed]"): String =
     val sb = new StringBuilder
@@ -84,14 +105,17 @@ object Matcher:
     'ӏ' -> 'l'
   ).map((k, v) => k.toInt -> v)
 
-  private def occurrences(text: String, needle: String): Vector[Int] =
+  /** The starts of `needle` in `text` on word boundaries (`bounded`), or, with `bounded = false`,
+    * those that miss a boundary on either side.
+    */
+  private def occurrences(text: String, needle: String, bounded: Boolean = true): Vector[Int] =
     val out = Vector.newBuilder[Int]
     var i = text.indexOf(needle)
     while i >= 0 do
       val end = i + needle.length
       val before = i == 0 || !isWordChar(text.codePointBefore(i))
       val after = end == text.length || !isWordChar(text.codePointAt(end))
-      if before && after then out += i
+      if (before && after) == bounded then out += i
       i = text.indexOf(needle, i + 1)
     out.result()
 

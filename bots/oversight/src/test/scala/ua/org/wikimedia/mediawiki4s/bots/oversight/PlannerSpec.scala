@@ -127,6 +127,21 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     hideOf(pa, 30) shouldBe Set(Part.Summary, Part.Author)
   }
 
+  it should "not rely on the global hide for an account that is already hidden" in {
+    // A hide made earlier whose local suppression did not land (a block placed by someone else,
+    // a failed job, a job still queued): hiding again changes nothing, so the author is
+    // suppressed item by item and the account blocked here.
+    val a = Scene(siteA)
+    val hidden = global(10, siteA).map(_.copy(locked = true, hidden = true))
+    val p = plan(Steward, hidden, Vector(a.input()))
+    p.global shouldBe Some(Stop.GlobalLock(true))
+    val pa = p.sites.head
+    pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
+    hideOf(pa, 10) shouldBe Set(Part.Text, Part.Author)
+    hideOf(pa, 30) shouldBe Set(Part.Summary, Part.Author)
+    pa.handOffs.map(_.reason) shouldBe Vector(HandOffReason.HideName)
+  }
+
   it should "plan no block for an account an infinite sitewide block stops" in {
     val p = plan(Set.empty, None, Vector(Scene(siteA, blocked = true, stopped = true).input()))
     p.sites.head.stop shouldBe None
@@ -355,6 +370,68 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     sp.toString should not include Street
   }
 
+  it should "hand off each file the account uploaded, by the page id of the file's history" in {
+    val input = SiteInput(
+      found(siteA, Some(LocalAccount(7, 10, false, false)), Vector.empty)
+        .copy(uploads = Vector(FileUpload(40, Some(9)), FileUpload(41, None))),
+      oversighter,
+      0
+    )
+    val files = plan(Set.empty, None, Vector(input)).sites.head.handOffs
+      .filter(_.reason == HandOffReason.FileUploaded)
+    files shouldBe Vector(
+      HandOff(
+        siteA,
+        Some(ItemRef(siteA, ItemType.Logging, 40, Some(9), None)),
+        Set.empty,
+        HandOffReason.FileUploaded,
+        Some("index.php?curid=9&action=history")
+      ),
+      HandOff(
+        siteA,
+        Some(ItemRef(siteA, ItemType.Logging, 41, None, None)),
+        Set.empty,
+        HandOffReason.FileUploaded,
+        None
+      )
+    )
+  }
+
+  it should "restore over a bot's edit that only tagged the page, and undo over one that did more" in {
+    val vandal = rev(1, 11, Vandal)
+    val bot = rev(1, 12, "ExampleBot", current = true)
+    val findings =
+      Vector(finding(siteA, vandal, Part.Text, Part.Author), finding(siteA, bot, Part.Text))
+    def kind(tagged: Set[Long]) =
+      val page = dirty(bot, Vector(vandal, bot), Some(10)).copy(taggedByBots = tagged)
+      val input =
+        SiteInput(
+          found(siteA, Some(LocalAccount(7, 10, false, false)), findings, Vector(page)),
+          oversighter,
+          0
+        )
+      plan(Set.empty, None, Vector(input)).sites.head.clean.map(_.kind)
+    kind(Set(12)) shouldBe Vector(CleanKind.Restore(10))
+    kind(Set.empty) shouldBe Vector(CleanKind.Undo(Vector(11)))
+  }
+
+  it should "not restore when only tagging bots edited after the last clean revision" in {
+    val bot = rev(1, 12, "ExampleBot", current = true)
+    val page = dirty(bot, Vector(bot), Some(10)).copy(taggedByBots = Set(12))
+    val input = SiteInput(
+      found(
+        siteA,
+        Some(LocalAccount(7, 10, false, false)),
+        Vector(finding(siteA, bot, Part.Text)),
+        Vector(page)
+      ),
+      oversighter,
+      0
+    )
+    plan(Set.empty, None, Vector(input)).sites.head.clean.map(_.kind) shouldBe
+      Vector(CleanKind.Redact)
+  }
+
   it should "chunk by the operator's limit" in {
     val revs = (1L to 120L).map(i => rev(9, 100 + i, "ExampleUser")).toVector
     def input(op: UserInfo) =
@@ -427,4 +504,11 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     byType(ItemType.Revision).flatMap(_.pageId).toSet shouldBe Set(1L, 2L)
     byType(ItemType.Archive).map(_.pageId) shouldBe Vector(None)
     byType(ItemType.Logging).map(_.pageId) shouldBe Vector(None)
+  }
+
+  it should "carry the wiki's near misses into its plan" in {
+    val a = Scene(siteA)
+    val in = a.input()
+    val p = plan(Set.empty, None, Vector(in.copy(findings = in.findings.copy(nearMisses = 2))))
+    p.sites.head.nearMisses shouldBe 2
   }

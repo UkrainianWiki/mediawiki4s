@@ -38,7 +38,8 @@ class HistorySpec extends AnyFlatSpec with Matchers:
       r4 -> Carry.No,
       r5 -> Carry.No
     )
-    fake.reads("content") - before shouldBe 3
+    // The base, the addition, the edit beside the string (its context shows it) and the removal.
+    fake.reads("content") - before shouldBe 4
   }
 
   it should "follow a re-addition" in {
@@ -67,6 +68,24 @@ class HistorySpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     val r1 = fake.edit("Page", "ExampleUser", "a\nb", "c", t(1))
     val r2 = fake.edit("Page", Vandal, "1 Example\nStreet", "c", t(2))
+    val res = run(fake, Vector(r1, r2))
+    res(r1) shouldBe Carry.No
+    res(r2) shouldBe Carry.Yes
+  }
+
+  it should "see a line put inside a string split over lines" in {
+    val fake = FakeSite(site)
+    val r1 = fake.edit("Page", Vandal, "a\n1 Example\nStreet\nb", "c", t(1))
+    val r2 = fake.edit("Page", "ExampleUser", "a\n1 Example\nother\nStreet\nb", "c", t(2))
+    val res = run(fake, Vector(r1, r2))
+    res(r1) shouldBe Carry.Yes
+    res(r2) shouldBe Carry.No
+  }
+
+  it should "see a line taken from between the parts of a string split over lines" in {
+    val fake = FakeSite(site)
+    val r1 = fake.edit("Page", "ExampleUser", "a\n1 Example\nother\nStreet\nb", "c", t(1))
+    val r2 = fake.edit("Page", Vandal, "a\n1 Example\nStreet\nb", "c", t(2))
     val res = run(fake, Vector(r1, r2))
     res(r1) shouldBe Carry.No
     res(r2) shouldBe Carry.Yes

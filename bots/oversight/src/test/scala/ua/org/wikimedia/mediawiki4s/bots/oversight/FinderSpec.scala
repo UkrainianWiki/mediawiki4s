@@ -337,6 +337,69 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     finding(f, ItemType.Logging, suppressLog).map(_.parts) shouldBe Some(Set(Part.Summary))
   }
 
+  it should "read the archive of every page deleted in the window, its log carrying no string" in {
+    // Someone else's copy of the string on a page an administrator then deleted without naming
+    // it: nothing but the deletion log row of the window leads to it.
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    fake.edit("Page", Vandal, "a", "c", t(10))
+    val copied = fake.edit("Copy page", "ExampleUser", s"Copied: $Street", "c", t(20))
+    fake.delete("Copy page", "ExampleAdmin", "cleanup", t(21))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    finding(f, ItemType.Archive, copied).map(x => (x.parts, x.item.target)) shouldBe
+      Some((Set(Part.Text), Some("Copy page")))
+  }
+
+  it should "list the account's user page made before its first action, its title the name" in {
+    val fake = FakeSite(site)
+    fake.edit(s"User:$Vandal", "ExampleUser", "Hello", "c", t(1), ns = 2)
+    fake.edit("Page", Vandal, "a", "c", t(10))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    f.titleHits.map(_.title) shouldBe Vector(s"User:$Vandal")
+    // Not where the name is not sensitive: its title carries nothing then.
+    val plain = Sensitive(Seq(Street), Vandal, NameLevel.NotSensitive)
+    Finder.find(fake.reader(), plain, defaults, t(100)).titleHits shouldBe empty
+  }
+
+  it should "not take a page as dirty when its current text no longer matches" in {
+    // A string split over two lines, then a line put between them: a diff without its context
+    // shows no word of the string, so the history still reads the page as carrying it.
+    val fake = FakeSite(site)
+    val split = fake.edit("Page", Vandal, "1 Example\nStreet", "c", t(10))
+    val apart = fake.edit("Page", "ExampleUser", "1 Example\nother\nStreet", "c", t(11))
+    val noContext = new Forwarding(fake.reader()):
+      override def diff(from: Long, to: Long) =
+        fake.reader().diff(from, to).map(_.copy(context = Vector.empty))
+    val f = Finder.find(noContext, sensitive, defaults, t(100))
+    revision(f, split).map(_.parts) shouldBe Some(Set(Part.Text, Part.Author))
+    f.dirtyPages shouldBe empty
+    // Its current text was read: it does not carry, so it is no finding.
+    revision(f, apart) shouldBe None
+  }
+
+  it should "count the near misses of the texts it reads, and find nothing on them" in {
+    val fake = FakeSite(site)
+    fake.edit("Page", Vandal, s"a\nx$Street", "c", t(10))
+    fake.edit("Other page", "ExampleUser", "a", s"${Vandal}2", t(11))
+    fake.edit("Other page", "ExampleUser", s"b\n${Street}s", "c", t(12))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    f.findings.filter(_.parts.contains(Part.Text)) shouldBe empty
+    f.dirtyPages shouldBe empty
+    f.nearMisses should be > 0
+    Finder.find(FakeSite(site).reader(), sensitive, defaults, t(100)).nearMisses shouldBe 0
+  }
+
+  it should "find the same when the window comes a row at a time" in {
+    val whole = Scene()
+    val oneByOne = Scene()
+    oneByOne.fake.windowBatch(1)
+    val (a, b) = (whole.find(), oneByOne.find())
+    b.findings shouldBe a.findings
+    b.dirtyPages shouldBe a.dirtyPages
+    b.titleHits shouldBe a.titleHits
+    b.unreadable shouldBe a.unreadable
+  }
+
   it should "read the deleted revisions of a followed page" in {
     val fake = FakeSite(site)
     fake.edit("Mixed", "ExampleUser", "x", "c", t(20))
@@ -426,6 +489,126 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     finding(f, ItemType.Archive, redirect).map(_.parts) shouldBe Some(Set(Part.Text))
   }
 
+  it should "list each file the account uploaded once, by its page id, no page for a deleted file" in {
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    fake.edit("Article", "ExampleUser", "intro", "start", t(1))
+    fake.edit("Article", Vandal, s"intro\n$Street", "add", t(10))
+    val first = fake.upload("File:Example.jpg", Vandal, t(11))
+    fake.upload("File:Example.jpg", Vandal, t(12))
+    val gone = fake.upload("File:Gone.jpg", Vandal, t(13))
+    fake.delete("File:Gone.jpg", "ExampleAdmin", "deleted", t(14))
+    fake.upload("File:Other.jpg", "ExampleUser", t(15))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    f.uploads shouldBe Vector(
+      FileUpload(first, Some(fake.pageId("File:Example.jpg"))),
+      FileUpload(gone, None)
+    )
+    f.toString should not include "Example.jpg"
+  }
+
+  it should "list them on a wiki where the account did nothing else" in {
+    val fake = FakeSite(site)
+    val upload = fake.upload("File:Example.jpg", Vandal, t(11))
+    Finder.find(fake.reader(), sensitive, FindOptions(since = None), t(100)).uploads shouldBe
+      Vector(FileUpload(upload, Some(fake.pageId("File:Example.jpg"))))
+  }
+
+  it should "link a moved file by its page, and no page once the file is gone" in {
+    val fake = FakeSite(site)
+    val upload = fake.upload("File:Example.jpg", Vandal, t(11))
+    fake.move("File:Example.jpg", "File:Renamed.jpg", "ExampleAdmin", t(12))
+    val f = Finder.find(fake.reader(), sensitive, FindOptions(since = None), t(100))
+    f.uploads shouldBe Vector(FileUpload(upload, Some(fake.pageId("File:Renamed.jpg"))))
+    fake.delete("File:Renamed.jpg", "ExampleAdmin", "deleted", t(13))
+    Finder.find(fake.reader(), sensitive, FindOptions(since = None), t(100)).uploads shouldBe
+      Vector(FileUpload(upload, None))
+  }
+
+  /** A page whose current text carries the string: `base`, the account's edit adding the string,
+    * then `by`'s edit to `text`; read through `wrap`.
+    */
+  private def taggedAfter(
+      by: String,
+      bot: Boolean,
+      text: String,
+      base: String = "intro\nend",
+      wrap: SiteReader[sttp.shared.Identity] => SiteReader[sttp.shared.Identity] = identity
+  ): (Long, PageState) =
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    if bot then fake.bot(by)
+    fake.edit("Article", "ExampleUser", base, "start", t(1))
+    fake.edit("Article", Vandal, s"$base\n$Street", "add", t(10))
+    val later = fake.edit("Article", by, text, "tagging", t(11))
+    val f = Finder.find(wrap(fake.reader()), sensitive, defaults, t(100))
+    (later, f.dirtyPages.find(_.page.title == "Article").get)
+
+  it should "mark a bot's later edit that only added a template or a category as tagging" in {
+    for added <- Vector("{{Unreferenced|date=January 2026}}", "[[Category:Example]]", "") do
+      withClue(added) {
+        val (later, page) = taggedAfter(
+          "ExampleBot",
+          bot = true,
+          s"$added\nintro\nend\n$Street\n{{Stub}}"
+        )
+        page.taggedByBots shouldBe Set(later)
+      }
+  }
+
+  it should "not mark a bot's edit that changed the text, nor a person's template" in {
+    val (_, changed) =
+      taggedAfter("ExampleBot", bot = true, s"{{Unreferenced}}\nintro changed\nend\n$Street")
+    changed.taggedByBots shouldBe empty
+    val (_, person) = taggedAfter(Patroller, bot = false, s"{{Unreferenced}}\nintro\nend\n$Street")
+    person.taggedByBots shouldBe empty
+  }
+
+  it should "not mark a bot's change, removal or replacement of a template or a category line" in {
+    val cases = Vector(
+      // a one-line content template changed
+      (
+        "{{Infobox town|population=100}}\nintro",
+        s"{{Infobox town|population=200}}\nintro\n$Street"
+      ),
+      // a template line of the clean revision removed (a restore would bring it back)
+      ("{{Stub}}\nintro", s"intro\n$Street"),
+      // a recategorisation
+      ("[[Category:Towns]]\nintro", s"[[Category:Villages]]\nintro\n$Street")
+    )
+    for (base, text) <- cases do
+      withClue(text.linesIterator.next()) {
+        taggedAfter("ExampleBot", bot = true, text, base)._2.taggedByBots shouldBe empty
+      }
+  }
+
+  it should "not mark a bot's edit whose change the reader cannot see" in {
+    val (later, page) = taggedAfter(
+      "ExampleBot",
+      bot = true,
+      s"{{Unreferenced}}\nintro\nend\n$Street",
+      wrap = r => NoDiff(r)
+    )
+    page.taggedByBots should not contain later
+  }
+
+  it should "ask for the groups of every page's later editors in one read per wiki" in {
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    fake.bot("ExampleBot")
+    for page <- Vector("Article", "Other") do
+      fake.edit(page, "ExampleUser", "intro", "start", t(1))
+      fake.edit(page, Vandal, s"intro\n$Street", "add", t(10))
+      fake.edit(page, "ExampleBot", s"{{Stub}}\nintro\n$Street", "tagging", t(11))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    f.dirtyPages.map(_.taggedByBots.size) shouldBe Vector(1, 1)
+    fake.reads("bots") shouldBe 1
+  }
+
+  /** `inner` whose diffs the reader may not see. */
+  private final class NoDiff(inner: SiteReader[sttp.shared.Identity]) extends Forwarding(inner):
+    override def diff(from: Long, to: Long) = None
+
   /** `inner` for one worker of several: every read runs under `lock`, since the fake is not safe
     * for threads; `history` first calls `entered` with the worker's index and the page, outside the
     * lock.
@@ -449,7 +632,10 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def deletedOf(ns: Int, title: String) = locked(inner.deletedOf(ns, title))
     def logsBy(name: String) = locked(inner.logsBy(name))
     def logsAbout(title: String) = locked(inner.logsAbout(title))
-    def window(since: Instant) = locked(inner.window(since))
+    // The step may read through the other workers: it runs outside the lock.
+    def window[S](since: Instant, zero: S)(
+        step: (S, Vector[Change]) => sttp.shared.Identity[S]
+    ): S = step(zero, locked(Forwarding.rows(inner, since)))
     def history(pageId: Long, since: Instant) =
       entered(index, pageId)
       locked(inner.history(pageId, since))
@@ -460,6 +646,9 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def subpages(ns: Int, prefix: String) = locked(inner.subpages(ns, prefix))
     def search(query: String) = locked(inner.search(query))
     def abuseLog(name: String) = locked(inner.abuseLog(name))
+    def bots(names: Seq[String]) = locked(inner.bots(names))
+    def existing(pageIds: Seq[Long]) = locked(inner.existing(pageIds))
+    def pages(titles: Seq[String]) = locked(inner.pages(titles))
 
   "Finder over several readers" should "find what one reader finds" in {
     val scene = Scene()

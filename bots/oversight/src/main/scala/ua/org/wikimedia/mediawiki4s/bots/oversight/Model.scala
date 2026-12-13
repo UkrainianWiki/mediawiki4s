@@ -33,7 +33,10 @@ final case class ArchivedRev(
     hidden: Hidden
 )
 
-/** A log entry; `hidden.text` means the action and the target are hidden. */
+/** A log entry; `hidden.text` means the action and the target are hidden. `pageId`: the page the
+  * entry was made for (`logpage`), which stays with the page through moves; `None` when the entry
+  * was made for no page or its action is hidden. The page may no longer exist.
+  */
 final case class Log(
     logId: Long,
     logType: String,
@@ -44,9 +47,13 @@ final case class Log(
     comment: Option[String],
     params: Vector[String],
     timestamp: Instant,
-    hidden: Hidden
+    hidden: Hidden,
+    pageId: Option[Long] = None
 )
 
+/** One row of the window. A log entry's row carries its type and action (`""` when they are hidden
+  * from the reader, or for an edit).
+  */
 final case class Change(
     kind: String,
     ns: Int,
@@ -58,10 +65,19 @@ final case class Change(
     user: Option[String],
     comment: Option[String],
     logParams: Vector[String],
-    timestamp: Instant
+    timestamp: Instant,
+    logType: String = "",
+    logAction: String = ""
 )
 
-final case class Diff(removed: Vector[String], added: Vector[String])
+/** The lines a diff removed and added, and the unchanged lines it shows around them (`context`),
+  * which tell whether a change touched a string split over lines.
+  */
+final case class Diff(
+    removed: Vector[String],
+    added: Vector[String],
+    context: Vector[String] = Vector.empty
+)
 
 final case class PageRef(pageId: Long, ns: Int, title: String)
 
@@ -74,14 +90,16 @@ final case class LocalAccount(id: Long, editCount: Long, blocked: Boolean, stopp
 
 /** A global account. `unplaced`: ids of wikis the account is attached to or has an unattached
   * account on that the central wiki could not place (no address), so no work runs there; the report
-  * lists them as wikis not searched.
+  * lists them as wikis not searched. `hidden`: the account is already hidden (at any level), so a
+  * hide asked now changes nothing on the wikis, where its local suppression may not have landed.
   */
 final case class GlobalAccount(
     locked: Boolean,
     editCount: Long,
     attached: Vector[Site],
     unattached: Vector[Site],
-    unplaced: Vector[String]
+    unplaced: Vector[String],
+    hidden: Boolean = false
 )
 
 enum Part:
@@ -132,3 +150,17 @@ final case class CleanEdit(
     kind: CleanKind,
     preview: String
 )
+
+/** What a clean edit did: its outcome and the revisions it saved, oldest first. A clean edit may
+  * save more than one (an undo of each of the account's revisions, then a redaction); every saved
+  * revision but the last is public history, so `carrying` names those of them whose text still
+  * carries a string (or could not be read back), whose text the applier suppresses. Its text shows
+  * counts only.
+  */
+final case class CleanResult(
+    outcome: Outcome,
+    saved: Vector[Long] = Vector.empty,
+    carrying: Vector[Long] = Vector.empty
+):
+  override def toString: String =
+    s"CleanResult($outcome, ${saved.size} saved, ${carrying.size} carrying)"

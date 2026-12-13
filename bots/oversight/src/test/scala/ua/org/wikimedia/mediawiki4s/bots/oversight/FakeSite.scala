@@ -46,13 +46,15 @@ final class FakeSite(val site: Site):
       val comment: Option[String],
       val params: Vector[String],
       val timestamp: Instant,
-      var hidden: Hidden
+      var hidden: Hidden,
+      val page: Option[Long] = None
   )
   private final class UserRec(
       val id: Long,
       var editCount: Long,
       var blocked: Boolean,
-      var stopped: Boolean
+      var stopped: Boolean,
+      var bot: Boolean = false
   )
 
   private val pages = mutable.LinkedHashMap.empty[String, Long]
@@ -71,6 +73,8 @@ final class FakeSite(val site: Site):
   private var nextUser = 1L
   private var latest = Instant.EPOCH
   private var oversighterCount = 1
+  private var writesFrom = Instant.EPOCH
+  private var batch = Int.MaxValue
 
   // ---- builders ----
 
@@ -140,7 +144,9 @@ final class FakeSite(val site: Site):
     val id = nextLog
     nextLog += 1
     latest = if at.isAfter(latest) then at else latest
-    logs += LogRec(id, logType, action, ns, title, user, comment, params, at, hidden)
+    // The page the entry was made for (`logpage`): it stays with the page through moves.
+    val page = title.flatMap(pages.get)
+    logs += LogRec(id, logType, action, ns, title, user, comment, params, at, hidden, page)
     changes += Change(
       "log",
       ns,
@@ -152,7 +158,9 @@ final class FakeSite(val site: Site):
       Some(user),
       comment,
       params,
-      at
+      at,
+      logType,
+      action
     )
     id
 
@@ -192,6 +200,26 @@ final class FakeSite(val site: Site):
       logs.filter(_.user == name).foreach(l => l.hidden = hide(l.hidden))
       true
 
+  /** Puts the account in the group `bot`. */
+  def bot(name: String): Unit = users.getOrElseUpdate(name, newUser(0)).bot = true
+
+  /** An upload of the file `title` (a `File:` title) by `user`: the file page is created when it is
+    * new (a revision in namespace 6), and an `upload` log entry is made (`overwrite` when the file
+    * existed). Returns the log id.
+    */
+  def upload(title: String, user: String, at: Instant): Long =
+    val exists = pages.contains(title)
+    if !exists then edit(title, user, "", "upload", at, ns = 6)
+    log("upload", if exists then "overwrite" else "upload", user, Some(title), at, ns = 6)
+
+  /** The writer's revisions and log entries are made after `at` (the time a search started), and
+    * after every event so far.
+    */
+  def writesAfter(at: Instant): Unit = writesFrom = at
+
+  /** The window comes `n` rows a batch (the default: all in one). */
+  def windowBatch(n: Int): Unit = batch = n
+
   /** The number of members of the `suppress` group. */
   def oversighters(n: Int): Unit = oversighterCount = n
 
@@ -206,6 +234,10 @@ final class FakeSite(val site: Site):
   def text(title: String): Option[String] =
     pages.get(title).flatMap(pid => live.findLast(_.pageId == pid)).map(_.text)
 
+  /** Every revision made at or after `at`, oldest first: its id, its text and what is hidden. */
+  def savedSince(at: Instant): Vector[(Long, String, Hidden)] =
+    live.filterNot(_.timestamp.isBefore(at)).map(r => (r.revId, r.text, r.hidden)).toVector
+
   /** Every write received, in order. */
   def writes: Vector[FakeWrite] = written.toVector
 
@@ -219,6 +251,10 @@ final class FakeSite(val site: Site):
   // ---- internals ----
 
   private def missingRev(id: Long) = throw IllegalArgumentException(s"no revision $id")
+
+  /** The time of the writer's next revision or log entry. */
+  private def writeTime: Instant =
+    (if writesFrom.isAfter(latest) then writesFrom else latest).plusSeconds(1)
   private def newUser(count: Long): UserRec =
     nextUser += 1
     UserRec(nextUser - 1, count, blocked = false, stopped = false)
@@ -290,7 +326,8 @@ final class FakeSite(val site: Site):
         commentOf(l.hidden, l.comment),
         if textSeen then l.params else Vector.empty,
         l.timestamp,
-        l.hidden
+        l.hidden,
+        if textSeen then l.page else None
       )
     private def seenText(r: RevRec): Option[String] =
       if r.hidden.text && !sees(r.hidden) then None else Some(r.text)
@@ -352,24 +389,28 @@ final class FakeSite(val site: Site):
         .sortBy(_.timestamp)
         .map(logEntry)
         .toVector
-    def window(since: Instant): Vector[Change] =
+    def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => Identity[S]): S =
       count("window")
-      changes.toVector.filter(!_.timestamp.isBefore(since)).sortBy(_.timestamp).map { c =>
-        c.logId.flatMap(id => logs.find(_.logId == id)) match
-          case Some(l) =>
-            val e = logEntry(l)
-            c.copy(
-              title = e.title.getOrElse(""),
-              user = e.user,
-              comment = e.comment,
-              logParams = e.params
-            )
-          case None =>
-            val h = c.revId
-              .flatMap(id => (live ++ archive).find(_.revId == id))
-              .fold(Hidden.Visible)(_.hidden)
-            c.copy(user = c.user.flatMap(userOf(h, _)), comment = commentOf(h, c.comment))
-      }
+      val rows =
+        changes.toVector.filter(!_.timestamp.isBefore(since)).sortBy(_.timestamp).map { c =>
+          c.logId.flatMap(id => logs.find(_.logId == id)) match
+            case Some(l) =>
+              val e = logEntry(l)
+              c.copy(
+                title = e.title.getOrElse(""),
+                user = e.user,
+                comment = e.comment,
+                logParams = e.params,
+                logType = if e.action.isEmpty then "" else c.logType,
+                logAction = e.action
+              )
+            case None =>
+              val h = c.revId
+                .flatMap(id => (live ++ archive).find(_.revId == id))
+                .fold(Hidden.Visible)(_.hidden)
+              c.copy(user = c.user.flatMap(userOf(h, _)), comment = commentOf(h, c.comment))
+        }
+      rows.grouped(batch).foldLeft(zero)(step)
     def history(pageId: Long, since: Instant): Vector[Rev] =
       count("history")
       val all = live.filter(_.pageId == pageId).sortBy(_.timestamp).toVector
@@ -390,8 +431,17 @@ final class FakeSite(val site: Site):
         a <- live.find(_.revId == from).flatMap(seenText)
         b <- live.find(_.revId == to).flatMap(seenText)
       yield
-        val hs = hunks(lines(a), lines(b))
-        Diff(hs.flatMap(_.removed), hs.flatMap(_.added))
+        val old = lines(a)
+        val hs = hunks(old, lines(b))
+        // As the wiki's diff: up to two unchanged lines before and after each change.
+        val shown = hs.flatMap { h =>
+          val end = h.start + h.removed.size
+          ((h.start - 2).max(0) until h.start) ++ (end until (end + 2).min(old.size))
+        }
+        val context = shown.distinct.sorted.filterNot { i =>
+          hs.exists(h => i >= h.start && i < h.start + h.removed.size)
+        }
+        Diff(hs.flatMap(_.removed), hs.flatMap(_.added), context.map(old).toVector)
     def backlinks(title: String): Vector[PageRef] =
       count("backlinks")
       currentPages
@@ -407,10 +457,24 @@ final class FakeSite(val site: Site):
     def abuseLog(name: String): Vector[Long] =
       count("abuseLog")
       abuse.getOrElse(name, Vector.empty)
+    def bots(names: Seq[String]): Set[String] =
+      count("bots")
+      names.filter(n => users.get(n).exists(_.bot)).toSet
+    def existing(pageIds: Seq[Long]): Set[Long] =
+      count("existing")
+      pageIds.filter(FakeSite.this.pages.values.toSet).toSet
+    def pages(titles: Seq[String]): Vector[PageRef] =
+      count("pages")
+      titles.distinct
+        .flatMap(FakeSite.this.pages.get)
+        .flatMap { pid =>
+          live.findLast(_.pageId == pid).map(ref)
+        }
+        .toVector
 
     private def userSeen(h: Hidden): Boolean = !h.user || sees(h)
     private def currentPages: Vector[RevRec] =
-      pages.values.toVector.flatMap(pid => live.findLast(_.pageId == pid))
+      FakeSite.this.pages.values.toVector.flatMap(pid => live.findLast(_.pageId == pid))
     private def ref(r: RevRec): PageRef = PageRef(r.pageId, r.ns, r.title)
 
   private final class Writer extends SiteWriter[Identity]:
@@ -430,7 +494,7 @@ final class FakeSite(val site: Site):
             (live ++ archive).filter(_.user == name).foreach(r => r.hidden = hide(r.hidden))
             logs.filter(_.user == name).foreach(l => l.hidden = hide(l.hidden))
           val action = if reblock then "reblock" else "block"
-          log("block", action, OperatorName, Some(s"User:$name"), latest, ns = 2, Some(reason))
+          log("block", action, OperatorName, Some(s"User:$name"), writeTime, ns = 2, Some(reason))
           Outcome.Done
 
     def blockEntry(name: String): Option[Long] =
@@ -481,50 +545,73 @@ final class FakeSite(val site: Site):
         suppressed = true
       )
 
-    def clean(edit: CleanEdit, summary: String, matcher: Matcher): Outcome =
+    /** As [[WikiSiteWriter.clean]]: a restore or a redaction saves one revision; an undo saves one
+      * revision per undo (newest first; one the wiki refuses with `nosuchrevid` or `undofailure` is
+      * passed over), then the redaction of what still matches.
+      */
+    def clean(edit: CleanEdit, summary: String, matcher: Matcher): CleanResult =
       written += FakeWrite.Cleaned(edit, summary)
       val pageTitle = pages.collectFirst { case (t, id) if id == edit.pageId => t }
-      pageTitle.flatMap(_ => live.findLast(_.pageId == edit.pageId)) match
-        case None => Outcome.Refused("missingtitle")
+      def current = live.findLast(_.pageId == edit.pageId)
+      pageTitle.flatMap(_ => current) match
+        case None => CleanResult(Outcome.Refused("missingtitle"))
         // as WikiSiteWriter: a redaction (also after undos) reads the page and refuses a move
         case Some(_) if !restores(edit) && !pageTitle.contains(edit.title) =>
-          Outcome.Refused("moved")
+          CleanResult(Outcome.Refused("moved"))
         case Some(cur) =>
-          val result: Either[String, String] = edit.kind match
-            case CleanKind.Redact      => Right(matcher.redact(cur.text))
+          val saved = mutable.ArrayBuffer.empty[Long]
+          def save(text: String): Unit =
+            val c = current.get
+            if text != c.text then saved += saveRev(c, text, summary)
+          val outcome: Outcome = edit.kind match
+            case CleanKind.Redact =>
+              save(matcher.redact(cur.text))
+              if saved.isEmpty then Outcome.Refused("nochange") else Outcome.Done
             case CleanKind.Restore(id) =>
-              live.find(_.revId == id).map(r => Right(r.text)).getOrElse(Left("nosuchrevid"))
-            case CleanKind.Undo(ids) => undo(cur.text, ids)
-          result match
-            case Left(code)                      => Outcome.Refused(code)
-            case Right(text) if text == cur.text => Outcome.Refused("nochange")
-            case Right(text)                     =>
-              if text != cur.text then
-                val at = latest.plusSeconds(1)
-                val r = addRev(
-                  cur.pageId,
-                  cur.ns,
-                  cur.title,
-                  Some(cur.revId),
-                  at,
-                  OperatorName,
-                  Some(summary),
-                  text
-                )
-                changes += Change(
-                  "edit",
-                  cur.ns,
-                  cur.title,
-                  Some(cur.pageId),
-                  Some(r.revId),
-                  Some(cur.revId),
-                  None,
-                  Some(OperatorName),
-                  Some(summary),
-                  Vector.empty,
-                  at
-                )
-              Outcome.Done
+              live.find(_.revId == id) match
+                case None                          => Outcome.Refused("nosuchrevid")
+                case Some(r) if r.text == cur.text => Outcome.Refused("nochange")
+                case Some(r)                       =>
+                  save(r.text)
+                  Outcome.Done
+            case CleanKind.Undo(ids) =>
+              ids.distinct.sorted.reverse.foreach { id =>
+                undo(current.get.text, Vector(id)).foreach(save)
+              }
+              save(matcher.redact(current.get.text))
+              if saved.isEmpty then Outcome.Refused("nochange") else Outcome.Done
+          val carrying = saved.toVector.dropRight(1).filter { id =>
+            live.find(_.revId == id).forall(r => matcher.matches(r.text))
+          }
+          CleanResult(outcome, saved.toVector, carrying)
+
+    /** A revision of the operator's over `cur`'s page, also a recent change. */
+    private def saveRev(cur: RevRec, text: String, summary: String): Long =
+      val at = writeTime
+      val r = addRev(
+        cur.pageId,
+        cur.ns,
+        cur.title,
+        Some(cur.revId),
+        at,
+        OperatorName,
+        Some(summary),
+        text
+      )
+      changes += Change(
+        "edit",
+        cur.ns,
+        cur.title,
+        Some(cur.pageId),
+        Some(r.revId),
+        Some(cur.revId),
+        None,
+        Some(OperatorName),
+        Some(summary),
+        Vector.empty,
+        at
+      )
+      r.revId
 
     private def restores(edit: CleanEdit): Boolean = edit.kind match
       case CleanKind.Restore(_) => true
@@ -615,6 +702,7 @@ object FakeSite:
 final class FakeCentral extends Central[Identity]:
   private final class Rec(
       var locked: Boolean,
+      var hidden: Boolean,
       val editCount: Long,
       val attached: Vector[Site],
       val unattached: Vector[Site],
@@ -623,6 +711,7 @@ final class FakeCentral extends Central[Identity]:
   private val accounts = mutable.LinkedHashMap.empty[String, Rec]
   private val granted = mutable.Set.empty[String]
   private val asked = mutable.ArrayBuffer.empty[FakeLock]
+  private var refusal = Option.empty[String]
 
   def register(
       name: String,
@@ -630,9 +719,17 @@ final class FakeCentral extends Central[Identity]:
       attached: Vector[Site] = Vector.empty,
       unattached: Vector[Site] = Vector.empty,
       unplaced: Vector[String] = Vector.empty
-  ): Unit = accounts(name) = Rec(false, editCount, attached, unattached, unplaced)
+  ): Unit = accounts(name) = Rec(false, false, editCount, attached, unattached, unplaced)
 
   def grant(newRights: String*): Unit = granted ++= newRights
+
+  /** Every later lock is refused with `code` and changes nothing. */
+  def refuseLocks(code: String): Unit = refusal = Some(code)
+
+  /** The account is already locked and hidden, as by an earlier run. */
+  def hidden(name: String): Unit =
+    accounts(name).locked = true
+    accounts(name).hidden = true
 
   /** Every lock asked, in order, whatever its outcome. */
   def locks: Vector[FakeLock] = asked.toVector
@@ -640,14 +737,18 @@ final class FakeCentral extends Central[Identity]:
   def account(name: String): Option[GlobalAccount] =
     accounts
       .get(name)
-      .map(r => GlobalAccount(r.locked, r.editCount, r.attached, r.unattached, r.unplaced))
+      .map(r =>
+        GlobalAccount(r.locked, r.editCount, r.attached, r.unattached, r.unplaced, r.hidden)
+      )
   def rights: Set[String] = granted.toSet
   def lock(name: String, hide: Boolean, reason: String): Outcome =
     asked += FakeLock(name, hide, reason)
     accounts.get(name) match
+      case _ if refusal.isDefined                              => Outcome.Refused(refusal.get)
       case None                                                => Outcome.Refused("nosuchuser")
       case Some(r) if hide && r.editCount > FakeSite.HideLimit =>
         Outcome.Refused("centralauth-admin-too-many-edits")
       case Some(r) =>
         r.locked = true
+        r.hidden = r.hidden || hide
         Outcome.Done

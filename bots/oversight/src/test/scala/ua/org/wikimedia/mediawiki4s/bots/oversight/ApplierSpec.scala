@@ -136,9 +136,9 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       inner.block(n, h, rb, r)
     def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
     def suppress(s: Suppression, r: String): Vector[ItemOutcome] = inner.suppress(s, r)
-    def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
+    def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
       if raise then throw new IllegalStateException(Street)
-      else Outcome.Refused("undofailure")
+      else CleanResult(Outcome.Refused("protectedpage"))
 
   it should "leave the text of a stopped clean edit's revision unsuppressed and report it" in {
     for raise <- Vector(false, true) do
@@ -156,6 +156,76 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         Vector((Vector(r2), Set(Part.Text)))
       out.toString should not include "Page"
       if raise then out.clean.head._2 shouldBe Outcome.Failed("IllegalStateException")
+  }
+
+  it should "suppress the text of a revision its clean edit saved on the way that still carries" in {
+    val fake = new FakeSite(site)
+    fake.grant("edit", "suppressrevision")
+    fake.edit("Page", "ExampleUser", "one\ntwo", "x", t0)
+    val a1 = fake.edit("Page", "ExampleVandal", s"one\n$Street\ntwo", "y", t0.plusSeconds(1))
+    val a2 =
+      fake.edit("Page", "ExampleVandal", s"one\n$Street\ntwo\nmore", "y", t0.plusSeconds(2))
+    val cur =
+      fake.edit("Page", "ExamplePatroller", s"ONE\n$Street\ntwo\nmore", "z", t0.plusSeconds(3))
+    val page = fake.pageId("Page")
+    val planned = SitePlan(
+      site,
+      1,
+      None,
+      Vector(CleanEdit(site, page, "Page", cur, CleanKind.Undo(Vector(a2, a1)), "p")),
+      Vector(
+        Suppression(
+          site,
+          ItemType.Revision,
+          Some("Page"),
+          Vector(a1, a2, cur),
+          Set(Part.Text),
+          Some(page)
+        )
+      ),
+      Vector.empty
+    )
+    val out = Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
+    out.clean.map(_._2) shouldBe Vector(Outcome.Done)
+    val saved = fake.reader().history(page, t0).map(_.revId).filter(_ > cur)
+    saved should have size 2
+    // Undoing a2 alone left a1's string in the first revision saved.
+    out.intermediate.map(i => (i.item.id, i.outcome)) shouldBe Vector(saved.head -> Outcome.Done)
+    // In the text step, with the page's planned text suppressions: one request.
+    fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe
+      Vector((Vector(a1, a2, cur, saved.head), Set(Part.Text)))
+    fake.reader().revisions(saved).map(r => (r.hidden.text, r.hidden.suppressed)) shouldBe
+      Vector((true, true), (false, false))
+    out.items.map(_.outcome).distinct shouldBe Vector(Outcome.Done)
+  }
+
+  it should "hand off the revision a stopped clean edit left current, its base's text suppressed" in {
+    val (fake, r1, r2) = newFake()
+    val left = fake.edit("Page", "ExampleAdmin", s"a\n$Street", "partly", t0.plusSeconds(5))
+    val stopping = new Failing(fake.writer, raise = false):
+      override def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
+        CleanResult(Outcome.Refused("protectedpage"), Vector(left))
+    val out =
+      Applier.site(stopping, "ExampleVandal", plan(fake, r1, r2, block = false), matcher, texts)
+    out.handOffs.map(h => (h.reason, h.item.map(_.id), h.parts)) shouldBe
+      Vector((HandOffReason.CleanEditStopped, Some(left), Set(Part.Text)))
+    // The base revision is no longer current: its text is suppressed as planned.
+    fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe
+      Vector((Vector(r1, r2), Set(Part.Text)))
+  }
+
+  it should "let a fatal error through rather than report it as an outcome" in {
+    val (fake, r1, r2) = newFake()
+    val interrupted = new Failing(fake.writer, raise = false):
+      override def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
+        throw new InterruptedException()
+    an[InterruptedException] should be thrownBy
+      Applier.site(interrupted, "ExampleVandal", plan(fake, r1, r2), matcher, texts)
+    val suppressing = new Failing(fake.writer, raise = false):
+      override def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+        throw new InterruptedException()
+    an[InterruptedException] should be thrownBy
+      Applier.site(suppressing, "ExampleVandal", plan(fake, r1, r2), matcher, texts)
   }
 
   it should "keep the old revision's text suppressed when someone else cleaned the page" in {
@@ -189,7 +259,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       def blockEntry(n: String): Option[Long] = None
       def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
         throw new IllegalStateException(Street)
-      def clean(e: CleanEdit, s: String, m: Matcher): Outcome = Outcome.Done
+      def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = CleanResult(Outcome.Done)
     val out = Applier.site(boom, "ExampleVandal", plan(fake, r1, r2), matcher, texts)
     out.items.map(_.outcome) shouldBe
       Vector.fill(2)(Outcome.Failed("IllegalStateException"))
@@ -283,9 +353,9 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       val step = if s.itemType != ItemType.Logging && s.hide(Part.Text) then "text" else "meta"
       log.add((index, step, s.target.getOrElse(s"${s.itemType} ${s.ids.mkString(",")}")))
       s.ids.map(id => ItemOutcome(ItemRef(site, s.itemType, id, None, s.target), Outcome.Done))
-    def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
+    def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
       log.add((index, "clean", e.title))
-      Outcome.Done
+      CleanResult(Outcome.Done)
 
   private def spreadPlan: SitePlan =
     def edit(title: String, rev: Long) = CleanEdit(site, rev, title, rev, CleanKind.Redact, "p")
@@ -360,12 +430,12 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
         events.add("suppress")
         s.ids.map(id => ItemOutcome(ItemRef(site, s.itemType, id, None, s.target), Outcome.Done))
-      def clean(e: CleanEdit, s: String, m: Matcher): Outcome =
+      def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
         cleaning.countDown()
         // Returns only once every writer is cleaning: the three ran at once.
         together.add(cleaning.await(30, TimeUnit.SECONDS))
         events.add("cleaned")
-        Outcome.Done
+        CleanResult(Outcome.Done)
     val out = Applier.site(
       Vector.tabulate(writers)(Gated(_)),
       Parallel.threads,
