@@ -1,0 +1,6 @@
+{
+  "compare": {
+    "diffsize": 462,
+    "body": "<tr>\n  <td colspan=\"2\" class=\"diff-lineno\">Line 1:</td>\n  <td colspan=\"2\" class=\"diff-lineno\">Line 1:</td>\n</tr>\n<tr>\n  <td class=\"diff-marker\" data-marker=\"−\"></td>\n  <td class=\"diff-deletedline diff-side-deleted\"><div>line <del class=\"diffchange diffchange-inline\">one</del></div></td>\n  <td class=\"diff-marker\" data-marker=\"+\"></td>\n  <td class=\"diff-addedline diff-side-added\"><div>line <ins class=\"diffchange diffchange-inline\">two</ins></div></td>\n</tr>\n"
+  }
+}

@@ -9,7 +9,15 @@ import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
 
-import BindingSupport.{FixedRows, SelectedRows, propParameter, selectedList, sized}
+import BindingSupport.{
+  FixedRows,
+  SelectedRows,
+  optionalText,
+  propParameter,
+  selectedGenerator,
+  selectedList,
+  sized
+}
 
 class BindingSupportSpec extends AnyFlatSpec with Matchers:
 
@@ -235,4 +243,63 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       FixedRows("links", "links", LinksParams.meta, () => LinksParams().continue("1|0|A").toParams)
     (the[IllegalArgumentException] thrownBy fixed.params).getMessage should
       startWith("plcontinue is set: ")
+  }
+
+  "selectedGenerator" should "be the selected list, and a generator without the prop" in {
+    val selection = Users.identity ++ Users.editcount
+    val own = AllUsersParams().limit(2).prop(AllUsersParams.Prop.Groups).toParams
+    val module = selectedGenerator(AllUsersParams.meta, selection, own)
+    val list = selectedList(AllUsersParams.meta, selection, own)
+    module.name shouldBe "allusers"
+    module.params shouldBe list.params
+    module.request shouldBe list.request
+    module.generatorParams shouldBe
+      Vector("generator" -> Single("allusers"), "gaulimit" -> Single("2"))
+    val response = ApiResponse(
+      ujson.read("""{"query":{"allusers":[{"userid":7,"name":"ExampleUser","editcount":3}]}}"""),
+      Nil,
+      None,
+      true
+    )
+    module.decodeBatch(response).map(r => (r.userid, r.name, r.editcount)) shouldBe
+      Vector((7L, "ExampleUser", 3L))
+  }
+
+  it should "build both forms' parameters on every access" in {
+    var built = 0
+    val module = selectedGenerator(
+      AllUsersParams.meta,
+      Users.identity, {
+        built += 1
+        Vector("aulimit" -> Single("2"))
+      }
+    )
+    built shouldBe 0
+    module.params
+    module.generatorParams
+    built shouldBe 2
+  }
+
+  it should "refuse an unknown value of the selection in the list form only" in {
+    val bogus = Fields.optional[String]("bogus", Gate.anyOf("nosuchprop"))
+    val module = selectedGenerator(AllUsersParams.meta, bogus, Vector.empty)
+    (the[IllegalArgumentException] thrownBy module.params).getMessage should
+      include("no value nosuchprop")
+    module.generatorParams shouldBe
+      Vector("generator" -> Single("allusers"), "gaulimit" -> Single("max"))
+  }
+
+  "optionalText" should "read a string, and an absent, null or empty one as None" in {
+    val field = optionalText("snippet", Gate.anyOf("snippet"), "snippet")
+    field.values shouldBe Set("snippet")
+    field.decode(obj("""{"snippet":"An example"}""")).snippet shouldBe Some("An example")
+    field.decode(obj("""{"snippet":""}""")).snippet shouldBe None
+    field.decode(obj("""{"snippet":null}""")).snippet shouldBe None
+    field.decode(obj("""{}""")).snippet shouldBe None
+  }
+
+  it should "fail naming the field for a value that is not a string" in {
+    val field = optionalText("label", Gate.Always, "key")
+    (the[IllegalArgumentException] thrownBy field.decode(obj("""{"key":5}"""))).getMessage should
+      startWith("field label: ")
   }

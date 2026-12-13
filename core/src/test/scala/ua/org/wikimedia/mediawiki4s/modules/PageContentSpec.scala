@@ -1,0 +1,393 @@
+package ua.org.wikimedia.mediawiki4s.modules
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki}
+import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.model.{ParsedCategory, ParsedLink}
+import ua.org.wikimedia.mediawiki4s.testkit.*
+
+import java.time.Instant
+import scala.compiletime.testing.typeCheckErrors
+
+/** The page-content actions, each a selection: `parse`, `expandtemplates` and `compare`. */
+class PageContentSpec extends AnyFlatSpec with Matchers:
+
+  private def fixture(name: String) = Reply.fixture("/content", name)
+
+  private def response(json: String): ApiResponse = ApiResponse(ujson.read(json), Nil, None, true)
+
+  private def at(seconds: Int) = Instant.parse(f"2026-01-02T03:04:$seconds%02dZ")
+
+  private def err(code: String) =
+    Reply.json(s"""{"errors":[{"code":"$code","text":"$code","module":"main"}]}""")
+
+  /** `call` sent through a wiki with a one-step script of `params`, answered with `reply`. */
+  private def run[R](call: ApiCall[R], params: (String, String)*)(reply: Reply): R =
+    val backend = ScriptedBackend.sync(Step.api(params*)(reply))
+    val result = Wiki(TestWiki.config, backend).call(call)
+    backend.assertExhausted()
+    result
+
+  /** `call` sent through a wiki whose script expects no request: it must fail before sending. */
+  private def refused[R](call: ApiCall[R]): IllegalArgumentException =
+    val backend = ScriptedBackend.sync()
+    val thrown = intercept[IllegalArgumentException](Wiki(TestWiki.config, backend).call(call))
+    backend.assertExhausted()
+    thrown
+
+  private val text = "[[Example one]] [[Example two]] [[Category:Example category]] " +
+    "[[Category:Example hidden category|Example]] [[Category:Example known category]] " +
+    "{{Example template}} [https://example.org x]"
+
+  private val everyParseField = Parse.title ++ Parse.revid ++ Parse.text ++ Parse.wikitext ++
+    Parse.displaytitle ++ Parse.categories ++ Parse.links ++ Parse.templates ++ Parse.images ++
+    Parse.externallinks ++ Parse.parsewarnings ++ Parse.visibility
+
+  private val everyParseProp =
+    "categories|displaytitle|externallinks|images|links|parsewarnings|revid|templates|text|wikitext"
+
+  "Parse" should "decode every selected prop of a parsed text" in {
+    val r = run(
+      Parse.fromWikitext(text, "Example page", everyParseField),
+      "action" -> "parse",
+      "prop" -> everyParseProp,
+      "text" -> text,
+      "title" -> "Example page",
+      "contentmodel" -> "wikitext"
+    )(fixture("parse"))
+    (r.title, r.pageid, r.revid) shouldBe (("Example page", None, None))
+    r.text should include("mw-parser-output")
+    (r.wikitext, r.displaytitle) shouldBe ((text, "Example page"))
+    r.categories shouldBe Vector(
+      ParsedCategory("Example_category", None, hidden = false, missing = true, known = false),
+      ParsedCategory(
+        "Example_hidden_category",
+        Some("Example"),
+        hidden = true,
+        missing = false,
+        known = false
+      ),
+      ParsedCategory("Example_known_category", None, hidden = false, missing = true, known = true)
+    )
+    r.links shouldBe Vector(
+      ParsedLink(0, "Example one", exists = false),
+      ParsedLink(0, "Example two", exists = true)
+    )
+    r.templates shouldBe Vector(ParsedLink(10, "Template:Example template", exists = false))
+    (r.images, r.externallinks, r.parsewarnings) shouldBe
+      ((Vector.empty, Vector("https://example.org"), Vector.empty))
+    (r.textdeleted, r.textsuppressed) shouldBe ((false, false))
+  }
+
+  it should "read a page's id and revision, and a deleted revision's flags" in {
+    val page = run(
+      Parse.page("Example page", Parse.title ++ Parse.revid ++ Parse.text),
+      "action" -> "parse",
+      "prop" -> "revid|text",
+      "page" -> "Example page"
+    )(
+      Reply.json(
+        """{"parse":{"title":"Example page","pageid":101,"revid":5001,"text":"<p>x</p>"}}"""
+      )
+    )
+    (page.title, page.pageid, page.revid, page.text) shouldBe
+      (("Example page", Some(101L), Some(5001L), "<p>x</p>"))
+    val deleted = run(
+      Parse(Parse.revid ++ Parse.text ++ Parse.visibility, ParseParams().oldid(5001L)),
+      "action" -> "parse",
+      "prop" -> "revid|text",
+      "oldid" -> "5001"
+    )(
+      Reply.json(
+        """{"parse":{"title":"Example page","pageid":101,"textdeleted":true,""" +
+          """"textsuppressed":true,"revid":5001,"text":"<p>x</p>"}}"""
+      )
+    )
+    (deleted.revid, deleted.textdeleted, deleted.textsuppressed) shouldBe
+      ((Some(5001L), true, true))
+  }
+
+  it should "send the selection's props first, and ignore a prop set in the params" in {
+    Parse.page("Example page", Parse.text).request shouldBe
+      ApiRequest("parse", Vector("prop" -> Multi(Seq("text")), "page" -> Single("Example page")))
+    Parse.fromWikitext("x", "Example page", Parse.text).request.params shouldBe Vector(
+      "prop" -> Multi(Seq("text")),
+      "text" -> Single("x"),
+      "title" -> Single("Example page"),
+      "contentmodel" -> Single("wikitext")
+    )
+    Parse(Parse.links, ParseParams().page("A").prop(ParseParams.Prop.Text)).request.params shouldBe
+      Vector("prop" -> Multi(Seq("links")), "page" -> Single("A"))
+  }
+
+  it should "leave a missing page and a missing revision to ApiError" in {
+    intercept[ApiError](
+      run(
+        Parse.page("Example page", Parse.text),
+        "action" -> "parse",
+        "prop" -> "text",
+        "page" -> "Example page"
+      )(err("missingtitle"))
+    ).code shouldBe "missingtitle"
+    intercept[ApiError](
+      run(
+        Parse(Parse.text, ParseParams().oldid(5001L)),
+        "action" -> "parse",
+        "prop" -> "text",
+        "oldid" -> "5001"
+      )(err("nosuchrevid"))
+    ).code shouldBe "nosuchrevid"
+  }
+
+  it should "refuse onlypst, whose answer has no title, before sending anything" in {
+    refused(Parse(Parse.text, ParseParams().text("x").onlypst())).getMessage should
+      startWith("onlypst")
+  }
+
+  it should "fail loudly, naming the field, for an answer without a selected field or without parse" in {
+    val call = Parse.page("Example page", Parse.text)
+    val params = Seq("action" -> "parse", "prop" -> "text", "page" -> "Example page")
+    val missing = intercept[DecodeError](
+      run(call, params*)(Reply.json("""{"parse":{"title":"Example page","pageid":101}}"""))
+    )
+    missing.getMessage should include("field text")
+    intercept[DecodeError](
+      run(call, params*)(Reply.json("""{"batchcomplete":true}"""))
+    ).getMessage should include("parse")
+    the[NoSuchElementException] thrownBy
+      Parse.page("Example page", Parse.title).decode(response("""{"parse":{"pageid":0}}""")) should
+      have message "field title: key title is absent"
+  }
+
+  it should "not compile a read of a field that was not selected or a duplicate selection" in {
+    typeCheckErrors(
+      """Parse.page("A", Parse.text).decode(response("{}")).wikitext"""
+    ).head.message should include("value wikitext is not a member of")
+    typeCheckErrors("Parse.text ++ Parse.text").head.message should include("selected twice")
+    typeCheckErrors("Parse.title ++ Parse.visibility ++ Parse.title").head.message should
+      include("selected twice")
+  }
+
+  private val everyExpandField =
+    ExpandTemplates.wikitext ++ ExpandTemplates.ttl ++ ExpandTemplates.volatile
+
+  "ExpandTemplates" should "decode the expanded text, without a ttl for an output that keeps the default expiry" in {
+    val r = run(
+      ExpandTemplates(
+        everyExpandField,
+        ExpandTemplatesParams("{{PAGENAME}} {{#expr:1+1}}").title("Example page")
+      ),
+      "action" -> "expandtemplates",
+      "prop" -> "ttl|volatile|wikitext",
+      "text" -> "{{PAGENAME}} {{#expr:1+1}}",
+      "title" -> "Example page"
+    )(fixture("expandtemplates"))
+    (r.wikitext, r.ttl, r.volatile) shouldBe (("Example page 2", None, false))
+  }
+
+  it should "read a reduced expiry and a volatile output" in {
+    val r = run(
+      ExpandTemplates("{{CURRENTTIME}}", everyExpandField),
+      "action" -> "expandtemplates",
+      "prop" -> "ttl|volatile|wikitext",
+      "text" -> "{{CURRENTTIME}}"
+    )(Reply.json("""{"expandtemplates":{"volatile":true,"ttl":3600,"wikitext":"03:04"}}"""))
+    (r.wikitext, r.ttl, r.volatile) shouldBe (("03:04", Some(3600L), true))
+  }
+
+  it should "select the wikitext for a text alone, and ignore a prop set in the params" in {
+    ExpandTemplates("x").request shouldBe ApiRequest(
+      "expandtemplates",
+      Vector("prop" -> Multi(Seq("wikitext")), "text" -> Single("x"))
+    )
+    ExpandTemplates("x").request shouldBe
+      ExpandTemplates("x", ExpandTemplates.wikitext).request
+    ExpandTemplates(
+      ExpandTemplates.volatile,
+      ExpandTemplatesParams("x").prop(ExpandTemplatesParams.Prop.Wikitext)
+    ).request.params shouldBe Vector("prop" -> Multi(Seq("volatile")), "text" -> Single("x"))
+  }
+
+  it should "fail loudly, naming the field, for an answer without a selected field" in {
+    intercept[DecodeError](
+      run(
+        ExpandTemplates("x"),
+        "action" -> "expandtemplates",
+        "prop" -> "wikitext",
+        "text" -> "x"
+      )(Reply.json("""{"expandtemplates":{}}"""))
+    ).getMessage should include("field wikitext")
+  }
+
+  it should "not compile a read of a field that was not selected or a duplicate selection" in {
+    typeCheckErrors(
+      """ExpandTemplates("x").decode(response("{}")).ttl"""
+    ).head.message should include("value ttl is not a member of")
+    typeCheckErrors("ExpandTemplates.ttl ++ ExpandTemplates.ttl").head.message should
+      include("selected twice")
+  }
+
+  private val everyCompareField = Compare.ids ++ Compare.title ++ Compare.diff ++
+    Compare.diffsize ++ Compare.rel ++ Compare.size ++ Compare.timestamp ++ Compare.user ++
+    Compare.comment ++ Compare.parsedcomment ++ Compare.visibility ++ Compare.archive
+
+  "Compare" should "decode a diff of two texts, with no side fields for a text side" in {
+    val r = run(
+      Compare(
+        Compare.diff ++ Compare.diffsize ++ Compare.ids ++ Compare.title ++ Compare.size ++
+          Compare.timestamp,
+        CompareParams()
+          .fromslots("main")
+          .fromtextSlot("main", "line one")
+          .toslots("main")
+          .totextSlot("main", "line two")
+      ),
+      "action" -> "compare",
+      "prop" -> "diff|diffsize|ids|size|timestamp|title",
+      "fromslots" -> "main",
+      "fromtext-main" -> "line one",
+      "toslots" -> "main",
+      "totext-main" -> "line two"
+    )(fixture("compare"))
+    r.body should include("diff-deletedline")
+    r.body should include("""<ins class="diffchange diffchange-inline">two</ins>""")
+    r.diffsize shouldBe 462L
+    (r.fromid, r.fromrevid, r.fromns, r.fromtitle) shouldBe ((None, None, None, None))
+    (r.toid, r.torevid, r.tons, r.totitle) shouldBe ((None, None, None, None))
+    (r.fromsize, r.tosize, r.fromtimestamp, r.totimestamp) shouldBe ((None, None, None, None))
+  }
+
+  private val everyCompareProp =
+    "comment|diff|diffsize|ids|parsedcomment|rel|size|timestamp|title|user"
+
+  it should "decode every field of two revisions, a hidden user and comment as None with their flags" in {
+    val r = run(
+      Compare.revisions(5001L, 5002L, everyCompareField),
+      "action" -> "compare",
+      "prop" -> everyCompareProp,
+      "fromrev" -> "5001",
+      "torev" -> "5002"
+    )(fixture("compare-revisions"))
+    (r.fromid, r.fromrevid, r.fromns, r.fromtitle) shouldBe
+      ((Some(101L), Some(5001L), Some(0), Some("Example page")))
+    (r.toid, r.torevid, r.tons, r.totitle) shouldBe
+      ((Some(101L), Some(5002L), Some(0), Some("Example page")))
+    (r.fromsize, r.tosize, r.fromtimestamp, r.totimestamp) shouldBe
+      ((Some(120L), Some(139L), Some(at(5)), Some(at(6))))
+    (r.fromuser, r.fromuserid, r.touser, r.touserid) shouldBe
+      ((Some("192.0.2.1"), None, None, None))
+    (r.fromcomment, r.fromparsedcomment, r.tocomment, r.toparsedcomment) shouldBe
+      ((Some("Example edit"), Some("Example edit"), None, None))
+    (r.prev, r.next) shouldBe ((Some(5000L), None))
+    r.body should include("Example added line")
+    r.diffsize shouldBe 335L
+    (r.fromtexthidden, r.fromuserhidden, r.fromcommenthidden, r.fromsuppressed) shouldBe
+      ((false, false, false, false))
+    (r.totexthidden, r.touserhidden, r.tocommenthidden, r.tosuppressed) shouldBe
+      ((false, true, true, true))
+    (r.fromarchive, r.toarchive) shouldBe ((false, false))
+  }
+
+  it should "read a deleted page's revision: no page id, the archive flag" in {
+    val r = run(
+      Compare.revisions(5001L, 5002L),
+      "action" -> "compare",
+      "prop" -> "diff|ids|title",
+      "fromrev" -> "5001",
+      "torev" -> "5002"
+    )(
+      Reply.json(
+        """{"compare":{"fromid":0,"fromrevid":5001,"fromns":0,"fromtitle":"Example page",""" +
+          """"fromtexthidden":true,"fromarchive":true,"toid":101,"torevid":5002,"tons":0,""" +
+          """"totitle":"Example page","body":""}}"""
+      )
+    )
+    (r.fromid, r.fromrevid, r.fromtexthidden, r.fromarchive) shouldBe
+      ((None, Some(5001L), true, true))
+    (r.toid, r.toarchive, r.body) shouldBe ((Some(101L), false, ""))
+  }
+
+  it should "send the default selection for two revisions" in {
+    Compare.revisions(5001L, 5002L).request shouldBe ApiRequest(
+      "compare",
+      Vector(
+        "prop" -> Multi(Seq("diff", "ids", "title")),
+        "fromrev" -> Single("5001"),
+        "torev" -> Single("5002")
+      )
+    )
+    Compare.revisions(5001L, 5002L).request shouldBe
+      Compare.revisions(5001L, 5002L, Compare.default).request
+    Compare(
+      Compare.diffsize,
+      CompareParams().fromrev(1L).torev(2L).prop(CompareParams.Prop.Diff)
+    ).request.params shouldBe
+      Vector("prop" -> Multi(Seq("diffsize")), "fromrev" -> Single("1"), "torev" -> Single("2"))
+  }
+
+  it should "leave a side whose text is hidden from the reader to ApiError missingcontent" in {
+    intercept[ApiError](
+      run(
+        Compare.revisions(5001L, 5002L, Compare.diff),
+        "action" -> "compare",
+        "prop" -> "diff",
+        "fromrev" -> "5001",
+        "torev" -> "5002"
+      )(err("missingcontent"))
+    ).code shouldBe "missingcontent"
+  }
+
+  it should "fail with IncompleteDiff when the server warns it could not load a side" in {
+    val warned = Reply.json(
+      """{"warnings":[{"code":"difference-bad-new-revision","text":"cannot load","module":"compare"}],
+        |"compare":{"body":"","fromrevid":5001,"torevid":5002}}""".stripMargin
+    )
+    val e = intercept[CompareError.IncompleteDiff](
+      run(
+        Compare.revisions(5001L, 5002L, Compare.diff),
+        "action" -> "compare",
+        "prop" -> "diff",
+        "fromrev" -> "5001",
+        "torev" -> "5002"
+      )(warned)
+    )
+    e.code shouldBe "difference-bad-new-revision"
+    e.getMessage should include("incomplete diff")
+  }
+
+  it should "read an empty body without a warning as no difference" in {
+    run(
+      Compare.revisions(5001L, 5002L, Compare.diff),
+      "action" -> "compare",
+      "prop" -> "diff",
+      "fromrev" -> "5001",
+      "torev" -> "5002"
+    )(Reply.json("""{"compare":{"body":"","fromrevid":5001,"torevid":5002}}""")).body shouldBe ""
+  }
+
+  it should "refuse slots, whose answer has no body, before sending anything" in {
+    refused(
+      Compare(Compare.diff, CompareParams().fromrev(1L).torev(2L).slots("main"))
+    ).getMessage should startWith("slots")
+  }
+
+  it should "fail loudly, naming the field, for an answer without a selected field" in {
+    intercept[DecodeError](
+      run(
+        Compare.revisions(5001L, 5002L, Compare.diff),
+        "action" -> "compare",
+        "prop" -> "diff",
+        "fromrev" -> "5001",
+        "torev" -> "5002"
+      )(Reply.json("""{"compare":{"fromrevid":5001,"torevid":5002}}"""))
+    ).getMessage should include("field body")
+  }
+
+  it should "not compile a read of a field that was not selected or a duplicate selection" in {
+    typeCheckErrors(
+      """Compare.revisions(1L, 2L, Compare.diff).decode(response("{}")).diffsize"""
+    ).head.message should include("value diffsize is not a member of")
+    typeCheckErrors("Compare.default ++ Compare.ids").head.message should include("selected twice")
+  }

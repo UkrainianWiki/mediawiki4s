@@ -1,0 +1,42 @@
+{
+  "batchcomplete": true,
+  "continue": {
+    "sroffset": 2,
+    "continue": "-||"
+  },
+  "query": {
+    "searchinfo": {
+      "totalhits": 3
+    },
+    "search": [
+      {
+        "ns": 0,
+        "title": "Example page",
+        "pageid": 101,
+        "size": 120,
+        "wordcount": 20,
+        "snippet": "An <span class=\"searchmatch\">example</span> page",
+        "timestamp": "2026-01-02T03:04:05Z",
+        "titlesnippet": "<span class=\"searchmatch\">Example</span> page",
+        "categorysnippet": "",
+        "redirecttitle": "Example redirect",
+        "redirectsnippet": "<span class=\"searchmatch\">Example</span> redirect",
+        "sectiontitle": "Example section",
+        "sectionsnippet": "",
+        "isfilematch": false
+      },
+      {
+        "ns": 0,
+        "title": "Example page two",
+        "pageid": 102,
+        "size": 0,
+        "wordcount": 0,
+        "snippet": "",
+        "timestamp": "2026-01-02T03:04:04Z",
+        "titlesnippet": "",
+        "categorysnippet": "",
+        "isfilematch": false
+      }
+    ]
+  }
+}

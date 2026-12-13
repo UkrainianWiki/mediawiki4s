@@ -223,6 +223,160 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (UserContribs.byUser("ExampleUser").request.continued(c("uccontinue")), "usercontribs")
     ).foreach((r, name) => check(r, "query", name) shouldBe empty)
 
+    val everyAllPages = AllPagesParams()
+      .from("A")
+      .to("Z")
+      .prefix("Example")
+      .namespace(2)
+      .filterredir(AllPagesParams.Filterredir.Nonredirects)
+      .filterlanglinks(AllPagesParams.Filterlanglinks.Withoutlanglinks)
+      .minsize(1L)
+      .maxsize(100L)
+      .prtype(AllPagesParams.Prtype.Edit, AllPagesParams.Prtype.Move)
+      .prlevel(AllPagesParams.Prlevel.Sysop)
+      .prfiltercascade(AllPagesParams.Prfiltercascade.Noncascading)
+      .prexpiry(AllPagesParams.Prexpiry.Indefinite)
+      .limit(5)
+      .dir(AllPagesParams.Dir.Descending)
+    val everyBacklinks = BacklinksParams()
+      .pageid(1L)
+      .namespace(0, 1)
+      .dir(BacklinksParams.Dir.Descending)
+      .filterredir(BacklinksParams.Filterredir.Redirects)
+      .limit(5)
+    Seq(
+      (AllPages(everyAllPages).request, "allpages"),
+      (AllPages().request.continued(c("apcontinue")), "allpages"),
+      (Backlinks(everyBacklinks).request, "backlinks"),
+      (Backlinks("A").request.continued(c("blcontinue")), "backlinks"),
+      (Backlinks.throughRedirects(everyBacklinks).request, "backlinks"),
+      (Backlinks.throughRedirects("A").request, "backlinks"),
+      (ua.org.wikimedia.mediawiki4s.modules.UserInfo().request, "userinfo")
+    ).foreach((r, name) => check(r, "query", name) shouldBe empty)
+    Seq(
+      (AllPages(everyAllPages).generatorParams, "allpages"),
+      (AllPages().generatorParams, "allpages"),
+      (Backlinks(everyBacklinks).generatorParams, "backlinks"),
+      (Backlinks("A").generatorParams, "backlinks"),
+      (Backlinks.throughRedirects(everyBacklinks).generatorParams, "backlinks"),
+      (Backlinks.throughRedirects("A").generatorParams, "backlinks")
+    ).foreach { (g, name) =>
+      ParamInfoOracle.generatorViolations(
+        g,
+        modules(name).head,
+        modules("query").head
+      ) shouldBe empty
+    }
+
+    val everyLogField = LogEvents.ids ++ LogEvents.title ++ LogEvents.`type` ++
+      LogEvents.user ++ LogEvents.userid ++ LogEvents.timestamp ++ LogEvents.comment ++
+      LogEvents.parsedcomment ++ LogEvents.details ++ LogEvents.tags ++ LogEvents.visibility
+    val everyChange = RecentChanges.changetype ++ RecentChanges.title ++ RecentChanges.ids ++
+      RecentChanges.user ++ RecentChanges.userid ++ RecentChanges.flags ++ RecentChanges.sizes ++
+      RecentChanges.timestamp ++ RecentChanges.comment ++ RecentChanges.parsedcomment ++
+      RecentChanges.redirect ++ RecentChanges.patrolled ++ RecentChanges.loginfo ++
+      RecentChanges.tags ++ RecentChanges.sha1 ++ RecentChanges.visibility
+    val everyHit = Search.page ++ Search.size ++ Search.wordcount ++ Search.timestamp ++
+      Search.snippet ++ Search.titlesnippet ++ Search.categorysnippet ++ Search.redirecttitle ++
+      Search.redirectsnippet ++ Search.sectiontitle ++ Search.sectionsnippet ++
+      Search.isfilematch ++ Search.extensiondata
+    val start = Instant.parse("2026-01-02T00:00:00Z")
+    Seq(
+      (
+        LogEvents(
+          everyLogField,
+          LogEventsParams()
+            .limit(2)
+            .dir(LogEventsParams.Dir.Newer)
+            .start(start)
+            .user("ExampleUser")
+            .title("Example page")
+            .`type`(LogEventsParams.Type.Move)
+        ).request,
+        "logevents"
+      ),
+      (LogEvents().request.continued(c("lecontinue")), "logevents"),
+      (
+        RecentChanges(
+          everyChange,
+          RecentChangesParams()
+            .show(RecentChangesParams.Show.NotBot)
+            .toponly()
+            .dir(RecentChangesParams.Dir.Newer)
+            .start(start)
+            .`type`(RecentChangesParams.Type.Edit, RecentChangesParams.Type.Log)
+        ).request,
+        "recentchanges"
+      ),
+      (RecentChanges().request.continued(c("rccontinue")), "recentchanges"),
+      (
+        Search(everyHit, SearchParams("example").what(SearchParams.What.Text).limit(2)).request,
+        "search"
+      ),
+      (Search("example").request.continued(c("sroffset")), "search")
+    ).foreach((r, name) => check(r, "query", name) shouldBe empty)
+    LogEvents(everyLogField).params.head shouldBe "leprop" -> Multi(
+      Seq("comment", "details", "ids", "parsedcomment", "tags", "timestamp", "title", "type") ++
+        Seq("user", "userid")
+    )
+    Seq(
+      (RecentChanges(everyChange).generatorParams, "recentchanges"),
+      (RecentChanges().generatorParams, "recentchanges"),
+      (Search(everyHit, SearchParams("example").limit(2)).generatorParams, "search"),
+      (Search("example").generatorParams, "search")
+    ).foreach { (g, name) =>
+      ParamInfoOracle.generatorViolations(
+        g,
+        modules(name).head,
+        modules("query").head
+      ) shouldBe empty
+    }
+
+    val everyParseField = Parse.title ++ Parse.revid ++ Parse.text ++ Parse.wikitext ++
+      Parse.displaytitle ++ Parse.categories ++ Parse.links ++ Parse.templates ++ Parse.images ++
+      Parse.externallinks ++ Parse.parsewarnings ++ Parse.visibility
+    Seq(
+      Parse.fromWikitext("[[Example one]]", "Example page", everyParseField).request,
+      Parse.page("A", Parse.text).request,
+      Parse(
+        everyParseField,
+        ParseParams().oldid(5001L).section("1").disableeditsection().useskin("vector-2022")
+      ).request
+    ).foreach(r => check(r, "parse") shouldBe empty)
+
+    val everyExpandField =
+      ExpandTemplates.wikitext ++ ExpandTemplates.ttl ++ ExpandTemplates.volatile
+    Seq(
+      ExpandTemplates(
+        everyExpandField,
+        ExpandTemplatesParams("{{PAGENAME}} {{#expr:1+1}}").title("Example page").revid(5001L)
+      ).request,
+      ExpandTemplates("x").request
+    ).foreach(r => check(r, "expandtemplates") shouldBe empty)
+
+    val everyCompareField = Compare.ids ++ Compare.title ++ Compare.diff ++ Compare.diffsize ++
+      Compare.rel ++ Compare.size ++ Compare.timestamp ++ Compare.user ++ Compare.comment ++
+      Compare.parsedcomment ++ Compare.visibility ++ Compare.archive
+    Seq(
+      Compare(
+        Compare.diff ++ Compare.diffsize,
+        CompareParams()
+          .fromslots("main")
+          .fromtextSlot("main", "line one")
+          .toslots("main")
+          .totextSlot("main", "line two")
+      ).request,
+      Compare.revisions(1L, 2L).request,
+      Compare.revisions(1L, 2L, everyCompareField).request,
+      Compare(
+        everyCompareField,
+        CompareParams()
+          .fromtitle("Example page")
+          .torelative(CompareParams.Torelative.Prev)
+          .difftype(CompareParams.Difftype.Unified)
+      ).request
+    ).foreach(r => check(r, "compare") shouldBe empty)
+
     check(ParamInfo("query+revisions").request, "paraminfo") shouldBe empty
 
     val siteInfoRequests = Seq(

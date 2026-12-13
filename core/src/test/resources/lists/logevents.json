@@ -1,0 +1,81 @@
+{
+  "batchcomplete": true,
+  "continue": {
+    "lecontinue": "20260102030401|7000",
+    "continue": "-||"
+  },
+  "query": {
+    "logevents": [
+      {
+        "logid": 7001,
+        "ns": 0,
+        "title": "Example page",
+        "pageid": 101,
+        "logpage": 101,
+        "params": {
+          "target_ns": 0,
+          "target_title": "Example page two"
+        },
+        "type": "move",
+        "action": "move",
+        "user": "ExampleUser",
+        "userid": 1001,
+        "timestamp": "2026-01-02T03:04:05Z",
+        "comment": "Example move",
+        "parsedcomment": "Example move",
+        "tags": []
+      },
+      {
+        "logid": 7002,
+        "ns": 0,
+        "title": "Example deleted page",
+        "pageid": 0,
+        "logpage": 102,
+        "params": {},
+        "type": "delete",
+        "action": "delete",
+        "userhidden": true,
+        "timestamp": "2026-01-02T03:04:04Z",
+        "commenthidden": true,
+        "tags": [
+          "example-tag"
+        ],
+        "suppressed": true
+      },
+      {
+        "logid": 7003,
+        "actionhidden": true,
+        "type": "block",
+        "action": "block",
+        "user": "ExampleAdmin",
+        "userid": 1003,
+        "timestamp": "2026-01-02T03:04:03Z",
+        "comment": "Example block",
+        "parsedcomment": "Example block",
+        "tags": []
+      },
+      {
+        "logid": 7004,
+        "ns": 0,
+        "title": "Example page",
+        "pageid": 101,
+        "logpage": 101,
+        "revid": 5002,
+        "params": {
+          "curid": 5002,
+          "previd": 5001,
+          "auto": false
+        },
+        "type": "patrol",
+        "action": "patrol",
+        "user": "192.0.2.1",
+        "userid": 0,
+        "anon": true,
+        "timestamp": "2026-01-02T03:04:02Z",
+        "comment": "",
+        "parsedcomment": "",
+        "tags": []
+      }
+    ]
+  }
+}

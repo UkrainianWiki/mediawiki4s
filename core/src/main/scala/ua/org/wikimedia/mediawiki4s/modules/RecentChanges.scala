@@ -1,0 +1,191 @@
+package ua.org.wikimedia.mediawiki4s.modules
+
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
+
+import java.time.Instant
+
+import BindingSupport.{optionalText, selectedGenerator, sized}
+
+/** The parameters of `list=recentchanges`, generated from the snapshot.
+  * https://www.mediawiki.org/wiki/API:RecentChanges
+  *
+  * `rcprop` comes from the selected fields; a `prop` set here is not sent and does not change what
+  * the selection asks for. It does one thing: a value it names that the stock metadata lacks (an
+  * extension's) is accepted in the selection, which otherwise refuses a value the metadata does not
+  * list (`BindingSupport.propParameter`).
+  */
+export generated.RecentChangesParams
+
+/** Response tier: selected.
+  *
+  * The recent changes of the wiki (edits, page creations, log entries, …), newest first; read
+  * oldest first from a time with `RecentChangesParams().dir(RecentChangesParams.Dir.Newer)
+  * .start(time)`. A row is a named tuple of the selected fields.
+  *
+  * A part of a change can be hidden (revision deletion): the performer, the comment, and for a log
+  * entry its action (target and log data). The server then sends a flag and leaves the part out for
+  * a reader without the right to see it (`ApiQueryRecentChanges::extractRowInfo`), so those fields
+  * are `Option`; [[visibility]] selects the flags.
+  *
+  * One value is a `list=recentchanges` call for `wiki.pager` and the page set of
+  * `wiki.query.generator`; as a generator the selection is not sent (it yields pages).
+  */
+object RecentChanges:
+
+  /** Always sent: the kind of change (`changetype`, the key `type`): `edit`, `new`, `log`,
+    * `external` or `categorize`.
+    */
+  val changetype: Fields["changetype" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("changetype", Gate.Always, "type")
+
+  /** `rcprop=title`: the page's namespace and prefixed title, `None` for a log entry whose action
+    * is hidden from this reader.
+    */
+  val title: Fields["ns" *: "title" *: EmptyTuple, Option[Int] *: Option[String] *: EmptyTuple] =
+    optional[Int]("ns", Gate.anyOf("title")) ++ optional[String]("title", Gate.anyOf("title"))
+
+  /** `rcprop=ids`: the change's id, always sent; the page id, the revision and the previous
+    * revision, each `None` where the server sends 0 (a log entry has no revision, a page creation
+    * no previous one, a log entry about a missing page no page id) and for a log entry whose action
+    * is hidden from this reader.
+    */
+  val ids: Fields[
+    "rcid" *: "pageid" *: "revid" *: "old_revid" *: EmptyTuple,
+    Long *: Option[Long] *: Option[Long] *: Option[Long] *: EmptyTuple
+  ] =
+    required[Long]("rcid", Gate.anyOf("ids")) ++ optionalId("pageid", Gate.anyOf("ids")) ++
+      optionalId("revid", Gate.anyOf("ids")) ++ optionalId("old_revid", Gate.anyOf("ids"))
+
+  /** `rcprop=user`: the performer's name, `None` when it is hidden from this reader; `anon` for an
+    * unregistered performer and `temp` for a temporary account, both `false` when the performer is
+    * hidden.
+    */
+  val user: Fields[
+    "user" *: "anon" *: "temp" *: EmptyTuple,
+    Option[String] *: Boolean *: Boolean *: EmptyTuple
+  ] =
+    optional[String]("user", Gate.anyOf("user")) ++ flag("anon", Gate.anyOf("user")) ++
+      flag("temp", Gate.anyOf("user"))
+
+  /** `rcprop=userid`: the performer's id, `None` for an unregistered performer (the server sends 0)
+    * and when the performer is hidden from this reader.
+    */
+  val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
+    optionalId("userid", Gate.anyOf("userid"))
+
+  /** `rcprop=flags`: a bot's change, a page creation (`newpage`, the key `new`), a minor edit. */
+  val flags: Fields[
+    "bot" *: "newpage" *: "minor" *: EmptyTuple,
+    Boolean *: Boolean *: Boolean *: EmptyTuple
+  ] =
+    flag("bot", Gate.anyOf("flags")) ++ flag("newpage", Gate.anyOf("flags"), "new") ++
+      flag("minor", Gate.anyOf("flags"))
+
+  /** `rcprop=sizes`: the page's length before and after, in bytes, sent for every change; the
+    * server sends 0 for a length it does not have (before a page creation, around a log entry).
+    */
+  val sizes: Fields["oldlen" *: "newlen" *: EmptyTuple, Long *: Long *: EmptyTuple] =
+    required[Long]("oldlen", Gate.anyOf("sizes")) ++ required[Long]("newlen", Gate.anyOf("sizes"))
+
+  /** `rcprop=timestamp`, sent for every change. */
+  val timestamp: Fields["timestamp" *: EmptyTuple, Instant *: EmptyTuple] =
+    required[Instant]("timestamp", Gate.anyOf("timestamp"))
+
+  /** `rcprop=comment`: `None` when the comment is hidden from this reader. */
+  val comment: Fields["comment" *: EmptyTuple, Option[String] *: EmptyTuple] =
+    optional[String]("comment", Gate.anyOf("comment"))
+
+  /** `rcprop=parsedcomment`, HTML: `None` when the comment is hidden from this reader. */
+  val parsedcomment: Fields["parsedcomment" *: EmptyTuple, Option[String] *: EmptyTuple] =
+    optional[String]("parsedcomment", Gate.anyOf("parsedcomment"))
+
+  /** `rcprop=redirect`: the page is a redirect. */
+  val redirect: Fields["redirect" *: EmptyTuple, Boolean *: EmptyTuple] =
+    flag("redirect", Gate.anyOf("redirect"))
+
+  /** `rcprop=patrolled`: the change is patrolled, is unpatrolled for this reader, was
+    * autopatrolled. Only for a reader with the `patrol` or `patrolmarks` right: the wiki refuses
+    * the request otherwise (`permissiondenied`).
+    */
+  val patrolled: Fields[
+    "patrolled" *: "unpatrolled" *: "autopatrolled" *: EmptyTuple,
+    Boolean *: Boolean *: Boolean *: EmptyTuple
+  ] =
+    flag("patrolled", Gate.anyOf("patrolled")) ++ flag("unpatrolled", Gate.anyOf("patrolled")) ++
+      flag("autopatrolled", Gate.anyOf("patrolled"))
+
+  /** `rcprop=loginfo`: the log entry's id, log, action and parameters (`logparams`, whose shape
+    * differs per log type). Sent only for a log entry (`changetype` `log`) whose action this reader
+    * may see: `None` for every other change and for a hidden action.
+    */
+  val loginfo: Fields[
+    "logid" *: "logtype" *: "logaction" *: "logparams" *: EmptyTuple,
+    Option[Long] *: Option[String] *: Option[String] *: Option[ujson.Obj] *: EmptyTuple
+  ] =
+    optional[Long]("logid", Gate.anyOf("loginfo")) ++
+      optional[String]("logtype", Gate.anyOf("loginfo")) ++
+      optional[String]("logaction", Gate.anyOf("loginfo")) ++
+      optional[ujson.Obj]("logparams", Gate.anyOf("loginfo"))
+
+  /** `rcprop=tags`: the change tags, empty when there are none. */
+  val tags: Fields["tags" *: EmptyTuple, Vector[String] *: EmptyTuple] =
+    required[Vector[String]]("tags", Gate.anyOf("tags"))
+
+  /** `rcprop=sha1`: the revision's SHA-1 in hexadecimal, `None` for a change without a revision (a
+    * log entry), for a revision whose hash the wiki does not have (it sends `""`) and when the
+    * revision's text is hidden from this reader; `sha1hidden` when the text is hidden.
+    */
+  val sha1: Fields["sha1" *: "sha1hidden" *: EmptyTuple, Option[String] *: Boolean *: EmptyTuple] =
+    optionalText("sha1", Gate.anyOf("sha1"), "sha1") ++ flag("sha1hidden", Gate.anyOf("sha1"))
+
+  /** A log entry's action (target and log data) is hidden; sent with `title`, `ids` or `loginfo`.
+    */
+  val actionhidden: Fields["actionhidden" *: EmptyTuple, Boolean *: EmptyTuple] =
+    flag("actionhidden", Gate.anyOf("title", "ids", "loginfo"))
+
+  /** The performer is hidden; sent with `user` or `userid`. */
+  val userhidden: Fields["userhidden" *: EmptyTuple, Boolean *: EmptyTuple] =
+    flag("userhidden", Gate.anyOf("user", "userid"))
+
+  /** The comment is hidden; sent with `comment` or `parsedcomment`. */
+  val commenthidden: Fields["commenthidden" *: EmptyTuple, Boolean *: EmptyTuple] =
+    flag("commenthidden", Gate.anyOf("comment", "parsedcomment"))
+
+  /** A hidden part is hidden from administrators too. The server reports it only for the parts the
+    * request asked about (`$anyHidden` in `extractRowInfo`), so it is offered only inside
+    * [[visibility]], which asks about every part but the text.
+    */
+  private val suppressed: Fields["suppressed" *: EmptyTuple, Boolean *: EmptyTuple] =
+    flag(
+      "suppressed",
+      Gate.anyOf("title", "ids", "loginfo", "user", "userid", "comment", "parsedcomment", "sha1")
+    )
+
+  /** The three part flags and `suppressed`: a hidden part (a log entry's action, the performer or
+    * the comment) is hidden from administrators too. Selected alone, it asks for `title`, `user`
+    * and `comment`, so that every part but the text is reported; add [[sha1]] for a revision whose
+    * text alone is suppressed, which `suppressed` otherwise does not report.
+    */
+  val visibility = actionhidden ++ userhidden ++ commenthidden ++ suppressed
+
+  /** What MediaWiki sends without `rcprop` (`title`, `timestamp`, `ids`), with the flag those bring
+    * (`actionhidden`).
+    */
+  val default = changetype ++ title ++ timestamp ++ ids ++ actionhidden
+
+  /** Every change, the [[default]] selection, `rclimit=max`. */
+  def apply(): ListModule[default.Row] & GeneratorModule = apply(default)
+
+  def apply[N <: Tuple, V <: Tuple](
+      fields: Fields[N, V]
+  ): ListModule[RowOf[N, V]] & GeneratorModule =
+    apply(fields, RecentChangesParams())
+
+  /** `rclimit=max` is sent unless `params` set a limit. */
+  def apply[N <: Tuple, V <: Tuple](
+      fields: Fields[N, V],
+      params: RecentChangesParams
+  ): ListModule[RowOf[N, V]] & GeneratorModule =
+    val meta = RecentChangesParams.meta
+    selectedGenerator(meta, fields, sized(meta, params.toParams))

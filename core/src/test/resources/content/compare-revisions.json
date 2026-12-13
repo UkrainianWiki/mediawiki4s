@@ -1,0 +1,26 @@
+{
+  "compare": {
+    "fromid": 101,
+    "fromrevid": 5001,
+    "fromns": 0,
+    "fromtitle": "Example page",
+    "fromsize": 120,
+    "fromtimestamp": "2026-01-02T03:04:05Z",
+    "fromuser": "192.0.2.1",
+    "fromuserid": 0,
+    "fromcomment": "Example edit",
+    "fromparsedcomment": "Example edit",
+    "toid": 101,
+    "torevid": 5002,
+    "tons": 0,
+    "totitle": "Example page",
+    "tosize": 139,
+    "totimestamp": "2026-01-02T03:04:06Z",
+    "touserhidden": true,
+    "tocommenthidden": true,
+    "tosuppressed": true,
+    "prev": 5000,
+    "diffsize": 335,
+    "body": "<tr>\n  <td colspan=\"2\" class=\"diff-lineno\">Line 3:</td>\n  <td colspan=\"2\" class=\"diff-lineno\">Line 3:</td>\n</tr>\n<tr>\n  <td class=\"diff-marker\"></td>\n  <td class=\"diff-context diff-side-deleted\"></td>\n  <td class=\"diff-marker\" data-marker=\"+\"></td>\n  <td class=\"diff-addedline diff-side-added\"><div>Example added line</div></td>\n</tr>\n"
+  }
+}

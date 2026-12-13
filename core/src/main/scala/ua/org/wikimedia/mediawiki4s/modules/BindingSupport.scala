@@ -1,8 +1,15 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, GeneratorModule, ListModule, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{
+  Fields,
+  Gate,
+  GeneratorModule,
+  ListModule,
+  PropModule,
+  RowOf
+}
 import upickle.default.Reader
 
 import scala.util.control.NonFatal
@@ -39,10 +46,10 @@ private[mediawiki4s] object BindingSupport:
     if hasLimit(meta, params) then params
     else params :+ (wireName(meta, "limit") -> Single("max"))
 
-  /** The generator form of a prop module (`prop=links` as `generator=links`): `generator` with the
-    * module's name, then `params` with the limit `max` unless they set one ([[sized]]), each name
-    * prefixed with `g`; built on every access. The limit is the generator's batch size: set a
-    * smaller one with content props or when taking only a few rows.
+  /** The generator form of a module (`prop=links` as `generator=links`, or a list's): `generator`
+    * with the module's name, then `params` with the limit `max` unless they set one ([[sized]]),
+    * each name prefixed with `g`; built on every access. The limit is the generator's batch size:
+    * set a smaller one with content props or when taking only a few rows.
     */
   def propGenerator(meta: ModuleMeta, params: => Params): GeneratorModule =
     new GeneratorModule:
@@ -160,6 +167,42 @@ private[mediawiki4s] object BindingSupport:
     ListModule(meta.name, propParameter(meta, fields, params))(item =>
       fields.decode(objectOf(item, meta.name))
     )
+
+  /** A list module of the selection that is also a generator. The list form is [[selectedList]]'s;
+    * the generator form is [[propGenerator]] of `params` without their prop: a generator yields
+    * pages, not the selection's rows, and a prop value can cost a permission there too
+    * (`rcprop=patrolled`). Both are built on every access.
+    */
+  def selectedGenerator[N <: Tuple, V <: Tuple](
+      meta: ModuleMeta,
+      fields: Fields[N, V],
+      params: => Params
+  ): ListModule[RowOf[N, V]] & GeneratorModule =
+    val list = selectedList(meta, fields, params)
+    val generator = propGenerator(meta, ParamsSupport.drop(params, wireName(meta, "prop")))
+    new ListModule[RowOf[N, V]] with GeneratorModule:
+      def name: String = list.name
+      def params: Params = list.params
+      def request: ApiRequest = list.request
+      def decodeBatch(response: ApiResponse): Vector[RowOf[N, V]] = list.decodeBatch(response)
+      def generatorParams: Params = generator.generatorParams
+
+  /** A text field for which MediaWiki sends `""` to mean "none" (a search hit's snippet without a
+    * match): `None` for an absent, `null` or empty value; a value that is not a string fails naming
+    * the field.
+    */
+  def optionalText(
+      label: String & Singleton,
+      gate: Gate,
+      key: String
+  ): Fields[label.type *: EmptyTuple, Option[String] *: EmptyTuple] =
+    Fields.computed(label, gate) { obj =>
+      obj.value.get(key) match
+        case None | Some(ujson.Null) => None
+        case Some(ujson.Str(text))   => Option.when(text.nonEmpty)(text)
+        case Some(other)             =>
+          throw IllegalArgumentException(s"key $key is not a string: ${show(other)}")
+    }
 
   /** The item of a list as an object, or an `IllegalArgumentException` naming the list. */
   def objectOf(item: ujson.Value, list: String): ujson.Obj = item match

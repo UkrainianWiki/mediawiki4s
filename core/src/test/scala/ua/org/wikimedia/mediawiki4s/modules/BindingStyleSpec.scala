@@ -41,23 +41,32 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
 
   /** The tier each binding states: a selection of fields, or a fixed row or model. */
   private val Tiers: Map[String, String] = Map(
+    "AllPages" -> "fixed",
     "AllUsers" -> "selected",
+    "Backlinks" -> "fixed",
     "Categories" -> "selected",
     "CategoryInfo" -> "fixed",
     "CategoryMembers" -> "fixed",
+    "Compare" -> "selected",
     "Edit" -> "fixed",
     "EmbeddedIn" -> "fixed",
+    "ExpandTemplates" -> "selected",
     "ImageInfo" -> "selected",
     "Images" -> "fixed",
     "Info" -> "selected",
     "LangLinks" -> "selected",
     "Links" -> "fixed",
+    "LogEvents" -> "selected",
     "ParamInfo" -> "fixed",
+    "Parse" -> "selected",
+    "RecentChanges" -> "selected",
     "Revisions" -> "selected",
+    "Search" -> "selected",
     "SiteInfo" -> "fixed",
     "Templates" -> "fixed",
     "Upload" -> "fixed",
     "UserContribs" -> "selected",
+    "UserInfo" -> "fixed",
     "Users" -> "selected"
   )
 
@@ -91,8 +100,18 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   private val contribs = UserContribs.user ++ UserContribs.ids
   private val revisions = Revisions.ids ++ Revisions.timestamp
   private val files = ImageInfo.url ++ ImageInfo.size
+  private val changes = RecentChanges.user ++ RecentChanges.flags
+  private val hits = Search.page ++ Search.snippet
 
   private val forms: Seq[Form] = Seq(
+    form("AllPages.apply()", AllPagesParams.meta)(AllPages().request.params),
+    generatorForm("AllPages.apply()", AllPagesParams.meta)(AllPages().generatorParams),
+    form("AllPages.apply(AllPagesParams)", AllPagesParams.meta)(
+      AllPages(AllPagesParams().prefix("Example")).request.params
+    ),
+    generatorForm("AllPages.apply(AllPagesParams)", AllPagesParams.meta)(
+      AllPages(AllPagesParams().prefix("Example")).generatorParams
+    ),
     form("AllUsers.apply()", AllUsersParams.meta)(AllUsers().request.params),
     form("AllUsers.apply(Fields)", AllUsersParams.meta)(AllUsers(users).request.params),
     form("AllUsers.apply(Fields, AllUsersParams)", AllUsersParams.meta)(
@@ -102,6 +121,28 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     form("AllUsers.active(Fields)", AllUsersParams.meta)(AllUsers.active(users).request.params),
     form("AllUsers.active(Fields, AllUsersParams)", AllUsersParams.meta)(
       AllUsers.active(users, AllUsersParams().from("B")).request.params
+    ),
+    form("Backlinks.apply(String)", BacklinksParams.meta)(Backlinks("Example").request.params),
+    generatorForm("Backlinks.apply(String)", BacklinksParams.meta)(
+      Backlinks("Example").generatorParams
+    ),
+    form("Backlinks.apply(BacklinksParams)", BacklinksParams.meta)(
+      Backlinks(BacklinksParams().title("Example")).request.params
+    ),
+    generatorForm("Backlinks.apply(BacklinksParams)", BacklinksParams.meta)(
+      Backlinks(BacklinksParams().title("Example")).generatorParams
+    ),
+    form("Backlinks.throughRedirects(String)", BacklinksParams.meta)(
+      Backlinks.throughRedirects("Example").request.params
+    ),
+    generatorForm("Backlinks.throughRedirects(String)", BacklinksParams.meta)(
+      Backlinks.throughRedirects("Example").generatorParams
+    ),
+    form("Backlinks.throughRedirects(BacklinksParams)", BacklinksParams.meta)(
+      Backlinks.throughRedirects(BacklinksParams().title("Example")).request.params
+    ),
+    generatorForm("Backlinks.throughRedirects(BacklinksParams)", BacklinksParams.meta)(
+      Backlinks.throughRedirects(BacklinksParams().title("Example")).generatorParams
     ),
     form("Categories.apply()", CategoriesParams.meta)(Categories().params),
     form("Categories.apply(Fields)", CategoriesParams.meta)(Categories(Categories.hidden).params),
@@ -167,6 +208,27 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     generatorForm("Links.generator(LinksParams)", LinksParams.meta)(
       Links.generator(LinksParams().namespace(0)).generatorParams
     ),
+    form("LogEvents.apply()", LogEventsParams.meta)(LogEvents().request.params),
+    form("LogEvents.apply(Fields)", LogEventsParams.meta)(LogEvents(LogEvents.ids).request.params),
+    form("LogEvents.apply(Fields, LogEventsParams)", LogEventsParams.meta)(
+      LogEvents(LogEvents.ids, LogEventsParams().user("ExampleUser")).request.params
+    ),
+    form("RecentChanges.apply()", RecentChangesParams.meta)(RecentChanges().request.params),
+    generatorForm("RecentChanges.apply()", RecentChangesParams.meta)(
+      RecentChanges().generatorParams
+    ),
+    form("RecentChanges.apply(Fields)", RecentChangesParams.meta)(
+      RecentChanges(changes).request.params
+    ),
+    generatorForm("RecentChanges.apply(Fields)", RecentChangesParams.meta)(
+      RecentChanges(changes).generatorParams
+    ),
+    form("RecentChanges.apply(Fields, RecentChangesParams)", RecentChangesParams.meta)(
+      RecentChanges(changes, RecentChangesParams().toponly()).request.params
+    ),
+    generatorForm("RecentChanges.apply(Fields, RecentChangesParams)", RecentChangesParams.meta)(
+      RecentChanges(changes, RecentChangesParams().toponly()).generatorParams
+    ),
     form("Revisions.apply(Fields)", RevisionsParams.meta)(Revisions(revisions).params),
     form("Revisions.apply(Fields, RevisionsParams)", RevisionsParams.meta)(
       Revisions(revisions, RevisionsParams().slotsAll()).params
@@ -182,6 +244,20 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     ),
     form("Revisions.historyById(long, Fields, RevisionsParams)", RevisionsParams.meta)(
       Revisions.historyById(1L, revisions, RevisionsParams().slotsAll()).request.params
+    ),
+    form("Search.apply(String)", SearchParams.meta)(Search("example").request.params),
+    generatorForm("Search.apply(String)", SearchParams.meta)(Search("example").generatorParams),
+    form("Search.apply(String, Fields)", SearchParams.meta)(
+      Search("example", hits).request.params
+    ),
+    generatorForm("Search.apply(String, Fields)", SearchParams.meta)(
+      Search("example", hits).generatorParams
+    ),
+    form("Search.apply(Fields, SearchParams)", SearchParams.meta)(
+      Search(hits, SearchParams("example")).request.params
+    ),
+    generatorForm("Search.apply(Fields, SearchParams)", SearchParams.meta)(
+      Search(hits, SearchParams("example")).generatorParams
     ),
     form("Templates.apply()", TemplatesParams.meta)(Templates().params),
     form("Templates.apply(TemplatesParams)", TemplatesParams.meta)(
@@ -255,9 +331,30 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     typeCheckErrors("Users(Users.identity, UsersParams().users(\"A\"))") shouldBe empty
     typeCheckErrors("UserContribs(UserContribs.ids, UserContribsParams().user(\"A\"))") shouldBe
       empty
-    typeCheckErrors("Users(UsersParams().users(\"A\"), Users.identity)") should not be empty
-    typeCheckErrors("UserContribs(UserContribsParams().user(\"A\"), UserContribs.ids)") should
-      not be empty
+    def wants(params: String) = include(s"Required: ua.org.wikimedia.mediawiki4s.modules.$params")
+    typeCheckErrors("Users(UsersParams().users(\"A\"), Users.identity)").head.message should
+      wants("UsersParams")
+    typeCheckErrors("LogEvents(LogEventsParams(), LogEvents.ids)").head.message should
+      wants("LogEventsParams")
+    typeCheckErrors("RecentChanges(RecentChangesParams(), RecentChanges.ids)").head.message should
+      wants("RecentChangesParams")
+    typeCheckErrors(
+      "UserContribs(UserContribsParams().user(\"A\"), UserContribs.ids)"
+    ).head.message should wants("UserContribsParams")
+    typeCheckErrors("Parse(ParseParams().page(\"A\"), Parse.text)").head.message should
+      wants("ParseParams")
+    typeCheckErrors("Parse.page(Parse.text, \"A\")").head.message should
+      include("Required: ua.org.wikimedia.mediawiki4s.query.Fields[N, V]")
+    typeCheckErrors("Compare(CompareParams().fromrev(1L), Compare.diff)").head.message should
+      wants("CompareParams")
+    typeCheckErrors("Compare.revisions(Compare.diff, 1L, 2L)").head.message should
+      include("Required: ua.org.wikimedia.mediawiki4s.query.Fields[N, V]")
+    typeCheckErrors(
+      "ExpandTemplates(ExpandTemplatesParams(\"x\"), ExpandTemplates.ttl)"
+    ).head.message should
+      include("None of the overloaded alternatives of method apply in object ExpandTemplates")
+    typeCheckErrors("Search(SearchParams(\"a\"), Search.page)").head.message should
+      include("None of the overloaded alternatives of method apply in object Search")
   }
 
   they should "resolve each overload and keep the row type of the selection" in {
