@@ -29,6 +29,9 @@ lazy val core = project
     Test / unmanagedSourceDirectories +=
       (ThisBuild / baseDirectory).value / "testkit" / "src" / "main" / "scala",
     Test / unmanagedResourceDirectories += (ThisBuild / baseDirectory).value / "snapshots",
+    // open-enums.tsv, against which GeneratedSetBehaviours pins every generated ParamMeta.open
+    Test / unmanagedResourceDirectories +=
+      (ThisBuild / baseDirectory).value / "codegen" / "src" / "main" / "resources",
     libraryDependencies ++= Seq(
       "com.softwaremill.sttp.client4" %% "core" % SttpVersion,
       "com.softwaremill.sttp.client4" %% "upickle" % SttpVersion,
@@ -82,6 +85,26 @@ lazy val pekko = project
     )
   )
 
+// Extension packs: modules that a MediaWiki extension adds, generated from a set recorded from the
+// wiki named in the set's set.json. Their tests reuse core's (GeneratedSetBehaviours, the kit).
+lazy val extWikibase = project
+  .in(file("ext-wikibase"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    integrationSettings,
+    name := "mediawiki4s-ext-wikibase",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+lazy val extWikimedia = project
+  .in(file("ext-wikimedia"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    integrationSettings,
+    name := "mediawiki4s-ext-wikimedia",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // Unpublished generator of request-parameter classes from the paraminfo snapshots in snapshots/.
 lazy val codegen = project
   .in(file("codegen"))
@@ -112,7 +135,7 @@ addCommandAlias("generateModules", "codegen/run generate; scalafmtAll")
 
 lazy val root = project
   .in(file("."))
-  .aggregate(core, testkit, cats, zio, pekko, codegen)
+  .aggregate(core, testkit, cats, zio, pekko, extWikibase, extWikimedia, codegen)
   .settings(publish / skip := true)
 
 // Extract dependency source jars to target/dep-sources/ as plain .scala/.java files.

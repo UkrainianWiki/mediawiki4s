@@ -335,6 +335,60 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
   }
 
+  it should "read enumsAsString and default it to empty" in {
+    val dir = tempDir().resolve("demo")
+    Files.createDirectories(dir)
+    Files.writeString(
+      dir.resolve("set.json"),
+      """{"enumsAsString":["site","tags"],"moduleSources":["MediaWiki"],"output":"o","package":"p.q","registry":"R","source":"live","testOutput":"t"}"""
+    )
+    Snapshot.readConfig(dir).enumsAsString shouldBe Vector("site", "tags")
+    val core = tempDir().resolve("core")
+    Files.createDirectories(core)
+    Files.copy(Path.of(getClass.getResource("/core/set.json").toURI), core.resolve("set.json"))
+    Snapshot.readConfig(core).enumsAsString shouldBe Vector.empty
+  }
+
+  /** The set directory that `write` leaves for the sample module with these names as strings. */
+  private def writtenWith(names: String*)(edit: ujson.Value => Unit = _ => ()): Path =
+    val dir = tempDir()
+    Files.writeString(dir.resolve("set.json"), setJson)
+    val module = ujson.read(raw)
+    edit(module)
+    Snapshot.write(
+      dir,
+      config.copy(enumsAsString = names.toVector),
+      "1.43.5",
+      Seq(module),
+      LocalDate.parse("2026-11-30")
+    )
+    dir
+
+  private def storedModule(dir: Path): String =
+    Files.readString(dir.resolve("modules").resolve("query+samples.json"), StandardCharsets.UTF_8)
+
+  "write" should "record a listed enum as a string and keep the others" in {
+    val dir = writtenWith("prop") { m =>
+      m("parameters")(1)("deprecatedvalues") = ujson.Arr("ids")
+      m("parameters")(1)("internalvalues") = ujson.Arr("title")
+    }
+    val m = Snapshot.read(dir).modules.head
+    (m.parameters(0).name, m.parameters(0).typeName, m.parameters(0).values) shouldBe
+      ("prop", "string", Vector.empty)
+    m.parameters(0).multi shouldBe true
+    m.templated.head.typeName shouldBe "enum"
+    storedModule(dir) should not include "\"ids\""
+    storedModule(dir) should not include "internalvalues"
+
+    val templated = Snapshot.read(writtenWith("contentformat-{slot}")()).modules.head
+    templated.templated.head.typeName shouldBe "string"
+    templated.parameters(0).typeName shouldBe "enum"
+  }
+
+  it should "ignore a listed name whose parameter is not an enum" in {
+    storedModule(writtenWith("limit")()) shouldBe storedModule(writtenWith()())
+  }
+
   "the recorded core set" should "read, with one file per listed module, named by its path" in {
     val dir = Path.of(getClass.getResource("/core/set.json").toURI).getParent
     val set = Snapshot.read(dir)

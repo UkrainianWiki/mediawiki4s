@@ -7,7 +7,13 @@ import java.time.LocalDate
 import scala.collection.immutable.TreeSet
 import scala.jdk.CollectionConverters.*
 
-/** The configuration of a snapshot set, read from `snapshots/{name}/set.json`. */
+/** The configuration of a snapshot set, read from `snapshots/{name}/set.json`.
+  *
+  * @param enumsAsString
+  *   the unprefixed names of parameters whose values people define on a wiki (tag names, wiki ids,
+  *   language codes, ...): `write` records an enumeration of such a name as a plain string, so the
+  *   snapshot keeps none of its values (the optional key `enumsAsString`)
+  */
 final case class SetConfig(
     name: String,
     source: String,
@@ -16,7 +22,8 @@ final case class SetConfig(
     pkg: String,
     output: String,
     testOutput: String,
-    registry: String
+    registry: String,
+    enumsAsString: Vector[String] = Vector.empty
 )
 
 /** What a crawl wrote about a set, from `manifest.json`. */
@@ -176,6 +183,28 @@ object Snapshot:
     }
     (ujson.Obj.from(kept.sortBy(_._1)), TreeSet.from(reported).toVector)
 
+  /** The kept module with every parameter or templated parameter that is an enumeration (its `type`
+    * a list) and whose name is listed turned into a plain string: `"type": "string"`, without
+    * `deprecatedvalues` and `internalvalues`. Other parameters are left as they are.
+    */
+  private def enumsAsString(module: ujson.Obj, names: Set[String]): ujson.Obj =
+    if names.isEmpty then module
+    else
+      def plain(parameter: ujson.Value): ujson.Value = parameter match
+        case p: ujson.Obj
+            if p.value.get("name").exists(n => n.strOpt.exists(names)) &&
+              p.value.get("type").exists(_.arrOpt.isDefined) =>
+          ujson.Obj.from(p.value.toVector.collect {
+            case ("type", _) => "type" -> ujson.Str("string")
+            case (k, v) if k != "deprecatedvalues" && k != "internalvalues" => k -> v
+          })
+        case other => other
+      ujson.Obj.from(module.value.toVector.map {
+        case (key @ ("parameters" | "templatedparameters"), list: ujson.Arr) =>
+          key -> ujson.Arr.from(list.value.map(plain))
+        case other => other
+      })
+
   /** Sorted keys at every level, two-space indent, UTF-8 characters as they are, a final newline.
     */
   def render(value: ujson.Value): String =
@@ -220,7 +249,9 @@ object Snapshot:
       pkg = json("package").str,
       output = json("output").str,
       testOutput = json("testOutput").str,
-      registry = json("registry").str
+      registry = json("registry").str,
+      enumsAsString =
+        json.obj.get("enumsAsString").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty)
     )
   }
 
@@ -285,6 +316,7 @@ object Snapshot:
     val normalised = modules
       .filter(_.obj.get("source").exists(s => config.moduleSources.contains(s.str)))
       .map(normalise)
+      .map((kept, reported) => (enumsAsString(kept, config.enumsAsString.toSet), reported))
       .sortBy((kept, _) => kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
     validatePaths(normalised.map((kept, _) => kept.value.get("path")))
     Files.createDirectories(modulesDirectory)

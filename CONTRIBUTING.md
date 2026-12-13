@@ -110,9 +110,11 @@ and a blank line are skipped; an error names the line number.
   `Other`): use it for values that depend on a wiki's configuration or extensions (tags, content
   models, groups, rights). The family names the kind of value for the reader; in a glob `*` is any
   text, `?` one character and everything else literal; the parameter name is the unprefixed one,
-  with a template's `{var}`. `NameFilesSpec` fails for a line that matches no parameter of the core
-  snapshot, so a line that only another version or an extension needs is kept as a comment line
-  under the heading at the end of the file.
+  with a template's `{var}`. `NameFilesSpec` fails for a line that matches no parameter of any
+  snapshot set, so a line that only another version or an unrecorded extension needs is kept as a
+  comment line under the heading at the end of the file. `GeneratedSetBehaviours` fails for a
+  generated enumeration whose openness is not what this file, a submodule list or the lack of values
+  gives.
 
 ### MediaWiki added or changed a parameter
 
@@ -148,6 +150,9 @@ Create `snapshots/{set}/set.json` with:
   package-private `ParamsSupport`;
 - `output` and `testOutput`: directories inside the repository, one per set and kind;
 - `registry`: the name of the registry object, which must not be a module's class name.
+- `enumsAsString` (optional): unprefixed parameter names whose values people define on the wiki
+  (tag names, wiki ids, language codes, global group names): the crawl records an enumeration of
+  such a name as a plain string, so the snapshot stores none of its values.
 
 Then run `sbt "snapshotParamInfo {set} {endpoint}"` with an operator contact in
 `MEDIAWIKI4S_USER_AGENT` (the crawl of a live wiki refuses to start without it), then
