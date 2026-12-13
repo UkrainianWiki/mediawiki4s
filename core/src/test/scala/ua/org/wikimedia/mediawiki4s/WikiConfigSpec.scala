@@ -11,7 +11,7 @@ class WikiConfigSpec extends AnyFlatSpec with Matchers:
 
   "UserAgent.Default" should "name the project page and no contact" in {
     UserAgent.Default.value should startWith("mediawiki4s/")
-    UserAgent.Default.value should include("/scalawiki-new")
+    UserAgent.Default.value should include("/mediawiki4s)")
     UserAgent.Default.value should not include "@"
     UserAgent.Default.hasContact shouldBe false
   }

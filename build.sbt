@@ -1,4 +1,4 @@
-val ProjectUrl = "https://github.com/UkrainianWiki/scalawiki-new"
+val ProjectUrl = "https://github.com/UkrainianWiki/mediawiki4s"
 val OrgAccount = "UkrainianWiki"
 
 inThisBuild(

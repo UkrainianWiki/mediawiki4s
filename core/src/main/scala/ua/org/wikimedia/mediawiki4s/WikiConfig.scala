@@ -19,7 +19,7 @@ object UserAgent:
     * `ExampleBot/1.0 (https://example.org/ExampleBot; bot@example.org)`.
     */
   val Default: UserAgent =
-    UserAgent("mediawiki4s/0.1 (https://github.com/UkrainianWiki/scalawiki-new)")
+    UserAgent("mediawiki4s/0.1 (https://github.com/UkrainianWiki/mediawiki4s)")
 
   def from(env: Map[String, String]): UserAgent =
     env.get("MEDIAWIKI4S_USER_AGENT").filter(_.trim.nonEmpty).fold(Default)(UserAgent(_))
