@@ -196,6 +196,6 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 - OAuth 1.0a.
 - A Wikibase datamodel and typed Wikibase edits.
 - Wikitext parsing.
-- A bot framework.
+- A bot framework in the published packages. The bots under `bots/` are unpublished applications built on the library.
 - `{{bots}}` exclusion compliance (the caller's responsibility).
 - Anything but the JVM.
