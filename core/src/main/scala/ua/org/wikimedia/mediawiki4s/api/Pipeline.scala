@@ -139,7 +139,10 @@ private[mediawiki4s] object Pipeline:
       value.obj.getOrElse("data", ujson.Null)
     )
 
-  private def messages(value: Option[ujson.Value]): List[ApiMessage] = value match
+  /** The messages of an `errors` or `warnings` array (or of a list of messages inside a module's
+    * answer, such as `action=move`'s `talkmove-errors`): none for anything that is not an array.
+    */
+  def messages(value: Option[ujson.Value]): List[ApiMessage] = value match
     case Some(ujson.Arr(items)) => items.iterator.filter(_.objOpt.isDefined).map(message).toList
     case _                      => Nil
 

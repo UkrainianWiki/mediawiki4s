@@ -1,0 +1,1 @@
+{"warnings":[{"code":"delete-scheduled","text":"The deletion of the page \"Example one\" is scheduled.","module":"delete"}],"delete":{"title":"Example one","reason":"r","scheduled":true}}

@@ -1,8 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, RetriesExhausted, WikiError}
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.query.{
+  FieldReader,
   Fields,
   Gate,
   GeneratorModule,
@@ -15,8 +17,9 @@ import upickle.default.Reader
 import scala.util.control.NonFatal
 
 /** What the hand-written bindings share: the limit default, the prop parameter of a selection, the
-  * prop modules of array rows and the list module of a selection. Parameter names come from the
-  * module's generated metadata (`{Module}Params.meta`), never from a literal.
+  * prop modules of array rows, the list module of a selection, and the readers and error mapping of
+  * the typed writes. Parameter names come from the module's generated metadata
+  * (`{Module}Params.meta`), never from a literal.
   */
 private[mediawiki4s] object BindingSupport:
 
@@ -208,5 +211,81 @@ private[mediawiki4s] object BindingSupport:
   def objectOf(item: ujson.Value, list: String): ujson.Obj = item match
     case obj: ujson.Obj => obj
     case other          => throw IllegalArgumentException(s"$list: not an object: ${show(other)}")
+
+  /** The object `key` of an action's answer (`move` of `action=move`), or an
+    * `IllegalArgumentException` naming the key when it is absent or not an object.
+    */
+  def answerOf(response: ApiResponse, key: String): ujson.Obj =
+    response.body.objOpt.flatMap(_.value.get(key)) match
+      case Some(obj: ujson.Obj) => obj
+      case Some(other) => throw IllegalArgumentException(s"$key: not an object: ${show(other)}")
+      case None        =>
+        throw IllegalArgumentException(s"the answer has no $key: ${show(response.body)}")
+
+  /** The value of `key` in `obj`, read as an `A`; an absent or `null` key, or a value the reader
+    * refuses, fails with an `IllegalArgumentException` naming `where` (the object's own key, as
+    * `move`) and the key.
+    */
+  def requiredKey[A](obj: ujson.Obj, where: String, key: String)(using reader: FieldReader[A]): A =
+    obj.value.get(key) match
+      case None | Some(ujson.Null) =>
+        throw IllegalArgumentException(s"$where: key $key is absent in ${show(obj)}")
+      case Some(value) =>
+        try reader.read(value)
+        catch
+          case NonFatal(e) =>
+            throw IllegalArgumentException(s"$where: key $key: $e in ${show(obj)}", e)
+
+  /** A presence flag of `obj`: `true` when `key` is present and neither `false` nor `null`. */
+  def flagOf(obj: ujson.Obj, key: String): Boolean =
+    obj.value.get(key) match
+      case None | Some(ujson.Null) | Some(ujson.False) => false
+      case Some(_)                                     => true
+
+  /** The single value of the parameter `name` in `params`, if they set one. */
+  def singleValue(params: Params, name: String): Option[String] =
+    params.collectFirst { case (`name`, Single(value)) => value }
+
+  /** The codes a typed write maps to its `NotAllowed` case: the action is not permitted to this
+    * user or on this page.
+    */
+  val NotAllowedCodes: Set[String] = Set(
+    "permissiondenied",
+    "cantmove",
+    "cantmove-anon",
+    "cantmovefile",
+    "immobilenamespace",
+    "cantdelete",
+    "cantedit",
+    "protectednamespace"
+  )
+
+  /** The codes of a page or title protection, which `move` maps to its own case and the other typed
+    * writes to `NotAllowed`.
+    */
+  val ProtectionCodes: Set[String] = Set("protectedpage", "cascadeprotected", "protectedtitle")
+
+  /** The codes of a block of the user. */
+  val BlockedCodes: Set[String] = Set("blocked", "autoblocked")
+
+  /** A typed write's `mapError`: `api` for an `ApiError`, `rateLimited` or `readOnly` with the
+    * number of attempts for retries exhausted by `ratelimited` or `readonly`; any other failure (a
+    * transport failure, an `HttpError`, a `DecodeError`, a `LoginFailed`) unchanged. A mapped error
+    * keeps the original as its cause.
+    */
+  def writeError(error: WikiError)(
+      api: ApiError => ModuleError,
+      rateLimited: Int => ModuleError,
+      readOnly: Int => ModuleError
+  ): WikiError =
+    val mapped: Option[ModuleError] = error match
+      case e: ApiError                                              => Some(api(e))
+      case RetriesExhausted(n, ApiError("ratelimited", _, _, _, _)) => Some(rateLimited(n))
+      case RetriesExhausted(n, ApiError("readonly", _, _, _, _))    => Some(readOnly(n))
+      case _                                                        => None
+    mapped.fold(error) { typed =>
+      if typed.getCause == null then typed.initCause(error)
+      typed
+    }
 
   private def show(value: ujson.Value): String = value.toString.take(200)

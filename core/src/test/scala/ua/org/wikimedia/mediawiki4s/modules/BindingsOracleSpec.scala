@@ -627,6 +627,63 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     uploads.map(_.files.map(_.name)) shouldBe Seq(Vector("file"), Vector("chunk"), Vector.empty)
   }
 
+  "the page-management writes" should "send only parameters and values that paraminfo lists" in {
+    val t = Instant.parse("2026-01-01T00:00:00Z")
+    // `tags` is left out, as above: a stock wiki defines no tag.
+    val requests = Seq(
+      Move(MoveParams("B").from("A").reason("r").movetalk().movesubpages().noredirect()).request ->
+        "move",
+      Move(
+        MoveParams("B")
+          .fromid(1L)
+          .ignorewarnings()
+          .watchlist(MoveParams.Watchlist.Nochange)
+      ).request -> "move",
+      Move("A", "B", "r").request -> "move",
+      Delete(DeleteParams().title("A").reason("r").deletetalk()).request -> "delete",
+      Delete(
+        DeleteParams()
+          .pageid(1L)
+          .oldimage("20260101000000!Example.png")
+          .watchlist(DeleteParams.Watchlist.Nochange)
+      ).request -> "delete",
+      Delete("A", "r").request -> "delete",
+      Undelete("A", "r").request -> "undelete",
+      Undelete(
+        UndeleteParams("A")
+          .timestamps(t)
+          .fileids(1L)
+          .undeletetalk()
+          .watchlist(UndeleteParams.Watchlist.Nochange)
+      ).request -> "undelete",
+      Protect("A", Seq("edit" -> "sysop"), "infinite", "r").request -> "protect",
+      Protect(
+        ProtectParams(Seq("edit=sysop", "move=all"))
+          .pageid(1L)
+          .expiry("1 week", "infinite")
+          .cascade()
+          .watchlist(ProtectParams.Watchlist.Nochange)
+      ).request -> "protect",
+      Purge(PurgeParams().titles("A").forcelinkupdate()).request -> "purge",
+      Purge(PurgeParams().pageids(1L).forcerecursivelinkupdate()).request -> "purge",
+      Purge(PurgeParams().revids(1L).redirects().converttitles()).request -> "purge",
+      Purge.titles(Seq("A", "B")).request -> "purge"
+    )
+    requests.foreach((r, m) => withClue(r)(check(asSent(r), m) shouldBe empty))
+    requests.map(_._1.token).distinct shouldBe Seq(Some("csrf"), None)
+    requests.filter(_._2 == "purge").map(_._1.token).distinct shouldBe Seq(None)
+    // Every parameter of the five modules but `tags`, `token`, the deprecated `watch` and `unwatch`,
+    // `watchlistexpiry`, and purge's `continue` and generator is in a request above.
+    val sent = requests.flatMap((r, m) => r.params.map((k, _) => s"$m.$k")).toSet
+    val left = Set("tags", "token", "watch", "unwatch", "watchlistexpiry", "continue", "generator")
+    val expected = Seq(MoveParams.meta, DeleteParams.meta, UndeleteParams.meta, ProtectParams.meta)
+      .appended(PurgeParams.meta)
+      .flatMap(meta => meta.parameters.map(p => s"${meta.name}.${p.wireName}"))
+      .filterNot(name => left(name.drop(name.indexOf('.') + 1)))
+      .toSet
+    expected -- sent shouldBe empty
+  }
+
   it should "know the tags parameter and report any tag, as a stock wiki lists none" in {
     val tagged = Seq(
       Edit(EditParams().title("A").tags("example")).request,
