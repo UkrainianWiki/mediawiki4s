@@ -18,6 +18,7 @@ enum HandOffReason:
   case NoRight(right: String)
   case TitleCarriesString
   case AbuseLog
+  case FileUploaded
   case PreAttack
   case Unreadable
   case HideLimit
@@ -27,8 +28,9 @@ enum HandOffReason:
   case SameTimestamp // set by the applier: a deleted revision shares its second with another
 
 /** Something left to a person on `site`. `parts` are the parts to hide; they are empty when the
-  * hand-off is about a whole page, a whole AbuseLog entry or a block. `link` is made of ids only:
-  * `index.php?curid={pageId}&action=delete` or `Special:AbuseLog/{id}`. Its text shows ids, part
+  * hand-off is about a whole page, a whole AbuseLog entry, an uploaded file or a block. `link` is
+  * made of ids only: `index.php?curid={pageId}&action=delete`,
+  * `index.php?curid={pageId}&action=history` or `Special:AbuseLog/{id}`. Its text shows ids, part
   * names and the reason, never a title.
   */
 final case class HandOff(

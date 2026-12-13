@@ -79,6 +79,28 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "hand off a file the account uploaded by ids, never by its title" in {
+    val scene = RunScene()
+    val upload = scene.fake.upload(s"File:$Person.jpg", Vandal, t(20))
+    val found = scene.findings
+    val plan = scene.plan(found)
+    val outcome = scene.apply(plan.sites.head)
+    val pageId = scene.fake.pageId(s"File:$Person.jpg")
+    val list = Report.handOffs(plan, Vector(outcome))
+    list should include(
+      s"wiki a: Logging $upload; hide -; reason FileUploaded; " +
+        s"link index.php?curid=$pageId&action=history"
+    )
+    Report.planFile(plan) should include(
+      s"handoff a reason=FileUploaded item=Logging:$upload hide=- " +
+        s"link=index.php?curid=$pageId&action=history"
+    )
+    val render =
+      Report.render(plan, None, Vector(outcome), Vector(scene.verify(plan.sites.head, found)))
+    render should include("FileUploaded 1")
+    for text <- Vector(list, Report.planFile(plan), render) do text should not include Person
+  }
+
   it should "say what was done, failed and left on each wiki" in {
     val report =
       texts(NameLevel.Metadata, steward = true, lockOutcome = Outcome.Refused("x")).render

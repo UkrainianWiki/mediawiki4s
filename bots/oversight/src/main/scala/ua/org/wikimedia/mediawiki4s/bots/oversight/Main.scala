@@ -30,6 +30,14 @@ import ua.org.wikimedia.mediawiki4s.session.Credentials
   */
 object Run:
 
+  /** Printed first with `--search-strings`, before any string is asked for (the spec's "Search"):
+    * names no string.
+    */
+  val SearchWarning: String =
+    "warning: --search-strings sends each string to the wikis' search; search queries are " +
+      "logged on the wikis' servers and kept for months, read by people who are not " +
+      "oversighters, and suppression does not reach those logs"
+
   /** `open` logs in to a wiki; `anonymous` reads it as anyone does; `central` reads and locks the
     * global account (needed with `--global` or `--lock`); `readersOf` and `writersOf` give one
     * reader and one writer per worker of an open wiki (the first reader is the one the
@@ -95,6 +103,7 @@ private final class RunSession(
     terminal.readLine(prompt).trim.toLowerCase(java.util.Locale.ROOT)
 
   def run(): Int =
+    if options.searchStrings then say(Run.SearchWarning)
     val outcome = for
       strings <- readStrings()
       sensitive = Sensitive(strings, name, options.level)

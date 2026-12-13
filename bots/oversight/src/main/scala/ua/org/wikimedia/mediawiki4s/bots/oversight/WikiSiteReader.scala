@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.generated.AllRevisionsParams
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, PageResult}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import FinderItems.each
 
 /** The [[SiteReader]] of one wiki, each method one binding of the library, every list read to its
   * end. What the reader may not see reads as the library gives it: a hidden part is `None` and its
@@ -259,6 +260,19 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     )(item => item("id").num.toLong)
     wiki.pager(list).all
 
+  /** `list=users` with `usprop=groups`, at most [[Users.MaxNames]] names a request; the names are
+    * given back as asked.
+    */
+  def bots(names: Seq[String]): F[Set[String]] =
+    m.map(each(names.distinct.grouped(Users.MaxNames).toVector) { chunk =>
+      m.map(wiki.pager(Users.byNames(chunk, Users.identity ++ Users.groups)).all)(_.collect {
+        case UserLookup.Found(u) if u.groups.contains("bot") => u.name
+      })
+    }) { found =>
+      val named = found.flatten.toSet
+      names.filter(n => named.exists(FinderItems.sameName(_, n))).toSet
+    }
+
   private def deleted(params: AllDeletedRevisionsParams): F[Vector[ArchivedRev]] =
     val list =
       AllDeletedRevisions(ArchiveFields, params.slots(AllDeletedRevisionsParams.Slots.Main))
@@ -297,7 +311,8 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
           l.comment,
           l.params.fold(Vector.empty[String])(strings),
           l.timestamp,
-          Hidden(l.actionhidden, l.commenthidden, l.userhidden, l.suppressed)
+          Hidden(l.actionhidden, l.commenthidden, l.userhidden, l.suppressed),
+          l.pageid
         )
       }
     )

@@ -220,7 +220,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Some("moving"),
       Vector("Moved page", "noredirect"),
       at("11:00:00"),
-      Hidden.Visible
+      Hidden.Visible,
+      pageId = Some(7)
     ),
     Log(
       43,
@@ -240,6 +241,26 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     read(query((Seq("list" -> "logevents", "leuser" -> Vandal) ++ logProps)*)(logAnswer))(
       _.logsBy(Vandal)
     ) shouldBe logRows
+  }
+
+  "WikiSiteReader.bots" should "name the users of the group bot, fifty names a request" in {
+    val names = (1 to 51).map(i => s"ExampleUser$i")
+    def answer(users: Seq[String], bots: Set[String]) =
+      users
+        .map { n =>
+          val groups = if bots(n) then "\"bot\",\"*\",\"user\"" else "\"*\",\"user\""
+          s"""{"userid":${n.stripPrefix("ExampleUser")},"name":"$n","groups":[$groups]}"""
+        }
+        .mkString("""{"batchcomplete":true,"query":{"users":[""", ",", "]}}")
+    read(
+      query("list" -> "users", "ususers" -> names.take(50).mkString("|"), "usprop" -> "groups")(
+        answer(names.take(50), Set("ExampleUser2"))
+      ),
+      query("list" -> "users", "ususers" -> "ExampleUser51", "usprop" -> "groups")(
+        answer(Seq("ExampleUser51"), Set("ExampleUser51"))
+      )
+    )(_.bots(names)) shouldBe Set("ExampleUser2", "ExampleUser51")
+    read()(_.bots(Seq.empty)) shouldBe empty
   }
 
   "WikiSiteReader.logsAbout" should "read the log entries of a target" in {

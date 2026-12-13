@@ -426,6 +426,63 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     finding(f, ItemType.Archive, redirect).map(_.parts) shouldBe Some(Set(Part.Text))
   }
 
+  it should "list each file the account uploaded once, by its page id, none for a deleted file" in {
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    fake.edit("Article", "ExampleUser", "intro", "start", t(1))
+    fake.edit("Article", Vandal, s"intro\n$Street", "add", t(10))
+    val first = fake.upload("File:Example.jpg", Vandal, t(11))
+    fake.upload("File:Example.jpg", Vandal, t(12))
+    val gone = fake.upload("File:Gone.jpg", Vandal, t(13))
+    fake.delete("File:Gone.jpg", "ExampleAdmin", "deleted", t(14))
+    fake.upload("File:Other.jpg", "ExampleUser", t(15))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    f.uploads shouldBe Vector(
+      FileUpload(first, Some(fake.pageId("File:Example.jpg"))),
+      FileUpload(gone, None)
+    )
+    f.toString should not include "Example.jpg"
+  }
+
+  it should "list them on a wiki where the account did nothing else" in {
+    val fake = FakeSite(site)
+    val upload = fake.upload("File:Example.jpg", Vandal, t(11))
+    Finder.find(fake.reader(), sensitive, FindOptions(since = None), t(100)).uploads shouldBe
+      Vector(FileUpload(upload, Some(fake.pageId("File:Example.jpg"))))
+  }
+
+  /** A page whose current text carries the string: the account's edit, then `by`'s edit to `text`.
+    */
+  private def taggedAfter(by: String, bot: Boolean, text: String): (Long, PageState) =
+    val fake = FakeSite(site)
+    fake.grant("suppressrevision", "deletedtext")
+    if bot then fake.bot(by)
+    fake.edit("Article", "ExampleUser", "intro\nend", "start", t(1))
+    fake.edit("Article", Vandal, s"intro\nend\n$Street", "add", t(10))
+    val later = fake.edit("Article", by, text, "tagging", t(11))
+    val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
+    (later, f.dirtyPages.find(_.page.title == "Article").get)
+
+  it should "mark a bot's later edit that only added a template or a category as tagging" in {
+    for added <- Vector("{{Unreferenced|date=January 2026}}", "[[Category:Example]]", "") do
+      withClue(added) {
+        val (later, page) = taggedAfter(
+          "ExampleBot",
+          bot = true,
+          s"$added\nintro\nend\n$Street\n{{Stub}}"
+        )
+        page.taggedByBots shouldBe Set(later)
+      }
+  }
+
+  it should "not mark a bot's edit that changed the text, nor a person's template" in {
+    val (_, changed) =
+      taggedAfter("ExampleBot", bot = true, s"{{Unreferenced}}\nintro changed\nend\n$Street")
+    changed.taggedByBots shouldBe empty
+    val (_, person) = taggedAfter(Patroller, bot = false, s"{{Unreferenced}}\nintro\nend\n$Street")
+    person.taggedByBots shouldBe empty
+  }
+
   /** `inner` for one worker of several: every read runs under `lock`, since the fake is not safe
     * for threads; `history` first calls `entered` with the worker's index and the page, outside the
     * lock.
@@ -460,6 +517,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def subpages(ns: Int, prefix: String) = locked(inner.subpages(ns, prefix))
     def search(query: String) = locked(inner.search(query))
     def abuseLog(name: String) = locked(inner.abuseLog(name))
+    def bots(names: Seq[String]) = locked(inner.bots(names))
 
   "Finder over several readers" should "find what one reader finds" in {
     val scene = Scene()

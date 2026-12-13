@@ -451,6 +451,20 @@ class RunSpec extends AnyFlatSpec with Matchers:
     finally Files.deleteIfExists(file)
   }
 
+  it should "warn before the strings are asked for that they will reach the wikis' search" in {
+    val warned = ScriptedTerminal(Vector(Street), _ => "no")
+    Harness(scenes()).run(twoSites :+ "--search-strings", warned) shouldBe 1
+    val warning = warned.events.head
+    warning shouldBe s"line: ${Run.SearchWarning}"
+    Run.SearchWarning should include("search")
+    Run.SearchWarning should include("logged")
+    Run.SearchWarning should not include Street
+    warned.events.indexWhere(_.startsWith("prompt: sensitive string 1")) should be > 0
+    val quiet = ScriptedTerminal(Vector(Street), _ => "no")
+    Harness(scenes()).run(twoSites, quiet) shouldBe 1
+    quiet.lines should not contain Run.SearchWarning
+  }
+
 object RunSpec:
 
   /** Gives `strings` to the hidden prompts, then an empty answer; `answer` to the other prompts.
@@ -459,16 +473,24 @@ object RunSpec:
   final class ScriptedTerminal(strings: Vector[String], answer: String => String) extends Terminal:
     private val printed = ConcurrentLinkedQueue[String]()
     private val asked = ConcurrentLinkedQueue[String]()
+    private val ordered = ConcurrentLinkedQueue[String]()
     private var left = strings
     def readHidden(prompt: String): String =
       asked.add(prompt)
+      ordered.add(s"prompt: $prompt")
       val next = left.headOption.getOrElse("")
       left = left.drop(1)
       next
     def readLine(prompt: String): String =
       asked.add(prompt)
+      ordered.add(s"prompt: $prompt")
       answer(prompt)
-    def println(line: String): Unit = printed.add(line)
+    def println(line: String): Unit =
+      printed.add(line)
+      ordered.add(s"line: $line")
+
+    /** The prompts and the lines in the order they came. */
+    def events: Vector[String] = ordered.asScala.toVector
     def lines: Vector[String] = printed.asScala.toVector
     def prompts: Vector[String] = asked.asScala.toVector
     def text: String = (prompts ++ lines).mkString("\n")
@@ -493,6 +515,7 @@ object RunSpec:
     def subpages(ns: Int, prefix: String) = inner.subpages(ns, prefix)
     def search(query: String) = inner.search(query)
     def abuseLog(name: String) = inner.abuseLog(name)
+    def bots(names: Seq[String]) = inner.bots(names)
 
   /** `inner`, adding `write` to `events` before each write. */
   final class Recording(inner: SiteWriter[Identity], events: ConcurrentLinkedQueue[String])

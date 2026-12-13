@@ -355,6 +355,68 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     sp.toString should not include Street
   }
 
+  it should "hand off each file the account uploaded, by the page id of the file's history" in {
+    val input = SiteInput(
+      found(siteA, Some(LocalAccount(7, 10, false, false)), Vector.empty)
+        .copy(uploads = Vector(FileUpload(40, Some(9)), FileUpload(41, None))),
+      oversighter,
+      0
+    )
+    val files = plan(Set.empty, None, Vector(input)).sites.head.handOffs
+      .filter(_.reason == HandOffReason.FileUploaded)
+    files shouldBe Vector(
+      HandOff(
+        siteA,
+        Some(ItemRef(siteA, ItemType.Logging, 40, Some(9), None)),
+        Set.empty,
+        HandOffReason.FileUploaded,
+        Some("index.php?curid=9&action=history")
+      ),
+      HandOff(
+        siteA,
+        Some(ItemRef(siteA, ItemType.Logging, 41, None, None)),
+        Set.empty,
+        HandOffReason.FileUploaded,
+        None
+      )
+    )
+  }
+
+  it should "restore over a bot's edit that only tagged the page, and undo over one that did more" in {
+    val vandal = rev(1, 11, Vandal)
+    val bot = rev(1, 12, "ExampleBot", current = true)
+    val findings =
+      Vector(finding(siteA, vandal, Part.Text, Part.Author), finding(siteA, bot, Part.Text))
+    def kind(tagged: Set[Long]) =
+      val page = dirty(bot, Vector(vandal, bot), Some(10)).copy(taggedByBots = tagged)
+      val input =
+        SiteInput(
+          found(siteA, Some(LocalAccount(7, 10, false, false)), findings, Vector(page)),
+          oversighter,
+          0
+        )
+      plan(Set.empty, None, Vector(input)).sites.head.clean.map(_.kind)
+    kind(Set(12)) shouldBe Vector(CleanKind.Restore(10))
+    kind(Set.empty) shouldBe Vector(CleanKind.Undo(Vector(11)))
+  }
+
+  it should "not restore when only tagging bots edited after the last clean revision" in {
+    val bot = rev(1, 12, "ExampleBot", current = true)
+    val page = dirty(bot, Vector(bot), Some(10)).copy(taggedByBots = Set(12))
+    val input = SiteInput(
+      found(
+        siteA,
+        Some(LocalAccount(7, 10, false, false)),
+        Vector(finding(siteA, bot, Part.Text)),
+        Vector(page)
+      ),
+      oversighter,
+      0
+    )
+    plan(Set.empty, None, Vector(input)).sites.head.clean.map(_.kind) shouldBe
+      Vector(CleanKind.Redact)
+  }
+
   it should "chunk by the operator's limit" in {
     val revs = (1L to 120L).map(i => rev(9, 100 + i, "ExampleUser")).toVector
     def input(op: UserInfo) =

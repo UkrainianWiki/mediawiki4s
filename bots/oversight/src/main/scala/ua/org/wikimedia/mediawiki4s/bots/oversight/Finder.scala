@@ -23,7 +23,11 @@ final case class PageState(
     currentText: String,
     /** Revisions after the last revision that does not carry, oldest first. */
     sinceClean: Vector[Rev],
-    lastClean: Option[Long]
+    lastClean: Option[Long],
+    /** Ids of the revisions of `sinceClean` by a bot that only tagged the page
+      * ([[FinderItems.onlyTags]]), which a restore of `lastClean` may discard.
+      */
+    taggedByBots: Set[Long] = Set.empty
 ):
   override def toString: String =
     s"PageState(page ${page.pageId}, current ${current.revId}, ${sinceClean.size} since clean, " +
@@ -42,12 +46,21 @@ final case class SiteFindings(
     abuseLog: Vector[Long],
     unreadable: Vector[ItemRef],
     windowStart: Option[Instant],
-    startedAt: Instant
+    startedAt: Instant,
+    /** The files the account uploaded, one per file. */
+    uploads: Vector[FileUpload] = Vector.empty
 ):
   override def toString: String =
     s"SiteFindings(${site.id}, ${findings.size} findings, ${dirtyPages.size} dirty pages, " +
       s"${titleHits.size} title hits, ${abuseLog.size} abuse log entries, " +
-      s"${unreadable.size} unreadable)"
+      s"${unreadable.size} unreadable, ${uploads.size} uploads)"
+
+/** A file the account uploaded: the first of its upload log entries (`upload`, `overwrite` or
+  * `revert`) for the file, and the file page's id, `None` when the file has no page any more. Its
+  * versions are not searched (no API reads an old file version's content), so the file is handed
+  * off. It carries no title.
+  */
+final case class FileUpload(logId: Long, pageId: Option[Long])
 
 /** Finds, on one wiki, every item that carries a sensitive string left by one attack.
   *
@@ -82,6 +95,13 @@ final case class SiteFindings(
   * actions `delete`, `delete_redir` and `delete_redir2`) whose comment or target carries a string,
   * also when that part is already suppressed. Log entries come from the seeds and from the window
   * rows that carry a string (their hidden state read with `logsAbout` of their title).
+  *
+  * The files the account uploaded (its `upload` log entries, any action) are listed in `uploads`,
+  * with or without a window: their versions are not searched, so each is handed off.
+  *
+  * On a page whose current text carries a string, each later revision by another user than the
+  * account is checked as a tagging bot's (`taggedByBots`): its user is in the group `bot` and its
+  * change only adds or removes template and category lines ([[FinderItems.onlyTags]]).
   */
 object Finder:
 
@@ -122,7 +142,8 @@ object Finder:
             abuse,
             Vector.empty,
             windowStart = None,
-            startedAt = now
+            startedAt = now,
+            uploads = uploads(seeds.by)
           )
           val start = (seeds.firstAction ++ options.since).minOption
           start match
@@ -140,6 +161,16 @@ object Finder:
         }
       }
     }
+
+  /** The files of the account's upload log entries, oldest first, one per file: by its page id, or
+    * for a file without a page by its title, or else by the entry.
+    */
+  private def uploads(by: Vector[Log]): Vector[FileUpload] =
+    by.filter(_.logType == "upload")
+      .distinctBy(l =>
+        l.pageId.map(Left(_)).getOrElse(Right(l.title.map((l.ns, _)).toLeft(l.logId)))
+      )
+      .map(l => FileUpload(l.logId, l.pageId))
 
   private def seeds[F[_]](reader: SiteReader[F], name: String)(using
       m: MonadError[F]

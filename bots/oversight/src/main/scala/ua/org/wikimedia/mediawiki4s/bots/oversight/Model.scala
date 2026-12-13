@@ -33,7 +33,10 @@ final case class ArchivedRev(
     hidden: Hidden
 )
 
-/** A log entry; `hidden.text` means the action and the target are hidden. */
+/** A log entry; `hidden.text` means the action and the target are hidden. `pageId`: the target
+  * page's id as it is now, `None` when the target has no page (deleted, or never created) or is
+  * hidden.
+  */
 final case class Log(
     logId: Long,
     logType: String,
@@ -44,7 +47,8 @@ final case class Log(
     comment: Option[String],
     params: Vector[String],
     timestamp: Instant,
-    hidden: Hidden
+    hidden: Hidden,
+    pageId: Option[Long] = None
 )
 
 final case class Change(

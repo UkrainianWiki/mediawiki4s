@@ -143,19 +143,43 @@ private[oversight] final class FinderRun[F[_]](
           revs.lastOption.filter(c => !preAttack && c.current && carry(c) == Carry.Yes) match
             case None      => m.unit(PageResult(findings, unreadable, None))
             case Some(cur) =>
-              m.map(reader.content(Vector(cur.revId))) { texts =>
+              m.flatMap(reader.content(Vector(cur.revId))) { texts =>
                 texts.get(cur.revId).flatten match
                   case Some(text) =>
                     val lastNo = revs.lastIndexWhere(r => carry(r) == Carry.No)
                     val lastClean = Option.when(lastNo >= 0)(revs(lastNo).revId)
-                    val state = PageState(p, cur, text, revs.drop(lastNo + 1), lastClean)
-                    PageResult(findings, unreadable, Some(state))
+                    val since = revs.drop(lastNo + 1)
+                    m.map(tagging(reader, since)) { tagged =>
+                      val state = PageState(p, cur, text, since, lastClean, tagged)
+                      PageResult(findings, unreadable, Some(state))
+                    }
                   case None =>
-                    PageResult(findings, (unreadable :+ items.revRef(cur)).distinct, None)
+                    m.unit(PageResult(findings, (unreadable :+ items.revRef(cur)).distinct, None))
               }
         }
       }
     }
+
+  /** The revisions of `since` by a bot that only tagged the page: those whose user is in the group
+    * `bot` and whose change against its parent only adds or removes tags ([[FinderItems.onlyTags]];
+    * a change the reader cannot see does not count). Read only when the account's revision comes
+    * first and another user edited after it, since only then can a restore be planned.
+    */
+  private def tagging(reader: SiteReader[F], since: Vector[Rev]): F[Set[Long]] =
+    def mine(r: Rev) = r.user.exists(FinderItems.sameName(_, name))
+    val others = since.filterNot(mine)
+    val candidates = others.filter(r => r.user.isDefined && r.parentId.exists(_ > 0))
+    if !since.headOption.exists(mine) || candidates.isEmpty then m.unit(Set.empty)
+    else
+      m.flatMap(reader.bots(candidates.flatMap(_.user).distinct)) { bots =>
+        val byBots = candidates.filter(_.user.exists(bots))
+        m.map(each(byBots)(r => reader.diff(r.parentId.getOrElse(0L), r.revId))) { diffs =>
+          byBots
+            .zip(diffs)
+            .collect { case (r, Some(d)) if FinderItems.onlyTags(d) => r.revId }
+            .toSet
+        }
+      }
 
   /** A deleted title that is not a followed page: its deleted revisions since `t0`. */
   private def archive(

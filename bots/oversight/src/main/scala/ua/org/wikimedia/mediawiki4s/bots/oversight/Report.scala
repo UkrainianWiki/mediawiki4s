@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 /** The three texts the operator sees: the run report, the hand-off list and the saved plan. They
-  * show wiki ids, item types with numeric ids, part names, reason names, outcome codes and the two
-  * link forms of a hand-off (`index.php?curid={pageId}&action=delete`, `Special:AbuseLog/{id}`);
-  * never a title, a text, a summary, a preview or an account name.
+  * show wiki ids, item types with numeric ids, part names, reason names, outcome codes and the link
+  * forms of a hand-off (`index.php?curid={pageId}&action=delete`,
+  * `index.php?curid={pageId}&action=history`, `Special:AbuseLog/{id}`); never a title, a text, a
+  * summary, a preview or an account name.
   */
 /** What the operator declined: the planned global lock (its outcome `None`, the global account
   * untouched), and the wikis whose plan the decline changed and that the operator did not then

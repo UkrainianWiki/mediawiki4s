@@ -108,6 +108,27 @@ private[oversight] object FinderItems:
       case Part.Summary            => h.comment
       case Part.Author             => h.user)
 
+  /** Whether a change only tags the page: every line it adds or removes, trimmed, is empty, one
+    * template transclusion (`{{…}}` and nothing else on the line, nested templates allowed) or one
+    * category link (`[[Category:…]]`, the canonical name). A category under the wiki's local name
+    * is not recognised, so such a change counts as more than tagging (the safe side: a restore
+    * would discard it, an undo keeps it).
+    */
+  def onlyTags(d: Diff): Boolean =
+    (d.removed ++ d.added)
+      .map(_.trim)
+      .forall(l => l.isEmpty || isTemplate(l) || Category.matches(l))
+
+  private val Category = """\[\[\s*[Cc]ategory\s*:[^\[\]]*\]\]""".r
+
+  /** `{{` … `}}` whose braces close only at the end of the line. */
+  private def isTemplate(line: String): Boolean =
+    line.startsWith("{{") && line.endsWith("}}") && {
+      val depths =
+        line.scanLeft(0)((d, c) => if c == '{' then d + 1 else if c == '}' then d - 1 else d)
+      depths.tail.init.forall(_ > 0) && depths.last == 0
+    }
+
   /** User names compare with underscores as spaces. */
   def sameName(a: String, b: String): Boolean = a.replace('_', ' ') == b.replace('_', ' ')
 

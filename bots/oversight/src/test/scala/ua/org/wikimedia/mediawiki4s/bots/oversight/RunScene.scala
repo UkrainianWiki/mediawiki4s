@@ -126,3 +126,4 @@ object RunScene:
     def subpages(ns: Int, prefix: String) = inner.subpages(ns, prefix)
     def search(query: String) = inner.search(query)
     def abuseLog(name: String) = inner.abuseLog(name)
+    def bots(names: Seq[String]) = inner.bots(names)

@@ -52,7 +52,8 @@ final class FakeSite(val site: Site):
       val id: Long,
       var editCount: Long,
       var blocked: Boolean,
-      var stopped: Boolean
+      var stopped: Boolean,
+      var bot: Boolean = false
   )
 
   private val pages = mutable.LinkedHashMap.empty[String, Long]
@@ -192,6 +193,18 @@ final class FakeSite(val site: Site):
       logs.filter(_.user == name).foreach(l => l.hidden = hide(l.hidden))
       true
 
+  /** Puts the account in the group `bot`. */
+  def bot(name: String): Unit = users.getOrElseUpdate(name, newUser(0)).bot = true
+
+  /** An upload of the file `title` (a `File:` title) by `user`: the file page is created when it is
+    * new (a revision in namespace 6), and an `upload` log entry is made (`overwrite` when the file
+    * existed). Returns the log id.
+    */
+  def upload(title: String, user: String, at: Instant): Long =
+    val exists = pages.contains(title)
+    if !exists then edit(title, user, "", "upload", at, ns = 6)
+    log("upload", if exists then "overwrite" else "upload", user, Some(title), at, ns = 6)
+
   /** The number of members of the `suppress` group. */
   def oversighters(n: Int): Unit = oversighterCount = n
 
@@ -290,7 +303,9 @@ final class FakeSite(val site: Site):
         commentOf(l.hidden, l.comment),
         if textSeen then l.params else Vector.empty,
         l.timestamp,
-        l.hidden
+        l.hidden,
+        // The target page's id as it is now (`pageid`), none for a target without a page.
+        if textSeen then l.title.flatMap(pages.get) else None
       )
     private def seenText(r: RevRec): Option[String] =
       if r.hidden.text && !sees(r.hidden) then None else Some(r.text)
@@ -407,6 +422,9 @@ final class FakeSite(val site: Site):
     def abuseLog(name: String): Vector[Long] =
       count("abuseLog")
       abuse.getOrElse(name, Vector.empty)
+    def bots(names: Seq[String]): Set[String] =
+      count("bots")
+      names.filter(n => users.get(n).exists(_.bot)).toSet
 
     private def userSeen(h: Hidden): Boolean = !h.user || sees(h)
     private def currentPages: Vector[RevRec] =

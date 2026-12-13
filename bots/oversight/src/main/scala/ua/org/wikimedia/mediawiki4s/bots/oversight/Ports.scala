@@ -41,6 +41,9 @@ trait SiteReader[F[_]]:
   /** Empty without AbuseFilter. */
   def abuseLog(name: String): F[Vector[Long]]
 
+  /** Those of `names` that are in the group `bot`. */
+  def bots(names: Seq[String]): F[Set[String]]
+
 trait SiteWriter[F[_]]:
   def site: Site
   def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): F[Outcome]
