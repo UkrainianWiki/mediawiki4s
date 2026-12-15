@@ -13,38 +13,38 @@ object WikimediaRegistryExamples:
   val all: Vector[ParamsExample] = Vector(
     ParamsExample(
       "abusefiltercheckmatch",
-      () => (AbusefiltercheckmatchParams("x").vars("x").rcid(7L).logid(7L)).toParams,
+      () => (AbuseFilterCheckMatchParams("x").vars("x").rcid(7L).logid(7L)).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((AbusefiltercheckmatchParams("x").vars("x").rcid(7L).logid(7L)).toRequest)
+      () => Some((AbuseFilterCheckMatchParams("x").vars("x").rcid(7L).logid(7L)).toRequest)
     ),
     ParamsExample(
       "abusefilterchecksyntax",
-      () => (AbusefilterchecksyntaxParams("x")).toParams,
+      () => (AbuseFilterCheckSyntaxParams("x")).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((AbusefilterchecksyntaxParams("x")).toRequest)
+      () => Some((AbuseFilterCheckSyntaxParams("x")).toRequest)
     ),
     ParamsExample(
       "abusefilterevalexpression",
-      () => (AbusefilterevalexpressionParams("x").prettyprint()).toParams,
+      () => (AbuseFilterEvalExpressionParams("x").prettyprint()).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((AbusefilterevalexpressionParams("x").prettyprint()).toRequest)
+      () => Some((AbuseFilterEvalExpressionParams("x").prettyprint()).toRequest)
     ),
     ParamsExample(
       "abusefilterunblockautopromote",
-      () => (AbusefilterunblockautopromoteParams("x").token("x")).toParams,
+      () => (AbuseFilterUnblockAutopromoteParams("x").token("x")).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((AbusefilterunblockautopromoteParams("x").token("x")).toRequest)
+      () => Some((AbuseFilterUnblockAutopromoteParams("x").token("x")).toRequest)
     ),
     ParamsExample(
       "abuselogprivatedetails",
-      () => (AbuselogprivatedetailsParams().logid(7L).reason("x").token("x")).toParams,
+      () => (AbuseLogPrivateDetailsParams().logid(7L).reason("x").token("x")).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((AbuselogprivatedetailsParams().logid(7L).reason("x").token("x")).toRequest)
+      () => Some((AbuseLogPrivateDetailsParams().logid(7L).reason("x").token("x")).toRequest)
     ),
     ParamsExample(
       "centralauthtoken",
@@ -99,43 +99,43 @@ object WikimediaRegistryExamples:
     ParamsExample(
       "query+abusefilters",
       () =>
-        (AbusefiltersParams()
+        (AbuseFiltersParams()
           .startid(7L)
           .endid(7L)
-          .dir(AbusefiltersParams.Dir.Ascending)
-          .show(AbusefiltersParams.Show.NotDeleted)
+          .dir(AbuseFiltersParams.Dir.Ascending)
+          .show(AbuseFiltersParams.Show.NotDeleted)
           .limit(7)
-          .prop(AbusefiltersParams.Prop.Actions))
+          .prop(AbuseFiltersParams.Prop.Actions))
           .toParams,
       () => Vector.empty,
       () =>
         Vector(
-          "abfdir" -> AbusefiltersParams.Dir.values.toVector.map(_.wire),
-          "abfshow" -> AbusefiltersParams.Show.values.toVector.map(_.wire),
-          "abfprop" -> AbusefiltersParams.Prop.values.toVector.map(_.wire)
+          "abfdir" -> AbuseFiltersParams.Dir.values.toVector.map(_.wire),
+          "abfshow" -> AbuseFiltersParams.Show.values.toVector.map(_.wire),
+          "abfprop" -> AbuseFiltersParams.Prop.values.toVector.map(_.wire)
         ),
       () => None
     ),
     ParamsExample(
       "query+abuselog",
       () =>
-        (AbuselogParams()
+        (AbuseLogParams()
           .logid(7L)
           .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
           .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .dir(AbuselogParams.Dir.Newer)
+          .dir(AbuseLogParams.Dir.Newer)
           .user("x")
           .title("x")
           .filter("x")
           .limit(7)
-          .prop(AbuselogParams.Prop.Action)
+          .prop(AbuseLogParams.Prop.Action)
           .continue("x"))
           .toParams,
       () => Vector.empty,
       () =>
         Vector(
-          "afldir" -> AbuselogParams.Dir.values.toVector.map(_.wire),
-          "aflprop" -> AbuselogParams.Prop.values.toVector.map(_.wire)
+          "afldir" -> AbuseLogParams.Dir.values.toVector.map(_.wire),
+          "aflprop" -> AbuseLogParams.Prop.values.toVector.map(_.wire)
         ),
       () => None
     ),
@@ -383,29 +383,29 @@ object WikimediaRegistryExamples:
     ParamsExample(
       "sitematrix",
       () =>
-        (SitematrixParams()
-          .`type`(SitematrixParams.Type.Language)
-          .state(SitematrixParams.State.All)
-          .langprop(SitematrixParams.Langprop.Code)
-          .siteprop(SitematrixParams.Siteprop.Code)
+        (SiteMatrixParams()
+          .`type`(SiteMatrixParams.Type.Language)
+          .state(SiteMatrixParams.State.All)
+          .langprop(SiteMatrixParams.Langprop.Code)
+          .siteprop(SiteMatrixParams.Siteprop.Code)
           .limit(7)
           .continue("x"))
           .toParams,
       () => Vector.empty,
       () =>
         Vector(
-          "smtype" -> SitematrixParams.Type.values.toVector.map(_.wire),
-          "smstate" -> SitematrixParams.State.values.toVector.map(_.wire),
-          "smlangprop" -> SitematrixParams.Langprop.values.toVector.map(_.wire),
-          "smsiteprop" -> SitematrixParams.Siteprop.values.toVector.map(_.wire)
+          "smtype" -> SiteMatrixParams.Type.values.toVector.map(_.wire),
+          "smstate" -> SiteMatrixParams.State.values.toVector.map(_.wire),
+          "smlangprop" -> SiteMatrixParams.Langprop.values.toVector.map(_.wire),
+          "smsiteprop" -> SiteMatrixParams.Siteprop.values.toVector.map(_.wire)
         ),
       () =>
         Some(
-          (SitematrixParams()
-            .`type`(SitematrixParams.Type.Language)
-            .state(SitematrixParams.State.All)
-            .langprop(SitematrixParams.Langprop.Code)
-            .siteprop(SitematrixParams.Siteprop.Code)
+          (SiteMatrixParams()
+            .`type`(SiteMatrixParams.Type.Language)
+            .state(SiteMatrixParams.State.All)
+            .langprop(SiteMatrixParams.Langprop.Code)
+            .siteprop(SiteMatrixParams.Siteprop.Code)
             .limit(7)
             .continue("x"))
             .toRequest
