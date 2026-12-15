@@ -316,7 +316,15 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
         Search(everyHit, SearchParams("example").what(SearchParams.What.Text).limit(2)).request,
         "search"
       ),
-      (Search("example").request.continued(c("sroffset")), "search")
+      (Search("example").request.continued(c("sroffset")), "search"),
+      (Search("example", Search.page).request, "search"),
+      (Search.answers("example", Search.page).request, "search"),
+      (
+        Search
+          .answers(Search.page, SearchParams("example").info(SearchParams.Info.Totalhits))
+          .request,
+        "search"
+      )
     ).foreach((r, name) => check(r, "query", name) shouldBe empty)
     LogEvents(everyLogField).params.head shouldBe "leprop" -> Multi(
       Seq("comment", "details", "ids", "parsedcomment", "tags", "timestamp", "title", "type") ++
@@ -326,7 +334,15 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (RecentChanges(everyChange).generatorParams, "recentchanges"),
       (RecentChanges().generatorParams, "recentchanges"),
       (Search(everyHit, SearchParams("example").limit(2)).generatorParams, "search"),
-      (Search("example").generatorParams, "search")
+      (Search("example").generatorParams, "search"),
+      (AllRevisions(Revisions.ids).generatorParams, "allrevisions"),
+      (
+        AllRevisions(
+          Revisions.ids,
+          AllRevisionsParams().user("ExampleUser").generatetitles().limit(5)
+        ).generatorParams,
+        "allrevisions"
+      )
     ).foreach { (g, name) =>
       ParamInfoOracle.generatorViolations(
         g,
@@ -389,6 +405,25 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
         .continued(c("adrcontinue"))
     )
     deleted.foreach(r => check(r, "query", "alldeletedrevisions") shouldBe empty)
+
+    val all = Seq(
+      AllRevisions(allRevisionFields).request,
+      AllRevisions.byUser("ExampleUser", Revisions.ids).request,
+      AllRevisions(
+        Revisions.ids,
+        AllRevisionsParams()
+          .namespace(0, 2)
+          .start(start)
+          .dir(AllRevisionsParams.Dir.Newer)
+          .excludeuser("ExampleBot")
+      ).request,
+      AllRevisions(Revisions.ids).request.continued(c("arvcontinue"))
+    )
+    all.foreach(r => check(r, "query", "allrevisions") shouldBe empty)
+    Seq(
+      Revisions.historyWithPage("Example", allRevisionFields).request,
+      Revisions.historyWithPageById(1L, Revisions.ids, RevisionsParams().limit(1)).request
+    ).foreach(r => check(r, "query", "revisions") shouldBe empty)
 
     check(ParamInfo("query+revisions").request, "paraminfo") shouldBe empty
 
@@ -480,6 +515,12 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Vector("errorformat" -> Single("plain")),
       ms
     ) should have size 1
+  }
+
+  it should "read an empty value of a multi-valued parameter as no values, as MediaWiki does" in {
+    val ms = modules("main", "query", "revisions")
+    ParamInfoOracle.violations("query", Vector("rvprop" -> Single("")), ms) shouldBe empty
+    ParamInfoOracle.violations("query", Vector("rvdir" -> Single("")), ms) should have size 1
   }
 
   it should "accept a templated parameter name and reject an empty variable" in {

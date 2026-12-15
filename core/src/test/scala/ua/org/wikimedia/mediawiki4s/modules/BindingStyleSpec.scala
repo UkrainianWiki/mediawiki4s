@@ -23,6 +23,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   private val Tiers: Map[String, String] = Map(
     "AllDeletedRevisions" -> "selected",
     "AllPages" -> "fixed",
+    "AllRevisions" -> "selected",
     "AllUsers" -> "selected",
     "Backlinks" -> "fixed",
     "Block" -> "fixed",
@@ -130,6 +131,24 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     ),
     generatorForm("AllPages.apply(AllPagesParams)", AllPagesParams.meta)(
       AllPages(AllPagesParams().prefix("Example")).generatorParams
+    ),
+    form("AllRevisions.apply(Fields)", AllRevisionsParams.meta)(
+      AllRevisions(revisions).request.params
+    ),
+    generatorForm("AllRevisions.apply(Fields)", AllRevisionsParams.meta)(
+      AllRevisions(revisions).generatorParams
+    ),
+    form("AllRevisions.apply(Fields, AllRevisionsParams)", AllRevisionsParams.meta)(
+      AllRevisions(revisions, AllRevisionsParams().namespace(0)).request.params
+    ),
+    generatorForm("AllRevisions.apply(Fields, AllRevisionsParams)", AllRevisionsParams.meta)(
+      AllRevisions(revisions, AllRevisionsParams().namespace(0)).generatorParams
+    ),
+    form("AllRevisions.byUser(String, Fields)", AllRevisionsParams.meta)(
+      AllRevisions.byUser("ExampleUser", revisions).request.params
+    ),
+    generatorForm("AllRevisions.byUser(String, Fields)", AllRevisionsParams.meta)(
+      AllRevisions.byUser("ExampleUser", revisions).generatorParams
     ),
     form("AllUsers.apply()", AllUsersParams.meta)(AllUsers().request.params),
     form("AllUsers.apply(Fields)", AllUsersParams.meta)(AllUsers(users).request.params),
@@ -263,6 +282,24 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     ),
     form("Revisions.historyById(long, Fields, RevisionsParams)", RevisionsParams.meta)(
       Revisions.historyById(1L, revisions, RevisionsParams().slotsAll()).request.params
+    ),
+    form("Revisions.historyWithPage(String, Fields)", RevisionsParams.meta)(
+      Revisions.historyWithPage("Example", revisions).request.params
+    ),
+    form("Revisions.historyWithPage(String, Fields, RevisionsParams)", RevisionsParams.meta)(
+      Revisions.historyWithPage("Example", revisions, RevisionsParams().slotsAll()).request.params
+    ),
+    form("Revisions.historyWithPageById(long, Fields)", RevisionsParams.meta)(
+      Revisions.historyWithPageById(1L, revisions).request.params
+    ),
+    form("Revisions.historyWithPageById(long, Fields, RevisionsParams)", RevisionsParams.meta)(
+      Revisions.historyWithPageById(1L, revisions, RevisionsParams().slotsAll()).request.params
+    ),
+    form("Search.answers(String, Fields)", SearchParams.meta)(
+      Search.answers("example", hits).request.params
+    ),
+    form("Search.answers(Fields, SearchParams)", SearchParams.meta)(
+      Search.answers(hits, SearchParams("example")).request.params
     ),
     form("Search.apply(String)", SearchParams.meta)(Search("example").request.params),
     generatorForm("Search.apply(String)", SearchParams.meta)(Search("example").generatorParams),

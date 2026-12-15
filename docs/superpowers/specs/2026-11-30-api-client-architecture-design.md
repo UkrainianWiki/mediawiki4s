@@ -254,6 +254,7 @@ trait PagedCall[+A]:
   def decodeBatch(response: ApiResponse): Vector[A]
   /** As `ApiCall.mapError`, for every step's request; applied by `Wiki.pager`. */
   def mapError(error: WikiError): WikiError = error
+// extension on PagedCall[A]: def posted: PagedCall[A]  (the request as a form POST)
 
 final case class Batch[+A](
     items: Vector[A],

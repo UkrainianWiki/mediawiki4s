@@ -77,10 +77,13 @@ object ParamInfoOracle:
     Pattern.compile(name.split("\\{[^}]*\\}", -1).map(Pattern.quote).mkString(".+"))
 
   private def valueViolations(name: String, value: ParamValue, p: ParameterInfo): Vector[String] =
+    // MediaWiki reads an empty value of a multi-valued parameter as no values
+    // (`ParamValidator::explodeMultiValue`): `srprop=` asks for no prop.
     val sent = value match
-      case Single(v) => Vector(v)
-      case Multi(vs) => vs.toVector
-      case Flag      => Vector.empty
+      case Single("") if p.multi => Vector.empty
+      case Single(v)             => Vector(v)
+      case Multi(vs)             => vs.toVector
+      case Flag                  => Vector.empty
     val shape = value match
       case Multi(vs) if !p.multi =>
         Vector(s"parameter '$name' is not multi-valued but got ${vs.size} values")

@@ -82,11 +82,7 @@ private[mediawiki4s] object BindingSupport:
     val (own, rest) = params.partition(_._1 == prop.wireName)
     val values = fields.values
     if !prop.open then
-      val named = own.flatMap {
-        case (_, Multi(vs))       => vs
-        case (_, Single(v))       => v.split('|').toSeq
-        case (_, ParamValue.Flag) => Seq.empty
-      }.toSet
+      val named = own.flatMap((_, value) => valuesOf(value)).toSet
       values.toSeq.sorted.find(v => !prop.values.contains(v) && !named(v)).foreach { value =>
         throw IllegalArgumentException(
           s"${meta.path}: ${prop.wireName} has no value $value, which the selection needs; it " +
@@ -96,6 +92,14 @@ private[mediawiki4s] object BindingSupport:
         )
       }
     Option.when(values.nonEmpty)(prop.wireName -> Multi(values.toSeq.sorted)).toVector ++ rest
+
+  /** The values of a multi-value parameter as it is held: a `Multi`'s values, a `Single` split at
+    * `|`, none for a flag.
+    */
+  def valuesOf(value: ParamValue): Seq[String] = value match
+    case Multi(vs)       => vs
+    case Single(v)       => v.split('|').toSeq
+    case ParamValue.Flag => Seq.empty
 
   /** `params` of a module in the prop form, whose continuation the query engine owns: a
     * `{prefix}continue` that the caller set fails with `IllegalArgumentException`, since it would

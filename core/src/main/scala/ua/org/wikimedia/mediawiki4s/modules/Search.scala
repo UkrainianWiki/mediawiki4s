@@ -1,11 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall, ParamValue}
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.model.SearchAnswer
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
 
 import java.time.Instant
 
-import BindingSupport.{optionalText, selectedGenerator, sized}
+import BindingSupport.{objectOf, optionalText, propGenerator, propParameter, sized, wireName}
 
 /** The parameters of `list=search`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Search
@@ -21,8 +24,11 @@ export generated.SearchParams
 /** Response tier: selected.
   *
   * The pages that match a search, best first; a row is a named tuple of the selected fields. The
-  * snippets are HTML with the matches marked. `searchinfo` (total hits, suggestion) and the
-  * interwiki results are not read here: use `wiki.request` for them.
+  * snippets are HTML with the matches marked. A selection of only [[page]] sends `srprop` empty, so
+  * the server adds none of its default props (it would send the snippets, the text around each
+  * match). [[answers]] gives each answer with the total the engine counted (`searchinfo`); the
+  * suggestion and the interwiki results are not read here: use `wiki.request` for them. A search
+  * text that must stay out of URLs goes with `PagedCall.posted`.
   *
   * `size` is labelled `bytes` (`size` is a member of every named tuple). One value is a
   * `list=search` call for `wiki.pager` and the page set of `wiki.query.generator`; as a generator
@@ -119,4 +125,67 @@ object Search:
       params: SearchParams
   ): ListModule[RowOf[N, V]] & GeneratorModule =
     val meta = SearchParams.meta
-    selectedGenerator(meta, fields, sized(meta, params.toParams))
+    val list = ListModule(meta.name, listParams(fields, params))(item =>
+      fields.decode(objectOf(item, meta.name))
+    )
+    val generator =
+      propGenerator(meta, sized(meta, params.toParams).filterNot((name, _) => isProp(name)))
+    new ListModule[RowOf[N, V]] with GeneratorModule:
+      def name: String = list.name
+      def params: Vector[(String, ParamValue)] = list.params
+      def request: ApiRequest = list.request
+      def decodeBatch(response: ApiResponse): Vector[RowOf[N, V]] = list.decodeBatch(response)
+      def generatorParams: Vector[(String, ParamValue)] = generator.generatorParams
+
+  /** The answers of a search for `query`, `srlimit=max`, each with the engine's count. */
+  def answers[N <: Tuple, V <: Tuple](
+      query: String,
+      fields: Fields[N, V]
+  ): PagedCall[SearchAnswer[RowOf[N, V]]] =
+    answers(fields, SearchParams(query))
+
+  /** The answers of the search `params` describe, each with the engine's count: `totalhits` is
+    * among the server's default `srinfo`, and params that set `info` without it fail with
+    * `IllegalArgumentException` when the request is built.
+    */
+  def answers[N <: Tuple, V <: Tuple](
+      fields: Fields[N, V],
+      params: SearchParams
+  ): PagedCall[SearchAnswer[RowOf[N, V]]] =
+    val meta = SearchParams.meta
+    val rows = apply(fields, params)
+    new PagedCall[SearchAnswer[RowOf[N, V]]]:
+      def request: ApiRequest =
+        val info = wireName(meta, "info")
+        params.get(info).foreach { value =>
+          if !BindingSupport.valuesOf(value).contains(TotalHits) then
+            throw IllegalArgumentException(s"$info must name $TotalHits for Search.answers")
+        }
+        rows.request
+      def decodeBatch(response: ApiResponse): Vector[SearchAnswer[RowOf[N, V]]] =
+        val info = response.body.objOpt
+          .flatMap(_.get("query"))
+          .flatMap(_.objOpt)
+          .flatMap(_.get("searchinfo"))
+          .flatMap(_.objOpt)
+        Vector(
+          SearchAnswer(
+            hits = rows.decodeBatch(response),
+            totalHits = info.flatMap(_.get(TotalHits)).flatMap(_.numOpt).map(_.toLong),
+            approximate = info.flatMap(_.get("approximate_totalhits")).contains(ujson.True),
+            truncated = response.warnings.exists(_.code == Truncated)
+          )
+        )
+
+  /** The `srinfo` value of the count, and the warning of an answer cut at the size limit. */
+  private val TotalHits = "totalhits"
+  private val Truncated = "truncatedresult"
+
+  private def isProp(name: String): Boolean = name == wireName(SearchParams.meta, "prop")
+
+  /** The selection's `srprop`, empty when it needs no value, then `params` without their prop. */
+  private def listParams(fields: Fields[?, ?], params: SearchParams): Vector[(String, ParamValue)] =
+    val meta = SearchParams.meta
+    val sent = propParameter(meta, fields, sized(meta, params.toParams))
+    if sent.exists((name, _) => isProp(name)) then sent
+    else (wireName(meta, "prop") -> Single("")) +: sent
