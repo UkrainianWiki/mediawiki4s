@@ -1,0 +1,90 @@
+{
+  "classname": "MediaWiki\\Extension\\SiteMatrix\\ApiSiteMatrix",
+  "group": "action",
+  "name": "sitematrix",
+  "parameters": [
+    {
+      "default": "special|language",
+      "highlimit": 500,
+      "index": 1,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "type",
+      "required": false,
+      "type": [
+        "language",
+        "special"
+      ]
+    },
+    {
+      "default": "all",
+      "highlimit": 500,
+      "index": 2,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "state",
+      "required": false,
+      "type": [
+        "all",
+        "closed",
+        "fishbowl",
+        "nonglobal",
+        "private"
+      ]
+    },
+    {
+      "default": "code|name|site|dir|localname",
+      "highlimit": 500,
+      "index": 3,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "langprop",
+      "required": false,
+      "type": [
+        "code",
+        "dir",
+        "localname",
+        "name",
+        "site"
+      ]
+    },
+    {
+      "default": "url|dbname|code|sitename",
+      "highlimit": 500,
+      "index": 4,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "siteprop",
+      "required": false,
+      "type": [
+        "code",
+        "dbname",
+        "lang",
+        "sitename",
+        "url"
+      ]
+    },
+    {
+      "default": 5000,
+      "index": 5,
+      "max": 5000,
+      "min": 1,
+      "multi": false,
+      "name": "limit",
+      "required": false,
+      "type": "limit"
+    },
+    {
+      "index": 6,
+      "multi": false,
+      "name": "continue",
+      "required": false,
+      "type": "string"
+    }
+  ],
+  "path": "sitematrix",
+  "prefix": "sm",
+  "readrights": true,
+  "source": "SiteMatrix",
+  "templatedparameters": []
+}

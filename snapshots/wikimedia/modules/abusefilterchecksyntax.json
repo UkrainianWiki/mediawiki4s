@@ -1,0 +1,19 @@
+{
+  "classname": "MediaWiki\\Extension\\AbuseFilter\\Api\\CheckSyntax",
+  "group": "action",
+  "name": "abusefilterchecksyntax",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "filter",
+      "required": true,
+      "type": "string"
+    }
+  ],
+  "path": "abusefilterchecksyntax",
+  "prefix": "",
+  "readrights": true,
+  "source": "Abuse Filter",
+  "templatedparameters": []
+}

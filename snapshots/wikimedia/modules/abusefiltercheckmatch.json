@@ -1,0 +1,40 @@
+{
+  "classname": "MediaWiki\\Extension\\AbuseFilter\\Api\\CheckMatch",
+  "group": "action",
+  "name": "abusefiltercheckmatch",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "filter",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "vars",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "rcid",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "logid",
+      "required": false,
+      "type": "integer"
+    }
+  ],
+  "path": "abusefiltercheckmatch",
+  "prefix": "",
+  "readrights": true,
+  "source": "Abuse Filter",
+  "templatedparameters": []
+}
