@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.ox
 
-import _root_.ox.{fork, forkCancellable, supervised, timeout}
+import _root_.ox.{CancellableFork, Ox, fork, forkCancellable, forkDiscard, supervised, timeout}
 import com.sun.net.httpserver.HttpServer
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
@@ -21,7 +21,8 @@ import ua.org.wikimedia.mediawiki4s.testkit.{Fixtures, Reply, ScriptedBackend, S
 /** How ox cancels a fork, by interrupting its thread, against the blocking runtime: whatever the
   * cancelled flow or call held (a limiter permit, the write slot) is released, no request is sent
   * after the cancel, and the same `Wiki` goes on working. Every wait is a latch, bounded so that a
-  * broken case fails instead of hanging.
+  * broken case fails instead of hanging: a wait on a gate by its own timeout, a request after a
+  * cancel by ox's `timeout`, and the cancel itself by a watchdog (`cancelWithin`).
   */
 class OxInterruptionSpec extends AnyFlatSpec with Matchers:
 
@@ -53,15 +54,36 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
   private def interrupted(result: Either[Throwable, ?]) =
     result.left.toOption.map(_.getClass) shouldBe Some(classOf[InterruptedException])
 
-  /** The blocking runtime, except that `sleep` opens `sleeping` and then waits for good, until an
-    * interrupt ends the wait.
+  /** Cancels `running` and waits until it ends. A fork that ignored the interrupt would make that
+    * wait last for good, so a watchdog opens `gate` (what the fork is held by) once 5 s pass
+    * without the cancel returning; the fork can then end, and the case fails here instead of
+    * hanging.
+    */
+  private def cancelWithin(running: CancellableFork[?], gate: CountDownLatch)(using
+      Ox
+  ): Either[Throwable, Any] =
+    val returned = new CountDownLatch(1)
+    val freed = new AtomicBoolean(false)
+    forkDiscard {
+      if !returned.await(5, TimeUnit.SECONDS) then
+        freed.set(true)
+        gate.countDown()
+    }
+    val result = running.cancel()
+    returned.countDown()
+    assert(!freed.get, "cancel did not stop the fork: it ended only once its gate was opened")
+    result
+
+  /** The blocking runtime, except that `sleep` opens `sleeping` and then waits on `wake`, which
+    * only an interrupt (or a watchdog) ends.
     */
   private final class StuckSleep extends ApiRuntime[Identity]:
     private val underlying = ApiRuntime.identityRuntime
     val sleeping = new CountDownLatch(1)
+    val wake = new CountDownLatch(1) // opened only by a watchdog
     def sleep(duration: FiniteDuration): Identity[Unit] =
       sleeping.countDown()
-      new CountDownLatch(1).await()
+      wake.await()
     def monotonic: Identity[FiniteDuration] = underlying.monotonic
     def unsafeCell[A](initial: A): Cell[Identity, A] = underlying.unsafeCell(initial)
     def unsafeLimiter(permits: Int): Limiter[Identity] = underlying.unsafeLimiter(permits)
@@ -95,7 +117,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
     supervised {
       val running = forkCancellable(members(wiki).runToList())
       awaitOpen(held.entered, "the reply is held")
-      interrupted(running.cancel())
+      interrupted(cancelWithin(running, held.release))
     }
     bounded(wiki.request(plain)).body shouldBe ujson.Obj()
     script.assertExhausted()
@@ -113,7 +135,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
       runtime.armed.set(true)
       val waiting = forkCancellable(members(wiki).runToList())
       awaitOpen(runtime.arrived, "the flow asks for a permit")
-      interrupted(waiting.cancel())
+      interrupted(cancelWithin(waiting, held.release))
       held.release.countDown()
       bounded(holder.join()).body shouldBe ujson.Obj()
     }
@@ -129,7 +151,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
     supervised {
       val running = forkCancellable(members(wiki).runToList())
       awaitOpen(runtime.sleeping, "the retry wait starts")
-      interrupted(running.cancel())
+      interrupted(cancelWithin(running, runtime.wake))
     }
     script.sent should have size 1
     bounded(wiki.request(plain)).body shouldBe ujson.Obj()
@@ -147,7 +169,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
     supervised {
       val running = forkCancellable(wiki.call(purge))
       awaitOpen(held.entered, "the write's reply is held")
-      interrupted(running.cancel())
+      interrupted(cancelWithin(running, held.release))
     }
     bounded(wiki.call(purge)) shouldBe a[PurgeResult.Purged]
     script.assertExhausted()
@@ -182,7 +204,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
       supervised {
         val running = forkCancellable(members(wiki).runToList())
         awaitOpen(entered, "the server holds the request")
-        interrupted(running.cancel())
+        interrupted(cancelWithin(running, release))
       }
       requests.get shouldBe 1
       release.countDown()
