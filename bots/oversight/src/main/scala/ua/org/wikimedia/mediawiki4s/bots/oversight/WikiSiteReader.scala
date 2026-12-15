@@ -5,19 +5,15 @@ import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.Continuation
-import ua.org.wikimedia.mediawiki4s.api.PagedCall
 import ua.org.wikimedia.mediawiki4s.api.Pager
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.bots.Effects
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.model.PageRevisions
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.*
-import ua.org.wikimedia.mediawiki4s.modules.generated.AllRevisionsParams
 import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.ListModule
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.session.UserGroup
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
@@ -129,24 +125,15 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     }
 
   private def fromHistory[S](since: Instant, zero: S)(step: (S, Vector[Change]) => F[S]): F[S] =
-    val meta = AllRevisionsParams.meta
     val params = AllRevisionsParams().start(since).dir(AllRevisionsParams.Dir.Newer)
-    // Raw until core has an `AllRevisions` binding (list=allrevisions, rows per page).
-    val revisions = ListModule( // scalafix:ok DisableSyntax.rawRequest
-      meta.name,
-      BindingSupport.propParameter(meta, AllRevFields, BindingSupport.sized(meta, params.toParams))
-    ) { item =>
-      val page = item.obj
-      val pageId = page.get("pageid").map(_.num.toLong).filter(_ != 0L)
-      val ns = page.get("ns").fold(Namespace.Main)(_.num.toInt)
-      val title = page.get("title").fold("")(_.str)
-      AllRevFields.decodeArray(item, "revisions").map { r =>
+    val revisions = wiki.pager(AllRevisions(AllRevFields, params)).map { page =>
+      page.revisions.map { r =>
         val kind = if r.parentid.isEmpty then ChangeKinds.New else ChangeKinds.Edit
         Change(
           kind,
-          ns,
-          title,
-          pageId,
+          page.ns,
+          page.title,
+          Some(page.pageId),
           Some(r.revid),
           r.parentid,
           None,
@@ -160,7 +147,7 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     val logs = wiki.pager(
       LogEvents(LogEvents.default, LogEventsParams().start(since).dir(LogEventsParams.Dir.Newer))
     )
-    val edits = fold(wiki.pager(revisions), zero) { (state, pages) =>
+    val edits = fold(revisions, zero) { (state, pages) =>
       step(state, pages.flatten.sortBy(c => (c.timestamp, c.revId)))
     }
     edits.flatMap { folded =>
@@ -223,10 +210,10 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
       RevisionsParams().dir(RevisionsParams.Dir.Older).start(since).limit(1)
     val after = RevisionsParams().dir(RevisionsParams.Dir.Newer).start(since)
     for
-      first <- wiki.pager(withPage(Revisions.historyById(pageId, RevFields, before))).take(1)
-      rest <- wiki.pager(withPage(Revisions.historyById(pageId, RevFields, after))).all
+      first <- wiki.pager(Revisions.historyWithPageById(pageId, RevFields, before)).take(1)
+      rest <- wiki.pager(Revisions.historyWithPageById(pageId, RevFields, after)).all
     yield
-      val all = (first.take(1) ++ rest).distinctBy(_.row.revid)
+      val all = (first ++ rest).flatMap(onPage).distinctBy(_.row.revid).toVector
       all.zipWithIndex.map { (row, i) =>
         rev(pageId, row.ns, row.title, row.row, current = i == all.size - 1)
       }
@@ -285,15 +272,10 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
   def search(query: String): F[Vector[PageRef]] =
     val params =
       SearchParams(phrase(query)).namespaceAll().info(SearchParams.Info.Totalhits)
-    val list = Search(Search.page, params)
-    // Raw until core's `Search` can be posted, sent without snippets and read `searchinfo`.
-    val request = list.request
-      .copy(post = true)
-      .param("srprop", ParamValue.Single("")) // scalafix:ok DisableSyntax.rawRequest
-    wiki.pager(request).all.flatMap { responses =>
-      val rows = responses.flatMap(list.decodeBatch)
-      val total = responses.headOption.flatMap(totalHits)
-      if responses.exists(_.warnings.exists(_.code == Truncated)) then
+    wiki.pager(Search.answers(Search.page, params).posted).all.flatMap { answers =>
+      val rows = answers.flatMap(_.hits)
+      val total = answers.headOption.flatMap(_.totalHits)
+      if answers.exists(_.truncated) then
         m.error(IncompleteRead("search: the server truncated an answer"))
       else if total.exists(_ > rows.size) then
         m.error(IncompleteRead(s"search: ${rows.size} of ${total.getOrElse(0L)} pages read"))
@@ -403,8 +385,6 @@ object WikiSiteReader:
   final class IncompleteRead(what: String) extends Exception(what)
 
   /** The warning of an answer cut at the server's size limit (`ApiResult`). */
-  private val Truncated = "truncatedresult"
-
   /** How the API writes an expiry that never comes (`ApiResult::formatExpiry`, `infinite`), with
     * the other spellings MediaWiki accepts.
     */
@@ -413,16 +393,6 @@ object WikiSiteReader:
   /** `query` as a phrase: in double quotes, its own double quotes escaped. */
   private[oversight] def phrase(query: String): String =
     "\"" + query.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-
-  private def totalHits(response: ApiResponse): Option[Long] =
-    response.body.objOpt
-      .flatMap(_.get("query"))
-      .flatMap(_.objOpt)
-      .flatMap(_.get("searchinfo"))
-      .flatMap(_.objOpt)
-      .flatMap(_.get("totalhits"))
-      .flatMap(_.numOpt)
-      .map(_.toLong)
 
   /** The codes with which `compare` refuses to show a side to this reader. */
   private val Unseen: Set[String] =
@@ -484,15 +454,8 @@ object WikiSiteReader:
   private final case class OnPage[A](ns: Int, title: String, row: A)
 
   /** A history's rows with the namespace and title of the page they belong to. */
-  private def withPage[A](history: PagedCall[A]): PagedCall[OnPage[A]] =
-    // Raw until core's `Revisions.history` gives the page's namespace and title with its rows.
-    PagedCall(history.request) { response => // scalafix:ok DisableSyntax.rawRequest
-      val page =
-        response.body.obj.get("query").flatMap(_.obj.get("pages")).flatMap(_.arr.headOption)
-      val ns = page.flatMap(_.obj.get("ns")).fold(Namespace.Main)(_.num.toInt)
-      val title = page.flatMap(_.obj.get("title")).fold("")(_.str)
-      history.decodeBatch(response).map(OnPage(ns, title, _))
-    }
+  private def onPage[A](page: PageRevisions[A]): Vector[OnPage[A]] =
+    page.revisions.map(OnPage(page.ns, page.title, _))
 
   /** A prefixed title without its namespace's prefix. */
   private[oversight] def unprefixed(ns: Int, title: String): String =
