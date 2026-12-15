@@ -4,7 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki, WikiError}
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall}
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, SearchAnswer}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
@@ -89,6 +89,13 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "give nothing for a special page, which has no history" in {
+    val special = response(
+      """{"query":{"pages":[{"ns":-1,"title":"Special:Version","special":true}]}}"""
+    )
+    Revisions.historyWithPage("Special:Version", rows).decodeBatch(special) shouldBe Vector.empty
+  }
+
   it should "give nothing for a missing page, and a page whose rows are filtered out without rows" in {
     val missing = response("""{"query":{"pages":[{"pageid":11,"missing":true}]}}""")
     Revisions.historyWithPageById(11L, rows).decodeBatch(missing) shouldBe Vector.empty
@@ -131,6 +138,24 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
     val params = SearchParams("x").info(SearchParams.Info.Suggestion)
     the[IllegalArgumentException] thrownBy Search.answers(Search.page, params).request should
       have message "srinfo must name totalhits for Search.answers"
+  }
+
+  "Search.answers" should "accept srinfo in MediaWiki's U+001F form, and refuse it without totalhits" in {
+    val alt = "\u001f"
+    val form = SearchParams("x").param("srinfo", Single(s"${alt}totalhits${alt}suggestion"))
+    Search.answers(Search.page, form).request.params.toMap.get("srinfo") shouldBe
+      Some(Single(s"${alt}totalhits${alt}suggestion"))
+    val without = SearchParams("x").param("srinfo", Single(s"${alt}suggestion${alt}rewrittenquery"))
+    an[IllegalArgumentException] should be thrownBy Search.answers(Search.page, without).request
+  }
+
+  "BindingSupport.valuesOf" should "read a multi-value as MediaWiki's ParamValidator does" in {
+    val alt = "\u001f"
+    BindingSupport.valuesOf(Single("a|b")) shouldBe Seq("a", "b")
+    BindingSupport.valuesOf(Single(s"${alt}a|b${alt}c")) shouldBe Seq("a|b", "c")
+    BindingSupport.valuesOf(Single("")) shouldBe Seq.empty
+    BindingSupport.valuesOf(Single(alt)) shouldBe Seq.empty
+    BindingSupport.valuesOf(Multi(Seq("a", "b"))) shouldBe Seq("a", "b")
   }
 
   "PagedCall.posted" should "keep the call's decoding and its error mapping" in {

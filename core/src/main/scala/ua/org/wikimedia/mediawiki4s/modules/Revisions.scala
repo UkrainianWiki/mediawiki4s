@@ -243,8 +243,8 @@ object Revisions:
 
   /** [[history]] with the page: one [[model.PageRevisions]] per answer, the page's id, namespace
     * and prefixed title (as the wiki writes it: normalised, or after a move) with the answer's
-    * rows. A missing page gives nothing; a page whose rows the params filter out all (`user`) gives
-    * its page with no rows.
+    * rows. A missing or special page gives nothing; a page whose rows the params filter out all
+    * (`user`) gives its page with no rows.
     */
   def historyWithPage[N <: Tuple, V <: Tuple](
       title: String,
@@ -299,8 +299,9 @@ object Revisions:
       pagesIn(response).flatMap(page => fields.decodeArray(page, "revisions"))
     }
 
-  /** The history's answers with their page; a missing or invalid page gives nothing (its object has
-    * `missing` or `invalid`, and no namespace and title when it was asked by id).
+  /** The history's answers with their page; a missing, invalid or special page gives nothing (its
+    * object has `missing`, `invalid` or `special` and no `pageid`, nor a namespace and title when
+    * it was asked by id).
     */
   private def pagesOf[N <: Tuple, V <: Tuple](
       target: (String, ParamValue),
@@ -310,7 +311,7 @@ object Revisions:
     PagedCall(historyRequest(target, fields, params)) { response =>
       pagesIn(response).flatMap { value =>
         val page = objectOf(value, "page")
-        val absent = page.value.contains("missing") || page.value.contains("invalid")
+        val absent = NoPage.exists(page.value.contains)
         Option.unless(absent)(page("pageid").num.toLong).map { id =>
           PageRevisions(
             id,
@@ -321,6 +322,9 @@ object Revisions:
         }
       }
     }
+
+  /** The keys of a page object that stands for no page with a history. */
+  private val NoPage = Seq("missing", "invalid", "special")
 
   private def historyRequest(
       target: (String, ParamValue),
