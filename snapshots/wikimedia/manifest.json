@@ -1,12 +1,19 @@
 {
-  "date": "2026-12-13",
+  "date": "2026-12-15",
   "droppedKeys": [],
   "mediawiki": "1.48.0-wmf.8",
   "modules": [
+    "abusefiltercheckmatch",
+    "abusefilterchecksyntax",
+    "abusefilterevalexpression",
+    "abusefilterunblockautopromote",
+    "abuselogprivatedetails",
     "centralauthtoken",
     "createlocalaccount",
     "deleteglobalaccount",
     "globaluserrights",
+    "query+abusefilters",
+    "query+abuselog",
     "query+coordinates",
     "query+extracts",
     "query+geosearch",
@@ -22,7 +29,8 @@
     "query+pageviews",
     "query+siteviews",
     "query+wikisets",
-    "setglobalaccountstatus"
+    "setglobalaccountstatus",
+    "sitematrix"
   ],
   "set": "wikimedia",
   "source": "commons.wikimedia.org"

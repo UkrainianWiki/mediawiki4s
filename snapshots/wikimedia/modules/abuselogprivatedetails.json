@@ -1,0 +1,38 @@
+{
+  "classname": "MediaWiki\\Extension\\AbuseFilter\\Api\\AbuseLogPrivateDetails",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "abuselogprivatedetails",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "logid",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "default": "",
+      "index": 2,
+      "multi": false,
+      "name": "reason",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 3,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    }
+  ],
+  "path": "abuselogprivatedetails",
+  "prefix": "",
+  "readrights": true,
+  "source": "Abuse Filter",
+  "templatedparameters": [],
+  "writerights": true
+}

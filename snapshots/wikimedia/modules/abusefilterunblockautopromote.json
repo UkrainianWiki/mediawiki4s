@@ -1,0 +1,33 @@
+{
+  "classname": "MediaWiki\\Extension\\AbuseFilter\\Api\\UnblockAutopromote",
+  "group": "action",
+  "mustbeposted": true,
+  "name": "abusefilterunblockautopromote",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "user",
+      "required": true,
+      "subtypes": [
+        "name"
+      ],
+      "type": "user"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "token",
+      "required": true,
+      "sensitive": true,
+      "tokentype": "csrf",
+      "type": "string"
+    }
+  ],
+  "path": "abusefilterunblockautopromote",
+  "prefix": "",
+  "readrights": true,
+  "source": "Abuse Filter",
+  "templatedparameters": [],
+  "writerights": true
+}

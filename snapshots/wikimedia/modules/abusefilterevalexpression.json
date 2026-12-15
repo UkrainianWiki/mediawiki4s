@@ -1,0 +1,26 @@
+{
+  "classname": "MediaWiki\\Extension\\AbuseFilter\\Api\\EvalExpression",
+  "group": "action",
+  "name": "abusefilterevalexpression",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "expression",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "index": 2,
+      "multi": false,
+      "name": "prettyprint",
+      "required": false,
+      "type": "boolean"
+    }
+  ],
+  "path": "abusefilterevalexpression",
+  "prefix": "",
+  "readrights": true,
+  "source": "Abuse Filter",
+  "templatedparameters": []
+}
