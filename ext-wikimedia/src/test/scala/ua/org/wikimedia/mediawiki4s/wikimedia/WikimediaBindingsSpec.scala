@@ -438,6 +438,121 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     Extracts().merge(Some("y"), Some("x")) shouldBe Some("y")
   }
 
+  // AbuseLog
+
+  private def abuselog(pairs: (String, String)*)(reply: Reply) =
+    Step.api(
+      Seq("action" -> "query", "list" -> "abuselog", "afluser" -> "ExampleVandal") ++ pairs*
+    )(reply)
+
+  "AbuseLog" should "page through an account's entries, reading the ids" in {
+    val first =
+      """{"continue":{"aflcontinue":"20261201000000|7","continue":"-||"},"query":{"abuselog":[{"id":9,"filter_id":"12"},{"id":8,"filter_id":""}]}}"""
+    val second = """{"batchcomplete":true,"query":{"abuselog":[{"id":7,"filter_id":"global-3"}]}}"""
+    val backend = ScriptedBackend.sync(
+      abuselog("aflprop" -> "ids", "afllimit" -> "max")(Reply.json(first)),
+      abuselog(
+        "aflprop" -> "ids",
+        "afllimit" -> "max",
+        "aflcontinue" -> "20261201000000|7",
+        "continue" -> "-||"
+      )(Reply.json(second))
+    )
+    val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids)).all
+    rows.map(r => (r.id, r.filterId)) shouldBe
+      Vector((9L, Some("12")), (8L, None), (7L, Some("global-3")))
+    backend.assertExhausted()
+  }
+
+  it should "read the default props, an entry without a revision and the actions taken" in {
+    val entry =
+      """{"id":5,"filter_id":"12","user":"ExampleVandal","ns":0,"title":"Example","action":"edit","result":"warn,disallow","timestamp":"2026-12-01T00:00:00Z","hidden":false}"""
+    val saved =
+      """{"id":4,"filter_id":"12","user":"ExampleVandal","ns":2,"title":"User:ExampleVandal","action":"edit","result":"","timestamp":"2026-11-30T00:00:00Z","hidden":true,"revid":31}"""
+    val backend = ScriptedBackend.sync(
+      abuselog(
+        "aflprop" -> "action|hidden|ids|result|revid|timestamp|title|user",
+        "afllimit" -> "max"
+      )(Reply.json(s"""{"batchcomplete":true,"query":{"abuselog":[$entry,$saved]}}"""))
+    )
+    val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal")).all
+    rows.map(r => (r.id, r.ns, r.title, r.result, r.hidden, r.revid)) shouldBe Vector(
+      (5L, 0, "Example", Vector("warn", "disallow"), false, None),
+      (4L, 2, "User:ExampleVandal", Vector.empty, true, Some(31L))
+    )
+    rows.head.timestamp shouldBe at("2026-12-01T00:00:00Z")
+    backend.assertExhausted()
+  }
+
+  it should "fail with ModuleUnavailable on a wiki without AbuseFilter" in {
+    val backend = ScriptedBackend.sync(
+      abuselog("aflprop" -> "ids", "afllimit" -> "max")(
+        Reply.json(unrecognized.format("abuselog"))
+      )
+    )
+    the[ModuleUnavailable] thrownBy wiki(backend)
+      .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids))
+      .all shouldBe ModuleUnavailable("query+abuselog")
+    backend.assertExhausted()
+  }
+
+  // SiteMatrix
+
+  private def sitematrix(pairs: (String, String)*)(reply: Reply) =
+    Step.api(
+      Seq(
+        "action" -> "sitematrix",
+        "smsiteprop" -> "dbname|url",
+        "smlangprop" -> "site",
+        "smlimit" -> "max"
+      ) ++ pairs*
+    )(reply)
+
+  "SiteMatrix" should "read the language groups' wikis, then the special ones, and the next answer" in {
+    val first =
+      """{"sitematrix":{"count":4,"0":{"site":[{"url":"https://xx.example.org","dbname":"xxwiki"},{"url":"https://xx.example.org/dict","dbname":"xxwiktionary","closed":true}]},"1":{"site":[]},"specials":[{"url":"https://office.example.org","dbname":"officewiki","private":true,"fishbowl":true}]},"query-continue":{"sitematrix":{"smcontinue":"special|zzwiki"}}}"""
+    val second =
+      """{"sitematrix":{"count":4,"specials":[{"url":"https://zz.example.org","dbname":"zzwiki","nonglobal":true}]}}"""
+    val backend = ScriptedBackend.sync(
+      sitematrix()(Reply.json(first)),
+      sitematrix("smcontinue" -> "special|zzwiki")(Reply.json(second))
+    )
+    val fields = SiteMatrix.dbname ++ SiteMatrix.url ++ SiteMatrix.states
+    val page = wiki(backend).call(SiteMatrix(fields))
+    page.sites.map(s =>
+      (s.dbname, s.closed, s.restricted, s.fishbowl, s.nonglobal)
+    ) shouldBe Vector(
+      ("xxwiki", false, false, false, false),
+      ("xxwiktionary", true, false, false, false),
+      ("officewiki", false, true, true, false)
+    )
+    page.next shouldBe Some("special|zzwiki")
+    val last = wiki(backend).call(SiteMatrix(fields, SiteMatrixParams().continue(page.next.get)))
+    last.sites.map(s => (s.dbname, s.url, s.nonglobal)) shouldBe
+      Vector(("zzwiki", "https://zz.example.org", true))
+    last.next shouldBe None
+    backend.assertExhausted()
+  }
+
+  it should "send its own langprop whatever the params set, and fail on a wiki without SiteMatrix" in {
+    SiteMatrix(
+      SiteMatrix.dbname,
+      SiteMatrixParams().langprop(SiteMatrixParams.Langprop.Name)
+    ).request.params.toMap
+      .get("smlangprop") shouldBe Some(Multi(Seq("site")))
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "sitematrix",
+        "smsiteprop" -> "dbname",
+        "smlangprop" -> "site",
+        "smlimit" -> "max"
+      )(Reply.json("""{"errors":[{"code":"badvalue","text":"x","module":"main"}]}"""))
+    )
+    the[ModuleUnavailable] thrownBy wiki(backend).call(SiteMatrix(SiteMatrix.dbname)) shouldBe
+      ModuleUnavailable("sitematrix")
+    backend.assertExhausted()
+  }
+
   // Against the snapshot
 
   "the bindings" should "send only what the snapshot lists" in {
@@ -485,6 +600,23 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       GlobalUserInfo(GlobalUserInfo.identity, GlobalUserInfoParams().id(1001L)).request.params
         .filterNot(_._1 == "meta")
     )
+    check(
+      "query+abuselog",
+      AbuseLog(
+        AbuseLog.default ++ AbuseLog.filter ++ AbuseLog.details,
+        AbuseLogParams().user("ExampleVandal").title("Example").limit(10)
+      ).params
+    )
+    withClue("sitematrix")(
+      ParamInfoOracle.violations(
+        "sitematrix",
+        SiteMatrix(
+          SiteMatrix.default ++ SiteMatrix.lang,
+          SiteMatrixParams().continue("special|zzwiki").state(SiteMatrixParams.State.Closed)
+        ).request.params,
+        Seq(snapshot.info("sitematrix"))
+      ) shouldBe empty
+    )
     GlobalUserInfo.byName("ExampleUser", everyGlobal).request.params.toMap.get("guiprop") shouldBe
       Some(Multi(Seq("editcount", "groups", "merged", "rights", "unattached")))
   }
@@ -527,11 +659,13 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
 
   "Each binding of the pack" should "state its response tier once, on a line of its own" in {
     BindingStyle.statedTiers(files) shouldBe Map(
+      "AbuseLog" -> "selected",
       "Extracts" -> "fixed",
       "GlobalUsage" -> "selected",
       "GlobalUserInfo" -> "selected",
       "PageImages" -> "selected",
-      "SetGlobalAccountStatus" -> "fixed"
+      "SetGlobalAccountStatus" -> "fixed",
+      "SiteMatrix" -> "selected"
     )
   }
 
@@ -540,6 +674,14 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
   }
 
   private val limitForms: Map[String, () => Vector[(String, ParamValue)]] = Map(
+    "AbuseLog.apply()" -> (() => AbuseLog().params),
+    "AbuseLog.apply(Fields)" -> (() => AbuseLog(AbuseLog.ids).params),
+    "AbuseLog.apply(Fields, AbuseLogParams)" ->
+      (() => AbuseLog(AbuseLog.ids, AbuseLogParams().title("Example")).params),
+    "AbuseLog.byUser(String)" -> (() => AbuseLog.byUser("ExampleUser").params),
+    "AbuseLog.byUser(String, Fields)" -> (() =>
+      AbuseLog.byUser("ExampleUser", AbuseLog.ids).params
+    ),
     "Extracts.apply()" -> (() => Extracts().params),
     "Extracts.apply(ExtractsParams)" -> (() => Extracts(ExtractsParams().intro()).params),
     "GlobalUsage.apply()" -> (() => GlobalUsage().params),
@@ -549,7 +691,11 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     "PageImages.apply()" -> (() => PageImages().params),
     "PageImages.apply(Fields)" -> (() => PageImages(PageImages.original).params),
     "PageImages.apply(Fields, PageImagesParams)" ->
-      (() => PageImages(PageImages.original, PageImagesParams().thumbsize(100L)).params)
+      (() => PageImages(PageImages.original, PageImagesParams().thumbsize(100L)).params),
+    "SiteMatrix.apply()" -> (() => SiteMatrix().request.params),
+    "SiteMatrix.apply(Fields)" -> (() => SiteMatrix(SiteMatrix.dbname).request.params),
+    "SiteMatrix.apply(Fields, SiteMatrixParams)" ->
+      (() => SiteMatrix(SiteMatrix.dbname, SiteMatrixParams().continue("x")).request.params)
   )
 
   it should "send the limit max from every entry point of a module with a limit" in {

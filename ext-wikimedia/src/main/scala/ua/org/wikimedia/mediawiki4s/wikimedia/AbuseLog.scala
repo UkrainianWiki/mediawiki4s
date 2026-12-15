@@ -1,0 +1,125 @@
+package ua.org.wikimedia.mediawiki4s.wikimedia
+
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
+import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, required}
+
+import java.time.Instant
+
+import BindingSupport.{optionalText, selectedList, sized}
+
+/** The parameters of `list=abuselog` (AbuseFilter), generated from the Wikimedia snapshot.
+  * https://www.mediawiki.org/wiki/Extension:AbuseFilter/API
+  *
+  * `aflprop` comes from the selected fields; a `prop` set here is not sent and does not change what
+  * the selection asks for (`BindingSupport.propParameter`).
+  */
+export generated.AbuseLogParams
+
+/** Response tier: selected.
+  *
+  * The entries of the abuse log, newest first: a named tuple of the selected fields per entry.
+  * Every form sends `afllimit=max` unless the params set a limit. An entry the reader may not see
+  * (`SpecialAbuseLog::getEntryVisibilityForUser`) is left out by the server, not sent empty. On a
+  * wiki without AbuseFilter the pager fails with `ModuleUnavailable("query+abuselog")`.
+  *
+  * The fields are decided from AbuseFilter's `QueryAbuseLog::execute` on its master branch (commit
+  * `3a6b2fb`, 2026-12-15): each prop's keys are set whenever the prop is asked for, except `revid`
+  * (only for an entry tied to a revision) and `filter_id` (`""` to a reader who may not see the
+  * filter's details). A central wiki's `wiki` prop is not read: the raw tier has it.
+  * {{{
+  * wiki.pager(AbuseLog.byUser("ExampleUser", AbuseLog.ids)).all.map(_.map(_.id))
+  * }}}
+  */
+object AbuseLog:
+
+  /** `aflprop=ids`: the entry's id, and the filter's id (a global filter's as `global-{id}`),
+    * `None` when the reader may not see the filter's details.
+    */
+  val ids: Fields["id" *: "filterId" *: EmptyTuple, Long *: Option[String] *: EmptyTuple] =
+    required[Long]("id", Gate.anyOf("ids")) ++ optionalText(
+      "filterId",
+      Gate.anyOf("ids"),
+      "filter_id"
+    )
+
+  /** `aflprop=filter`: the filter's description, as the reader may see it. */
+  val filter: Fields["filter" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("filter", Gate.anyOf("filter"))
+
+  /** `aflprop=user`: the name (or the address) of the user whose action matched. */
+  val user: Fields["user" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("user", Gate.anyOf("user"))
+
+  /** `aflprop=title`: the namespace and prefixed title of the page acted on. */
+  val title: Fields["ns" *: "title" *: EmptyTuple, Int *: String *: EmptyTuple] =
+    required[Int]("ns", Gate.anyOf("title")) ++ required[String]("title", Gate.anyOf("title"))
+
+  /** `aflprop=action`: what the user did (`edit`, `move`, `upload`, `createaccount`, …). */
+  val action: Fields["action" *: EmptyTuple, String *: EmptyTuple] =
+    required[String]("action", Gate.anyOf("action"))
+
+  /** `aflprop=result`: the actions the filter took (`warn`, `disallow`, …), empty when none; the
+    * server sends them as one comma-separated text.
+    */
+  val result: Fields["result" *: EmptyTuple, Vector[String] *: EmptyTuple] =
+    computed("result", Gate.anyOf("result")) { entry =>
+      entry.value.get("result") match
+        case Some(ujson.Str(text)) => text.split(',').toVector.filter(_.nonEmpty)
+        case other                 =>
+          throw IllegalArgumentException(s"key result is not a text: ${other.toString.take(200)}")
+    }
+
+  /** `aflprop=timestamp`. */
+  val timestamp: Fields["timestamp" *: EmptyTuple, Instant *: EmptyTuple] =
+    required[Instant]("timestamp", Gate.anyOf("timestamp"))
+
+  /** `aflprop=hidden`: the entry is hidden (`afl_deleted`); the server sends `true` or `false`. */
+  val hidden: Fields["hidden" *: EmptyTuple, Boolean *: EmptyTuple] =
+    flag("hidden", Gate.anyOf("hidden"))
+
+  /** `aflprop=revid`: the revision the entry is tied to, `None` for an entry tied to none (the
+    * server leaves the key out when `afl_rev_id` is null).
+    */
+  val revid: Fields["revid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
+    optional[Long]("revid", Gate.anyOf("revid"))
+
+  /** `aflprop=details`: the variables the filter saw, as the server exports them (an empty array
+    * when the reader may not see the filter's details, a protected variable's value `""` when the
+    * reader may not see it).
+    */
+  val details: Fields["details" *: EmptyTuple, ujson.Value *: EmptyTuple] =
+    required[ujson.Value]("details", Gate.anyOf("details"))
+
+  /** The server's default props: `ids|user|title|action|result|timestamp|hidden|revid`. */
+  val default = ids ++ user ++ title ++ action ++ result ++ timestamp ++ hidden ++ revid
+
+  /** The whole log, with [[default]]. */
+  def apply(): ListModule[default.Row] = apply(default)
+
+  /** The whole log, with the selected fields. */
+  def apply[N <: Tuple, V <: Tuple](fields: Fields[N, V]): ListModule[RowOf[N, V]] =
+    apply(fields, AbuseLogParams())
+
+  /** The entries `params` select (`user`, `title`, `filter`, `start`, `end`, …). */
+  def apply[N <: Tuple, V <: Tuple](
+      fields: Fields[N, V],
+      params: AbuseLogParams
+  ): ListModule[RowOf[N, V]] =
+    val meta = AbuseLogParams.meta
+    val list = selectedList(meta, fields, sized(meta, params.toParams))
+    new ListModule[RowOf[N, V]]:
+      def name: String = list.name
+      def params: Vector[(String, ParamValue)] = list.params
+      def request: ApiRequest = list.request
+      def decodeBatch(response: ApiResponse): Vector[RowOf[N, V]] =
+        ModuleUnavailable.check(meta, response)
+        list.decodeBatch(response)
+
+  /** The entries of the user (or address) `user`, with [[default]]. */
+  def byUser(user: String): ListModule[default.Row] = byUser(user, default)
+
+  /** The entries of the user (or address) `user`, with the selected fields. */
+  def byUser[N <: Tuple, V <: Tuple](user: String, fields: Fields[N, V]): ListModule[RowOf[N, V]] =
+    apply(fields, AbuseLogParams().user(user))
