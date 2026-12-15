@@ -5,8 +5,6 @@ import java.nio.file.Files
 import java.time.Instant
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
-import sttp.monad.IdentityMonad
-import sttp.monad.MonadError
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.session.UserRight
@@ -83,7 +81,6 @@ private final class RunSession(
     parallel: Parallel[Identity],
     clock: () => Instant
 ):
-  private given MonadError[Identity] = IdentityMonad
   private val name = options.account
   private val texts = options.texts
 
