@@ -339,8 +339,11 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       "srlimit" -> Single("max")
     )
     Search("example").params shouldBe Search(Search.default, SearchParams("example")).params
-    Search("example", Search.page).params shouldBe
-      Vector("srsearch" -> Single("example"), "srlimit" -> Single("max"))
+    Search("example", Search.page).params shouldBe Vector(
+      "srprop" -> Single(""),
+      "srsearch" -> Single("example"),
+      "srlimit" -> Single("max")
+    )
   }
 
   it should "read extension data as JSON when the wiki sends it" in {

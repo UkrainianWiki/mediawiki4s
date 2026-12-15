@@ -37,3 +37,13 @@ object PagedCall:
     new PagedCall[A]:
       def request: ApiRequest = build()
       def decodeBatch(response: ApiResponse): Vector[A] = read(response)
+
+  extension [A](call: PagedCall[A])
+    /** The same call sent as a form POST (`ApiRequest.post`): a value of its parameters (a search
+      * text that may be sensitive) is then in no URL and no access log. Its decoding and its
+      * `mapError` are the call's.
+      */
+    def posted: PagedCall[A] = new PagedCall[A]:
+      def request: ApiRequest = call.request.copy(post = true)
+      def decodeBatch(response: ApiResponse): Vector[A] = call.decodeBatch(response)
+      override def mapError(error: WikiError): WikiError = call.mapError(error)

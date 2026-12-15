@@ -3,12 +3,12 @@ package ua.org.wikimedia.mediawiki4s.modules
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
-import ua.org.wikimedia.mediawiki4s.model.RevisionSlot
+import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
 
-import BindingSupport.{SelectedRows, propParameter, sized}
+import BindingSupport.{SelectedRows, objectOf, propParameter, sized}
 
 /** The parameters of `prop=revisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Revisions
@@ -241,6 +241,38 @@ object Revisions:
   ): PagedCall[RowOf[N, V]] =
     historyOf("pageids" -> Multi(Seq(pageId.toString)), fields, params)
 
+  /** [[history]] with the page: one [[model.PageRevisions]] per answer, the page's id, namespace
+    * and prefixed title (as the wiki writes it: normalised, or after a move) with the answer's
+    * rows. A missing page gives nothing; a page whose rows the params filter out all (`user`) gives
+    * its page with no rows.
+    */
+  def historyWithPage[N <: Tuple, V <: Tuple](
+      title: String,
+      fields: Fields[N, V]
+  ): PagedCall[PageRevisions[RowOf[N, V]]] =
+    historyWithPage(title, fields, RevisionsParams())
+
+  def historyWithPage[N <: Tuple, V <: Tuple](
+      title: String,
+      fields: Fields[N, V],
+      params: RevisionsParams
+  ): PagedCall[PageRevisions[RowOf[N, V]]] =
+    pagesOf("titles" -> Multi(Seq(title)), fields, params)
+
+  /** [[historyWithPage]] of the page with this id. */
+  def historyWithPageById[N <: Tuple, V <: Tuple](
+      pageId: Long,
+      fields: Fields[N, V]
+  ): PagedCall[PageRevisions[RowOf[N, V]]] =
+    historyWithPageById(pageId, fields, RevisionsParams())
+
+  def historyWithPageById[N <: Tuple, V <: Tuple](
+      pageId: Long,
+      fields: Fields[N, V],
+      params: RevisionsParams
+  ): PagedCall[PageRevisions[RowOf[N, V]]] =
+    pagesOf("pageids" -> Multi(Seq(pageId.toString)), fields, params)
+
   /** The parameters `RevisionsParams` can set that put the module in enumeration mode, where it
     * pages through one page's history (paraminfo marks them `singlepageonly`); the prop form
     * refuses them.
@@ -263,19 +295,44 @@ object Revisions:
       fields: Fields[N, V],
       params: RevisionsParams
   ): PagedCall[RowOf[N, V]] =
-    PagedCall {
-      val own = sized(RevisionsParams.meta, params.toParams)
-      ApiRequest(
-        "query",
-        Vector("prop" -> Single("revisions"), target) ++ wire(fields, params, own)
-      )
-    } { response =>
-      // an absent "query" or "pages" means no pages
-      response.body.obj
-        .get("query")
-        .flatMap(_.obj.get("pages"))
-        .fold(Vector.empty)(_.arr.toVector.flatMap(page => fields.decodeArray(page, "revisions")))
+    PagedCall(historyRequest(target, fields, params)) { response =>
+      pagesIn(response).flatMap(page => fields.decodeArray(page, "revisions"))
     }
+
+  /** The history's answers with their page; a missing or invalid page gives nothing (its object has
+    * `missing` or `invalid`, and no namespace and title when it was asked by id).
+    */
+  private def pagesOf[N <: Tuple, V <: Tuple](
+      target: (String, ParamValue),
+      fields: Fields[N, V],
+      params: RevisionsParams
+  ): PagedCall[PageRevisions[RowOf[N, V]]] =
+    PagedCall(historyRequest(target, fields, params)) { response =>
+      pagesIn(response).flatMap { value =>
+        val page = objectOf(value, "page")
+        val absent = page.value.contains("missing") || page.value.contains("invalid")
+        Option.unless(absent)(page("pageid").num.toLong).map { id =>
+          PageRevisions(
+            id,
+            page("ns").num.toInt,
+            page("title").str,
+            fields.decodeArray(page, "revisions")
+          )
+        }
+      }
+    }
+
+  private def historyRequest(
+      target: (String, ParamValue),
+      fields: Fields[?, ?],
+      params: RevisionsParams
+  ): ApiRequest =
+    val own = sized(RevisionsParams.meta, params.toParams)
+    ApiRequest("query", Vector("prop" -> Single("revisions"), target) ++ wire(fields, params, own))
+
+  /** The page objects of an answer; an absent `query` or `pages` means none. */
+  private def pagesIn(response: ApiResponse): Vector[ujson.Value] =
+    response.body.obj.get("query").flatMap(_.obj.get("pages")).fold(Vector.empty)(_.arr.toVector)
 
   /** `rvprop` from the fields, then `own` (the params' parameters, perhaps sized), then
     * `rvslots=main` for content unless the params name the slots.
