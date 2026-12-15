@@ -19,6 +19,16 @@ trait ApiRuntime[F[_]]:
   def unsafeLimiter(permits: Int): Limiter[F]
   def loop[S, B](initial: S)(step: S => F[Either[S, B]]): F[B] // stack-safe
 
+  /** Whether a call is cancelled by interrupting the thread that runs it, as on the blocking
+    * runtime, where a call runs on its caller's thread. Then a failure that comes while that
+    * thread's interrupt flag is set ends a call being cancelled: it is not retried, and a token
+    * fetch that fails so is not shared with other callers. `false` by default: an effect runtime
+    * cancels without interrupting threads, and a pool thread's flag says nothing about the call
+    * running on it. A failure that an interrupt caused (an `InterruptedException` in its cause
+    * chain) ends a cancelled call on every runtime.
+    */
+  def cancelsByInterrupt: Boolean = false
+
 /** A mutable reference. `modify` may run `f` more than once under contention, so `f` is pure. */
 trait Cell[F[_], A]:
   def get: F[A]
@@ -45,6 +55,8 @@ object ApiRuntime:
 
   /** Blocks the calling thread; for the synchronous backend. */
   given identityRuntime: ApiRuntime[Identity] = new ApiRuntime[Identity]:
+    override def cancelsByInterrupt: Boolean = true
+
     def sleep(duration: FiniteDuration): Identity[Unit] =
       if duration > Duration.Zero then
         Thread.sleep(duration.toMillis, (duration.toNanos % 1000000L).toInt)

@@ -112,6 +112,7 @@ private[mediawiki4s] object PipelineTesting:
     def monotonic: F[FiniteDuration] = underlying.monotonic
     def unsafeCell[A](initial: A): Cell[F, A] = underlying.unsafeCell(initial)
     def loop[S, B](initial: S)(step: S => F[Either[S, B]]): F[B] = underlying.loop(initial)(step)
+    override def cancelsByInterrupt: Boolean = underlying.cancelsByInterrupt
 
     def unsafeLimiter(permits: Int): Limiter[F] =
       val index = lock.synchronized {

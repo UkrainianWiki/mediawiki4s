@@ -102,7 +102,13 @@ so that the root stays readable as more adapters arrive.
   have a read retried after the cancel. Core is changed so that a failure is never retried when
   its cause chain holds an `InterruptedException` or a `ClosedByInterruptException`, or when the
   thread's interrupt flag is set. An `InterruptedIOException` alone does not count: OkHttp types its
-  call timeout so, and a socket timeout is one too; an interrupted read keeps the flag set.
+  call timeout so, and a socket timeout is one too; an interrupted read keeps the flag set. The flag
+  is read only on a runtime that says an interrupt cancels its calls
+  (`ApiRuntime.cancelsByInterrupt`, a member with a default of `false`, `true` for `Identity`): an
+  effect runtime cancels without interrupting threads, and a flag left on one of its pool threads
+  would otherwise cut an unrelated call's retries short. The token wallet treats such a failure as
+  it treats a fetch that declines: it goes to its caller only, and the callers waiting behind it
+  fetch for themselves instead of receiving a cancellation that is not theirs.
 
 ### Publication and docs
 

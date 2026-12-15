@@ -238,6 +238,14 @@ private[mediawiki4s] object Pipeline:
         case _                                               => go(current.getCause, seen + current)
     go(failure, Set.empty)
 
+  /** Whether the failure ends a call that is being cancelled: an interrupt caused it
+    * ([[interrupted]]), or, on a runtime that cancels by interrupt
+    * ([[ApiRuntime.cancelsByInterrupt]]), it came while the thread's interrupt flag is set. Such a
+    * failure belongs to its caller only: it is neither retried nor shared with other callers.
+    */
+  private[mediawiki4s] def cancelled(runtime: ApiRuntime[?], failure: Throwable): Boolean =
+    interrupted(failure) || runtime.cancelsByInterrupt && Thread.currentThread().isInterrupted
+
   /** The line logged before a retry wait: the action, the reason (an HTTP status, an API error code
     * or an exception class), the wait and the attempt that failed. It carries no parameter value
     * and no message text, which may hold one.
@@ -451,9 +459,10 @@ private[mediawiki4s] final class Pipeline[F[_]](
           retryDelay(policy, write, failure, retryAfter, attempt) match
             case None => monad.error(failure)
             // a failure while the thread is interrupted (a virtual thread's socket read
-            // reports it as a transport failure and keeps the flag) is not retried
-            case Some(_) if Thread.currentThread().isInterrupted => monad.error(failure)
-            case Some(_) if attempt >= policy.maxAttempts        =>
+            // reports it as a transport failure and keeps the flag) is not retried, on a runtime
+            // whose calls an interrupt cancels
+            case Some(_) if cancelled(runtime, failure)   => monad.error(failure)
+            case Some(_) if attempt >= policy.maxAttempts =>
               monad.error(RetriesExhausted(policy.maxAttempts, failure))
             case Some(wait) =>
               val notice = retryNotice(action, failure, wait, attempt, policy.maxAttempts)

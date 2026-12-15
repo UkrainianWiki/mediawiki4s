@@ -85,6 +85,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
       sleeping.countDown()
       wake.await()
     def monotonic: Identity[FiniteDuration] = underlying.monotonic
+    override def cancelsByInterrupt: Boolean = underlying.cancelsByInterrupt
     def unsafeCell[A](initial: A): Cell[Identity, A] = underlying.unsafeCell(initial)
     def unsafeLimiter(permits: Int): Limiter[Identity] = underlying.unsafeLimiter(permits)
     def loop[S, B](initial: S)(step: S => Identity[Either[S, B]]): Identity[B] =
@@ -100,6 +101,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
     val arrived = new CountDownLatch(1)
     def sleep(duration: FiniteDuration): Identity[Unit] = underlying.sleep(duration)
     def monotonic: Identity[FiniteDuration] = underlying.monotonic
+    override def cancelsByInterrupt: Boolean = underlying.cancelsByInterrupt
     def unsafeCell[A](initial: A): Cell[Identity, A] = underlying.unsafeCell(initial)
     def unsafeLimiter(permits: Int): Limiter[Identity] =
       val limiter = underlying.unsafeLimiter(permits)

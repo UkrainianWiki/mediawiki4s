@@ -151,6 +151,7 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
       private val underlying = ApiRuntime.identityRuntime
       def sleep(duration: FiniteDuration): Identity[Unit] = underlying.sleep(duration)
       def monotonic: Identity[FiniteDuration] = underlying.monotonic
+      override def cancelsByInterrupt: Boolean = underlying.cancelsByInterrupt
       def unsafeCell[A](initial: A): Cell[Identity, A] = underlying.unsafeCell(initial)
       def loop[S, B](initial: S)(step: S => Identity[Either[S, B]]): Identity[B] =
         underlying.loop(initial)(step)
@@ -236,6 +237,70 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
     a[TokenWallet.Declined] should be thrownBy Await.result(first, 10.seconds)
     Await.result(second, 10.seconds) shouldBe "csrf-2+\\"
     fetchCount shouldBe 1
+  }
+
+  "a fetch that an interrupt failed" should "fail its caller only, record nothing and let a waiting caller fetch" in {
+    // The cancelled caller's failure has an interrupt in its cause chain, as a socket closed by an
+    // interrupt does; the waiting caller was not cancelled and fetches for itself.
+    given ExecutionContext = ExecutionContext.parasitic
+    val wallet = new TokenWallet[Future](ApiRuntime.futureRuntime, new FutureMonad())
+    val cancelled = Promise[String]()
+    var fetchCount = 0
+    val first = wallet.get("csrf", Scope0)(cancelled.future)
+    val second = wallet.get("csrf", Scope0) {
+      fetchCount += 1
+      Future.successful("csrf-2+\\")
+    }
+    second.isCompleted shouldBe false
+    val closed = new java.io.IOException(new java.nio.channels.ClosedByInterruptException)
+    cancelled.failure(closed)
+    Await.ready(first, 10.seconds).value shouldBe Some(Failure(closed))
+    Await.result(second, 10.seconds) shouldBe "csrf-2+\\"
+    fetchCount shouldBe 1
+  }
+
+  it should "not reach a waiting caller when it failed while its thread was interrupted" in {
+    // A virtual thread's socket read ends with a plain SocketException and the interrupt flag
+    // still set. The second caller asks for the permit while the first one's fetch runs.
+    val asked = new CountDownLatch(2)
+    val runtime = new ApiRuntime[Identity]:
+      private val underlying = ApiRuntime.identityRuntime
+      def sleep(duration: FiniteDuration): Identity[Unit] = underlying.sleep(duration)
+      def monotonic: Identity[FiniteDuration] = underlying.monotonic
+      override def cancelsByInterrupt: Boolean = underlying.cancelsByInterrupt
+      def unsafeCell[A](initial: A): Cell[Identity, A] = underlying.unsafeCell(initial)
+      def loop[S, B](initial: S)(step: S => Identity[Either[S, B]]): Identity[B] =
+        underlying.loop(initial)(step)
+      def unsafeLimiter(permits: Int): Limiter[Identity] =
+        val limiter = underlying.unsafeLimiter(permits)
+        new Limiter[Identity]:
+          def withPermit[A](fa: => Identity[A]): Identity[A] =
+            asked.countDown()
+            limiter.withPermit(fa)
+    val closed = new java.net.SocketException("Closed by interrupt")
+    val fetchCount = new AtomicInteger(0)
+    val pool = Executors.newSingleThreadExecutor()
+    given ExecutionContext = ExecutionContext.fromExecutor(pool)
+    var second: Future[String] = Future.never
+    lazy val wallet: Fetching[Identity] = new Fetching[Identity](
+      _ =>
+        if fetchCount.incrementAndGet() == 1 then
+          second = Future(wallet.get("csrf"))
+          if !asked.await(10, TimeUnit.SECONDS) then fail("the second caller never asked")
+          Thread.currentThread().interrupt()
+          throw closed
+        else "csrf-2+\\",
+      runtime,
+      IdentityMonad
+    )
+    try
+      val first =
+        try scala.util.Try(wallet.get("csrf"))
+        finally Thread.interrupted()
+      first shouldBe Failure(closed)
+      Await.result(second, 10.seconds) shouldBe "csrf-2+\\"
+      fetchCount.get shouldBe 2
+    finally pool.shutdownNow()
   }
 
   "clear and invalidate" should "return at once when called from inside a fetch" in {
