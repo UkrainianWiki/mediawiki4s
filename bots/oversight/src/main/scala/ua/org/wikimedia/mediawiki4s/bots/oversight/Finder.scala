@@ -1,8 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
-import sttp.monad.IdentityMonad
-import sttp.monad.MonadError
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.bots.Site
@@ -116,8 +114,6 @@ final case class FileUpload(logId: Long, pageId: Option[Long])
 object Finder:
 
   /** [[find]] with one reader, every read in turn. */
-  // Until Parallel loses its effect type.
-  private given MonadError[Identity] = IdentityMonad
 
   def find(
       reader: SiteReader[Identity],
@@ -125,7 +121,7 @@ object Finder:
       options: FindOptions,
       now: Instant
   ): SiteFindings =
-    find(Vector(reader), Parallel.sequential[Identity], sensitive, options, now)
+    find(Vector(reader), Parallel.sequential, sensitive, options, now)
 
   /** The findings of one wiki read through `readers`, one per worker of the wiki (each logged in as
     * the operator): the account-level reads on the first, each page's reads on the worker of its
@@ -135,7 +131,7 @@ object Finder:
     */
   def find(
       readers: Vector[SiteReader[Identity]],
-      parallel: Parallel[Identity],
+      parallel: Parallel,
       sensitive: Sensitive,
       options: FindOptions,
       now: Instant
@@ -148,7 +144,7 @@ object Finder:
 
   private def findAll(
       readers: Vector[SiteReader[Identity]],
-      parallel: Parallel[Identity],
+      parallel: Parallel,
       sensitive: Sensitive,
       options: FindOptions,
       now: Instant

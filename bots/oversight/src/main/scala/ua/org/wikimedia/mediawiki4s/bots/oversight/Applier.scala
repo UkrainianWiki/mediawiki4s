@@ -1,8 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import scala.util.control.NonFatal
-import sttp.monad.IdentityMonad
-import sttp.monad.MonadError
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
@@ -42,9 +40,6 @@ final case class SiteOutcome(
 /** Carries out a reviewed plan. A write that fails is an `Outcome`, never a thrown error. */
 object Applier:
 
-  // Until Dealing and Parallel lose their effect type.
-  private given MonadError[Identity] = IdentityMonad
-
   def global(
       central: Central[Identity],
       name: String,
@@ -61,7 +56,7 @@ object Applier:
       matcher: Matcher,
       texts: Texts
   ): SiteOutcome =
-    site(Vector(writer), Parallel.sequential[Identity], name, plan, matcher, texts)
+    site(Vector(writer), Parallel.sequential, name, plan, matcher, texts)
 
   /** Carries out one wiki's plan over `writers`, in the exposure order: the stop (on the first
     * writer; a block done with `hideEntry` then has its own log entry's target suppressed, the
@@ -94,7 +89,7 @@ object Applier:
     */
   def site(
       writers: Vector[SiteWriter[Identity]],
-      parallel: Parallel[Identity],
+      parallel: Parallel,
       name: String,
       plan: SitePlan,
       matcher: Matcher,
@@ -103,7 +98,7 @@ object Applier:
     require(writers.nonEmpty, "at least one writer")
     def work[A, B](items: Vector[A])(pageOf: A => Option[Long])(
         act: (SiteWriter[Identity], A) => B
-    ): Vector[B] = Dealing.deal[Identity, SiteWriter[Identity], A, B](writers, parallel, items)(
+    ): Vector[B] = Dealing.deal(writers, parallel, items)(
       pageOf
     )(act)
     val first = writers.head

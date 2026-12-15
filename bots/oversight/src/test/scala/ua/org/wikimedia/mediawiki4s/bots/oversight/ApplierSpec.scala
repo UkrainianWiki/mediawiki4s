@@ -6,13 +6,11 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import sttp.monad.IdentityMonad
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
 
 class ApplierSpec extends AnyFlatSpec with Matchers:
 
-  private given sttp.monad.MonadError[Identity] = IdentityMonad
   private val site = Site("a", uri"http://localhost/a/api.php")
   private val t0 = Instant.parse("2026-01-01T00:00:00Z")
   private val Street = "1 Example Street"
@@ -390,7 +388,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val writers = Vector.tabulate(2)(Recording(_, log))
     val out = Applier.site(
       writers,
-      Parallel.sequential[Identity],
+      Parallel.sequential,
       "ExampleVandal",
       spreadPlan,
       matcher,

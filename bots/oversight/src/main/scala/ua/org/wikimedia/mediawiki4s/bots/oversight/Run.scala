@@ -37,7 +37,7 @@ object Run:
       central: Option[Central[Identity]],
       readersOf: OpenSite => Vector[SiteReader[Identity]],
       writersOf: OpenSite => Vector[SiteWriter[Identity]],
-      parallel: Parallel[Identity],
+      parallel: Parallel,
       clock: () => Instant
   ): RunResult =
     val run = RunSession(
@@ -78,7 +78,7 @@ private final class RunSession(
     central: Option[Central[Identity]],
     readersOf: OpenSite => Vector[SiteReader[Identity]],
     writersOf: OpenSite => Vector[SiteWriter[Identity]],
-    parallel: Parallel[Identity],
+    parallel: Parallel,
     clock: () => Instant
 ):
   private val name = options.account

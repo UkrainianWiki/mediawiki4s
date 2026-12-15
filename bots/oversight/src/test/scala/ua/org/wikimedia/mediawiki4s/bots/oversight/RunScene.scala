@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import sttp.client4.*
-import sttp.monad.IdentityMonad
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
@@ -24,7 +23,6 @@ final class RunScene(
     rights: Seq[String] = Seq("block", "edit", "suppressrevision", "deletedtext")
 ):
   import RunScene.*
-  given sttp.monad.MonadError[Identity] = IdentityMonad
 
   val fake = FakeSite(site)
   fake.grant(rights*)

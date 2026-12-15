@@ -7,12 +7,10 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import sttp.monad.IdentityMonad
 import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
 
 class FinderSpec extends AnyFlatSpec with Matchers:
 
-  private given sttp.monad.MonadError[sttp.shared.Identity] = IdentityMonad
   private val site = Site("example", uri"http://localhost/api.php")
   private val t0 = Instant.parse("2026-01-01T00:00:00Z")
   private def t(n: Long): Instant = t0.plusSeconds(n)
@@ -656,7 +654,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val fake = scene.fake
     val sequential = Finder.find(
       Vector.fill(3)(fake.reader()),
-      Parallel.sequential[sttp.shared.Identity],
+      Parallel.sequential,
       sensitive,
       defaults,
       t(100)

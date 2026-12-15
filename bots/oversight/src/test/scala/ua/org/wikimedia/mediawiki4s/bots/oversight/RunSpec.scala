@@ -8,7 +8,6 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import sttp.monad.IdentityMonad
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki}
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Parallel, Site, Terminal}
@@ -17,8 +16,6 @@ import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestW
 class RunSpec extends AnyFlatSpec with Matchers:
   import RunScene.*
   import RunSpec.*
-
-  private given sttp.monad.MonadError[Identity] = IdentityMonad
 
   /** What the console bot exits with after `result`. */
   private def exitOf(result: RunResult): ExitCode = ExitCode.of(result)
@@ -51,7 +48,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         central,
         o => Vector(readers.getOrElse(o.site.id, scene(o.site.id).fake.reader())),
         o => Vector(writers.getOrElse(o.site.id, scene(o.site.id).fake.writer)),
-        Parallel.sequential[Identity],
+        Parallel.sequential,
         () => startedAt
       )
 
@@ -131,7 +128,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       None,
       _ => Vector(fake.reader()),
       _ => Vector(fake.writer),
-      Parallel.sequential[Identity],
+      Parallel.sequential,
       () => startedAt
     )
     terminal.text should include("wiki a: clean")
@@ -311,7 +308,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       None,
       _ => Vector(fake.reader()),
       _ => Vector(fake.writer),
-      Parallel.sequential[Identity],
+      Parallel.sequential,
       () => startedAt
     )
     val printed = terminal.text.toLowerCase(Locale.ROOT)
@@ -339,7 +336,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         central,
         o => Vector(fakes(o.site.id).reader()),
         o => Vector(fakes(o.site.id).writer),
-        Parallel.sequential[Identity],
+        Parallel.sequential,
         () => startedAt
       )
     )

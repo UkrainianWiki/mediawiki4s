@@ -1,8 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
-import sttp.monad.IdentityMonad
-import sttp.monad.MonadError
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.title.UserName
@@ -59,13 +57,11 @@ private object Scan:
   */
 private[oversight] final class FinderRun(
     readers: Vector[SiteReader[Identity]],
-    parallel: Parallel[Identity],
+    parallel: Parallel,
     sensitive: Sensitive,
     options: FindOptions,
     t0: Instant
 ):
-  // Until Dealing loses its effect type.
-  private given MonadError[Identity] = IdentityMonad
   private val shared = readers.head
   private val items = FinderItems(shared.site, sensitive)
   private val name = sensitive.name
@@ -73,7 +69,7 @@ private[oversight] final class FinderRun(
   private def dealt[A, B](work: Vector[A])(pageOf: A => Option[Long])(
       act: (SiteReader[Identity], A) => B
   ): Vector[B] =
-    Dealing.deal[Identity, SiteReader[Identity], A, B](readers, parallel, work)(pageOf)(act)
+    Dealing.deal(readers, parallel, work)(pageOf)(act)
 
   private val accountTitles = AccountPages(name).titles
 
