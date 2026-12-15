@@ -20,6 +20,7 @@ The rules of `.scalafix.conf`:
 | `DisableSyntax` | no `var`, `null`, `return`, XML, pattern in a `val`, finalizer | (general) |
 | `DisableSyntax` regex `tupleAccessor` | no `._1` … `._99` | named elements |
 | `DisableSyntax` regex `println` | no `println(` outside the console's edge | printing at the edge |
+| `DisableSyntax` regex `rawRequest` | no `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`, `.copy(post` | bindings, not raw calls |
 | `NestedFlatMap` (local) | a `flatMap` whose lambda ends in another `flatMap` | for-comprehensions |
 | `NoMagicNumber` (local) | a number other than -1, 0, 1 not named by a `val`, a constant or an enum case | named constants |
 | `RedundantSyntax` | `final` on an object, `new` on a case class, … (rewrites) | (general) |
@@ -33,7 +34,14 @@ out `-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init` and `-Wtostring-inte
 
 A deliberate exception names its rule on its line, with the reason in a comment beside it:
 `// scalafix:ok DisableSyntax.var` (the code-point scan of `Matcher`, a hot loop) or
-`// scalafix:ok DisableSyntax.println` (the console's `Terminal` and `ConsoleOperator`).
+`// scalafix:ok DisableSyntax.println` (the console's `Terminal` and `ConsoleOperator`) or
+`// scalafix:ok DisableSyntax.rawRequest` (a read the bindings cannot make yet, with the binding it
+waits for). A marker at the end of an expression that spans several lines covers the whole
+expression.
+
+`rawRequest` is a text pattern, so it does not see a raw read that uses none of its names: reading
+`response.body` of a binding's answer, or `wiki.pager` of an `ApiRequest` built elsewhere. Review
+catches those.
 
 ## Why these
 

@@ -131,7 +131,8 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
   private def fromHistory[S](since: Instant, zero: S)(step: (S, Vector[Change]) => F[S]): F[S] =
     val meta = AllRevisionsParams.meta
     val params = AllRevisionsParams().start(since).dir(AllRevisionsParams.Dir.Newer)
-    val revisions = ListModule(
+    // Raw until core has an `AllRevisions` binding (list=allrevisions, rows per page).
+    val revisions = ListModule( // scalafix:ok DisableSyntax.rawRequest
       meta.name,
       BindingSupport.propParameter(meta, AllRevFields, BindingSupport.sized(meta, params.toParams))
     ) { item =>
@@ -285,7 +286,10 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     val params =
       SearchParams(phrase(query)).namespaceAll().info(SearchParams.Info.Totalhits)
     val list = Search(Search.page, params)
-    val request = list.request.copy(post = true).param("srprop", ParamValue.Single(""))
+    // Raw until core's `Search` can be posted, sent without snippets and read `searchinfo`.
+    val request = list.request
+      .copy(post = true)
+      .param("srprop", ParamValue.Single("")) // scalafix:ok DisableSyntax.rawRequest
     wiki.pager(request).all.flatMap { responses =>
       val rows = responses.flatMap(list.decodeBatch)
       val total = responses.headOption.flatMap(totalHits)
@@ -481,7 +485,8 @@ object WikiSiteReader:
 
   /** A history's rows with the namespace and title of the page they belong to. */
   private def withPage[A](history: PagedCall[A]): PagedCall[OnPage[A]] =
-    PagedCall(history.request) { response =>
+    // Raw until core's `Revisions.history` gives the page's namespace and title with its rows.
+    PagedCall(history.request) { response => // scalafix:ok DisableSyntax.rawRequest
       val page =
         response.body.obj.get("query").flatMap(_.obj.get("pages")).flatMap(_.arr.headOption)
       val ns = page.flatMap(_.obj.get("ns")).fold(Namespace.Main)(_.num.toInt)
