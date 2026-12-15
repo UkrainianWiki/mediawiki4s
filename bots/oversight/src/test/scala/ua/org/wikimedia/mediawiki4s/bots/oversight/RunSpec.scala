@@ -21,6 +21,9 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   private given sttp.monad.MonadError[Identity] = IdentityMonad
 
+  /** What the console bot exits with after `result`. */
+  private def exitOf(result: RunResult): ExitCode = ExitCode.of(result)
+
   private val siteA = Site("a", uri"http://localhost/a/api.php")
   private val siteB = Site("b", uri"http://localhost/b/api.php")
   private val twoSites =
@@ -37,11 +40,13 @@ class RunSpec extends AnyFlatSpec with Matchers:
       open: Site => OpenSite = site => OpenSite(site, idle, TestSession.user, Vector(idle))
   ):
     private def scene(id: String) = scenes.find(_.site.id == id).get
-    def run(args: Seq[String], terminal: Terminal): Int =
+    def run(args: Seq[String], terminal: Terminal): ExitCode =
+      exitOf(result(args, ConsoleOperator(terminal)))
+    def result(args: Seq[String], operator: Operator): RunResult =
       val options = Options.parse(args).fold(e => fail(e), identity)
       Run(
         options,
-        terminal,
+        operator,
         open,
         site => scene(site.id).fake.reader(anonymous = true),
         central,
@@ -57,7 +62,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
   "Run" should "apply nothing when the operator answers no" in {
     val h = Harness(scenes())
     val terminal = ScriptedTerminal(Vector(Street, Person), _ => "no")
-    h.run(twoSites, terminal) shouldBe 1
+    h.run(twoSites, terminal) shouldBe ExitCode.SomethingLeft
     h.scenes.foreach(_.fake.writes shouldBe empty)
     terminal.text should include("nothing applied")
     terminal.prompts.exists(_.startsWith("apply? (yes / no / per wiki)")) shouldBe true
@@ -82,7 +87,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
     )
     val h = Harness(scenes(), readers = Map("a" -> echoing))
     val terminal = ScriptedTerminal(Vector(Street, Person), _ => "no")
-    h.run(twoSites, terminal) shouldBe 1
+    h.run(twoSites, terminal) shouldBe ExitCode.SomethingLeft
     terminal.text should include("wiki a: not searched: ApiError(badvalue)")
     terminal.text should not include "Unrecognized"
     terminal.text should not include "Example Street"
@@ -98,7 +103,10 @@ class RunSpec extends AnyFlatSpec with Matchers:
           h.scenes.head.fake.edit("Article", Vandal, "again", "x", t(200))
         "yes"
     )
-    h.run(Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}"), terminal) shouldBe 1
+    h.run(
+      Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}"),
+      terminal
+    ) shouldBe ExitCode.SomethingLeft
     terminal.text should include("wiki a: rerun")
     terminal.text should include("something is left: rerun a")
   }
@@ -118,7 +126,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         )
         .toOption
         .get,
-      terminal,
+      ConsoleOperator(terminal),
       site => OpenSite(site, idle, TestSession.user, Vector(idle)),
       _ => fake.reader(anonymous = true),
       None,
@@ -129,7 +137,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
     )
     terminal.text should include("wiki a: clean")
     terminal.text should include("every wiki verified clean")
-    code shouldBe 0
+    code shouldBe RunResult.Clean
   }
 
   it should "apply only the wikis the operator chooses one by one" in {
@@ -142,7 +150,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         case _                                => "no"
       }
     )
-    h.run(twoSites, terminal) shouldBe 1
+    h.run(twoSites, terminal) shouldBe ExitCode.SomethingLeft
     h.scenes(0).fake.writes should not be empty
     h.scenes(1).fake.writes shouldBe empty
     terminal.lines should contain("wiki b: not applied")
@@ -151,11 +159,37 @@ class RunSpec extends AnyFlatSpec with Matchers:
   it should "refuse a text that matches a sensitive string before anything is sent" in {
     val h = Harness(scenes())
     val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
-    h.run(twoSites ++ Seq("--summary", "about 1 Example Street"), terminal) shouldBe 2
+    h.run(twoSites ++ Seq("--summary", "about 1 Example Street"), terminal) shouldBe ExitCode.Usage
     h.scenes.foreach(_.fake.writes shouldBe empty)
     h.scenes.foreach(_.fake.reads("account") shouldBe 0)
     terminal.text should include("summary")
     terminal.text should not include "Example Street"
+  }
+
+  it should "give any operator typed events and a typed result, no text" in {
+    val h = Harness(scenes())
+    val operator = RecordingOperator(Vector(Street, Person), ApplyChoice.No)
+    h.result(twoSites, operator) shouldBe a[RunResult.Unfinished]
+    operator.events.result().collect { case RunEvent.LoggedIn(id, _) => id } shouldBe Vector(
+      "a",
+      "b"
+    )
+    operator.events.result().collectFirst { case RunEvent.PlanShown(plan) =>
+      plan.sites.map(_.plan.site.id)
+    } shouldBe
+      Some(Vector("a", "b"))
+    operator.events.result() should contain(RunEvent.NothingApplied)
+    operator.results shouldBe Vector(operator.results.head)
+    h.scenes.foreach(_.fake.writes shouldBe empty)
+  }
+
+  it should "give a refused text as a typed problem naming the field" in {
+    val h = Harness(scenes())
+    val operator = RecordingOperator(Vector(Street, Person), ApplyChoice.Yes)
+    val result = h.result(twoSites ++ Seq("--summary", "about 1 Example Street"), operator)
+    result shouldBe RunResult.Refused(UsageProblem.TextMatches("summary"))
+    ExitCode.of(result) shouldBe ExitCode.Usage
+    operator.results shouldBe Vector(result)
   }
 
   it should "refuse a Wikimedia host without an operator contact, naming the variable only" in {
@@ -167,7 +201,10 @@ class RunSpec extends AnyFlatSpec with Matchers:
         OpenSite(site, idle, TestSession.user, Vector(idle))
     )
     val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
-    h.run(Seq("--account", Vandal, "--site", s"a=${wikimedia.endpoint}"), terminal) shouldBe 2
+    h.run(
+      Seq("--account", Vandal, "--site", s"a=${wikimedia.endpoint}"),
+      terminal
+    ) shouldBe ExitCode.Usage
     terminal.lines shouldBe Vector("set MEDIAWIKI4S_USER_AGENT with an operator contact")
     h.scenes.foreach(_.fake.writes shouldBe empty)
   }
@@ -192,7 +229,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       h.run(
         Seq("--account", Vandal, "--global", "--plan-out", out.toString),
         terminal
-      ) shouldBe 1
+      ) shouldBe ExitCode.SomethingLeft
       fakeCentral.locks.map(_.hide) shouldBe Vector(false)
       events.asScala.toVector.head shouldBe "lock"
       events.asScala.count(_ == "write") should be > 0
@@ -269,7 +306,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
     val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
     Run(
       Options.parse(Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}")).toOption.get,
-      terminal,
+      ConsoleOperator(terminal),
       site => OpenSite(site, idle, TestSession.user, Vector(idle)),
       _ => fake.reader(anonymous = true),
       None,
@@ -293,17 +330,19 @@ class RunSpec extends AnyFlatSpec with Matchers:
       args: Seq[String],
       terminal: Terminal,
       central: Option[Central[Identity]]
-  ): Int =
-    Run(
-      Options.parse(args).fold(e => fail(e), identity),
-      terminal,
-      site => OpenSite(site, idle, TestSession.user, Vector(idle)),
-      site => fakes(site.id).reader(anonymous = true),
-      central,
-      o => Vector(fakes(o.site.id).reader()),
-      o => Vector(fakes(o.site.id).writer),
-      Parallel.sequential[Identity],
-      () => startedAt
+  ): ExitCode =
+    exitOf(
+      Run(
+        Options.parse(args).fold(e => fail(e), identity),
+        ConsoleOperator(terminal),
+        site => OpenSite(site, idle, TestSession.user, Vector(idle)),
+        site => fakes(site.id).reader(anonymous = true),
+        central,
+        o => Vector(fakes(o.site.id).reader()),
+        o => Vector(fakes(o.site.id).writer),
+        Parallel.sequential[Identity],
+        () => startedAt
+      )
     )
 
   /** A wiki whose only finding is the account's reverted edit of the street (no hand-off at
@@ -340,7 +379,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       terminal,
       Some(fakeCentral)
     )
-    code shouldBe 1
+    code shouldBe ExitCode.SomethingLeft
     terminal.prompts.count(_.startsWith("apply on b?")) shouldBe 1
     val bLines = terminal.lines.filter(_.startsWith("wiki b: oversighters"))
     bLines.map(_.contains("stop: none")) shouldBe Vector(true, false)
@@ -387,7 +426,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       terminal.lines.last should include("declined global lock")
       Files.readString(out, UTF_8).linesIterator.toVector should
         contain("global lock hide=no declined=yes")
-      code shouldBe 1
+      code shouldBe ExitCode.SomethingLeft
     finally Files.deleteIfExists(out)
   }
 
@@ -425,7 +464,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         case _                                => "no"
       }
     )
-    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe 1
+    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe ExitCode.SomethingLeft
     terminal.lines.filter(_.startsWith("plan:")) should have size 1
     terminal.lines.filter(_.contains("hide name yes")) should not be empty
     fakeCentral.locks shouldBe empty
@@ -480,7 +519,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         case _                                => "no"
       }
     )
-    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe 1
+    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe ExitCode.SomethingLeft
     val events = terminal.events
     val lockAsked = events.indexWhere(_.startsWith("prompt: apply the global lock?"))
     lockAsked should be >= 0
@@ -508,7 +547,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         case _                                => "no"
       }
     )
-    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe 1
+    h.run(Seq("--account", Vandal, "--global"), terminal) shouldBe ExitCode.SomethingLeft
     fakeCentral.locks.map(_.hide) shouldBe Vector(true)
     terminal.lines.count(_.startsWith("the global lock was not done")) shouldBe 1
     // Each wiki's new plan is shown and asked about before anything is written there.
@@ -530,7 +569,10 @@ class RunSpec extends AnyFlatSpec with Matchers:
     try
       Files.writeString(file, s"$Street\n\n$Person\n", UTF_8)
       val terminal = ScriptedTerminal(Vector.empty, _ => "no")
-      h.run(twoSites ++ Seq("--strings-file", file.toString), terminal) shouldBe 1
+      h.run(
+        twoSites ++ Seq("--strings-file", file.toString),
+        terminal
+      ) shouldBe ExitCode.SomethingLeft
       terminal.prompts.exists(_.contains("string")) shouldBe false
       terminal.text should include("the bot does not delete it")
       Files.exists(file) shouldBe true
@@ -539,19 +581,32 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   it should "warn before the strings are asked for that they will reach the wikis' search" in {
     val warned = ScriptedTerminal(Vector(Street), _ => "no")
-    Harness(scenes()).run(twoSites :+ "--search-strings", warned) shouldBe 1
+    Harness(scenes()).run(twoSites :+ "--search-strings", warned) shouldBe ExitCode.SomethingLeft
     val warning = warned.events.head
-    warning shouldBe s"line: ${Run.SearchWarning}"
-    Run.SearchWarning should include("search")
-    Run.SearchWarning should include("logged")
-    Run.SearchWarning should not include Street
+    warning shouldBe s"line: ${ConsoleOperator.SearchWarning}"
+    ConsoleOperator.SearchWarning should include("search")
+    ConsoleOperator.SearchWarning should include("logged")
+    ConsoleOperator.SearchWarning should not include Street
     warned.events.indexWhere(_.startsWith("prompt: sensitive string 1")) should be > 0
     val quiet = ScriptedTerminal(Vector(Street), _ => "no")
-    Harness(scenes()).run(twoSites, quiet) shouldBe 1
-    quiet.lines should not contain Run.SearchWarning
+    Harness(scenes()).run(twoSites, quiet) shouldBe ExitCode.SomethingLeft
+    quiet.lines should not contain ConsoleOperator.SearchWarning
   }
 
 object RunSpec:
+
+  /** An operator that is no console: scripted answers, and the events and results it was given. */
+  final class RecordingOperator(strings: Vector[String], apply: ApplyChoice) extends Operator:
+    val events = Vector.newBuilder[RunEvent]
+    private val told = Vector.newBuilder[RunResult]
+    def results: Vector[RunResult] = told.result()
+    def sensitiveStrings(): Vector[String] = strings
+    def confirmStopFirst(): Boolean = false
+    def chooseApply(): ApplyChoice = apply
+    def confirmGlobalLock(): Boolean = false
+    def confirmSite(siteId: String): Boolean = false
+    def tell(event: RunEvent): Unit = events += event
+    def finished(result: RunResult): Unit = told += result
 
   /** Gives `strings` to the hidden prompts, then an empty answer; `answer` to the other prompts.
     * Records the prompts and the lines.

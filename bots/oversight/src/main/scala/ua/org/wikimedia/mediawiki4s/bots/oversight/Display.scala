@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import ua.org.wikimedia.mediawiki4s.bots.Masking
+import ua.org.wikimedia.mediawiki4s.bots.{Masking, Span}
 
 /** The one way the bot shows a text it read (a clean edit's preview, a page title): every sensitive
   * span masked in the whole text before any of it is cut away, so a cut never splits a string or
@@ -31,7 +31,7 @@ private[oversight] object Display:
       strings: Matcher,
       level: NameLevel,
       name: String
-  ): Vector[(Int, Int)] =
+  ): Vector[Span] =
     val named =
       if level == NameLevel.NotSensitive then Vector.empty else Matcher(Seq(name)).spans(text)
     strings.spans(text) ++ named

@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.bots.Masking
+import ua.org.wikimedia.mediawiki4s.title.UserName
+
 /** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
   *
   *   - Stop, on a wiki that is not excluded and where the account exists: when a block already
@@ -16,9 +19,10 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
   *     (`cleanKind`); without `edit` the current revision's `Text` becomes a `NoRight("edit")`
   *     hand-off.
   *   - Suppressions: with `suppressrevision`, the findings grouped by type, target, parts and (for
-  *     revisions) page id, ids ascending, at most 50 ids a request (500 with `apihighlimits`); a
-  *     current revision keeps `Text` only when its page gets a clean edit. Without the right, each
-  *     finding is a `NoRight("suppressrevision")` hand-off.
+  *     revisions) page id, ids ascending, at most the operator's multi-value limit of ids a request
+  *     (`UserInfo.multiValueLimit`: 50, or 500 with `apihighlimits`); a current revision keeps
+  *     `Text` only when its page gets a clean edit. Without the right, each finding is a
+  *     `NoRight("suppressrevision")` hand-off.
   *   - Hand-offs, in this order: the leading ones (the global `HideLimit`), the stop's, those of
   *     the findings in finding order (`PreAttack`, never suppressed; `Excluded` on an excluded
   *     wiki; the missing rights), the titles, the AbuseLog entries, the files the account uploaded
@@ -42,8 +46,9 @@ private[oversight] final class PlannerSite(
   private val sensitive = level != NameLevel.NotSensitive
   private val excluded = options.excluded(site.id)
   private val nameHidden = Planner.nameHidden(lock.exists(_.hide), found.account)
-  private val canEdit = !excluded && operator.hasRight("edit")
-  private val canSuppress = operator.hasRight("suppressrevision")
+  private val canEdit = !excluded && operator.hasRight(Rights.Edit)
+  private val canSuppress = operator.hasRight(Rights.SuppressRevision)
+  private val idsPerRequest = operator.multiValueLimit
 
   def plan(leading: Vector[HandOff]): SitePlan =
     val (stop, stopHandOffs) = this.stop
@@ -61,23 +66,23 @@ private[oversight] final class PlannerSite(
       else if excluded then Vector(handOff(f, f.parts, HandOffReason.Excluded))
       else
         val noEdit = Option.when(!canEdit && f.current && f.parts(Part.Text))(
-          handOff(f, Set(Part.Text), HandOffReason.NoRight("edit"))
+          handOff(f, Set(Part.Text), HandOffReason.NoRight(Rights.Edit))
         )
         val noSuppress = toHide(cleaned)(f)
           .filter(_ => !canSuppress)
-          .map(h => handOff(h, h.parts, HandOffReason.NoRight("suppressrevision")))
+          .map(h => handOff(h, h.parts, HandOffReason.NoRight(Rights.SuppressRevision)))
         noEdit.toVector ++ noSuppress
     }
     val titles = found.titleHits.map { page =>
-      val link = s"index.php?curid=${page.pageId}&action=delete"
+      val link = Links.deletePage(page.pageId)
       HandOff(site, None, Set.empty, HandOffReason.TitleCarriesString, Some(link))
     }
     val abuse = found.abuseLog.map { id =>
-      HandOff(site, None, Set.empty, HandOffReason.AbuseLog, Some(s"Special:AbuseLog/$id"))
+      HandOff(site, None, Set.empty, HandOffReason.AbuseLog, Some(Links.abuseLog(id)))
     }
     val files = found.uploads.map { u =>
       val entry = ItemRef(site, ItemType.Logging, u.logId, u.pageId, None)
-      val link = u.pageId.map(p => s"index.php?curid=$p&action=history")
+      val link = u.pageId.map(Links.history)
       HandOff(site, Some(entry), Set.empty, HandOffReason.FileUploaded, link)
     }
     val unreadable =
@@ -93,7 +98,8 @@ private[oversight] final class PlannerSite(
       clean,
       suppressions,
       handOffs.distinct,
-      found.nearMisses
+      found.nearMisses,
+      idsPerRequest
     )
 
   private def stop: (Option[Stop.LocalBlock], Vector[HandOff]) =
@@ -106,7 +112,7 @@ private[oversight] final class PlannerSite(
           HandOff(site, None, Set(Part.Author), reason, None)
         }
         if account.stopped then (None, hide.toVector)
-        else if operator.hasRight("block") then
+        else if operator.hasRight(Rights.Block) then
           val block = new Stop.LocalBlock(
             site,
             hideName = false,
@@ -116,7 +122,7 @@ private[oversight] final class PlannerSite(
           (Some(block), hide.toVector)
         else if lock.isEmpty || sensitive then
           val parts = if sensitive then Set(Part.Author) else Set.empty[Part]
-          (None, Vector(HandOff(site, None, parts, HandOffReason.NoRight("block"), None)))
+          (None, Vector(HandOff(site, None, parts, HandOffReason.NoRight(Rights.Block), None)))
         else (None, Vector.empty)
       case _ => (None, Vector.empty)
 
@@ -129,7 +135,6 @@ private[oversight] final class PlannerSite(
     Option.when(parts.nonEmpty)(f.copy(parts = parts))
 
   private def group(findings: Vector[Finding]): Vector[Suppression] =
-    val limit = if operator.highLimits then 500 else 50
     findings
       .groupBy { f =>
         val page = f.item.pageId.filter(_ => f.item.itemType == ItemType.Revision)
@@ -137,14 +142,14 @@ private[oversight] final class PlannerSite(
       }
       .toVector
       .flatMap { case ((itemType, target, parts, page), fs) =>
-        fs.map(_.item.id).distinct.sorted.grouped(limit).map { ids =>
+        fs.map(_.item.id).distinct.sorted.grouped(idsPerRequest).map { ids =>
           Suppression(site, itemType, target, ids, parts, page)
         }
       }
       .sortBy(s => (s.itemType.ordinal, s.target.isDefined, s.target.getOrElse(""), s.ids.head))
 
   /** The characters of a preview kept around each masked span. */
-  private val PreviewContext = 24
+  private val PreviewContext = Masking.DefaultContext
 
   /** The clean edit of a dirty page; its preview is the current text with the strings and, unless
     * the name is not sensitive, the account's name masked ([[Display]]).
@@ -168,7 +173,7 @@ private[oversight] final class PlannerSite(
     */
   private def cleanKind(page: PageState): CleanKind =
     val since = page.sinceClean
-    def mine(r: Rev) = r.user.exists(FinderItems.sameName(_, accountName))
+    def mine(r: Rev) = r.user.exists(UserName.same(_, accountName))
     def restorable(r: Rev) = mine(r) || page.taggedByBots(r.revId)
     page.lastClean match
       case Some(clean) if since.headOption.exists(mine) && since.forall(restorable) =>

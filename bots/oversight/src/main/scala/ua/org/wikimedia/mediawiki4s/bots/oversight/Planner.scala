@@ -55,7 +55,9 @@ final case class SitePlan(
     suppressions: Vector[Suppression],
     handOffs: Vector[HandOff],
     /** The findings' [[SiteFindings.nearMisses]]: nothing is planned for them. */
-    nearMisses: Int = 0
+    nearMisses: Int = 0,
+    /** The most ids one `revisiondelete` sends: the operator's multi-value limit on the wiki. */
+    idsPerRequest: Int = UserInfo.MultiValueLimit
 ):
   override def toString: String =
     val block = stop.fold("none")(s =>
@@ -97,7 +99,10 @@ final case class SiteInput(findings: SiteFindings, operator: UserInfo, oversight
   */
 object Planner:
 
-  /** The most edits an account may have for its name to be hidden (global or local). */
+  /** The most edits an account may have for its name to be hidden (global or local): MediaWiki's
+    * default `$wgHideUserContribLimit`. It is site configuration, which the API does not report, so
+    * the bot assumes the default.
+    */
   val HideLimit: Long = 1000
 
   def plan(
@@ -110,8 +115,8 @@ object Planner:
       options: PlanOptions
   ): Plan =
     val sensitive = level != NameLevel.NotSensitive
-    val locked = account.filter(_ => options.stop && centralRights("centralauth-lock"))
-    val wantsHide = sensitive && centralRights("centralauth-suppress")
+    val locked = account.filter(_ => options.stop && centralRights(Rights.CentralAuthLock))
+    val wantsHide = sensitive && centralRights(Rights.CentralAuthSuppress)
     val global = locked.map(a => new Stop.GlobalLock(wantsHide && a.editCount <= HideLimit))
     val overLimit = wantsHide && locked.exists(_.editCount > HideLimit)
     val limitIndex = sites.indexWhere(s => !options.excluded(s.findings.site.id)).max(0)

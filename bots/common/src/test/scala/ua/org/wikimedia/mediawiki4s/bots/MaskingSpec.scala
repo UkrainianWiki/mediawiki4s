@@ -9,15 +9,15 @@ class MaskingSpec extends AnyFlatSpec with Matchers:
   private val block = "████████████████"
 
   "Masking" should "hide the spans and keep some context" in {
-    Masking.mask(text, Seq((5, 21)), context = 5) shouldBe s"aaaa $block bbbb"
-    Masking.mask(text, Seq((5, 21)), context = 4) shouldBe s"…aaa $block bbb…"
-    Masking.mask(text, Seq((5, 21)), context = 2) shouldBe s"…a $block b…"
+    Masking.mask(text, Seq(Span(5, 21)), context = 5) shouldBe s"aaaa $block bbbb"
+    Masking.mask(text, Seq(Span(5, 21)), context = 4) shouldBe s"…aaa $block bbb…"
+    Masking.mask(text, Seq(Span(5, 21)), context = 2) shouldBe s"…a $block b…"
   }
 
   it should "merge overlapping spans" in {
-    Masking.mask("abcdef", Seq((0, 3), (2, 5)), context = 5) shouldBe "█████f"
+    Masking.mask("abcdef", Seq(Span(0, 3), Span(2, 5)), context = 5) shouldBe "█████f"
   }
 
   it should "show a cut between distant spans" in {
-    Masking.mask("0123456789012345", Seq((0, 1), (15, 16)), context = 2) shouldBe "█12…34█"
+    Masking.mask("0123456789012345", Seq(Span(0, 1), Span(15, 16)), context = 2) shouldBe "█12…34█"
   }

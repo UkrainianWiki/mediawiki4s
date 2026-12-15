@@ -81,6 +81,9 @@ final case class Diff(
 
 final case class PageRef(pageId: Long, ns: Int, title: String)
 
+/** A prefixed title with its namespace, whether or not a page has it now. */
+final case class TitleRef(ns: Int, title: String)
+
 /** A local account. `blocked`: any block in force (partial, finite or infinite), so CentralAuth's
   * local suppression of a global hide cannot place its block here and leaves the name visible.
   * `stopped`: a block that stops the account for good, infinite and sitewide, so no block of the
@@ -114,7 +117,12 @@ final case class ItemRef(
     id: Long,
     pageId: Option[Long],
     target: Option[String]
-)
+):
+  /** The item without its site, page and target: what a wiki's answer names it by. */
+  def key: ItemKey = ItemKey(itemType, id)
+
+/** An item of one wiki by type and id. */
+final case class ItemKey(itemType: ItemType, id: Long)
 
 final case class Finding(item: ItemRef, parts: Set[Part], current: Boolean, preAttack: Boolean)
 
@@ -124,6 +132,9 @@ enum Outcome:
   case Failed(description: String) // SafeError.describe
 
 final case class ItemOutcome(item: ItemRef, outcome: Outcome)
+
+/** A planned clean edit with its outcome. */
+final case class CleanOutcome(edit: CleanEdit, outcome: Outcome)
 
 /** One `revisiondelete`. `pageId`: the page of a revision suppression (its ids all belong to it),
   * which decides the worker that sends it ([[Dealing]]); `None` for the other types.

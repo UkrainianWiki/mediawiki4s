@@ -201,7 +201,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       None,
       Vector(stopped),
       Vector.empty,
-      Vector("xxwiki" -> "no address", "b" -> "ApiError(badvalue)"),
+      Vector(NotSearched("xxwiki", "no address"), NotSearched("b", "ApiError(badvalue)")),
       Declined.Nothing
     )
     report.linesIterator.toVector.takeRight(3) shouldBe Vector(

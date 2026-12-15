@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import sttp.monad.MonadError
+import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.bots.Parallel
 
 /** How one wiki's work is dealt to its workers (on a wiki where the operator has `noratelimit`, one
@@ -22,15 +23,22 @@ private[oversight] object Dealing:
   )(act: (W, A) => F[B])(using m: MonadError[F]): F[Vector[B]] =
     require(workers.nonEmpty, "at least one worker")
     val n = workers.size
-    val unpaged = items.zipWithIndex.filter((a, _) => pageOf(a).isEmpty).map(_._2)
-    val turn = unpaged.zipWithIndex.map((i, k) => i -> k % n).toMap
-    val shares = items.zipWithIndex
-      .groupBy((a, i) => pageOf(a).fold(turn(i))(worker(_, n)))
+    val indexed = items.zipWithIndex.map(Indexed(_, _))
+    val unpaged = indexed.filter(i => pageOf(i.item).isEmpty).map(_.index)
+    val turn = unpaged.zipWithIndex.map((index, k) => index -> k % n).toMap
+    val shares = indexed
+      .groupBy(i => pageOf(i.item).fold(turn(i.index))(worker(_, n)))
       .toVector
-      .sortBy(_._1)
+      .sortBy((w, _) => w)
     val jobs = shares.map { (w, share) => () =>
-      share.foldLeft(m.unit(Vector.empty[(Int, B)])) { case (acc, (a, i)) =>
-        m.flatMap(acc)(done => m.map(act(workers(w), a))(b => done :+ (i -> b)))
+      share.foldLeft(m.unit(Vector.empty[Indexed[B]])) { (acc, next) =>
+        for
+          done <- acc
+          result <- act(workers(w), next.item)
+        yield done :+ Indexed(result, next.index)
       }
     }
-    m.map(parallel.all(jobs))(_.flatten.sortBy(_._1).map(_._2))
+    parallel.all(jobs).map(_.flatten.sortBy(_.index).map(_.item))
+
+  /** An item with its index among the items dealt. */
+  private final case class Indexed[A](item: A, index: Int)

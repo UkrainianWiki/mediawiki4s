@@ -1,39 +1,53 @@
 package ua.org.wikimedia.mediawiki4s.bots
 
+/** The characters `[from, until)` of a text. */
+final case class Span(from: Int, until: Int)
+
+object Span:
+  given Ordering[Span] = Ordering.by(s => (s.from, s.until))
+
+  /** `spans` sorted, the overlapping and touching ones merged into one. */
+  def merge(spans: Seq[Span]): Vector[Span] =
+    spans.sorted.foldLeft(Vector.empty[Span]) {
+      case (acc :+ last, next) if next.from <= last.until =>
+        acc :+ last.copy(until = math.max(last.until, next.until))
+      case (acc, next) => acc :+ next
+    }
+
 /** The masked display of a text: the spans hidden, a little context kept. */
 object Masking:
 
   val Block: Char = '█'
 
-  /** Replaces each character of each span `[from, until)` with `Block`, keeps the text within
-    * `context` characters of a span and drops the rest with `…` at each cut. Overlapping spans
-    * merge.
+  /** The characters of text kept on each side of a masked span by default. */
+  val DefaultContext: Int = 24
+
+  /** [[mask]] with [[DefaultContext]]. */
+  def mask(text: String, spans: Seq[Span]): String = mask(text, spans, DefaultContext)
+
+  /** Replaces each character of each span with `Block`, keeps the text within `context` characters
+    * of a span and drops the rest with `…` at each cut. Overlapping spans merge.
     */
-  def mask(text: String, spans: Seq[(Int, Int)], context: Int = 24): String =
-    val spansMerged = merge(
-      spans.map((from, until) => (math.max(from, 0), math.min(until, text.length))).filter(_ < _)
+  def mask(text: String, spans: Seq[Span], context: Int): String =
+    val masked = Span.merge(
+      spans
+        .map(s => Span(math.max(s.from, 0), math.min(s.until, text.length)))
+        .filter(s => s.from < s.until)
     )
-    if spansMerged.isEmpty then text
+    if masked.isEmpty then text
     else
       val hidden = new Array[Boolean](text.length)
-      for (from, until) <- spansMerged; i <- from until until do hidden(i) = true
-      val kept = merge(
-        spansMerged.map((from, until) =>
-          (math.max(from - context, 0), math.min(until + context, text.length))
+      for span <- masked; i <- span.from until span.until do hidden(i) = true
+      val kept = Span.merge(
+        masked.map(s =>
+          Span(math.max(s.from - context, 0), math.min(s.until + context, text.length))
         )
       )
       val out = new StringBuilder
       var position = 0
-      for (from, until) <- kept do
-        if from > position || (from > 0 && position == 0) then out.append('…')
-        for i <- from until until do out.append(if hidden(i) then Block else text(i))
-        position = until
+      for span <- kept do
+        if span.from > position || (span.from > 0 && position == 0) then out.append('…')
+        for i <- span.from until span.until do out.append(if hidden(i) then Block else text(i))
+        position = span.until
       if position < text.length then out.append('…')
       out.toString
-
-  private def merge(ranges: Seq[(Int, Int)]): Vector[(Int, Int)] =
-    ranges.sorted.foldLeft(Vector.empty[(Int, Int)]) {
-      case (acc :+ ((from, until)), (nextFrom, nextUntil)) if nextFrom <= until =>
-        acc :+ ((from, math.max(until, nextUntil)))
-      case (acc, range) => acc :+ range
-    }
