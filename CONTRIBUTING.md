@@ -43,6 +43,21 @@ resolved: each thread, CodeRabbit's or a person's, gets a reply (the commit that
 where a point not fixed is recorded as a follow-up, or why it does not apply) and is then resolved.
 A point left in an open thread would be lost at the squash.
 
+A pull request lands with **Squash and merge**, the only merge method the ruleset allows, as one
+commit on `main`; its title and description say what changed and why. A change that touches the
+generated code is split in two pull requests:
+
+1. the generator's inputs (a snapshot, a name file in `codegen/src/main/resources`, or the
+   generator) with the files `sbt generateModules` writes from them and the hand-kept tables that
+   follow them (a set's `WriteActions`). The `generated` job requires the inputs and the output in
+   the same pull request; nothing hand-written uses the new classes yet;
+2. once the first has landed, the hand-written code that uses them: bindings, bots, their specs and
+   `docs/coverage.md`. A branch stacked on the first takes it with `git merge origin/main` after
+   the squash.
+
+The generated folders are marked `linguist-generated` in `.gitattributes`, so GitHub collapses their
+diffs in a review; the snapshots are not, because their diff is read for names.
+
 ## Code style
 
 Scalafmt decides the layout. Beyond it, hand-written code (the library, the bots and the tests)
@@ -105,8 +120,8 @@ what remains before the library can be checked too:
 The request classes under `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated` and
 their examples under `core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated` are
 generated from the snapshots in `snapshots/`. A generated file is never edited by hand: change the
-snapshot or the generator, run `sbt generateModules`, and commit the generated files on their own,
-apart from the hand-written change. A snapshot file is never edited by hand either: it is what the
+snapshot or the generator, run `sbt generateModules`, and open the result as a pull request of its
+own, apart from the hand-written change ([Pull requests](#pull-requests)). A snapshot file is never edited by hand either: it is what the
 crawl recorded.
 
 `sbt generateModules` runs the `codegen` project (`codegen/run generate`), then `scalafmtAll`. For
@@ -265,7 +280,7 @@ sbt generateModules
 Review `git diff snapshots/` before committing: no account name, wiki id, tag or language code may
 appear among the recorded values (add the parameter to `enumsAsString` and record again if one
 does), and a removed value or parameter is a break for callers, which the `compat` job names.
-Commit the snapshot, then the generated files, each apart from hand-written changes. A snapshot
+Open the snapshot and the generated files as one pull request, apart from hand-written changes. A snapshot
 file is never edited by hand. A pack describes the wiki on the day it was recorded.
 
 ## Compatibility

@@ -1,0 +1,8 @@
+# Written by `sbt generateModules`: GitHub collapses their diffs in a review, and the CI job
+# `generated` checks them against the snapshots. The snapshots are not marked: their diff is read.
+core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
+core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated/** linguist-generated
+ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
+ext-wikibase/src/test/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated/** linguist-generated
+ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
+ext-wikimedia/src/test/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated/** linguist-generated
