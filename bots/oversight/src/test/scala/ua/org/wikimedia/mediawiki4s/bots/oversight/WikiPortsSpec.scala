@@ -723,7 +723,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   it should "read none on a wiki without AbuseFilter" in {
     read(
       query(abuse*)(
-        """{"warnings":[{"code":"unrecognizedvalues","text":"Unrecognized value","module":"query"},
+        """{"warnings":[{"code":"unrecognizedvalues","text":"Unrecognized value","module":"query",
+          |"data":{"values":["abuselog"]}},
           |{"code":"unrecognizedparams","text":"Unrecognized parameters","module":"main"}],
           |"batchcomplete":true}""".stripMargin
       )
