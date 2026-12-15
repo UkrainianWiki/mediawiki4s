@@ -8,6 +8,7 @@ import scala.util.control.NonFatal
 import sttp.monad.{IdentityMonad, MonadError}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.*
+import ua.org.wikimedia.mediawiki4s.session.UserRight
 
 /** One interactive run of the bot over the ports: read the strings, open the wikis, optionally stop
   * the account first, find, plan, show the plan masked, ask, apply (the global lock first, then
@@ -60,13 +61,13 @@ object Run:
     result
 
   /** The rights the operator's line shows per wiki. */
-  private[oversight] val ShownRights: Vector[String] = Vector(
-    Rights.Edit,
-    Rights.Block,
-    Rights.SuppressRevision,
-    Rights.DeletedText,
-    Rights.NoRateLimit,
-    Rights.ApiHighLimits
+  private[oversight] val ShownRights: Vector[UserRight] = Vector(
+    UserRight.Edit,
+    UserRight.Block,
+    UserRight.Suppressrevision,
+    UserRight.Deletedtext,
+    UserRight.Noratelimit,
+    UserRight.Apihighlimits
   )
 
 /** The steps of one [[Run]]. A step that ends the run early gives `Left` its result. */
@@ -248,7 +249,7 @@ private final class RunSession(
       NotSearched(o.site.id, SafeError.describe(e))
     }
     sites.foreach { s =>
-      val rights = Run.ShownRights.map(r => RightShown(r, s.input.operator.hasRight(r)))
+      val rights = Run.ShownRights.map(r => RightShown(r.wire, s.input.operator.hasRight(r)))
       tell(RunEvent.RightsShown(s.open.site.id, rights))
     }
     Searched(sites, failed)

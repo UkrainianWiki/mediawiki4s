@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import ua.org.wikimedia.mediawiki4s.bots.Masking
 import ua.org.wikimedia.mediawiki4s.title.UserName
+import ua.org.wikimedia.mediawiki4s.session.UserRight
 
 /** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
   *
@@ -46,8 +47,8 @@ private[oversight] final class PlannerSite(
   private val sensitive = level != NameLevel.NotSensitive
   private val excluded = options.excluded(site.id)
   private val nameHidden = Planner.nameHidden(lock.exists(_.hide), found.account)
-  private val canEdit = !excluded && operator.hasRight(Rights.Edit)
-  private val canSuppress = operator.hasRight(Rights.SuppressRevision)
+  private val canEdit = !excluded && operator.hasRight(UserRight.Edit)
+  private val canSuppress = operator.hasRight(UserRight.Suppressrevision)
   private val idsPerRequest = operator.multiValueLimit
 
   def plan(leading: Vector[HandOff]): SitePlan =
@@ -66,11 +67,11 @@ private[oversight] final class PlannerSite(
       else if excluded then Vector(handOff(f, f.parts, HandOffReason.Excluded))
       else
         val noEdit = Option.when(!canEdit && f.current && f.parts(Part.Text))(
-          handOff(f, Set(Part.Text), HandOffReason.NoRight(Rights.Edit))
+          handOff(f, Set(Part.Text), HandOffReason.NoRight(UserRight.Edit))
         )
         val noSuppress = toHide(cleaned)(f)
           .filter(_ => !canSuppress)
-          .map(h => handOff(h, h.parts, HandOffReason.NoRight(Rights.SuppressRevision)))
+          .map(h => handOff(h, h.parts, HandOffReason.NoRight(UserRight.Suppressrevision)))
         noEdit.toVector ++ noSuppress
     }
     val titles = found.titleHits.map { page =>
@@ -112,7 +113,7 @@ private[oversight] final class PlannerSite(
           HandOff(site, None, Set(Part.Author), reason, None)
         }
         if account.stopped then (None, hide.toVector)
-        else if operator.hasRight(Rights.Block) then
+        else if operator.hasRight(UserRight.Block) then
           val block = new Stop.LocalBlock(
             site,
             hideName = false,
@@ -122,7 +123,7 @@ private[oversight] final class PlannerSite(
           (Some(block), hide.toVector)
         else if lock.isEmpty || sensitive then
           val parts = if sensitive then Set(Part.Author) else Set.empty[Part]
-          (None, Vector(HandOff(site, None, parts, HandOffReason.NoRight(Rights.Block), None)))
+          (None, Vector(HandOff(site, None, parts, HandOffReason.NoRight(UserRight.Block), None)))
         else (None, Vector.empty)
       case _ => (None, Vector.empty)
 

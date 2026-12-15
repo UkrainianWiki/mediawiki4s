@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.CentralAuthRights
 
 /** What stops the account: a global lock (with or without the hide) or a block on one wiki. */
 enum Stop:
@@ -15,7 +16,7 @@ enum Stop:
 
 /** Why an item, or the account, is left to a person. */
 enum HandOffReason:
-  case NoRight(right: String)
+  case NoRight(right: UserRight)
   case TitleCarriesString
   case AbuseLog
   case FileUploaded
@@ -115,8 +116,8 @@ object Planner:
       options: PlanOptions
   ): Plan =
     val sensitive = level != NameLevel.NotSensitive
-    val locked = account.filter(_ => options.stop && centralRights(Rights.CentralAuthLock))
-    val wantsHide = sensitive && centralRights(Rights.CentralAuthSuppress)
+    val locked = account.filter(_ => options.stop && centralRights(CentralAuthRights.Lock.wire))
+    val wantsHide = sensitive && centralRights(CentralAuthRights.Suppress.wire)
     val global = locked.map(a => new Stop.GlobalLock(wantsHide && a.editCount <= HideLimit))
     val overLimit = wantsHide && locked.exists(_.editCount > HideLimit)
     val limitIndex = sites.indexWhere(s => !options.excluded(s.findings.site.id)).max(0)

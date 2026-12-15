@@ -4,7 +4,7 @@ import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 import ua.org.wikimedia.mediawiki4s.testkit.{
   Reply,
   ScriptedBackend,
@@ -30,7 +30,7 @@ class SitesSpec extends AnyFlatSpec with Matchers:
     val opened = open(TestSession.user, writers = 4, logins = 1)
     opened.site shouldBe site
     opened.user shouldBe TestSession.user
-    opened.user.hasRight("apihighlimits") shouldBe true
+    opened.user.hasRight(UserRight.Apihighlimits) shouldBe true
     opened.writers shouldBe Vector(opened.wiki)
     opened.wiki.config.writeInterval shouldBe config.writeInterval
     config.writeInterval should be > Duration.Zero

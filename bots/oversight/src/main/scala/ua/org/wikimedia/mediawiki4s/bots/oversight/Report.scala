@@ -255,7 +255,7 @@ object Report:
     if ps.isEmpty then "-" else ps.toVector.sortBy(_.ordinal).mkString(sep)
 
   private[oversight] def reason(r: HandOffReason): String = r match
-    case HandOffReason.NoRight(right) => s"NoRight:$right"
+    case HandOffReason.NoRight(right) => s"NoRight:${right.wire}"
     case HandOffReason.HideLimit      => s"HideLimit:${Planner.HideLimit}"
     case other                        => other.toString
 

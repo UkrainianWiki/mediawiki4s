@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.session.UserRight
 
 class ReportSpec extends AnyFlatSpec with Matchers:
   import RunScene.*
@@ -131,7 +132,13 @@ class ReportSpec extends AnyFlatSpec with Matchers:
             Suppression(a, ItemType.Logging, None, Vector(30), Set(Part.Target))
           ),
           Vector(
-            HandOff(a, Some(ref), Set(Part.Text), HandOffReason.NoRight("suppressrevision"), None),
+            HandOff(
+              a,
+              Some(ref),
+              Set(Part.Text),
+              HandOffReason.NoRight(UserRight.Suppressrevision),
+              None
+            ),
             HandOff(
               a,
               None,
