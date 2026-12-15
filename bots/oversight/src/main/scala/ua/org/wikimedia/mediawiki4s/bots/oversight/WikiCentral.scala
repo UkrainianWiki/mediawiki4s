@@ -145,10 +145,11 @@ object WikiCentral:
         )
       }
     }
-    body.objOpt.flatMap(_.get("sitematrix")).flatMap(_.objOpt).toVector.flatMap { matrix =>
-      matrix.toVector.flatMap {
-        case ("count", _)       => Vector.empty
-        case ("specials", list) => sites(Some(list))
-        case (_, group)         => sites(group.objOpt.flatMap(_.get("site")))
-      }
-    }
+    for
+      matrix <- body.objOpt.flatMap(_.get("sitematrix")).flatMap(_.objOpt).toVector
+      (key, group) <- matrix.toVector
+      site <- key match
+        case "count"    => Vector.empty
+        case "specials" => sites(Some(group))
+        case _          => sites(group.objOpt.flatMap(_.get("site")))
+    yield site

@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
-import java.time.Instant
 import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*

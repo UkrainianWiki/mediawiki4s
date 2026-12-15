@@ -20,7 +20,7 @@ class FanOutSpec extends AnyFlatSpec with Matchers:
   "FanOut.run" should "run every site at once without a cap" in {
     val all = sites(5)
     val started = CountDownLatch(5)
-    val out = FanOut.run(all, None) { site =>
+    val out = FanOut.run(all, None) { _ =>
       started.countDown()
       // Returns only once all five jobs have started, so all five were running together.
       started.await(Patience, TimeUnit.SECONDS)

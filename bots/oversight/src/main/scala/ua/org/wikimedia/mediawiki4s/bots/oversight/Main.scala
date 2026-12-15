@@ -83,7 +83,7 @@ object Main:
           opened.add(o)
           o
         ,
-        site => WikiSiteReader(site, Sites.anonymous(site, config(site), backend)),
+        site => WikiSiteReader(site, Sites.anonymous(config(site), backend)),
         central,
         o =>
           o.writers.indices.toVector.map(i =>
@@ -114,7 +114,7 @@ object Main:
 
     private def central: WikiCentral[Identity] = port.getOrElse {
       val wiki = Wiki(config, backend)
-      wiki.session.login(credentials)
+      val _ = wiki.session.login(credentials)
       session = Some(wiki)
       val opened = WikiCentral(wiki)
       port = Some(opened)

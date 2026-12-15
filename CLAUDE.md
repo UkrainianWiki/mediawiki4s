@@ -56,6 +56,8 @@ The build runs on sbt 1.13.1. Versions come from git tags (sbt-dynver, through s
 
 Hand-written code follows the rules of [CONTRIBUTING.md](CONTRIBUTING.md#code-style): a for-comprehension instead of nested `flatMap` (over an abstract `F`, with `sttp.monad.syntax.*`), no tuple accessors (`_1`, `_2`), named constants instead of magic literals (namespaces from `title.Namespace`, the multi-value limit from `session.UserInfo.multiValueLimit`), MediaWiki helpers in `model` or `core` and bot helpers in `botsCommon`, typed results with printing and exit codes only at the front end.
 
+The bots are checked further: `sbt "bots/scalafix --check"` runs the rules of `.scalafix.conf` (no tuple accessors, nested `flatMap` or magic numbers, with the two local rules in `scalafix-rules/`), and their compiler options (`strictWarnings` in `build.sbt`) make warnings fatal; CI's build job runs both.
+
 Code formatting uses Scalafmt 3.11.5 (max column 100, `scala3` dialect):
 ```bash
 sbt scalafmtAll scalafmtSbt            # Format all sources and the build files

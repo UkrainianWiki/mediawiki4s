@@ -47,14 +47,14 @@ final class Matcher private (
       yield span
       near.distinct.size
 
-  /** The text with each matched passage replaced by the placeholder. */
-  def redact(text: String, placeholder: String = "[removed]"): String =
-    val sb = new StringBuilder
-    var at = 0
-    for span <- spans(text) do
-      sb.append(text.substring(at, span.from)).append(placeholder)
-      at = span.until
-    sb.append(text.substring(at)).toString
+  /** The text with each matched passage replaced by [[Matcher.Removed]]. */
+  def redact(text: String): String = redact(text, Matcher.Removed)
+
+  /** The text with each matched passage replaced by `placeholder`. */
+  def redact(text: String, placeholder: String): String =
+    val found = spans(text)
+    val kept = (0 +: found.map(_.until)).zip(found.map(_.from) :+ text.length)
+    kept.map((from, until) => text.substring(from, until)).mkString(placeholder)
 
   /** The conservative diff test for presence tracking: true when some line, normalised, holds a
     * whole normalised word (of any length, on word boundaries) of some pattern. A match that
@@ -69,6 +69,9 @@ final class Matcher private (
   override def toString: String = "Matcher(<redacted>)"
 
 object Matcher:
+
+  /** What [[Matcher.redact]] puts in place of a matched passage by default. */
+  val Removed: String = "[removed]"
 
   def apply(patterns: Seq[String]): Matcher =
     val forms = patterns.map(normalised).distinct

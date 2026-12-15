@@ -126,6 +126,6 @@ class SitesSpec extends AnyFlatSpec with Matchers:
 
   "Sites.anonymous" should "open a wiki that sends nothing until asked" in {
     val backend = ScriptedBackend.sync()
-    Sites.anonymous(site, config, backend).config shouldBe config
+    Sites.anonymous(config, backend).config shouldBe config
     backend.sent shouldBe empty
   }

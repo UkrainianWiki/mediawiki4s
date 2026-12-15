@@ -385,14 +385,14 @@ object WikiSiteWriter:
     * that `wiki.pages.edit` found missing, else the error's class name.
     */
   private[oversight] def refusal(error: ModuleError): String =
-    def apiCode(e: Throwable, depth: Int): Option[String] = e match
-      case null                             => None
+    def apiCode(cause: Option[Throwable], depth: Int): Option[String] = cause.flatMap {
       case _ if depth > MaxCauseDepth       => None
       case ApiError(code, _, _, _, _)       => Some(code)
-      case RetriesExhausted(_, last)        => apiCode(last, depth + 1)
-      case other if other.getCause ne other => apiCode(other.getCause, depth + 1)
+      case RetriesExhausted(_, last)        => apiCode(Some(last), depth + 1)
+      case other if other.getCause ne other => apiCode(Option(other.getCause), depth + 1)
       case _                                => None
-    val raw = apiCode(error.getCause, 0).getOrElse(error match
+    }
+    val raw = apiCode(Option(error.getCause), 0).getOrElse(error match
       case _: EditError.Missing => MissingTitle
       case other                => other.getClass.getSimpleName)
     SafeError.code(raw)

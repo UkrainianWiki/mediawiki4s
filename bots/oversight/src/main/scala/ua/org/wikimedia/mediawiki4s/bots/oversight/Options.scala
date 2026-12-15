@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import scala.annotation.tailrec
 import java.nio.file.{InvalidPathException, Path}
 import java.time.{Instant, LocalDate, ZoneOffset}
 import scala.util.Try
@@ -100,17 +101,19 @@ object Options:
 
   /** Each option with its value (`""` for a flag), in order. */
   private def pairs(args: Vector[String]): Either[String, Vector[(String, String)]] =
-    def go(i: Int, acc: Vector[(String, String)]): Either[String, Vector[(String, String)]] =
-      if i >= args.size then Right(acc)
-      else
-        val arg = args(i)
-        if Flags(arg) then go(i + 1, acc :+ (arg -> ""))
-        else if Valued(arg) then
-          if i + 1 < args.size then go(i + 2, acc :+ (arg -> args(i + 1)))
-          else Left(s"$arg needs a value")
-        else if OptionName.matches(arg) then Left(s"unknown option $arg")
-        else Left(s"unexpected argument at position ${i + 1}")
-    go(0, Vector.empty)
+    @tailrec
+    def go(
+        rest: List[String],
+        acc: Vector[(String, String)]
+    ): Either[String, Vector[(String, String)]] =
+      rest match
+        case Nil                                 => Right(acc)
+        case arg :: tail if Flags(arg)           => go(tail, acc :+ (arg -> ""))
+        case arg :: value :: tail if Valued(arg) => go(tail, acc :+ (arg -> value))
+        case arg :: Nil if Valued(arg)           => Left(s"$arg needs a value")
+        case arg :: _ if OptionName.matches(arg) => Left(s"unknown option $arg")
+        case _ => Left(s"unexpected argument at position ${args.size - rest.size + 1}")
+    go(args.toList, Vector.empty)
 
   private def build(args: Vector[(String, String)]): Either[String, Options] =
     def all(name: String) = args.collect { case (`name`, v) => v }
@@ -181,8 +184,10 @@ object Options:
   /** `ID=ENDPOINT`: an id of letters, digits, `_`, `.` or `-`, and an http(s) URL with a host. */
   private def site(value: String): Either[String, Site] =
     val bad = "--site: ID=ENDPOINT, such as local=http://localhost:8080/api.php"
-    value.split("=", 2) match
-      case Array(id, endpoint) if SiteId.matches(id) =>
+    value.indexOf('=') match
+      case at if at >= 0 && SiteId.matches(value.take(at)) =>
+        val id = value.take(at)
+        val endpoint = value.drop(at + 1)
         Uri
           .parse(endpoint)
           .toOption

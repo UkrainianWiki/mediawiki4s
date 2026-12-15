@@ -44,7 +44,7 @@ class HistorySpec extends AnyFlatSpec with Matchers:
 
   it should "follow a re-addition" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", "ExampleUser", base, "c", t(1))
+    val _ = fake.edit("Page", "ExampleUser", base, "c", t(1))
     val r2 = fake.edit("Page", Vandal, s"$base\n1 Example Street", "c", t(2))
     val r3 = fake.edit("Page", "ExampleUser", base, "c", t(3))
     val r4 = fake.edit("Page", Vandal, s"$base\n1 Example Street", "c", t(4))

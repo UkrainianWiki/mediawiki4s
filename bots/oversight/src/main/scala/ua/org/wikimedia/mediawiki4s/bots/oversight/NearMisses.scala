@@ -18,7 +18,8 @@ private[oversight] final class NearMisses:
   def count: Int = keys.size
 
   def note(key: String, matcher: Matcher, texts: Iterable[String]): Unit =
-    if texts.exists(t => matcher.nearMisses(t) > 0) then keys.add(key)
+    if texts.exists(t => matcher.nearMisses(t) > 0) then
+      val _ = keys.add(key)
 
   override def toString: String = s"NearMisses($count)"
 

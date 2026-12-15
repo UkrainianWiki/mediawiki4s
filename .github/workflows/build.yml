@@ -42,6 +42,8 @@ jobs:
         run: sbt -Dsbt.color=false scalafmtCheckAll scalafmtSbtCheck
       - name: Compile
         run: sbt -Dsbt.color=false Test/compile
+      - name: Code style
+        run: sbt -Dsbt.color=false "bots/scalafix --check"
       - name: Test
         run: sbt -Dsbt.color=false test
 

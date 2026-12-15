@@ -78,7 +78,7 @@ object Sites:
     catch case NonFatal(_) => ()
 
   /** A wiki on `config` that never logs in: what any reader sees. */
-  def anonymous(site: Site, config: WikiConfig, backend: Backend[Identity])(using
+  def anonymous(config: WikiConfig, backend: Backend[Identity])(using
       ApiRuntime[Identity]
   ): Wiki[Identity] =
     Wiki(config, backend)
