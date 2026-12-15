@@ -106,13 +106,15 @@ private final class RunSession(
   private def readStrings(): Either[RunResult, Vector[String]] =
     val read = options.stringsFile match
       case Some(path) =>
-        try
-          val lines = Files.readAllLines(path, UTF_8).asScala.toVector
-          tell(RunEvent.StringsReadFromFile)
-          Right(lines)
-        catch
-          case NonFatal(e) =>
-            Left(RunResult.Refused(UsageProblem.StringsFileUnreadable(SafeError.describe(e))))
+        // Only the read is the file's failure: an operator that fails to take the event fails
+        // the run, as any other event does.
+        val lines =
+          try Right(Files.readAllLines(path, UTF_8).asScala.toVector)
+          catch
+            case NonFatal(e) =>
+              Left(RunResult.Refused(UsageProblem.StringsFileUnreadable(SafeError.describe(e))))
+        lines.foreach(_ => tell(RunEvent.StringsReadFromFile))
+        lines
       case None => Right(operator.sensitiveStrings())
     read.flatMap { all =>
       val strings = all.filter(s => Matcher.normalised(s).nonEmpty)
@@ -214,7 +216,7 @@ private final class RunSession(
             o <- outcome
           yield
             tell(RunEvent.StopFirstBlock(block, o, entry))
-            sp.site.id -> o
+            sp.site.id -> BlockSent(o, entry)
         }
         StopFirst(
           lock,
@@ -370,11 +372,11 @@ private final class RunSession(
     val byId = searched.sites.map(s => s.open.site.id -> s.open).toMap
     val chosenPlans = plan.sites.filter(sp => chosen(sp.site.id))
     val applied = FanOut.each(chosenPlans, options.parallelism) { sp =>
-      val done = stopped.blocks.get(sp.site.id).filter(_ == Outcome.Done)
+      val done = stopped.blocks.get(sp.site.id).filter(_.block == Outcome.Done)
       val toApply = if done.isDefined then sp.copy(stop = None) else sp
       val out = Applier
         .site(writersOf(byId(sp.site.id)), parallel, name, toApply, sensitive.textMatcher, texts)
-      if done.isDefined then out.copy(stop = done) else out
+      done.fold(out)(sent => out.copy(stop = Some(sent.block), entry = sent.entry))
     }
     val appliedOutcomes = chosenPlans.zip(applied).flatMap {
       case (_, Right(out)) => Some(out)
@@ -385,7 +387,15 @@ private final class RunSession(
     val withOutcome = appliedOutcomes.map(_.site.id).toSet
     val stopOnly = ready.collect {
       case o if stopped.blocks.contains(o.site.id) && !withOutcome(o.site.id) =>
-        SiteOutcome(o.site, stopped.blocks.get(o.site.id), Vector.empty, Vector.empty, Vector.empty)
+        val sent = stopped.blocks.get(o.site.id)
+        SiteOutcome(
+          o.site,
+          sent.map(_.block),
+          Vector.empty,
+          Vector.empty,
+          Vector.empty,
+          sent.flatMap(_.entry)
+        )
     }
     Applied(plan, globalOutcome, appliedOutcomes ++ stopOnly, withOutcome, declined)
 
@@ -433,14 +443,18 @@ private final class RunSession(
       RunEvent.Reported(RunReport(plan, applied.global, outcomes, checks, notSearched, declined))
     )
     val saved = options.planOut.forall { path =>
-      try
-        Files.writeString(path, Report.planFile(plan, notSearched.map(_.siteId), declined), UTF_8)
-        tell(RunEvent.PlanSaved)
-        true
-      catch
-        case NonFatal(e) =>
-          tell(RunEvent.PlanNotSaved(SafeError.describe(e)))
-          false
+      // Only the write decides whether the plan was saved; the events come after it.
+      val failure =
+        try
+          val _ = Files.writeString(
+            path,
+            Report.planFile(plan, notSearched.map(_.siteId), declined),
+            UTF_8
+          )
+          None
+        catch case NonFatal(e) => Some(SafeError.describe(e))
+      failure.fold(tell(RunEvent.PlanSaved))(why => tell(RunEvent.PlanNotSaved(why)))
+      failure.isEmpty
     }
     val states = plan.sites.map { sp =>
       val check = checks.find(_.site.id == sp.site.id)
@@ -449,8 +463,13 @@ private final class RunSession(
         Report.state(sp, outcomes.find(_.site.id == sp.site.id), check, declined)
       )
     }
-    // A declined lock leaves the global account untouched: something is left.
-    val lock = declined.lock.map(_ => Leftover(GlobalLock, Declined.LockState)).toVector
+    // A planned lock that was declined, refused, failed or never sent leaves the global account
+    // as it was: something is left, whatever the wikis' checks say.
+    val lock = (declined.lock, plan.global, applied.global) match
+      case (Some(_), _, _)                     => Vector(Leftover(GlobalLock, Declined.LockState))
+      case (None, Some(_), Some(Outcome.Done)) => Vector.empty
+      case (None, Some(_), outcome) => Vector(Leftover(GlobalLock, Report.lockState(outcome)))
+      case (None, None, _)          => Vector.empty
     val left = lock ++ states.filter(_.state != Report.CleanState) ++
       notSearched.map(n => Leftover(n.siteId, NotSearchedState))
     if left.isEmpty && saved then RunResult.Clean else RunResult.Unfinished(left, saved)
@@ -510,11 +529,16 @@ private final case class AccountAndOperator(
   */
 private final case class StopFirst(
     lock: Option[Outcome],
-    blocks: Map[String, Outcome],
+    blocks: Map[String, BlockSent],
     accounts: Map[String, Option[LocalAccount]]
 ):
   /** Whether the stop first blocked the account on the wiki `siteId`. */
-  def blockDone(siteId: String): Boolean = blocks.get(siteId).contains(Outcome.Done)
+  def blockDone(siteId: String): Boolean = blocks.get(siteId).exists(_.block == Outcome.Done)
+
+/** A block the stop first sent: its outcome, and the outcome of hiding its log entry (`None` when
+  * no hide was attempted), both kept for the final report.
+  */
+private final case class BlockSent(block: Outcome, entry: Option[Outcome])
 
 private object StopFirst:
   val None: StopFirst = StopFirst(Option.empty, Map.empty, Map.empty)
