@@ -59,6 +59,20 @@ follows these rules:
   error type), never an `Int` status or a line it printed. Only the front end (a console, later a
   web application) turns them into text and exit codes.
 
+Tools check what they can, so far on the bots only (the library has findings left to fix first):
+
+- **Scalafix** (`.scalafix.conf`): `DisableSyntax` (no `null`, `return` or XML, and no tuple
+  accessor `._N`), `RedundantSyntax`, and two rules of this repository in `scalafix-rules/`, loaded
+  from source: `NestedFlatMap` (a `flatMap` whose lambda ends in another `flatMap`) and
+  `NoMagicNumber` (a number other than -1, 0 and 1 that is not the whole right-hand side of a `val`
+  or an argument of an enum case's parent). Run `sbt "bots/scalafix --check"`, which CI's build job
+  runs; `sbt bots/scalafix` applies what a rule can rewrite (`RedundantSyntax`).
+- **The compiler** (`strictWarnings` in `build.sbt`): `-Wunused:all`, `-Wvalue-discard`,
+  `-Wnonunit-statement`, `-Wimplausible-patterns`, `-Wsafe-init` and `-Wshadow:all` with
+  `-Werror`; tests leave out the three that ScalaTest's matchers and DSL trip
+  (`-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init`). Discard a value on purpose with
+  `val _ = …`.
+
 ## Generated code
 
 The request classes under `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated` and

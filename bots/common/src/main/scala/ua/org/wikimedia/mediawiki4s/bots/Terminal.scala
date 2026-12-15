@@ -29,19 +29,17 @@ object Terminal:
     * terminal), since the hidden input and the confirmations need one.
     */
   def of(console: Console | Null): Terminal =
-    if console == null then throw UsageError("no console: run the bot in a terminal")
-    val c: Console = console.nn
+    val c = Option(console).getOrElse(throw UsageError("no console: run the bot in a terminal"))
     new Terminal:
+      // Console answers null at the end of the input: read as an empty answer.
       def readHidden(prompt: String): String =
-        val typed = c.readPassword("%s", prompt)
-        if typed == null then ""
-        else
+        Option(c.readPassword("%s", prompt)).fold("") { typed =>
           val answer = String(typed)
           java.util.Arrays.fill(typed, ' ')
           answer
+        }
       def readLine(prompt: String): String =
-        val typed = c.readLine("%s", prompt)
-        if typed == null then "" else typed
+        Option(c.readLine("%s", prompt)).getOrElse("")
       def println(line: String): Unit =
         c.writer().println(line)
         c.writer().flush()

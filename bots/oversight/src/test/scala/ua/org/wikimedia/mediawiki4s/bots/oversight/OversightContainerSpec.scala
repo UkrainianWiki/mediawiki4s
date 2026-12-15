@@ -254,7 +254,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
           opened.add(o)
           o
         ,
-        site => WikiSiteReader(site, Sites.anonymous(site, config(site), backend)),
+        site => WikiSiteReader(site, Sites.anonymous(config(site), backend)),
         None,
         o =>
           o.writers.indices.toVector

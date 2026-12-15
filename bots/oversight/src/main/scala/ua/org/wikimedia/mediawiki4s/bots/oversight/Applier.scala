@@ -263,9 +263,11 @@ object Applier:
     def run(part: Vector[Half]): F[Vector[Answer]] =
       val sent = requests(part)
       send(sent.map(_.suppression)).map { answers =>
-        sent.zip(answers).flatMap { (request, outcomes) =>
-          outcomes.flatMap(o => request.owners.getOrElse(o.item.id, Vector.empty).map(Answer(_, o)))
-        }
+        for
+          (request, outcomes) <- sent.zip(answers)
+          o <- outcomes
+          index <- request.owners.getOrElse(o.item.id, Vector.empty)
+        yield Answer(index, o)
       }
     for
       first <- run(meta)

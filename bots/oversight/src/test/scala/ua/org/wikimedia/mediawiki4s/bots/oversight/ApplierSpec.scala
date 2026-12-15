@@ -85,7 +85,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "hand off a deleted revision that shares its timestamp with an unplanned one" in {
-    val (fake, r1, r2) = newFake()
+    val (fake, _, _) = newFake()
     val sharing = new Failing(fake.writer, raise = false):
       override def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
         s.ids.map(id =>
@@ -423,7 +423,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val events = ConcurrentLinkedQueue[String]()
     val cleaning = CountDownLatch(writers)
     val together = ConcurrentLinkedQueue[Boolean]()
-    final class Gated(index: Int) extends SiteWriter[Identity]:
+    final class Gated extends SiteWriter[Identity]:
       def site: Site = ApplierSpec.this.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
       def blockEntry(n: String): Option[Long] = None
@@ -437,7 +437,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         events.add("cleaned")
         CleanResult(Outcome.Done)
     val out = Applier.site(
-      Vector.tabulate(writers)(Gated(_)),
+      Vector.fill(writers)(Gated()),
       Parallel.threads,
       "ExampleVandal",
       spreadPlan,

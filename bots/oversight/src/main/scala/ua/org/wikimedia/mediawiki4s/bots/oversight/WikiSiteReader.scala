@@ -495,10 +495,15 @@ object WikiSiteReader:
       case ujson.Obj(kvs) => kvs.values.toVector.flatMap(strings)
       case _              => Vector.empty
 
-  private val Cell = "(?s)<td\\b([^>]*)>(.*?)</td>".r
-  private val ClassAttr = "\\bclass\\s*=\\s*\"([^\"]*)\"".r
+  private val Cell = "(?s)<td\\b(?<attributes>[^>]*)>(?<text>.*?)</td>".r
+  private val ClassAttr = "\\bclass\\s*=\\s*\"(?<classes>[^\"]*)\"".r
   private val Tag = "(?s)<[^>]*>".r
-  private val Entity = "&(#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z]+);".r
+
+  /** A diff table cell: its attributes and its HTML. */
+  private final case class CellText(attributes: String, text: String)
+  private val Entity = "&(?<name>#[0-9]+|#[xX][0-9a-fA-F]+|[A-Za-z]+);".r
+  private val HexPrefixes = Vector("#x", "#X")
+  private val DecimalPrefix = "#"
 
   /** The changed lines of a diff's HTML table rows (`action=compare`, `prop=diff`): the text of
     * each `diff-deletedline` cell is a removed line, of each `diff-addedline` cell an added one and
@@ -507,13 +512,16 @@ object WikiSiteReader:
     * numbers and empty sides are left out.
     */
   private[oversight] def changedLines(html: String): Diff =
-    val cells = Cell.findAllMatchIn(html).toVector.flatMap { cell =>
+    // A name is read from a match only while the matcher stands on it, so each cell is read
+    // before the iterator moves on.
+    val read = Cell.findAllMatchIn(html).map(m => CellText(m.group("attributes"), m.group("text")))
+    val cells = read.toVector.flatMap { cell =>
       val classes = ClassAttr
-        .findFirstMatchIn(cell.group(1))
+        .findFirstMatchIn(cell.attributes)
         .fold(Set.empty[String])(
-          _.group(1).split("\\s+").toSet
+          _.group("classes").split("\\s+").toSet
         )
-      val text = decode(Tag.replaceAllIn(cell.group(2), ""))
+      val text = decode(Tag.replaceAllIn(cell.text, ""))
       if classes("diff-deletedline") then Some(DiffLine.Removed(text))
       else if classes("diff-addedline") then Some(DiffLine.Added(text))
       else if classes("diff-context") && !classes("diff-side-added") then
@@ -542,11 +550,11 @@ object WikiSiteReader:
     Entity.replaceAllIn(
       text,
       m =>
-        val e = m.group(1)
-        val number =
-          if e.startsWith("#x") || e.startsWith("#X") then Some(e.drop(2) -> Hexadecimal)
-          else if e.startsWith("#") then Some(e.drop(1) -> Decimal)
-          else None
+        val e = m.group("name")
+        val number = HexPrefixes.find(e.startsWith) match
+          case Some(prefix)                        => Some(e.drop(prefix.length) -> Hexadecimal)
+          case None if e.startsWith(DecimalPrefix) => Some(e.drop(DecimalPrefix.length) -> Decimal)
+          case None                                => None
         val decoded = number match
           case Some((digits, radix)) =>
             scala.util
