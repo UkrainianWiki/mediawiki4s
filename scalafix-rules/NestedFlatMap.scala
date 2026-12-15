@@ -6,7 +6,7 @@ import scala.meta._
 /** Flags a flatMap whose lambda ends in another flatMap, `x.flatMap(a => y.flatMap(b => ...))` or
   * sttp's `m.flatMap(x)(a => m.flatMap(y)(b => ...))`: three steps or more, which read better as a
   * for-comprehension (CONTRIBUTING.md, "Code style"). A flatMap ending in a map is two steps and
-  * not flagged.
+  * not flagged. Type arguments do not hide a call (`xs.flatMap[Int](...)`).
   */
 class NestedFlatMap extends SyntacticRule("NestedFlatMap") {
   private val Binds = Set("flatMap")
@@ -23,8 +23,19 @@ class NestedFlatMap extends SyntacticRule("NestedFlatMap") {
     case _ => t
   }
 
+  /** The callee without its type arguments: `xs.flatMap[Int]` is `xs.flatMap`. */
+  private def untyped(t: Term): Term = t match {
+    case applied: Term.ApplyType => untyped(applied.fun)
+    case _ => t
+  }
+
+  private def isBindName(t: Term): Boolean = untyped(t) match {
+    case Term.Select(_, Term.Name(n)) => Binds(n)
+    case _ => false
+  }
+
   private def isBindCall(t: Term): Boolean = t match {
-    case Term.Apply.After_4_6_0(Term.Select(_, Term.Name(n)), _) if Binds(n) => true
+    case Term.Apply.After_4_6_0(fun, _) if isBindName(fun) => true
     case Term.Apply.After_4_6_0(inner: Term.Apply, _) => isBindCall(inner)
     case _ => false
   }
@@ -38,9 +49,8 @@ class NestedFlatMap extends SyntacticRule("NestedFlatMap") {
         }.getOrElse(Patch.empty)
     }.asPatch
 
-  private def isFlatMap(fun: Term): Boolean = fun match {
-    case Term.Select(_, Term.Name("flatMap")) => true
-    case Term.Apply.After_4_6_0(Term.Select(_, Term.Name("flatMap")), _) => true
+  private def isFlatMap(fun: Term): Boolean = isBindName(fun) || (fun match {
+    case Term.Apply.After_4_6_0(inner, _) => isBindName(inner)
     case _ => false
-  }
+  })
 }

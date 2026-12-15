@@ -10,7 +10,12 @@ import scala.meta._
   * (`case Usage extends ExitCode(2)`).
   */
 class NoMagicNumber extends SyntacticRule("NoMagicNumber") {
-  private val Allowed = Set("0", "1", "-1", "0L", "1L")
+  /** -1, 0 and 1 by value, in any of the four literal types (`-1L`, `0.0`, `1f`). */
+  private def allowed(lit: Tree): Boolean =
+    scala.util
+      .Try(BigDecimal(lit.syntax.replace("_", "").replaceAll("[lLdDfF]$", "")))
+      .toOption
+      .exists(v => v == BigDecimal(-1) || v == BigDecimal(0) || v == BigDecimal(1))
 
   private def isNamed(lit: Tree): Boolean = lit.parent.exists {
     case _: Defn.Val => true
@@ -40,7 +45,7 @@ class NoMagicNumber extends SyntacticRule("NoMagicNumber") {
   override def fix(implicit doc: SyntacticDocument): Patch =
     doc.tree.collect {
       case lit @ (_: Lit.Int | _: Lit.Long | _: Lit.Double | _: Lit.Float)
-          if !Allowed(lit.syntax) && !isNamed(lit) =>
+          if !allowed(lit) && !isNamed(lit) =>
         Patch.lint(Diagnostic("", s"Magic number ${lit.syntax}: name it as a constant", lit.pos))
     }.asPatch
 }
