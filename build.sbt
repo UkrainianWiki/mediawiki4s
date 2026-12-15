@@ -271,7 +271,7 @@ lazy val styleChecks = Seq(
 // through the Wikimedia pack. Nothing published depends on them.
 lazy val botsCommon = project
   .in(file("bots/common"))
-  .dependsOn(core % "compile->compile;test->test")
+  .dependsOn(core % "compile->compile;test->test", ox)
   .settings(
     compatNotPublished,
     integrationSettings,
