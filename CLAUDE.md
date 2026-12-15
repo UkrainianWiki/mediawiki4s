@@ -10,6 +10,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **Release secrets and operator contacts:** release secrets exist only as secrets of the GitHub environment `release` (only `private-strings.yml` and `release.yml` read a secret); the POM's `developers` entry names the organisation's account only, with an empty address; a snapshot recorded from a live wiki stores no names people define there (the set's `enumsAsString`); the operator contact that crawling a Wikimedia wiki needs goes in `MEDIAWIKI4S_USER_AGENT` on the command and never into a file.
 - **Enforced:** the hooks (`git config core.hooksPath .githooks`) and CI's `private-strings` job run `scripts/check-private-strings.py` against a list kept outside the repository. A hit is fixed, never bypassed (no `--no-verify`), and its matched text is never printed or quoted. The list doesn't cover every name, so review for others too ([CONTRIBUTING.md](CONTRIBUTING.md#private-strings)).
 
+## Pull requests
+
+- **Merge only on explicit approval:** an agent opens a pull request, pushes fixes to it and reports when its checks are green, but never merges it (no `gh pr merge`, no auto-merge, no merge through the web interface or the API) until the owner explicitly approves merging that pull request in the conversation. An approval covers that one pull request only; a finished plan, a clean review or green CI is not an approval. `main` takes changes only through pull requests: never push to it.
+
 ## Build & Development Commands
 
 ```bash
@@ -49,6 +53,8 @@ The crawl reads the endpoint from `MEDIAWIKI4S_CONTAINER_URL` (default `http://l
 `snapshots/` holds three sets: `core` (the container), `wikibase` (the Wikibase modules, from `www.wikidata.org`) and `wikimedia` (the Wikimedia extension modules, from `commons.wikimedia.org`). The two Wikimedia sets are refreshed by hand, one wiki at a time with at least 60 s between the crawls, never by a workflow: `sbt "snapshotParamInfo {set} {endpoint}"` with `MEDIAWIKI4S_USER_AGENT` set on the command (the crawl of a live wiki refuses to start without it); a snapshot file is never edited by hand.
 
 The build runs on sbt 1.13.1. Versions come from git tags (sbt-dynver, through sbt-ci-release): `v0.1.0` gives `0.1.0`, an untagged commit `0.0.0+{n}-{sha}-SNAPSHOT`; the POM settings (Apache-2.0, `ua.org.wikimedia`) are in `build.sbt`, and nothing is published by a task.
+
+Hand-written code follows the rules of [CONTRIBUTING.md](CONTRIBUTING.md#code-style): a for-comprehension instead of nested `flatMap` (over an abstract `F`, with `sttp.monad.syntax.*`), no tuple accessors (`_1`, `_2`), named constants instead of magic literals (namespaces from `title.Namespace`, the multi-value limit from `session.UserInfo.multiValueLimit`), MediaWiki helpers in `model` or `core` and bot helpers in `botsCommon`, typed results with printing and exit codes only at the front end.
 
 Code formatting uses Scalafmt 3.11.5 (max column 100, `scala3` dialect):
 ```bash

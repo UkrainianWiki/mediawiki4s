@@ -35,6 +35,30 @@ The workflow `Snapshot refresh` runs only when a maintainer starts it; see
 Tests that call a live wiki are tagged `Integration` and run only with `MEDIAWIKI4S_INTEGRATION=1`.
 No workflow sets it, so they never run in CI.
 
+## Code style
+
+Scalafmt decides the layout. Beyond it, hand-written code (the library, the bots and the tests)
+follows these rules:
+
+- **A for-comprehension, not nested `flatMap`.** Two or more dependent steps in an effect are a
+  `for … yield`. Code over an abstract `F[_]` imports `sttp.monad.syntax.*`, which gives `map` and
+  `flatMap` to any `F` with a `MonadError[F]` in scope; a lone `m.map` or a fold over a collection
+  may stay as it is.
+- **Named elements, not tuple accessors.** No `_1`, `_2`, `._1`, `._2`: destructure in the lambda
+  (`(id, outcome) => …`, `{ case (page, edits) => … }`) or in a `val (a, b) = …`; a tuple that
+  travels between methods or lives in a field becomes a small case class.
+- **Named constants, not magic literals.** A number or a code with a meaning has a name: namespace
+  ids from `title.Namespace` (`Namespace.User`, `Namespace.UserTalk`), the multi-value limit from
+  `session.UserInfo.multiValueLimit` (never a literal 50 or 500), a protocol word (a log type, a
+  right, a group) from one constant beside the code that reads it, and a process's exit code from
+  one enumeration at the program's edge. `0` and `1` as plain arithmetic are fine.
+- **Common code where it belongs.** A helper about MediaWiki itself (titles and their namespace
+  prefixes, user names and their underscores, API limits) belongs in `model` or `core`; one any bot
+  needs, in `botsCommon`; a bot keeps only what is about its own job.
+- **Typed results, printing at the edge.** An engine returns values (a result, an outcome, an
+  error type), never an `Int` status or a line it printed. Only the front end (a console, later a
+  web application) turns them into text and exit codes.
+
 ## Generated code
 
 The request classes under `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated` and
