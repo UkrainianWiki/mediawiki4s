@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s
 import scala.util.control.NonFatal
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.monad.MonadError
+import sttp.monad.syntax.*
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.query.QueryBuilder
@@ -49,20 +50,23 @@ final class Wiki[F[_]] private (
   /** Every response of the request, following its continuation. */
   def pager(request: ApiRequest): Pager[F, ApiResponse] =
     Pager.fromStep(monad, runtime) { continuation =>
-      monad.map(monad.suspend(core.execute(withContinuation(request, continuation)))) { response =>
-        Batch(Vector(response), response.continuation, response.warnings)
+      monad.flatMap(monad.suspend(core.execute(withContinuation(request, continuation)))) {
+        response =>
+          monad.map(nextOf(response))(next => Batch(Vector(response), next, response.warnings))
       }
     }
 
   /** The items of every response of `call.request`, which is read when a step runs. */
   def pager[A](call: PagedCall[A]): Pager[F, A] =
     Pager.fromStep(monad, runtime) { continuation =>
-      monad.flatMap(monad.suspend(core.execute(withContinuation(call.request, continuation)))) {
-        response =>
-          monad.map(guarded(call.decodeBatch(response))) { items =>
-            Batch(items, response.continuation, response.warnings)
-          }
-      }
+      val sent = monad.handleError(
+        monad.suspend(core.execute(withContinuation(call.request, continuation)))
+      ) { case e: WikiError => monad.error(call.mapError(e)) }
+      for
+        response <- sent
+        items <- guarded(call.decodeBatch(response))
+        next <- nextOf(response)
+      yield Batch(items, next, response.warnings)
     }
 
   /** A query with no page set and no prop module. */
@@ -87,6 +91,11 @@ final class Wiki[F[_]] private (
       continuation: Option[Continuation]
   ): ApiRequest =
     continuation.fold(request)(request.continued)
+
+  private given MonadError[F] = monad
+
+  private def nextOf(response: ApiResponse): F[Option[Continuation]] =
+    response.next.fold(monad.error, monad.unit)
 
   private def guarded[R](decode: => R): F[R] =
     try monad.unit(decode)

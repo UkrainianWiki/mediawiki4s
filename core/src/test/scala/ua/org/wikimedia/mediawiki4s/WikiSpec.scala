@@ -70,6 +70,52 @@ class WikiSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "follow the older query-continue of one module, the keys of its position" in {
+    val first =
+      """{"sitematrix":{"count":2},"query-continue":{"sitematrix":{"smcontinue":"special|bwiki"}}}"""
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "sitematrix")(Reply.json(first)),
+      Step.api("action" -> "sitematrix", "smcontinue" -> "special|bwiki")(
+        Reply.json("""{"sitematrix":{"count":2}}""")
+      )
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    wiki.pager(ApiRequest("sitematrix")).all should have size 2
+    backend.assertExhausted()
+  }
+
+  it should "prefer continue to query-continue when an answer has both" in {
+    val both =
+      """{"continue":{"xcontinue":"2","continue":"-||"},"query-continue":{"x":{"xcontinue":"9"}},"query":{}}"""
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query")(Reply.json(both)),
+      Step.api("action" -> "query", "xcontinue" -> "2", "continue" -> "-||")(
+        Reply.json("""{"batchcomplete":true,"query":{}}""")
+      )
+    )
+    Wiki(TestWiki.config, backend).pager(ApiRequest("query")).all should have size 2
+    backend.assertExhausted()
+  }
+
+  it should "fail, not stop after one answer, on a query-continue of several modules" in {
+    val raw =
+      """{"query-continue":{"revisions":{"rvcontinue":"7"},"categorymembers":{"gcmcontinue":"page|B|2"}},"query":{}}"""
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query", "rawcontinue" -> "")(Reply.json(raw))
+    )
+    val request = ApiRequest("query", "rawcontinue" -> ParamValue.Flag)
+    val error = the[DecodeError] thrownBy Wiki(TestWiki.config, backend).pager(request).all
+    error.getMessage should include("several modules")
+    backend.assertExhausted()
+  }
+
+  it should "leave query-continue to a caller of request, who reads the body" in {
+    val raw = """{"query-continue":{"a":{"x":"1"},"b":{"y":"2"}},"query":{}}"""
+    val backend = ScriptedBackend.sync(Step.api("action" -> "query")(Reply.json(raw)))
+    Wiki(TestWiki.config, backend).request(ApiRequest("query")).continuation shouldBe None
+    backend.assertExhausted()
+  }
+
   "pager(call)" should "not read the request until a step runs" in {
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)
