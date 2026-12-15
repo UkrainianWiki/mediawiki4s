@@ -632,7 +632,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def logsAbout(title: String) = locked(inner.logsAbout(title))
     // The step may read through the other workers: it runs outside the lock.
     def window[S](since: Instant, zero: S)(
-        step: (S, Vector[Change]) => sttp.shared.Identity[S]
+        step: (S, Vector[Change]) => S
     ): S = step(zero, locked(Forwarding.rows(inner, since)))
     def history(pageId: Long, since: Instant) =
       entered(index, pageId)

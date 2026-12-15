@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import scala.collection.mutable
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
@@ -389,7 +388,7 @@ final class FakeSite(val site: Site):
         .sortBy(_.timestamp)
         .map(logEntry)
         .toVector
-    def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => Identity[S]): S =
+    def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => S): S =
       count("window")
       val rows =
         changes.toVector.filter(!_.timestamp.isBefore(since)).sortBy(_.timestamp).map { c =>

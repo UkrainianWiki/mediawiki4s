@@ -5,7 +5,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import sttp.shared.Identity
 
 /** The gates are observable: a job waits on a latch or a permit the test gives, never on a clock. A
   * latch's timeout only keeps a broken run from hanging; a passing run never reaches it.
@@ -81,7 +80,7 @@ class FanOutSpec extends AnyFlatSpec with Matchers:
 
   it should "throw the first failure in job order once every job has ended" in {
     val ended = AtomicInteger(0)
-    val jobs = Vector[() => Identity[Int]](
+    val jobs = Vector[() => Int](
       () => { ended.incrementAndGet(); 1 },
       () => { ended.incrementAndGet(); throw IllegalStateException("first") },
       () => { ended.incrementAndGet(); throw IllegalArgumentException("second") }

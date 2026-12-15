@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import sttp.client4.*
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
 /** One wiki of an attack, run through the real finder, planner and applier on a [[FakeSite]]:
@@ -105,5 +104,5 @@ object RunScene:
 
   /** `inner` whose recent changes leave out the rows `drop` selects (as a global hide does). */
   final class WindowDropping(inner: SiteReader, drop: Change => Boolean) extends Forwarding(inner):
-    override def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => Identity[S]): S =
+    override def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => S): S =
       inner.window(since, zero)((s, batch) => step(s, batch.filterNot(drop)))
