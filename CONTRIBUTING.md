@@ -35,6 +35,14 @@ The workflow `Snapshot refresh` runs only when a maintainer starts it; see
 Tests that call a live wiki are tagged `Integration` and run only with `MEDIAWIKI4S_INTEGRATION=1`.
 No workflow sets it, so they never run in CI.
 
+## Pull requests
+
+Every change reaches `main` through a pull request; the `main` ruleset refuses a direct push, a
+force push and a merge while a required check fails. It also requires every review thread to be
+resolved: each thread, CodeRabbit's or a person's, gets a reply (the commit that fixes the point,
+where a point not fixed is recorded as a follow-up, or why it does not apply) and is then resolved.
+A point left in an open thread would be lost at the squash.
+
 ## Code style
 
 Scalafmt decides the layout. Beyond it, hand-written code (the library, the bots and the tests)
