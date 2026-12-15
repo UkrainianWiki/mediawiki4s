@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Eight artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Nine artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -14,6 +14,7 @@ Eight artifacts, all under the organization `ua.org.wikimedia` and all at one ve
 | `mediawiki4s-cats` | the effect runtime for cats-effect and fs2 streams |
 | `mediawiki4s-zio` | the same for ZIO |
 | `mediawiki4s-pekko` | pekko-stream sources over `Future` |
+| `mediawiki4s-ox` | `Flow`s over the blocking API, for ox's direct style |
 | `mediawiki4s-ext-wikibase` | the Wikibase modules |
 | `mediawiki4s-ext-wikimedia` | the Wikimedia extension modules |
 
@@ -93,7 +94,7 @@ val titles = HttpClientCatsBackend.resource[IO]().use { backend =>
 println(titles.unsafeRunSync())
 ```
 
-With ZIO, `import ua.org.wikimedia.mediawiki4s.zio.syntax.{*, given}` adds `pager.zstream`. With pekko, `import ua.org.wikimedia.mediawiki4s.pekko.syntax.*` adds `pager.source`, a `Source` over a `Pager[Future, A]`.
+With ZIO, `import ua.org.wikimedia.mediawiki4s.zio.syntax.{*, given}` adds `pager.zstream`. With pekko, `import ua.org.wikimedia.mediawiki4s.pekko.syntax.*` adds `pager.source`, a `Source` over a `Pager[Future, A]`. With ox, `import ua.org.wikimedia.mediawiki4s.ox.syntax.*` adds `pager.flow`, an ox `Flow` over a `Pager[Identity, A]`.
 
 ## Logging in and editing
 

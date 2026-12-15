@@ -4,6 +4,7 @@ import java.net.URLEncoder
 import java.time.Instant
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import scala.annotation.tailrec
 import scala.concurrent.duration.*
 import scala.util.Try
 import sttp.client4.{
@@ -194,7 +195,8 @@ private[mediawiki4s] object Pipeline:
 
   /** The wait before the next attempt, or `None` when the failure is final. A write is retried only
     * when the server refused it or the connection was never made (judged by the transport
-    * exception's cause), because any other failure may have reached the wiki.
+    * exception's cause), because any other failure may have reached the wiki. A failure that an
+    * interrupt caused ([[interrupted]]) is final: the caller is being cancelled.
     */
   def retryDelay(
       policy: RetryPolicy,
@@ -204,6 +206,7 @@ private[mediawiki4s] object Pipeline:
       failedAttempts: Int
   ): Option[FiniteDuration] =
     val retryable = failure match
+      case f if interrupted(f)                          => false
       case HttpError(429, _, _)                         => true
       case e: ApiError if RefusedCodes(e.code)          => true
       case e: SttpClientException if failedToConnect(e) => true
@@ -219,6 +222,29 @@ private[mediawiki4s] object Pipeline:
         case e: ApiError if e.code == "maxlag" => wait max policy.lagFloor
         case _                                 => wait
     }
+
+  /** Whether the failure's cause chain holds an interrupt: an `InterruptedException` or a
+    * `ClosedByInterruptException`. An `InterruptedIOException` alone is not one: it is also how a
+    * socket timeout and OkHttp's call timeout are typed, and a read that an interrupt ended keeps
+    * the thread's interrupt flag set, which the retry loop checks.
+    */
+  private[api] def interrupted(failure: Throwable): Boolean =
+    @tailrec def go(current: Throwable, seen: Set[Throwable]): Boolean =
+      current match
+        case null                                            => false
+        case _ if seen(current)                              => false
+        case _: InterruptedException                         => true
+        case _: java.nio.channels.ClosedByInterruptException => true
+        case _                                               => go(current.getCause, seen + current)
+    go(failure, Set.empty)
+
+  /** Whether the failure ends a call that is being cancelled: an interrupt caused it
+    * ([[interrupted]]), or, on a runtime that cancels by interrupt
+    * ([[ApiRuntime.cancelsByInterrupt]]), it came while the thread's interrupt flag is set. Such a
+    * failure belongs to its caller only: it is neither retried nor shared with other callers.
+    */
+  private[mediawiki4s] def cancelled(runtime: ApiRuntime[?], failure: Throwable): Boolean =
+    interrupted(failure) || runtime.cancelsByInterrupt && Thread.currentThread().isInterrupted
 
   /** The line logged before a retry wait: the action, the reason (an HTTP status, an API error code
     * or an exception class), the wait and the attempt that failed. It carries no parameter value
@@ -431,7 +457,11 @@ private[mediawiki4s] final class Pipeline[F[_]](
         case Right(response)             => monad.unit(Right(response))
         case Left((failure, retryAfter)) =>
           retryDelay(policy, write, failure, retryAfter, attempt) match
-            case None                                     => monad.error(failure)
+            case None => monad.error(failure)
+            // a failure while the thread is interrupted (a virtual thread's socket read
+            // reports it as a transport failure and keeps the flag) is not retried, on a runtime
+            // whose calls an interrupt cancels
+            case Some(_) if cancelled(runtime, failure)   => monad.error(failure)
             case Some(_) if attempt >= policy.maxAttempts =>
               monad.error(RetriesExhausted(policy.maxAttempts, failure))
             case Some(wait) =>

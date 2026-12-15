@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.session
 
 import scala.util.control.{NoStackTrace, NonFatal}
 import sttp.monad.MonadError
-import ua.org.wikimedia.mediawiki4s.api.{ApiRuntime, Cell, Limiter}
+import ua.org.wikimedia.mediawiki4s.api.{ApiRuntime, Cell, Limiter, Pipeline}
 
 /** The tokens of one session (`csrf`, `rollback`, ...), fetched on first use and kept until they
   * are invalidated or cleared.
@@ -28,7 +28,9 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiRuntime, Cell, Limiter}
   * `assert`); callers that share a fetch receive the token of the one that ran it. A fetch may
   * decline to run by failing with [[TokenWallet.Declined]] (the caller's view of the session is out
   * of date): that failure goes to its caller only, is not recorded, and the callers waiting behind
-  * it fetch in turn.
+  * it fetch in turn. So does the failure of a fetch whose caller is being cancelled (an interrupt
+  * caused it, or the thread's interrupt flag is set on a runtime that cancels by interrupt:
+  * `Pipeline.cancelled`), which only that caller should see.
   *
   * `invalidate` and `clear` only change the cell and never take the permit, so a fetch may call
   * them (a re-login during a token fetch clears the wallet) without a deadlock.
@@ -93,7 +95,9 @@ private[mediawiki4s] final class TokenWallet[F[_]](runtime: ApiRuntime[F], monad
               }
               monad.handleError(fetched) {
                 case declined: TokenWallet.Declined => monad.error(declined)
-                case NonFatal(failure)              =>
+                // Its caller is being cancelled; the callers waiting behind it are not.
+                case failure if Pipeline.cancelled(runtime, failure) => monad.error(failure)
+                case NonFatal(failure)                               =>
                   monad.flatMap(cell.modify(s => (s.failed(tokenType, failure, scope), ()))) { _ =>
                     monad.error(failure)
                   }

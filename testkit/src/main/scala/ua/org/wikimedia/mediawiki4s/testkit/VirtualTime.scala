@@ -5,7 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiRuntime, Cell, Limiter}
 
 /** A runtime whose sleeps return at once. Each sleep is recorded in `slept` and advances
   * `monotonic`, which starts at zero; like the real runtimes, a sleep of zero or less is no sleep.
-  * Cells, limiters and `loop` come from the underlying runtime.
+  * Cells, limiters, `loop` and `cancelsByInterrupt` come from the underlying runtime.
   */
 final class VirtualTime[F[_]] private (underlying: ApiRuntime[F]) extends ApiRuntime[F]:
   private val sleeps: Cell[F, Vector[FiniteDuration]] = underlying.unsafeCell(Vector.empty)
@@ -23,6 +23,8 @@ final class VirtualTime[F[_]] private (underlying: ApiRuntime[F]) extends ApiRun
   def unsafeLimiter(permits: Int): Limiter[F] = underlying.unsafeLimiter(permits)
 
   def loop[S, B](initial: S)(step: S => F[Either[S, B]]): F[B] = underlying.loop(initial)(step)
+
+  override def cancelsByInterrupt: Boolean = underlying.cancelsByInterrupt
 
 object VirtualTime:
   def apply[F[_]](using underlying: ApiRuntime[F]): VirtualTime[F] = new VirtualTime(underlying)

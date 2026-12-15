@@ -625,6 +625,107 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
       }
   }
 
+  it should "never retry a failure that an interrupt caused" in {
+    val policy = RetryPolicy()
+    val request = sttp.client4.basicRequest.get(TestWiki.config.endpoint)
+    def read(cause: Exception) = new SttpClientException.ReadException(request, cause)
+    Pipeline.retryDelay(policy, false, new InterruptedException, None, 1) shouldBe None
+    // an interrupt nested deeper in the cause chain counts too
+    Pipeline.retryDelay(
+      policy,
+      false,
+      read(new java.io.IOException(new java.io.IOException(new InterruptedException))),
+      None,
+      1
+    ) shouldBe None
+    Pipeline.retryDelay(
+      policy,
+      false,
+      read(new java.nio.channels.ClosedByInterruptException),
+      None,
+      1
+    ) shouldBe None
+    // an InterruptedIOException is also how OkHttp reports its call timeout, and how a socket
+    // timeout is typed: on its own it stays retryable (an interrupted read keeps the thread's flag
+    // set, which the retry loop checks)
+    Pipeline.retryDelay(policy, false, read(new java.net.SocketTimeoutException), None, 1) shouldBe
+      Some(5.seconds)
+    Pipeline.retryDelay(
+      policy,
+      false,
+      read(new java.io.InterruptedIOException("timeout")),
+      None,
+      1
+    ) shouldBe Some(5.seconds)
+  }
+
+  "the interrupt check" should "end on a cause chain that loops" in {
+    // Throwable refuses itself as its cause, but two failures can name each other. The check runs
+    // on another thread, so a loop it never leaves fails this case instead of hanging the suite.
+    def looped(inner: Throwable): Throwable =
+      val outer = new java.io.IOException("outer")
+      val middle = new java.io.IOException("middle", inner)
+      outer.initCause(middle)
+      inner.initCause(outer)
+      outer
+    def check(failure: Throwable): Boolean =
+      Await.result(Future(Pipeline.interrupted(failure))(using ExecutionContext.global), 5.seconds)
+    check(looped(new java.io.IOException("inner"))) shouldBe false
+    check(looped(new InterruptedException)) shouldBe true
+  }
+
+  it should "not retry a read while the thread is interrupted, and rethrow the failure as it is" in {
+    val request = sttp.client4.basicRequest.get(TestWiki.config.endpoint)
+    val closed = new SttpClientException.ReadException(
+      request,
+      new java.net.SocketException("Closed by interrupt")
+    )
+    val backend = ScriptedBackend.sync(qStep(Reply.fail(closed)), qStep(ok))
+    // as a virtual thread's socket read does: the read fails and the interrupt flag stays set
+    val interrupting = new Backend[Identity]:
+      val monad: MonadError[Identity] = backend.monad
+      def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Response[T] =
+        if backend.sent.isEmpty then Thread.currentThread().interrupt()
+        backend.send(request)
+      def close(): Unit = ()
+    val time = VirtualTime[Identity]
+    val pipeline = new Pipeline(TestWiki.config, interrupting, time)
+    val thrown =
+      try intercept[SttpClientException.ReadException](pipeline.run(q))
+      finally Thread.interrupted() // clears the flag for the next test
+    // the script rebuilds the exception around the request it was sent; the cause is the one given
+    thrown.getCause should be theSameInstanceAs closed.getCause
+    // the second step stays unsent: no retry
+    (backend.sent.size, time.slept) shouldBe (1, Vector.empty)
+  }
+
+  it should "read the thread's interrupt flag only on a runtime that cancels by interrupt" in {
+    // A Future's callbacks run on pool threads, so a flag left set there says nothing about the
+    // call: its read is retried as any other failed read.
+    given ExecutionContext = ExecutionContext.parasitic
+    ApiRuntime.identityRuntime.cancelsByInterrupt shouldBe true
+    ApiRuntime.futureRuntime.cancelsByInterrupt shouldBe false
+    VirtualTime[Identity].cancelsByInterrupt shouldBe true
+    val request = sttp.client4.basicRequest.get(TestWiki.config.endpoint)
+    val closed = new SttpClientException.ReadException(
+      request,
+      new java.net.SocketException("Connection reset")
+    )
+    val backend = ScriptedBackend.future(qStep(Reply.fail(closed)), qStep(ok))
+    val flagging = new Backend[Future]:
+      val monad: MonadError[Future] = backend.monad
+      def send[T](request: GenericRequest[T, Any & Effect[Future]]): Future[Response[T]] =
+        if backend.sent.isEmpty then Thread.currentThread().interrupt()
+        backend.send(request)
+      def close(): Future[Unit] = Future.unit
+    val time = VirtualTime[Future]
+    val pipeline = new Pipeline(TestWiki.config, flagging, time)
+    try Await.result(pipeline.run(q), 5.seconds)
+    finally Thread.interrupted()
+    Await.result(time.slept, 5.seconds) shouldBe Vector(5.seconds)
+    backend.assertExhausted()
+  }
+
   "retryNotice" should "name the action, the reason, the wait and the attempt, and no value" in {
     val secret = "Secret_Title_42"
     val request = sttp.client4.basicRequest.get(

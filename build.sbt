@@ -23,6 +23,7 @@ val CatsEffectVersion = "3.7.0"
 val Fs2Version = "3.13.0"
 val ZioVersion = "2.1.25"
 val PekkoVersion = "1.1.3"
+val OxVersion = "1.1.3"
 
 // Live-API tests (Integration) and disposable-container tests (Container) run only on request.
 lazy val integrationSettings = Seq(
@@ -101,7 +102,7 @@ lazy val testkit = project
   )
 
 lazy val cats = project
-  .in(file("cats"))
+  .in(file("integrations/cats"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -117,7 +118,7 @@ lazy val cats = project
   )
 
 lazy val zio = project
-  .in(file("zio"))
+  .in(file("integrations/zio"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -133,7 +134,7 @@ lazy val zio = project
   )
 
 lazy val pekko = project
-  .in(file("pekko"))
+  .in(file("integrations/pekko"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -143,6 +144,20 @@ lazy val pekko = project
     libraryDependencies ++= Seq(
       "com.softwaremill.sttp.client4" %% "pekko-http-backend" % SttpVersion,
       "org.apache.pekko" %% "pekko-stream" % PekkoVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+lazy val ox = project
+  .in(file("integrations/ox"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    integrationSettings,
+    name := "mediawiki4s-ox",
+    description := "Ox flows for mediawiki4s in direct style",
+    libraryDependencies ++= Seq(
+      "com.softwaremill.ox" %% "core" % OxVersion,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )
@@ -286,15 +301,19 @@ lazy val bots = project
   .aggregate(botsCommon, botsOversight)
   .settings(compatNotPublished, publish / skip := true)
 
+// The effect-library adapters live under integrations/; the aggregate itself is not published.
+lazy val integrations = project
+  .in(file("integrations"))
+  .aggregate(cats, zio, pekko, ox)
+  .settings(compatNotPublished, publish / skip := true)
+
 lazy val root = project
   .in(file("."))
   .aggregate(
     model,
     core,
     testkit,
-    cats,
-    zio,
-    pekko,
+    integrations,
     extWikibase,
     extWikimedia,
     codegen,
@@ -311,7 +330,8 @@ extractDepSources := {
     (core / Test / updateClassifiers).value,
     (cats / Test / updateClassifiers).value,
     (zio / Test / updateClassifiers).value,
-    (pekko / Test / updateClassifiers).value
+    (pekko / Test / updateClassifiers).value,
+    (ox / Test / updateClassifiers).value
   )
   val outDir = target.value / "dep-sources"
   val log = streams.value.log

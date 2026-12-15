@@ -276,6 +276,7 @@ trait ApiRuntime[F[_]]:
   def unsafeCell[A](initial: A): Cell[F, A]         // allocation only, no I/O
   def unsafeLimiter(permits: Int): Limiter[F]
   def loop[S, B](initial: S)(step: S => F[Either[S, B]]): F[B]   // stack-safe
+  def cancelsByInterrupt: Boolean = false           // true where an interrupt cancels a call
 trait Cell[F[_], A]:
   def get: F[A]
   def modify[B](f: A => (A, B)): F[B]
