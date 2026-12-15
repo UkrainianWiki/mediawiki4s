@@ -9,7 +9,6 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.wikimedia.SetGlobalAccountStatus
 import ua.org.wikimedia.mediawiki4s.wikimedia.SetGlobalAccountStatusParams
 import ua.org.wikimedia.mediawiki4s.wikimedia.SiteMatrix
-import ua.org.wikimedia.mediawiki4s.wikimedia.SiteMatrixParams
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.GlobalStatusResult
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.HiddenLevel
 
@@ -52,20 +51,9 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
         }
     }
 
-  /** Every wiki of the farm, its url by its database name: the Wikimedia pack's `SiteMatrix`, every
-    * answer of it (SiteMatrix continues with its own key, which the pager does not follow).
-    */
+  /** Every wiki of the farm, its url by its database name (the Wikimedia pack's `SiteMatrix`). */
   private def siteMatrix: F[Map[String, String]] =
-    def from(
-        params: SiteMatrixParams,
-        read: Vector[MatrixFields.Row]
-    ): F[Vector[MatrixFields.Row]] =
-      for
-        page <- wiki.call(SiteMatrix(MatrixFields, params))
-        all = read ++ page.sites
-        rest <- page.next.fold(m.unit(all))(next => from(params.continue(next), all))
-      yield rest
-    from(SiteMatrixParams(), Vector.empty).map(_.map(s => s.dbname -> s.url).toMap)
+    wiki.pager(SiteMatrix(MatrixFields)).all.map(_.map(s => s.dbname -> s.url).toMap)
 
   /** The operator's rights on this wiki, the global groups' among them: what
     * `setglobalaccountstatus` checks.

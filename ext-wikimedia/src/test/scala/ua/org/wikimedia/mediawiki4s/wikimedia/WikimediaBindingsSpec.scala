@@ -508,7 +508,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       ) ++ pairs*
     )(reply)
 
-  "SiteMatrix" should "read the language groups' wikis, then the special ones, and the next answer" in {
+  "SiteMatrix" should "read the language groups' wikis, then the special ones, through query-continue" in {
     val first =
       """{"sitematrix":{"count":4,"0":{"site":[{"url":"https://xx.example.org","dbname":"xxwiki"},{"url":"https://xx.example.org/dict","dbname":"xxwiktionary","closed":true}]},"1":{"site":[]},"specials":[{"url":"https://office.example.org","dbname":"officewiki","private":true,"fishbowl":true}]},"query-continue":{"sitematrix":{"smcontinue":"special|zzwiki"}}}"""
     val second =
@@ -518,19 +518,14 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       sitematrix("smcontinue" -> "special|zzwiki")(Reply.json(second))
     )
     val fields = SiteMatrix.dbname ++ SiteMatrix.url ++ SiteMatrix.states
-    val page = wiki(backend).call(SiteMatrix(fields))
-    page.sites.map(s =>
-      (s.dbname, s.closed, s.restricted, s.fishbowl, s.nonglobal)
-    ) shouldBe Vector(
+    val sites = wiki(backend).pager(SiteMatrix(fields)).all
+    sites.map(s => (s.dbname, s.closed, s.restricted, s.fishbowl, s.nonglobal)) shouldBe Vector(
       ("xxwiki", false, false, false, false),
       ("xxwiktionary", true, false, false, false),
-      ("officewiki", false, true, true, false)
+      ("officewiki", false, true, true, false),
+      ("zzwiki", false, false, false, true)
     )
-    page.next shouldBe Some("special|zzwiki")
-    val last = wiki(backend).call(SiteMatrix(fields, SiteMatrixParams().continue(page.next.get)))
-    last.sites.map(s => (s.dbname, s.url, s.nonglobal)) shouldBe
-      Vector(("zzwiki", "https://zz.example.org", true))
-    last.next shouldBe None
+    sites.last.url shouldBe "https://zz.example.org"
     backend.assertExhausted()
   }
 
@@ -548,7 +543,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         "smlimit" -> "max"
       )(Reply.json("""{"errors":[{"code":"badvalue","text":"x","module":"main"}]}"""))
     )
-    the[ModuleUnavailable] thrownBy wiki(backend).call(SiteMatrix(SiteMatrix.dbname)) shouldBe
+    the[ModuleUnavailable] thrownBy wiki(backend).pager(SiteMatrix(SiteMatrix.dbname)).all shouldBe
       ModuleUnavailable("sitematrix")
     backend.assertExhausted()
   }
@@ -612,7 +607,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         "sitematrix",
         SiteMatrix(
           SiteMatrix.default ++ SiteMatrix.lang,
-          SiteMatrixParams().continue("special|zzwiki").state(SiteMatrixParams.State.Closed)
+          SiteMatrixParams().limit(10).state(SiteMatrixParams.State.Closed)
         ).request.params,
         Seq(snapshot.info("sitematrix"))
       ) shouldBe empty
@@ -695,7 +690,12 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     "SiteMatrix.apply()" -> (() => SiteMatrix().request.params),
     "SiteMatrix.apply(Fields)" -> (() => SiteMatrix(SiteMatrix.dbname).request.params),
     "SiteMatrix.apply(Fields, SiteMatrixParams)" ->
-      (() => SiteMatrix(SiteMatrix.dbname, SiteMatrixParams().continue("x")).request.params)
+      (() =>
+        SiteMatrix(
+          SiteMatrix.dbname,
+          SiteMatrixParams().state(SiteMatrixParams.State.Closed)
+        ).request.params
+      )
   )
 
   it should "send the limit max from every entry point of a module with a limit" in {
