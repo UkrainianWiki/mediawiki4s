@@ -227,11 +227,11 @@ object Report:
         } ++
         sp.suppressions.map { s =>
           val page = s.pageId.fold("")(p => s" page=$p")
-          s"suppress $id type=${s.itemType}$page ids=${s.ids.mkString(",")} " +
+          s"suppress $id type=${s.itemType.toString}$page ids=${s.ids.mkString(",")} " +
             s"hide=${parts(s.hide, ",")}"
         } ++
         sp.handOffs.map { h =>
-          val what = h.item.fold("-")(i => s"${i.itemType}:${i.id}")
+          val what = h.item.fold("-")(i => s"${i.itemType.toString}:${i.id}")
           s"handoff $id reason=${reason(h.reason)} item=$what hide=${parts(h.parts, ",")} " +
             s"link=${h.link.getOrElse("-")}"
         }
@@ -246,7 +246,7 @@ object Report:
     case Outcome.Refused(code)     => s"refused $code"
     case Outcome.Failed(described) => s"failed $described"
 
-  private def item(ref: ItemRef): String = s"${ref.itemType} ${ref.id}"
+  private def item(ref: ItemRef): String = s"${ref.itemType.toString} ${ref.id}"
 
   private def list(refs: Vector[ItemRef]): String =
     if refs.isEmpty then "" else refs.map(item).mkString(" (", ", ", ")")

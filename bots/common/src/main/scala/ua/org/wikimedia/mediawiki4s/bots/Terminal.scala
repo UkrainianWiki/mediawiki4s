@@ -18,7 +18,7 @@ trait Terminal:
   /** An answer typed with the echo on; `""` at the end of the input. */
   def readLine(prompt: String): String
 
-  def println(line: String): Unit
+  def println(line: String): Unit // scalafix:ok DisableSyntax.println
 
 object Terminal:
 
@@ -40,6 +40,6 @@ object Terminal:
         }
       def readLine(prompt: String): String =
         Option(c.readLine("%s", prompt)).getOrElse("")
-      def println(line: String): Unit =
-        c.writer().println(line)
+      def println(line: String): Unit = // scalafix:ok DisableSyntax.println
+        c.writer().println(line) // scalafix:ok DisableSyntax.println
         c.writer().flush()

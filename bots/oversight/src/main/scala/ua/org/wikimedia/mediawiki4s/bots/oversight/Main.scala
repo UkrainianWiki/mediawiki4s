@@ -4,9 +4,12 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
-import sttp.client4.{Backend, DefaultSyncBackend}
+import sttp.client4.Backend
+import sttp.client4.DefaultSyncBackend
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
+import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
@@ -68,36 +71,46 @@ object Main:
     val backend = DefaultSyncBackend()
     def config(site: Site) = BotConfig.forSite(site, userAgent, terminal.println)
     val opened = ConcurrentLinkedQueue[OpenSite]()
-    var central = Option.empty[LoggingInCentral]
+    // A refused central configuration (a Wikimedia host without a contact) still closes the
+    // backend below.
     try
-      // A refused central configuration (a Wikimedia host without a contact) still closes the
-      // backend below.
-      central = Option.when(options.global || options.lock)(
+      val central = Option.when(options.global || options.lock)(
         LoggingInCentral(credentials, config(options.central), backend)
       )
-      Run(
-        options,
-        operator,
-        site =>
-          val o = Sites.open(site, credentials, config(site), backend, options.writers)
-          opened.add(o)
-          o
-        ,
-        site => WikiSiteReader(site, Sites.anonymous(config(site), backend)),
-        central,
-        o =>
-          o.writers.indices.toVector.map(i =>
-            WikiSiteReader(o.site, if i == 0 then o.wiki else o.writers(i))
-          ),
-        o => o.writers.map(WikiSiteWriter(o.site, _)),
-        Parallel.threads,
-        () => Instant.now()
-      )
+      try run(options, operator, credentials, config, backend, opened, central)
+      finally central.foreach(_.logOut())
     finally
       opened.asScala.foreach(o => (o.wiki +: o.writers).distinct.foreach(logOut))
-      central.foreach(_.logOut())
       try backend.close()
       catch case NonFatal(_) => ()
+
+  private def run(
+      options: Options,
+      operator: Operator,
+      credentials: Credentials,
+      config: Site => WikiConfig,
+      backend: Backend[Identity],
+      opened: ConcurrentLinkedQueue[OpenSite],
+      central: Option[LoggingInCentral]
+  ): RunResult =
+    Run(
+      options,
+      operator,
+      site =>
+        val o = Sites.open(site, credentials, config(site), backend, options.writers)
+        opened.add(o)
+        o
+      ,
+      site => WikiSiteReader(site, Sites.anonymous(config(site), backend)),
+      central,
+      o =>
+        o.writers.indices.toVector.map(i =>
+          WikiSiteReader(o.site, if i == 0 then o.wiki else o.writers(i))
+        ),
+      o => o.writers.map(WikiSiteWriter(o.site, _)),
+      Parallel.threads,
+      () => Instant.now()
+    )
 
   private def logOut(wiki: Wiki[Identity]): Unit =
     try wiki.session.logout
@@ -109,20 +122,16 @@ object Main:
       config: WikiConfig,
       backend: Backend[Identity]
   ) extends Central[Identity]:
-    private var session: Option[Wiki[Identity]] = None
-    private var port: Option[WikiCentral[Identity]] = None
+    // Constructing a wiki sends nothing, and logging out one that never logged in sends nothing.
+    private val wiki = Wiki(config, backend)
 
-    private def central: WikiCentral[Identity] = port.getOrElse {
-      val wiki = Wiki(config, backend)
+    // A failed login leaves it unset, so the next use logs in again.
+    private lazy val central: WikiCentral[Identity] =
       val _ = wiki.session.login(credentials)
-      session = Some(wiki)
-      val opened = WikiCentral(wiki)
-      port = Some(opened)
-      opened
-    }
+      WikiCentral(wiki)
 
     def account(name: String): Option[GlobalAccount] = central.account(name)
     def rights: Set[String] = central.rights
     def lock(name: String, hide: Boolean, reason: String): Outcome =
       central.lock(name, hide, reason)
-    def logOut(): Unit = session.foreach(Main.logOut)
+    def logOut(): Unit = Main.logOut(wiki)

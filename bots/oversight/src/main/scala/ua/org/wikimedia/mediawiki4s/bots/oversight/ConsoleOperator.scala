@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Terminal
 final class ConsoleOperator(terminal: Terminal) extends Operator:
   import ConsoleOperator.*
 
-  private def say(line: String): Unit = terminal.println(line)
+  private def say(line: String): Unit = terminal.println(line) // scalafix:ok DisableSyntax.println
 
   private def ask(prompt: String): String =
     terminal.readLine(prompt).trim.toLowerCase(Locale.ROOT)

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots
 
-import ua.org.wikimedia.mediawiki4s.{UserAgent, WikiConfig}
+import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.WikiConfig
 
 /** The wiki configuration of a bot: nothing the wiki or the bot sent reaches its output but a code
   * and a module. A Wikimedia host without an operator contact in the User-Agent is a

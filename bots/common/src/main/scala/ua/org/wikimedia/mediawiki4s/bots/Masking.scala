@@ -19,6 +19,9 @@ object Masking:
 
   val Block: Char = '█'
 
+  /** Where text is left out around the kept spans. */
+  private val Ellipsis = "…"
+
   /** The characters of text kept on each side of a masked span by default. */
   val DefaultContext: Int = 24
 
@@ -43,11 +46,11 @@ object Masking:
           Span(math.max(s.from - context, 0), math.min(s.until + context, text.length))
         )
       )
-      val out = new StringBuilder
-      var position = 0
-      for span <- kept do
-        if span.from > position || (span.from > 0 && position == 0) then out.append('…')
-        for i <- span.from until span.until do out.append(if hidden(i) then Block else text(i))
-        position = span.until
-      if position < text.length then out.append('…')
-      out.toString
+      // Each kept span after a gap (or after the start, when it does not start the text) begins
+      // with an ellipsis, and so does the end when the last span stops short of it.
+      val pieces = kept.zip(0 +: kept.map(_.until)).map { (span, before) =>
+        val gap = if span.from > before || (span.from > 0 && before == 0) then Ellipsis else ""
+        gap + (span.from until span.until).map(i => if hidden(i) then Block else text(i)).mkString
+      }
+      val end = kept.lastOption.fold(0)(_.until)
+      pieces.mkString + (if end < text.length then Ellipsis else "")

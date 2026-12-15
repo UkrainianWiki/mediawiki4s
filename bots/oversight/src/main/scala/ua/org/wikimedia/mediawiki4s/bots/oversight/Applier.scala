@@ -3,7 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import scala.util.control.NonFatal
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.bots.{Parallel, SafeError, Site}
+import ua.org.wikimedia.mediawiki4s.bots.Parallel
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
+import ua.org.wikimedia.mediawiki4s.bots.Site
 
 /** The fixed texts the bot sends; each may be overridden by an option. */
 final case class Texts(

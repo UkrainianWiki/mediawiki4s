@@ -3,15 +3,27 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
-import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, Continuation, PagedCall, Pager, ParamValue}
-import ua.org.wikimedia.mediawiki4s.bots.{Effects, Site}
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.api.Continuation
+import ua.org.wikimedia.mediawiki4s.api.PagedCall
+import ua.org.wikimedia.mediawiki4s.api.Pager
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.bots.Effects
+import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.generated.AllRevisionsParams
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, PageResult}
-import ua.org.wikimedia.mediawiki4s.session.{UserGroup, UserInfo}
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.session.UserGroup
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** The [[SiteReader]] of one wiki, each method one binding of the library, every list read to its
   * end. What the reader may not see reads as the library gives it: a hidden part is `None` and its

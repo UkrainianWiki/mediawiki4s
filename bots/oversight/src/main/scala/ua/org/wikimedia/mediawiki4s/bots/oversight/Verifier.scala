@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.bots.{Effects, Site}
+import ua.org.wikimedia.mediawiki4s.bots.Effects
+import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** The planned global lock as it bears on one wiki: `covers`, the global account is attached there;

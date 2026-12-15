@@ -3,7 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.bots.{Effects, Parallel}
+import ua.org.wikimedia.mediawiki4s.bots.Effects
+import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */

@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.session.UserRight
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.CentralAuthRights
 
 /** What stops the account: a global lock (with or without the hide) or a block on one wiki. */
@@ -42,8 +43,8 @@ final case class HandOff(
     link: Option[String]
 ):
   override def toString: String =
-    val what = item.fold("no item")(i => s"${i.itemType} ${i.id}")
-    s"HandOff(${site.id}, $what, ${Planner.partNames(parts)}, $reason, ${link.getOrElse("no link")})"
+    val what = item.fold("no item")(i => s"${i.itemType.toString} ${i.id}")
+    s"HandOff(${site.id}, $what, ${Planner.partNames(parts)}, ${reason.toString}, ${link.getOrElse("no link")})"
 
 /** What the bot does on one wiki, in this order: stop, clean edits, suppressions. Its text shows
   * the wiki's id and counts only.

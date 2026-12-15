@@ -1,11 +1,15 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import scala.annotation.tailrec
-import java.nio.file.{InvalidPathException, Path}
-import java.time.{Instant, LocalDate, ZoneOffset}
 import scala.util.Try
 import sttp.model.Uri
-import ua.org.wikimedia.mediawiki4s.bots.{Site, Sites}
+import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.bots.Sites
 
 /** What the operator asked for on the command line. Its text shows no value the operator gave (the
   * account name among them), only the shape of the run.
@@ -42,7 +46,7 @@ final case class Options(
     texts: Texts
 ):
   override def toString: String =
-    s"Options($level, ${sites.size} sites, global $global, lock $lock, writers $writers)"
+    s"Options(${level.toString}, ${sites.size} sites, global $global, lock $lock, writers $writers)"
 
 object Options:
 

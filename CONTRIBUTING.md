@@ -59,19 +59,26 @@ follows these rules:
   error type), never an `Int` status or a line it printed. Only the front end (a console, later a
   web application) turns them into text and exit codes.
 
-Tools check what they can, so far on the bots only (the library has findings left to fix first):
+Tools check what they can, so far on the bots only (the library has findings left to fix first);
+[docs/code-style-tooling.md](docs/code-style-tooling.md) gives the reasons, the tools left out and
+what remains before the library can be checked too:
 
-- **Scalafix** (`.scalafix.conf`): `DisableSyntax` (no `null`, `return` or XML, and no tuple
-  accessor `._N`), `RedundantSyntax`, and two rules of this repository in `scalafix-rules/`, loaded
-  from source: `NestedFlatMap` (a `flatMap` whose lambda ends in another `flatMap`) and
-  `NoMagicNumber` (a number other than -1, 0 and 1 that is not the whole right-hand side of a `val`
-  or an argument of an enum case's parent). Run `sbt "bots/scalafix --check"`, which CI's build job
-  runs; `sbt bots/scalafix` applies what a rule can rewrite (`RedundantSyntax`).
-- **The compiler** (`strictWarnings` in `build.sbt`): `-Wunused:all`, `-Wvalue-discard`,
-  `-Wnonunit-statement`, `-Wimplausible-patterns`, `-Wsafe-init` and `-Wshadow:all` with
-  `-Werror`; tests leave out the three that ScalaTest's matchers and DSL trip
-  (`-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init`). Discard a value on purpose with
-  `val _ = …`.
+- **Scalafix** (`.scalafix.conf`): `DisableSyntax` (no `var`, `null`, `return`, XML or pattern in a
+  `val`, no tuple accessor `._N`, no `println(` outside the console's edge), `RedundantSyntax`,
+  `OrganizeImports` (java and javax, scala, the rest, in one block), `ExplicitResultTypes`, and two
+  rules of this repository in `scalafix-rules/`, loaded from source: `NestedFlatMap` (a `flatMap`
+  whose lambda ends in another `flatMap`) and `NoMagicNumber` (a number other than -1, 0 and 1
+  that is not the whole right-hand side of a `val`, in the expression of a capitalised `val` or an
+  argument of an enum case's parent). Run
+  `sbt "bots/scalafix --check"`, which CI's build job runs; `sbt bots/scalafix` applies what a
+  rule can rewrite (imports, redundant syntax). A deliberate exception carries a reason and
+  `// scalafix:ok {Rule}` on its line.
+- **The compiler** (`styleChecks` in `build.sbt`): `-Wunused:all`, `-Wvalue-discard`,
+  `-Wnonunit-statement`, `-Wimplausible-patterns`, `-Wsafe-init`, `-Wshadow:all`,
+  `-Wtostring-interpolated` and `-Wrecurse-with-default` with `-Werror`; tests leave out the four
+  that ScalaTest's matchers and DSL, or interpolated test values, trip (`-Wvalue-discard`,
+  `-Wnonunit-statement`, `-Wsafe-init`, `-Wtostring-interpolated`). Discard a value on purpose with
+  `val _ = …`, and interpolate a value without its own `toString` as `${value.toString}`.
 
 ## Generated code
 
