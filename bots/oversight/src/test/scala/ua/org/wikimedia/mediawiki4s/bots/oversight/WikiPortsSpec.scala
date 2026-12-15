@@ -1237,7 +1237,12 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   private val siteMatrix =
-    Step.user("action" -> "sitematrix", "smsiteprop" -> "dbname|url", "smlimit" -> "max")(
+    Step.user(
+      "action" -> "sitematrix",
+      "smsiteprop" -> "dbname|url",
+      "smlangprop" -> "site",
+      "smlimit" -> "max"
+    )(
       Reply.fixture("oversight", "sitematrix")
     )
 

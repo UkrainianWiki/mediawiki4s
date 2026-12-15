@@ -3,18 +3,18 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalStatusError
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
 import ua.org.wikimedia.mediawiki4s.wikimedia.SetGlobalAccountStatus
 import ua.org.wikimedia.mediawiki4s.wikimedia.SetGlobalAccountStatusParams
+import ua.org.wikimedia.mediawiki4s.wikimedia.SiteMatrix
+import ua.org.wikimedia.mediawiki4s.wikimedia.SiteMatrixParams
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.GlobalStatusResult
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.HiddenLevel
 
 /** The [[Central]] port on the wiki where the operator acts on global accounts (CentralAuth), with
-  * the Wikimedia pack's `GlobalUserInfo` and `SetGlobalAccountStatus`.
+  * the Wikimedia pack's `GlobalUserInfo`, `SetGlobalAccountStatus` and `SiteMatrix`.
   */
 final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
   import WikiCentral.*
@@ -43,8 +43,8 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
             GlobalAccount(
               a.locked,
               a.editcount,
-              a.merged.map(w => site(w.wiki, matrix.get(w.wiki).fold(w.url)(_.url))),
-              placed.map(w => site(w, matrix(w).url)),
+              a.merged.map(w => site(w.wiki, matrix.getOrElse(w.wiki, w.url))),
+              placed.map(w => site(w, matrix(w))),
               unplaced,
               a.hidden
             )
@@ -52,16 +52,20 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
         }
     }
 
-  /** Every wiki of the farm by database name (`action=sitematrix`, all pages of it). */
-  private def siteMatrix: F[Map[String, MatrixSite]] =
-    val request = ApiRequest(
-      "sitematrix",
-      Vector(
-        "smsiteprop" -> ParamValue.Multi(Seq("dbname", "url")),
-        "smlimit" -> ParamValue.Single("max")
-      )
-    )
-    wiki.pager(request).all.map(_.flatMap(r => matrixSites(r.body)).toMap)
+  /** Every wiki of the farm, its url by its database name: the Wikimedia pack's `SiteMatrix`, every
+    * answer of it (SiteMatrix continues with its own key, which the pager does not follow).
+    */
+  private def siteMatrix: F[Map[String, String]] =
+    def from(
+        params: SiteMatrixParams,
+        read: Vector[MatrixFields.Row]
+    ): F[Vector[MatrixFields.Row]] =
+      for
+        page <- wiki.call(SiteMatrix(MatrixFields, params))
+        all = read ++ page.sites
+        rest <- page.next.fold(m.unit(all))(next => from(params.continue(next), all))
+      yield rest
+    from(SiteMatrixParams(), Vector.empty).map(_.map(s => s.dbname -> s.url).toMap)
 
   /** The operator's rights on this wiki, the global groups' among them: what
     * `setglobalaccountstatus` checks.
@@ -123,33 +127,5 @@ object WikiCentral:
           }
       s"now ${if locked then "locked" else "unlocked"}, $hide"
 
-  /** A wiki of the site matrix: its url, and whether it is closed (read-only) or private. */
-  private final case class MatrixSite(url: String, closed: Boolean, restricted: Boolean)
-
-  /** The wikis of one `action=sitematrix` answer: the `site` lists of the language groups (keys
-    * `"0"`, `"1"`, …) and the `specials` list, each with `dbname` and `url`; a wiki without either
-    * is left out (a private wiki's url may be withheld from the reader).
-    */
-  private def matrixSites(body: ujson.Value): Vector[(String, MatrixSite)] =
-    def flag(site: collection.Map[String, ujson.Value], key: String) =
-      site.get(key).exists(v => v != ujson.False && v != ujson.Null)
-    def sites(list: Option[ujson.Value]) = list.flatMap(_.arrOpt).toVector.flatten.flatMap {
-      _.objOpt.flatMap { site =>
-        for
-          db <- site.get("dbname").flatMap(_.strOpt)
-          url <- site.get("url").flatMap(_.strOpt)
-        yield db -> MatrixSite(
-          url,
-          flag(site, "closed"),
-          flag(site, "private")
-        )
-      }
-    }
-    for
-      matrix <- body.objOpt.flatMap(_.get("sitematrix")).flatMap(_.objOpt).toVector
-      (key, group) <- matrix.toVector
-      site <- key match
-        case "count"    => Vector.empty
-        case "specials" => sites(Some(group))
-        case _          => sites(group.objOpt.flatMap(_.get("site")))
-    yield site
+  /** What the bot reads of each wiki of the site matrix. */
+  private val MatrixFields = SiteMatrix.dbname ++ SiteMatrix.url

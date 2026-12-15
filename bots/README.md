@@ -332,8 +332,7 @@ what is still visible.
 
 ## Known gaps
 
-- Two raw requests, outside the library's typed bindings: the AbuseFilter log (`list=abuselog`,
-  `aflprop=ids`) and the site matrix on the central wiki (`action=sitematrix`). A CentralAuth farm
+- The site matrix is read on the central wiki (`action=sitematrix`), so a CentralAuth farm
   without SiteMatrix cannot run with `--global` or `--lock` (it fails closed).
 - Old file versions (`oldimage`, `filearchive`) are not searched: each file the account uploaded is
   handed off instead; the file page's text and summaries and the upload log are searched like any
