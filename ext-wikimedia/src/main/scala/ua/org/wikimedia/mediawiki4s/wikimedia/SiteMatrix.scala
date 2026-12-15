@@ -1,40 +1,37 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import ua.org.wikimedia.mediawiki4s.WikiError
-import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, required}
-import ua.org.wikimedia.mediawiki4s.wikimedia.model.SiteMatrixPage
 
-import BindingSupport.{objectOf, optionalKey, propParameter, sized, wireName}
+import BindingSupport.{objectOf, propParameter, sized, wireName}
 
 /** The parameters of `action=sitematrix` (SiteMatrix), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:SiteMatrix/API
   *
   * `siteprop` comes from the selected fields and `langprop` is always `site`: a value of either set
-  * here is not sent. `type` and `state` are sent as set.
+  * here is not sent. `type`, `state` and `limit` are sent as set; `continue` is the pager's.
   */
 export generated.SiteMatrixParams
 
 /** Response tier: selected.
   *
-  * The wikis of a farm, one answer at a time: [[SiteMatrixPage]], the wikis of the language groups
-  * and then the special ones, each a named tuple of the selected fields, and the value for the next
-  * answer. SiteMatrix continues with the older `query-continue` (`smcontinue`), which the pager
-  * does not follow, so this is an `ApiCall` of one answer, not a `PagedCall`: ask for the next with
-  * `params.continue(page.next.get)`. Every form sends `smlimit=max` (5,000 language groups and
-  * special wikis together, for every user), unless the params set a limit. The language groups' own
-  * fields (their names, direction) are not read: the raw tier has them. On a wiki without
-  * SiteMatrix the call fails with `ModuleUnavailable("sitematrix")`.
+  * The wikis of a farm, those of the language groups first and then the special ones, each a named
+  * tuple of the selected fields: a `PagedCall` for `wiki.pager`, which follows SiteMatrix's older
+  * `query-continue` (`smcontinue`) as it follows `continue`. Every form sends `smlimit=max` (5,000
+  * language groups and special wikis together, for every user), unless the params set a limit. The
+  * language groups' own fields (their names, direction) are not read: the raw tier has them. On a
+  * wiki without SiteMatrix the pager fails with `ModuleUnavailable("sitematrix")`.
   *
   * The fields are decided from SiteMatrix's `ApiSiteMatrix::execute` on its master branch (commit
   * `d2d1a5a`, 2026-12-15): the server builds every site property and keeps those `siteprop` asks
   * for, so a selected field is always sent; the states are keys the server sets to `true` only when
   * they hold, and only a special wiki can be private, fishbowl or not global.
   * {{{
-  * wiki.call(SiteMatrix(SiteMatrix.dbname ++ SiteMatrix.url ++ SiteMatrix.states)).sites
+  * wiki.pager(SiteMatrix(SiteMatrix.dbname ++ SiteMatrix.url ++ SiteMatrix.states)).all
   * }}}
   */
 object SiteMatrix:
@@ -75,20 +72,20 @@ object SiteMatrix:
   /** The server's default site props, `url|dbname|code|sitename`, with the states. */
   val default = url ++ dbname ++ code ++ sitename ++ states
 
-  /** The first answer, with [[default]]. */
-  def apply(): ApiCall[SiteMatrixPage[default.Row]] = apply(default)
+  /** Every wiki, with [[default]]. */
+  def apply(): PagedCall[default.Row] = apply(default)
 
-  /** The first answer, with the selected fields. */
-  def apply[N <: Tuple, V <: Tuple](fields: Fields[N, V]): ApiCall[SiteMatrixPage[RowOf[N, V]]] =
+  /** Every wiki, with the selected fields. */
+  def apply[N <: Tuple, V <: Tuple](fields: Fields[N, V]): PagedCall[RowOf[N, V]] =
     apply(fields, SiteMatrixParams())
 
-  /** The answer `params` describe (`continue` for the next one, `type`, `state`). */
+  /** The wikis `params` select (`type`, `state`), with the selected fields. */
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: SiteMatrixParams
-  ): ApiCall[SiteMatrixPage[RowOf[N, V]]] =
+  ): PagedCall[RowOf[N, V]] =
     val meta = SiteMatrixParams.meta
-    new ApiCall[SiteMatrixPage[RowOf[N, V]]]:
+    new PagedCall[RowOf[N, V]]:
       def request: ApiRequest =
         val langprop = wireName(meta, "langprop")
         val own = params.toParams.filterNot((name, _) => name == langprop)
@@ -98,7 +95,7 @@ object SiteMatrix:
             propParameter(meta, "siteprop", fields, own) :+ (langprop -> Multi(Seq(Site)))
           )
         )
-      def decode(response: ApiResponse): SiteMatrixPage[RowOf[N, V]] =
+      def decodeBatch(response: ApiResponse): Vector[RowOf[N, V]] =
         SiteMatrix.decode(fields, response)
       override def mapError(error: WikiError): WikiError = ModuleUnavailable.fromError(meta)(error)
 
@@ -111,7 +108,7 @@ object SiteMatrix:
   private def decode[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       response: ApiResponse
-  ): SiteMatrixPage[RowOf[N, V]] =
+  ): Vector[RowOf[N, V]] =
     val meta = SiteMatrixParams.meta
     val matrix = objectOf(
       response.body.objOpt.flatMap(_.get(meta.name)).getOrElse {
@@ -132,11 +129,4 @@ object SiteMatrix:
       }
       .flatten
       .toVector
-    val specials = matrix.value.get(Specials).fold(Vector.empty)(sitesOf(_, Specials))
-    val next = response.body.objOpt
-      .flatMap(_.get("query-continue"))
-      .flatMap(_.objOpt)
-      .flatMap(_.get(meta.name))
-      .flatMap(_.objOpt)
-      .flatMap(continued => optionalKey[String](continued, meta.name, wireName(meta, "continue")))
-    SiteMatrixPage(languages ++ specials, next)
+    languages ++ matrix.value.get(Specials).fold(Vector.empty)(sitesOf(_, Specials))
