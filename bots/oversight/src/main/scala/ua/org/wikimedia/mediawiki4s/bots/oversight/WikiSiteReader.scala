@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.generated.AllRevisionsParams
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, PageResult}
-import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.session.{UserGroup, UserInfo}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
 
 /** The [[SiteReader]] of one wiki, each method one binding of the library, every list read to its
@@ -307,7 +307,7 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
         .pager(Users.byNames(chunk, Users.identity ++ Users.groups))
         .all
         .map(_.collect {
-          case UserLookup.Found(u) if u.groups.contains(Groups.Bot) => u.name
+          case UserLookup.Found(u) if u.groups.contains(UserGroup.Bot.wire) => u.name
         })
     }
     found.map { inGroup =>

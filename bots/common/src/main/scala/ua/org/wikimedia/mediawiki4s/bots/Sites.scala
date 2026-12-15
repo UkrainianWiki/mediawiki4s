@@ -6,7 +6,7 @@ import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
-import ua.org.wikimedia.mediawiki4s.session.{Credentials, UserInfo}
+import ua.org.wikimedia.mediawiki4s.session.{Credentials, UserInfo, UserRight}
 
 /** A wiki the bot has logged in to. `wiki` reads, and `user` is the account it logged in as.
   * `writers` are the logged-in wikis the bot writes through, each with its own session and its own
@@ -29,7 +29,6 @@ object Sites:
   val DefaultWriters: Int = 4
 
   /** The right that lets one account write through several sessions at once. */
-  val NoRateLimit: String = "noratelimit"
 
   /** [[open]] with [[DefaultWriters]]. */
   def open(site: Site, credentials: Credentials, config: WikiConfig, backend: Backend[Identity])(
@@ -55,7 +54,7 @@ object Sites:
     require(writers >= 1, "writers must be at least 1")
     val wiki = Wiki(config, backend)
     val user = wiki.session.login(credentials)
-    if !user.hasRight(NoRateLimit) then OpenSite(site, wiki, user, Vector(wiki))
+    if !user.hasRight(UserRight.Noratelimit) then OpenSite(site, wiki, user, Vector(wiki))
     else
       val fast = config.copy(writeInterval = Duration.Zero)
       val opened = Vector.newBuilder[Wiki[Identity]]

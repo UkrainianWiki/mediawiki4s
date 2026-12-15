@@ -26,8 +26,19 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
     )
     user.highLimits shouldBe true
     user.multiValueLimit shouldBe UserInfo.HighMultiValueLimit
-    user.hasRight("upload") shouldBe true
-    user.hasRight("delete") shouldBe false
+    user.hasRight(UserRight.Upload) shouldBe true
+    user.hasRight(UserRight.Delete) shouldBe false
+    user.hasRight(UserRight.of("writeapi")) shouldBe true
+    user.hasRight(UserRight.Other("centralauth-lock")) shouldBe false
+    user.inGroup(UserGroup.Sysop) shouldBe true
+    user.inGroup(UserGroup.Bot) shouldBe false
+  }
+
+  "UserRight" should "name a stock right by its wiki name and keep any other as it is" in {
+    UserRight.Suppressrevision.wire shouldBe "suppressrevision"
+    UserRight.of("noratelimit") shouldBe UserRight.Noratelimit
+    UserRight.of("centralauth-lock") shouldBe UserRight.Other("centralauth-lock")
+    UserGroup.of("interface-admin") shouldBe UserGroup.InterfaceAdmin
   }
 
   it should "decode the userinfo fixture to the test kit's user" in {

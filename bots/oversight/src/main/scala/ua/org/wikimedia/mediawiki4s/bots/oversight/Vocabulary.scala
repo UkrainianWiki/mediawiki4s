@@ -1,30 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.modules.generated.{LogEventsParams, RecentChangesParams}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
 
-/** The user rights the bot checks or shows. */
-private[oversight] object Rights:
-  val Edit = "edit"
-  val Block = "block"
-  val SuppressRevision = "suppressrevision"
-  val DeletedText = "deletedtext"
-  val NoRateLimit: String = ua.org.wikimedia.mediawiki4s.bots.Sites.NoRateLimit
-  val ApiHighLimits = "apihighlimits"
-  val CentralAuthLock = "centralauth-lock"
-  val CentralAuthSuppress = "centralauth-suppress"
-
-/** The user groups the bot reads. */
-private[oversight] object Groups:
-  val Bot = "bot"
-
-/** The log types and actions the bot reads. */
+/** The log types and actions the bot reads, the types as the wiki enumerates them
+  * (`LogEventsParams.Type`).
+  */
 private[oversight] object LogTypes:
-  val Upload = "upload"
-  val NewUsers = "newusers"
-  val Delete = "delete"
+  val Upload: String = LogEventsParams.Type.Upload.wire
+  val NewUsers: String = LogEventsParams.Type.Newusers.wire
+  val Delete: String = LogEventsParams.Type.Delete.wire
 
   /** A deletion made with suppression is logged under this type. */
-  val Suppress = "suppress"
+  val Suppress: String = LogEventsParams.Type.Suppress.wire
 
   /** The actions of a page deletion (`delete`, also as `suppress`). */
   val PageDeletions: Set[String] = Set("delete", "delete_redir", "delete_redir2")
@@ -33,13 +21,13 @@ private[oversight] object LogTypes:
   def isPageDeletion(logType: String, action: String): Boolean =
     PageDeletions(action) && (logType == Delete || logType == Suppress)
 
-/** The kinds of a window row ([[Change.kind]]) the bot writes itself; the recent changes give
-  * theirs as the wiki names them.
+/** The kinds of a window row ([[Change.kind]]) the bot writes itself, as the wiki enumerates them
+  * (`RecentChangesParams.Type`); the recent changes give theirs as the wiki names them.
   */
 private[oversight] object ChangeKinds:
-  val New = "new"
-  val Edit = "edit"
-  val Log = "log"
+  val New: String = RecentChangesParams.Type.New.wire
+  val Edit: String = RecentChangesParams.Type.Edit.wire
+  val Log: String = RecentChangesParams.Type.Log.wire
 
 /** The links of a hand-off, made of ids only: never a title. */
 private[oversight] object Links:

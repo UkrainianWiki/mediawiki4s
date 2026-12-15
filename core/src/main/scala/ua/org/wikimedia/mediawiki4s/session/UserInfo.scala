@@ -20,10 +20,13 @@ final case class UserInfo(
     rights: Set[String],
     rateLimits: Map[String, Map[String, RateLimit]]
 ):
-  def hasRight(right: String): Boolean = rights.contains(right)
+  def hasRight(right: UserRight): Boolean = rights.contains(right.wire)
 
-  /** The higher API limits (500 values per multi-value parameter instead of 50). */
-  def highLimits: Boolean = hasRight("apihighlimits")
+  def inGroup(group: UserGroup): Boolean = groups.contains(group.wire)
+
+  /** The higher API limits (`apihighlimits`: 500 values per multi-value parameter instead of 50).
+    */
+  def highLimits: Boolean = hasRight(UserRight.Apihighlimits)
 
   /** How many values this user may send in one multi-value parameter (`ids`, `titles`, …):
     * [[UserInfo.HighMultiValueLimit]] with `apihighlimits`, else [[UserInfo.MultiValueLimit]].

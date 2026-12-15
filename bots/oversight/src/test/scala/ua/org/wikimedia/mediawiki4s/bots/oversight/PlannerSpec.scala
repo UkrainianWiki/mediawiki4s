@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.{Masking, Site}
-import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
 
@@ -190,14 +190,15 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     pb.stop shouldBe None
     pb.clean shouldBe empty
     pb.suppressions shouldBe empty
-    val noSuppress = pb.handOffs.filter(_.reason == HandOffReason.NoRight("suppressrevision"))
+    val noSuppress =
+      pb.handOffs.filter(_.reason == HandOffReason.NoRight(UserRight.Suppressrevision))
     noSuppress.flatMap(_.item).map(_.id) shouldBe Vector(10, 21, 30)
     // Without `edit` the current text is not cleaned, and a current revision cannot be hidden.
     noSuppress.find(_.item.exists(_.id == 21)).map(_.parts) shouldBe Some(Set(Part.Author))
     pb.handOffs
-      .filter(_.reason == HandOffReason.NoRight("edit"))
+      .filter(_.reason == HandOffReason.NoRight(UserRight.Edit))
       .map(h => (h.item.map(_.id), h.parts)) shouldBe Vector((Some(21L), Set(Part.Text)))
-    pb.handOffs.filter(_.reason == HandOffReason.NoRight("block")).map(_.parts) shouldBe
+    pb.handOffs.filter(_.reason == HandOffReason.NoRight(UserRight.Block)).map(_.parts) shouldBe
       Vector(Set(Part.Author))
   }
 
