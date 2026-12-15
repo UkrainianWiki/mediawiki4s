@@ -1,9 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
+import sttp.monad.IdentityMonad
 import sttp.monad.MonadError
-import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.bots.Effects
+import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
@@ -116,13 +116,16 @@ final case class FileUpload(logId: Long, pageId: Option[Long])
 object Finder:
 
   /** [[find]] with one reader, every read in turn. */
-  def find[F[_]](
-      reader: SiteReader[F],
+  // Until Parallel loses its effect type.
+  private given MonadError[Identity] = IdentityMonad
+
+  def find(
+      reader: SiteReader[Identity],
       sensitive: Sensitive,
       options: FindOptions,
       now: Instant
-  )(using m: MonadError[F]): F[SiteFindings] =
-    find(Vector(reader), Parallel.sequential[F], sensitive, options, now)
+  ): SiteFindings =
+    find(Vector(reader), Parallel.sequential[Identity], sensitive, options, now)
 
   /** The findings of one wiki read through `readers`, one per worker of the wiki (each logged in as
     * the operator): the account-level reads on the first, each page's reads on the worker of its
@@ -130,86 +133,77 @@ object Finder:
     * reader gives. Every text read is also checked for near misses ([[NearMissReader]]), whose
     * count is `nearMisses`.
     */
-  def find[F[_]](
-      readers: Vector[SiteReader[F]],
-      parallel: Parallel[F],
+  def find(
+      readers: Vector[SiteReader[Identity]],
+      parallel: Parallel[Identity],
       sensitive: Sensitive,
       options: FindOptions,
       now: Instant
-  )(using m: MonadError[F]): F[SiteFindings] =
+  ): SiteFindings =
     require(readers.nonEmpty, "at least one reader")
     val seen = NearMisses()
     val counted =
       readers.map(NearMissReader(_, sensitive.textMatcher, sensitive.metaMatcher, seen))
-    findAll(counted, parallel, sensitive, options, now).map(_.copy(nearMisses = seen.count))
+    findAll(counted, parallel, sensitive, options, now).copy(nearMisses = seen.count)
 
-  private def findAll[F[_]](
-      readers: Vector[SiteReader[F]],
-      parallel: Parallel[F],
+  private def findAll(
+      readers: Vector[SiteReader[Identity]],
+      parallel: Parallel[Identity],
       sensitive: Sensitive,
       options: FindOptions,
       now: Instant
-  )(using m: MonadError[F]): F[SiteFindings] =
+  ): SiteFindings =
     val reader = readers.head
     val name = sensitive.name
-    for
-      account <- reader.account(name)
-      abuse <- reader.abuseLog(name)
-      seeds <- readSeeds(reader, name)
-      uploaded <- uploads(reader, seeds.by)
-      seedLogs = seeds.logs.flatMap(FinderItems(reader.site, sensitive).log)
-      nothing = SiteFindings(
-        reader.site,
-        account,
-        FinderItems.merged(seedLogs),
-        Vector.empty,
-        Vector.empty,
-        abuse,
-        Vector.empty,
-        windowStart = None,
-        startedAt = now,
-        uploads = uploaded
-      )
-      findings <- (seeds.firstAction ++ options.since).minOption match
-        case None     => m.unit(nothing)
-        case Some(t0) =>
-          FinderRun(readers, parallel, sensitive, options, t0).run(seeds).map { found =>
-            nothing.copy(
-              findings = found.findings,
-              dirtyPages = found.dirtyPages,
-              titleHits = found.titleHits,
-              unreadable = found.unreadable,
-              windowStart = Some(t0)
-            )
-          }
-    yield findings
+    val account = reader.account(name)
+    val abuse = reader.abuseLog(name)
+    val seeds = readSeeds(reader, name)
+    val uploaded = uploads(reader, seeds.by)
+    val seedLogs = seeds.logs.flatMap(FinderItems(reader.site, sensitive).log)
+    val nothing = SiteFindings(
+      reader.site,
+      account,
+      FinderItems.merged(seedLogs),
+      Vector.empty,
+      Vector.empty,
+      abuse,
+      Vector.empty,
+      windowStart = None,
+      startedAt = now,
+      uploads = uploaded
+    )
+    (seeds.firstAction ++ options.since).minOption match
+      case None     => nothing
+      case Some(t0) =>
+        val found = FinderRun(readers, parallel, sensitive, options, t0).run(seeds)
+        nothing.copy(
+          findings = found.findings,
+          dirtyPages = found.dirtyPages,
+          titleHits = found.titleHits,
+          unreadable = found.unreadable,
+          windowStart = Some(t0)
+        )
 
   /** The files of the account's upload log entries, oldest first, one per file: by the page the
     * entry was made for (`logpage`, which follows the file through moves), or for an entry without
     * one by its title, or else by the entry; each with its page id while that page exists (one read
     * of the ids).
     */
-  private def uploads[F[_]](reader: SiteReader[F], by: Vector[Log])(using
-      m: MonadError[F]
-  ): F[Vector[FileUpload]] =
+  private def uploads(reader: SiteReader[Identity], by: Vector[Log]): Vector[FileUpload] =
     val entries = by
       .filter(_.logType == LogTypes.Upload)
       .distinctBy(l =>
         l.pageId.map(Left(_)).getOrElse(Right(l.title.map((l.ns, _)).toLeft(l.logId)))
       )
-    reader.existing(entries.flatMap(_.pageId)).map { existing =>
-      entries.map(l => FileUpload(l.logId, l.pageId.filter(existing)))
-    }
+    val existing = reader.existing(entries.flatMap(_.pageId))
+    entries.map(l => FileUpload(l.logId, l.pageId.filter(existing)))
 
-  private def readSeeds[F[_]](reader: SiteReader[F], name: String)(using
-      m: MonadError[F]
-  ): F[Seeds] =
-    for
-      contribs <- reader.contributions(name)
-      deleted <- reader.deletedContributions(name)
-      by <- reader.logsBy(name)
-      about <- Effects.each(AccountPages(name).titles)(page => reader.logsAbout(page.title))
-    yield Seeds(contribs, deleted, by, about.flatten.distinctBy(_.logId))
+  private def readSeeds(reader: SiteReader[Identity], name: String): Seeds =
+    val contribs = reader.contributions(name)
+    val deleted = reader.deletedContributions(name)
+    val by = reader.logsBy(name)
+    val about = AccountPages(name).titles.flatMap(page => reader.logsAbout(page.title))
+    Seeds(contribs, deleted, by, about.distinctBy(_.logId))
 
 /** `by`: the account's log entries as performer; `about`: those about its user pages. */
 private[oversight] final case class Seeds(

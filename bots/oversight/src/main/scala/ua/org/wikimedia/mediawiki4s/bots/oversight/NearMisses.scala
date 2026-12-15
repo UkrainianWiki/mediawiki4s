@@ -2,8 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
-import sttp.monad.MonadError
-import sttp.monad.syntax.*
+import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
@@ -28,13 +27,12 @@ private[oversight] final class NearMisses:
   * and summaries, titles, log targets and parameters and authors against `meta`. The answers pass
   * unchanged.
   */
-private[oversight] final class NearMissReader[F[_]](
-    inner: SiteReader[F],
+private[oversight] final class NearMissReader(
+    inner: SiteReader[Identity],
     text: Matcher,
     meta: Matcher,
     seen: NearMisses
-)(using m: MonadError[F])
-    extends SiteReader[F]:
+) extends SiteReader[Identity]:
 
   private def rev(r: Rev): Unit =
     seen.note(s"rev:${r.revId}", meta, r.comment.toVector ++ r.user :+ r.title)
@@ -54,37 +52,40 @@ private[oversight] final class NearMissReader[F[_]](
   private def pages(ps: Vector[PageRef]): Unit =
     ps.foreach(p => seen.note(s"page:${p.pageId}", meta, Vector(p.title)))
 
-  private def tap[A](fa: F[A])(f: A => Unit): F[A] = fa.map { a => f(a); a }
+  /** `a`, once `f` has noted it. */
+  private def tap[A](a: A)(f: A => Unit): A =
+    f(a)
+    a
 
   def site: Site = inner.site
-  def operator: F[UserInfo] = inner.operator
-  def oversighters: F[Int] = inner.oversighters
-  def account(name: String): F[Option[LocalAccount]] = inner.account(name)
-  def contributions(name: String): F[Vector[Rev]] = tap(inner.contributions(name))(_.foreach(rev))
-  def deletedContributions(name: String): F[Vector[ArchivedRev]] =
+  def operator: UserInfo = inner.operator
+  def oversighters: Int = inner.oversighters
+  def account(name: String): Option[LocalAccount] = inner.account(name)
+  def contributions(name: String): Vector[Rev] = tap(inner.contributions(name))(_.foreach(rev))
+  def deletedContributions(name: String): Vector[ArchivedRev] =
     tap(inner.deletedContributions(name))(_.foreach(archived))
-  def deletedOf(ns: Int, title: String): F[Vector[ArchivedRev]] =
+  def deletedOf(ns: Int, title: String): Vector[ArchivedRev] =
     tap(inner.deletedOf(ns, title))(_.foreach(archived))
-  def logsBy(name: String): F[Vector[Log]] = tap(inner.logsBy(name))(_.foreach(log))
-  def logsAbout(title: String): F[Vector[Log]] = tap(inner.logsAbout(title))(_.foreach(log))
-  def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => F[S]): F[S] =
+  def logsBy(name: String): Vector[Log] = tap(inner.logsBy(name))(_.foreach(log))
+  def logsAbout(title: String): Vector[Log] = tap(inner.logsAbout(title))(_.foreach(log))
+  def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => S): S =
     inner.window(since, zero) { (s, batch) =>
       batch.foreach(change)
       step(s, batch)
     }
-  def history(pageId: Long, since: Instant): F[Vector[Rev]] =
+  def history(pageId: Long, since: Instant): Vector[Rev] =
     tap(inner.history(pageId, since))(_.foreach(rev))
-  def revisions(revIds: Seq[Long]): F[Vector[Rev]] = tap(inner.revisions(revIds))(_.foreach(rev))
-  def content(revIds: Seq[Long]): F[Map[Long, Option[String]]] =
+  def revisions(revIds: Seq[Long]): Vector[Rev] = tap(inner.revisions(revIds))(_.foreach(rev))
+  def content(revIds: Seq[Long]): Map[Long, Option[String]] =
     tap(inner.content(revIds))(_.foreach((id, t) => seen.note(s"text:$id", text, t)))
-  def diff(from: Long, to: Long): F[Option[Diff]] =
+  def diff(from: Long, to: Long): Option[Diff] =
     tap(inner.diff(from, to))(_.foreach { d =>
       seen.note(s"diff:$from:$to", text, Vector(d.removed.mkString("\n"), d.added.mkString("\n")))
     })
-  def backlinks(title: String): F[Vector[PageRef]] = tap(inner.backlinks(title))(pages)
-  def subpages(ns: Int, prefix: String): F[Vector[PageRef]] = tap(inner.subpages(ns, prefix))(pages)
-  def search(query: String): F[Vector[PageRef]] = tap(inner.search(query))(pages)
-  def abuseLog(name: String): F[Vector[Long]] = inner.abuseLog(name)
-  def bots(names: Seq[String]): F[Set[String]] = inner.bots(names)
-  def existing(pageIds: Seq[Long]): F[Set[Long]] = inner.existing(pageIds)
-  def pages(titles: Seq[String]): F[Vector[PageRef]] = tap(inner.pages(titles))(pages)
+  def backlinks(title: String): Vector[PageRef] = tap(inner.backlinks(title))(pages)
+  def subpages(ns: Int, prefix: String): Vector[PageRef] = tap(inner.subpages(ns, prefix))(pages)
+  def search(query: String): Vector[PageRef] = tap(inner.search(query))(pages)
+  def abuseLog(name: String): Vector[Long] = inner.abuseLog(name)
+  def bots(names: Seq[String]): Set[String] = inner.bots(names)
+  def existing(pageIds: Seq[Long]): Set[Long] = inner.existing(pageIds)
+  def pages(titles: Seq[String]): Vector[PageRef] = tap(inner.pages(titles))(pages)
