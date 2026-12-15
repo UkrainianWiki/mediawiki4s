@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
@@ -79,8 +78,8 @@ final case class Verification(
 object Verifier:
 
   def verify(
-      operator: SiteReader[Identity],
-      anonymous: SiteReader[Identity],
+      operator: SiteReader,
+      anonymous: SiteReader,
       name: String,
       plan: SitePlan,
       findings: SiteFindings,
@@ -183,7 +182,7 @@ object Verifier:
     * titles of the window rows of planned log entries.
     */
   private def hiddenStates(
-      reader: SiteReader[Identity],
+      reader: SiteReader,
       name: String,
       items: Vector[PlannedItem],
       ns: Map[String, Int],
@@ -204,7 +203,7 @@ object Verifier:
     revStates ++ archived ++ logStates(reader, name, logIds, logRows)
 
   private def archiveStates(
-      reader: SiteReader[Identity],
+      reader: SiteReader,
       name: String,
       archives: Vector[ItemRef],
       rowNs: Map[String, Int]
@@ -219,7 +218,7 @@ object Verifier:
       (own ++ read).map(r => ItemKey(ItemType.Archive, r.revId) -> r.hidden).toMap
 
   private def logStates(
-      reader: SiteReader[Identity],
+      reader: SiteReader,
       name: String,
       ids: Set[Long],
       rows: Vector[LogRow]
@@ -240,7 +239,7 @@ object Verifier:
     * suppressed and still matches; a text that cannot be read counts as matching.
     */
   private def cleanedPages(
-      reader: SiteReader[Identity],
+      reader: SiteReader,
       me: String,
       plan: SitePlan,
       findings: SiteFindings,

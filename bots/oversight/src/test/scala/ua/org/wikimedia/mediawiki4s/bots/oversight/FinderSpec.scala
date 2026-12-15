@@ -531,7 +531,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       bot: Boolean,
       text: String,
       base: String = "intro\nend",
-      wrap: SiteReader[sttp.shared.Identity] => SiteReader[sttp.shared.Identity] = identity
+      wrap: SiteReader => SiteReader = identity
   ): (Long, PageState) =
     val fake = FakeSite(site)
     fake.grant("suppressrevision", "deletedtext")
@@ -604,7 +604,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
   }
 
   /** `inner` whose diffs the reader may not see. */
-  private final class NoDiff(inner: SiteReader[sttp.shared.Identity]) extends Forwarding(inner):
+  private final class NoDiff(inner: SiteReader) extends Forwarding(inner):
     override def diff(from: Long, to: Long) = None
 
   /** `inner` for one worker of several: every read runs under `lock`, since the fake is not safe
@@ -612,11 +612,11 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     * lock.
     */
   private final class Worker(
-      inner: SiteReader[sttp.shared.Identity],
+      inner: SiteReader,
       lock: ReentrantLock,
       index: Int,
       entered: (Int, Long) => Unit
-  ) extends SiteReader[sttp.shared.Identity]:
+  ) extends SiteReader:
     private def locked[A](read: => A): A =
       lock.lock()
       try read

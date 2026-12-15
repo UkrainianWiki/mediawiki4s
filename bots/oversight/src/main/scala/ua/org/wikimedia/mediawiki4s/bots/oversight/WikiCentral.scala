@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import sttp.monad.MonadError
-import sttp.monad.syntax.*
+import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalStatusError
@@ -15,10 +14,8 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.model.HiddenLevel
 /** The [[Central]] port on the wiki where the operator acts on global accounts (CentralAuth), with
   * the Wikimedia pack's `GlobalUserInfo`, `SetGlobalAccountStatus` and `SiteMatrix`.
   */
-final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
+final class WikiCentral(wiki: Wiki[Identity]) extends Central:
   import WikiCentral.*
-
-  private given m: MonadError[F] = wiki.monad
 
   /** The global account: its lock and hide, its global edit count, the wikis it is attached to and
     * the wikis where a local account of the name is not attached, each a `Site.wikimedia` of its
@@ -28,37 +25,32 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
     * any other: the account's edits are still there, and the operator's rights there decide what
     * can be done.
     */
-  def account(name: String): F[Option[GlobalAccount]] =
+  def account(name: String): Option[GlobalAccount] =
     val fields =
       GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.unattached ++
         GlobalUserInfo.editcount
-    wiki.call(GlobalUserInfo.byName(name, fields)).flatMap {
-      case None    => m.unit(None)
-      case Some(a) =>
-        siteMatrix.map { matrix =>
-          def site(wiki: String, url: String) = Site.wikimedia(wiki, url)
-          val (placed, unplaced) = a.unattached.map(_.wiki).partition(matrix.contains)
-          Some(
-            GlobalAccount(
-              a.locked,
-              a.editcount,
-              a.merged.map(w => site(w.wiki, matrix.getOrElse(w.wiki, w.url))),
-              placed.map(w => site(w, matrix(w))),
-              unplaced,
-              a.hidden
-            )
-          )
-        }
+    wiki.call(GlobalUserInfo.byName(name, fields)).map { a =>
+      val matrix = siteMatrix
+      def site(wiki: String, url: String) = Site.wikimedia(wiki, url)
+      val (placed, unplaced) = a.unattached.map(_.wiki).partition(matrix.contains)
+      GlobalAccount(
+        a.locked,
+        a.editcount,
+        a.merged.map(w => site(w.wiki, matrix.getOrElse(w.wiki, w.url))),
+        placed.map(w => site(w, matrix(w))),
+        unplaced,
+        a.hidden
+      )
     }
 
   /** Every wiki of the farm, its url by its database name (the Wikimedia pack's `SiteMatrix`). */
-  private def siteMatrix: F[Map[String, String]] =
-    wiki.pager(SiteMatrix(MatrixFields)).all.map(_.map(s => s.dbname -> s.url).toMap)
+  private def siteMatrix: Map[String, String] =
+    wiki.pager(SiteMatrix(MatrixFields)).all.map(s => s.dbname -> s.url).toMap
 
   /** The operator's rights on this wiki, the global groups' among them: what
     * `setglobalaccountstatus` checks.
     */
-  def rights: F[Set[String]] = wiki.session.userInfo.map(_.rights)
+  def rights: Set[String] = wiki.session.userInfo.rights
 
   /** Locks the account, and hides it (`suppressed`) when `hide`; `reason` is always sent. `Done`
     * when the server answers the state asked for, else `Refused("notapplied; {state}")`. After a
@@ -68,38 +60,37 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
     * hide level comes from the server's answer; a read that shows the account hidden takes the
     * level the refusal sent, else says the level is unknown.
     */
-  def lock(name: String, hide: Boolean, reason: String): F[Outcome] =
+  def lock(name: String, hide: Boolean, reason: String): Outcome =
     val locking =
       SetGlobalAccountStatusParams(name).locked(SetGlobalAccountStatusParams.Locked.Lock)
     val params =
       (if hide then locking.hidden(SetGlobalAccountStatusParams.Hidden.Suppressed) else locking)
         .reason(reason)
-    def sent = wiki.call(SetGlobalAccountStatus(params)).map {
-      case GlobalStatusResult.Changed(locked, hidden) =>
-        if locked && (!hide || hidden.contains(HiddenLevel.Suppressed)) then Outcome.Done
-        else Outcome.Refused(s"notapplied; ${State(locked, hidden.isDefined, hidden).text}")
-      case GlobalStatusResult.DryRun(_) => Outcome.Refused("dryrun")
-    }
-    m.handleError(sent) { case e: GlobalStatusError =>
-      val code = WikiSiteWriter.refusal(e)
-      val sentWith = e.stateAfter.map(s => State(s.locked, s.hidden.isDefined, s.hidden))
-      stateNow(name, sentWith).map { state =>
+    try
+      wiki.call(SetGlobalAccountStatus(params)) match
+        case GlobalStatusResult.Changed(locked, hidden) =>
+          if locked && (!hide || hidden.contains(HiddenLevel.Suppressed)) then Outcome.Done
+          else Outcome.Refused(s"notapplied; ${State(locked, hidden.isDefined, hidden).text}")
+        case GlobalStatusResult.DryRun(_) => Outcome.Refused("dryrun")
+    catch
+      case e: GlobalStatusError =>
+        val code = WikiSiteWriter.refusal(e)
+        val sentWith = e.stateAfter.map(s => State(s.locked, s.hidden.isDefined, s.hidden))
+        val state = stateNow(name, sentWith)
         Outcome.Refused(s"$code; ${state.fold("state unknown")(_.text)}")
-      }
-    }
 
   /** The account's lock and hide as the server reads them now; `fallback` when it cannot be read.
     */
-  private def stateNow(name: String, fallback: Option[State]): F[Option[State]] =
-    def read = wiki
-      .call(GlobalUserInfo.byName(name, GlobalUserInfo.identity))
-      .map(
-        _.map { a =>
+  private def stateNow(name: String, fallback: Option[State]): Option[State] =
+    try
+      wiki
+        .call(GlobalUserInfo.byName(name, GlobalUserInfo.identity))
+        .map { a =>
           val level = fallback.filter(_ => a.hidden).flatMap(_.level)
           State(a.locked, a.hidden, level)
-        }.orElse(fallback)
-      )
-    m.handleError(read) { case _: Exception => m.unit(fallback) }
+        }
+        .orElse(fallback)
+    catch case _: Exception => fallback
 
 object WikiCentral:
 

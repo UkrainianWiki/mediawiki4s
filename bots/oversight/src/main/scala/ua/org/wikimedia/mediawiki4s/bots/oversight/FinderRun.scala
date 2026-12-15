@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
@@ -56,7 +55,7 @@ private object Scan:
   * read ([[Scan]]), the diff sweep of each answer's edits run before the next answer is read.
   */
 private[oversight] final class FinderRun(
-    readers: Vector[SiteReader[Identity]],
+    readers: Vector[SiteReader],
     parallel: Parallel,
     sensitive: Sensitive,
     options: FindOptions,
@@ -67,7 +66,7 @@ private[oversight] final class FinderRun(
   private val name = sensitive.name
 
   private def dealt[A, B](work: Vector[A])(pageOf: A => Option[Long])(
-      act: (SiteReader[Identity], A) => B
+      act: (SiteReader, A) => B
   ): Vector[B] =
     Dealing.deal(readers, parallel, work)(pageOf)(act)
 
@@ -197,7 +196,7 @@ private[oversight] final class FinderRun(
     * not `fragmentHit`, which would follow nearly every page). A page creation is tested on its
     * whole text; a side the reader cannot see counts as a hit, so the page's history decides.
     */
-  private def changeCarries(reader: SiteReader[Identity], row: Change): Boolean =
+  private def changeCarries(reader: SiteReader, row: Change): Boolean =
     val rev = row.revId.getOrElse(0L)
     row.oldRevId.filter(_ > 0) match
       case Some(old) =>
@@ -211,7 +210,7 @@ private[oversight] final class FinderRun(
         reader.content(Vector(rev)).get(rev).flatten.forall(items.text.matches)
 
   /** A followed page: its revisions from `t0` on and its deleted revisions since `t0`. */
-  private def page(seeds: Seeds)(reader: SiteReader[Identity], p: PageRef): PageResult =
+  private def page(seeds: Seeds)(reader: SiteReader, p: PageRef): PageResult =
     val revs = reader.history(p.pageId, t0)
     val archived = deleted(reader, seeds, p.ns, p.title)
     val carries = History.carriers(revs, items.text, reader)
@@ -222,7 +221,7 @@ private[oversight] final class FinderRun(
     * to make sure).
     */
   private def pageResult(
-      reader: SiteReader[Identity],
+      reader: SiteReader,
       seeds: Seeds,
       p: PageRef,
       revs: Vector[Rev],
@@ -290,7 +289,7 @@ private[oversight] final class FinderRun(
   /** A deleted title that is not a followed page: its deleted revisions since `t0`. */
   private def archive(
       seeds: Seeds
-  )(reader: SiteReader[Identity], deletedTitle: TitleRef): PageResult =
+  )(reader: SiteReader, deletedTitle: TitleRef): PageResult =
     val archived = deleted(reader, seeds, deletedTitle.ns, deletedTitle.title)
     val preAttack = items.preAttack(Vector.empty, _ => Carry.No, archived, seeds.revIds, t0)
     val (findings, unreadable) = items.archive(sinceT0(archived), preAttack)
@@ -298,7 +297,7 @@ private[oversight] final class FinderRun(
 
   /** The deleted revisions of a title, the account's own included, oldest first. */
   private def deleted(
-      reader: SiteReader[Identity],
+      reader: SiteReader,
       seeds: Seeds,
       ns: Int,
       title: String

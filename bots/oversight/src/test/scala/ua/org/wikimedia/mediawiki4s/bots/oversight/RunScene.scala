@@ -57,15 +57,15 @@ final class RunScene(
       PlanOptions()
     )
 
-  def apply(plan: SitePlan, writer: SiteWriter[Identity] = fake.writer): SiteOutcome =
+  def apply(plan: SitePlan, writer: SiteWriter = fake.writer): SiteOutcome =
     Applier.site(writer, Vandal, plan, sensitive.textMatcher, Texts.Default)
 
   def verify(plan: SitePlan, found: SiteFindings, lock: Option[LockResult] = None): Verification =
     verifyWith(fake.reader(), fake.reader(anonymous = true), plan, found, lock)
 
   def verifyWith(
-      operator: SiteReader[Identity],
-      anonymous: SiteReader[Identity],
+      operator: SiteReader,
+      anonymous: SiteReader,
       plan: SitePlan,
       found: SiteFindings,
       lock: Option[LockResult] = None
@@ -83,10 +83,10 @@ object RunScene:
 
   /** A writer that passes everything to `inner` but refuses suppressions or clean edits. */
   final class Refusing(
-      inner: SiteWriter[Identity],
+      inner: SiteWriter,
       refuseSuppress: Boolean = false,
       refuseClean: Boolean = false
-  ) extends SiteWriter[Identity]:
+  ) extends SiteWriter:
     def site: Site = inner.site
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       inner.block(n, h, rb, r)
@@ -104,7 +104,6 @@ object RunScene:
       if refuseClean then CleanResult(Outcome.Refused("protectedpage")) else inner.clean(e, s, m)
 
   /** `inner` whose recent changes leave out the rows `drop` selects (as a global hide does). */
-  final class WindowDropping(inner: SiteReader[Identity], drop: Change => Boolean)
-      extends Forwarding(inner):
+  final class WindowDropping(inner: SiteReader, drop: Change => Boolean) extends Forwarding(inner):
     override def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => Identity[S]): S =
       inner.window(since, zero)((s, batch) => step(s, batch.filterNot(drop)))

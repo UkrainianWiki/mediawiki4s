@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import scala.util.control.NonFatal
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.Site
@@ -41,7 +40,7 @@ final case class SiteOutcome(
 object Applier:
 
   def global(
-      central: Central[Identity],
+      central: Central,
       name: String,
       lock: Stop.GlobalLock,
       texts: Texts
@@ -50,7 +49,7 @@ object Applier:
 
   /** [[site]] on one writer, every step in turn. */
   def site(
-      writer: SiteWriter[Identity],
+      writer: SiteWriter,
       name: String,
       plan: SitePlan,
       matcher: Matcher,
@@ -88,7 +87,7 @@ object Applier:
     * suppression of the plan's base revision, no longer current, is kept.
     */
   def site(
-      writers: Vector[SiteWriter[Identity]],
+      writers: Vector[SiteWriter],
       parallel: Parallel,
       name: String,
       plan: SitePlan,
@@ -97,7 +96,7 @@ object Applier:
   ): SiteOutcome =
     require(writers.nonEmpty, "at least one writer")
     def work[A, B](items: Vector[A])(pageOf: A => Option[Long])(
-        act: (SiteWriter[Identity], A) => B
+        act: (SiteWriter, A) => B
     ): Vector[B] = Dealing.deal(writers, parallel, items)(
       pageOf
     )(act)
@@ -173,7 +172,7 @@ object Applier:
     * suppressed; `Refused("noentry")` when no entry is found.
     */
   private def hideEntry(
-      writer: SiteWriter[Identity],
+      writer: SiteWriter,
       site: Site,
       name: String,
       reason: String
@@ -291,7 +290,7 @@ object Applier:
     )
 
   private def suppressOne(
-      writer: SiteWriter[Identity],
+      writer: SiteWriter,
       site: Site,
       s: Suppression,
       reason: String

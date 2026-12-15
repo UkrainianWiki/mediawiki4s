@@ -5,7 +5,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
 /** A reader that passes every read to `inner`; a test overrides the reads it changes. */
-class Forwarding(inner: SiteReader[Identity]) extends SiteReader[Identity]:
+class Forwarding(inner: SiteReader) extends SiteReader:
   def site: Site = inner.site
   def operator = inner.operator
   def oversighters = inner.oversighters
@@ -32,5 +32,5 @@ class Forwarding(inner: SiteReader[Identity]) extends SiteReader[Identity]:
 object Forwarding:
 
   /** Every row of the window since `since`, its batches joined. */
-  def rows(reader: SiteReader[Identity], since: Instant): Vector[Change] =
+  def rows(reader: SiteReader, since: Instant): Vector[Change] =
     reader.window(since, Vector.empty[Change])((acc, batch) => acc ++ batch)

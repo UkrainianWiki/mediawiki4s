@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import sttp.shared.Identity
-
 /** Whether a revision carries a sensitive string (`Unknown`: its text could not be read). */
 enum Carry:
   case Yes, No, Unknown
@@ -18,7 +16,7 @@ object History:
   def carriers(
       revs: Vector[Rev],
       matcher: Matcher,
-      reader: SiteReader[Identity]
+      reader: SiteReader
   ): Map[Long, Carry] =
     if revs.isEmpty then Map.empty
     else

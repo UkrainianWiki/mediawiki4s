@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
@@ -116,7 +115,7 @@ object Finder:
   /** [[find]] with one reader, every read in turn. */
 
   def find(
-      reader: SiteReader[Identity],
+      reader: SiteReader,
       sensitive: Sensitive,
       options: FindOptions,
       now: Instant
@@ -130,7 +129,7 @@ object Finder:
     * count is `nearMisses`.
     */
   def find(
-      readers: Vector[SiteReader[Identity]],
+      readers: Vector[SiteReader],
       parallel: Parallel,
       sensitive: Sensitive,
       options: FindOptions,
@@ -143,7 +142,7 @@ object Finder:
     findAll(counted, parallel, sensitive, options, now).copy(nearMisses = seen.count)
 
   private def findAll(
-      readers: Vector[SiteReader[Identity]],
+      readers: Vector[SiteReader],
       parallel: Parallel,
       sensitive: Sensitive,
       options: FindOptions,
@@ -185,7 +184,7 @@ object Finder:
     * one by its title, or else by the entry; each with its page id while that page exists (one read
     * of the ids).
     */
-  private def uploads(reader: SiteReader[Identity], by: Vector[Log]): Vector[FileUpload] =
+  private def uploads(reader: SiteReader, by: Vector[Log]): Vector[FileUpload] =
     val entries = by
       .filter(_.logType == LogTypes.Upload)
       .distinctBy(l =>
@@ -194,7 +193,7 @@ object Finder:
     val existing = reader.existing(entries.flatMap(_.pageId))
     entries.map(l => FileUpload(l.logId, l.pageId.filter(existing)))
 
-  private def readSeeds(reader: SiteReader[Identity], name: String): Seeds =
+  private def readSeeds(reader: SiteReader, name: String): Seeds =
     val contribs = reader.contributions(name)
     val deleted = reader.deletedContributions(name)
     val by = reader.logsBy(name)

@@ -3,7 +3,6 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import scala.util.chaining.*
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
@@ -29,11 +28,11 @@ private[oversight] final class NearMisses:
   * unchanged.
   */
 private[oversight] final class NearMissReader(
-    inner: SiteReader[Identity],
+    inner: SiteReader,
     text: Matcher,
     meta: Matcher,
     seen: NearMisses
-) extends SiteReader[Identity]:
+) extends SiteReader:
 
   private def rev(r: Rev): Unit =
     seen.note(s"rev:${r.revId}", meta, r.comment.toVector ++ r.user :+ r.title)
