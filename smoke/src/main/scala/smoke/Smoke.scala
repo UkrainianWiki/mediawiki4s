@@ -42,5 +42,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
     import ua.org.wikimedia.mediawiki4s.zio.syntax.{*, given}
   locally:
     import ua.org.wikimedia.mediawiki4s.pekko.syntax.*
+  locally:
+    import ua.org.wikimedia.mediawiki4s.ox.syntax.*
 
   println("smoke ok")
