@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */
@@ -50,13 +49,12 @@ private object Scan:
   * reads (the window, the account's pages, subpages, links and search, the window's logs) go to the
   * first reader; the per-page reads (a followed page's history, diffs, texts and deleted revisions,
   * the diff sweep's diffs, a deleted title's revisions) are dealt over `readers` by page
-  * ([[Dealing]]) and run through `parallel`. The results are merged in the order a single reader
-  * gives, so the findings do not depend on the number of readers. The window is folded as it is
-  * read ([[Scan]]), the diff sweep of each answer's edits run before the next answer is read.
+  * ([[Dealing]]) and run all at once. The results are merged in the order a single reader gives, so
+  * the findings do not depend on the number of readers. The window is folded as it is read
+  * ([[Scan]]), the diff sweep of each answer's edits run before the next answer is read.
   */
 private[oversight] final class FinderRun(
     readers: Vector[SiteReader],
-    parallel: Parallel,
     sensitive: Sensitive,
     options: FindOptions,
     t0: Instant
@@ -68,7 +66,7 @@ private[oversight] final class FinderRun(
   private def dealt[A, B](work: Vector[A])(pageOf: A => Option[Long])(
       act: (SiteReader, A) => B
   ): Vector[B] =
-    Dealing.deal(readers, parallel, work)(pageOf)(act)
+    Dealing.deal(readers, work)(pageOf)(act)
 
   private val accountTitles = AccountPages(name).titles
 

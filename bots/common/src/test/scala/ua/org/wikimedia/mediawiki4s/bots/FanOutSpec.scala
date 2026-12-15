@@ -131,32 +131,3 @@ class FanOutSpec extends AnyFlatSpec with Matchers:
       seen.isEmpty shouldBe true
     finally Thread.setDefaultUncaughtExceptionHandler(before)
   }
-
-  "Parallel.threads" should "run every job at once and give the results in job order" in {
-    val started = CountDownLatch(3)
-    val jobs = Vector.tabulate(3)(i =>
-      () =>
-        started.countDown()
-        if started.await(Patience, TimeUnit.SECONDS) then i else -1
-    )
-    Parallel.threads.all(jobs) shouldBe Vector(0, 1, 2)
-  }
-
-  it should "throw the first failure in job order once every job has ended" in {
-    val ended = AtomicInteger(0)
-    val jobs = Vector[() => Int](
-      () => { ended.incrementAndGet(); 1 },
-      () => { ended.incrementAndGet(); throw IllegalStateException("first") },
-      () => { ended.incrementAndGet(); throw IllegalArgumentException("second") }
-    )
-    val e = the[IllegalStateException] thrownBy Parallel.threads.all(jobs)
-    e.getMessage shouldBe "first"
-    ended.get shouldBe 3
-  }
-
-  "Parallel.sequential" should "run the jobs one after another in order" in {
-    val order = Vector.newBuilder[Int]
-    val jobs = Vector.tabulate(3)(i => () => { order += i; i * 10 })
-    Parallel.sequential.all(jobs) shouldBe Vector(0, 10, 20)
-    order.result() shouldBe Vector(0, 1, 2)
-  }

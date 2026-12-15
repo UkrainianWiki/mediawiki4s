@@ -126,7 +126,11 @@ so that the root stays readable as more adapters arrive.
 - **When the bots move to ox** (after their current refactoring): replace `FanOut` and `Parallel`
   with ox's `supervised`/`par`, and then decide which helpers of approach 2 belong in
   `mediawiki4s-ox` (a `Wiki` whose backend closes with its scope, a channel over a pager), judged by
-  what the bots actually needed.
+  what the bots actually needed. **Done** ([the bots on ox](2026-12-15-bots-direct-style-and-ox-design.md)):
+  `FanOut` runs on `par`/`parLimit` and `Parallel` is gone. Nothing was added to `mediawiki4s-ox`:
+  the bots needed ox itself, a per-site `Either` (their policy) and, for the orderly stop, a flag of
+  their own; the bot closes its one backend in `Main`'s `finally` and folds its paged reads in
+  place, so neither a scoped `Wiki` nor a channel over a pager was needed.
 - **sttp's own `ox` module** (`"com.softwaremill.sttp.client4" %% "ox"`: bodies as `Flow`s,
   WebSockets, server-sent events) stays out of `mediawiki4s-ox`: nothing here uses it, and as of
   sttp 4.1.6 (2026-12-11) it still depends on ox 0.6.1, older than the stable 1.x line that

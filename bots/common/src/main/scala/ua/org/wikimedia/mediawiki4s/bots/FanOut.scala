@@ -33,20 +33,3 @@ object FanOut:
       catch case NonFatal(e) => Left(e)
     }
     parallelism.fold(ox.par(jobs))(n => ox.parLimit(n)(jobs)).toVector
-
-/** Runs independent jobs and gives their results in job order. */
-trait Parallel:
-  def all[A](jobs: Vector[() => A]): Vector[A]
-
-object Parallel:
-
-  /** One job after another, in order. */
-  val sequential: Parallel = new Parallel:
-    def all[A](jobs: Vector[() => A]): Vector[A] = jobs.map(_())
-
-  /** Every job at once, one virtual thread each ([[FanOut.each]]); once all have ended, the first
-    * failure in job order is thrown, else the results are given.
-    */
-  val threads: Parallel = new Parallel:
-    def all[A](jobs: Vector[() => A]): Vector[A] =
-      FanOut.each(jobs, None)(_()).map(_.fold(e => throw e, identity))

@@ -7,7 +7,7 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
+import ua.org.wikimedia.mediawiki4s.bots.Site
 
 class FinderSpec extends AnyFlatSpec with Matchers:
 
@@ -652,19 +652,18 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val scene = Scene()
     val one = scene.find()
     val fake = scene.fake
-    val sequential = Finder.find(
+    val plain = Finder.find(
       Vector.fill(3)(fake.reader()),
-      Parallel.sequential,
       sensitive,
       defaults,
       t(100)
     )
-    sequential shouldBe one
+    plain shouldBe one
     val lock = ReentrantLock()
     val read = ConcurrentLinkedQueue[(Int, Long)]()
     val workers =
       Vector.tabulate(3)(i => Worker(fake.reader(), lock, i, (w, p) => read.add(w -> p)))
-    Finder.find(workers, Parallel.threads, sensitive, defaults, t(100)) shouldBe one
+    Finder.find(workers, sensitive, defaults, t(100)) shouldBe one
     // Each page's history is read by the worker the applier gives the page's writes to.
     read.asScala.toVector.foreach((w, page) => w shouldBe Dealing.worker(page, 3))
     read.asScala.map(_._1).toSet shouldBe Set(0, 1, 2)
@@ -689,7 +688,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
           together.add(reading.await(30, TimeUnit.SECONDS))
       )
     )
-    val f = Finder.find(workers, Parallel.threads, sensitive, defaults, t(100))
+    val f = Finder.find(workers, sensitive, defaults, t(100))
     together.asScala.toVector shouldBe Vector.fill(3)(true)
     f shouldBe Finder.find(fake.reader(), sensitive, defaults, t(100))
   }

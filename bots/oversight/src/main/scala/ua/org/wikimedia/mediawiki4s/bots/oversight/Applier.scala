@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import scala.util.control.NonFatal
-import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
@@ -55,14 +54,14 @@ object Applier:
       matcher: Matcher,
       texts: Texts
   ): SiteOutcome =
-    site(Vector(writer), Parallel.sequential, name, plan, matcher, texts)
+    site(Vector(writer), name, plan, matcher, texts)
 
   /** Carries out one wiki's plan over `writers`, in the exposure order: the stop (on the first
     * writer; a block done with `hideEntry` then has its own log entry's target suppressed, the
     * entry found by `SiteWriter.blockEntry`), then the clean edits (the current text, which every
     * reader sees), then the summaries, the authors and the log entries, then the older revisions'
-    * text. Each step ends on every writer before the next starts; `parallel` runs the writers'
-    * shares of a step.
+    * text. Each step ends on every writer before the next starts; the writers' shares of a step run
+    * all at once.
     *
     * Within a step the work is split by page ([[Dealing]]): a clean edit and a revision suppression
     * go to the writer of their page id, the one the finder read the page with, so a page's clean
@@ -88,7 +87,6 @@ object Applier:
     */
   def site(
       writers: Vector[SiteWriter],
-      parallel: Parallel,
       name: String,
       plan: SitePlan,
       matcher: Matcher,
@@ -97,9 +95,7 @@ object Applier:
     require(writers.nonEmpty, "at least one writer")
     def work[A, B](items: Vector[A])(pageOf: A => Option[Long])(
         act: (SiteWriter, A) => B
-    ): Vector[B] = Dealing.deal(writers, parallel, items)(
-      pageOf
-    )(act)
+    ): Vector[B] = Dealing.deal(writers, items)(pageOf)(act)
     val first = writers.head
     val send = (part: Vector[Suppression]) =>
       work(part)(pageOf)((writer, s) => suppressOne(writer, plan.site, s, texts.revdelReason))

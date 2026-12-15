@@ -25,8 +25,7 @@ object Run:
   /** `open` logs in to a wiki; `anonymous` reads it as anyone does; `central` reads and locks the
     * global account (needed with `--global` or `--lock`); `readersOf` and `writersOf` give one
     * reader and one writer per worker of an open wiki (the first reader is the one the
-    * account-level reads use); `parallel` runs the workers' shares; `clock` gives the time the
-    * search starts.
+    * account-level reads use); `clock` gives the time the search starts.
     */
   def apply(
       options: Options,
@@ -36,7 +35,6 @@ object Run:
       central: Option[Central],
       readersOf: OpenSite => Vector[SiteReader],
       writersOf: OpenSite => Vector[SiteWriter],
-      parallel: Parallel,
       clock: () => Instant
   ): RunResult =
     val run = RunSession(
@@ -47,7 +45,6 @@ object Run:
       central,
       readersOf,
       writersOf,
-      parallel,
       clock
     )
     val result =
@@ -77,7 +74,6 @@ private final class RunSession(
     central: Option[Central],
     readersOf: OpenSite => Vector[SiteReader],
     writersOf: OpenSite => Vector[SiteWriter],
-    parallel: Parallel,
     clock: () => Instant
 ):
   private val name = options.account
@@ -196,7 +192,6 @@ private final class RunSession(
           val stopOnly = sp.copy(clean = Vector.empty, suppressions = Vector.empty)
           Applier.site(
             writersOf(byId(sp.site.id)),
-            parallel,
             name,
             stopOnly,
             sensitive.textMatcher,
@@ -234,7 +229,7 @@ private final class RunSession(
     val findOptions = FindOptions(options.since, options.searchStrings)
     val searched = FanOut.each(ready, options.parallelism) { o =>
       val readers = readersOf(o)
-      val found = Finder.find(readers, parallel, sensitive, findOptions, startedAt)
+      val found = Finder.find(readers, sensitive, findOptions, startedAt)
       val reader = readers.head
       SiteInput(found, reader.operator, reader.oversighters)
     }
@@ -371,7 +366,7 @@ private final class RunSession(
       val done = stopped.blocks.get(sp.site.id).filter(_.block == Outcome.Done)
       val toApply = if done.isDefined then sp.copy(stop = None) else sp
       val out = Applier
-        .site(writersOf(byId(sp.site.id)), parallel, name, toApply, sensitive.textMatcher, texts)
+        .site(writersOf(byId(sp.site.id)), name, toApply, sensitive.textMatcher, texts)
       done.fold(out)(sent => out.copy(stop = Some(sent.block), entry = sent.entry))
     }
     val appliedOutcomes = chosenPlans.zip(applied).flatMap {
