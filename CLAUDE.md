@@ -95,6 +95,8 @@ Releases run from a `v{version}` tag through the protected `release` environment
 - `botsCommon` (`bots/common`, package `bots`): what any bot needs and that is not about one job, on `core`: `Site`, `Sites.open` (a logged-in `Wiki` per site, with several writers where the user has `noratelimit`), `FanOut` and `Parallel` (every site at once on virtual threads, an optional cap), `BotConfig.forSite` (warnings printed as a code and a module; a Wikimedia host without an operator contact refused), `SafeError` (an error as its class and code only), `Masking` and `Terminal` (hidden input).
 - `botsOversight` (`bots/oversight`, package `bots.oversight`, main class `Main`): the oversight bot, on `botsCommon` and `ext-wikimedia`: `Matcher` and `Sensitive`, the engine (`Finder`, `Planner`, `Applier`, `Verifier`, `Report`) over the ports `SiteReader`, `SiteWriter` and `Central`, which `WikiSiteReader`, `WikiSiteWriter` and `WikiCentral` implement over the bindings and `FakeSite` in memory for the specs, and the command line: `Options`, `Run` (asks and tells through an `Operator` of typed questions and `RunEvent`s, ends with a `RunResult`), `ConsoleOperator` (the console's prompts and lines) and `Main` (the only place a `RunResult` becomes an `ExitCode`).
 
+The effect-library adapters (`cats`, `zio`, `pekko`) live in `integrations/{name}/`; the unpublished project `integrations` aggregates them, and the root aggregates it.
+
 Scala 3 wildcard imports skip givens, so the cats and zio imports need `{*, given}`. A new module binding adds no stream code: the adapters are written once per effect library, over `Pager`.
 
 ### Layering

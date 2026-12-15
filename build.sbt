@@ -101,7 +101,7 @@ lazy val testkit = project
   )
 
 lazy val cats = project
-  .in(file("cats"))
+  .in(file("integrations/cats"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -117,7 +117,7 @@ lazy val cats = project
   )
 
 lazy val zio = project
-  .in(file("zio"))
+  .in(file("integrations/zio"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -133,7 +133,7 @@ lazy val zio = project
   )
 
 lazy val pekko = project
-  .in(file("pekko"))
+  .in(file("integrations/pekko"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatSettings,
@@ -286,15 +286,19 @@ lazy val bots = project
   .aggregate(botsCommon, botsOversight)
   .settings(compatNotPublished, publish / skip := true)
 
+// The effect-library adapters live under integrations/; the aggregate itself is not published.
+lazy val integrations = project
+  .in(file("integrations"))
+  .aggregate(cats, zio, pekko)
+  .settings(compatNotPublished, publish / skip := true)
+
 lazy val root = project
   .in(file("."))
   .aggregate(
     model,
     core,
     testkit,
-    cats,
-    zio,
-    pekko,
+    integrations,
     extWikibase,
     extWikimedia,
     codegen,
