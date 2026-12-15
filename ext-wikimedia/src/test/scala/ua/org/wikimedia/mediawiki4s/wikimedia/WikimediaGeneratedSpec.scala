@@ -38,9 +38,12 @@ object WikimediaGeneratedSpec:
   /** The actions of `snapshots/wikimedia/` whose request is a write, with their token types, read
     * from the snapshot (`writerights`, and the `tokentype` of the parameter `token`); a snapshot
     * refresh must edit this list in a reviewed commit. CentralAuth names its own token types for
-    * two of them.
+    * two of them. AbuseFilter's `abuselogprivatedetails` is a write although it changes nothing a
+    * reader sees: the wiki logs every access to an entry's private details.
     */
   val WriteActions: Map[String, Option[String]] = Map(
+    "abusefilterunblockautopromote" -> Some("csrf"),
+    "abuselogprivatedetails" -> Some("csrf"),
     "createlocalaccount" -> Some("csrf"),
     "deleteglobalaccount" -> Some("deleteglobalaccount"),
     "globaluserrights" -> Some("userrights"),
