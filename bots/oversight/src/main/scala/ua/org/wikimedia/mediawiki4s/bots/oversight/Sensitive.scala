@@ -12,7 +12,7 @@ final class Sensitive private (
     val name: String,
     val level: NameLevel
 ):
-  override def toString: String = s"Sensitive(${strings.size} strings, $level)"
+  override def toString: String = s"Sensitive(${strings.size} strings, ${level.toString})"
 
   /** For page text: the strings, plus the name when it is sensitive everywhere. */
   def textMatcher: Matcher =

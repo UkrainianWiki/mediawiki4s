@@ -2,9 +2,16 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, PageOps, RetriesExhausted, Wiki}
-import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
-import ua.org.wikimedia.mediawiki4s.model.{BlockResult, EditResult, RevisionDeleteResult}
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.ModuleError
+import ua.org.wikimedia.mediawiki4s.PageOps
+import ua.org.wikimedia.mediawiki4s.RetriesExhausted
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
+import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.model.BlockResult
+import ua.org.wikimedia.mediawiki4s.model.EditResult
+import ua.org.wikimedia.mediawiki4s.model.RevisionDeleteResult
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 

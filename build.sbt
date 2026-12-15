@@ -222,11 +222,13 @@ lazy val examples = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
-// The compiler's checks of the code style (CONTRIBUTING.md, "Code style"), fatal: on main code all
-// of them, on tests those that ScalaTest's matchers and DSL do not trip (an assertion is a value,
-// and a spec's registrations are not transitively initialised). The bots use them; the library
-// does not yet (it has warnings left to fix first).
-lazy val strictWarnings = Seq(
+// The checks of the code style (CONTRIBUTING.md, "Code style"; docs/code-style-tooling.md): the
+// compiler's, fatal, on main code all of them, on tests those that ScalaTest's matchers and DSL do
+// not trip (an assertion is a value, and a spec's registrations are not transitively initialised);
+// and SemanticDB for scalafix's semantic rules. The bots use them; the library does not yet (it has
+// findings left to fix first).
+lazy val styleChecks = Seq(
+  semanticdbEnabled := true,
   Compile / scalacOptions ++= Seq(
     "-deprecation",
     "-feature",
@@ -237,10 +239,17 @@ lazy val strictWarnings = Seq(
     "-Wimplausible-patterns",
     "-Wsafe-init",
     "-Wshadow:all",
+    "-Wtostring-interpolated",
+    "-Wrecurse-with-default",
     "-Werror"
   ),
   // Test's options extend Compile's.
-  Test / scalacOptions --= Seq("-Wvalue-discard", "-Wnonunit-statement", "-Wsafe-init")
+  Test / scalacOptions --= Seq(
+    "-Wvalue-discard",
+    "-Wnonunit-statement",
+    "-Wsafe-init",
+    "-Wtostring-interpolated"
+  )
 )
 
 // The unpublished bots: shared helpers, and the oversight bot, which reads and writes global accounts
@@ -251,7 +260,7 @@ lazy val botsCommon = project
   .settings(
     compatNotPublished,
     integrationSettings,
-    strictWarnings,
+    styleChecks,
     name := "mediawiki4s-bots-common",
     publish / skip := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
@@ -263,7 +272,7 @@ lazy val botsOversight = project
   .settings(
     compatNotPublished,
     integrationSettings,
-    strictWarnings,
+    styleChecks,
     name := "mediawiki4s-bots-oversight",
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.oversight.Main"),

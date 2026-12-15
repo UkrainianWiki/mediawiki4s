@@ -113,15 +113,16 @@ object Matcher:
     * those that miss a boundary on either side.
     */
   private def occurrences(text: String, needle: String, bounded: Boolean = true): Vector[Int] =
-    val out = Vector.newBuilder[Int]
-    var i = text.indexOf(needle)
-    while i >= 0 do
+    def onBoundaries(i: Int): Boolean =
       val end = i + needle.length
       val before = i == 0 || !isWordChar(text.codePointBefore(i))
       val after = end == text.length || !isWordChar(text.codePointAt(end))
-      if (before && after) == bounded then out += i
-      i = text.indexOf(needle, i + 1)
-    out.result()
+      before && after
+    Iterator
+      .iterate(text.indexOf(needle))(i => text.indexOf(needle, i + 1))
+      .takeWhile(_ >= 0)
+      .filter(onBoundaries(_) == bounded)
+      .toVector
 
   private def isWordChar(cp: Int): Boolean =
     Character.isLetterOrDigit(cp) || Normalised.isMark(cp)
@@ -160,7 +161,8 @@ object Matcher:
           chars += c; starts += from; ends += to
         else if chars.nonEmpty && chars.last != ' ' then
           chars += c; starts += from; ends += to
-      var i = 0
+      // A scan by code point, every text the search reads passing through it.
+      var i = 0 // scalafix:ok DisableSyntax.var
       while i < s.length do
         val from = i
         val dropMarks = Normalised.dropsMarks(s.codePointAt(i))

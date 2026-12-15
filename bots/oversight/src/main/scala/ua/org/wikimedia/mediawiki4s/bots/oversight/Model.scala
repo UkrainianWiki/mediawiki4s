@@ -174,4 +174,4 @@ final case class CleanResult(
     carrying: Vector[Long] = Vector.empty
 ):
   override def toString: String =
-    s"CleanResult($outcome, ${saved.size} saved, ${carrying.size} carrying)"
+    s"CleanResult(${outcome.toString}, ${saved.size} saved, ${carrying.size} carrying)"

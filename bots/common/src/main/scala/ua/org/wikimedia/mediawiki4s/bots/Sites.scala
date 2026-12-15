@@ -4,9 +4,12 @@ import scala.concurrent.duration.Duration
 import scala.util.control.NonFatal
 import sttp.client4.Backend
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
-import ua.org.wikimedia.mediawiki4s.session.{Credentials, UserInfo, UserRight}
+import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.session.UserRight
 
 /** A wiki the bot has logged in to. `wiki` reads, and `user` is the account it logged in as.
   * `writers` are the logged-in wikis the bot writes through, each with its own session and its own

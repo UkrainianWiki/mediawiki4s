@@ -3,7 +3,9 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.bots.{Effects, Parallel, Site}
+import ua.org.wikimedia.mediawiki4s.bots.Effects
+import ua.org.wikimedia.mediawiki4s.bots.Parallel
+import ua.org.wikimedia.mediawiki4s.bots.Site
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`
   * moves it earlier (never later), or starts it on a wiki where the account did not act (a
