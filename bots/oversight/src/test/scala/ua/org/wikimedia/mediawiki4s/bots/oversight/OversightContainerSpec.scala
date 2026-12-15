@@ -122,7 +122,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
     info(terminal.lines.mkString("\n"))
 
     withClue(s"terminal output:\n${terminal.lines.mkString("\n")}\n") {
-      exit shouldBe 1
+      ExitCode.of(exit) shouldBe ExitCode.SomethingLeft
       sites.foreach(s =>
         terminal.lines should contain(s"wiki ${s.site.id}: logged in, 2 writer(s)")
       )
@@ -226,7 +226,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
       planOut: java.nio.file.Path,
       terminal: RunSpec.ScriptedTerminal,
       backend: Backend[Identity]
-  ): Int =
+  ): RunResult =
     val args = Seq(
       "--account",
       Vandal,
@@ -246,7 +246,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
     try
       Run(
         options,
-        terminal,
+        ConsoleOperator(terminal),
         site =>
           val container = byId(site.id)
           container.requireSiteName(backend)

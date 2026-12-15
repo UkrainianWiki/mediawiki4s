@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.text.Normalizer
 import java.util.Locale
 import scala.collection.mutable.ArrayBuffer
+import ua.org.wikimedia.mediawiki4s.bots.Span
 
 /** Finds sensitive patterns in text, tolerant of case, punctuation, spacing, invisible characters
   * and Cyrillic look-alikes. Spans point into the original text. Shows no pattern in its text.
@@ -14,16 +15,16 @@ final class Matcher private (
 
   def matches(text: String): Boolean = spans(text).nonEmpty
 
-  /** Offsets `(start, end)` in `text`, sorted, overlapping and touching matches merged. */
-  def spans(text: String): Vector[(Int, Int)] =
+  /** The matched spans of `text`, sorted, overlapping and touching matches merged. */
+  def spans(text: String): Vector[Span] =
     if needles.isEmpty then Vector.empty
     else
       val n = Matcher.Normalised.of(text)
       val found = for
         needle <- needles
         i <- Matcher.occurrences(n.text, needle)
-      yield (n.starts(i), n.ends(i + needle.length - 1))
-      Matcher.merge(found.sorted)
+      yield Span(n.starts(i), n.ends(i + needle.length - 1))
+      Span.merge(found)
 
   /** The occurrences of a pattern in `text` that do not match because a letter, digit or mark is
     * right before or after them (`x1 Example Street`, `ExampleVandal2`), outside every whole match.
@@ -37,12 +38,12 @@ final class Matcher private (
       val whole = for
         needle <- needles
         i <- Matcher.occurrences(n, needle)
-      yield (i, i + needle.length)
+      yield Span(i, i + needle.length)
       val near = for
         needle <- needles
         i <- Matcher.occurrences(n, needle, bounded = false)
-        span = (i, i + needle.length)
-        if !whole.exists((s, e) => s <= span._1 && span._2 <= e)
+        span = Span(i, i + needle.length)
+        if !whole.exists(w => w.from <= span.from && span.until <= w.until)
       yield span
       near.distinct.size
 
@@ -50,9 +51,9 @@ final class Matcher private (
   def redact(text: String, placeholder: String = "[removed]"): String =
     val sb = new StringBuilder
     var at = 0
-    for (s, e) <- spans(text) do
-      sb.append(text.substring(at, s)).append(placeholder)
-      at = e
+    for span <- spans(text) do
+      sb.append(text.substring(at, span.from)).append(placeholder)
+      at = span.until
     sb.append(text.substring(at)).toString
 
   /** The conservative diff test for presence tracking: true when some line, normalised, holds a
@@ -121,13 +122,6 @@ object Matcher:
 
   private def isWordChar(cp: Int): Boolean =
     Character.isLetterOrDigit(cp) || Normalised.isMark(cp)
-
-  private def merge(sorted: Vector[(Int, Int)]): Vector[(Int, Int)] =
-    sorted.foldLeft(Vector.empty[(Int, Int)]) { (acc, span) =>
-      acc.lastOption match
-        case Some((s, e)) if span._1 <= e => acc.init :+ ((s, math.max(e, span._2)))
-        case _                            => acc :+ span
-    }
 
   /** A normalised text with, for each of its characters, the original range it came from. */
   private final class Normalised(val text: String, val starts: Array[Int], val ends: Array[Int])

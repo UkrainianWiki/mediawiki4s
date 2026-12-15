@@ -2,15 +2,16 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import sttp.monad.MonadError
+import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, Continuation, PagedCall, Pager, ParamValue}
-import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.bots.{Effects, Site}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.generated.AllRevisionsParams
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, PageResult}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import FinderItems.each
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
 
 /** The [[SiteReader]] of one wiki, each method one binding of the library, every list read to its
   * end. What the reader may not see reads as the library gives it: a hidden part is `None` and its
@@ -25,38 +26,42 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
 
   /** Members of the group `suppress`, counted from `list=allusers`. */
   def oversighters: F[Int] =
-    m.map(
-      wiki
-        .pager(AllUsers(AllUsers.identity, AllUsersParams().group(AllUsersParams.Group.Suppress)))
-        .all
-    )(_.size)
+    wiki
+      .pager(AllUsers(AllUsers.identity, AllUsersParams().group(AllUsersParams.Group.Suppress)))
+      .all
+      .map(_.size)
 
   /** `blocked`: a block is in force (`list=users` reports only those), partial, finite or infinite;
     * `stopped`: that block stops the account for good, infinite and sitewide.
     */
   def account(name: String): F[Option[LocalAccount]] =
-    m.map(wiki.pager(Users.byNames(Seq(name), AccountFields)).all)(_.collectFirst {
-      case UserLookup.Found(u) =>
+    wiki
+      .pager(Users.byNames(Seq(name), AccountFields))
+      .all
+      .map(_.collectFirst { case UserLookup.Found(u) =>
         val stops = u.block.exists(b => Infinite(b.expiry)) && !u.blockpartial
         LocalAccount(u.userid, u.editcount, u.block.isDefined, stops)
-    })
+      })
 
   def contributions(name: String): F[Vector[Rev]] =
     val params = UserContribsParams().user(name).dir(UserContribsParams.Dir.Newer)
-    m.map(wiki.pager(UserContribs(ContribFields, params)).all)(_.map { r =>
-      Rev(
-        r.pageid,
-        r.ns,
-        r.title,
-        r.revid,
-        r.parentid,
-        r.timestamp,
-        Some(r.user), // a row whose user this reader may not see is not sent at all
-        r.comment,
-        Hidden(r.texthidden, r.commenthidden, r.userhidden, r.suppressed),
-        r.top
-      )
-    })
+    wiki
+      .pager(UserContribs(ContribFields, params))
+      .all
+      .map(_.map { r =>
+        Rev(
+          r.pageid,
+          r.ns,
+          r.title,
+          r.revid,
+          r.parentid,
+          r.timestamp,
+          Some(r.user), // a row whose user this reader may not see is not sent at all
+          r.comment,
+          Hidden(r.texthidden, r.commenthidden, r.userhidden, r.suppressed),
+          r.top
+        )
+      })
 
   def deletedContributions(name: String): F[Vector[ArchivedRev]] =
     deleted(AllDeletedRevisionsParams().user(name))
@@ -86,17 +91,17 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
       RecentChangesParams().dir(RecentChangesParams.Dir.Newer).limit(1)
     )
     def reaches =
-      m.map(wiki.pager(oldest).take(1))(_.headOption.exists(!_.timestamp.isAfter(since)))
-    m.flatMap(reaches) { before =>
+      wiki.pager(oldest).take(1).map(_.headOption.exists(!_.timestamp.isAfter(since)))
+    reaches.flatMap { before =>
       if !before then fromHistory(since, zero)(step)
       else
-        m.flatMap(recentChanges(since, zero)(step)) { folded =>
+        for
+          folded <- recentChanges(since, zero)(step)
           // Rows expire from the oldest: when the oldest is still at or before `since` after the
           // read, none of the window expired during it.
-          m.flatMap(reaches)(after =>
-            if after then m.unit(folded) else fromHistory(since, zero)(step)
-          )
-        }
+          after <- reaches
+          window <- if after then m.unit(folded) else fromHistory(since, zero)(step)
+        yield window
     }
 
   /** `pager`'s answers folded into `zero` by `step`, one at a time, each read only once the step of
@@ -104,11 +109,10 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     */
   private def fold[A, S](pager: Pager[F, A], zero: S)(step: (S, Vector[A]) => F[S]): F[S] =
     wiki.runtime.loop[(Option[Continuation], S), S]((None, zero)) { (continuation, state) =>
-      m.flatMap(pager.step(continuation)) { batch =>
-        m.map(step(state, batch.items)) { next =>
-          batch.next.fold(Right(next))(c => Left((Some(c), next)))
-        }
-      }
+      for
+        batch <- pager.step(continuation)
+        next <- step(state, batch.items)
+      yield batch.next.fold(Right(next))(c => Left((Some(c), next)))
     }
 
   private def fromHistory[S](since: Instant, zero: S)(step: (S, Vector[Change]) => F[S]): F[S] =
@@ -120,10 +124,10 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     ) { item =>
       val page = item.obj
       val pageId = page.get("pageid").map(_.num.toLong).filter(_ != 0L)
-      val ns = page.get("ns").fold(0)(_.num.toInt)
+      val ns = page.get("ns").fold(Namespace.Main)(_.num.toInt)
       val title = page.get("title").fold("")(_.str)
       AllRevFields.decodeArray(item, "revisions").map { r =>
-        val kind = if r.parentid.isEmpty then "new" else "edit"
+        val kind = if r.parentid.isEmpty then ChangeKinds.New else ChangeKinds.Edit
         Change(
           kind,
           ns,
@@ -142,16 +146,17 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     val logs = wiki.pager(
       LogEvents(LogEvents.default, LogEventsParams().start(since).dir(LogEventsParams.Dir.Newer))
     )
-    m.flatMap(fold(wiki.pager(revisions), zero) { (state, pages) =>
+    val edits = fold(wiki.pager(revisions), zero) { (state, pages) =>
       step(state, pages.flatten.sortBy(c => (c.timestamp, c.revId)))
-    }) { edits =>
-      fold(logs, edits) { (state, entries) =>
+    }
+    edits.flatMap { folded =>
+      fold(logs, folded) { (state, entries) =>
         step(
           state,
           entries.map { l =>
             Change(
-              "log",
-              l.ns.getOrElse(0),
+              ChangeKinds.Log,
+              l.ns.getOrElse(Namespace.Main),
               l.title.getOrElse(""),
               l.pageid,
               None,
@@ -179,7 +184,7 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
         rows.map { c =>
           Change(
             c.changetype,
-            c.ns.getOrElse(0),
+            c.ns.getOrElse(Namespace.Main),
             c.title.getOrElse(""),
             c.pageid,
             c.revid,
@@ -203,25 +208,23 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     val before =
       RevisionsParams().dir(RevisionsParams.Dir.Older).start(since).limit(1)
     val after = RevisionsParams().dir(RevisionsParams.Dir.Newer).start(since)
-    m.flatMap(wiki.pager(withPage(Revisions.historyById(pageId, RevFields, before))).take(1)) {
-      first =>
-        m.map(wiki.pager(withPage(Revisions.historyById(pageId, RevFields, after))).all) { rest =>
-          val all = (first.take(1) ++ rest).distinctBy(_._3.revid)
-          all.zipWithIndex.map { case ((ns, title, r), i) =>
-            rev(pageId, ns, title, r, current = i == all.size - 1)
-          }
-        }
-    }
+    for
+      first <- wiki.pager(withPage(Revisions.historyById(pageId, RevFields, before))).take(1)
+      rest <- wiki.pager(withPage(Revisions.historyById(pageId, RevFields, after))).all
+    yield
+      val all = (first.take(1) ++ rest).distinctBy(_.row.revid)
+      all.zipWithIndex.map { (row, i) =>
+        rev(pageId, row.ns, row.title, row.row, current = i == all.size - 1)
+      }
 
   def revisions(revIds: Seq[Long]): F[Vector[Rev]] =
     if revIds.isEmpty then m.unit(Vector.empty)
     else
-      m.map(wiki.query.revIds(revIds).prop(Revisions(RevFields)).prop(Info()).pages.all) { pages =>
+      wiki.query.revIds(revIds).prop(Revisions(RevFields)).prop(Info()).pages.all.map { pages =>
         pages.flatMap {
           case PageResult.Found(pageId, ns, title, props, _) =>
-            props.revisions.map(r =>
-              rev(pageId, ns, title, r, props.info.lastrevid == Some(r.revid))
-            )
+            props.revisions
+              .map(r => rev(pageId, ns, title, r, props.info.lastrevid == Some(r.revid)))
           case _ => Vector.empty
         }
       }
@@ -229,7 +232,7 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
   def content(revIds: Seq[Long]): F[Map[Long, Option[String]]] =
     if revIds.isEmpty then m.unit(Map.empty)
     else
-      m.map(wiki.query.revIds(revIds).prop(Revisions(ContentFields)).pages.all) { pages =>
+      wiki.query.revIds(revIds).prop(Revisions(ContentFields)).pages.all.map { pages =>
         pages.flatMap {
           case PageResult.Found(_, _, _, props, _) => props.revisions.map(r => r.revid -> r.content)
           case _                                   => Vector.empty
@@ -242,21 +245,21 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     * never an empty or partial diff in those cases.
     */
   def diff(from: Long, to: Long): F[Option[Diff]] =
-    def read = m.map(wiki.call(Compare.revisions(from, to, Compare.diff)))(row =>
-      Option(changedLines(row.body))
-    )
+    def read = wiki
+      .call(Compare.revisions(from, to, Compare.diff))
+      .map(row => Option(changedLines(row.body)))
     m.handleError(read) {
       case ApiError(code, _, _, _, _) if Unseen(code) => m.unit(None)
       case _: CompareError.IncompleteDiff             => m.unit(None)
     }
 
   def backlinks(title: String): F[Vector[PageRef]] =
-    m.map(wiki.pager(Backlinks(title)).all)(_.map(b => PageRef(b.pageId, b.ns, b.title)))
+    wiki.pager(Backlinks(title)).all.map(_.map(b => PageRef(b.pageId, b.ns, b.title)))
 
   /** The subpages of `prefix`, a prefixed title in namespace `ns`. */
   def subpages(ns: Int, prefix: String): F[Vector[PageRef]] =
     val params = AllPagesParams().namespace(ns).prefix(unprefixed(ns, prefix) + "/")
-    m.map(wiki.pager(AllPages(params)).all)(_.map(p => PageRef(p.pageId, p.ns, p.title)))
+    wiki.pager(AllPages(params)).all.map(_.map(p => PageRef(p.pageId, p.ns, p.title)))
 
   /** The pages that hold `query` as a phrase (quoted, its own quotes escaped), in every namespace.
     * Sent as a POST (`ApiRequest.post`), so the query, which may be a sensitive string, is in no
@@ -270,7 +273,7 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
       SearchParams(phrase(query)).namespaceAll().info(SearchParams.Info.Totalhits)
     val list = Search(Search.page, params)
     val request = list.request.copy(post = true).param("srprop", ParamValue.Single(""))
-    m.flatMap(wiki.pager(request).all) { responses =>
+    wiki.pager(request).all.flatMap { responses =>
       val rows = responses.flatMap(list.decodeBatch)
       val total = responses.headOption.flatMap(totalHits)
       if responses.exists(_.warnings.exists(_.code == Truncated)) then
@@ -298,22 +301,31 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     * given back as asked.
     */
   def bots(names: Seq[String]): F[Set[String]] =
-    m.map(each(names.distinct.grouped(Users.MaxNames).toVector) { chunk =>
-      m.map(wiki.pager(Users.byNames(chunk, Users.identity ++ Users.groups)).all)(_.collect {
-        case UserLookup.Found(u) if u.groups.contains("bot") => u.name
-      })
-    }) { found =>
-      val named = found.flatten.toSet
-      names.filter(n => named.exists(FinderItems.sameName(_, n))).toSet
+    val chunks = names.distinct.grouped(Users.MaxNames).toVector
+    val found = Effects.each(chunks) { chunk =>
+      wiki
+        .pager(Users.byNames(chunk, Users.identity ++ Users.groups))
+        .all
+        .map(_.collect {
+          case UserLookup.Found(u) if u.groups.contains(Groups.Bot) => u.name
+        })
+    }
+    found.map { inGroup =>
+      val named = inGroup.flatten.toSet
+      names.filter(n => named.exists(UserName.same(_, n))).toSet
     }
 
   /** The query engine's page set of `titles`, without a prop: the pages it finds. */
   def pages(titles: Seq[String]): F[Vector[PageRef]] =
     if titles.isEmpty then m.unit(Vector.empty)
     else
-      m.map(wiki.query.titles(titles.distinct).pages.all)(_.collect {
-        case PageResult.Found(id, ns, title, _, _) => PageRef(id, ns, title)
-      })
+      wiki.query
+        .titles(titles.distinct)
+        .pages
+        .all
+        .map(_.collect { case PageResult.Found(id, ns, title, _, _) =>
+          PageRef(id, ns, title)
+        })
 
   /** The query engine's page set of `pageIds` (split by the multi-value limit), without a prop: the
     * ids it finds.
@@ -321,14 +333,18 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
   def existing(pageIds: Seq[Long]): F[Set[Long]] =
     if pageIds.isEmpty then m.unit(Set.empty)
     else
-      m.map(wiki.query.pageIds(pageIds.distinct).pages.all)(_.collect {
-        case PageResult.Found(id, _, _, _, _) => id
-      }.toSet)
+      wiki.query
+        .pageIds(pageIds.distinct)
+        .pages
+        .all
+        .map(_.collect { case PageResult.Found(id, _, _, _, _) =>
+          id
+        }.toSet)
 
   private def deleted(params: AllDeletedRevisionsParams): F[Vector[ArchivedRev]] =
     val list =
       AllDeletedRevisions(ArchiveFields, params.slots(AllDeletedRevisionsParams.Slots.Main))
-    m.map(wiki.pager(list).all) { pages =>
+    wiki.pager(list).all.map { pages =>
       pages
         .flatMap { page =>
           page.revisions.map { r =>
@@ -351,13 +367,13 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     wiki.pager(LogEvents(LogEvents.default, params.dir(LogEventsParams.Dir.Newer))).all
 
   private def logs(params: LogEventsParams): F[Vector[Log]] =
-    m.map(logRows(params))(
+    logRows(params).map(
       _.map { l =>
         Log(
           l.logid,
           l.logtype,
           l.action,
-          l.ns.getOrElse(0),
+          l.ns.getOrElse(Namespace.Main),
           l.title,
           l.user,
           l.comment,
@@ -454,18 +470,22 @@ object WikiSiteReader:
       current
     )
 
+  /** A history's row with the namespace and title of the page it belongs to. */
+  private final case class OnPage[A](ns: Int, title: String, row: A)
+
   /** A history's rows with the namespace and title of the page they belong to. */
-  private def withPage[A](history: PagedCall[A]): PagedCall[(Int, String, A)] =
+  private def withPage[A](history: PagedCall[A]): PagedCall[OnPage[A]] =
     PagedCall(history.request) { response =>
       val page =
         response.body.obj.get("query").flatMap(_.obj.get("pages")).flatMap(_.arr.headOption)
-      val ns = page.flatMap(_.obj.get("ns")).fold(0)(_.num.toInt)
+      val ns = page.flatMap(_.obj.get("ns")).fold(Namespace.Main)(_.num.toInt)
       val title = page.flatMap(_.obj.get("title")).fold("")(_.str)
-      history.decodeBatch(response).map(row => (ns, title, row))
+      history.decodeBatch(response).map(OnPage(ns, title, _))
     }
 
+  /** A prefixed title without its namespace's prefix. */
   private[oversight] def unprefixed(ns: Int, title: String): String =
-    if ns == 0 then title else title.substring(title.indexOf(':') + 1)
+    Title.fromPrefixed(ns, title).text
 
   /** Every string in a log entry's parameters, depth first. */
   private[oversight] def strings(value: ujson.Value): Vector[String] =
@@ -494,13 +514,26 @@ object WikiSiteReader:
           _.group(1).split("\\s+").toSet
         )
       val text = decode(Tag.replaceAllIn(cell.group(2), ""))
-      if classes("diff-deletedline") then Some("removed" -> text)
-      else if classes("diff-addedline") then Some("added" -> text)
-      else if classes("diff-context") && !classes("diff-side-added") then Some("context" -> text)
+      if classes("diff-deletedline") then Some(DiffLine.Removed(text))
+      else if classes("diff-addedline") then Some(DiffLine.Added(text))
+      else if classes("diff-context") && !classes("diff-side-added") then
+        Some(DiffLine.Context(text))
       else None
     }
-    def of(kind: String) = cells.collect { case (`kind`, t) => t }
-    Diff(of("removed"), of("added"), of("context"))
+    Diff(
+      cells.collect { case DiffLine.Removed(t) => t },
+      cells.collect { case DiffLine.Added(t) => t },
+      cells.collect { case DiffLine.Context(t) => t }
+    )
+
+  /** One line of a diff's table. */
+  private enum DiffLine:
+    case Removed(text: String)
+    case Added(text: String)
+    case Context(text: String)
+
+  private val Hexadecimal = 16
+  private val Decimal = 10
 
   private val Named: Map[String, String] =
     Map("amp" -> "&", "lt" -> "<", "gt" -> ">", "quot" -> "\"", "apos" -> "'", "nbsp" -> "\u00a0")
@@ -511,8 +544,8 @@ object WikiSiteReader:
       m =>
         val e = m.group(1)
         val number =
-          if e.startsWith("#x") || e.startsWith("#X") then Some(e.drop(2) -> 16)
-          else if e.startsWith("#") then Some(e.drop(1) -> 10)
+          if e.startsWith("#x") || e.startsWith("#X") then Some(e.drop(2) -> Hexadecimal)
+          else if e.startsWith("#") then Some(e.drop(1) -> Decimal)
           else None
         val decoded = number match
           case Some((digits, radix)) =>

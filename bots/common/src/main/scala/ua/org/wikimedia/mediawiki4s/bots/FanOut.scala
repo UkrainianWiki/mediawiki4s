@@ -59,9 +59,7 @@ object Parallel:
   /** One job after another, in order. */
   def sequential[F[_]](using m: MonadError[F]): Parallel[F] = new Parallel[F]:
     def all[A](jobs: Vector[() => F[A]]): F[Vector[A]] =
-      jobs.foldLeft(m.unit(Vector.empty[A])) { (acc, job) =>
-        m.flatMap(acc)(done => m.map(m.suspend(job()))(done :+ _))
-      }
+      Effects.each(jobs)(job => m.suspend(job()))
 
   /** Every job at once, one virtual thread each ([[FanOut.each]]); once all have ended, the first
     * failure in job order is thrown, else the results are given.

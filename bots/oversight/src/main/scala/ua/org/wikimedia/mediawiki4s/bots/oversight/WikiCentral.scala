@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import sttp.monad.MonadError
+import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.bots.Site
@@ -32,10 +33,10 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
     val fields =
       GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.unattached ++
         GlobalUserInfo.editcount
-    m.flatMap(wiki.call(GlobalUserInfo.byName(name, fields))) {
+    wiki.call(GlobalUserInfo.byName(name, fields)).flatMap {
       case None    => m.unit(None)
       case Some(a) =>
-        m.map(siteMatrix) { matrix =>
+        siteMatrix.map { matrix =>
           def site(wiki: String, url: String) = Site.wikimedia(wiki, url)
           val (placed, unplaced) = a.unattached.map(_.wiki).partition(matrix.contains)
           Some(
@@ -60,12 +61,12 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
         "smlimit" -> ParamValue.Single("max")
       )
     )
-    m.map(wiki.pager(request).all)(_.flatMap(r => matrixSites(r.body)).toMap)
+    wiki.pager(request).all.map(_.flatMap(r => matrixSites(r.body)).toMap)
 
   /** The operator's rights on this wiki, the global groups' among them: what
     * `setglobalaccountstatus` checks.
     */
-  def rights: F[Set[String]] = m.map(wiki.session.userInfo)(_.rights)
+  def rights: F[Set[String]] = wiki.session.userInfo.map(_.rights)
 
   /** Locks the account, and hides it (`suppressed`) when `hide`; `reason` is always sent. `Done`
     * when the server answers the state asked for, else `Refused("notapplied; {state}")`. After a
@@ -81,7 +82,7 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
     val params =
       (if hide then locking.hidden(SetGlobalAccountStatusParams.Hidden.Suppressed) else locking)
         .reason(reason)
-    def sent = m.map(wiki.call(SetGlobalAccountStatus(params))) {
+    def sent = wiki.call(SetGlobalAccountStatus(params)).map {
       case GlobalStatusResult.Changed(locked, hidden) =>
         if locked && (!hide || hidden.contains(HiddenLevel.Suppressed)) then Outcome.Done
         else Outcome.Refused(s"notapplied; ${State(locked, hidden.isDefined, hidden).text}")
@@ -90,7 +91,7 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
     m.handleError(sent) { case e: GlobalStatusError =>
       val code = WikiSiteWriter.refusal(e)
       val sentWith = e.stateAfter.map(s => State(s.locked, s.hidden.isDefined, s.hidden))
-      m.map(stateNow(name, sentWith)) { state =>
+      stateNow(name, sentWith).map { state =>
         Outcome.Refused(s"$code; ${state.fold("state unknown")(_.text)}")
       }
     }
@@ -98,12 +99,14 @@ final class WikiCentral[F[_]](wiki: Wiki[F]) extends Central[F]:
   /** The account's lock and hide as the server reads them now; `fallback` when it cannot be read.
     */
   private def stateNow(name: String, fallback: Option[State]): F[Option[State]] =
-    def read = m.map(wiki.call(GlobalUserInfo.byName(name, GlobalUserInfo.identity)))(
-      _.map { a =>
-        val level = fallback.filter(_ => a.hidden).flatMap(_.level)
-        State(a.locked, a.hidden, level)
-      }.orElse(fallback)
-    )
+    def read = wiki
+      .call(GlobalUserInfo.byName(name, GlobalUserInfo.identity))
+      .map(
+        _.map { a =>
+          val level = fallback.filter(_ => a.hidden).flatMap(_.level)
+          State(a.locked, a.hidden, level)
+        }.orElse(fallback)
+      )
     m.handleError(read) { case _: Exception => m.unit(fallback) }
 
 object WikiCentral:

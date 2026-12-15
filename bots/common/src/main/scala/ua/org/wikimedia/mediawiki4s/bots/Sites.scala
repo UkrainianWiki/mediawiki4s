@@ -28,6 +28,9 @@ object Sites:
   /** The writers on a wiki where the operator has `noratelimit`, unless asked otherwise. */
   val DefaultWriters: Int = 4
 
+  /** The right that lets one account write through several sessions at once. */
+  val NoRateLimit: String = "noratelimit"
+
   /** [[open]] with [[DefaultWriters]]. */
   def open(site: Site, credentials: Credentials, config: WikiConfig, backend: Backend[Identity])(
       using ApiRuntime[Identity]
@@ -52,7 +55,7 @@ object Sites:
     require(writers >= 1, "writers must be at least 1")
     val wiki = Wiki(config, backend)
     val user = wiki.session.login(credentials)
-    if !user.hasRight("noratelimit") then OpenSite(site, wiki, user, Vector(wiki))
+    if !user.hasRight(NoRateLimit) then OpenSite(site, wiki, user, Vector(wiki))
     else
       val fast = config.copy(writeInterval = Duration.Zero)
       val opened = Vector.newBuilder[Wiki[Identity]]

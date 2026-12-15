@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import sttp.monad.MonadError
-import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
+import sttp.monad.syntax.*
+import ua.org.wikimedia.mediawiki4s.bots.{Effects, Parallel, Site}
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`
   * moves it earlier (never later), or starts it on a wiki where the account did not act (a
@@ -25,7 +26,7 @@ final case class PageState(
     sinceClean: Vector[Rev],
     lastClean: Option[Long],
     /** Ids of the revisions of `sinceClean` by a bot that only tagged the page
-      * ([[FinderItems.onlyTags]]), which a restore of `lastClean` may discard.
+      * ([[FinderItems.onlyAddsTags]]), which a restore of `lastClean` may discard.
       */
     taggedByBots: Set[Long] = Set.empty
 ):
@@ -108,7 +109,7 @@ final case class FileUpload(logId: Long, pageId: Option[Long])
   * On a page whose current text carries a string, each later revision by another user than the
   * account is checked as a tagging bot's (`taggedByBots`): its user is in the group `bot` and its
   * change removes no line but empty ones and adds only template, category or empty lines
-  * ([[FinderItems.onlyTags]]).
+  * ([[FinderItems.onlyAddsTags]]).
   */
 object Finder:
 
@@ -138,7 +139,7 @@ object Finder:
     val seen = NearMisses()
     val counted =
       readers.map(NearMissReader(_, sensitive.textMatcher, sensitive.metaMatcher, seen))
-    m.map(findAll(counted, parallel, sensitive, options, now))(_.copy(nearMisses = seen.count))
+    findAll(counted, parallel, sensitive, options, now).map(_.copy(nearMisses = seen.count))
 
   private def findAll[F[_]](
       readers: Vector[SiteReader[F]],
@@ -149,40 +150,37 @@ object Finder:
   )(using m: MonadError[F]): F[SiteFindings] =
     val reader = readers.head
     val name = sensitive.name
-    m.flatMap(reader.account(name)) { account =>
-      m.flatMap(reader.abuseLog(name)) { abuse =>
-        m.flatMap(seeds(reader, name)) { seeds =>
-          m.flatMap(uploads(reader, seeds.by)) { uploaded =>
-            val seedLogs = seeds.logs.flatMap(FinderItems(reader.site, sensitive).log)
-            val nothing = SiteFindings(
-              reader.site,
-              account,
-              FinderItems.merged(seedLogs),
-              Vector.empty,
-              Vector.empty,
-              abuse,
-              Vector.empty,
-              windowStart = None,
-              startedAt = now,
-              uploads = uploaded
+    for
+      account <- reader.account(name)
+      abuse <- reader.abuseLog(name)
+      seeds <- readSeeds(reader, name)
+      uploaded <- uploads(reader, seeds.by)
+      seedLogs = seeds.logs.flatMap(FinderItems(reader.site, sensitive).log)
+      nothing = SiteFindings(
+        reader.site,
+        account,
+        FinderItems.merged(seedLogs),
+        Vector.empty,
+        Vector.empty,
+        abuse,
+        Vector.empty,
+        windowStart = None,
+        startedAt = now,
+        uploads = uploaded
+      )
+      findings <- (seeds.firstAction ++ options.since).minOption match
+        case None     => m.unit(nothing)
+        case Some(t0) =>
+          FinderRun(readers, parallel, sensitive, options, t0).run(seeds).map { found =>
+            nothing.copy(
+              findings = found.findings,
+              dirtyPages = found.dirtyPages,
+              titleHits = found.titleHits,
+              unreadable = found.unreadable,
+              windowStart = Some(t0)
             )
-            val start = (seeds.firstAction ++ options.since).minOption
-            start match
-              case None     => m.unit(nothing)
-              case Some(t0) =>
-                m.map(FinderRun(readers, parallel, sensitive, options, t0).run(seeds)) { found =>
-                  nothing.copy(
-                    findings = found.findings,
-                    dirtyPages = found.dirtyPages,
-                    titleHits = found.titleHits,
-                    unreadable = found.unreadable,
-                    windowStart = Some(t0)
-                  )
-                }
           }
-        }
-      }
-    }
+    yield findings
 
   /** The files of the account's upload log entries, oldest first, one per file: by the page the
     * entry was made for (`logpage`, which follows the file through moves), or for an entry without
@@ -193,28 +191,23 @@ object Finder:
       m: MonadError[F]
   ): F[Vector[FileUpload]] =
     val entries = by
-      .filter(_.logType == "upload")
+      .filter(_.logType == LogTypes.Upload)
       .distinctBy(l =>
         l.pageId.map(Left(_)).getOrElse(Right(l.title.map((l.ns, _)).toLeft(l.logId)))
       )
-    m.map(reader.existing(entries.flatMap(_.pageId))) { existing =>
+    reader.existing(entries.flatMap(_.pageId)).map { existing =>
       entries.map(l => FileUpload(l.logId, l.pageId.filter(existing)))
     }
 
-  private def seeds[F[_]](reader: SiteReader[F], name: String)(using
+  private def readSeeds[F[_]](reader: SiteReader[F], name: String)(using
       m: MonadError[F]
   ): F[Seeds] =
-    m.flatMap(reader.contributions(name)) { contribs =>
-      m.flatMap(reader.deletedContributions(name)) { deleted =>
-        m.flatMap(reader.logsBy(name)) { by =>
-          m.flatMap(reader.logsAbout("User:" + name)) { user =>
-            m.map(reader.logsAbout("User talk:" + name)) { talk =>
-              Seeds(contribs, deleted, by, (user ++ talk).distinctBy(_.logId))
-            }
-          }
-        }
-      }
-    }
+    for
+      contribs <- reader.contributions(name)
+      deleted <- reader.deletedContributions(name)
+      by <- reader.logsBy(name)
+      about <- Effects.each(AccountPages(name).titles)(page => reader.logsAbout(page.title))
+    yield Seeds(contribs, deleted, by, about.flatten.distinctBy(_.logId))
 
 /** `by`: the account's log entries as performer; `about`: those about its user pages. */
 private[oversight] final case class Seeds(
@@ -231,4 +224,4 @@ private[oversight] final case class Seeds(
   /** The account's first action, account creation left out. */
   def firstAction: Option[Instant] =
     (contribs.map(_.timestamp) ++ deleted.map(_.timestamp) ++
-      by.filter(_.logType != "newusers").map(_.timestamp)).minOption
+      by.filter(_.logType != LogTypes.NewUsers).map(_.timestamp)).minOption

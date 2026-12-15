@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import sttp.monad.MonadError
+import sttp.monad.syntax.*
 
 /** Whether a revision carries a sensitive string (`Unknown`: its text could not be read). */
 enum Carry:
@@ -21,7 +22,7 @@ object History:
     if revs.isEmpty then m.unit(Map.empty)
     else
       def carryOf(id: Long): F[Carry] =
-        m.map(reader.content(Vector(id))) { texts =>
+        reader.content(Vector(id)).map { texts =>
           texts.get(id).flatten match
             case Some(text) => if matcher.matches(text) then Carry.Yes else Carry.No
             case None       => Carry.Unknown
@@ -30,17 +31,21 @@ object History:
       def step(prev: Rev, next: Rev, state: Carry): F[Carry] =
         if state == Carry.Unknown then carryOf(next.revId)
         else
-          m.flatMap(reader.diff(prev.revId, next.revId)) {
+          reader.diff(prev.revId, next.revId).flatMap {
             case Some(d) if !matcher.fragmentHit(d.removed ++ d.added ++ d.context) =>
               m.unit(state)
             case _ => carryOf(next.revId)
           }
 
       val first = revs.head
-      val start = m.map(carryOf(first.revId))(c => (Map(first.revId -> c), c))
+      val start = carryOf(first.revId).map(c => Carries(Map(first.revId -> c), c))
       val done = revs.zip(revs.tail).foldLeft(start) { case (acc, (prev, next)) =>
-        m.flatMap(acc) { case (seen, state) =>
-          m.map(step(prev, next, state))(c => (seen.updated(next.revId, c), c))
-        }
+        for
+          seen <- acc
+          c <- step(prev, next, seen.last)
+        yield Carries(seen.byRev.updated(next.revId, c), c)
       }
-      m.map(done)(_._1)
+      done.map(_.byRev)
+
+  /** The carry of each revision read so far, and of the last one. */
+  private final case class Carries(byRev: Map[Long, Carry], last: Carry)

@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
-import sttp.monad.MonadError
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** The finder's pure rules: which parts of a revision, a deleted revision or a log entry carry a
   * string. Nothing here reads from a wiki.
@@ -15,12 +15,12 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
   def isAccount(user: Option[String]): Boolean =
     sensitive.level != NameLevel.NotSensitive && user.exists(sameName)
 
-  private def sameName(user: String): Boolean = FinderItems.sameName(user, sensitive.name)
+  private def sameName(user: String): Boolean = UserName.same(user, sensitive.name)
 
-  /** `User:{name}` or `User talk:{name}` (namespaces 2 and 3), whatever the namespace's local name.
-    */
-  def isAccountPage(ns: Int, title: String): Boolean =
-    (ns == 2 || ns == 3) && sameName(title.substring(title.indexOf(':') + 1))
+  private val accountPages = AccountPages(sensitive.name)
+
+  /** `User:{name}` or `User talk:{name}`, whatever the namespace's local name. */
+  def isAccountPage(ns: Int, title: String): Boolean = accountPages.contains(ns, title)
 
   def revRef(r: Rev): ItemRef =
     ItemRef(site, ItemType.Revision, r.revId, Some(r.pageId), Some(r.title))
@@ -43,21 +43,20 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
       accountRevs: Set[Long],
       t0: Instant
   ): Boolean =
-    val order = Ordering[(Instant, Long)]
     def mine(id: Long, user: Option[String]) = accountRevs(id) || user.exists(sameName)
-    val firsts = live.collect { case r if mine(r.revId, r.user) => (r.timestamp, r.revId) } ++
-      archived.collect { case r if mine(r.revId, r.user) => (r.timestamp, r.revId) }
-    val threshold = firsts.minOption(using order).getOrElse((t0, Long.MinValue))
-    def before(key: (Instant, Long)) = order.lt(key, threshold)
+    val firsts = live.collect { case r if mine(r.revId, r.user) => RevKey(r.timestamp, r.revId) } ++
+      archived.collect { case r if mine(r.revId, r.user) => RevKey(r.timestamp, r.revId) }
+    val threshold = firsts.minOption.getOrElse(RevKey(t0, Long.MinValue))
+    def before(key: RevKey) = Ordering[RevKey].lt(key, threshold)
     val lastLive = live
-      .filter(r => before((r.timestamp, r.revId)))
+      .filter(r => before(RevKey(r.timestamp, r.revId)))
       .lastOption
-      .map(r => ((r.timestamp, r.revId), carry(r) == Carry.Yes))
+      .map(r => RevCarry(RevKey(r.timestamp, r.revId), carry(r) == Carry.Yes))
     val lastArchived = archived
-      .filter(r => before((r.timestamp, r.revId)))
+      .filter(r => before(RevKey(r.timestamp, r.revId)))
       .lastOption
-      .map(r => ((r.timestamp, r.revId), r.content.exists(text.matches)))
-    (lastLive ++ lastArchived).maxByOption(_._1)(using order).exists(_._2)
+      .map(r => RevCarry(RevKey(r.timestamp, r.revId), r.content.exists(text.matches)))
+    (lastLive ++ lastArchived).maxByOption(_.key).exists(_.carries)
 
   /** Deleted revisions, oldest first: findings and the unreadable ones. */
   def archive(read: Vector[ArchivedRev], preAttack: Boolean): (Vector[Finding], Vector[ItemRef]) =
@@ -115,7 +114,7 @@ private[oversight] object FinderItems:
     * category under the wiki's local name: the safe side, since a restore would discard the change
     * and an undo of the account's revisions keeps it.
     */
-  def onlyTags(d: Diff): Boolean =
+  def onlyAddsTags(d: Diff): Boolean =
     d.removed.forall(_.trim.isEmpty) &&
       d.added.map(_.trim).forall(l => l.isEmpty || isTemplate(l) || Category.matches(l))
 
@@ -129,9 +128,6 @@ private[oversight] object FinderItems:
       depths.tail.init.forall(_ > 0) && depths.last == 0
     }
 
-  /** User names compare with underscores as spaces. */
-  def sameName(a: String, b: String): Boolean = a.replace('_', ' ') == b.replace('_', ' ')
-
   /** One finding per item, its parts merged. */
   def merged(findings: Vector[Finding]): Vector[Finding] =
     val byItem = findings.groupMapReduce(_.item)(identity) { (a, b) =>
@@ -143,8 +139,11 @@ private[oversight] object FinderItems:
     }
     findings.map(_.item).distinct.map(byItem)
 
-  /** `f` on each element, one after another. */
-  def each[F[_], A, B](xs: Seq[A])(f: A => F[B])(using m: MonadError[F]): F[Vector[B]] =
-    xs.foldLeft(m.unit(Vector.empty[B])) { (acc, x) =>
-      m.flatMap(acc)(done => m.map(f(x))(done :+ _))
-    }
+/** A revision's place in a page's history, live or deleted: by time, then by id. */
+private final case class RevKey(timestamp: Instant, revId: Long)
+
+private object RevKey:
+  given Ordering[RevKey] = Ordering.by(k => (k.timestamp, k.revId))
+
+/** Whether the revision at `key` carries a string. */
+private final case class RevCarry(key: RevKey, carries: Boolean)

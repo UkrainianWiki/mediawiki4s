@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.Span
 
 class MatcherSpec extends AnyFlatSpec with Matchers:
 
@@ -21,35 +22,35 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
 
   it should "give spans in the original text" in {
     val text = "see 1,  Example Street here"
-    street.spans(text) shouldBe Vector((4, 22))
+    street.spans(text) shouldBe Vector(Span(4, 22))
     street.redact(text) shouldBe "see [removed] here"
   }
 
   it should "keep original offsets when NFKC expands a character before the match" in {
     val text = "\uFB01 see 1,  Example Street \uFB01"
-    street.spans(text) shouldBe Vector((6, 24))
+    street.spans(text) shouldBe Vector(Span(6, 24))
     text.substring(6, 24) shouldBe "1,  Example Street"
-    Matcher(Seq("fire")).spans("a \uFB01re") shouldBe Vector((2, 5))
-    Matcher(Seq("fi")).spans("x \uFB01 y") shouldBe Vector((2, 3))
+    Matcher(Seq("fire")).spans("a \uFB01re") shouldBe Vector(Span(2, 5))
+    Matcher(Seq("fi")).spans("x \uFB01 y") shouldBe Vector(Span(2, 3))
   }
 
   it should "keep offsets after removed invisible characters" in {
     val text = "\u200B\u200Bx 1 Exam\u200Bple Street"
     val sp = street.spans(text)
-    sp shouldBe Vector((4, text.length))
+    sp shouldBe Vector(Span(4, text.length))
   }
 
   it should "match at the very start and end of the text" in {
-    street.spans("1 Example Street") shouldBe Vector((0, 16))
-    street.spans("1 Example Street, 1 Example Street") shouldBe Vector((0, 16), (18, 34))
+    street.spans("1 Example Street") shouldBe Vector(Span(0, 16))
+    street.spans("1 Example Street, 1 Example Street") shouldBe Vector(Span(0, 16), Span(18, 34))
     street.redact("1 Example Street") shouldBe "[removed]"
   }
 
   it should "merge overlapping and adjacent matches of several patterns" in {
     val m = Matcher(Seq("Example Street", "Street Name", "Name"))
-    m.spans("at Example Street Name!") shouldBe Vector((3, 22))
-    Matcher(Seq("aa", "bb")).spans("aa bb") shouldBe Vector((0, 2), (3, 5))
-    Matcher(Seq("ab", "cd")).spans("ab-cd") shouldBe Vector((0, 2), (3, 5))
+    m.spans("at Example Street Name!") shouldBe Vector(Span(3, 22))
+    Matcher(Seq("aa", "bb")).spans("aa bb") shouldBe Vector(Span(0, 2), Span(3, 5))
+    Matcher(Seq("ab", "cd")).spans("ab-cd") shouldBe Vector(Span(0, 2), Span(3, 5))
   }
 
   it should "redact several matches" in {
@@ -81,8 +82,8 @@ class MatcherSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "put the trailing mark of a decomposed letter inside the span" in {
-    Matcher(Seq("Exa")).spans("Exa\u0333 x") shouldBe Vector((0, 4))
-    Matcher(Seq("Example")).spans("Exa\u0333mple") shouldBe Vector((0, 8))
+    Matcher(Seq("Exa")).spans("Exa\u0333 x") shouldBe Vector(Span(0, 4))
+    Matcher(Seq("Example")).spans("Exa\u0333mple") shouldBe Vector(Span(0, 8))
   }
 
   it should "not show its patterns" in {

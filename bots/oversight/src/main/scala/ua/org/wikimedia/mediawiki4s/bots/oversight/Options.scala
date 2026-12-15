@@ -115,7 +115,7 @@ object Options:
   private def build(args: Vector[(String, String)]): Either[String, Options] =
     def all(name: String) = args.collect { case (`name`, v) => v }
     def last(name: String) = all(name).lastOption
-    def has(name: String) = args.exists(_._1 == name)
+    def has(name: String) = args.exists((option, _) => option == name)
     def text(name: String, default: String) = last(name) match
       case None                      => Right(default)
       case Some(t) if t.trim.isEmpty => Left(s"$name needs a text that is not blank")

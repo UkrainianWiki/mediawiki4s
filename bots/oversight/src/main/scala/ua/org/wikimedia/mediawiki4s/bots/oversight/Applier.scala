@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import scala.util.control.NonFatal
 import sttp.monad.MonadError
+import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.bots.{Parallel, SafeError, Site}
 
 /** The fixed texts the bot sends; each may be overridden by an option. */
@@ -25,7 +26,7 @@ object Texts:
 final case class SiteOutcome(
     site: Site,
     stop: Option[Outcome],
-    clean: Vector[(CleanEdit, Outcome)],
+    clean: Vector[CleanOutcome],
     items: Vector[ItemOutcome],
     handOffs: Vector[HandOff],
     entry: Option[Outcome] = None,
@@ -69,12 +70,11 @@ object Applier:
     * A suppression that hides a revision's (or a deleted revision's) text and other parts is sent
     * in two: the other parts in the summaries' step, the text in the last one. Within a step, the
     * halves with the same type, target, page and parts are sent as one request (ids ascending, at
-    * most 50 a request, or 500 when the plan already holds a request of more than 50, which the
-    * planner makes only with `apihighlimits`). Each planned id's outcome is the first refusal or
-    * failure among its requests, else `Done`, so there is one outcome per planned id, in plan
-    * order. A deleted revision refused as sharing its timestamp with an unplanned one
-    * (`WikiSiteWriter.SameTimestamp`) is also handed off (`HandOffReason.SameTimestamp`) with its
-    * planned parts.
+    * most the plan's `idsPerRequest` a request, the operator's multi-value limit). Each planned
+    * id's outcome is the first refusal or failure among its requests, else `Done`, so there is one
+    * outcome per planned id, in plan order. A deleted revision refused as sharing its timestamp
+    * with an unplanned one (`WikiSiteWriter.SameTimestamp`) is also handed off
+    * (`HandOffReason.SameTimestamp`) with its planned parts.
     *
     * A clean edit that saved more than one revision (undos, then a redaction) names those of them
     * before its last whose text still carries a string; each gets its text suppressed in the text
@@ -95,74 +95,75 @@ object Applier:
     def work[A, B](items: Vector[A])(pageOf: A => Option[Long])(
         act: (SiteWriter[F], A) => F[B]
     ): F[Vector[B]] = Dealing.deal(writers, parallel, items)(pageOf)(act)
-    val stopStep: F[Option[Outcome]] = plan.stop match
-      case Some(block) =>
-        m.map(
-          safely(writers.head.block(name, block.hideName, block.reblock, texts.blockReason))
-        )(o => Some(o))
-      case None => m.unit(None)
-    val withEntry: F[(Option[Outcome], Option[Outcome])] = m.flatMap(stopStep) {
-      case Some(Outcome.Done) if plan.stop.exists(_.hideEntry) =>
-        m.map(hideEntry(writers.head, plan.site, name, texts.revdelReason))(e =>
-          (Some(Outcome.Done), Some(e))
-        )
-      case stop => m.unit((stop, None))
-    }
-    m.flatMap(withEntry) { (stop, entry) =>
-      val cleaning = work(plan.clean)(e => Some(e.pageId)) { (writer, edit) =>
+    val first = writers.head
+    val send = (part: Vector[Suppression]) =>
+      work(part)(pageOf)((writer, s) => suppressOne(writer, plan.site, s, texts.revdelReason))
+    for
+      stop <- plan.stop.fold(m.unit(Option.empty[Outcome])) { block =>
+        safely(first.block(name, block.hideName, block.reblock, texts.blockReason)).map(Some(_))
+      }
+      entry <- stop match
+        case Some(Outcome.Done) if plan.stop.exists(_.hideEntry) =>
+          hideEntry(first, plan.site, name, texts.revdelReason).map(Some(_))
+        case _ => m.unit(Option.empty[Outcome])
+      cleaned <- work(plan.clean)(e => Some(e.pageId)) { (writer, edit) =>
         safelyClean(writer.clean(edit, texts.summary, matcher))
       }
-      m.flatMap(m.map(cleaning)(plan.clean.zip(_))) { results =>
-        val clean = results.map((e, r) => (e, r.outcome))
-        val failed = results.filter(_._2.outcome != Outcome.Done)
-        // A failed clean edit that saved nothing leaves the plan's base revision current.
-        val suppressions = withoutText(
-          plan.suppressions,
-          failed.collect { case (e, r) if !Outdated(r.outcome) && r.saved.isEmpty => e }
+      followUp = afterCleaning(plan, plan.clean.zip(cleaned).map(CleanDone(_, _)))
+      all <- suppressAll(send, plan.idsPerRequest, followUp.suppressions ++ followUp.carrying)
+    yield
+      val (items, intermediate) = all.splitAt(followUp.suppressions.map(_.ids.size).sum)
+      val parts = plan.suppressions
+        .flatMap(s => s.ids.map(id => ItemKey(s.itemType, id) -> s.hide))
+        .groupMapReduce((key, _) => key)((_, hide) => hide)(_ ++ _)
+      val shared = items
+        .filter(_.outcome == Outcome.Refused(WikiSiteWriter.SameTimestamp))
+        .distinctBy(_.item.key)
+        .map { i =>
+          val hide = parts.getOrElse(i.item.key, Set.empty[Part])
+          HandOff(plan.site, Some(i.item), hide, HandOffReason.SameTimestamp, None)
+        }
+      val clean = followUp.results.map(done => CleanOutcome(done.edit, done.result.outcome))
+      SiteOutcome(plan.site, stop, clean, items, followUp.handOffs ++ shared, entry, intermediate)
+
+  /** What the clean edits leave to the suppressions: the planned suppressions without the text of a
+    * failed clean edit's base revision that it left current, a hand-off of each clean edit that
+    * stopped with a revision of its own or the plan's current, and the text suppression of each
+    * revision a clean edit saved on the way that still carries a string.
+    */
+  private def afterCleaning(
+      plan: SitePlan,
+      results: Vector[CleanDone]
+  ): CleanFollowUp =
+    val failed = results.filter(_.result.outcome != Outcome.Done)
+    // A failed clean edit that saved nothing leaves the plan's base revision current.
+    val suppressions = withoutText(
+      plan.suppressions,
+      failed.collect { case CleanDone(e, r) if !Outdated(r.outcome) && r.saved.isEmpty => e }
+    )
+    val handOffs = failed.collect {
+      case CleanDone(e, r) if r.outcome != Outcome.Refused(WikiSiteWriter.NoChange) =>
+        val current = r.saved.lastOption.getOrElse(e.baseRevId)
+        HandOff(
+          plan.site,
+          Some(ItemRef(plan.site, ItemType.Revision, current, Some(e.pageId), None)),
+          Set(Part.Text),
+          HandOffReason.CleanEditStopped,
+          Some(Links.deletePage(e.pageId))
         )
-        val stopped = failed.collect {
-          case (e, r) if r.outcome != Outcome.Refused(WikiSiteWriter.NoChange) =>
-            (e, r.saved.lastOption.getOrElse(e.baseRevId))
-        }
-        val handOffs = stopped.map((e, current) =>
-          HandOff(
-            plan.site,
-            Some(ItemRef(plan.site, ItemType.Revision, current, Some(e.pageId), None)),
-            Set(Part.Text),
-            HandOffReason.CleanEditStopped,
-            Some(s"index.php?curid=${e.pageId}&action=delete")
-          )
-        )
-        val carrying = results.collect {
-          case (e, r) if r.carrying.nonEmpty =>
-            Suppression(
-              plan.site,
-              ItemType.Revision,
-              Some(e.title),
-              r.carrying.distinct.sorted,
-              Set(Part.Text),
-              Some(e.pageId)
-            )
-        }
-        val send = (part: Vector[Suppression]) =>
-          work(part)(pageOf)((writer, s) => suppressOne(writer, plan.site, s, texts.revdelReason))
-        val planned = suppressions.map(_.ids.size).sum
-        m.map(suppressAll(send, suppressions ++ carrying)) { all =>
-          val (items, intermediate) = all.splitAt(planned)
-          val parts = plan.suppressions
-            .flatMap(s => s.ids.map(id => (s.itemType, id) -> s.hide))
-            .groupMapReduce(_._1)(_._2)(_ ++ _)
-          val shared = items
-            .filter(_.outcome == Outcome.Refused(WikiSiteWriter.SameTimestamp))
-            .distinctBy(i => (i.item.itemType, i.item.id))
-            .map { i =>
-              val hide = parts.getOrElse((i.item.itemType, i.item.id), Set.empty[Part])
-              HandOff(plan.site, Some(i.item), hide, HandOffReason.SameTimestamp, None)
-            }
-          SiteOutcome(plan.site, stop, clean, items, handOffs ++ shared, entry, intermediate)
-        }
-      }
     }
+    val carrying = results.collect {
+      case CleanDone(e, r) if r.carrying.nonEmpty =>
+        Suppression(
+          plan.site,
+          ItemType.Revision,
+          Some(e.title),
+          r.carrying.distinct.sorted,
+          Set(Part.Text),
+          Some(e.pageId)
+        )
+    }
+    CleanFollowUp(results, suppressions, handOffs, carrying)
 
   /** The block's own log entry found (`SiteWriter.blockEntry`) and its target (the account's name)
     * suppressed; `Refused("noentry")` when no entry is found.
@@ -170,11 +171,11 @@ object Applier:
   private def hideEntry[F[_]](writer: SiteWriter[F], site: Site, name: String, reason: String)(using
       m: MonadError[F]
   ): F[Outcome] =
-    safely(m.flatMap(m.suspend(writer.blockEntry(name))) {
+    safely(m.suspend(writer.blockEntry(name)).flatMap {
       case None     => m.unit(Outcome.Refused(NoEntry): Outcome)
       case Some(id) =>
         val s = Suppression(site, ItemType.Logging, None, Vector(id), Set(Part.Target))
-        m.map(suppressOne(writer, site, s, reason))(
+        suppressOne(writer, site, s, reason).map(
           _.headOption.fold(Outcome.Refused(WikiSiteWriter.NotInAnswer): Outcome)(_.outcome)
         )
     })
@@ -220,59 +221,65 @@ object Applier:
 
   /** The suppressions in two steps, each through `send`: the summaries' step (log entries whole,
     * the other parts of the rest) and the text step, each step's halves merged by type, target,
-    * page and parts; then one outcome per id of each suppression, in plan order.
+    * page and parts, at most `limit` ids a request; then one outcome per id of each suppression, in
+    * plan order.
     */
   private def suppressAll[F[_]](
       send: Vector[Suppression] => F[Vector[Vector[ItemOutcome]]],
+      limit: Int,
       suppressions: Vector[Suppression]
   )(using m: MonadError[F]): F[Vector[ItemOutcome]] =
     val indexed = suppressions.zipWithIndex
     val meta = indexed.flatMap { (s, k) =>
-      if s.itemType == ItemType.Logging then Some(k -> s)
-      else Option.when((s.hide - Part.Text).nonEmpty)(k -> s.copy(hide = s.hide - Part.Text))
+      if s.itemType == ItemType.Logging then Some(Half(k, s))
+      else Option.when((s.hide - Part.Text).nonEmpty)(Half(k, s.copy(hide = s.hide - Part.Text)))
     }
     val text = indexed.flatMap { (s, k) =>
       Option.when(s.itemType != ItemType.Logging && s.hide(Part.Text))(
-        k -> s.copy(hide = Set(Part.Text))
+        Half(k, s.copy(hide = Set(Part.Text)))
       )
     }
-    val limit = if suppressions.exists(_.ids.size > 50) then 500 else 50
 
     /** The requests of a step, each with the planned suppressions (by index) of each of its ids. */
-    def requests(part: Vector[(Int, Suppression)]): Vector[(Suppression, Map[Long, Vector[Int]])] =
+    def requests(part: Vector[Half]): Vector[Request] =
       part
-        .groupBy((_, s) => (s.itemType, s.target, s.pageId, s.hide))
+        .groupBy(h =>
+          (h.suppression.itemType, h.suppression.target, h.suppression.pageId, h.suppression.hide)
+        )
         .toVector
-        .sortBy((_, members) => members.map(_._1).min)
+        .sortBy((_, members) => members.map(_.index).min)
         .flatMap { (_, members) =>
           val owners = members
-            .flatMap((k, s) => s.ids.map(_ -> k))
-            .groupMap(_._1)(_._2)
-            .map((id, ks) => id -> ks.distinct)
+            .flatMap(h => h.suppression.ids.map(id => id -> h.index))
+            .groupMap((id, _) => id)((_, index) => index)
+            .map((id, indices) => id -> indices.distinct)
           owners.keys.toVector.sorted.grouped(limit).map { ids =>
-            (members.head._2.copy(ids = ids), owners.view.filterKeys(ids.toSet).toMap)
+            Request(
+              members.head.suppression.copy(ids = ids),
+              owners.view.filterKeys(ids.toSet).toMap
+            )
           }
         }
-    def run(part: Vector[(Int, Suppression)]): F[Vector[(Int, ItemOutcome)]] =
+    def run(part: Vector[Half]): F[Vector[Answer]] =
       val sent = requests(part)
-      m.map(send(sent.map(_._1)))(answers =>
-        sent.zip(answers).flatMap { case ((_, owners), outcomes) =>
-          outcomes.flatMap(o => owners.getOrElse(o.item.id, Vector.empty).map(_ -> o))
-        }
-      )
-    m.flatMap(run(meta)) { first =>
-      m.map(run(text)) { second =>
-        val byIndex = (first ++ second).groupMap(_._1)(_._2)
-        indexed.flatMap { (s, k) =>
-          val byId = byIndex.getOrElse(k, Vector.empty).groupBy(_.item.id)
-          s.ids.map { id =>
-            byId
-              .get(id)
-              .fold(missing(s, id))(os => os.find(_.outcome != Outcome.Done).getOrElse(os.head))
-          }
+      send(sent.map(_.suppression)).map { answers =>
+        sent.zip(answers).flatMap { (request, outcomes) =>
+          outcomes.flatMap(o => request.owners.getOrElse(o.item.id, Vector.empty).map(Answer(_, o)))
         }
       }
-    }
+    for
+      first <- run(meta)
+      second <- run(text)
+    yield
+      val byIndex = (first ++ second).groupMap(_.index)(_.outcome)
+      indexed.flatMap { (s, k) =>
+        val byId = byIndex.getOrElse(k, Vector.empty).groupBy(_.item.id)
+        s.ids.map { id =>
+          byId
+            .get(id)
+            .fold(missing(s, id))(os => os.find(_.outcome != Outcome.Done).getOrElse(os.head))
+        }
+      }
 
   /** The outcome of a planned id that no answer named. */
   private def missing(s: Suppression, id: Long): ItemOutcome =
@@ -309,3 +316,24 @@ object Applier:
         Option.when(kept.nonEmpty)(s.copy(ids = kept)).toVector ++
           Option.when(rest.nonEmpty)(s.copy(ids = stopped, hide = rest)).toVector
     }
+
+  /** A clean edit with what it did. */
+  private final case class CleanDone(edit: CleanEdit, result: CleanResult)
+
+  /** The clean edits' results and what they leave to the suppressions ([[Applier]]). */
+  private final case class CleanFollowUp(
+      results: Vector[CleanDone],
+      suppressions: Vector[Suppression],
+      handOffs: Vector[HandOff],
+      carrying: Vector[Suppression]
+  )
+
+  /** One step's half of the planned suppression at `index`. */
+  private final case class Half(index: Int, suppression: Suppression)
+
+  /** One `revisiondelete` of a step, with the planned suppressions (by index) of each of its ids.
+    */
+  private final case class Request(suppression: Suppression, owners: Map[Long, Vector[Int]])
+
+  /** An id's outcome in a request, for the planned suppression at `index`. */
+  private final case class Answer(index: Int, outcome: ItemOutcome)

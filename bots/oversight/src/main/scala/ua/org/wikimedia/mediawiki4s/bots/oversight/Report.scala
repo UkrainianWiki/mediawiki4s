@@ -12,6 +12,9 @@ final case class Declined(lock: Option[Stop.GlobalLock], sites: Map[String, Stri
 object Declined:
   val Nothing: Declined = Declined(None, Map.empty)
 
+  /** The state of a planned global lock the operator declined. */
+  val LockState: String = "declined"
+
 /** The three texts the operator sees: the run report, the hand-off list and the saved plan. They
   * show wiki ids, item types with numeric ids, part names, reason names, outcome codes and the link
   * forms of a hand-off (`index.php?curid={pageId}&action=delete`,
@@ -41,7 +44,7 @@ object Report:
       global: Option[Outcome],
       outcomes: Vector[SiteOutcome],
       checks: Vector[Verification],
-      notSearched: Vector[(String, String)],
+      notSearched: Vector[NotSearched],
       declined: Declined
   ): String =
     val head = plan.global match
@@ -57,7 +60,7 @@ object Report:
       val state = this.state(sp, out, check, declined)
       val cleanLine = out.fold(s"clean edits: ${sp.clean.size} planned, not applied") { o =>
         val failed = o.clean.collect {
-          case (e, r) if r != Outcome.Done => s"page ${e.pageId}: ${outcome(r)}"
+          case CleanOutcome(e, r) if r != Outcome.Done => s"page ${e.pageId}: ${outcome(r)}"
         }
         val between = o.intermediate.collect {
           case i if i.outcome != Outcome.Done => s"${item(i.item)}: ${outcome(i.outcome)}"
@@ -66,7 +69,7 @@ object Report:
           s"; revisions saved on the way that carry a string: ${o.intermediate.size}, " +
             s"${o.intermediate.count(_.outcome == Outcome.Done)} hidden"
         )
-        s"clean edits: ${sp.clean.size} planned, ${o.clean.count(_._2 == Outcome.Done)} done" +
+        s"clean edits: ${sp.clean.size} planned, ${o.clean.count(_.outcome == Outcome.Done)} done" +
           failed.map("; " + _).mkString + saved.getOrElse("") + between.map("; " + _).mkString
       }
       val planned = sp.suppressions.map(_.ids.size).sum
@@ -105,7 +108,7 @@ object Report:
           (if reasons.isEmpty then "" else reasons.mkString(" (", ", ", ")"))
       ) ++ nearMisses(sp) ++ verified).map("  " + _)
     }
-    val unsearched = notSearched.flatMap { (id, why) =>
+    val unsearched = notSearched.flatMap { case NotSearched(id, why) =>
       Vector(s"wiki $id: not searched: $why") ++
         outcomes
           .find(_.site.id == id)
@@ -119,6 +122,9 @@ object Report:
     Vector(sp.nearMisses).filter(_ > 0).map { n =>
       s"near misses: $n (a string or the name glued to letters or digits: read by hand)"
     }
+
+  /** The state of a wiki verified clean. */
+  val CleanState: String = "clean"
 
   /** The state of a wiki the operator answered `no` about. */
   val NotApplied: String = "not applied"
@@ -156,7 +162,7 @@ object Report:
       case Some(c) if c.unstopped             => "check"
       case Some(_) if plan.nearMisses > 0     => "check"
       case Some(_) if handOffs.nonEmpty       => "handed off"
-      case Some(_)                            => "clean"
+      case Some(_)                            => CleanState
 
   /** One line per hand-off, the plan's first, then those of the apply: wiki, item, parts to hide,
     * reason and link.
