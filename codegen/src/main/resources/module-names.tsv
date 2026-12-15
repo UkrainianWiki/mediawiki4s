@@ -1,5 +1,10 @@
 # {module path}<TAB>{class name}, sorted. A name equals the last segment of the path (separators removed,
 # any case), or all its segments joined to tell two modules apart.
+abusefiltercheckmatch	AbuseFilterCheckMatch
+abusefilterchecksyntax	AbuseFilterCheckSyntax
+abusefilterevalexpression	AbuseFilterEvalExpression
+abusefilterunblockautopromote	AbuseFilterUnblockAutopromote
+abuselogprivatedetails	AbuseLogPrivateDetails
 acquiretempusername	AcquireTempUserName
 centralauthtoken	CentralAuthToken
 changeauthenticationdata	ChangeAuthenticationData
@@ -24,6 +29,8 @@ managetags	ManageTags
 mergehistory	MergeHistory
 opensearch	OpenSearch
 paraminfo	ParamInfo
+query+abusefilters	AbuseFilters
+query+abuselog	AbuseLog
 query+allcategories	AllCategories
 query+alldeletedrevisions	AllDeletedRevisions
 query+allfileusages	AllFileUsages
@@ -97,6 +104,7 @@ revisiondelete	RevisionDelete
 setglobalaccountstatus	SetGlobalAccountStatus
 setnotificationtimestamp	SetNotificationTimestamp
 setpagelanguage	SetPageLanguage
+sitematrix	SiteMatrix
 unlinkaccount	UnlinkAccount
 userrights	UserRights
 validatepassword	ValidatePassword
