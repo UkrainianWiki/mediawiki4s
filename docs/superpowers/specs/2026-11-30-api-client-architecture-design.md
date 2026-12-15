@@ -60,7 +60,9 @@ Evidence this design rests on (research of 2026-11-30, written up in
   prepare the shared model they need.
 - At all: a bot framework, a response cache, OAuth 1.0a, the REST API.
 - Compatibility with the legacy scalawiki DSL. The legacy *usage patterns* are supported instead.
-- MediaWiki older than 1.43, `formatversion=1`, `rawcontinue`.
+- MediaWiki older than 1.43, `formatversion=1`, `rawcontinue`. The pager still follows the older
+  `query-continue` of one module, which a module may write by hand (SiteMatrix), and fails on one
+  of several modules rather than stop after one answer.
 
 ## Anti-goals
 
@@ -250,6 +252,8 @@ trait ApiCall[+R]:
 trait PagedCall[+A]:
   def request: ApiRequest
   def decodeBatch(response: ApiResponse): Vector[A]
+  /** As `ApiCall.mapError`, for every step's request; applied by `Wiki.pager`. */
+  def mapError(error: WikiError): WikiError = error
 
 final case class Batch[+A](
     items: Vector[A],

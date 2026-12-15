@@ -24,6 +24,11 @@ trait PagedCall[+A]:
   def request: ApiRequest
   def decodeBatch(response: ApiResponse): Vector[A]
 
+  /** What `Wiki.pager` turns a [[ua.org.wikimedia.mediawiki4s.WikiError]] of a step's request into
+    * (an unknown action into `ModuleUnavailable`); the default keeps the error.
+    */
+  def mapError(error: WikiError): WikiError = error
+
 object PagedCall:
   /** `request` is evaluated on every access. */
   def apply[A](request: => ApiRequest)(decodeBatch: ApiResponse => Vector[A]): PagedCall[A] =
