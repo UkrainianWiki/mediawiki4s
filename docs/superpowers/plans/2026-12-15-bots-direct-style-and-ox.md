@@ -417,7 +417,7 @@ Opened against `bots-on-ox`; retargeted to `main` once PR 2 lands.
 - Modify: `CLAUDE.md` (the Known gaps' bot line on interrupts; `botsCommon` lists `StopSignal`, `CtrlC`)
 
 - [ ] **Step 1: Manual check against the container** (three wikis, as in Task 6, Step 4): stage
-  the attack as `OversightContainerSpec` does, run the bot with `sbt "botsOversight/run …"` in a
+  the attack as `OversightContainerSpec` does, run the bot with `java -cp "$CP" …Main …` as bots/README.md shows (not `sbt run`, whose forked JVM sbt may end itself on Ctrl-C, cutting the orderly stop) in a
   terminal, press Ctrl-C once during the apply. Expected: the "stopping" line at once, the report,
   exit code 1, `NotSent` items listed; a rerun finishes the work. Then press Ctrl-C twice in a
   second run: exit 130. Record the result (no names or credentials) for the PR body.
