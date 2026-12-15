@@ -13,6 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Pull requests
 
 - **Merge only on explicit approval:** an agent opens a pull request, pushes fixes to it and reports when its checks are green, but never merges it (no `gh pr merge`, no auto-merge, no merge through the web interface or the API) until the owner explicitly approves merging that pull request in the conversation. An approval covers that one pull request only; a finished plan, a clean review or green CI is not an approval. `main` takes changes only through pull requests: never push to it.
+- **Review threads before merge:** every review thread, CodeRabbit's or a person's, gets a reply on the thread and is then resolved: the fixing commit for a point fixed in the pull request, where a point not fixed is recorded (a known gap, an issue) as a follow-up, or the reason it does not apply. If CodeRabbit posted nothing (its rate limit), the pull request does not wait for it. The `main` ruleset requires conversation resolution, so an unresolved thread blocks the merge; a point left in an open thread would be lost at the squash.
 
 ## Build & Development Commands
 
