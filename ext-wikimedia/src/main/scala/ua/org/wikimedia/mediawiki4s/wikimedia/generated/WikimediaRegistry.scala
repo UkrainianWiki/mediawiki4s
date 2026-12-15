@@ -9,17 +9,17 @@ import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}
 object WikimediaRegistry extends ModuleSet:
 
   val modules: Vector[ModuleMeta] = Vector(
-    AbusefiltercheckmatchParams.meta,
-    AbusefilterchecksyntaxParams.meta,
-    AbusefilterevalexpressionParams.meta,
-    AbusefilterunblockautopromoteParams.meta,
-    AbuselogprivatedetailsParams.meta,
+    AbuseFilterCheckMatchParams.meta,
+    AbuseFilterCheckSyntaxParams.meta,
+    AbuseFilterEvalExpressionParams.meta,
+    AbuseFilterUnblockAutopromoteParams.meta,
+    AbuseLogPrivateDetailsParams.meta,
     CentralAuthTokenParams.meta,
     CreateLocalAccountParams.meta,
     DeleteGlobalAccountParams.meta,
     GlobalUserRightsParams.meta,
-    AbusefiltersParams.meta,
-    AbuselogParams.meta,
+    AbuseFiltersParams.meta,
+    AbuseLogParams.meta,
     CoordinatesParams.meta,
     ExtractsParams.meta,
     GeoSearchParams.meta,
@@ -36,5 +36,5 @@ object WikimediaRegistry extends ModuleSet:
     SiteViewsParams.meta,
     WikiSetsParams.meta,
     SetGlobalAccountStatusParams.meta,
-    SitematrixParams.meta
+    SiteMatrixParams.meta
   )
