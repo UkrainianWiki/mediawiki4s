@@ -24,6 +24,7 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.title.Title
 import ua.org.wikimedia.mediawiki4s.title.UserName
+import ua.org.wikimedia.mediawiki4s.wikimedia.AbuseLog
 
 /** The [[SiteReader]] of one wiki, each method one binding of the library, every list read to its
   * end. What the reader may not see reads as the library gives it: a hidden part is `None` and its
@@ -295,19 +296,12 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
       else m.unit(rows.map(p => PageRef(p.pageid, p.ns, p.title)))
     }
 
-  /** The bot's one raw request (no `AbuseLog` binding): `list=abuselog` with `aflprop=ids`. A wiki
-    * without AbuseFilter warns about the unknown list and sends no `abuselog`, which reads as none.
+  /** The ids of the account's AbuseFilter log entries (the Wikimedia pack's `AbuseLog`); a wiki
+    * without AbuseFilter has none.
     */
   def abuseLog(name: String): F[Vector[Long]] =
-    val list = ListModule(
-      "abuselog",
-      Vector(
-        "afluser" -> ParamValue.Single(name),
-        "aflprop" -> ParamValue.Multi(Seq("ids")),
-        "afllimit" -> ParamValue.Single("max")
-      )
-    )(item => item("id").num.toLong)
-    wiki.pager(list).all
+    val read = wiki.pager(AbuseLog.byUser(name, AbuseLog.ids)).all.map(_.map(_.id))
+    m.handleError(read) { case _: ModuleUnavailable => m.unit(Vector.empty) }
 
   /** `list=users` with `usprop=groups`, at most [[Users.MaxNames]] names a request; the names are
     * given back as asked.
