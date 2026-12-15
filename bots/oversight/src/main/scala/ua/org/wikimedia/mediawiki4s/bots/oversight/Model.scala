@@ -131,6 +131,11 @@ enum Outcome:
   case Refused(code: String)
   case Failed(description: String) // SafeError.describe
 
+  /** Not started: the operator asked the run to stop first
+    * ([[ua.org.wikimedia.mediawiki4s.bots.StopSignal]]).
+    */
+  case NotSent
+
 final case class ItemOutcome(item: ItemRef, outcome: Outcome)
 
 /** A planned clean edit with its outcome. */

@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import scala.util.control.NonFatal
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.bots.StopSignal
 
 /** The fixed texts the bot sends; each may be overridden by an option. */
 final case class Texts(
@@ -35,7 +36,18 @@ final case class SiteOutcome(
     s"SiteOutcome(${site.id}, stop ${stop.fold("none")(_.toString)}, ${clean.size} clean edits, " +
       s"${items.size} items, ${intermediate.size} intermediate, ${handOffs.size} hand-offs)"
 
-/** Carries out a reviewed plan. A write that fails is an `Outcome`, never a thrown error. */
+  /** Whether a write of the plan was not sent because the run was stopped. */
+  def notSent: Boolean =
+    stop.contains(Outcome.NotSent) || clean.exists(_.outcome == Outcome.NotSent) ||
+      items.exists(_.outcome == Outcome.NotSent)
+
+/** Carries out a reviewed plan. A write that fails is an `Outcome`, never a thrown error.
+  *
+  * A stop ([[StopSignal]]) is read before each unit of writes starts: a unit not started is
+  * `Outcome.NotSent`, and a unit started runs to its end together with the follow-ups that cover
+  * what the bot itself just did (a block's own log entry, a clean edit's every save and the text of
+  * the revisions it saved that still carry a string).
+  */
 object Applier:
 
   def global(
@@ -44,7 +56,18 @@ object Applier:
       lock: Stop.GlobalLock,
       texts: Texts
   ): Outcome =
-    safely(central.lock(name, lock.hide, texts.lockReason))
+    global(central, name, lock, texts, StopSignal())
+
+  /** The global lock, `NotSent` when the stop was requested before it starts. */
+  def global(
+      central: Central,
+      name: String,
+      lock: Stop.GlobalLock,
+      texts: Texts,
+      stop: StopSignal
+  ): Outcome =
+    if stop.requested then Outcome.NotSent
+    else safely(central.lock(name, lock.hide, texts.lockReason))
 
   /** [[site]] on one writer, every step in turn. */
   def site(
@@ -54,7 +77,17 @@ object Applier:
       matcher: Matcher,
       texts: Texts
   ): SiteOutcome =
-    site(Vector(writer), name, plan, matcher, texts)
+    site(Vector(writer), name, plan, matcher, texts, StopSignal())
+
+  /** [[site]] that is never stopped. */
+  def site(
+      writers: Vector[SiteWriter],
+      name: String,
+      plan: SitePlan,
+      matcher: Matcher,
+      texts: Texts
+  ): SiteOutcome =
+    site(writers, name, plan, matcher, texts, StopSignal())
 
   /** Carries out one wiki's plan over `writers`, in the exposure order: the stop (on the first
     * writer; a block done with `hideEntry` then has its own log entry's target suppressed, the
@@ -84,32 +117,54 @@ object Applier:
     * `SiteOutcome.intermediate`. A clean edit that saved something and then stopped leaves its last
     * revision current: that revision is handed off (`CleanEditStopped`), and the planned text
     * suppression of the plan's base revision, no longer current, is kept.
+    *
+    * `stop` is read before the block, each clean edit and each `revisiondelete`. After a stop a
+    * request is cut to the ids of revisions the clean edits saved that still carry a string, the
+    * others `NotSent`; a clean edit not sent is neither a hand-off nor a failure, and its base
+    * revision's planned text suppression stays planned (and `NotSent`).
     */
   def site(
       writers: Vector[SiteWriter],
       name: String,
       plan: SitePlan,
       matcher: Matcher,
-      texts: Texts
+      texts: Texts,
+      stop: StopSignal
   ): SiteOutcome =
     require(writers.nonEmpty, "at least one writer")
     def work[A, B](items: Vector[A])(pageOf: A => Option[Long])(
         act: (SiteWriter, A) => B
     ): Vector[B] = Dealing.deal(writers, items)(pageOf)(act)
     val first = writers.head
-    val send = (part: Vector[Suppression]) =>
-      work(part)(pageOf)((writer, s) => suppressOne(writer, plan.site, s, texts.revdelReason))
-    val stop = plan.stop.map { block =>
-      safely(first.block(name, block.hideName, block.reblock, texts.blockReason))
+    val blocked = plan.stop.map { block =>
+      if stop.requested then Outcome.NotSent
+      else safely(first.block(name, block.hideName, block.reblock, texts.blockReason))
     }
-    val entry = stop match
+    // A sent block's own entry is hidden whatever the flag says now.
+    val entry = blocked match
       case Some(Outcome.Done) if plan.stop.exists(_.hideEntry) =>
         Some(hideEntry(first, plan.site, name, texts.revdelReason))
       case _ => None
     val cleaned = work(plan.clean)(e => Some(e.pageId)) { (writer, edit) =>
-      safelyClean(writer.clean(edit, texts.summary, matcher))
+      if stop.requested then CleanResult(Outcome.NotSent)
+      else safelyClean(writer.clean(edit, texts.summary, matcher))
     }
     val followUp = afterCleaning(plan, plan.clean.zip(cleaned).map(CleanDone(_, _)))
+    val carryingIds = followUp.carrying.flatMap(_.ids).toSet
+    val send = (part: Vector[Suppression]) =>
+      work(part)(pageOf) { (writer, s) =>
+        if !stop.requested then suppressOne(writer, plan.site, s, texts.revdelReason)
+        else
+          val (kept, cut) =
+            s.ids.partition(id => s.itemType == ItemType.Revision && carryingIds(id))
+          val notSent = cut.map(id =>
+            ItemOutcome(ItemRef(plan.site, s.itemType, id, None, s.target), Outcome.NotSent)
+          )
+          val sent =
+            if kept.isEmpty then Vector.empty
+            else suppressOne(writer, plan.site, s.copy(ids = kept), texts.revdelReason)
+          sent ++ notSent
+      }
     val all = suppressAll(send, plan.idsPerRequest, followUp.suppressions ++ followUp.carrying)
     val (items, intermediate) = all.splitAt(followUp.suppressions.map(_.ids.size).sum)
     val parts = plan.suppressions
@@ -123,7 +178,7 @@ object Applier:
         HandOff(plan.site, Some(i.item), hide, HandOffReason.SameTimestamp, None)
       }
     val clean = followUp.results.map(done => CleanOutcome(done.edit, done.result.outcome))
-    SiteOutcome(plan.site, stop, clean, items, followUp.handOffs ++ shared, entry, intermediate)
+    SiteOutcome(plan.site, blocked, clean, items, followUp.handOffs ++ shared, entry, intermediate)
 
   /** What the clean edits leave to the suppressions: the planned suppressions without the text of a
     * failed clean edit's base revision that it left current, a hand-off of each clean edit that
@@ -134,7 +189,9 @@ object Applier:
       plan: SitePlan,
       results: Vector[CleanDone]
   ): CleanFollowUp =
-    val failed = results.filter(_.result.outcome != Outcome.Done)
+    // A clean edit not sent (a stop) left everything as planned: neither failed nor done.
+    val failed =
+      results.filter(r => r.result.outcome != Outcome.Done && r.result.outcome != Outcome.NotSent)
     // A failed clean edit that saved nothing leaves the plan's base revision current.
     val suppressions = withoutText(
       plan.suppressions,
