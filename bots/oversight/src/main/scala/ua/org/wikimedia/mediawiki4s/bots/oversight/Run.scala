@@ -169,7 +169,7 @@ private final class RunSession(
       ready.foreach(o => tell(RunEvent.LoggedIn(o.site.id, o.writers.size)))
       val stopped =
         if options.stopFirst then stopFirst(sensitive, global, ready) else StopFirst.None
-      if halted() then stoppedFirst(stopped, sites)
+      if halted() then stoppedFirst(stopped, sites.map(_.id) ++ unplaced.map(_.siteId))
       else
         val searched = search(sensitive, ready, stopped)
         val notSearched = unplaced ++ unopened ++ searched.failed
@@ -181,15 +181,15 @@ private final class RunSession(
         report(applied, checks, notSearched)
 
   /** The end of a run stopped in the stop-first stage: no plan, so no report and no plan saved; the
-    * global lock when not done, and every wiki not searched. The lock's and each block's outcome
-    * were told as they came.
+    * global lock when not done, and every wiki not searched (the global account's wikis without an
+    * address too). The lock's and each block's outcome were told as they came.
     */
-  private def stoppedFirst(stopped: StopFirst, sites: Vector[Site]): RunResult =
+  private def stoppedFirst(stopped: StopFirst, siteIds: Vector[String]): RunResult =
     val lock = stopped.lock
       .filter(_ != Outcome.Done)
       .map(o => Leftover(GlobalLock, Report.lockState(Some(o))))
     RunResult.Unfinished(
-      lock.toVector ++ sites.map(s => Leftover(s.id, NotSearchedState)),
+      lock.toVector ++ siteIds.map(Leftover(_, NotSearchedState)),
       planSaved = false
     )
 

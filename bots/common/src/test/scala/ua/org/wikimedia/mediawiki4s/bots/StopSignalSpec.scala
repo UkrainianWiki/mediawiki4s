@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots
 
+import java.util.concurrent.{CountDownLatch, LinkedBlockingQueue, TimeUnit}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -28,4 +29,29 @@ class StopSignalSpec extends AnyFlatSpec with Matchers:
     val stop = StopSignal()
     an[IllegalArgumentException] should be thrownBy stop.duringWrites(stop.duringWrites(()))
     stop.inWriteWindow shouldBe false
+  }
+
+  "A press" should "stop only inside a write window" in {
+    val stop = StopSignal()
+    stop.stopIfWriting() shouldBe false
+    stop.requested shouldBe false
+    stop.duringWrites(stop.stopIfWriting()) shouldBe true
+    stop.requested shouldBe true
+  }
+
+  it should "count once when presses come together" in {
+    val stop = StopSignal()
+    val presses = 8
+    val go = CountDownLatch(1)
+    val answers = LinkedBlockingQueue[Boolean]()
+    stop.duringWrites {
+      val threads = Vector.fill(presses)(Thread.ofVirtual().start { () =>
+        go.await(30, TimeUnit.SECONDS)
+        answers.put(stop.stopIfWriting())
+      })
+      go.countDown()
+      threads.foreach(_.join())
+    }
+    val all = Vector.fill(presses)(answers.poll(30, TimeUnit.SECONDS))
+    all.count(identity) shouldBe 1
   }

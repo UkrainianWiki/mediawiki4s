@@ -86,6 +86,23 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
     operator.asked shouldBe Vector("strings", "stop first")
   }
 
+  it should "leave the global account's wikis without an address among the leftovers" in {
+    val stop = StopSignal()
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA), unplaced = Vector("xxwiki"))
+    val a = RunScene(siteA)
+    val writers = Map("a" -> StoppingWriter(a.fake.writer, stop, AtomicInteger(0), 1))
+    val result = run(
+      Seq("--global", "--stop-first"),
+      Answering(stop, stopFirst = true),
+      stop,
+      Map("a" -> a.fake),
+      writers,
+      Some(fakeCentral)
+    )
+    leftOf(result) shouldBe Map("a" -> "not searched", "xxwiki" -> "not searched")
+  }
+
   it should "skip the remaining prompts and the apply after a stop during the lock from confirm" in {
     val stop = StopSignal()
     val fakeCentral = FakeCentral()
