@@ -135,6 +135,13 @@ object Report:
   /** The state of a wiki planned again because the global lock was not done, and not accepted. */
   val LockNotDoneState: String = "not applied (lock not done)"
 
+  /** The leftover state of a planned global lock that was not done: its outcome as the report
+    * writes one (`refused {code}`, `failed {why}`), or never sent (the operator applied nothing).
+    */
+  def lockState(outcome: Option[Outcome]): String = outcome.fold(LockNotSentState)(Report.outcome)
+
+  val LockNotSentState: String = "not sent"
+
   /** [[state]], or the state `declined` gives a wiki that was not applied and so not verified. */
   def state(
       plan: SitePlan,

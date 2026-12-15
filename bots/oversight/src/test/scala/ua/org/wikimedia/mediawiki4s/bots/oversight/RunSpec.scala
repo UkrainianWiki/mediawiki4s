@@ -562,6 +562,69 @@ class RunSpec extends AnyFlatSpec with Matchers:
     terminal.lines should contain("wiki b: not applied (lock not done)")
   }
 
+  it should "count a refused lock as left even when every wiki is then clean" in {
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 3, attached = Vector(siteA))
+    fakeCentral.grant("centralauth-lock")
+    fakeCentral.refuseLocks("internal_api_error")
+    val terminal = ScriptedTerminal(Vector(Street), _ => "yes")
+    val code = runOn(
+      Map("a" -> cleanWiki(siteA)),
+      Seq("--account", Vandal, "--name-level", "not-sensitive", "--global"),
+      terminal,
+      Some(fakeCentral)
+    )
+    terminal.lines should contain("wiki a: clean")
+    terminal.text should not include "every wiki verified clean"
+    terminal.lines.last should include("refused internal_api_error global lock")
+    code shouldBe ExitCode.SomethingLeft
+  }
+
+  it should "keep a refused hide of the stop first's log entry in the final report" in {
+    val scene = RunScene(siteA)
+    val noEntry = new SiteWriter[Identity]:
+      private val inner = scene.fake.writer
+      def site: Site = inner.site
+      def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
+        inner.block(name, hideName, reblock, reason)
+      def blockEntry(name: String): Option[Long] = None
+      def suppress(s: Suppression, reason: String): Vector[ItemOutcome] = inner.suppress(s, reason)
+      def clean(edit: CleanEdit, summary: String, matcher: Matcher): CleanResult =
+        inner.clean(edit, summary, matcher)
+    val h = Harness(Vector(scene), writers = Map("a" -> noEntry))
+    val terminal = ScriptedTerminal(Vector(Street, Person), _ => "yes")
+    h.run(Seq("--account", Vandal, "--site", s"a=${siteA.endpoint}", "--stop-first"), terminal)
+    val stops = terminal.lines.filter(_.contains("its log entry hidden"))
+    // Once when the stop first sends it, once in the final report.
+    stops should have size 2
+    all(stops) should include("its log entry hidden: refused noentry")
+  }
+
+  it should "fail the run, not the file, when the operator cannot take the strings' event" in {
+    val h = Harness(scenes())
+    val file = Files.createTempFile("oversight-strings", ".txt")
+    try
+      Files.writeString(file, s"$Street\n", UTF_8)
+      val operator =
+        Failing(RecordingOperator(Vector.empty, ApplyChoice.No), RunEvent.StringsReadFromFile)
+      val result = h.result(twoSites ++ Seq("--strings-file", file.toString), operator)
+      result shouldBe a[RunResult.Stopped]
+    finally Files.deleteIfExists(file)
+  }
+
+  it should "not report a saved plan as unsaved when the operator cannot take the event" in {
+    val h = Harness(scenes())
+    val out = Files.createTempFile("oversight-plan", ".txt")
+    try
+      val recording = RecordingOperator(Vector(Street, Person), ApplyChoice.No)
+      val operator = Failing(recording, RunEvent.PlanSaved)
+      val result = h.result(twoSites ++ Seq("--plan-out", out.toString), operator)
+      result shouldBe a[RunResult.Stopped]
+      Files.readString(out, UTF_8) should not be empty
+      recording.events.result().collect { case e: RunEvent.PlanNotSaved => e } shouldBe empty
+    finally Files.deleteIfExists(out)
+  }
+
   it should "say where the strings come from when they are read from a file, and never delete it" in {
     val h = Harness(scenes())
     val file = Files.createTempFile("oversight-strings", ".txt")
@@ -606,6 +669,18 @@ object RunSpec:
     def confirmSite(siteId: String): Boolean = false
     def tell(event: RunEvent): Unit = events += event
     def finished(result: RunResult): Unit = told += result
+
+  /** `inner`, except that it throws on taking `event`. */
+  final class Failing(inner: Operator, event: RunEvent) extends Operator:
+    def sensitiveStrings(): Vector[String] = inner.sensitiveStrings()
+    def confirmStopFirst(): Boolean = inner.confirmStopFirst()
+    def chooseApply(): ApplyChoice = inner.chooseApply()
+    def confirmGlobalLock(): Boolean = inner.confirmGlobalLock()
+    def confirmSite(siteId: String): Boolean = inner.confirmSite(siteId)
+    def tell(told: RunEvent): Unit =
+      if told == event then throw IllegalStateException("the operator is gone")
+      inner.tell(told)
+    def finished(result: RunResult): Unit = inner.finished(result)
 
   /** Gives `strings` to the hidden prompts, then an empty answer; `answer` to the other prompts.
     * Records the prompts and the lines.

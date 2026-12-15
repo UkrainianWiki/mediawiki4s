@@ -364,8 +364,7 @@ what is still visible.
 - `reblock` replaces one block: an account with several blocks (multiblocks) has its block refused.
 - The bot finds its own block log entry as the latest block entry the operator made for the account,
   with no time bound: replica lag, or another block of the same account by the same operator at the
-  same moment, could make it hide another entry. After `--stop-first` the final report does not
-  repeat whether that entry was hidden (the stop-first lines say it).
+  same moment, could make it hide another entry.
 - A planned log entry that none of the verifier's reads returns keeps its wiki at `rerun`.
 - An interrupt (Ctrl-C) stops the run without waiting for the writes in flight: a write already sent
   may complete on the wiki with its outcome unreported. Rerun to see what is left.
