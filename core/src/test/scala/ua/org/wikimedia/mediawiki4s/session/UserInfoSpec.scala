@@ -25,6 +25,7 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
       Map("edit" -> Map("user" -> RateLimit(90, 60)))
     )
     user.highLimits shouldBe true
+    user.multiValueLimit shouldBe UserInfo.HighMultiValueLimit
     user.hasRight("upload") shouldBe true
     user.hasRight("delete") shouldBe false
   }
@@ -37,6 +38,7 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
     val user = fixture("userinfo_anon")
     (user.id, user.name, user.anonymous, user.highLimits, user.rateLimits) shouldBe
       (0, "192.0.2.1", true, false, Map.empty)
+    user.multiValueLimit shouldBe UserInfo.MultiValueLimit
   }
 
   it should "tolerate absent groups, rights and rate limits" in {
