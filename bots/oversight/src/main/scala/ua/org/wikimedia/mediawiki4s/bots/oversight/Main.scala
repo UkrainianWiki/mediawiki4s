@@ -47,8 +47,12 @@ object Main:
               case None    => refuse("no console: the strings are typed with the echo off")
               case Some(t) =>
                 val operator = ConsoleOperator(t)
+                // Ctrl-C inside a write window lets the writes in flight end; elsewhere, or
+                // pressed again, it quits at once.
+                val stop = StopSignal()
+                CtrlC.install(stop, () => operator.stopping(), code => sys.exit(code))
                 val result =
-                  try withOperator(options, credentials, operator, t)
+                  try withOperator(options, credentials, operator, t, stop)
                   catch
                     case e: UsageError =>
                       val refused = RunResult.Refused(UsageProblem.Usage(e.getMessage))
@@ -65,7 +69,8 @@ object Main:
       options: Options,
       credentials: Credentials,
       operator: Operator,
-      terminal: Terminal
+      terminal: Terminal,
+      stop: StopSignal
   ): RunResult =
     val userAgent = UserAgent.fromEnv
     val backend = DefaultSyncBackend()
@@ -77,7 +82,7 @@ object Main:
       val central = Option.when(options.global || options.lock)(
         LoggingInCentral(credentials, config(options.central), backend)
       )
-      try run(options, operator, credentials, config, backend, opened, central)
+      try run(options, operator, credentials, config, backend, opened, central, stop)
       finally central.foreach(_.logOut())
     finally
       opened.asScala.foreach(o => (o.wiki +: o.writers).distinct.foreach(logOut))
@@ -91,7 +96,8 @@ object Main:
       config: Site => WikiConfig,
       backend: Backend[Identity],
       opened: ConcurrentLinkedQueue[OpenSite],
-      central: Option[LoggingInCentral]
+      central: Option[LoggingInCentral],
+      stop: StopSignal
   ): RunResult =
     Run(
       options,
@@ -108,6 +114,7 @@ object Main:
           WikiSiteReader(o.site, if i == 0 then o.wiki else o.writers(i))
         ),
       o => o.writers.map(WikiSiteWriter(o.site, _)),
+      stop,
       () => Instant.now()
     )
 
