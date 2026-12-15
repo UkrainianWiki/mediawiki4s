@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.query.{
 }
 import upickle.default.Reader
 
+import java.util.regex.Pattern
 import scala.util.control.NonFatal
 
 /** What the hand-written bindings share: the limit default, the prop parameter of a selection, the
@@ -93,13 +94,21 @@ private[mediawiki4s] object BindingSupport:
       }
     Option.when(values.nonEmpty)(prop.wireName -> Multi(values.toSeq.sorted)).toVector ++ rest
 
-  /** The values of a multi-value parameter as it is held: a `Multi`'s values, a `Single` split at
-    * `|`, none for a flag.
+  /** The values of a multi-value parameter as it is held: a `Multi`'s values, a `Single` read as
+    * MediaWiki reads it (`ParamValidator::explodeMultiValue`: `""` is none, a leading U+001F
+    * separates at U+001F, any other text at `|`), none for a flag.
     */
   def valuesOf(value: ParamValue): Seq[String] = value match
-    case Multi(vs)       => vs
-    case Single(v)       => v.split('|').toSeq
+    case Multi(vs)                               => vs
+    case Single("") | Single(AltSeparator)       => Seq.empty
+    case Single(v) if v.startsWith(AltSeparator) =>
+      v.drop(AltSeparator.length).split(AltSeparator, -1).toSeq
+    case Single(v)       => v.split(Pattern.quote(Separator), -1).toSeq
     case ParamValue.Flag => Seq.empty
+
+  /** MediaWiki's separators of a multi-value: `|`, or U+001F when the value starts with it. */
+  private val Separator = "|"
+  private val AltSeparator = "\u001f"
 
   /** `params` of a module in the prop form, whose continuation the query engine owns: a
     * `{prefix}continue` that the caller set fails with `IllegalArgumentException`, since it would
