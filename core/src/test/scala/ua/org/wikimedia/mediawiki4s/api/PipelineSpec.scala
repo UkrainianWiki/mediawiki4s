@@ -625,6 +625,50 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
       }
   }
 
+  it should "never retry a failure that an interrupt caused" in {
+    val policy = RetryPolicy()
+    val request = sttp.client4.basicRequest.get(TestWiki.config.endpoint)
+    def read(cause: Exception) = new SttpClientException.ReadException(request, cause)
+    Pipeline.retryDelay(policy, false, new InterruptedException, None, 1) shouldBe None
+    Pipeline.retryDelay(policy, false, read(new java.io.InterruptedIOException), None, 1) shouldBe
+      None
+    Pipeline.retryDelay(
+      policy,
+      false,
+      read(new java.nio.channels.ClosedByInterruptException),
+      None,
+      1
+    ) shouldBe None
+    // a socket timeout is an InterruptedIOException too, and stays retryable
+    Pipeline.retryDelay(policy, false, read(new java.net.SocketTimeoutException), None, 1) shouldBe
+      Some(5.seconds)
+  }
+
+  it should "not retry a read while the thread is interrupted, and rethrow the failure as it is" in {
+    val request = sttp.client4.basicRequest.get(TestWiki.config.endpoint)
+    val closed = new SttpClientException.ReadException(
+      request,
+      new java.net.SocketException("Closed by interrupt")
+    )
+    val backend = ScriptedBackend.sync(qStep(Reply.fail(closed)), qStep(ok))
+    // as a virtual thread's socket read does: the read fails and the interrupt flag stays set
+    val interrupting = new Backend[Identity]:
+      val monad: MonadError[Identity] = backend.monad
+      def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Response[T] =
+        if backend.sent.isEmpty then Thread.currentThread().interrupt()
+        backend.send(request)
+      def close(): Unit = ()
+    val time = VirtualTime[Identity]
+    val pipeline = new Pipeline(TestWiki.config, interrupting, time)
+    val thrown =
+      try intercept[SttpClientException.ReadException](pipeline.run(q))
+      finally Thread.interrupted() // clears the flag for the next test
+    // the script rebuilds the exception around the request it was sent; the cause is the one given
+    thrown.getCause should be theSameInstanceAs closed.getCause
+    // the second step stays unsent: no retry
+    (backend.sent.size, time.slept) shouldBe (1, Vector.empty)
+  }
+
   "retryNotice" should "name the action, the reason, the wait and the attempt, and no value" in {
     val secret = "Secret_Title_42"
     val request = sttp.client4.basicRequest.get(
