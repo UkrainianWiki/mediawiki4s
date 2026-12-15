@@ -25,7 +25,21 @@ final case class UserInfo(
   /** The higher API limits (500 values per multi-value parameter instead of 50). */
   def highLimits: Boolean = hasRight("apihighlimits")
 
+  /** How many values this user may send in one multi-value parameter (`ids`, `titles`, …):
+    * [[UserInfo.HighMultiValueLimit]] with `apihighlimits`, else [[UserInfo.MultiValueLimit]].
+    */
+  def multiValueLimit: Int =
+    if highLimits then UserInfo.HighMultiValueLimit else UserInfo.MultiValueLimit
+
 object UserInfo:
+
+  /** The values of one multi-value parameter a user may send without `apihighlimits` (MediaWiki's
+    * `ApiBase::LIMIT_SML1`, its `lowlimit` in `paraminfo`).
+    */
+  val MultiValueLimit: Int = 50
+
+  /** The same with `apihighlimits` (`ApiBase::LIMIT_SML2`, its `highlimit` in `paraminfo`). */
+  val HighMultiValueLimit: Int = 500
 
   private[mediawiki4s] val request: ApiRequest = ApiRequest(
     "query",

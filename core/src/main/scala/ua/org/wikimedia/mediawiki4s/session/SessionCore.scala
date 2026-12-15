@@ -94,7 +94,7 @@ private[mediawiki4s] final class SessionCore[F[_]](
 
   /** 500 when the logged-in user has `apihighlimits`, else 50; sends nothing. */
   def multiValueLimit: F[Int] =
-    monad.map(state.get)(s => if s.user.exists(_.highLimits) then HighLimit else Limit)
+    monad.map(state.get)(_.user.fold(UserInfo.MultiValueLimit)(_.multiValueLimit))
 
   def login(credentials: Credentials): F[UserInfo] =
     loginLimiter.withPermit(loginBody(credentials, aborting))
@@ -634,10 +634,6 @@ private[mediawiki4s] object SessionCore:
   /** Logs a repair notice at level `INFO` through the logger of `WikiConfig.logWarning`. */
   private[session] def logRepair(notice: String): Unit =
     System.getLogger(WikiConfig.LoggerName).log(System.Logger.Level.INFO, notice)
-
-  /** The multi-value limits with and without `apihighlimits`. */
-  val Limit: Int = 50
-  val HighLimit: Int = 500
 
   def tokenRequest(tokenType: String): ApiRequest =
     ApiRequest("query", "meta" -> Multi(Seq("tokens")), "type" -> Multi(Seq(tokenType)))
