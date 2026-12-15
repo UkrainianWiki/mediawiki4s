@@ -286,8 +286,10 @@ final class WikiSiteReader[F[_]](val site: Site, wiki: Wiki[F]) extends SiteRead
     * without AbuseFilter has none.
     */
   def abuseLog(name: String): F[Vector[Long]] =
-    val read = wiki.pager(AbuseLog.byUser(name, AbuseLog.ids)).all.map(_.map(_.id))
-    m.handleError(read) { case _: ModuleUnavailable => m.unit(Vector.empty) }
+    // By name inside handleError: on `Identity` a read bound to a `val` first would throw before it.
+    m.handleError(wiki.pager(AbuseLog.byUser(name, AbuseLog.ids)).all.map(_.map(_.id))) {
+      case _: ModuleUnavailable => m.unit(Vector.empty)
+    }
 
   /** `list=users` with `usprop=groups`, at most [[Users.MaxNames]] names a request; the names are
     * given back as asked.
