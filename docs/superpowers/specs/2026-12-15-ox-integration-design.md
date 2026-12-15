@@ -84,8 +84,9 @@ so that the root stays readable as more adapters arrive.
 ### Tests (`integrations/ox/src/test/...`, FlatSpec, `ScriptedBackend.sync`)
 
 - `OxSyntaxSpec`, the counterpart of `PekkoSyntaxSpec`: items across several responses in order;
-  laziness (no request before `run`, none after `take(n)` is satisfied); a second run starts over;
-  failures surface unchanged; `assertExhausted()`.
+  laziness (no request before `run`, none after `take(n)` is satisfied for `n` ≥ 1; ox checks the
+  count only when an item arrives, so `take(0)` still requests until the first item); a second run
+  starts over; failures surface unchanged; `assertExhausted()`.
 - Interruption, run inside `supervised` and cancelled with `forkCancellable(...).cancel()`, with
   gates that hold replies (no sleeps, per the testing rules): cancelled while a reply is held, while
   waiting for a limiter permit, in a retry wait, and while a write holds the write slot; and once
