@@ -123,11 +123,13 @@ class FanOutSpec extends AnyFlatSpec with Matchers:
 
   it should "not hand a job's exception to the uncaught-exception handler" in {
     val seen = LinkedBlockingQueue[Throwable]()
+    val boom = IllegalStateException("x")
     val before = Thread.getDefaultUncaughtExceptionHandler
     Thread.setDefaultUncaughtExceptionHandler((_, e) => seen.put(e))
     try
-      val out = FanOut.each(Vector(0), None)(_ => throw IllegalStateException("x"))
-      out.map(_.isLeft) shouldBe Vector(true)
-      seen.isEmpty shouldBe true
+      val out = FanOut.each(Vector(0), None)(_ => throw boom)
+      out shouldBe Vector(Left(boom))
+      // Other suites share this JVM: only this job's own exception counts.
+      seen.toArray.exists(_ eq boom) shouldBe false
     finally Thread.setDefaultUncaughtExceptionHandler(before)
   }

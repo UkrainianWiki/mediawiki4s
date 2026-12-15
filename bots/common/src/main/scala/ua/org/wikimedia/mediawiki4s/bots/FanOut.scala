@@ -21,8 +21,9 @@ object FanOut:
   /** `job` of every key, one virtual thread each, at most `parallelism` at once; the results in the
     * order of the keys, once every job has ended. A job's non-fatal failure is its `Left`. An
     * interrupt of the caller (or a job's `InterruptedException` or fatal error) interrupts every
-    * running job and is thrown once all of them have ended: a write a job had sent ends before the
-    * call returns, though its outcome is then not returned.
+    * running job and is thrown once all of their threads have ended. A write that the interrupt cut
+    * may still complete on the wiki, its outcome unreported: waiting for a write to end is the
+    * caller's business (it asks for no new one and lets the started ones finish).
     */
   def each[K, A](keys: Vector[K], parallelism: Option[Int])(
       job: K => A

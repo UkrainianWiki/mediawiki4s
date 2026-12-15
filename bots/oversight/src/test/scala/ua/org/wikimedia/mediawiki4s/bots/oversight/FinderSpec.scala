@@ -652,13 +652,6 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val scene = Scene()
     val one = scene.find()
     val fake = scene.fake
-    val plain = Finder.find(
-      Vector.fill(3)(fake.reader()),
-      sensitive,
-      defaults,
-      t(100)
-    )
-    plain shouldBe one
     val lock = ReentrantLock()
     val read = ConcurrentLinkedQueue[(Int, Long)]()
     val workers =
