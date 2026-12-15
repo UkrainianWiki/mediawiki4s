@@ -86,14 +86,22 @@ so that the root stays readable as more adapters arrive.
 - `OxSyntaxSpec`, the counterpart of `PekkoSyntaxSpec`: items across several responses in order;
   laziness (no request before `run`, none after `take(n)` is satisfied); a second run starts over;
   failures surface unchanged; `assertExhausted()`.
-- Interruption, run inside `supervised` and cancelled with `forkCancellable(...).cancel()` or a
-  `timeout`, with gates that hold replies (no sleeps, per the testing rules): cancelled while a reply
-  is held, while waiting for a limiter permit, and while in a retry wait. After each cancel, a new
-  request on the same `Wiki` goes through, which shows that no permit or write slot was leaked.
-  If `ScriptedBackend`'s holding gate does not respond to interrupts, the kit gets an interruptible
-  gate. That is a test-kit change and needs a compat check of `testkit`.
-- Core's interrupt-safety was audited only by reading (no `InterruptedException` is caught or
-  swallowed in `core/src/main`; `NonFatal` does not match it). The tests above check it.
+- Interruption, run inside `supervised` and cancelled with `forkCancellable(...).cancel()`, with
+  gates that hold replies (no sleeps, per the testing rules): cancelled while a reply is held, while
+  waiting for a limiter permit, in a retry wait, and while a write holds the write slot; and once
+  against the real `DefaultSyncBackend` and a loopback server that holds its answer. After each
+  cancel, a new request on the same `Wiki` goes through, which shows that no permit or write slot
+  was leaked. `ScriptedBackend` has no holding gate, so the ox tests wrap it in a test-local backend
+  whose gate is a `CountDownLatch` (interruptible); the published test kit does not change.
+- Core's interrupt-safety, audited by reading: no handler in `core/src/main` swallows an
+  `InterruptedException` (`NonFatal` does not match it), and the pipeline's catch of `Exception`
+  around the send hands it to the retry rules, which treat it as final and rethrow it unchanged.
+  One gap: a backend that reports an interrupted socket read as an `SttpClientException` (a
+  `SocketException` "Closed by interrupt" on a virtual thread, an `InterruptedIOException`) would
+  have a read retried after the cancel. Core is changed so that a failure is never retried when
+  its cause chain holds an `InterruptedException`, a `ClosedByInterruptException` or an
+  `InterruptedIOException` that is not a `SocketTimeoutException`, or when the thread's interrupt
+  flag is set.
 
 ### Publication and docs
 
@@ -112,6 +120,11 @@ so that the root stays readable as more adapters arrive.
   with ox's `supervised`/`par`, and then decide which helpers of approach 2 belong in
   `mediawiki4s-ox` (a `Wiki` whose backend closes with its scope, a channel over a pager), judged by
   what the bots actually needed.
+- **sttp's own `ox` module** (`"com.softwaremill.sttp.client4" %% "ox"`: bodies as `Flow`s,
+  WebSockets, server-sent events) stays out of `mediawiki4s-ox`: nothing here uses it, and as of
+  sttp 4.1.6 (2026-12-11) it still depends on ox 0.6.1, older than the stable 1.x line that
+  `mediawiki4s-ox` uses (tapir is on ox 1.1.2). Reconsider it only for a reader of Wikimedia's
+  EventStreams (server-sent events), and only once that module depends on ox 1.x.
 
 ## Left to the builder
 
