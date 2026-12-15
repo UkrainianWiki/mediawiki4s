@@ -104,6 +104,28 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
     block.length should be <= 20
   }
 
+  it should "state as many artifacts as its install table lists" in {
+    val all = lines(Readme)
+    val Count = """^(\w+) artifacts, .*""".r
+    val stated = all.collectFirst { case Count(word) => word.toLowerCase }
+    val Words = Vector(
+      "one",
+      "two",
+      "three",
+      "four",
+      "five",
+      "six",
+      "seven",
+      "eight",
+      "nine",
+      "ten",
+      "eleven",
+      "twelve"
+    )
+    val rows = all.count(_.matches("""^\| `mediawiki4s-[a-z-]+` \|.*"""))
+    stated.map(word => Words.indexOf(word) + 1) shouldBe Some(rows)
+  }
+
   "every Scala block of README.md" should "be compiled example code" in {
     blocks(Readme) should not be empty
     withClue("first uncovered block starts with: ") {
