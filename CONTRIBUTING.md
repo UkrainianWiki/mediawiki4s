@@ -55,6 +55,16 @@ follows these rules:
 - **Common code where it belongs.** A helper about MediaWiki itself (titles and their namespace
   prefixes, user names and their underscores, API limits) belongs in `model` or `core`; one any bot
   needs, in `botsCommon`; a bot keeps only what is about its own job.
+- **Bindings, not raw calls, in our own code.** The raw tier (`wiki.request`, `wiki.pager` of an
+  `ApiRequest`, a hand-built `ApiRequest`, `ApiCall`, `PagedCall` or `ListModule`, `param(…)` on a
+  request, reading `response.body`) is there for the library's users, to reach what is not typed
+  yet. A bot of this repository that needs a module, a parameter or a field the bindings lack
+  extends the binding in `core` or the pack (`ext-wikimedia`, `ext-wikibase`), with its fixtures,
+  spec and oracle line, and uses it, so every caller gets it. Exceptions are tools whose job is
+  the raw API itself, such as an API explorer that shows everything a wiki exposes, or the
+  snapshot crawler. A raw call a bot cannot avoid yet carries
+  `// scalafix:ok DisableSyntax.rawRequest` and a comment naming the binding it waits for, and
+  the bot's known gaps list it.
 - **Typed results, printing at the edge.** An engine returns values (a result, an outcome, an
   error type), never an `Int` status or a line it printed. Only the front end (a console, later a
   web application) turns them into text and exit codes.
@@ -64,7 +74,9 @@ Tools check what they can, so far on the bots only (the library has findings lef
 what remains before the library can be checked too:
 
 - **Scalafix** (`.scalafix.conf`): `DisableSyntax` (no `var`, `null`, `return`, XML or pattern in a
-  `val`, no tuple accessor `._N`, no `println(` outside the console's edge), `RedundantSyntax`,
+  `val`, no tuple accessor `._N`, no `println(` outside the console's edge, no raw request:
+  `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`,
+  `.copy(post`), `RedundantSyntax`,
   `OrganizeImports` (java and javax, scala, the rest, in one block), `ExplicitResultTypes`, and two
   rules of this repository in `scalafix-rules/`, loaded from source: `NestedFlatMap` (a `flatMap`
   whose lambda ends in another `flatMap`) and `NoMagicNumber` (a number other than -1, 0 and 1
