@@ -368,5 +368,5 @@ what is still visible.
 - A planned log entry that none of the verifier's reads returns keeps its wiki at `rerun`.
 - An interrupt (Ctrl-C) stops the run without waiting for the writes in flight: a write already sent
   may complete on the wiki with its outcome unreported. Rerun to see what is left.
-- The run is blocking (`Identity`, on virtual threads); the engine is free of the console and
-  effect-polymorphic, but only this command line drives it.
+- The run is blocking, on virtual threads; the engine is plain blocking code, free of the console,
+  but only this command line drives it.
