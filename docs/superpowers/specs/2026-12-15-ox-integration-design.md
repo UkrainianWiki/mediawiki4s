@@ -99,9 +99,9 @@ so that the root stays readable as more adapters arrive.
   One gap: a backend that reports an interrupted socket read as an `SttpClientException` (a
   `SocketException` "Closed by interrupt" on a virtual thread, an `InterruptedIOException`) would
   have a read retried after the cancel. Core is changed so that a failure is never retried when
-  its cause chain holds an `InterruptedException`, a `ClosedByInterruptException` or an
-  `InterruptedIOException` that is not a `SocketTimeoutException`, or when the thread's interrupt
-  flag is set.
+  its cause chain holds an `InterruptedException` or a `ClosedByInterruptException`, or when the
+  thread's interrupt flag is set. An `InterruptedIOException` alone does not count: OkHttp types its
+  call timeout so, and a socket timeout is one too; an interrupted read keeps the flag set.
 
 ### Publication and docs
 

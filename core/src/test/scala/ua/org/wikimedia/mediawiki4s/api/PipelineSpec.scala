@@ -630,8 +630,14 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     val request = sttp.client4.basicRequest.get(TestWiki.config.endpoint)
     def read(cause: Exception) = new SttpClientException.ReadException(request, cause)
     Pipeline.retryDelay(policy, false, new InterruptedException, None, 1) shouldBe None
-    Pipeline.retryDelay(policy, false, read(new java.io.InterruptedIOException), None, 1) shouldBe
-      None
+    // an interrupt nested deeper in the cause chain counts too
+    Pipeline.retryDelay(
+      policy,
+      false,
+      read(new java.io.IOException(new java.io.IOException(new InterruptedException))),
+      None,
+      1
+    ) shouldBe None
     Pipeline.retryDelay(
       policy,
       false,
@@ -639,9 +645,18 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
       None,
       1
     ) shouldBe None
-    // a socket timeout is an InterruptedIOException too, and stays retryable
+    // an InterruptedIOException is also how OkHttp reports its call timeout, and how a socket
+    // timeout is typed: on its own it stays retryable (an interrupted read keeps the thread's flag
+    // set, which the retry loop checks)
     Pipeline.retryDelay(policy, false, read(new java.net.SocketTimeoutException), None, 1) shouldBe
       Some(5.seconds)
+    Pipeline.retryDelay(
+      policy,
+      false,
+      read(new java.io.InterruptedIOException("timeout")),
+      None,
+      1
+    ) shouldBe Some(5.seconds)
   }
 
   it should "not retry a read while the thread is interrupted, and rethrow the failure as it is" in {

@@ -223,8 +223,10 @@ private[mediawiki4s] object Pipeline:
         case _                                 => wait
     }
 
-  /** Whether the failure's cause chain holds an interrupt: an `InterruptedException`, a
-    * `ClosedByInterruptException`, or an `InterruptedIOException` that is not a socket timeout.
+  /** Whether the failure's cause chain holds an interrupt: an `InterruptedException` or a
+    * `ClosedByInterruptException`. An `InterruptedIOException` alone is not one: it is also how a
+    * socket timeout and OkHttp's call timeout are typed, and a read that an interrupt ended keeps
+    * the thread's interrupt flag set, which the retry loop checks.
     */
   private[api] def interrupted(failure: Throwable): Boolean =
     @tailrec def go(current: Throwable, seen: Set[Throwable]): Boolean =
@@ -233,8 +235,6 @@ private[mediawiki4s] object Pipeline:
         case _ if seen(current)                              => false
         case _: InterruptedException                         => true
         case _: java.nio.channels.ClosedByInterruptException => true
-        case _: java.net.SocketTimeoutException              => go(current.getCause, seen + current)
-        case _: java.io.InterruptedIOException               => true
         case _                                               => go(current.getCause, seen + current)
     go(failure, Set.empty)
 
