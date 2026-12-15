@@ -5,7 +5,7 @@
 |---|---|---|---|---|---|
 | core | stock-container | 1.43.13 | 122 | 112 | 35 |
 | wikibase | www.wikidata.org | 1.48.0-wmf.8 | 44 | 35 | 2 |
-| wikimedia | commons.wikimedia.org | 1.48.0-wmf.8 | 20 | 20 | 5 |
+| wikimedia | commons.wikimedia.org | 1.48.0-wmf.8 | 28 | 28 | 7 |
 
 Reachable: every module of the set can be called through `wiki.request`. With generated parameters: the module has a `{Module}Params` class. Typed: a binding decodes the response into a fixed or selected model.
 
@@ -60,8 +60,10 @@ Reachable: every module of the set can be called through `wiki.request`. With ge
 
 | Module | Tier | Binding |
 |---|---|---|
+| `query+abuselog` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/AbuseLog.scala` |
 | `query+extracts` | fixed | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/Extracts.scala` |
 | `query+globalusage` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/GlobalUsage.scala` |
 | `query+globaluserinfo` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/GlobalUserInfo.scala` |
 | `query+pageimages` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/PageImages.scala` |
 | `setglobalaccountstatus` | fixed | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/SetGlobalAccountStatus.scala` |
+| `sitematrix` | selected | `ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/SiteMatrix.scala` |
