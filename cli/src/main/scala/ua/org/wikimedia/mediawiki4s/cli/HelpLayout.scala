@@ -5,7 +5,10 @@ object HelpLayout:
 
   private val Gap = 2
   private val LeftShare = 3
-  private val Indent = "  "
+
+  /** The width of the indent of a section's lines. */
+  val IndentWidth: Int = 2
+  private val Indent = " " * IndentWidth
 
   /** `rows` as a left column padded to the longest left cell (at most `width / 3`) and a right
     * column wrapped at word boundaries to the rest of `width`, continuation lines under the first.

@@ -156,9 +156,8 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse a value on a flag and an empty value, never showing the value" in {
     val flag = Options.parse(base :+ "--global=1 Example Street").left.toOption.get
-    flag should include("--global")
-    flag should not include "Example"
-    Options.parse(base :+ "--summary=").left.toOption.get should include("--summary")
+    flag shouldBe "--global takes no value"
+    Options.parse(base :+ "--summary=").left.toOption.get shouldBe "--summary needs a value"
   }
 
   it should "refuse a word that only looks like an option at its position, without the word" in {

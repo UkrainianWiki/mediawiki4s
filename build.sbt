@@ -271,7 +271,7 @@ lazy val apidocsGen = project
 // Unpublished: the snippets of the README and the migration guide, compiled and never run.
 lazy val examples = project
   .in(file("examples"))
-  .dependsOn(core % "compile->compile;test->test", cats, extWikibase, extWikimedia, apidocs)
+  .dependsOn(core % "compile->compile;test->test", cats, extWikibase, extWikimedia, apidocs, cli)
   .settings(
     compatNotPublished,
     styleChecks,
@@ -333,6 +333,7 @@ lazy val cli = project
   .dependsOn(core % "compile->compile;test->test", apidocs, extWikibase, extWikimedia)
   .settings(
     compatSettings,
+    integrationSettings,
     styleChecks,
     name := "mediawiki4s-cli",
     description := "Command-line layer and the mwx tool for the MediaWiki API, on mediawiki4s",
@@ -365,7 +366,7 @@ lazy val botsCommon = project
 
 lazy val botsOversight = project
   .in(file("bots/oversight"))
-  .dependsOn(botsCommon % "compile->compile;test->test", extWikimedia)
+  .dependsOn(botsCommon % "compile->compile;test->test", cli, extWikimedia)
   .settings(
     compatNotPublished,
     integrationSettings,

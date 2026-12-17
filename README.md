@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Ten artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Eleven artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -18,6 +18,7 @@ Ten artifacts, all under the organization `ua.org.wikimedia` and all at one vers
 | `mediawiki4s-ext-wikibase` | the Wikibase modules |
 | `mediawiki4s-ext-wikimedia` | the Wikimedia extension modules |
 | `mediawiki4s-apidocs` | the API's own help for every generated module, requests written as code, and checks of a request |
+| `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
 
 ```
 libraryDependencies += "ua.org.wikimedia" %% "mediawiki4s-core" % "{version}"
@@ -212,6 +213,49 @@ if Explain.refusals(request, docs).isEmpty then
 ```
 
 `ApiDocs()` gives a `ModuleDoc` per module: its class and setter names, its parameters' facts (kind, limits, values) and its help, as plain text or Markdown. `Snippet.render` writes the request above as `QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).toParams ++ CategoryMembersParams()….limit(5000).toParams)`, each call commented with its help, and the name it does not know as `.param("cmtitel", …)`. `Explain.check` finds `cmtitel` unknown, with `cmtitle` suggested, and `cmlimit` above its maximum of 500; both are `Warned`, because the server ignores the name and lowers the limit, so `Explain.refusals`, the findings for which the server would refuse the request, is empty. Each finding names the parameter as the request sends it and its module (`wireName`, `path`), and `summary` is one line such as `Warned cmtitel (query+categorymembers): unknown parameter; nearest: cmtitle`. The bounds are those of a caller without `apihighlimits`; a bot that has the right passes `Limits.High` (`Explain.check(request, docs, Limits.High)`). `Explain(error, request, docs)` explains an `ApiError` of parameter validation by the same findings, split into likely causes and warnings; the handler prints the error's own code and message first, since an error of another kind (`permissiondenied`) has no findings. Neither a snippet nor a finding shows the value of a password or a token: it is written as `"<redacted>"`.
+
+## mwx, the command line
+
+`mediawiki4s-cli` holds `mwx`, a raw explorer of the Action API for a terminal, built on the other artifacts. It is not a typed client: it sends the module you name with the parameters you give and prints what the wiki answers, and it uses the recorded docs to read your words, check them and write them as code. Install and run it with Coursier, `cs launch ua.org.wikimedia:mediawiki4s-cli_3:{version} -- {arguments}`; below `mwx` stands for that command. `mwx --help` lists the commands, the options and every action.
+
+Options are `--` flags (`--wiki=example.org`, `-o table`); everything else is the action followed by its parameters as `name=value` words, a flag parameter as the bare name. Words that select a module (`list=allpages`, `prop=info`) bring that module's parameters; a name the docs do not know is refused with the nearest names unless `--unknown` is given. The wiki is `--wiki` (a host, an `api.php` address or an alias) or the variable `MWX_WIKI`.
+
+```sh
+# a read: the first answer's rows, then a resume token on stderr to go on from
+mwx query list=allpages aplimit=5 --wiki=example.org -o table
+mwx query list=allpages aplimit=5 --rows=20 --resume='{token}'
+mwx query list=allpages aplimit=5 --all -o jsonl
+
+# what was sent and answered, secrets redacted
+mwx query list=allpages aplimit=5 --trace
+
+# which account the session is, with its groups, rights and limits
+mwx whoami
+
+# check a request against the recorded parameters, then send it; or only check, without a wiki
+mwx query list=allpages aplimt=5 --explain
+mwx query list=allpages aplimit=5 --check
+
+# the request as Scala code over the generated classes, with each call's help as a comment
+mwx query list=allpages aplimit=5 --print-code
+mwx examples query+allpages --print-code
+
+# replay a request from a log's query string
+mwx request 'action=query&list=allpages&aplimit=5'
+```
+
+A read prints its rows on stdout (`table` on a terminal, else `jsonl`; `json` and `csv` too) and a count on stderr. Without `--rows` or `--all` it prints the first answer and a resume token, which `--resume` takes on any later run. Ctrl-C during a read lets the request in flight end, prints the rows read and the token, and exits with 130 (SIGTERM 143). `--raw` prints one row per answer as the wiki sent it. The library's retry notices (`maxlag`, rate limits) appear as `notice:` lines on stderr.
+
+A write is a dry run: it prints the request it would send and sends nothing, until `--confirm` is given (which needs credentials). `--rows`, `--all` and `--resume` are refused with a write, which reads one answer.
+
+```sh
+mwx edit title=Sandbox text='Hello' --wiki=example.org
+mwx edit title=Sandbox text='Hello' --wiki=example.org --confirm
+```
+
+Credentials come only from the environment, never from the command line: `MEDIAWIKI4S_BOT_USER` with `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, or `MEDIAWIKI4S_ACCOUNT_USER` with `MEDIAWIKI4S_ACCOUNT_PASSWORD`; `--no-login` ignores them, and a login over plain `http` to a host that is not loopback is refused. A secret parameter of a module (a password, for one) is given as the variable `MWX_{NAME}` of its upper-cased name, and a word that names one on the line is refused. `token`, `format`, `formatversion` and `errorformat` are the tool's own and are refused as words; `maxlag=` sets the configuration's `maxlag`. `--trace=bodies` shows the bodies too, and `mwx request` is the way to reach MediaWiki's own `action=help`, whose name the tool's `help` takes.
+
+`mwx completion install {bash|zsh|fish}` writes the shell's completion stub, which asks the tool for the words (a TAB starts a JVM). The facts the tool checks against, the parameters, their kinds, limits and values, are those recorded in the docs of `mediawiki4s-apidocs`, not those of the wiki you ask; `--unknown` sends what the docs do not know. The command line may change before 1.0.
 
 ## Etiquette defaults
 

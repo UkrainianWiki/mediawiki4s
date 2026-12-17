@@ -139,14 +139,14 @@ object Options:
   private val ByName = Specs.map(spec => spec.name -> spec).toMap
 
   private val UsageWidth = 100
-  private val UsageIndent = 2
 
   /** The arguments, for a usage message. */
   val Usage: String =
     HelpLayout
       .section(
         "usage: oversight --account NAME (--global | --site ID=ENDPOINT ...) [options]",
-        HelpLayout.columns(Specs.map(spec => spec.cell -> spec.help), UsageWidth - UsageIndent)
+        HelpLayout
+          .columns(Specs.map(spec => spec.cell -> spec.help), UsageWidth - HelpLayout.IndentWidth)
       )
       .mkString("\n")
 
@@ -236,7 +236,7 @@ object Options:
         s"${Account.flag}: a name with letters or digits"
       )
       level <- last(Level).fold(Right(NameLevel.Metadata))(nameLevel)
-      sites <- traverse(all(SiteOption))(site)
+      sites <- all(SiteOption).traverse(site)
       _ <- Either.cond(
         has(Global) || sites.nonEmpty,
         (),
@@ -250,14 +250,18 @@ object Options:
       central <- last(Central).fold(Right(DefaultCentral))(h =>
         Either.cond(Host.matches(h), h, s"${Central.flag}: a host name, such as $DefaultCentral")
       )
-      since <- traverse(last(Since).toVector)(instant).map(_.headOption)
-      stringsFile <- traverse(last(StringsFile).toVector)(path(StringsFile))
-      planOut <- traverse(last(PlanOut).toVector)(path(PlanOut))
-      parallelism <- traverse(last(Parallelism).toVector)(positive(Parallelism))
+      since <- last(Since).toVector.traverse(instant).map(_.headOption)
+      stringsFile <- last(StringsFile).toVector.traverse(path(StringsFile))
+      planOut <- last(PlanOut).toVector.traverse(path(PlanOut))
+      parallelism <- last(Parallelism).toVector.traverse(positive(Parallelism))
       writers <- last(Writers).fold(Right(Sites.DefaultWriters))(positive(Writers))
-      excluded <- traverse(all(Exclude).flatMap(_.split(',')).map(_.trim).filter(_.nonEmpty))(id =>
-        Either.cond(SiteId.matches(id), id, s"${Exclude.flag}: wiki ids separated by commas")
-      )
+      excluded <- all(Exclude)
+        .flatMap(_.split(','))
+        .map(_.trim)
+        .filter(_.nonEmpty)
+        .traverse(id =>
+          Either.cond(SiteId.matches(id), id, s"${Exclude.flag}: wiki ids separated by commas")
+        )
       summary <- text(Summary, Texts.Default.summary)
       reason <- text(Reason, Texts.Default.revdelReason)
       lockReason <- text(LockReason, Texts.Default.lockReason)
@@ -315,8 +319,3 @@ object Options:
 
   private def positive(spec: Spec)(value: String): Either[String, Int] =
     value.toIntOption.filter(_ >= 1).toRight(s"${spec.flag}: a whole number of at least 1")
-
-  private def traverse[A, B](as: Vector[A])(f: A => Either[String, B]): Either[String, Vector[B]] =
-    as.foldLeft(Right(Vector.empty[B]): Either[String, Vector[B]])((acc, a) =>
-      acc.flatMap(done => f(a).map(done :+ _))
-    )
