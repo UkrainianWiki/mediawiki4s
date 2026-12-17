@@ -94,11 +94,13 @@ change to a selection then shows in a diff as a change of type.
   helper that ends in one), a spec's registrations trip `-Wsafe-init`, and tests build ids and
   endpoints into strings (`-Wtostring-interpolated`).
 - **Interpolation** (decided while PR 2 was built): `-Wtostring-interpolated` is the bots' only
-  (`botsChecks`), not part of `styleChecks`. Of the library's 25 warnings none was a slip it exists
-  for (an `Option` or a case class in a message by accident); answering each with `.toString` only
-  hid the warning. Seven of them pointed at messages worth fixing in another way: six printed a
-  whole JSON value, now cut by `ApiResponse.shown`, and the test kit's oracle printed Scala's form of
-  a parameter value instead of the value as sent.
+  (`botsChecks`), not part of `styleChecks`. Of the library's 25 warnings one was a slip it exists
+  for: `Purge` printed an `Option` (`Some(…)`) in a message, which a first pass hid with `.toString`
+  and an audit of every `.toString` found. The rest were values whose own text was wanted, where
+  `.toString` only hid the warning. Seven messages were worth fixing in another way: six printed a
+  whole JSON value, now cut by `ApiResponse.shown` (`Purge`'s among them, now unwrapping its
+  `Option`), and the test kit's oracle printed Scala's form of a parameter value instead of the value
+  as sent.
 
 ## Approaches
 

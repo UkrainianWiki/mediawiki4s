@@ -380,5 +380,5 @@ private[mediawiki4s] object BindingSupport:
       typed
     }
 
-  /** How much of a value an error shows. */
+  /** A value as an error message shows it. */
   private def show(value: ujson.Value): String = ApiResponse.shown(value)

@@ -84,9 +84,10 @@ catches those.
 - **`-Wtostring-interpolated`** is the bots' only. The oversight bot must not print a sensitive
   string: the flag makes every interpolation of a value that is not a `String` explicit
   (`${level.toString}`), so a case class does not reach a line of text by accident. In the library,
-  `codegen` and `examples` it found no such slip and asked for a `.toString` on exceptions, paths,
-  maps, enums, instants and labels that are already strings, which only hid the warning; it is off
-  there.
+  `codegen` and `examples` it found one such slip (`Purge` printed an `Option` as `Some(…)`, now
+  fixed); the rest were exceptions, paths, maps, enums, instants and labels that are already
+  strings, where an explicit `.toString` only hid the warning and hid that slip too. It is off
+  there, and review watches for an `Option` or a case class in a message.
 - **Tests are held to less**: ScalaTest's assertions are values (`x shouldBe y` as a statement
   trips `-Wnonunit-statement` 3,382 times in the repository and `-Wvalue-discard` in every helper
   that ends in one), a spec's registrations trip `-Wsafe-init`, and tests interpolate endpoints and

@@ -25,7 +25,6 @@ private[mediawiki4s] enum QueryPlan:
 
 private[mediawiki4s] object QueryRun:
 
-  /** How much of a value an error shows. */
   /** What ends the `continue` value's own part, before the list of the finished modules. */
   private val Finished = "||"
 

@@ -77,7 +77,7 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
         }.toVector
       case Some(other) => throw IllegalArgumentException(s"$key is not an array: ${show(other)}")
 
-  /** How much of a value an error shows. */
+  /** A value as an error message shows it. */
   private def show(value: ujson.Value): String = ApiResponse.shown(value)
 
   /** Joins two fragments of the same row, field by field. */

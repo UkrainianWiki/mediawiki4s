@@ -62,7 +62,6 @@ object PageResult:
       case _              => None
     }
 
-  /** How much of a page an error shows. */
   /** `props` is evaluated only for `Found` and `Known`. A malformed page fails with its JSON in the
     * message, cut to 200 characters.
     */

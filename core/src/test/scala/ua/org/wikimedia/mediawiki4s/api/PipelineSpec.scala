@@ -745,7 +745,13 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
-  "retryNotice" should "name the action, the reason, the wait and the attempt, and no value" in {
+  "retryNotice" should "write a wait of part of a second with its fraction" in {
+    val error = HttpError(429, None, "slow")
+    Pipeline.retryNotice("query", error, 1500.millis, 1, 10) should include("retrying in 1.5 s")
+    Pipeline.retryNotice("query", error, 1001.millis, 1, 10) should include("retrying in 1.001 s")
+  }
+
+  it should "name the action, the reason, the wait and the attempt, and no value" in {
     val secret = "Secret_Title_42"
     val request = sttp.client4.basicRequest.get(
       sttp.model.Uri.unsafeParse(s"https://example.org/w/api.php?titles=$secret&token=$secret")

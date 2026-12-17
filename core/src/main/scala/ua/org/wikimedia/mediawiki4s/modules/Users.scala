@@ -41,7 +41,6 @@ export generated.UsersParams
   */
 object Users:
 
-  /** How much of an item an error shows. */
   /** Most names one request takes for an account without `apihighlimits`. */
   val MaxNames: Int = 50
 
