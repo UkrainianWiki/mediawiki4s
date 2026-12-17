@@ -3,14 +3,17 @@ package ua.org.wikimedia.mediawiki4s.oracle
 /** What the answers show of one key path. `presentWith`: a prop value v is in it when some answer
   * holding the key sent exactly `{v}` (a fixed row's `{""}` is one value); when no single-value
   * answer holds the key, the union of the props of the holding answers with the fewest values.
-  * Baseline answers add nothing; examples count as presence evidence.
+  * Baseline answers add nothing; examples count as presence evidence. `zeroOrEmptySeen`: some
+  * answer other than a baseline (an example too) held the key, under the rows, with the value 0 or
+  * "", the value an `optionalId` or a text field reads as none.
   */
 final case class KeyFacts(
     path: KeyPath,
     types: Set[JsonType],
     presentWith: Set[String],
     absentIn: Set[(StateId, Reader)],
-    fromExamplesOnly: Boolean
+    fromExamplesOnly: Boolean,
+    zeroOrEmptySeen: Boolean
 )
 
 final case class Observed(module: String, keys: Map[KeyPath, KeyFacts], own: Set[KeyPath])
@@ -36,7 +39,11 @@ object Observed:
         held.flatMap(s => KeyPath.at(s.answer.body, path).map(JsonType.of)).toSet,
         presentWith,
         absences(path, presentWith, seen, rowPath, seeded),
-        held.forall(_.answer.isExample)
+        held.forall(_.answer.isExample),
+        strictlyUnder(path, rowPath) &&
+          held.exists(s =>
+            !s.answer.isBaseline && KeyPath.at(s.answer.body, path).exists(zeroOrEmpty)
+          )
       )
       path -> facts
     }.toMap
@@ -50,6 +57,11 @@ object Observed:
       .flatMap(_.paths)
       .toSet -- baseline
     Observed(module, keys, own)
+
+  private def zeroOrEmpty(value: ujson.Value): Boolean = value match
+    case ujson.Num(number) => number == 0
+    case ujson.Str(text)   => text.isEmpty
+    case _                 => false
 
   private def rowElements(rows: KeyPath): KeyPath =
     if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements

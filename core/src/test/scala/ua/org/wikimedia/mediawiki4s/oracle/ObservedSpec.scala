@@ -165,6 +165,35 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     observed.own should contain(path("query.pages[].touched"))
   }
 
+  it should "see a zero or an empty value under the rows, but not in a baseline answer" in {
+    val creation = revisionsBody("""{"revid":5,"parentid":0,"comment":""}""")
+    val baseline = answer(
+      revisionsBody("""{"revid":5,"parentid":0,"comment":"","size":0}"""),
+      Shape.Baseline,
+      props = Set.empty
+    )
+    val example = answer(revisionsBody("""{"revid":5,"sha1":""}"""), Shape.Example(0))
+    val observed = revisionFacts(
+      answer(creation),
+      answer(revisionsBody("""{"revid":6,"parentid":5}""")),
+      baseline,
+      example
+    )
+    observed.keys(path("query.pages[].revisions[].parentid")).zeroOrEmptySeen shouldBe true
+    observed.keys(path("query.pages[].revisions[].comment")).zeroOrEmptySeen shouldBe true
+    observed.keys(path("query.pages[].revisions[].sha1")).zeroOrEmptySeen shouldBe true
+    observed.keys(path("query.pages[].revisions[].revid")).zeroOrEmptySeen shouldBe false
+    observed.keys(path("query.pages[].revisions[].size")).zeroOrEmptySeen shouldBe false
+    observed.keys(path("query.pages[].title")).zeroOrEmptySeen shouldBe false
+  }
+
+  it should "see no zero above the rows" in {
+    val body = ujson.read(
+      """{"query":{"count":0,"pages":[{"title":"Oracle 1/A","revisions":[{"revid":5}]}]}}"""
+    )
+    revisionFacts(answer(body)).keys(path("query.count")).zeroOrEmptySeen shouldBe false
+  }
+
   "Seeded.keep" should "drop rows the run did not seed" in {
     val body = ujson.read(
       """{"query":{"recentchanges":[{"revid":5,"title":"Oracle 1/A"},{"revid":77,"title":"Other"},

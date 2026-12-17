@@ -1,0 +1,20 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+/** An entry of the table of accepted differences, each with its reason. Paths are written as
+  * `KeyPath.show` gives them.
+  */
+enum Accepted:
+
+  def module: String
+
+  /** Accepts an `OptionNeverAbsent`: the server can omit the key (as `php` shows) in a state the
+    * run did not seed.
+    */
+  case OmissionNotSeeded(module: String, label: String, path: String, state: String, php: String)
+
+  /** Accepts a `NeverSent`: the key is sent only in a state the run did not seed. */
+  case PresenceNotSeeded(module: String, label: String, path: String, state: String)
+
+  /** Accepts an `Unread` at or under `path`: a key, or a subtree the binding reads nothing under.
+    */
+  case Unread(module: String, path: String, reason: String)
