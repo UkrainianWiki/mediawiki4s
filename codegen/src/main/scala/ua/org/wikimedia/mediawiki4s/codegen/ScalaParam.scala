@@ -264,7 +264,7 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
     case ParamKind.Integer           => Some("7L")
     case ParamKind.Namespace         => Some("0")
     case ParamKind.Limit             => Some("7")
-    case ParamKind.Timestamp         => Some("java.time.Instant.parse(\"2026-01-02T03:04:05Z\")")
+    case ParamKind.Timestamp         => Some(ScalaParam.SampleInstant)
     case ParamKind.Enumeration(_, _) =>
       enumeration.flatMap(e => e.sampleCase.map(c => s"$cls.${e.typeName}.$c"))
     case _ => Some("\"x\"")
@@ -289,6 +289,9 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
       rest.map(r => s".$ident(${(leading ++ r).mkString(", ")})")
 
 private[codegen] object ScalaParam:
+
+  /** The `timestamp` value of an example; its file imports `java.time.Instant`. */
+  val SampleInstant: String = "Instant.parse(\"2026-01-02T03:04:05Z\")"
 
   /** Names the bodies of setters and of `apply` use: a template variable may not take one. */
   def bodyNames(cls: String): Set[String] = Set(
