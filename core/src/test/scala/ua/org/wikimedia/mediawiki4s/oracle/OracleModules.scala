@@ -137,7 +137,8 @@ object OracleModules:
   /** The objects keyed by data, by module ([[OracleModule.maps]]): `siteinfo`'s namespaces by id
     * (`ApiQuerySiteinfo::appendNamespaces`), `userinfo`'s rate limits by action, then by the group
     * they apply to (`ApiQueryUserInfo::getRateLimits`), and `imageinfo`'s extended metadata by
-    * field name (`FormatMetadata::fetchExtendedMetadata`, read as a `Map`).
+    * field name (`FormatMetadata::fetchExtendedMetadata`, read as a `Map`), and `paraminfo`'s
+    * template variables and submodules by name (`ApiParamInfo::getModuleInfo`, read as `Map`s).
     */
   private val Maps: Map[String, Set[KeyPath]] = Map(
     SiteInfoParams.meta.path -> Set(KeyPath.parse("query.namespaces")),
@@ -145,7 +146,11 @@ object OracleModules:
       KeyPath.parse("query.userinfo.ratelimits"),
       KeyPath.parse("query.userinfo.ratelimits{}")
     ),
-    ImageInfoParams.meta.path -> Set(KeyPath.parse("query.pages[].imageinfo[].extmetadata"))
+    ImageInfoParams.meta.path -> Set(KeyPath.parse("query.pages[].imageinfo[].extmetadata")),
+    ParamInfoParams.meta.path -> (for
+      list <- Set("parameters", "templatedparameters")
+      named <- Set("submodules", "templatevars")
+    yield KeyPath.parse(s"paraminfo.modules[].$list[].$named"))
   )
 
   private def mapsOf(meta: ModuleMeta): Set[KeyPath] = Maps.getOrElse(meta.path, Set.empty)
