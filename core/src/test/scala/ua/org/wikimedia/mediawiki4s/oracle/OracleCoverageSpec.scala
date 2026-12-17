@@ -1,0 +1,275 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.modules.BindingStyle
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
+import ua.org.wikimedia.mediawiki4s.modules.CoreSnapshot
+import ua.org.wikimedia.mediawiki4s.modules.Revisions
+import ua.org.wikimedia.mediawiki4s.query.Gate
+
+class OracleCoverageSpec extends AnyFlatSpec with Matchers:
+  import OracleCoverageSpec.*
+
+  "OracleModules" should "cover every typed core read binding" in {
+    OracleModules.all.map(_.path).toSet shouldBe typedCorePaths -- OracleModules.Writes
+  }
+
+  it should "name 27 modules, in path order" in {
+    OracleModules.all.size shouldBe ReadModules
+    OracleModules.all.map(_.path) shouldBe OracleModules.all.map(_.path).sorted
+  }
+
+  it should "name as writes typed bindings only" in {
+    OracleModules.Writes.subsetOf(typedCorePaths) shouldBe true
+  }
+
+  it should "give every selection at least one unit and a prop parameter the snapshot knows" in {
+    for module <- OracleModules.all if selectedPaths(module.path) do
+      val units = module.units(seeded)
+      withClue(module.path) {
+        units should not be empty
+        val wire = module.propParameter.getOrElse(fail("no prop parameter"))
+        CoreSnapshot.info(module.path).parameters.map(_.name) should contain(
+          wire.stripPrefix(CoreSnapshot.info(module.path).prefix)
+        )
+        val values = OracleModules.propValues(module)
+        values should not be empty
+        for unit <- units do
+          unit.gate match
+            case Some(Gate.AnyOf(props)) => values should contain allElementsOf props
+            case Some(Gate.Always)       => ()
+            case None                    => fail(s"${unit.label} has no gate")
+      }
+  }
+
+  it should "give a fixed row one unit labelled row and no prop parameter" in {
+    for module <- OracleModules.all if !selectedPaths(module.path) do
+      withClue(module.path) {
+        module.units(seeded).map(_.label) shouldBe Vector(Claims.Row)
+        module.units(seeded).map(_.gate) shouldBe Vector(None)
+        module.propParameter shouldBe None
+        OracleModules.propValues(module) shouldBe empty
+      }
+  }
+
+  it should "give every module at least one unit with a request" in {
+    for module <- OracleModules.all do
+      withClue(module.path) {
+        val units = module.units(seeded)
+        units should not be empty
+        for unit <- units do
+          unit.module shouldBe module.path
+          unit.request.params should not be empty
+      }
+  }
+
+  it should "claim every field of every selection of a selection module" in {
+    for typed <- bindings if selectedPaths(typed.path) do
+      val module = byPath(typed.path)
+      val claimed = module.units(seeded).map(unit => unit.label -> unit.gate).toSet
+      val fields =
+        Claims.selections(SharedSelections.getOrElse(typed.path, typed.binding), Set.empty)
+      withClue(typed.path) {
+        fields.map(single => Claims.label(single) -> Some(Claims.gate(single))).toSet shouldBe
+          claimed
+      }
+  }
+
+  it should "give an AllValues request exactly to the selection modules" in {
+    for module <- OracleModules.all do
+      withClue(module.path) {
+        module.allValues(seeded).isDefined shouldBe selectedPaths(module.path)
+      }
+  }
+
+  it should "send every prop value in the AllValues request" in {
+    val module = byPath("query+revisions")
+    val request = module.allValues(seeded).getOrElse(fail("no AllValues request"))
+    val wire = module.propParameter.getOrElse(fail("no prop parameter"))
+    request.params.toMap.get(wire) shouldBe Some(Multi(OracleModules.propValues(module)))
+    OracleModules.propValues(module) should contain allOf ("content", "ids", "user")
+    request.params.toMap.get("rvslots") shouldBe Some(Multi(Seq("main")))
+  }
+
+  it should "ask a prop module about the seeded pages, as the query engine does" in {
+    val unit = byPath("query+info").units(seeded).head
+    unit.request.action shouldBe "query"
+    unit.request.params.toMap.get("prop") shouldBe Some(Multi(Seq("info")))
+    unit.request.params.toMap.get("titles") shouldBe Some(Multi(SeededTitles.sorted))
+    byPath("query+info").baseline(seeded).map(_.params) shouldBe
+      Some(Vector("titles" -> Multi(SeededTitles.sorted)))
+  }
+
+  it should "ask revisions about every seeded revision, hidden ones included" in {
+    val unit = byPath("query+revisions").units(seeded).head
+    unit.request.params.toMap.get("revids") shouldBe
+      Some(Multi(SeededRevisions.sorted.map(_.toString)))
+  }
+
+  it should "give a list or a call no baseline" in {
+    for module <- OracleModules.all if !module.path.startsWith("query+") do
+      withClue(module.path)(module.baseline(seeded) shouldBe None)
+    byPath("query+logevents").baseline(seeded) shouldBe None
+  }
+
+  it should "select the run's rows where the module can" in {
+    def sent(path: String, name: String) =
+      byPath(path).units(seeded).head.request.params.toMap.get(name)
+    sent("query+usercontribs", "ucuser").map(BindingValues.of) shouldBe Some(Seq(Editor))
+    sent("query+alldeletedrevisions", "adruser").map(BindingValues.of) shouldBe Some(Seq(Editor))
+    sent("query+allusers", "auprefix").map(BindingValues.of) shouldBe Some(Seq(Editor))
+    sent("query+allpages", "apprefix").map(BindingValues.of) shouldBe Some(Seq(Prefix))
+    sent("query+users", "ususers").map(BindingValues.of) shouldBe Some(SeededUsers.sorted)
+    sent("query+categorymembers", "cmtitle").map(BindingValues.of) shouldBe Some(Seq(FullCategory))
+    sent("compare", "fromrev").map(BindingValues.of) shouldBe Some(Seq("11"))
+    sent("compare", "torev").map(BindingValues.of) shouldBe Some(Seq("12"))
+  }
+
+  "Examples.of" should "read query+revisions' four examples" in {
+    Examples.of("query+revisions").size shouldBe RevisionsExamples
+  }
+
+  it should "decode percent and plus" in {
+    Examples.of("query+revisions") match
+      case (index, params) +: _ =>
+        index shouldBe 0
+        params should contain("titles" -> "API|Main Page")
+      case other => fail(s"no examples: $other")
+    Examples.of("parse").flatMap { case (_, params) => params } should contain(
+      "summary" -> "Some [[link]]"
+    )
+  }
+
+  "Examples.request" should "carry the seeded titles instead of the example's" in {
+    val module = byPath("query+revisions")
+    Examples.of("query+revisions") match
+      case (_, params) +: _ =>
+        val request = Examples.request(module, seeded, params).getOrElse(fail("no request"))
+        request.action shouldBe "query"
+        request.params.toMap.get("titles") shouldBe Some(Multi(SeededTitles.sorted))
+        request.params.toMap.get("rvslots").map(BindingValues.of) shouldBe Some(Seq("*"))
+        request.params.toMap.keySet should not contain "action"
+      case other => fail(s"no examples: $other")
+  }
+
+  it should "give a list module's generator form its target with the generator prefix" in {
+    val module = byPath("query+allpages")
+    val generated = Examples.of("query+allpages").collect {
+      case (_, params) if params.contains("generator" -> "allpages") => params
+    }
+    generated should not be empty
+    for params <- generated do
+      val request = Examples.request(module, seeded, params).getOrElse(fail("no request"))
+      request.params.toMap.get("gapprefix").map(BindingValues.of) shouldBe Some(Seq(Prefix))
+      request.params.toMap.keySet should not contain "gapfrom"
+      request.params.toMap.keySet should not contain "apprefix"
+  }
+
+  it should "skip an example that names no target of a module that needs a page set" in {
+    val example = Vector("action" -> "query", "prop" -> "revisions", "rvprop" -> "ids")
+    Examples.request(byPath("query+revisions"), seeded, example) shouldBe None
+  }
+
+  it should "send as it is an example that names no target of a module without a page set" in {
+    val request = Examples.of("query+logevents") match
+      case (_, params) +: _ => Examples.request(byPath("query+logevents"), seeded, params)
+      case other            => fail(s"no examples: $other")
+    request.map(_.params.toMap.keySet) shouldBe Some(Set("list"))
+  }
+
+  it should "give every MediaWiki example of the 27 a request" in {
+    for module <- OracleModules.all; (index, params) <- Examples.of(module.path) do
+      withClue(s"${module.path}#$index") {
+        Examples.request(module, seeded, params) shouldBe defined
+      }
+  }
+
+object OracleCoverageSpec:
+
+  val ReadModules = 27
+  val RevisionsExamples = 4
+
+  private val ModulesPackage = "ua.org.wikimedia.mediawiki4s.modules"
+  private val Typed = Set("fixed", "selected")
+  private val Selected = "selected"
+
+  private lazy val files = BindingStyle.bindingFiles(
+    BindingStyle.sourceDir("core", "src/main/scala/ua/org/wikimedia/mediawiki4s/modules")
+  )
+  private lazy val tiers = BindingStyle.statedTiers(files)
+
+  /** A typed core binding: its module's path, its object and its stated tier. */
+  final case class TypedBinding(path: String, binding: AnyRef, tier: String)
+
+  private lazy val typed: Vector[TypedBinding] =
+    BindingStyle.bindingObjects(files, ModulesPackage).flatMap { cls =>
+      val tier = tiers.getOrElse(BindingStyle.simpleName(cls), "")
+      BindingStyle
+        .metaOf(cls)
+        .filter(_ => Typed(tier))
+        .map(meta => TypedBinding(meta.path, cls.getField("MODULE$").get(cls), tier))
+    }
+
+  lazy val typedCorePaths: Set[String] = typed.map(_.path).toSet
+
+  lazy val selectedPaths: Set[String] = typed.filter(_.tier == Selected).map(_.path).toSet
+
+  lazy val bindings: Vector[TypedBinding] = typed
+
+  /** The bindings whose rows another binding's selections read. */
+  private val SharedSelections: Map[String, AnyRef] = Map(
+    "query+allrevisions" -> Revisions,
+    "query+alldeletedrevisions" -> Revisions
+  )
+
+  def byPath(path: String): OracleModule =
+    OracleModules.all.find(_.path == path).getOrElse(throw IllegalStateException(s"no $path"))
+
+  val Run = "1"
+  val Prefix = s"Oracle $Run/"
+  val Editor = "ExampleOracle"
+  val FullCategory = s"Category:${Prefix}Full"
+
+  private val pages: Vector[(String, StateId)] = Vector(
+    s"${Prefix}Ordinary" -> Catalogue.OrdinaryPage,
+    s"Talk:${Prefix}Ordinary" -> Catalogue.OtherNamespace,
+    s"Template:${Prefix}Template" -> Catalogue.OtherNamespace,
+    FullCategory -> Catalogue.FullCategory,
+    s"${Prefix}Linking" -> Catalogue.Linking,
+    s"File:Oracle $Run-Two versions.png" -> Catalogue.FileTwoVersions,
+    s"${Prefix}User hidden" -> Catalogue.UserHidden,
+    s"${Prefix}Missing" -> Catalogue.Missing
+  )
+  private val revisions: Vector[(Long, StateId)] = Vector(
+    11L -> Catalogue.OrdinaryPage,
+    12L -> Catalogue.OrdinaryPage,
+    21L -> Catalogue.UserHidden,
+    22L -> Catalogue.OrdinaryPage
+  )
+  private val users: Vector[(String, StateId)] = Vector(
+    Editor -> Catalogue.Editor,
+    s"${Editor}Blocked" -> Catalogue.Blocked,
+    s"${Editor}Hidden" -> Catalogue.HiddenUser
+  )
+
+  val SeededTitles: Vector[String] = pages.map { case (title, _) => title }
+  val SeededRevisions: Vector[Long] = revisions.map { case (id, _) => id }
+  val SeededUsers: Vector[String] = users.map { case (name, _) => name }
+
+  /** A seeding as a run would record it, made up: no wiki. */
+  val seeded: Seeded = Seeded(
+    Run,
+    Prefix,
+    pages.toMap,
+    revisions.toMap,
+    Map(31L -> Catalogue.DeletedPage),
+    users.toMap,
+    (pages ++ users).groupMap { case (_, state) => state } { case (target, _) => target }
+  )
+
+/** The values of a parameter as the wire would carry them. */
+object BindingValues:
+  def of(value: ParamValue): Seq[String] = BindingSupport.valuesOf(value)

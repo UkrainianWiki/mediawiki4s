@@ -1,0 +1,432 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import ua.org.wikimedia.mediawiki4s.api.ApiCall
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.PagedCall
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.PropModule
+
+/** The 27 typed core read modules, each built from its binding's own entry point.
+  *
+  * Choices beyond "the binding's form over the state targets":
+  *   - `query+revisions` asks by `revids`, every seeded revision: the prop form gives a page's
+  *     latest revision only, and the hidden revisions are the first of their pages. Its examples
+  *     still get the seeded titles.
+  *   - `query+imageinfo` asks `iilimit=max` (the old versions carry `archivename` and the deleted
+  *     one's flags) and `iiurlwidth` (the server fills `thumb` only then); its rows are the pages,
+  *     because a version names no title, revision or seeded user.
+  *   - `query+logevents`, `query+recentchanges` and `query+allrevisions` are unfiltered: the run's
+  *     entries span performers (the editor, the admin, an IP address, the blocked accounts) and
+  *     namespaces, so no filter selects them; `Seeded.keep` drops the rest.
+  *   - `query+allrevisions` and `query+alldeletedrevisions` claim `Revisions`' selections, which
+  *     its binding reads.
+  *   - A composite selection (`default`, `recordFields`) is skipped as `Claims.Composites` says,
+  *     except for its fields no other selection claims (`Info.default`'s).
+  */
+object OracleModules:
+
+  /** The typed core writes, which the oracle does not ask. */
+  val Writes: Set[String] = Set(
+    "block",
+    "delete",
+    "edit",
+    "move",
+    "protect",
+    "purge",
+    "revisiondelete",
+    "undelete",
+    "upload"
+  )
+
+  private val Titles = "titles"
+  private val PageIds = "pageids"
+  private val RevIds = "revids"
+
+  /** The parameters of `action=query` that name its page set. */
+  val PageSetParams: Set[String] = Set(Titles, PageIds, RevIds)
+
+  private val Query = "query"
+  private val QueryProp = "prop"
+
+  /** The unprefixed name of a module's prop parameter. */
+  private val PropName = "prop"
+
+  /** The thumbnail width `query+imageinfo` asks, so that the server fills `thumb`. */
+  private val ThumbWidth = 120L
+
+  /** The two revisions of [[Catalogue.OrdinaryPage]] `compare` sets side by side. */
+  private val ComparedRevisions = 2
+
+  private type Selection = Fields[Tuple, Tuple]
+
+  /** A request and the binding's decoder over a whole answer body. */
+  private final case class Form(request: ApiRequest, decode: ujson.Value => Any)
+
+  /** A module with the binding whose selections it claims; None for a fixed row. */
+  private final case class Entry(module: OracleModule, binding: Option[AnyRef])
+
+  lazy val all: Vector[OracleModule] = entries.map(_.module).sortBy(_.path)
+
+  /** The prop parameter's values: the snapshot's enumeration without its internal values, then any
+    * value the binding's selections send that the snapshot lacks. Empty for a fixed row.
+    */
+  def propValues(module: OracleModule): Vector[String] =
+    entries
+      .find(_.module.path == module.path)
+      .flatMap(_.binding)
+      .fold(Vector.empty[String])(valuesOf(module.path, _))
+
+  private def valuesOf(path: String, binding: AnyRef): Vector[String] =
+    val known = CoreSnapshot
+      .info(path)
+      .parameters
+      .find(_.name == PropName)
+      .fold(Vector.empty[String])(prop =>
+        prop.`type`.values.filterNot(prop.internalvalues.contains).toVector
+      )
+    val sent = selectionsOf(binding).flatMap(_.values).distinct.sorted
+    known ++ sent.filterNot(known.contains)
+
+  /** The singles of `Claims.selections`, then those of a composite that no other selection holds.
+    */
+  private def selectionsOf(binding: AnyRef): Vector[Selection] =
+    val claimed = Claims.selections(binding, Claims.Composites)
+    claimed ++ Claims
+      .selections(binding, Set.empty)
+      .filterNot(single => claimed.exists(sameClaim(_, single)))
+
+  private def sameClaim(one: Selection, other: Selection): Boolean =
+    Claims.label(one) == Claims.label(other) && Claims.gate(one) == Claims.gate(other)
+
+  /** Every field of the selections in one selection: the binding's request for all of them. */
+  private def union(singles: Vector[Selection]): Selection =
+    new Fields[Tuple, Tuple](singles.flatMap(_.specs))
+
+  /** A module whose units are the binding's form for each of its selections. */
+  private def selected(
+      meta: ModuleMeta,
+      binding: AnyRef,
+      rows: Option[KeyPath],
+      baseline: Seeded => Option[ApiRequest],
+      targets: Seeded => Vector[(String, ParamValue)],
+      targetParams: Set[String]
+  )(form: (Seeded, Selection) => Form): Entry =
+    val wire = BindingSupport.wireName(meta, PropName)
+    val module = OracleModule(
+      path = meta.path,
+      rows = rows,
+      propParameter = Some(wire),
+      units = seeded =>
+        selectionsOf(binding).map { single =>
+          val built = form(seeded, single)
+          ClaimUnit(
+            meta.path,
+            Claims.label(single),
+            Some(Claims.gate(single)),
+            built.request,
+            built.decode
+          )
+        },
+      baseline = baseline,
+      allValues = seeded =>
+        Some(
+          form(seeded, union(selectionsOf(binding))).request
+            .param(wire, Multi(valuesOf(meta.path, binding)))
+        ),
+      targets = targets,
+      targetParams = targetParams
+    )
+    Entry(module, Some(binding))
+
+  /** A module of a fixed row: one unit, labelled `row`. */
+  private def fixed(
+      meta: ModuleMeta,
+      rows: Option[KeyPath],
+      baseline: Seeded => Option[ApiRequest],
+      targets: Seeded => Vector[(String, ParamValue)],
+      targetParams: Set[String]
+  )(form: Seeded => Form): Entry =
+    val module = OracleModule(
+      path = meta.path,
+      rows = rows,
+      propParameter = None,
+      units = seeded =>
+        val built = form(seeded)
+        Vector(ClaimUnit(meta.path, Claims.Row, None, built.request, built.decode))
+      ,
+      baseline = baseline,
+      allValues = _ => None,
+      targets = targets,
+      targetParams = targetParams
+    )
+    Entry(module, None)
+
+  /** The request the query engine sends for a prop module over one chunk of a page set: `prop`, the
+    * page set, then the module's own parameters (no `redirects`, which is asked separately).
+    */
+  private def propForm(set: (String, ParamValue), module: PropModule[?, ?]): Form =
+    Form(
+      ApiRequest(Query, Vector(QueryProp -> Multi(Seq(module.name)), set) ++ module.params),
+      Claims.pages(module)
+    )
+
+  private def listForm(call: PagedCall[?]): Form = Form(call.request, Claims.batch(call))
+
+  private def callForm(call: ApiCall[?]): Form = Form(call.request, Claims.call(call))
+
+  // The seeded targets.
+
+  private def titlesOf(seeded: Seeded): Vector[String] = seeded.titles.keys.toVector.sorted
+
+  private def titleSet(seeded: Seeded): (String, ParamValue) = Titles -> Multi(titlesOf(seeded))
+
+  private def revisionSet(seeded: Seeded): (String, ParamValue) =
+    RevIds -> Multi(seeded.revisions.keys.toVector.sorted.map(_.toString))
+
+  private def target(seeded: Seeded, state: StateId): String =
+    seeded.targets
+      .get(state)
+      .flatMap(_.headOption)
+      .getOrElse(throw IllegalStateException(s"no target in state ${state.name}"))
+
+  private def editor(seeded: Seeded): String = target(seeded, Catalogue.Editor)
+
+  private def userNames(seeded: Seeded): Vector[String] = seeded.users.keys.toVector.sorted
+
+  /** The longest prefix of every seeded account's name (the editor's name). */
+  private def accountPrefix(seeded: Seeded): String =
+    userNames(seeded)
+      .reduceOption((one, other) => one.take(one.zip(other).takeWhile((a, b) => a == b).size))
+      .getOrElse(editor(seeded))
+
+  private def template(seeded: Seeded): String =
+    seeded.targets
+      .getOrElse(Catalogue.OtherNamespace, Vector.empty)
+      .find(_.startsWith(Seeder.TemplatePrefix))
+      .getOrElse(throw IllegalStateException("no template among the seeded targets"))
+
+  /** A text that transcludes the seeded template. */
+  private def transclusion(seeded: Seeded): String =
+    s"{{${template(seeded).stripPrefix(Seeder.TemplatePrefix)}}}"
+
+  /** The two oldest revisions of [[Catalogue.OrdinaryPage]]: the ordinary page's, which the seeding
+    * saves first (the current revisions of the hiding pages are in that state too, made later).
+    */
+  private def ordinaryRevisions(seeded: Seeded): Sides =
+    seeded.revisions
+      .collect { case (id, state) if state == Catalogue.OrdinaryPage => id }
+      .toVector
+      .sorted
+      .take(ComparedRevisions) match
+      case Vector(from, to) => Sides(from, to)
+      case other            => throw IllegalStateException(s"not two ordinary revisions: $other")
+
+  /** The two revisions `compare` sets side by side. */
+  private final case class Sides(from: Long, to: Long)
+
+  private def baselineOf(set: Seeded => (String, ParamValue)): Seeded => Option[ApiRequest] =
+    seeded => Some(ApiRequest(Query, Vector(set(seeded))))
+
+  private val NoBaseline: Seeded => Option[ApiRequest] = _ => None
+
+  private def wires(meta: ModuleMeta, names: String*): Set[String] =
+    names.map(BindingSupport.wireName(meta, _)).toSet
+
+  private def single(meta: ModuleMeta, name: String)(
+      value: Seeded => String
+  ): Seeded => Vector[(String, ParamValue)] =
+    seeded => Vector(BindingSupport.wireName(meta, name) -> Single(value(seeded)))
+
+  private val NoTargets: Seeded => Vector[(String, ParamValue)] = _ => Vector.empty
+
+  private val titleTargets: Seeded => Vector[(String, ParamValue)] = seeded =>
+    Vector(titleSet(seeded))
+
+  private def path(text: String): Option[KeyPath] = Some(KeyPath.parse(text))
+
+  private def pageRows(name: String): Option[KeyPath] = path(s"query.pages[].$name[]")
+
+  private val Pages: Option[KeyPath] = path("query.pages[]")
+
+  private def listRows(name: String): Option[KeyPath] = path(s"query.$name[]")
+
+  /** A selected prop module over the seeded titles. */
+  private def selectedProp(meta: ModuleMeta, binding: AnyRef, rows: Option[KeyPath])(
+      module: Selection => PropModule[?, ?]
+  ): Entry =
+    selected(meta, binding, rows, baselineOf(titleSet), titleTargets, PageSetParams)(
+      (seeded, single) => propForm(titleSet(seeded), module(single))
+    )
+
+  /** A fixed prop module over the seeded titles. */
+  private def fixedProp(meta: ModuleMeta, rows: Option[KeyPath])(
+      module: PropModule[?, ?]
+  ): Entry =
+    fixed(meta, rows, baselineOf(titleSet), titleTargets, PageSetParams)(seeded =>
+      propForm(titleSet(seeded), module)
+    )
+
+  private lazy val entries: Vector[Entry] = Vector(
+    // prop modules
+    selected(
+      RevisionsParams.meta,
+      Revisions,
+      pageRows("revisions"),
+      baselineOf(revisionSet),
+      titleTargets,
+      PageSetParams
+    )((seeded, single) => propForm(revisionSet(seeded), Revisions(single))),
+    selectedProp(CategoriesParams.meta, Categories, pageRows("categories"))(Categories(_)),
+    selectedProp(ImageInfoParams.meta, ImageInfo, Pages)(single =>
+      ImageInfo(single, ImageInfoParams().limitMax().urlwidth(ThumbWidth))
+    ),
+    selectedProp(InfoParams.meta, Info, Pages)(Info(_)),
+    selectedProp(LangLinksParams.meta, LangLinks, pageRows("langlinks"))(LangLinks(_)),
+    fixedProp(LinksParams.meta, pageRows("links"))(Links()),
+    fixedProp(TemplatesParams.meta, pageRows("templates"))(Templates()),
+    fixedProp(ImagesParams.meta, pageRows("images"))(Images()),
+    fixedProp(CategoryInfoParams.meta, Pages)(CategoryInfo()),
+    // list modules of a selection
+    selected(
+      UsersParams.meta,
+      Users,
+      listRows("users"),
+      NoBaseline,
+      seeded =>
+        Vector(BindingSupport.wireName(UsersParams.meta, "users") -> Multi(userNames(seeded))),
+      wires(UsersParams.meta, "users", "userids")
+    )((seeded, single) => listForm(Users.byNames(userNames(seeded), single))),
+    selected(
+      AllUsersParams.meta,
+      AllUsers,
+      listRows("allusers"),
+      NoBaseline,
+      single(AllUsersParams.meta, "prefix")(accountPrefix),
+      wires(AllUsersParams.meta, "from", "to", "prefix")
+    )((seeded, fields) =>
+      listForm(AllUsers(fields, AllUsersParams().prefix(accountPrefix(seeded))))
+    ),
+    selected(
+      LogEventsParams.meta,
+      LogEvents,
+      listRows("logevents"),
+      NoBaseline,
+      single(LogEventsParams.meta, "user")(editor),
+      wires(LogEventsParams.meta, "user", "title", "prefix")
+    )((_, fields) => listForm(LogEvents(fields))),
+    selected(
+      RecentChangesParams.meta,
+      RecentChanges,
+      listRows("recentchanges"),
+      NoBaseline,
+      single(RecentChangesParams.meta, "user")(editor),
+      wires(RecentChangesParams.meta, "user", "title")
+    )((_, fields) => listForm(RecentChanges(fields))),
+    selected(
+      AllRevisionsParams.meta,
+      // its rows are Revisions' rows, selected by Revisions' fields
+      Revisions,
+      listRows("allrevisions"),
+      NoBaseline,
+      single(AllRevisionsParams.meta, "user")(editor),
+      wires(AllRevisionsParams.meta, "user")
+    )((_, fields) => listForm(AllRevisions(fields))),
+    selected(
+      UserContribsParams.meta,
+      UserContribs,
+      listRows("usercontribs"),
+      NoBaseline,
+      single(UserContribsParams.meta, "user")(editor),
+      wires(UserContribsParams.meta, "user", "userids", "userprefix", "iprange")
+    )((seeded, fields) => listForm(UserContribs.byUser(editor(seeded), fields))),
+    selected(
+      AllDeletedRevisionsParams.meta,
+      // its rows are Revisions' rows, selected by Revisions' fields
+      Revisions,
+      path("query.alldeletedrevisions[].revisions[]"),
+      NoBaseline,
+      single(AllDeletedRevisionsParams.meta, "user")(editor),
+      wires(AllDeletedRevisionsParams.meta, "user")
+    )((seeded, fields) => listForm(AllDeletedRevisions.byUser(editor(seeded), fields))),
+    selected(
+      SearchParams.meta,
+      Search,
+      listRows("search"),
+      NoBaseline,
+      single(SearchParams.meta, "search")(_.prefix),
+      wires(SearchParams.meta, "search")
+    )((seeded, fields) => listForm(Search(seeded.prefix, fields))),
+    // list modules of a fixed row
+    fixed(
+      CategoryMembersParams.meta,
+      listRows("categorymembers"),
+      NoBaseline,
+      single(CategoryMembersParams.meta, "title")(target(_, Catalogue.FullCategory)),
+      wires(CategoryMembersParams.meta, "title", "pageid")
+    )(seeded => listForm(CategoryMembers(target(seeded, Catalogue.FullCategory)))),
+    fixed(
+      EmbeddedInParams.meta,
+      listRows("embeddedin"),
+      NoBaseline,
+      single(EmbeddedInParams.meta, "title")(template),
+      wires(EmbeddedInParams.meta, "title", "pageid")
+    )(seeded => listForm(EmbeddedIn(template(seeded)))),
+    fixed(
+      BacklinksParams.meta,
+      listRows("backlinks"),
+      NoBaseline,
+      single(BacklinksParams.meta, "title")(target(_, Catalogue.OrdinaryPage)),
+      wires(BacklinksParams.meta, "title", "pageid")
+    )(seeded => listForm(Backlinks(target(seeded, Catalogue.OrdinaryPage)))),
+    fixed(
+      AllPagesParams.meta,
+      listRows("allpages"),
+      NoBaseline,
+      single(AllPagesParams.meta, "prefix")(_.prefix),
+      wires(AllPagesParams.meta, "from", "to", "prefix")
+    )(seeded => listForm(AllPages(AllPagesParams().prefix(seeded.prefix)))),
+    // calls of a selection
+    selected(
+      ParseParams.meta,
+      Parse,
+      None,
+      NoBaseline,
+      single(ParseParams.meta, "page")(target(_, Catalogue.Linking)),
+      wires(ParseParams.meta, "page", "pageid", "oldid")
+    )((seeded, fields) => callForm(Parse.page(target(seeded, Catalogue.Linking), fields))),
+    selected(
+      ExpandTemplatesParams.meta,
+      ExpandTemplates,
+      None,
+      NoBaseline,
+      single(ExpandTemplatesParams.meta, "text")(transclusion),
+      wires(ExpandTemplatesParams.meta, "text")
+    )((seeded, fields) => callForm(ExpandTemplates(transclusion(seeded), fields))),
+    selected(
+      CompareParams.meta,
+      Compare,
+      None,
+      NoBaseline,
+      seeded =>
+        val sides = ordinaryRevisions(seeded)
+        Vector(
+          BindingSupport.wireName(CompareParams.meta, "fromrev") -> Single(sides.from.toString),
+          BindingSupport.wireName(CompareParams.meta, "torev") -> Single(sides.to.toString)
+        )
+      ,
+      wires(CompareParams.meta, "fromrev", "torev", "fromtitle", "totitle", "fromid", "toid")
+    )((seeded, fields) =>
+      val sides = ordinaryRevisions(seeded)
+      callForm(Compare.revisions(sides.from, sides.to, fields))
+    ),
+    // calls of a fixed row
+    fixed(SiteInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ => callForm(SiteInfo())),
+    fixed(UserInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ => callForm(UserInfo())),
+    fixed(ParamInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ =>
+      callForm(ParamInfo(RevisionsParams.meta.path))
+    )
+  )

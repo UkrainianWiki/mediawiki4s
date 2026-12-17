@@ -1,0 +1,41 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+
+/** One typed read module as the oracle asks it, keyed by what a run seeded.
+  *
+  * @param path
+  *   the module's path (`query+revisions`, `parse`)
+  * @param rows
+  *   where its rows sit in an answer (`query.pages[].revisions[]`, `query.recentchanges[]`): the
+  *   arrays `Seeded.keep` filters and under which absences are recorded; None for an answer that is
+  *   one row (`parse`, `siteinfo`)
+  * @param propParameter
+  *   the wire name of its prop parameter (`rvprop`); None for a fixed row
+  * @param units
+  *   one claim unit per selection of the binding, each the binding's own request for that one field
+  *   keyed by the seeded targets, or one unit labelled `row` for a fixed row
+  * @param baseline
+  *   for a prop module, the same page set without the module; None otherwise
+  * @param allValues
+  *   for a selection, the request of the binding's whole selection with the prop parameter set to
+  *   every value of `OracleModules.propValues`, its other parameters as the binding sends them; its
+  *   answers are probe samples beside the units' own (a gated field's key read even when its own
+  *   unit's answer lacks it). None for a fixed row
+  * @param targets
+  *   the parameters that name the seeded pages, revisions or users, as an example gets them
+  * @param targetParams
+  *   the example parameters the targets replace (`titles`, `pageids`, `revids`, `ucuser`, …); a
+  *   list module's generator form names them with the prefix `g`
+  */
+final case class OracleModule(
+    path: String,
+    rows: Option[KeyPath],
+    propParameter: Option[String],
+    units: Seeded => Vector[ClaimUnit],
+    baseline: Seeded => Option[ApiRequest],
+    allValues: Seeded => Option[ApiRequest],
+    targets: Seeded => Vector[(String, ParamValue)],
+    targetParams: Set[String]
+)
