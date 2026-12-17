@@ -80,15 +80,16 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
     // comment); every other entry of the pages where something is hidden (creations, the hidings'
     // own entries) is ordinary.
     val hiddenEntries = Vector(
-      Catalogue.PerformerHidden -> "userhidden",
-      Catalogue.ActionHidden -> "actionhidden",
-      Catalogue.LogCommentHidden -> "commenthidden"
+      Catalogue.PerformerHidden -> Vector("userhidden"),
+      Catalogue.ActionHidden -> Vector("actionhidden"),
+      Catalogue.LogCommentHidden -> Vector("commenthidden"),
+      Catalogue.LogSuppressed -> Vector("actionhidden", "commenthidden", "suppressed")
     )
     hiddenEntries.foreach { case (state, _) =>
       seeded.logs.values.count(_ == state) shouldBe 1
     }
     seeded.logs.values.filter(hiddenStates.contains) shouldBe empty
-    val hiddenFlags = hiddenEntries.map { case (_, flag) => flag }
+    val hiddenFlags = Vector("userhidden", "actionhidden", "commenthidden", "suppressed")
     (hiddenStates ++ hiddenEntries.map { case (state, _) => state }).foreach { state =>
       val entries = query(
         reader,
@@ -98,8 +99,9 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
       )("logevents").arr.toVector
       entries should not be empty
       entries.foreach { entry =>
+        val flags = hiddenFlags.filter(entry.obj.contains)
         val expected = hiddenEntries
-          .collectFirst { case (hiding, flag) if entry.obj.contains(flag) => hiding }
+          .collectFirst { case (hiding, `flags`) => hiding }
           .getOrElse(Catalogue.OrdinaryPage)
         seeded.logs.get(entry("logid").num.toLong) shouldBe Some(expected)
       }
@@ -113,13 +115,12 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
       "leprop" -> Multi(Seq("ids", "user", "comment")),
       "lelimit" -> Single("max")
     )("logevents").arr.toVector.map(entry => entry("logid").num.toLong -> entry.obj).toMap
-    hiddenEntries.foreach { case (state, flag) =>
+    hiddenEntries.foreach { case (state, flags) =>
       val id = seeded.logs.collect { case (logid, `state`) => logid }.toVector match
         case Vector(logid) => logid
         case other         => fail(s"not one entry of $state: $other")
-      // The one hidden part, and no other.
-      deletions.get(id).map(entry => hiddenFlags.filter(entry.contains)) shouldBe
-        Some(Vector(flag))
+      // The hidden parts, and no other.
+      deletions.get(id).map(entry => hiddenFlags.filter(entry.contains)) shouldBe Some(flags)
     }
 
     // The anonymous reader's row of recentchanges for the entry whose action is hidden carries no

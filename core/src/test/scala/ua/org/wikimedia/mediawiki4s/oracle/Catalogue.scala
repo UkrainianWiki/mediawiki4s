@@ -63,6 +63,9 @@ object Catalogue:
   /** A deleted page whose deletion log entry has its comment hidden. */
   val LogCommentHidden: StateId = StateId("log comment hidden")
 
+  /** A deleted page whose deletion log entry has its action and comment suppressed. */
+  val LogSuppressed: StateId = StateId("log suppressed")
+
   /** A title without a page. */
   val Missing: StateId = StateId("missing")
 
@@ -104,6 +107,7 @@ object Catalogue:
     PerformerHidden,
     ActionHidden,
     LogCommentHidden,
+    LogSuppressed,
     Missing,
     Invalid,
     Special,

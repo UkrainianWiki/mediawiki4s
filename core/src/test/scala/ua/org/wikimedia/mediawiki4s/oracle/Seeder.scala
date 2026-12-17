@@ -94,9 +94,15 @@ final class Seeder(
         Suppress.Yes
       ),
       deletedPage(page("Deleted")),
-      hiddenLogEntry(PerformerHidden, page("Performer hidden"), Hide.User),
-      hiddenLogEntry(ActionHidden, page("Action hidden"), Hide.Content),
-      hiddenLogEntry(LogCommentHidden, page("Log comment hidden"), Hide.Comment)
+      hiddenLogEntry(PerformerHidden, page("Performer hidden"), Seq(Hide.User), Suppress.No),
+      hiddenLogEntry(ActionHidden, page("Action hidden"), Seq(Hide.Content), Suppress.No),
+      hiddenLogEntry(LogCommentHidden, page("Log comment hidden"), Seq(Hide.Comment), Suppress.No),
+      hiddenLogEntry(
+        LogSuppressed,
+        page("Log suppressed"),
+        Seq(Hide.Content, Hide.Comment),
+        Suppress.Yes
+      )
     )
     val accounts = Vector(
       account(Editor, editor),
@@ -179,17 +185,26 @@ final class Seeder(
     val log = deleted(title)
     made(DeletedPage, title, revisions) ++ Made.log(log, DeletedPage)
 
-  /** A deleted page whose deletion entry has `hide` hidden: the performer ([[Hide.User]]), the
-    * action ([[Hide.Content]], the title and the parameters of a log entry) or the comment.
+  /** A deleted page whose deletion entry has `hide` hidden (and suppressed with `suppress`): the
+    * performer ([[Hide.User]]), the action ([[Hide.Content]], the title and the parameters of a log
+    * entry) or the comment.
     */
-  private def hiddenLogEntry(state: StateId, title: String, hide: Hide): Made =
+  private def hiddenLogEntry(
+      state: StateId,
+      title: String,
+      hide: Seq[Hide],
+      suppress: Suppress
+  ): Made =
     val revision = save(editor, title, "A page whose deletion entry hides a part.")
     val log = deleted(title)
     done(
       s"log entry $log",
       admin.call(
         RevisionDelete(
-          RevisionDeleteParams(Type.Logging, Seq(log.toString)).hide(hide).reason(Reason)
+          RevisionDeleteParams(Type.Logging, Seq(log.toString))
+            .hide(hide*)
+            .suppress(suppress)
+            .reason(Reason)
         )
       )
     )
@@ -360,7 +375,8 @@ object Seeder:
     Catalogue.Suppressed,
     Catalogue.PerformerHidden,
     Catalogue.ActionHidden,
-    Catalogue.LogCommentHidden
+    Catalogue.LogCommentHidden,
+    Catalogue.LogSuppressed
   )
 
   /** The logs a block entry is written to: `block`, or `suppress` for a block that hides the name.
