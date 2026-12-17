@@ -86,8 +86,8 @@ object Renderer:
     Vector("ParamValue", "ParamsSupport", "FilePart", "Vector", cls)
 
   private def stopOnClash(model: ApiModule, what: String, entries: Vector[(String, String)]): Unit =
-    entries.groupBy(_._1).toVector.sortBy(_._1).foreach { (name, group) =>
-      val sources = group.map(_._2).distinct
+    entries.groupBy((name, _) => name).toVector.sortBy((name, _) => name).foreach { (name, group) =>
+      val sources = group.map((_, source) => source).distinct
       if sources.size > 1 then
         throw GenerationError(
           s"${model.path}: the $what `$name` comes from ${sources.mkString(" and from ")}"
@@ -230,9 +230,9 @@ object Renderer:
       if arguments.isEmpty then
         s"  /** No parameter set yet. */\n  def apply(): $cls = new $cls(Vector.empty$empty)"
       else
-        val entries = arguments.map(a => s"        ${a._2}").mkString(",\n")
+        val entries = arguments.map((_, entry) => s"        $entry").mkString(",\n")
         "  /** The required parameters; the others are set by the methods of the class. */\n" +
-          s"  def apply(${arguments.map(_._1).mkString(", ")}): $cls =\n" +
+          s"  def apply(${arguments.map((argument, _) => argument).mkString(", ")}): $cls =\n" +
           s"    new $cls(\n      Vector(\n$entries\n      )" +
           (if empty.nonEmpty then ",\n      Vector.empty\n    )" else "\n    )")
     val meta = Vector(

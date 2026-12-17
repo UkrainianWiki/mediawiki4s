@@ -418,7 +418,8 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     set.config.registry shouldBe "SampleRegistry"
     listing(dir.resolve("modules")).filter(_.endsWith(".json")).foreach { file =>
       val text = Files.readString(dir.resolve("modules").resolve(file), StandardCharsets.UTF_8)
-      Snapshot.render(Snapshot.normalise(ujson.read(text))._1) shouldBe text
+      Snapshot.normalise(ujson.read(text)) match
+        case (kept, _) => Snapshot.render(kept) shouldBe text
     }
   }
 

@@ -34,11 +34,16 @@ private[codegen] object Shown:
   def apply(text: String, max: Int = DefaultLength): String =
     val out = new java.lang.StringBuilder
     val it = text.codePoints().iterator()
-    while it.hasNext do
-      val p = piece(it.nextInt())
-      if out.length + p.length > max then return out.append(Marker).toString
-      val _ = out.append(p)
-    out.toString
+    @scala.annotation.tailrec
+    def fill(): String =
+      if !it.hasNext then out.toString
+      else
+        val p = piece(it.nextInt())
+        if out.length + p.length > max then out.append(Marker).toString
+        else
+          val _ = out.append(p)
+          fill()
+    fill()
 
   /** The items joined by `, `, escaped and cut as one text. */
   def list(items: Iterable[String], max: Int = ListLength): String =

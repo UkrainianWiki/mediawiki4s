@@ -37,7 +37,7 @@ object Output:
 
   /** Checks the directory and the files; changes nothing. */
   def plan(directory: Path, files: Map[String, String]): Plan =
-    files.toVector.sortBy(_._1).foreach { (name, content) =>
+    files.toVector.sortBy((name, _) => name).foreach { (name, content) =>
       if name.length > MaxNameLength || !FileName.matches(name) then
         throw GenerationError(
           s"${directory.toString}: not a generated file name: ${Naming.stringLiteral(name)} " +
@@ -48,13 +48,16 @@ object Output:
           s"${directory.toString}/$name: the content does not start with the header"
         )
     }
-    files.keys.toVector.groupBy(_.toLowerCase(Locale.ROOT)).toVector.sortBy(_._1).foreach {
-      (_, same) =>
+    files.keys.toVector
+      .groupBy(_.toLowerCase(Locale.ROOT))
+      .toVector
+      .sortBy((lower, _) => lower)
+      .foreach { (_, same) =>
         if same.size > 1 then
           throw GenerationError(
             s"${directory.toString}: file names that differ only in case: ${same.sorted.mkString(", ")}"
           )
-    }
+      }
     if Files.isSymbolicLink(directory) then
       throw GenerationError(
         s"${directory.toString} is a symbolic link; the generator will not follow it"
@@ -63,13 +66,18 @@ object Output:
       if !Files.isDirectory(directory) then
         throw GenerationError(s"${directory.toString} is not a directory")
     else
-      var ancestor = directory.toAbsolutePath.normalize.getParent
-      while ancestor != null && !Files.exists(ancestor, LinkOption.NOFOLLOW_LINKS) do
-        ancestor = ancestor.getParent
-      if ancestor != null && !Files.isDirectory(ancestor) then
-        throw GenerationError(
-          s"${ancestor.toString} is not a directory: cannot create ${directory.toString}"
+      // The nearest ancestor that exists (none above the root).
+      val ancestor = Iterator
+        .iterate(Option(directory.toAbsolutePath.normalize.getParent))(
+          _.flatMap(a => Option(a.getParent))
         )
+        .find(_.forall(a => Files.exists(a, LinkOption.NOFOLLOW_LINKS)))
+        .flatten
+      ancestor.filterNot(Files.isDirectory(_)).foreach { a =>
+        throw GenerationError(
+          s"${a.toString} is not a directory: cannot create ${directory.toString}"
+        )
+      }
 
     val existing =
       if Files.isDirectory(directory) then
@@ -79,7 +87,7 @@ object Output:
       else Vector.empty
     val deletes = Vector.newBuilder[Path]
     val present = existing.map(p => p.getFileName.toString -> p).toMap
-    for (name, path) <- present.toVector.sortBy(_._1) do
+    for (name, path) <- present.toVector.sortBy((name, _) => name) do
       val scala = name.endsWith(Extension)
       if scala && Files.isSymbolicLink(path) then
         throw GenerationError(
@@ -99,7 +107,7 @@ object Output:
           )
         }
         if !files.contains(name) then deletes += path
-    val writes = files.toVector.sortBy(_._1).flatMap { (name, content) =>
+    val writes = files.toVector.sortBy((name, _) => name).flatMap { (name, content) =>
       val path = directory.resolve(name)
       val bytes = content.getBytes(StandardCharsets.UTF_8)
       val same =

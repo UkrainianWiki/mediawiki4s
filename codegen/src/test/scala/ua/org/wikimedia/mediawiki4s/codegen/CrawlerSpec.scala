@@ -291,17 +291,19 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "read only the cap from a body" in {
     val limits = CrawlLimits(maxRequests = 10, maxModules = 100, maxBodyBytes = 100)
-    var served = 0L
+    val served = java.util.concurrent.atomic.AtomicLong(0L)
     val stream = new java.io.InputStream:
-      def read(): Int = { served += 1; 'x'.toInt }
+      def read(): Int =
+        val _ = served.incrementAndGet()
+        'x'.toInt
       override def read(b: Array[Byte], off: Int, len: Int): Int =
         val n = math.min(len, 64)
         java.util.Arrays.fill(b, off, off + n, 'x'.toByte)
-        served += n
+        val _ = served.addAndGet(n.toLong)
         n
     intercept[CrawlError](Crawler.readLimited(stream, limits.maxBodyBytes)).getMessage should
       include("maxBodyBytes")
-    served should be <= 300L
+    served.get should be <= 300L
   }
 
   it should "show wiki text in a message with control and bidi characters escaped and cut" in {
@@ -498,7 +500,8 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
     val fake = wiki("MediaWiki 1.44.0", twoModules)
     val env = Map("MEDIAWIKI4S_USER_AGENT" -> Agent)
-    snapshot(root, Some("https://example.org/w/api.php"), env, fake)._1 shouldBe true
+    snapshot(root, Some("https://example.org/w/api.php"), env, fake) match
+      case (changed, _) => changed shouldBe true
     fake.requests.map(r => r.uri.host).distinct shouldBe Seq(Some("example.org"))
     fake.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
       Seq(Seq(Agent))

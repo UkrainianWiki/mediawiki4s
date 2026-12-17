@@ -39,14 +39,13 @@ object Coverage:
     val byClass =
       generatedModules.map(m => names.classNameOf(m.path, m.name) + "Params" -> m.path).toMap
     val base = root.toAbsolutePath.normalize
-    val directory = base.resolve(set.config.output).normalize.getParent
-    val files =
-      if directory == null || !Files.isDirectory(directory) then Vector.empty
-      else
-        Using
-          .resource(Files.list(directory))(_.iterator().asScala.toVector)
-          .filter(f => Files.isRegularFile(f) && f.getFileName.toString.endsWith(".scala"))
-          .sortBy(_.getFileName.toString)
+    val directory = Option(base.resolve(set.config.output).normalize.getParent)
+    val files = directory.filter(Files.isDirectory(_)).fold(Vector.empty[Path]) { d =>
+      Using
+        .resource(Files.list(d))(_.iterator().asScala.toVector)
+        .filter(f => Files.isRegularFile(f) && f.getFileName.toString.endsWith(".scala"))
+        .sortBy(_.getFileName.toString)
+    }
     val typed = files.flatMap { file =>
       val text = Files.readString(file, StandardCharsets.UTF_8)
       val exported = Export.findAllMatchIn(text).map(_.group(1)).toVector

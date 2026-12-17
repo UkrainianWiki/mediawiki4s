@@ -28,12 +28,13 @@ object Generator:
           s"set ${config.name}: the registry name ${Naming.stringLiteral(registry)} is not an identifier"
         )
       val taken = rendered.map((m, r) => r.className -> s"module ${m.path}").toMap
-      rendered.groupBy(_._2.className).toVector.sortBy(_._1).foreach { (cls, group) =>
-        if group.size > 1 then
-          throw GenerationError(
-            s"the modules ${group.map(_._1.path).sorted.mkString(" and ")} both get the class " +
-              s"$cls: name one of them in module-names.tsv"
-          )
+      rendered.groupBy((_, r) => r.className).toVector.sortBy((cls, _) => cls).foreach {
+        (cls, group) =>
+          if group.size > 1 then
+            throw GenerationError(
+              s"the modules ${group.map((m, _) => m.path).sorted.mkString(" and ")} both get the class " +
+                s"$cls: name one of them in module-names.tsv"
+            )
       }
       taken.get(registry).foreach { owner =>
         throw GenerationError(

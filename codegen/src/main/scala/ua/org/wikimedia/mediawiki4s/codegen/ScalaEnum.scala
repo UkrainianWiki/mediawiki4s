@@ -30,13 +30,13 @@ private[codegen] final case class ScalaEnum(
 
   /** The case an example uses: the first that is not deprecated, else the first. */
   def sampleCase: Option[String] =
-    cases.find(!_._2.deprecated).orElse(cases.headOption).map(_._1)
+    cases.find((_, v) => !v.deprecated).orElse(cases.headOption).map((name, _) => name)
 
   /** An outside name (a key of `Qualified`) as the enum writes it: plain, or from `_root_` when one
     * of the enum's cases (`Other` is never one of these names) has it.
     */
   private def outside(name: String): String =
-    if cases.exists(_._1 == name) then Qualified(name) + name else name
+    if cases.exists((c, _) => c == name) then Qualified(name) + name else name
 
   private def string = outside("String")
 
@@ -60,10 +60,10 @@ private[codegen] final case class ScalaEnum(
     lines += s"  object $t:"
     if cases.nonEmpty then
       lines += s"    private val wires: ${outside("Array")}[$string] ="
-      lines += array(outside("Array"), cases.map(c => Naming.stringLiteral(c._2.wire)))
+      lines += array(outside("Array"), cases.map((_, v) => Naming.stringLiteral(v.wire)))
     if open then
       lines += s"    val known: ${outside("Vector")}[$t] ="
-      lines += array(outside("Vector"), cases.map(_._1))
+      lines += array(outside("Vector"), cases.map((name, _) => name))
       lines += s"    def of(value: $string): $t ="
       lines += "      known.find(_.wire == value).getOrElse(Other(value))"
     lines.result().mkString("\n")
@@ -117,13 +117,14 @@ private[codegen] object ScalaEnum:
       name -> v
     }
     val clashes = named
-      .groupBy(_._1)
-      .collect { case (name, group) if group.size > 1 => name -> group.map(_._2) }
-    val ordered = named.map(_._1).distinct.filter(clashes.contains).map(n => n -> clashes(n))
+      .groupBy((name, _) => name)
+      .collect { case (name, group) if group.size > 1 => name -> group.map((_, v) => v) }
+    val ordered =
+      named.map((name, _) => name).distinct.filter(clashes.contains).map(n => n -> clashes(n))
     def describe(name: String, vs: Vector[ApiValue]) =
       s"${module.path}: parameter ${Naming.stringLiteral(param.name)}: the values " +
         s"${vs.map(v => Naming.stringLiteral(v.wire)).mkString(" and ")} would all be the case $name"
-    named.find(_._1 == cls).foreach { (name, v) =>
+    named.find((name, _) => name == cls).foreach { (name, v) =>
       throw GenerationError(
         s"${module.path}: parameter ${Naming.stringLiteral(param.name)}: the value " +
           s"${Naming.stringLiteral(v.wire)} would be the case $name, the name of the class"
@@ -140,7 +141,7 @@ private[codegen] object ScalaEnum:
       typeName = typeName,
       wireName = param.wireName,
       open = open,
-      cases = named.filterNot(n => clashes.contains(n._1)),
+      cases = named.filterNot((name, _) => clashes.contains(name)),
       leftOut = ordered,
       warnings = ordered.map((name, vs) => describe(name, vs) + "; they are left out")
     )

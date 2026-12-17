@@ -10,29 +10,29 @@ import java.util.regex.Pattern
 private object TsvFile:
 
   def read(resource: String): String =
-    val stream = getClass.getResourceAsStream(resource)
-    require(stream != null, s"resource $resource is missing")
+    val stream = Option(getClass.getResourceAsStream(resource))
+      .getOrElse(throw IllegalArgumentException(s"resource $resource is missing"))
     try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
     finally stream.close()
 
   /** The fields of each entry with its line number; entries must be strictly sorted. */
   def entries(text: String, fields: Int): Vector[(Int, Vector[String])] =
-    val result = Vector.newBuilder[(Int, Vector[String])]
-    var previous: Option[String] = None
-    for (line, index) <- text.split("\r?\n", -1).zipWithIndex do
-      val number = index + 1
-      if line.nonEmpty && !line.startsWith("#") && !line.isBlank then
-        val parts = line.split("\t", -1).toVector
-        if parts.size != fields then
-          throw bad(number, s"expected $fields tab-separated fields, found ${parts.size}: $line")
-        if parts.exists(_.isBlank) then throw bad(number, s"an empty field: $line")
-        previous.foreach { p =>
-          if p == line then throw bad(number, s"duplicate entry: $line")
-          if p > line then throw bad(number, s"entries are not sorted: $line")
-        }
-        previous = Some(line)
-        result += number -> parts
-    result.result()
+    val kept = text.split("\r?\n", -1).toVector.zipWithIndex.collect {
+      case (line, index) if line.nonEmpty && !line.startsWith("#") && !line.isBlank =>
+        (index + 1, line, line.split("\t", -1).toVector)
+    }
+    // Checked line by line, so the first bad line is the one reported.
+    val _ = kept.foldLeft(Option.empty[String]) { case (previous, (number, line, parts)) =>
+      if parts.size != fields then
+        throw bad(number, s"expected $fields tab-separated fields, found ${parts.size}: $line")
+      if parts.exists(_.isBlank) then throw bad(number, s"an empty field: $line")
+      previous.foreach { p =>
+        if p == line then throw bad(number, s"duplicate entry: $line")
+        if p > line then throw bad(number, s"entries are not sorted: $line")
+      }
+      Some(line)
+    }
+    kept.map((number, _, parts) => number -> parts)
 
   def bad(number: Int, message: String): IllegalArgumentException =
     IllegalArgumentException(s"line $number: $message")
@@ -45,25 +45,33 @@ final class ModuleNames(byPath: Map[String, String]):
 
 object ModuleNames:
 
+  /** A line of module-names.tsv: the module path and its class name. */
+  private val Fields = 2
+
   def parse(text: String): ModuleNames =
-    val entries = TsvFile.entries(text, 2)
-    val pairs = entries.map { (number, fields) =>
-      val Vector(path, name) = fields: @unchecked
-      val segments = Words.pathSegments(path)
-      def joined(parts: Vector[String]) =
-        parts.flatMap(Words.split).mkString.toLowerCase(Locale.ROOT)
-      val allowed = Set(joined(segments.takeRight(1)), joined(segments))
-      if !Naming.isIdentifier(name) || !Character.isUpperCase(name.codePointAt(0)) then
-        throw TsvFile.bad(number, s"'$name' is not an identifier that starts with a capital: $name")
-      if !allowed(name.toLowerCase(Locale.ROOT)) || name.exists(c => !c.isLetterOrDigit) then
-        throw TsvFile.bad(
-          number,
-          s"'$name' is not the name of module '$path' (its last segment, or all segments, " +
-            "with the separators removed, in any case)"
-        )
-      path -> name
+    val entries = TsvFile.entries(text, Fields)
+    val pairs = entries.map {
+      case (number, Vector(path, name)) => entry(number, path, name)
+      // entries has checked the count; never reached.
+      case (number, fields) =>
+        throw TsvFile.bad(number, s"expected $Fields fields: ${fields.mkString("\t")}")
     }
     ModuleNames(pairs.toMap)
+
+  private def entry(number: Int, path: String, name: String): (String, String) =
+    val segments = Words.pathSegments(path)
+    def joined(parts: Vector[String]) =
+      parts.flatMap(Words.split).mkString.toLowerCase(Locale.ROOT)
+    val allowed = Set(joined(segments.takeRight(1)), joined(segments))
+    if !Naming.isIdentifier(name) || !Character.isUpperCase(name.codePointAt(0)) then
+      throw TsvFile.bad(number, s"'$name' is not an identifier that starts with a capital: $name")
+    if !allowed(name.toLowerCase(Locale.ROOT)) || name.exists(c => !c.isLetterOrDigit) then
+      throw TsvFile.bad(
+        number,
+        s"'$name' is not the name of module '$path' (its last segment, or all segments, " +
+          "with the separators removed, in any case)"
+      )
+    path -> name
 
   def load(): ModuleNames = parse(TsvFile.read("/module-names.tsv"))
 
@@ -90,6 +98,9 @@ final class OpenEnums(rules: Vector[OpenEnums.Rule]):
 
 object OpenEnums:
 
+  /** A line of open-enums.tsv: the field, module and parameter patterns of a rule. */
+  private val Fields = 3
+
   final case class Rule(family: String, module: String, parameter: String)
 
   private[codegen] def glob(text: String): Pattern =
@@ -102,9 +113,11 @@ object OpenEnums:
     Pattern.compile(regex.toString, Pattern.DOTALL)
 
   def parse(text: String): OpenEnums =
-    OpenEnums(TsvFile.entries(text, 3).map { (_, fields) =>
-      val Vector(f, m, p) = fields: @unchecked
-      Rule(f, m, p)
+    OpenEnums(TsvFile.entries(text, Fields).map {
+      case (_, Vector(f, m, p)) => Rule(f, m, p)
+      // entries has checked the count; never reached.
+      case (number, fields) =>
+        throw TsvFile.bad(number, s"expected $Fields fields: ${fields.mkString("\t")}")
     })
 
   def load(): OpenEnums = parse(TsvFile.read("/open-enums.tsv"))

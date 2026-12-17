@@ -133,19 +133,14 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     for path <- Seq("query+samples", "sampleedit", "query+oldlist") do
       val text = out(path).source
       for m <- signature.findAllMatchIn(text) do
-        var depth = 0
-        var i = m.end - 1
-        val list = new StringBuilder
-        while
-          val c = text(i)
-          if c == '(' then depth += 1
-          if c == ')' then depth -= 1
-          list += c
-          i += 1
-          depth > 0
-        do ()
+        // The parameter list: from its `(` to the `)` that closes it.
+        val depths = text.drop(m.end - 1).scanLeft(0) { (depth, c) =>
+          if c == '(' then depth + 1 else if c == ')' then depth - 1 else depth
+        }
+        val list = text.slice(m.end - 1, m.end - 1 + depths.indexWhere(_ == 0, 1))
         withClue(s"$path: ${m.matched}${list.drop(1)}: ") {
-          "[^=!<>]=[^=>]".r.findFirstIn(list.toString) shouldBe None
+          list should (startWith("(") and endWith(")"))
+          "[^=!<>]=[^=>]".r.findFirstIn(list) shouldBe None
         }
   }
 

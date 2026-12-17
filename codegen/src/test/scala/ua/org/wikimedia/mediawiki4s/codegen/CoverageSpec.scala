@@ -153,12 +153,10 @@ class CoverageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val file = r.resolve("docs/coverage.md")
     Files.readString(file) shouldBe Coverage.render(Seq(coverage(r)))
     val bytes = Files.readAllBytes(file)
-    val time = Files.getLastModifiedTime(file)
     Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(1000L))
     run() shouldBe 0
     Files.readAllBytes(file) shouldBe bytes
     Files.getLastModifiedTime(file).toMillis shouldBe 1000L
-    time should not be null
     err.toString shouldBe empty
   }
 

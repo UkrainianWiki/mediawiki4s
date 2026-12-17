@@ -150,7 +150,7 @@ object Snapshot:
   /** The object with every nested object's keys in sorted order; arrays keep their order. */
   private def sorted(value: ujson.Value): ujson.Value = value match
     case obj: ujson.Obj =>
-      ujson.Obj.from(obj.value.toVector.sortBy(_._1).map((k, v) => k -> sorted(v)))
+      ujson.Obj.from(obj.value.toVector.sortBy((k, _) => k).map((k, v) => k -> sorted(v)))
     case arr: ujson.Arr => ujson.Arr.from(arr.value.map(sorted))
     case other          => other
 
@@ -164,7 +164,7 @@ object Snapshot:
         if !DroppedParameterKeys.contains(key) then reported += s"parameter:$key"
         None
     }
-    ujson.Obj.from(kept.sortBy(_._1))
+    ujson.Obj.from(kept.sortBy((k, _) => k))
 
   /** The kept object, and the reported keys (`module:{key}`, `parameter:{key}`), sorted. */
   def normalise(module: ujson.Value): (ujson.Obj, Vector[String]) =
@@ -181,7 +181,7 @@ object Snapshot:
         if !DroppedModuleKeys.contains(key) then reported += s"module:$key"
         None
     }
-    (ujson.Obj.from(kept.sortBy(_._1)), TreeSet.from(reported).toVector)
+    (ujson.Obj.from(kept.sortBy((k, _) => k)), TreeSet.from(reported).toVector)
 
   /** The kept module with every parameter or templated parameter that is an enumeration (its `type`
     * a list) and whose name is listed turned into a plain string: `"type": "string"`, without
@@ -208,7 +208,10 @@ object Snapshot:
   /** Sorted keys at every level, two-space indent, UTF-8 characters as they are, a final newline.
     */
   def render(value: ujson.Value): String =
-    ujson.write(sorted(value), indent = 2, escapeUnicode = false) + "\n"
+    ujson.write(sorted(value), indent = Indent, escapeUnicode = false) + "\n"
+
+  /** The indent of a rendered file. */
+  private val Indent = 2
 
   /** Reads and parses one file of a set. A failure of any kind (not readable, not JSON, wrong
     * shape, a missing key, a number out of range) becomes an `IllegalArgumentException` of one
@@ -232,10 +235,13 @@ object Snapshot:
         throw IllegalArgumentException(s"$where: ${describe(e)}", e)
 
   /** The first line of a failure's message, cut short: a reader's message may quote the input. */
+  /** How much of a failure's first line a message quotes. */
+  private val MessageLength = 120
+
   private def describe(e: Throwable): String =
     val text = Option(e.getMessage).getOrElse(e.getClass.getSimpleName).linesIterator.nextOption()
     val line = text.getOrElse("").trim
-    val short = Shown(line, 120)
+    val short = Shown(line, MessageLength)
     if e.isInstanceOf[NoSuchElementException] then s"missing or wrong key ($short)"
     else if short.isEmpty then s"not valid (${e.getClass.getSimpleName})"
     else short
@@ -300,9 +306,12 @@ object Snapshot:
       case n if n.isValidInt => n.toInt
       case _                 => bad(module, param, key, value)
 
+  /** 2^53: the largest whole number a double holds exactly, so a JSON number reads as a `Long`. */
+  private val MaxExact = 9.007199254740992e15
+
   private def longField(module: String, param: String, key: String, value: ujson.Value): Long =
     value match
-      case ujson.Num(n) if n.isWhole && n >= -9.007199254740992e15 && n <= 9.007199254740992e15 =>
+      case ujson.Num(n) if n.isWhole && n >= -MaxExact && n <= MaxExact =>
         n.toLong
       case _ => bad(module, param, key, value)
 
@@ -329,13 +338,12 @@ object Snapshot:
     validatePaths(normalised.map((kept, _) => kept.value.get("path")))
     Files.createDirectories(modulesDirectory)
     val files = normalised.map((kept, _) => kept("path").str -> render(kept))
-    val dropped = TreeSet.from(normalised.flatMap(_._2)).toVector
-    val paths = files.map(_._1).toVector
+    val dropped = TreeSet.from(normalised.flatMap((_, reported) => reported)).toVector
+    val paths = files.map((path, _) => path).toVector
 
-    var changed = false
-    files.foreach { (path, text) =>
-      if writeIfChanged(modulesDirectory.resolve(s"$path.json"), text) then changed = true
-    }
+    // Every file is written, then whether any changed.
+    val written =
+      files.map((path, text) => writeIfChanged(modulesDirectory.resolve(s"$path.json"), text))
     val wanted = paths.map(path => s"$path.json").toSet
     val present =
       val stream = Files.list(modulesDirectory)
@@ -345,10 +353,8 @@ object Snapshot:
       val name = file.getFileName.toString
       Files.isRegularFile(file) && name.endsWith(".json") && !wanted.contains(name)
     }
-    stale.foreach { file =>
-      Files.delete(file)
-      changed = true
-    }
+    stale.foreach(Files.delete)
+    val changed = written.contains(true) || stale.nonEmpty
 
     val manifestFile = directory.resolve("manifest.json")
     val stored =
@@ -377,18 +383,21 @@ object Snapshot:
         "source" -> config.source
       )
       val _ = writeIfChanged(manifestFile, render(manifest))
-      changed = true
-    changed
+    changed || !unchanged
 
   private def flag(obj: ujson.Obj, key: String): Boolean =
     obj.value.get(key).exists(_ == ujson.True)
 
+  /** Below this a whole number is written without a decimal point or an exponent. */
+  private val PlainLimit = 1e15
+
   private def text(value: ujson.Value): String = value match
     case ujson.Str(s) => s
-    case ujson.Num(n) => if n.isWhole && math.abs(n) < 1e15 then n.toLong.toString else n.toString
-    case ujson.True   => "true"
-    case ujson.False  => "false"
-    case other        => ujson.write(other)
+    case ujson.Num(n) =>
+      if n.isWhole && math.abs(n) < PlainLimit then n.toLong.toString else n.toString
+    case ujson.True  => "true"
+    case ujson.False => "false"
+    case other       => ujson.write(other)
 
   private def names(value: ujson.Value): Vector[String] =
     value.arr.toVector.map {

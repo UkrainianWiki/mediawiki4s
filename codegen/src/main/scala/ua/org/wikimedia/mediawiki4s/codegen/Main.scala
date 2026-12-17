@@ -29,13 +29,14 @@ object Main:
       err: PrintStream,
       generator: Path => Vector[String] = generate
   ): Int =
+    // The command line's edge: the only place the tool prints (each print carries the marker).
     def failing(body: => Unit): Int =
       try
         body
         0
       catch
         case NonFatal(e) =>
-          err.println(oneLine(e))
+          err.println(oneLine(e)) // scalafix:ok DisableSyntax.println
           1
     def crawl(set: String, endpoint: Option[String]) = failing {
       val backend = DefaultSyncBackend()
@@ -47,12 +48,19 @@ object Main:
       case List("snapshot", set)           => crawl(set, None)
       case List("snapshot", set, endpoint) => crawl(set, Some(endpoint))
       case List("generate")                =>
-        failing(generator(root).foreach(w => err.println(s"warning: ${oneLine(w)}")))
+        failing(
+          generator(root).foreach { w =>
+            err.println(s"warning: ${oneLine(w)}") // scalafix:ok DisableSyntax.println
+          }
+        )
       case List("coverage") =>
         failing(Coverage.write(root, ModuleNames.load()))
       case _ =>
-        err.println(Usage)
-        2
+        err.println(Usage) // scalafix:ok DisableSyntax.println
+        UsageExit
+
+  /** The exit code of a command line the tool does not know. */
+  private val UsageExit = 2
 
   private def oneLine(e: Throwable): String =
     oneLine(Option(e.getMessage).filter(_.nonEmpty).getOrElse(e.toString))
@@ -118,11 +126,12 @@ object Main:
     )
     val modules = manifest("modules").arr.size
     val dropped = manifest("droppedKeys").arr.map(_.str)
+    // The crawl's one line of output, at the command line's edge.
     println(
       s"snapshots/$set: $modules modules of MediaWiki ${crawl.mediawiki}; dropped keys: " +
         s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
         (if changed then "changed" else "unchanged")
-    )
+    ) // scalafix:ok DisableSyntax.println
     changed
 
   /** Generates every set under `snapshots/` that has a `set.json` and returns the warnings. Every
@@ -161,15 +170,19 @@ object Main:
         Option.when(g.test.nonEmpty)((name, testOutput, g.test))
       ).flatten
     }
-    targets.groupBy(_._2).toVector.sortBy(_._2.toString).foreach { (directory, group) =>
-      if group.size > 1 then
-        throw GenerationError(
-          s"${root.relativize(directory).toString} is the output of more than one set or kind of file"
-        )
-    }
+    targets
+      .groupBy((_, directory, _) => directory)
+      .toVector
+      .sortBy((directory, _) => directory.toString)
+      .foreach { (directory, group) =>
+        if group.size > 1 then
+          throw GenerationError(
+            s"${root.relativize(directory).toString} is the output of more than one set or kind of file"
+          )
+      }
     val plans = targets.map((_, directory, files) => Output.plan(directory, files))
     plans.foreach(Output.apply)
-    generated.flatMap(_._4.warnings)
+    generated.flatMap((_, _, _, g) => g.warnings)
 
   /** `value` of a set's `key`, resolved against `root`, which it must not leave. */
   private def inside(root: Path, set: String, key: String, value: String): Path =
