@@ -68,8 +68,15 @@ follows these rules:
   `flatMap` to any `F` with a `MonadError[F]` in scope; a lone `m.map` or a fold over a collection
   may stay as it is.
 - **Named elements, not tuple accessors.** No `_1`, `_2`, `._1`, `._2`: destructure in the lambda
-  (`(id, outcome) => …`, `{ case (page, edits) => … }`) or in a `val (a, b) = …`; a tuple that
-  travels between methods or lives in a field becomes a small case class.
+  (`(id, outcome) => …`, `{ case (page, edits) => … }`); a tuple that travels between methods or
+  lives in a field becomes a small case class. A lambda that keeps one element and drops the rest
+  (`(name, _) => name`) is the same sign: name the pair (`cases.map(_.name)`), or use what needs
+  no pair (`SortedMap.from(map)` to sort by key, `groupMap`, `keys`).
+- **Imports, not full names.** A type or an object from another package is imported and used by
+  its name (`AtomicInteger(0)`, `@nowarn`, `NonFatal(e)`), not written in full in the code
+  (`java.util.concurrent.atomic.AtomicInteger(0)`); two names that clash are imported under an
+  alias (`import java.lang.StringBuilder as JStringBuilder`). A name from `_root_` stays for a local
+  name that shadows a root package, as the generated enums need.
 - **Named constants, not magic literals.** A number or a code with a meaning has a name: namespace
   ids from `title.Namespace` (`Namespace.User`, `Namespace.UserTalk`), the multi-value limit from
   `session.UserInfo.multiValueLimit` (never a literal 50 or 500), a protocol word (a log type, a
@@ -92,29 +99,37 @@ follows these rules:
   error type), never an `Int` status or a line it printed. Only the front end (a console, later a
   web application) turns them into text and exit codes.
 
-Tools check what they can, so far on the bots only (the library has findings left to fix first);
+Tools check what they can, so far on the bots and the generator (the library has findings left to
+fix first);
 [docs/code-style-tooling.md](docs/code-style-tooling.md) gives the reasons, the tools left out and
 what remains before the library can be checked too:
 
-- **Scalafix** (`.scalafix.conf`): `DisableSyntax` (no `var`, `null`, `return`, XML or pattern in a
-  `val`, no tuple accessor `._N`, no `println(` outside the console's edge, no raw request:
-  `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`,
-  `.copy(post`, no `sttp.monad`, `MonadError` or `F[_]`: the bots are plain blocking code),
+- **Scalafix** (`.scalafix.conf`, and for the bots `bots/.scalafix.conf`, which adds the raw-request
+  and `F[_]` rules): `DisableSyntax` (no `var`, `null`, `return`, XML or pattern in a `val`, no
+  tuple accessor `._N`, no `println(` outside the console's edge, for the bots no raw request:
+  `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`, `.copy(post`, no
+  `sttp.monad`, `MonadError` or `F[_]`: the bots are plain blocking code),
   `RedundantSyntax`,
-  `OrganizeImports` (java and javax, scala, the rest, in one block), `ExplicitResultTypes`, and two
+  `OrganizeImports` (java and javax, scala, the rest, each a block of its own),
+  `ExplicitResultTypes`, and three
   rules of this repository in `scalafix-rules/`, loaded from source: `NestedFlatMap` (a `flatMap`
-  whose lambda ends in another `flatMap`) and `NoMagicNumber` (a number other than -1, 0 and 1
+  whose lambda ends in another `flatMap`), `NoMagicNumber` (a number other than -1, 0 and 1
   that is not the whole right-hand side of a `val`, in the expression of a capitalised `val` or an
-  argument of an enum case's parent). Run
-  `sbt "bots/scalafix --check"`, which CI's build job runs; `sbt bots/scalafix` applies what a
-  rule can rewrite (imports, redundant syntax). A deliberate exception carries a reason and
-  `// scalafix:ok {Rule}` on its line.
+  argument of an enum case's parent) and `NoQualifiedName` (a name written from `java`, `javax`,
+  `scala` or `ua` outside an import, export or package clause). Run
+  `sbt "bots/scalafix --check" "codegen/scalafixAll --check"`, which CI's build job runs (tests take
+  the lighter `.scalafix-test.conf`: `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName`); `sbt bots/scalafix`
+  applies what a rule can rewrite (imports, redundant syntax). A deliberate exception carries a
+  reason and `// scalafix:ok {Rule}` on its line.
 - **The compiler** (`styleChecks` in `build.sbt`): `-Wunused:all`, `-Wvalue-discard`,
   `-Wnonunit-statement`, `-Wimplausible-patterns`, `-Wsafe-init`, `-Wshadow:all`,
   `-Wtostring-interpolated` and `-Wrecurse-with-default` with `-Werror`; tests leave out the four
   that ScalaTest's matchers and DSL, or interpolated test values, trip (`-Wvalue-discard`,
-  `-Wnonunit-statement`, `-Wsafe-init`, `-Wtostring-interpolated`). Discard a value on purpose with
-  `val _ = …`, and interpolate a value without its own `toString` as `${value.toString}`.
+  `-Wnonunit-statement`, `-Wsafe-init`, `-Wtostring-interpolated`). Rather than discard a value, use
+  the value or what returns none (Scala's builders: `out ++= text` returns `this.type`, which
+  passes); a value dropped on purpose is ascribed, `Files.write(file, bytes): Unit` (the
+  compiler's own hint), never `val _ = …`. Interpolate a value without its own `toString` as
+  `${value.toString}`.
 
 ## Generated code
 

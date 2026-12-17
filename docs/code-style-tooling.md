@@ -10,8 +10,10 @@ sbt-scalafix 0.14.10.
 | Check | Where | How |
 |---|---|---|
 | Scalafmt | every project | `sbt scalafmtCheckAll scalafmtSbtCheck` (CI's build job) |
-| Scalafix, `.scalafix.conf` | `botsCommon`, `botsOversight`, main code | `sbt "bots/scalafix --check"` (CI's build job) |
-| Compiler warnings, fatal | `botsCommon`, `botsOversight` | `styleChecks` in `build.sbt`, on every compile |
+| Scalafix, `.scalafix.conf` | `codegen`, main code | `sbt "codegen/scalafixAll --check"` (CI's build job) |
+| Scalafix, `bots/.scalafix.conf`: `.scalafix.conf` with `rawRequest` and `effectPolymorphism` | `botsCommon`, `botsOversight`, main code | `sbt "bots/scalafix --check"` (CI's build job) |
+| Scalafix, `.scalafix-test.conf`: `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName` of `.scalafix.conf` | `codegen`, tests | `sbt "codegen/scalafixAll --check"` (CI's build job) |
+| Compiler warnings, fatal | `botsCommon`, `botsOversight`, `codegen` | `styleChecks` in `build.sbt`, on every compile |
 
 The rules of `.scalafix.conf`:
 
@@ -20,12 +22,13 @@ The rules of `.scalafix.conf`:
 | `DisableSyntax` | no `var`, `null`, `return`, XML, pattern in a `val`, finalizer | (general) |
 | `DisableSyntax` regex `tupleAccessor` | no `._1` … `._99` | named elements |
 | `DisableSyntax` regex `println` | no `println(` outside the console's edge | printing at the edge |
-| `DisableSyntax` regex `rawRequest` | no `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`, `.copy(post` | bindings, not raw calls |
-| `DisableSyntax` regex `effectPolymorphism` | no `sttp.monad`, `MonadError` or `F[_]` | the bots in direct style (bots only: the library is effect-polymorphic, so a library project checked one day takes a configuration without this rule). A tripwire, not a proof: a regex over the text of the main sources, it misses another name for a type constructor (`G[_]`) and the effect libraries' own types (a cats `IO`, a ZIO `Task`), and it also matches a comment |
+| `DisableSyntax` regex `rawRequest` (bots only) | no `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`, `.copy(post` | bindings, not raw calls |
+| `DisableSyntax` regex `effectPolymorphism` (bots only) | no `sttp.monad`, `MonadError` or `F[_]` | the bots in direct style (bots only: the library is effect-polymorphic, so the shared `.scalafix.conf` leaves this rule to `bots/.scalafix.conf`). A tripwire, not a proof: a regex over the text of the main sources, it misses another name for a type constructor (`G[_]`) and the effect libraries' own types (a cats `IO`, a ZIO `Task`), and it also matches a comment |
 | `NestedFlatMap` (local) | a `flatMap` whose lambda ends in another `flatMap` | for-comprehensions |
 | `NoMagicNumber` (local) | a number other than -1, 0, 1 not named by a `val`, a constant or an enum case | named constants |
+| `NoQualifiedName` (local) | a name written from `java`, `javax`, `scala` or `ua` outside an import, export or package clause (`_root_.` allowed) | imports, not full names |
 | `RedundantSyntax` | `final` on an object, `new` on a case class, … (rewrites) | (general) |
-| `OrganizeImports` | java and javax, scala, the rest, one block; unused removed (rewrites) | (general) |
+| `OrganizeImports` | java and javax, scala, the rest, each a block of its own; unused removed (rewrites) | (general) |
 | `ExplicitResultTypes` | a public member without a declared type, a bare reference included (rewrites) | (general) |
 
 The compiler's options (`styleChecks`), all with `-Werror`: `-deprecation`, `-feature`,
@@ -35,7 +38,8 @@ out `-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init` and `-Wtostring-inte
 
 A deliberate exception names its rule on its line, with the reason in a comment beside it:
 `// scalafix:ok DisableSyntax.var` (the code-point scan of `Matcher`, a hot loop) or
-`// scalafix:ok DisableSyntax.println` (the console's `Terminal` and `ConsoleOperator`) or
+`// scalafix:ok DisableSyntax.println` (the console's `Terminal` and `ConsoleOperator`, the
+generator's `Main`) or
 `// scalafix:ok DisableSyntax.rawRequest` (a read the bindings cannot make yet, with the binding it
 waits for). A marker at the end of an expression that spans several lines covers the whole
 expression.
@@ -50,10 +54,13 @@ catches those.
   own rules. Its syntactic rules need nothing from the compiler; its semantic rules
   (`OrganizeImports` with `removeUnused`, `ExplicitResultTypes`) read SemanticDB, which
   `styleChecks` turns on (`semanticdbEnabled := true`) only for the projects it covers.
-- **The two local rules** live as source in `scalafix-rules/` and are loaded with
+- **The three local rules** live as source in `scalafix-rules/` and are loaded with
   `"file:scalafix-rules/{Rule}.scala"`: Scalafix compiles them itself (Scala 2.13 source against
-  `scalafix-core`), so the build has no rules project. Both are syntactic, so they cannot tell an
-  effect `F` from a collection: `NestedFlatMap` flags a `flatMap` ending in a `flatMap` on either
+  `scalafix-core`), so the build has no rules project. All three are syntactic. `NoQualifiedName`
+  flags the root of a selection chain (`java` in `java.util.Locale`), so a name written in full
+  counts once however long it is, and a string or a comment is never code; it cannot tell a
+  package from a local value named `java` or `scala`, which nothing here has. The other two cannot
+  tell an effect `F` from a collection: `NestedFlatMap` flags a `flatMap` ending in a `flatMap` on either
   (three steps or more read better as a `for` on both), and leaves a `flatMap` that ends in a `map`
   alone (two steps). `NoMagicNumber` allows -1, 0 and 1, a literal that is the whole right-hand
   side of a `val`, any literal in the right-hand side of a capitalised `val` (the named constant
@@ -71,8 +78,10 @@ catches those.
 - **Tests are held to less**: ScalaTest's assertions are values (`x shouldBe y` as a statement
   trips `-Wnonunit-statement` 3,382 times in the repository and `-Wvalue-discard` in every helper
   that ends in one), a spec's registrations trip `-Wsafe-init`, and tests interpolate endpoints and
-  ids freely. `NoMagicNumber` would flag every expected count, so Scalafix runs on main code only
-  (`scalafix`, not `scalafixAll`).
+  ids freely. `NoMagicNumber` would flag every expected count, and the semantic rules would rewrite
+  specs for no reader's benefit, so tests take `.scalafix-test.conf` (`Test / scalafixConfig` in
+  `styleChecks`): `DisableSyntax` with its regexes, `NestedFlatMap` and `NoQualifiedName`, which `scalafixAll` runs
+  beside the main code's configuration. The bots still run `scalafix` on main code only.
 
 ## Left out
 
@@ -94,6 +103,10 @@ catches those.
   `ExplicitResultTypes.skipSimpleDefinitions = false`. The rule does work on Scala 3.9.0 (through
   the `scalafix-rules` build for the project's Scala version).
 
+- sbt-scalafix caches its results per file and does not see a change to a file the configuration
+  `include`s: after editing `.scalafix.conf`, `bots/scalafix --check` (whose configuration is
+  `bots/.scalafix.conf`) passed on files the edited rule refuses. Check a configuration change with
+  `set ThisBuild / scalafixCaching := false` first; CI starts without a cache.
 - `Test / scalacOptions` extends `Compile`'s: a test-only exemption is written as
   `Test / scalacOptions --= Seq(...)`, not as a second list.
 - Excluding the generated sources from Scalafix works per project
@@ -127,6 +140,10 @@ Scalafix findings (`DisableSyntax`, `NestedFlatMap`, `NoMagicNumber`; the semant
 | `ext-wikimedia`, generated | 60 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `codegen` | 34 | 0 | 11 | 9 | 4 | 1 | 4 | 2 |
 | `examples` | 0 | 0 | 10 | 0 | 0 | 0 | 35 | 0 |
+
+`NoQualifiedName`, added later, finds 13 full names in `core`'s main code and 62 in its tests, 2 in
+`testkit` and 1 in `ox`'s tests; none in the generated code, whose template imports `Instant` and
+`nowarn` since that rule.
 
 Compiler warnings, main code:
 

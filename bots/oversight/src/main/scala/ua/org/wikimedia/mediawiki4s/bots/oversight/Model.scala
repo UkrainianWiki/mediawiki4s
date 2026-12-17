@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
 /** Which parts of a revision or log entry are hidden (`suppressed`: from administrators too). */

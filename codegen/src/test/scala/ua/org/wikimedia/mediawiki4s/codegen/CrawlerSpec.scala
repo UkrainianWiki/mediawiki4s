@@ -1,5 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.io.InputStream
+import java.net.ConnectException
+import java.util.Arrays
+import java.util.concurrent.atomic.AtomicLong
+
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
@@ -169,7 +174,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val refused = FakeWiki { request =>
       throw new SttpClientException.ConnectException(
         request,
-        new java.net.ConnectException("Connection refused")
+        new ConnectException("Connection refused")
       )
     }
     intercept[CrawlError](Crawler.crawl(Endpoint, Agent, refused.backend)).getMessage should
@@ -292,17 +297,19 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "read only the cap from a body" in {
     val limits = CrawlLimits(maxRequests = 10, maxModules = 100, maxBodyBytes = 100)
-    var served = 0L
-    val stream = new java.io.InputStream:
-      def read(): Int = { served += 1; 'x'.toInt }
+    val served = AtomicLong(0L)
+    val stream = new InputStream:
+      def read(): Int =
+        served.incrementAndGet()
+        'x'.toInt
       override def read(b: Array[Byte], off: Int, len: Int): Int =
         val n = math.min(len, 64)
-        java.util.Arrays.fill(b, off, off + n, 'x'.toByte)
-        served += n
+        Arrays.fill(b, off, off + n, 'x'.toByte)
+        served.addAndGet(n.toLong)
         n
     intercept[CrawlError](Crawler.readLimited(stream, limits.maxBodyBytes)).getMessage should
       include("maxBodyBytes")
-    served should be <= 300L
+    served.get should be <= 300L
   }
 
   it should "show wiki text in a message with control and bidi characters escaped and cut" in {
@@ -501,7 +508,8 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     other.obj.remove("mediawiki")
     val root = rootWith(ujson.write(other))
     val project = wiki("MediaWiki 1.44.0", twoModules)
-    snapshot(root, Some("https://example.org/w/api.php"), Map.empty, project)._1 shouldBe true
+    snapshot(root, Some("https://example.org/w/api.php"), Map.empty, project) match
+      case (changed, _) => changed shouldBe true
     project.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
       Seq(Seq(ProjectAgent))
     ProjectAgent should include("(https://github.com/UkrainianWiki/mediawiki4s;")

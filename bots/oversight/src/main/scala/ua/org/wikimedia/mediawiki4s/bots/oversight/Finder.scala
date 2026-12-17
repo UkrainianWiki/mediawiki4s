@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`

@@ -1,6 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
-import java.nio.file.Files
 import java.util.Locale
 
 import org.scalatest.BeforeAndAfterAll

@@ -57,12 +57,10 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "silence the deprecation of a deprecated module in both objects" in {
-    g.main("SampleRegistry.scala") should include(
-      "@scala.annotation.nowarn(\"cat=deprecation\")\nobject SampleRegistry extends ModuleSet"
-    )
-    g.test("SampleRegistryExamples.scala") should include(
-      "@scala.annotation.nowarn(\"cat=deprecation\")\nobject SampleRegistryExamples"
-    )
+    g.main("SampleRegistry.scala") should (include("import scala.annotation.nowarn\n") and
+      include("@nowarn(\"cat=deprecation\")\nobject SampleRegistry extends ModuleSet"))
+    g.test("SampleRegistryExamples.scala") should (include("import scala.annotation.nowarn\n") and
+      include("@nowarn(\"cat=deprecation\")\nobject SampleRegistryExamples"))
   }
 
   it should "list the file parts of an upload module only" in {
@@ -129,4 +127,19 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
     warnings.size shouldBe 1
     warnings.head should (startWith("oddaction: ") and include("quantum"))
     g.warnings shouldBe empty
+  }
+
+  it should "silence deprecation warnings only in a set that has something deprecated" in {
+    def plain(p: SnapshotParam) = p.copy(deprecated = false, deprecatedValues = Set.empty)
+    val current = sample.copy(modules =
+      sample.modules
+        .filterNot(_.deprecated)
+        .map(m => m.copy(parameters = m.parameters.map(plain), templated = m.templated.map(plain)))
+    )
+    val out = Generator.generate(current, names, open)
+    // An unused @nowarn is itself a warning under -Wunused, fatal with -Werror.
+    out.main("SampleRegistry.scala") should not include "nowarn"
+    out.test("SampleRegistryExamples.scala") should not include "nowarn"
+    g.main("SampleRegistry.scala") should include("nowarn")
+    g.test("SampleRegistryExamples.scala") should include("nowarn")
   }

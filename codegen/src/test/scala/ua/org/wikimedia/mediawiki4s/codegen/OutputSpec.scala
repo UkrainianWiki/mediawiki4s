@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.io.IOException
+
 import java.io.{ByteArrayOutputStream, PrintStream}
 import java.nio.charset.StandardCharsets
 import java.nio.file.attribute.FileTime
@@ -175,8 +177,7 @@ class OutputSpec extends AnyFlatSpec with Matchers:
 
   private def linkTo(link: Path, target: Path): Unit =
     try Files.createSymbolicLink(link, target)
-    catch
-      case _: java.io.IOException | _: UnsupportedOperationException => cancel("no symbolic links")
+    catch case _: IOException | _: UnsupportedOperationException => cancel("no symbolic links")
 
   it should "refuse a directory that is a symbolic link, writing nothing into its target" in {
     val parent = temp().getParent
@@ -372,7 +373,7 @@ class OutputSpec extends AnyFlatSpec with Matchers:
       List("generate"),
       temp(),
       PrintStream(bytes, true, "UTF-8"),
-      _ => throw java.util.NoSuchElementException("example\nsecond line")
+      _ => throw new NoSuchElementException("example\nsecond line")
     )
     status shouldBe 1
     val err = bytes.toString("UTF-8")

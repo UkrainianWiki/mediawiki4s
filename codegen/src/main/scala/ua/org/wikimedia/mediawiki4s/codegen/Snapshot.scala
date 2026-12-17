@@ -1,11 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.io.IOException
+import java.io.UncheckedIOException
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path}
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.LocalDate
+import java.util.Arrays
+import java.util.Locale
+import java.util.regex.Pattern
 
+import scala.collection.immutable.SortedMap
 import scala.collection.immutable.TreeSet
 import scala.jdk.CollectionConverters.*
+import scala.util.control.NonFatal
 
 /** The configuration of a snapshot set, read from `snapshots/{name}/set.json`.
   *
@@ -150,7 +158,7 @@ object Snapshot:
   /** The object with every nested object's keys in sorted order; arrays keep their order. */
   private def sorted(value: ujson.Value): ujson.Value = value match
     case obj: ujson.Obj =>
-      ujson.Obj.from(obj.value.toVector.sortBy(_._1).map((k, v) => k -> sorted(v)))
+      ujson.Obj.from(SortedMap.from(obj.value).map((k, v) => k -> sorted(v)))
     case arr: ujson.Arr => ujson.Arr.from(arr.value.map(sorted))
     case other          => other
 
@@ -164,10 +172,15 @@ object Snapshot:
         if !DroppedParameterKeys.contains(key) then reported += s"parameter:$key"
         None
     }
-    ujson.Obj.from(kept.sortBy(_._1))
+    ujson.Obj.from(SortedMap.from(kept))
 
-  /** The kept object, and the reported keys (`module:{key}`, `parameter:{key}`), sorted. */
-  def normalise(module: ujson.Value): (ujson.Obj, Vector[String]) =
+  /** A module as the snapshot keeps it, and the keys it did not know, `module:{key}` or
+    * `parameter:{key}`, sorted.
+    */
+  final case class Normalised(kept: ujson.Obj, reported: Vector[String])
+
+  /** The kept object and the reported keys. */
+  def normalise(module: ujson.Value): Normalised =
     val reported = collection.mutable.Set.empty[String]
     val kept = module.obj.toVector.flatMap { (key, value) =>
       if ModuleKeys.contains(key) then
@@ -181,7 +194,7 @@ object Snapshot:
         if !DroppedModuleKeys.contains(key) then reported += s"module:$key"
         None
     }
-    (ujson.Obj.from(kept.sortBy(_._1)), TreeSet.from(reported).toVector)
+    Normalised(ujson.Obj.from(SortedMap.from(kept)), TreeSet.from(reported).toVector)
 
   /** The kept module with every parameter or templated parameter that is an enumeration (its `type`
     * a list) and whose name is listed turned into a plain string: `"type": "string"`, without
@@ -208,7 +221,10 @@ object Snapshot:
   /** Sorted keys at every level, two-space indent, UTF-8 characters as they are, a final newline.
     */
   def render(value: ujson.Value): String =
-    ujson.write(sorted(value), indent = 2, escapeUnicode = false) + "\n"
+    ujson.write(sorted(value), indent = Indent, escapeUnicode = false) + "\n"
+
+  /** The indent of a rendered file. */
+  private val Indent = 2
 
   /** Reads and parses one file of a set. A failure of any kind (not readable, not JSON, wrong
     * shape, a missing key, a number out of range) becomes an `IllegalArgumentException` of one
@@ -219,23 +235,26 @@ object Snapshot:
     val text =
       try Files.readString(directory.resolve(file), StandardCharsets.UTF_8)
       catch
-        case e: java.io.IOException =>
+        case e: IOException =>
           throw IllegalArgumentException(s"$where: cannot be read (${e.getClass.getSimpleName})")
     val json =
       try ujson.read(text)
       catch
-        case scala.util.control.NonFatal(e) =>
+        case NonFatal(e) =>
           throw IllegalArgumentException(s"$where: not valid JSON", e)
     try read(json)
     catch
-      case scala.util.control.NonFatal(e) =>
+      case NonFatal(e) =>
         throw IllegalArgumentException(s"$where: ${describe(e)}", e)
+
+  /** How much of a failure's first line a message quotes. */
+  private val MessageLength = 120
 
   /** The first line of a failure's message, cut short: a reader's message may quote the input. */
   private def describe(e: Throwable): String =
     val text = Option(e.getMessage).getOrElse(e.getClass.getSimpleName).linesIterator.nextOption()
     val line = text.getOrElse("").trim
-    val short = Shown(line, 120)
+    val short = Shown(line, MessageLength)
     if e.isInstanceOf[NoSuchElementException] then s"missing or wrong key ($short)"
     else if short.isEmpty then s"not valid (${e.getClass.getSimpleName})"
     else short
@@ -259,7 +278,7 @@ object Snapshot:
 
   private def writeIfChanged(file: Path, text: String): Boolean =
     val content = bytes(text)
-    if Files.exists(file) && java.util.Arrays.equals(Files.readAllBytes(file), content) then false
+    if Files.exists(file) && Arrays.equals(Files.readAllBytes(file), content) then false
     else
       Files.write(file, content)
       true
@@ -282,7 +301,7 @@ object Snapshot:
       throw new IllegalArgumentException(s"Two modules have the path '${printable(p)}'")
     }
     strings
-      .groupBy(_.toLowerCase(java.util.Locale.ROOT))
+      .groupBy(_.toLowerCase(Locale.ROOT))
       .values
       .map(_.sorted)
       .toVector
@@ -300,9 +319,12 @@ object Snapshot:
       case n if n.isValidInt => n.toInt
       case _                 => bad(module, param, key, value)
 
+  /** 2^53: the largest whole number a double holds exactly, so a JSON number reads as a `Long`. */
+  private val MaxExact = 9.007199254740992e15
+
   private def longField(module: String, param: String, key: String, value: ujson.Value): Long =
     value match
-      case ujson.Num(n) if n.isWhole && n >= -9.007199254740992e15 && n <= 9.007199254740992e15 =>
+      case ujson.Num(n) if n.isWhole && n >= -MaxExact && n <= MaxExact =>
         n.toLong
       case _ => bad(module, param, key, value)
 
@@ -324,18 +346,17 @@ object Snapshot:
     val normalised = modules
       .filter(_.obj.get("source").exists(s => config.moduleSources.contains(s.str)))
       .map(normalise)
-      .map((kept, reported) => (enumsAsString(kept, config.enumsAsString.toSet), reported))
-      .sortBy((kept, _) => kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
-    validatePaths(normalised.map((kept, _) => kept.value.get("path")))
+      .map(n => n.copy(kept = enumsAsString(n.kept, config.enumsAsString.toSet)))
+      .sortBy(_.kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
+    validatePaths(normalised.map(_.kept.value.get("path")))
     Files.createDirectories(modulesDirectory)
-    val files = normalised.map((kept, _) => kept("path").str -> render(kept))
-    val dropped = TreeSet.from(normalised.flatMap(_._2)).toVector
-    val paths = files.map(_._1).toVector
+    val paths = normalised.map(_.kept("path").str).toVector
+    val files = paths.zip(normalised.map(n => render(n.kept)))
+    val dropped = TreeSet.from(normalised.flatMap(_.reported)).toVector
 
-    var changed = false
-    files.foreach { (path, text) =>
-      if writeIfChanged(modulesDirectory.resolve(s"$path.json"), text) then changed = true
-    }
+    // Every file is written, then whether any changed.
+    val written =
+      files.map((path, text) => writeIfChanged(modulesDirectory.resolve(s"$path.json"), text))
     val wanted = paths.map(path => s"$path.json").toSet
     val present =
       val stream = Files.list(modulesDirectory)
@@ -345,10 +366,8 @@ object Snapshot:
       val name = file.getFileName.toString
       Files.isRegularFile(file) && name.endsWith(".json") && !wanted.contains(name)
     }
-    stale.foreach { file =>
-      Files.delete(file)
-      changed = true
-    }
+    stale.foreach(Files.delete)
+    val changed = written.contains(true) || stale.nonEmpty
 
     val manifestFile = directory.resolve("manifest.json")
     val stored =
@@ -356,7 +375,7 @@ object Snapshot:
         Some(
           try ujson.read(Files.readString(manifestFile, StandardCharsets.UTF_8))
           catch
-            case scala.util.control.NonFatal(e) =>
+            case NonFatal(e) =>
               throw IllegalArgumentException(
                 s"snapshots/${Shown(directory.getFileName.toString)}/manifest.json: not valid JSON",
                 e
@@ -376,19 +395,22 @@ object Snapshot:
         "set" -> config.name,
         "source" -> config.source
       )
-      writeIfChanged(manifestFile, render(manifest))
-      changed = true
-    changed
+      writeIfChanged(manifestFile, render(manifest)): Unit
+    changed || !unchanged
 
   private def flag(obj: ujson.Obj, key: String): Boolean =
     obj.value.get(key).exists(_ == ujson.True)
 
+  /** Below this a whole number is written without a decimal point or an exponent. */
+  private val PlainLimit = 1e15
+
   private def text(value: ujson.Value): String = value match
     case ujson.Str(s) => s
-    case ujson.Num(n) => if n.isWhole && math.abs(n) < 1e15 then n.toLong.toString else n.toString
-    case ujson.True   => "true"
-    case ujson.False  => "false"
-    case other        => ujson.write(other)
+    case ujson.Num(n) =>
+      if n.isWhole && math.abs(n) < PlainLimit then n.toLong.toString else n.toString
+    case ujson.True  => "true"
+    case ujson.False => "false"
+    case other       => ujson.write(other)
 
   private def names(value: ujson.Value): Vector[String] =
     value.arr.toVector.map {
@@ -414,7 +436,7 @@ object Snapshot:
         case Some(o: ujson.Obj) if o.value.nonEmpty => o.value.keys.toVector
         case _ => stop("a templated parameter needs `templatevars` with at least one variable")
       keys.foreach { key =>
-        val count = ("(?=" + java.util.regex.Pattern.quote("{" + key + "}") + ")").r
+        val count = ("(?=" + Pattern.quote("{" + key + "}") + ")").r
           .findAllMatchIn(name)
           .size
         if count != 1 then
@@ -512,7 +534,7 @@ object Snapshot:
         try stream.iterator().asScala.toVector.filter(_.getFileName.toString.endsWith(".json"))
         finally stream.close()
       catch
-        case _: java.io.IOException | _: java.io.UncheckedIOException =>
+        case _: IOException | _: UncheckedIOException =>
           throw IllegalArgumentException(
             s"snapshots/${Shown(directory.getFileName.toString)}/modules: cannot be read"
           )

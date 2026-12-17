@@ -1,7 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
+
 import scala.annotation.tailrec
+import scala.util.Try
+import scala.util.matching.Regex
+
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.Wiki
@@ -515,9 +519,8 @@ object WikiSiteReader:
           case None                                => None
         val decoded = number match
           case Some((digits, radix)) =>
-            scala.util
-              .Try(Character.toString(Integer.parseInt(digits, radix)))
+            Try(Character.toString(Integer.parseInt(digits, radix)))
               .getOrElse(m.matched)
           case None => Named.getOrElse(e, m.matched)
-        scala.util.matching.Regex.quoteReplacement(decoded)
+        Regex.quoteReplacement(decoded)
     )

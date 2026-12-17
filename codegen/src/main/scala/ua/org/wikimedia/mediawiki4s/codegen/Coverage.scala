@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path}
+import java.nio.file.Files
+import java.nio.file.Path
+import java.util.Arrays
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -39,14 +41,13 @@ object Coverage:
     val byClass =
       generatedModules.map(m => names.classNameOf(m.path, m.name) + "Params" -> m.path).toMap
     val base = root.toAbsolutePath.normalize
-    val directory = base.resolve(set.config.output).normalize.getParent
-    val files =
-      if directory == null || !Files.isDirectory(directory) then Vector.empty
-      else
-        Using
-          .resource(Files.list(directory))(_.iterator().asScala.toVector)
-          .filter(f => Files.isRegularFile(f) && f.getFileName.toString.endsWith(".scala"))
-          .sortBy(_.getFileName.toString)
+    val directory = Option(base.resolve(set.config.output).normalize.getParent)
+    val files = directory.filter(Files.isDirectory(_)).fold(Vector.empty[Path]) { d =>
+      Using
+        .resource(Files.list(d))(_.iterator().asScala.toVector)
+        .filter(f => Files.isRegularFile(f) && f.getFileName.toString.endsWith(".scala"))
+        .sortBy(_.getFileName.toString)
+    }
     val typed = files.flatMap { file =>
       val text = Files.readString(file, StandardCharsets.UTF_8)
       val exported = Export.findAllMatchIn(text).map(_.group(1)).toVector
@@ -124,6 +125,6 @@ object Coverage:
     }
     val bytes = render(sets).getBytes(StandardCharsets.UTF_8)
     val file = root.resolve("docs").resolve("coverage.md")
-    if !(Files.isRegularFile(file) && java.util.Arrays.equals(Files.readAllBytes(file), bytes)) then
+    if !(Files.isRegularFile(file) && Arrays.equals(Files.readAllBytes(file), bytes)) then
       Files.createDirectories(file.getParent)
-      Files.write(file, bytes)
+      Files.write(file, bytes): Unit

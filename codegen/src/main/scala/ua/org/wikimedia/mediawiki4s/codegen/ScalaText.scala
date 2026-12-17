@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.util.Locale
+
 /** Text rules of the Scala emitter. Every string taken from a snapshot reaches the generated file
   * through one of them: a string literal (`Naming.stringLiteral`), a wire-name expression of
   * literals and variables, or comment text, so that no snapshot value can end a literal or a
@@ -7,9 +9,9 @@ package ua.org.wikimedia.mediawiki4s.codegen
   */
 private[codegen] object ScalaText:
 
-  val MaxColumn = 100
+  val MaxColumn: Int = 100
 
-  val Deprecated = "@deprecated(\"Deprecated in the MediaWiki API.\", \"\")"
+  val Deprecated: String = "@deprecated(\"Deprecated in the MediaWiki API.\", \"\")"
 
   private def invisible(codePoint: Int): Boolean = Naming.invisible(codePoint)
 
@@ -21,20 +23,17 @@ private[codegen] object ScalaText:
     */
   def comment(text: String): String =
     val points = text.codePoints().toArray
-    val out = new java.lang.StringBuilder
-    points.indices.foreach { i =>
-      val cp = points(i)
-      def star(j: Int) = j >= 0 && j < points.length && points(j) == '*'
-      cp match
-        case '/' if star(i - 1) || star(i + 1) => out.append("&#47;")
-        case '`'                               => out.append("&#96;")
-        case '@'                               => out.append("&#64;")
-        case '$'                               => out.append("&#36;")
-        case '\\'                              => out.append("&#92;")
-        case c if invisible(c) => out.append("&#x%02X;".formatLocal(java.util.Locale.ROOT, c))
-        case c                 => out.appendCodePoint(c)
-    }
-    out.toString
+    def star(j: Int) = j >= 0 && j < points.length && points(j) == '*'
+    points.indices.map { i =>
+      points(i) match
+        case '/' if star(i - 1) || star(i + 1) => "&#47;"
+        case '`'                               => "&#96;"
+        case '@'                               => "&#64;"
+        case '$'                               => "&#36;"
+        case '\\'                              => "&#92;"
+        case c if invisible(c)                 => "&#x%02X;".formatLocal(Locale.ROOT, c)
+        case c                                 => Character.toString(c)
+    }.mkString
 
   /** Snapshot text as a code span in a comment. */
   def code(text: String): String = "`" + comment(text) + "`"
@@ -53,12 +52,13 @@ private[codegen] object ScalaText:
       variables: Vector[String]
   ): String =
     val literals = Words.literals(name, declared)
-    val pieces = (prefix + literals.head) +:
-      variables.zip(literals.tail).flatMap((v, l) => Vector(v, l))
-    pieces.zipWithIndex
+    // Left: a literal piece; Right: a template variable.
+    val pieces = Left(prefix + literals.head) +:
+      variables.zip(literals.tail).flatMap((v, l) => Vector(Right(v), Left(l)))
+    pieces
       .collect {
-        case (piece, i) if i % 2 == 1     => piece
-        case (piece, _) if piece.nonEmpty => Naming.stringLiteral(piece)
+        case Right(variable)                   => variable
+        case Left(literal) if literal.nonEmpty => Naming.stringLiteral(literal)
       }
       .mkString(" + ")
 
@@ -83,16 +83,13 @@ private[codegen] object ScalaText:
     if one.length <= MaxColumn then one
     else
       val words = text.split(" +").toVector.filter(_.nonEmpty)
-      val lines = Vector.newBuilder[String]
-      var line = s"$indent/** ${words.head}"
-      words.tail.foreach { word =>
-        if line.length + 1 + word.length <= MaxColumn then line = s"$line $word"
-        else
-          lines += line
-          line = s"$indent  * $word"
-      }
-      lines += line
-      lines.result().mkString("", "\n", s"\n$indent  */")
+      val (full, last) =
+        words.tail.foldLeft((Vector.empty[String], s"$indent/** ${words.head}")) {
+          case ((full, line), word) =>
+            if line.length + 1 + word.length <= MaxColumn then (full, s"$line $word")
+            else (full :+ line, s"$indent  * $word")
+        }
+      (full :+ last).mkString("", "\n", s"\n$indent  */")
 
   /** The package clause; `GenerationError` unless every segment is a plain identifier. */
   def packageClause(pkg: String): String =

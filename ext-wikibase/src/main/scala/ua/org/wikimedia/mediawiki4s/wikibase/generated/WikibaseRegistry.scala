@@ -2,10 +2,10 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.wikibase.generated
 
-import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}
+import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
+import ua.org.wikimedia.mediawiki4s.modules.ModuleSet
 
 /** The modules of the set wikibase, in path order. */
-@scala.annotation.nowarn("cat=deprecation")
 object WikibaseRegistry extends ModuleSet:
 
   val modules: Vector[ModuleMeta] = Vector(

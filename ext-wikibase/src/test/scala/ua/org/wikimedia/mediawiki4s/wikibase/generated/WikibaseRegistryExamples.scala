@@ -2,12 +2,14 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.wikibase.generated
 
+import scala.annotation.nowarn
+
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 
 /** One example per module of the set wikibase, in path order: its class built with every setter
   * called once, the wire values of its enums and its request.
   */
-@scala.annotation.nowarn("cat=deprecation")
+@nowarn("cat=deprecation")
 object WikibaseRegistryExamples:
 
   val all: Vector[ParamsExample] = Vector(

@@ -1,10 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
-import ScalaText.{code, define}
+import ScalaText.code
+import ScalaText.define
 
 /** The Scala form of one parameter of a generated class `cls`: its setters (or its argument of
   * `apply`), its line in `meta`, its enum and its sample call. "Types of setters" in the plan.
   */
+/** A required argument of `apply`: its declaration and its entry in the initial parameters. */
+private[codegen] final case class ApplyArgument(declaration: String, entry: String)
+
 private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api: ApiParam):
 
   private def guarded[A](body: => A): A =
@@ -220,11 +224,12 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
   // The argument of `apply`
 
   /** For a required argument: its declaration and its entry in the initial parameters. */
-  def argument: Option[(String, String)] =
+  def argument: Option[ApplyArgument] =
     Option.when(isArgument) {
       val a = argumentIdent
-      if api.multi then s"$a: Seq[$valueType]" -> s"$wire -> ParamValue.Multi(${multi(a)})"
-      else s"$a: $valueType" -> s"$wire -> ParamValue.Single(${single(a)})"
+      if api.multi then
+        ApplyArgument(s"$a: Seq[$valueType]", s"$wire -> ParamValue.Multi(${multi(a)})")
+      else ApplyArgument(s"$a: $valueType", s"$wire -> ParamValue.Single(${single(a)})")
     }
 
   // `meta`
@@ -259,7 +264,7 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
     case ParamKind.Integer           => Some("7L")
     case ParamKind.Namespace         => Some("0")
     case ParamKind.Limit             => Some("7")
-    case ParamKind.Timestamp         => Some("java.time.Instant.parse(\"2026-01-02T03:04:05Z\")")
+    case ParamKind.Timestamp         => Some(ScalaParam.SampleInstant)
     case ParamKind.Enumeration(_, _) =>
       enumeration.flatMap(e => e.sampleCase.map(c => s"$cls.${e.typeName}.$c"))
     case _ => Some("\"x\"")
@@ -284,6 +289,9 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
       rest.map(r => s".$ident(${(leading ++ r).mkString(", ")})")
 
 private[codegen] object ScalaParam:
+
+  /** The `timestamp` value of an example; its file imports `java.time.Instant`. */
+  val SampleInstant: String = "Instant.parse(\"2026-01-02T03:04:05Z\")"
 
   /** Names the bodies of setters and of `apply` use: a template variable may not take one. */
   def bodyNames(cls: String): Set[String] = Set(

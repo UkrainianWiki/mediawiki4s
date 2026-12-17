@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.util.Locale
+
 /** The Scala identifier rules, over the language-neutral `Words`. */
 object Naming:
 
@@ -201,8 +203,8 @@ object Naming:
     * identifier.
     */
   def identifier(name: String): String =
-    checked("identifier", name, name)
-    if HardKeywords(name) then s"`$name`" else name
+    val id = checked("identifier", name, name)
+    if HardKeywords(id) then s"`$id`" else id
 
   /** Soft keywords that are no argument name as they are: `using` opens a using clause where it
     * starts a parameter list, and also in an argument list (`f(using)`).
@@ -235,7 +237,7 @@ object Naming:
     val name = Words.enumValue(wireValue) match
       case Words.EnumValue.Empty               => "Empty"
       case Words.EnumValue.Symbols(codePoints) =>
-        codePoints.map(cp => "U%04X".formatLocal(java.util.Locale.ROOT, cp)).mkString
+        codePoints.map(cp => "U%04X".formatLocal(Locale.ROOT, cp)).mkString
       case Words.EnumValue.Named(negated, words) =>
         val joined = words
           .map(capitalise)
@@ -264,14 +266,14 @@ object Naming:
     * its text as it is and cannot reorder or hide the code around it.
     */
   def stringLiteral(text: String): String =
-    val out = new java.lang.StringBuilder("\"")
-    text.codePoints().forEach { cp =>
-      if cp == '\\' then out.append("\\\\")
-      else if cp == '"' then out.append("\\\"")
+    val pieces = text.codePoints().toArray.map { cp =>
+      if cp == '\\' then "\\\\"
+      else if cp == '"' then "\\\""
       else if invisible(cp) then
         Character
           .toChars(cp)
-          .foreach(c => out.append("\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt)))
-      else out.appendCodePoint(cp)
+          .map(c => "\\u%04x".formatLocal(Locale.ROOT, c.toInt))
+          .mkString
+      else Character.toString(cp)
     }
-    out.append('"').toString
+    pieces.mkString("\"", "", "\"")

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import scala.collection.mutable.ArrayBuffer
+
 import java.nio.file.Paths
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -225,7 +227,7 @@ class NamingSpec extends AnyFlatSpec with Matchers:
   "the recorded core snapshot" should "go through every naming rule without an exception" in {
     val dir = Paths.get(getClass.getResource("/core/set.json").toURI).getParent
     val set = Snapshot.read(dir)
-    val problems = scala.collection.mutable.ArrayBuffer.empty[String]
+    val problems = ArrayBuffer.empty[String]
     for m <- set.modules do
       Naming.className(m.name)
       val all = m.parameters ++ m.templated

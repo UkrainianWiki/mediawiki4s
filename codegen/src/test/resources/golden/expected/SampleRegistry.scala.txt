@@ -2,10 +2,13 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package example.generated
 
-import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}
+import scala.annotation.nowarn
+
+import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
+import ua.org.wikimedia.mediawiki4s.modules.ModuleSet
 
 /** The modules of the set sample, in path order. */
-@scala.annotation.nowarn("cat=deprecation")
+@nowarn("cat=deprecation")
 object SampleRegistry extends ModuleSet:
 
   val modules: Vector[ModuleMeta] = Vector(

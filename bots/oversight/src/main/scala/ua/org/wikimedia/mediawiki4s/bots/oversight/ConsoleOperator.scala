@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.util.Locale
+
 import scala.annotation.tailrec
+
 import ua.org.wikimedia.mediawiki4s.bots.Terminal
 
 /** The [[Operator]] on a console: every question a prompt, every event and the result lines of

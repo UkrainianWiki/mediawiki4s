@@ -2,12 +2,16 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.modules.generated
 
+import java.time.Instant
+
+import scala.annotation.nowarn
+
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 
 /** One example per module of the set core, in path order: its class built with every setter called
   * once, the wire values of its enums and its request.
   */
-@scala.annotation.nowarn("cat=deprecation")
+@nowarn("cat=deprecation")
 object ModuleRegistryExamples:
 
   val all: Vector[ParamsExample] = Vector(
@@ -304,8 +308,8 @@ object ModuleRegistryExamples:
           .notminor()
           .bot()
           .baserevid(7L)
-          .basetimestamp(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .starttimestamp(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .basetimestamp(Instant.parse("2026-01-02T03:04:05Z"))
+          .starttimestamp(Instant.parse("2026-01-02T03:04:05Z"))
           .recreate()
           .createonly()
           .nocreate()
@@ -346,8 +350,8 @@ object ModuleRegistryExamples:
             .notminor()
             .bot()
             .baserevid(7L)
-            .basetimestamp(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-            .starttimestamp(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+            .basetimestamp(Instant.parse("2026-01-02T03:04:05Z"))
+            .starttimestamp(Instant.parse("2026-01-02T03:04:05Z"))
             .recreate()
             .createonly()
             .nocreate()
@@ -448,7 +452,7 @@ object ModuleRegistryExamples:
           .associated()
           .days(7L)
           .limit(7L)
-          .from(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .from(Instant.parse("2026-01-02T03:04:05Z"))
           .hideminor()
           .hidebots()
           .hideanons()
@@ -472,7 +476,7 @@ object ModuleRegistryExamples:
             .associated()
             .days(7L)
             .limit(7L)
-            .from(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+            .from(Instant.parse("2026-01-02T03:04:05Z"))
             .hideminor()
             .hidebots()
             .hideanons()
@@ -723,7 +727,7 @@ object ModuleRegistryExamples:
           .fromid(7L)
           .to("x")
           .toid(7L)
-          .timestamp(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .timestamp(Instant.parse("2026-01-02T03:04:05Z"))
           .reason("x")
           .token("x"))
           .toParams,
@@ -736,7 +740,7 @@ object ModuleRegistryExamples:
             .fromid(7L)
             .to("x")
             .toid(7L)
-            .timestamp(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+            .timestamp(Instant.parse("2026-01-02T03:04:05Z"))
             .reason("x")
             .token("x"))
             .toRequest
@@ -1106,8 +1110,8 @@ object ModuleRegistryExamples:
           .contentformat(AllDeletedRevisionsParams.Contentformat.ApplicationJson)
           .user("x")
           .namespace(0)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(AllDeletedRevisionsParams.Dir.Newer)
           .from("x")
           .to("x")
@@ -1159,8 +1163,8 @@ object ModuleRegistryExamples:
           .from("x")
           .to("x")
           .continue("x")
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .prop(AllImagesParams.Prop.Badfile)
           .prefix("x")
           .minsize(7L)
@@ -1302,8 +1306,8 @@ object ModuleRegistryExamples:
           .contentformat(AllRevisionsParams.Contentformat.ApplicationJson)
           .user("x")
           .namespace(0)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(AllRevisionsParams.Dir.Newer)
           .excludeuser("x")
           .continue("x")
@@ -1415,8 +1419,8 @@ object ModuleRegistryExamples:
       "query+blocks",
       () =>
         (BlocksParams()
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(BlocksParams.Dir.Newer)
           .ids(7L)
           .users("x")
@@ -1475,8 +1479,8 @@ object ModuleRegistryExamples:
           .limit(7)
           .sort(CategoryMembersParams.Sort.Sortkey)
           .dir(CategoryMembersParams.Dir.Asc)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .starthexsortkey("x")
           .endhexsortkey("x")
           .startsortkeyprefix("x")
@@ -1530,8 +1534,8 @@ object ModuleRegistryExamples:
           .difftotext("x")
           .difftotextpst()
           .contentformat(DeletedRevisionsParams.Contentformat.ApplicationJson)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(DeletedRevisionsParams.Dir.Newer)
           .tag("x")
           .user("x")
@@ -1554,8 +1558,8 @@ object ModuleRegistryExamples:
       "query+deletedrevs",
       () =>
         (DeletedRevsParams()
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(DeletedRevsParams.Dir.Newer)
           .from("x")
           .to("x")
@@ -1697,8 +1701,8 @@ object ModuleRegistryExamples:
         (ImageInfoParams()
           .prop(ImageInfoParams.Prop.Archivename)
           .limit(7)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .urlwidth(7L)
           .urlheight(7L)
           .metadataversion("x")
@@ -1904,8 +1908,8 @@ object ModuleRegistryExamples:
           .prop(LogEventsParams.Prop.Comment)
           .`type`(LogEventsParams.Type.Empty)
           .action(LogEventsParams.Action.BlockBlock)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(LogEventsParams.Dir.Newer)
           .user("x")
           .title("x")
@@ -1983,8 +1987,8 @@ object ModuleRegistryExamples:
           .level(ProtectedTitlesParams.Level.Autoconfirmed)
           .limit(7)
           .dir(ProtectedTitlesParams.Dir.Newer)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .prop(ProtectedTitlesParams.Prop.Comment)
           .continue("x"))
           .toParams,
@@ -2022,8 +2026,8 @@ object ModuleRegistryExamples:
       "query+recentchanges",
       () =>
         (RecentChangesParams()
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(RecentChangesParams.Dir.Newer)
           .namespace(0)
           .user("x")
@@ -2085,8 +2089,8 @@ object ModuleRegistryExamples:
           .contentformat(RevisionsParams.Contentformat.ApplicationJson)
           .startid(7L)
           .endid(7L)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(RevisionsParams.Dir.Newer)
           .user("x")
           .excludeuser("x")
@@ -2213,8 +2217,8 @@ object ModuleRegistryExamples:
       () =>
         (UserContribsParams()
           .limit(7)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .continue("x")
           .user("x")
           .userids(7L)
@@ -2261,8 +2265,8 @@ object ModuleRegistryExamples:
       () =>
         (WatchlistParams()
           .allrev()
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .namespace(0)
           .user("x")
           .excludeuser("x")
@@ -2396,7 +2400,7 @@ object ModuleRegistryExamples:
       () =>
         (SetNotificationTimestampParams()
           .entirewatchlist()
-          .timestamp(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .timestamp(Instant.parse("2026-01-02T03:04:05Z"))
           .torevid(7L)
           .newerthanrevid(7L)
           .continue("x")
@@ -2414,7 +2418,7 @@ object ModuleRegistryExamples:
         Some(
           (SetNotificationTimestampParams()
             .entirewatchlist()
-            .timestamp(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+            .timestamp(Instant.parse("2026-01-02T03:04:05Z"))
             .torevid(7L)
             .newerthanrevid(7L)
             .continue("x")
@@ -2483,7 +2487,7 @@ object ModuleRegistryExamples:
       () =>
         (UndeleteParams("x")
           .reason("x")
-          .timestamps(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .timestamps(Instant.parse("2026-01-02T03:04:05Z"))
           .fileids(7L)
           .undeletetalk()
           .watchlist(UndeleteParams.Watchlist.Nochange)
@@ -2499,7 +2503,7 @@ object ModuleRegistryExamples:
         Some(
           (UndeleteParams("x")
             .reason("x")
-            .timestamps(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+            .timestamps(Instant.parse("2026-01-02T03:04:05Z"))
             .fileids(7L)
             .undeletetalk()
             .watchlist(UndeleteParams.Watchlist.Nochange)

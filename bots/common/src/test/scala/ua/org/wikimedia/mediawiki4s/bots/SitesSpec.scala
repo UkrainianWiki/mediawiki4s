@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots
 
+import ua.org.wikimedia.mediawiki4s.LoginFailed
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+
 import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -18,7 +21,7 @@ class SitesSpec extends AnyFlatSpec with Matchers:
 
   private val config = TestWiki.config
   private val site = Site("local", config.endpoint)
-  private given ua.org.wikimedia.mediawiki4s.api.ApiRuntime[Identity] = VirtualTime[Identity]
+  private given ApiRuntime[Identity] = VirtualTime[Identity]
 
   private def open(user: UserInfo, writers: Int, logins: Int): OpenSite =
     val backend = ScriptedBackend.sync(Seq.fill(logins)(TestSession.login(user)).flatten*)
@@ -108,7 +111,7 @@ class SitesSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(
       (TestSession.login(fast) ++ TestSession.login(fast) ++ failing ++ lostLogout ++ logout())*
     )
-    intercept[ua.org.wikimedia.mediawiki4s.LoginFailed](
+    intercept[LoginFailed](
       Sites.open(site, TestSession.credentials, config, backend, 3)
     )
     backend.assertExhausted()
