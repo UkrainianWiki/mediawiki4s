@@ -423,3 +423,95 @@ class HelpSpec extends AnyFlatSpec with Matchers:
       dropped shouldBe empty
     }
   }
+
+  private val optionsModule = moduleOf("options", "", "optionname" -> "string")
+
+  private def optionsHelp(queries: String*): ModuleHelp =
+    helpWithExamples("options", "GPL-2.0-or-later", queries*)
+
+  it should "drop an example whose query names an account through a user page" in {
+    val named = Vector(
+      "action=options&optionname=nickname&optionvalue=[[User:SomeRealName|Some]]",
+      "optionvalue=[[User_talk:SomeRealName]]",
+      "optionvalue=User%20talk%3ASomeRealName",
+      "optionvalue=user+talk:Some+Real+Name",
+      "optionvalue=Special:Contributions/SomeRealName",
+      "optionvalue=special:emailuser/SomeRealName",
+      "optionvalue=USER:SomeRealName#top",
+      "optionvalue=%5B%5BUser%3ASomeRealName%5D%5D&x=1",
+      "optionvalue=[[User:SomeRealName/sub]]"
+    )
+    val placeholders = Vector(
+      "optionvalue=[[User:Example|Example]]",
+      "optionvalue=Special:Contributions/192.0.2.5",
+      "optionvalue=User:Alice/sandbox",
+      "optionvalue=User talk:WikiSysop&titles=Main_Page",
+      "optionvalue=[[user:example]]",
+      "titles=Users_of_the_wiki&optionname=Special:RecentChanges"
+    )
+    val (kept, dropped) =
+      HelpFilter(optionsModule, optionsHelp(named ++ placeholders*), filterConfig)
+    kept.examples.map(_.query) shouldBe placeholders
+    dropped shouldBe named.indices.map(i => s"options#$i")
+  }
+
+  it should "drop an example whose description names an account through a user page" in {
+    val help = optionsHelp("optionname=nickname", "optionname=gender").copy(
+      examples = Vector(
+        HelpExample("optionname=nickname", HelpEntry("Set it to [[User:SomeRealName]].", Vector())),
+        HelpExample(
+          "optionname=gender",
+          HelpEntry("Set it.", Vector(HelpMessage("k", ujson.Arr("[[User talk:SomeRealName]]"))))
+        ),
+        HelpExample("optionname=x", HelpEntry("Set it for [[User:Example]].", Vector()))
+      )
+    )
+    val (kept, dropped) = HelpFilter(optionsModule, help, filterConfig)
+    kept.examples.map(_.query) shouldBe Vector("optionname=x")
+    dropped shouldBe Vector("options#0", "options#1")
+  }
+
+  it should "give the location of another text that names an account, without the name" in {
+    def withParam(text: String) = optionsHelp().copy(
+      parameters = Vector(
+        "optionname" -> ParamHelp(
+          description = Some(HelpEntry("The name.", Vector.empty)),
+          info = Vector.empty,
+          values = Vector("a" -> HelpEntry(text, Vector.empty))
+        )
+      )
+    )
+    val location = HelpFilter.accountLink(withParam("Ask [[User talk:SomeRealName|them]]."))
+    location shouldBe Some("/parameters/0/values/0/text/text")
+    location.get should not include "SomeRealName"
+    HelpFilter.accountLink(withParam("Ask [[User talk:Example|them]].")) shouldBe None
+    HelpFilter.accountLink(withParam("Pages in the user namespace.")) shouldBe None
+    val described = optionsHelp().copy(description =
+      Some(HelpEntry("Text.", Vector(HelpMessage("k", ujson.Arr("Special:EmailUser/Zed")))))
+    )
+    HelpFilter.accountLink(described) shouldBe Some("/description/messages/0/params/0")
+  }
+
+  it should "not record a licence link on a loopback host" in {
+    val loopback = Vector(
+      "http://localhost:8080/index.php/Licence",
+      "//127.0.0.1/Licence",
+      "http://127.8.0.1/x",
+      "http://[::1]:8080/x"
+    )
+    loopback.foreach { link =>
+      val (kept, _) =
+        HelpFilter(optionsModule, optionsHelp().copy(licenseLink = Some(link)), filterConfig)
+      withClue(link)(kept.licenseLink shouldBe None)
+      kept.licenseTag shouldBe Some("GPL-2.0-or-later")
+    }
+    val (kept, _) = HelpFilter(optionsModule, optionsHelp(), filterConfig)
+    kept.licenseLink shouldBe Some("//example.org/License")
+    val (other, _) = HelpFilter(
+      optionsModule,
+      optionsHelp()
+        .copy(licenseTag = Some("CC-BY-SA-4.0"), licenseLink = Some("http://localhost/x")),
+      filterConfig
+    )
+    other.licenseLink shouldBe None
+  }

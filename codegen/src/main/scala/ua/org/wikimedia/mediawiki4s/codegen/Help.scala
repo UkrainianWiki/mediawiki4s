@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 import scala.util.Try
 
@@ -364,13 +366,20 @@ object Help:
       }
     )
 
-/** What a recording leaves out of the help: examples that name an account of a person, and the text
-  * of a module under a licence the project cannot carry.
+/** What a recording leaves out of the help: examples that name an account of a person, the text of
+  * a module under a licence the project cannot carry, and a licence link to the recording machine.
   *
-  * An example is checked on the parameters of its own module only: the module object as the set
-  * writes it names them (`{prefix}{name}`, type `user`). Parameters of another module in the same
-  * query (a submodule with a prefix of its own) are not checked. A value text of a parameter
-  * recorded as a string (`enumsAsString`) is dropped by `Help.fromReply(reply, written)`, not here.
+  * An example is dropped when a parameter of type `user` of its own module names an account (the
+  * module object as the set writes it names them, `{prefix}{name}`; parameters of another module in
+  * the same query, a submodule with a prefix of its own, are not read so), or when any value of its
+  * query or its description names one through a user page: `User:{name}`, `User talk:{name}`,
+  * `Special:Contributions/{name}` or `Special:EmailUser/{name}`, the namespace in any case, a space
+  * also written `_`, `+` or percent-encoded, the name ending at `|`, `]`, `/`, `#`, `&` or the end.
+  * An account is accepted when it is a placeholder or a documentation address. Any other text of
+  * the help that names an account so is found by `accountLink`, and the recording refuses it rather
+  * than edit it. A licence link on a loopback host (the container's own page) is not kept. A value
+  * text of a parameter recorded as a string (`enumsAsString`) is dropped by
+  * `Help.fromReply(reply, written)`, not here.
   */
 object HelpFilter:
 
@@ -396,6 +405,18 @@ object HelpFilter:
   )
 
   private val UserType = "user"
+  private val Loopback = "localhost"
+  private val LoopbackSuffix = ".localhost"
+  private val LoopbackIpv4 = "127."
+  private val LoopbackIpv6 = Set("::1", "[::1]", "0:0:0:0:0:0:0:1", "[0:0:0:0:0:0:0:1]")
+
+  /** A user page or an account's special page, after `_` and `+` became spaces: the name is the
+    * first group, up to `|`, `]`, `/`, `#`, `&`, a line break, a character no title holds (`[`,
+    * `{`, `}`, `<`, `>`) or the end.
+    */
+  private val AccountLink =
+    ("(?iu)(?<![\\p{L}\\p{N}])(?:user(?:\\s+talk)?\\s*:|" +
+      "special\\s*:\\s*(?:contributions|emailuser)\\s*/)([^|\\]/#&\\n\\[{}<>]*)").r
   private val MultiSeparator = "|"
   private val UnitSeparator = '\u001f'
   private val LicenceMark = "licence"
@@ -431,6 +452,59 @@ object HelpFilter:
 
   private def acceptable(account: String): Boolean =
     PlaceholderAccounts.contains(account) || isDocumentationAddress(account)
+
+  /** A name as MediaWiki stores it: spaces collapsed and trimmed, its first letter in upper case.
+    */
+  private def canonical(name: String): String =
+    val trimmed = name.replaceAll("\\s+", " ").trim
+    if trimmed.isEmpty then trimmed
+    else
+      val first = trimmed.codePointAt(0)
+      new String(Character.toChars(Character.toUpperCase(first))) +
+        trimmed.substring(Character.charCount(first))
+
+  /** Whether a text names an account outside the placeholders through a user page. The text is read
+    * as it is and, when it can be, percent-decoded.
+    */
+  def namesAccount(text: String): Boolean =
+    val forms = Vector(text) ++ Try(decode(text)).toOption.filter(_ != text)
+    forms.exists { form =>
+      AccountLink
+        .findAllMatchIn(form.replace('_', ' ').replace('+', ' '))
+        .map(m => canonical(m.group(1)))
+        .exists(name => name.nonEmpty && !acceptable(name))
+    }
+
+  /** The strings of a JSON value with their locations (`/key/index/...`). */
+  private def strings(value: ujson.Value, at: String): Vector[(String, String)] = value match
+    case ujson.Str(text)  => Vector(at -> text)
+    case ujson.Arr(items) =>
+      items.toVector.zipWithIndex.flatMap((item, index) => strings(item, s"$at/$index"))
+    case ujson.Obj(fields) =>
+      fields.toVector.sortBy((key, _) => key).flatMap((key, item) => strings(item, s"$at/$key"))
+    case _ => Vector.empty
+
+  /** The location in the help file (a JSON pointer, `/parameters/0/description/text`) of the first
+    * text that names an account outside the placeholders through a user page; `None` when none
+    * does. The location never holds the name.
+    */
+  def accountLink(help: ModuleHelp): Option[String] =
+    strings(Help.toJson(help), "").collectFirst { case (at, text) if namesAccount(text) => at }
+
+  private def namesAccountIn(example: HelpExample): Boolean =
+    val texts = Vector(example.query, example.description.text) ++
+      example.description.messages.flatMap(m => strings(m.params, "").map((_, t) => t))
+    texts.exists(namesAccount) || example.query.split("&").exists(namesAccount)
+
+  private def loopbackHost(link: String): Boolean =
+    Try(URI(link)).toOption.flatMap(u => Option(u.getHost)).exists { raw =>
+      val host = raw.toLowerCase(Locale.ROOT)
+      host == Loopback || host.endsWith(LoopbackSuffix) || host.startsWith(LoopbackIpv4) ||
+      LoopbackIpv6.contains(host)
+    }
+
+  private def withoutLoopbackLink(help: ModuleHelp): ModuleHelp =
+    help.copy(licenseLink = help.licenseLink.filterNot(loopbackHost))
 
   private def decode(text: String): String = URLDecoder.decode(text, StandardCharsets.UTF_8)
 
@@ -470,9 +544,10 @@ object HelpFilter:
     */
   def apply(
       module: ujson.Obj,
-      help: ModuleHelp,
+      recorded: ModuleHelp,
       config: SetConfig
   ): (ModuleHelp, Vector[String]) =
+    val help = withoutLoopbackLink(recorded)
     if !help.licenseTag.exists(CompatibleLicences.contains) then
       val urls = help.copy(
         description = None,
@@ -485,7 +560,8 @@ object HelpFilter:
       val checked = help.examples.zipWithIndex.map { (example, index) =>
         val id = s"${help.path}#$index"
         val named = accountsOf(example.query, users)
-        val keep = !config.excludedExamples.contains(id) && named.exists(_.forall(acceptable))
+        val keep = !config.excludedExamples.contains(id) && named.exists(_.forall(acceptable)) &&
+          !namesAccountIn(example)
         (example, id, keep)
       }
       val kept = checked.collect { case (example, _, true) => example }

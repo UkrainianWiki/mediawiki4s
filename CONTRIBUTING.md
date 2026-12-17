@@ -169,13 +169,20 @@ the split is certain; a text kept whole is listed in `unpairedHelp`, as `{path}`
 description or examples and `{path}:{param}` for a parameter's texts. The recording filters the help
 before it is written:
 
-- an example whose query names an account in a parameter of type `user` of its own module is left
-  out unless every account it names is a placeholder (`Example`, `ExampleUser`, `Alice`, `Bob`,
-  `FooBot`, `WikiSysop`) or an address of the documentation ranges (RFC 5737, RFC 3849); an
-  example `set.json` lists in `excludedExamples` is left out too;
+- an example is left out when an account it names is not a placeholder (`Example`, `ExampleUser`,
+  `Alice`, `Bob`, `FooBot`, `WikiSysop`) or an address of the documentation ranges (RFC 5737,
+  RFC 3849): an account in a parameter of type `user` of its own module, or one that any value of
+  its query or its description names through a user page (`User:{name}`, `User talk:{name}`,
+  `Special:Contributions/{name}`, `Special:EmailUser/{name}`, in any case, with `_`, `+` or
+  percent-encoding for a space); an example `set.json` lists in `excludedExamples` is left out
+  too;
+- any other text of the help that names an account so (a description, a note, a value's text)
+  makes the crawl fail, naming the help file and the place in it but not the name, before anything
+  is written: the filter is fixed, never the file;
 - a parameter recorded as a plain string (`enumsAsString`) keeps no text of its values;
 - the text of a module whose help is under a licence the project cannot carry (`licensetag` not in
-  `HelpFilter.CompatibleLicences`) is left out; its help file keeps the licence and the help links.
+  `HelpFilter.CompatibleLicences`) is left out; its help file keeps the licence and the help links;
+- a licence link on a loopback host (the container's own page) is not kept.
 
 Every example left out is listed in `droppedExamples` as `{path}#{index}` (its position in the
 module's help, from 0), a module's text left out as `{path}#licence`. The crawl that writes them,

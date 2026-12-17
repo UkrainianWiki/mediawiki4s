@@ -385,7 +385,8 @@ object Snapshot:
   /** The help of every kept module, from its replies, and the texts that could not be paired. A
     * value keeps its text only when the module as written lists it, so a parameter recorded as a
     * string (`enumsAsString`) keeps none and the help file agrees with the module file. The help
-    * then goes through `HelpFilter`, whose drops are the third part.
+    * then goes through `HelpFilter`, whose drops are the third part; a kept text that still names
+    * an account through a user page (`HelpFilter.accountLink`) is refused, by its file and place.
     */
   private def helpOf(
       kept: Vector[ujson.Obj],
@@ -405,6 +406,13 @@ object Snapshot:
           s"the help given for '${printable(path)}' is of '${printable(module.path)}'"
         )
       val (filtered, dropped) = HelpFilter(written, module, config)
+      HelpFilter.accountLink(filtered).foreach { at =>
+        throw IllegalArgumentException(
+          s"help/${printable(path)}.json: the text at ${printable(at)} names an account " +
+            "outside the placeholders through a user page; nothing is written (make HelpFilter " +
+            "drop it, or list the example in excludedExamples, and record again)"
+        )
+      }
       (filtered, unpaired, dropped)
     }
 

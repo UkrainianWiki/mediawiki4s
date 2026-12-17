@@ -704,6 +704,25 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     listing(dir) shouldBe Vector.empty
   }
 
+  it should "refuse a help text that names an account, giving its file and place, not the name" in {
+    val dir = tempDir()
+    val reply = helpOf(ujson.read(raw))
+    reply.wikitext("description") = "Read [[User:SomeRealName|the notes]] first."
+    val e = intercept[IllegalArgumentException] {
+      Snapshot.write(
+        dir,
+        config,
+        "1.43.5",
+        Seq(ujson.read(raw)),
+        Map("query+samples" -> reply),
+        LocalDate.parse("2026-11-30")
+      )
+    }
+    e.getMessage should (include("help/query+samples.json") and include("/description/text"))
+    e.getMessage should not include "SomeRealName"
+    listing(dir) shouldBe Vector.empty
+  }
+
   "read" should "fail when a help file has no module file" in {
     val dir = writtenSet()
     Files.copy(helpFile(dir, "query+samples"), helpFile(dir, "query+gone"))
