@@ -20,6 +20,7 @@ import sttp.client4.wrappers.DelegateBackend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.cli.CtrlC
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.testkit.Reply
@@ -113,7 +114,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Ok
     ran.io.outText shouldBe Vector("""{"pageid":1,"ns":0,"title":"A"}""")
-    ran.io.errText shouldBe Vector("1 rows")
+    ran.io.errText shouldBe Vector("1 row")
   }
 
   it should "move a maxlag word into the configuration" in {
@@ -144,7 +145,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Ok
-    ran.io.errText shouldBe Vector("left out, set by the library: format, assert", "1 rows")
+    ran.io.errText shouldBe Vector("left out, set by the library: format, assert", "1 row")
   }
 
   it should "read the replay's query string from stdin" in {
@@ -239,7 +240,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.status shouldBe ExitStatus.Ok
     windows.asScala.toVector shouldBe Vector(false, false, false, true, true)
     ran.io.outText shouldBe Vector(ujson.write(ujson.read(edited)))
-    ran.io.errText shouldBe Vector("1 rows")
+    ran.io.errText shouldBe empty
     stop.inWriteWindow shouldBe false
   }
 
@@ -327,7 +328,6 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Transport
     ran.io.errText shouldBe Vector(
-      "0 rows",
       "transport: ReadException: IOException: connection reset",
       "the outcome of this write is unknown"
     )
@@ -675,7 +675,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val stop = StopSignal()
     val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
     // The press comes as the first request goes out, inside the read's window.
-    val probe = Probe(scripted, () => stop.stopIfWriting() shouldBe true)
+    val probe = Probe(scripted, () => stop.stopIfWriting(CtrlC.QuitCode) shouldBe true)
     val ran = runWith(anonymous, probe, stop, Vector.empty, "query", "list=allpages", "--all")
     scripted.assertExhausted()
     ran.status shouldBe ExitStatus.Interrupted
@@ -729,4 +729,52 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val ran = run(anonymous, backend, "parse", "page=A")
     backend.assertExhausted()
     ran.io.outText shouldBe Vector(ujson.write(ujson.read(parsed)))
+  }
+
+  private val purged =
+    """{"batchcomplete":true,"continue":{"gapcontinue":"B","continue":"gapcontinue||"},""" +
+      """"purge":[{"ns":0,"title":"A","purged":true}]}"""
+
+  it should "send a confirmed write once, though its answer carries a continue" in {
+    val backend = ScriptedBackend.sync(
+      (TestSession.login() :+
+        Step.user("action" -> "purge", "generator" -> "allpages", "maxlag" -> "5")(
+          Reply.json(purged)
+        ))*
+    )
+    val ran = run(withCredentials, backend, "purge", "generator=allpages", "--confirm")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe Vector(ujson.write(ujson.read(purged)))
+    ran.io.errText shouldBe empty
+  }
+
+  it should "refuse --all and --rows with a write, sending nothing" in {
+    Vector(Vector("--all"), Vector("--rows", "2")).foreach { paging =>
+      val backend = ScriptedBackend.sync()
+      val ran = run(
+        withCredentials,
+        backend,
+        (Vector("purge", "generator=allpages", "--confirm") ++ paging)*
+      )
+      ran.status shouldBe ExitStatus.Usage
+      backend.sent shouldBe empty
+      ran.io.errText.head should include(paging.head)
+    }
+  }
+
+  it should "end a read that SIGTERM stopped with 143" in {
+    val stop = StopSignal()
+    val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
+    val probe = Probe(scripted, () => stop.stopIfWriting(CtrlC.TermCode) shouldBe true)
+    val ran = runWith(anonymous, probe, stop, Vector.empty, "query", "list=allpages", "--all")
+    scripted.assertExhausted()
+    ran.status shouldBe ExitStatus.Terminated
+    ran.io.errText shouldBe Vector("2 rows", nextToken)
+  }
+
+  it should "say 1 row for one" in {
+    Run.rowCount(1) shouldBe "1 row"
+    Run.rowCount(0) shouldBe "0 rows"
+    Run.rowCount(2) shouldBe "2 rows"
   }

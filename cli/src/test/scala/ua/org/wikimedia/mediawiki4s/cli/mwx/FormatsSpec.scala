@@ -11,12 +11,14 @@ class FormatsSpec extends AnyFlatSpec with Matchers:
   private final class Recorded(val terminal: Boolean, val width: Int) extends Io:
     val lines: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
     def out(line: String): Unit = lines += line
-    def err(line: String): Unit = fail(s"a format wrote to stderr: $line")
+    val errors: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
+    def err(line: String): Unit = errors += line
     def stdin: Iterator[String] = Iterator.empty
 
   private def written(output: Output, rows: Vector[String], width: Int = 100): Vector[String] =
     val io = Recorded(terminal = false, width)
     Formats.write(output, rows.iterator.map(ujson.read(_)), io) shouldBe rows.size
+    io.errors shouldBe empty
     io.lines.toVector
 
   private val pages = Vector(
@@ -117,4 +119,14 @@ class FormatsSpec extends AnyFlatSpec with Matchers:
     Formats.cut("abcdef", 4) shouldBe "abc…"
     Formats.cut("abc", 3) shouldBe "abc"
     Formats.cut("a\uD83D\uDE00bc", 3) shouldBe "a\uD83D\uDE00…"
+  }
+
+  "A table or CSV" should "print nothing when the first row has no field, and say so once" in {
+    Vector(Output.Table, Output.Csv).foreach { output =>
+      val io = Recorded(terminal = false, 80)
+      val rows = Vector(ujson.Obj(), ujson.Obj("a" -> 1))
+      Formats.write(output, rows.iterator, io) shouldBe 2
+      io.lines shouldBe empty
+      io.errors.toVector shouldBe Vector(Formats.NoColumns)
+    }
   }

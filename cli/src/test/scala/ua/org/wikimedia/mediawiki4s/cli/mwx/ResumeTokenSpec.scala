@@ -54,3 +54,12 @@ class ResumeTokenSpec extends AnyFlatSpec with Matchers with EitherValues:
     ResumeToken.decode("""{"continue":{},"skip":-2}""").left.value.message shouldBe
       "the resume token's skip must be a whole number of rows, 0 or more"
   }
+
+  it should "refuse a continue that names a parameter holding a secret, without showing it" in {
+    Vector("lgpassword", "csrftoken", "retype").foreach { key =>
+      val error = ResumeToken.decode(s"""{"continue":{"$key":"Zq9"},"skip":0}""").left.value
+      error.render should not include "Zq9"
+      error.render should not include key
+      error.message should include("secret")
+    }
+  }

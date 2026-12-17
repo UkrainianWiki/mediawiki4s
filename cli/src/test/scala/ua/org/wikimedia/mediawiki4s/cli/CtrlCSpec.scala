@@ -59,3 +59,11 @@ class CtrlCSpec extends AnyFlatSpec with Matchers:
     seen.exits.toVector shouldBe Vector(143, 143)
     seen.told.toVector shouldBe Vector("stopping")
   }
+
+  it should "record on the signal the code of the first press inside a window" in {
+    Vector(CtrlC.QuitCode, CtrlC.TermCode).foreach { code =>
+      val stop = StopSignal()
+      stop.duringWrites(press(stop, Recorded(), code))
+      stop.stoppedWith shouldBe Some(code)
+    }
+  }

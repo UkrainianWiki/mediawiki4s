@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import scala.util.Try
 
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 
@@ -38,6 +39,9 @@ object ResumeToken:
   )
   private val BadContinue =
     UsageError("the resume token's continue must be an object of strings, as a read prints it")
+  private val SecretKey = UsageError(
+    "the resume token's continue names a parameter that holds a secret: a read never prints one"
+  )
   private val BadSkip =
     UsageError("the resume token's skip must be a whole number of rows, 0 or more")
 
@@ -55,6 +59,7 @@ object ResumeToken:
       value <- Try(ujson.read(text)).toOption.toRight(Unreadable)
       fields <- value.objOpt.filter(_.keySet == Set(ContinueKey, SkipKey)).toRight(NotAToken)
       continue <- fields(ContinueKey) match
+        case keys: ujson.Obj if keys.value.keys.exists(ApiRequest.isSecret)  => Left(SecretKey)
         case keys: ujson.Obj if keys.value.values.forall(_.strOpt.isDefined) => Right(keys)
         case _                                                               => Left(BadContinue)
       skip <- fields(SkipKey).numOpt

@@ -51,8 +51,8 @@ object Run:
   /** The prefix of the line a dry run prints instead of sending a write. */
   val DryRunPrefix: String = "dry run, not sent: "
 
-  /** The line on stderr after the rows: how many there were. */
-  def rowCount(n: Int): String = s"$n rows"
+  /** The line on stderr after the rows of a read: how many there were. */
+  def rowCount(n: Int): String = if n == 1 then "1 row" else s"$n rows"
 
   /** The line on stderr of a read that stopped before its end: the token `--resume` takes, in
     * single quotes for a shell (a quote inside written `'\''`).
@@ -217,7 +217,7 @@ object Run:
           wiki <- options.wiki.toRight(
             UsageError(s"no wiki: give --${Options.Wiki.long} or set ${Options.WikiVariable}")
           )
-          resume <- resumeOf(request)
+          resume <- pagingOf(request)
           aliases <- Aliases.load(env, home)
           endpoint <- Endpoints.resolve(wiki, aliases)
           _ <- refusal(request, credentials, userAgent, endpoint)
@@ -242,13 +242,19 @@ object Run:
       findings.foreach(finding => io.err(finding.summary))
       if findings.exists(_.severity == Severity.Refused) then ExitStatus.Failed else ExitStatus.Ok
 
-    /** The token of `--resume`; a write is never resumed. */
-    private def resumeOf(request: ApiRequest): Either[UsageError, Option[ResumeToken]] =
-      options.resume match
-        case None                     => Right(None)
-        case Some(_) if request.write =>
-          Left(UsageError(s"--${Options.Resume.long} goes on with a read; a write is not resumed"))
-        case Some(text) => ResumeToken.decode(text).map(Some(_))
+    /** The token of `--resume`. A write is never paged: it reads one answer, so `--resume`,
+      * `--rows` and `--all` are refused with it (a continued write would be another write).
+      */
+    private def pagingOf(request: ApiRequest): Either[UsageError, Option[ResumeToken]] =
+      val paging = Vector(
+        Options.Resume -> options.resume.isDefined,
+        Options.Rows -> options.rows.isDefined,
+        Options.All -> options.all
+      ).collectFirst { case (option, true) => option }
+      paging.filter(_ => request.write) match
+        case Some(option) =>
+          Left(UsageError(s"--${option.long} pages a read; a write sends one request"))
+        case None => options.resume.fold(Right(None))(ResumeToken.decode(_).map(Some(_)))
 
     /** The home folder of the aliases file: `HOME`, else the JVM's; none when neither is set. */
     private def home: Option[Path] =
@@ -331,8 +337,9 @@ object Run:
 
     /** The rows of the request on stdout, their count on stderr, then the resume token of a read
       * that did not reach its end: the run's status that of its failure (`note` said after a
-      * transport failure), 130 when `signal` stopped it, else 0. A write prints no token, nor a
-      * read that would start over from it.
+      * transport failure), that of the signal when `signal` stopped it, else 0. A write reads its
+      * one answer and prints neither a count nor a token; a read prints no token that would start
+      * it over.
       */
     private def rows(
         wiki: Wiki[Identity],
@@ -341,13 +348,16 @@ object Run:
         signal: StopSignal,
         note: Option[String]
     ): ExitStatus =
-      val extent = options.rows.fold(if options.all then Extent.All else Extent.FirstAnswer)(
-        Extent.Rows(_)
-      )
+      val extent =
+        if request.write then Extent.FirstAnswer
+        else
+          options.rows.fold(if options.all then Extent.All else Extent.FirstAnswer)(Extent.Rows(_))
       val sink = Formats.Sink(Formats.chosen(options.output, io), io)
       val mode = Rows.mode(request, options.raw)
       val outcome = Rows.read(wiki, request, mode, extent, resume, signal, sink.emit)
-      io.err(rowCount(sink.finish()))
+      val count = sink.finish()
+      // A write's answer is its one response: its count says nothing.
+      if !request.write then io.err(rowCount(count))
       // A token of the read's very start (a first request that failed) would only run it again.
       def told(token: ResumeToken): Unit =
         if !request.write && token != ResumeToken.at(None, 0) then io.err(resumeLine(token))
@@ -355,11 +365,19 @@ object Run:
         case Right(None)        => ExitStatus.Ok
         case Right(Some(token)) =>
           told(token)
-          if signal.requested then ExitStatus.Interrupted else ExitStatus.Ok
+          if signal.requested then stopped(signal) else ExitStatus.Ok
         case Left((error, token)) =>
           val status = failure(error, note)
           told(token)
           status
+
+    /** The status of a run `signal` stopped: that of the signal whose press stopped it (130 for
+      * SIGINT, 143 for SIGTERM), 130 when none is recorded.
+      */
+    private def stopped(signal: StopSignal): ExitStatus =
+      signal.stoppedWith
+        .flatMap(code => ExitStatus.values.find(_.code == code))
+        .getOrElse(ExitStatus.Interrupted)
 
     /** `body`'s status, or the status of its failure: an API error or a refused login 1, a
       * transport failure or exhausted retries 3, followed by `note` (what it means for a write).

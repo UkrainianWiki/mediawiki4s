@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import java.util.concurrent.atomic.AtomicInteger
-
 import scala.collection.mutable
 
 /** How rows are written to stdout, through [[Io.out]] only. */
@@ -53,14 +51,18 @@ object Formats:
       case Output.Table => Table(io)
       case Output.Csv   => Csv(io)
 
+  /** Told on stderr, once, by a table or CSV whose first row has no field to make a column of. */
+  val NoColumns: String = "no columns: the first row has no fields; -o jsonl shows the rows"
+
+  /** A sink is used by one thread, the run's. */
   private abstract class Counting extends Sink:
-    private val count = AtomicInteger(0)
+    private var count = 0 // scalafix:ok DisableSyntax.var
     final def emit(row: ujson.Value): Unit =
-      count.incrementAndGet(): Unit
+      count += 1
       write(row)
     final def finish(): Int =
       close()
-      count.get
+      count
     protected def write(row: ujson.Value): Unit
     protected def close(): Unit
 
@@ -114,6 +116,7 @@ object Formats:
     */
   private final class Table(io: Io) extends Counting:
     private val sample = mutable.ArrayBuffer.empty[ujson.Value]
+    // Written once, when the sample is laid out: the columns and their widths.
     private val layout = mutable.ArrayBuffer.empty[(Columns, Vector[Int])]
 
     protected def write(row: ujson.Value): Unit =
@@ -133,33 +136,38 @@ object Formats:
       }
       val widths = fitted(natural, io.width - Gap.length * (natural.size - 1))
       layout += ((columns, widths))
-      line(widths, columns.names)
-      io.out(widths.map(RuleChar.toString * _).mkString(Gap))
-      cells.foreach(line(widths, _))
+      if columns.names.isEmpty then io.err(NoColumns)
+      else
+        line(widths, columns.names)
+        io.out(widths.map(RuleChar.toString * _).mkString(Gap))
+        cells.foreach(line(widths, _))
       sample.clear()
 
     private def line(widths: Vector[Int], cells: Vector[String]): Unit =
-      io.out(
-        widths
-          .zip(cells)
-          .map((width, cell) => pad(cut(single(cell), width), width))
-          .mkString(Gap)
-          .stripTrailing
-      )
+      if widths.nonEmpty then
+        io.out(
+          widths
+            .zip(cells)
+            .map((width, cell) => pad(cut(single(cell), width), width))
+            .mkString(Gap)
+            .stripTrailing
+        )
 
   /** The same columns as a table, every value whole, quoted as RFC 4180 asks; nothing for no rows.
     */
   private final class Csv(io: Io) extends Counting:
+    // Written once, at the first row: its columns.
     private val columns = mutable.ArrayBuffer.empty[Columns]
 
     protected def write(row: ujson.Value): Unit =
       val shape = columns.headOption.getOrElse {
         val first = Columns(row)
         columns += first
-        io.out(first.names.map(quoted).mkString(Comma))
+        if first.names.isEmpty then io.err(NoColumns)
+        else io.out(first.names.map(quoted).mkString(Comma))
         first
       }
-      io.out(shape.cells(row).map(quoted).mkString(Comma))
+      if shape.names.nonEmpty then io.out(shape.cells(row).map(quoted).mkString(Comma))
 
     protected def close(): Unit = ()
 

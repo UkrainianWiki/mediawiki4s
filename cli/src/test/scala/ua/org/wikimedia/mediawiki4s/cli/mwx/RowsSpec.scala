@@ -272,3 +272,52 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     got.rows shouldBe empty
     got.ended.value.value shouldBe ResumeToken(ujson.Obj(), 0)
   }
+
+  it should "merge a missing title that every response of a batch repeats into one row" in {
+    val first =
+      """{"continue":{"rvcontinue":"11","continue":"||"},"query":{"pages":[""" +
+        """{"pageid":1,"title":"A","revisions":[{"revid":10}]},""" +
+        """{"ns":0,"title":"Gone","missing":true}]}}"""
+    val second =
+      """{"batchcomplete":true,"query":{"pages":[""" +
+        """{"pageid":1,"title":"A","revisions":[{"revid":11}]},""" +
+        """{"ns":0,"title":"Gone","missing":true}]}}"""
+    val backend = ScriptedBackend.sync(
+      generatorStep(Reply.json(first)),
+      generatorStep(Reply.json(second), "rvcontinue" -> "11", "continue" -> "||")
+    )
+    read(backend, generator, Extent.All).rows shouldBe Vector(
+      ujson.read("""{"pageid":1,"title":"A","revisions":[{"revid":10},{"revid":11}]}"""),
+      ujson.read("""{"ns":0,"title":"Gone","missing":true}""")
+    )
+  }
+
+  it should "resume a token cut inside a batch with no row twice and none lost" in {
+    val first =
+      """{"continue":{"rvcontinue":"11","continue":"||"},"query":{"pages":[""" +
+        """{"pageid":1,"title":"A","revisions":[{"revid":10}]},""" +
+        """{"pageid":2,"title":"B"},{"pageid":3,"title":"C"}]}}"""
+    val second =
+      """{"batchcomplete":true,"continue":{"gapcontinue":"D","continue":"gapcontinue||"},""" +
+        """"query":{"pages":[{"pageid":2,"title":"B","revisions":[{"revid":20}]}]}}"""
+    val third = """{"batchcomplete":true,"query":{"pages":[{"pageid":4,"title":"D"}]}}"""
+    def batchSteps: Vector[Step] = Vector(
+      generatorStep(Reply.json(first)),
+      generatorStep(Reply.json(second), "rvcontinue" -> "11", "continue" -> "||")
+    )
+    val whole = read(ScriptedBackend.sync(batchSteps :+ thirdStep(third)*), generator, Extent.All)
+    val cutBackend = ScriptedBackend.sync(batchSteps*)
+    val cut = read(cutBackend, generator, Extent.Rows(2))
+    cutBackend.assertExhausted()
+    val token = cut.ended.value.value
+    token shouldBe ResumeToken(ujson.Obj(), 2)
+    val restBackend = ScriptedBackend.sync(batchSteps :+ thirdStep(third)*)
+    val rest =
+      read(restBackend, generator, Extent.All, Some(ResumeToken.decode(token.encode).value))
+    restBackend.assertExhausted()
+    cut.rows ++ rest.rows shouldBe whole.rows
+    titles(whole) shouldBe Vector("A", "B", "C", "D")
+  }
+
+  private def thirdStep(body: String): Step =
+    generatorStep(Reply.json(body), "gapcontinue" -> "D", "continue" -> "gapcontinue||")

@@ -55,3 +55,20 @@ class StopSignalSpec extends AnyFlatSpec with Matchers:
     val all = Vector.fill(presses)(answers.poll(30, TimeUnit.SECONDS))
     all.count(identity) shouldBe 1
   }
+
+  it should "record the code of the press that stopped, and only of that one" in {
+    val stop = StopSignal()
+    stop.stopIfWriting(CtrlC.TermCode) shouldBe false
+    stop.stoppedWith shouldBe None
+    stop.duringWrites {
+      stop.stopIfWriting(CtrlC.TermCode) shouldBe true
+      stop.stopIfWriting(CtrlC.QuitCode) shouldBe false
+    }
+    stop.stoppedWith shouldBe Some(CtrlC.TermCode)
+  }
+
+  it should "record no code for a stop requested without one" in {
+    val stop = StopSignal()
+    stop.duringWrites(stop.stopIfWriting()) shouldBe true
+    stop.stoppedWith shouldBe None
+  }

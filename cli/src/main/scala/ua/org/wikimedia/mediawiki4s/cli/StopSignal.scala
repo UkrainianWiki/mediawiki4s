@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.cli
 
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /** The operator's request to stop, which the front end sets (on Ctrl-C) and the engine reads before
   * each unit of writes it starts. Nothing is interrupted: a write already started runs to its end.
@@ -15,6 +16,7 @@ final class StopSignal:
   private val guard = Object()
   private val stopping = AtomicBoolean(false)
   private val writing = AtomicBoolean(false)
+  private val pressedWith = AtomicReference[Option[Int]](None)
 
   /** Asks the run to start no new write. */
   def requestStop(): Unit = stopping.set(true)
@@ -29,6 +31,20 @@ final class StopSignal:
   def stopIfWriting(): Boolean = guard.synchronized {
     writing.get && stopping.compareAndSet(false, true)
   }
+
+  /** [[stopIfWriting]] by a signal whose exit status is `code`, which [[stoppedWith]] then gives,
+    * so the run can end with the status of the signal that stopped it.
+    */
+  def stopIfWriting(code: Int): Boolean = guard.synchronized {
+    val stopped = stopIfWriting()
+    if stopped then pressedWith.set(Some(code))
+    stopped
+  }
+
+  /** The exit status of the signal whose press requested the stop; none when no press did (or one
+    * through [[stopIfWriting]] without a code, or [[requestStop]]).
+    */
+  def stoppedWith: Option[Int] = pressedWith.get
 
   /** `body` with a write window open; windows do not nest. */
   def duringWrites[A](body: => A): A =

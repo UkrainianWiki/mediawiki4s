@@ -19,10 +19,11 @@ object CtrlC:
   /** The exit code of a process ended by SIGTERM (128 + 15). */
   val TermCode: Int = 143
 
-  /** The handler's rule, without a signal: what one press does, `code` the exit code it quits with.
+  /** The handler's rule, without a signal: what one press does, `code` the exit code it quits with
+    * and that a first press inside a window records on `stop` ([[StopSignal.stoppedWith]]).
     */
   def handler(stop: StopSignal, onFirst: () => Unit, exit: Int => Unit, code: Int): () => Unit =
-    () => if stop.stopIfWriting() then onFirst() else exit(code)
+    () => if stop.stopIfWriting(code) then onFirst() else exit(code)
 
   /** Installs [[handler]] for `INT` (quitting with [[QuitCode]]) and `TERM` (with [[TermCode]]),
     * through `sun.misc.Signal`, module `jdk.unsupported`, in place of the JVM's own.
