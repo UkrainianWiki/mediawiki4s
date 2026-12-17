@@ -132,6 +132,64 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
     edit("parameters").arr.map(_("role").str).toSet should contain("session")
   }
 
+  it should "carry the size limits of a parameter, null when it has none" in {
+    val samples = moduleOf(docs(g), "query+samples")
+    val title = paramOf(samples, "title")
+    title("maxBytes").num shouldBe 255
+    title("maxChars") shouldBe ujson.Null
+    paramOf(samples, "limit")("maxBytes") shouldBe ujson.Null
+    val chars = TestModules
+      .module("query+samples")
+      .copy(
+        parameters = TestModules
+          .module("query+samples")
+          .parameters
+          .map(p => if p.name == "title" then p.copy(maxChars = Some(100)) else p)
+      )
+    val withChars =
+      sample.copy(modules = sample.modules.map(m => if m.path == chars.path then chars else m))
+    paramOf(moduleOf(docs(Generator.generate(withChars, names, open)), "query+samples"), "title")(
+      "maxChars"
+    ).num shouldBe 100
+  }
+
+  it should "say whether a module takes dynamic parameters" in {
+    moduleOf(docs(g), "sampleedit")("dynamicParameters").bool shouldBe false
+    val dynamic = sample.copy(modules = sample.modules.map { m =>
+      if m.path == "sampleedit" then m.copy(dynamicParameters = true) else m
+    })
+    moduleOf(docs(Generator.generate(dynamic, names, open)), "sampleedit")(
+      "dynamicParameters"
+    ).bool shouldBe true
+  }
+
+  it should "say whether a parameter selects submodules, and their parameters' prefix" in {
+    val json = docs(g)
+    val action = paramOf(moduleOf(json, "main"), "action")
+    action("submodules").bool shouldBe true
+    action("submoduleParamPrefix") shouldBe ujson.Null
+    paramOf(moduleOf(json, "query+samples"), "title")("submodules").bool shouldBe false
+    val prefixed = sample.copy(modules = sample.modules.map { m =>
+      if m.path == "query" then
+        m.copy(parameters = m.parameters.map(_.copy(submoduleParamPrefix = Some("g"))))
+      else m
+    })
+    paramOf(moduleOf(docs(Generator.generate(prefixed, names, open)), "query"), "list")(
+      "submoduleParamPrefix"
+    ).str shouldBe "g"
+  }
+
+  it should "list an enumeration's internal values, which have no case" in {
+    val json = docs(g)
+    val action = paramOf(moduleOf(json, "main"), "action")("enum")
+    action("internalValues").arr.map(_.str) shouldBe Vector("secretaction")
+    action("values").arr.map(_("wire").str) should not contain "secretaction"
+    val format = paramOf(moduleOf(json, "query+samples"), "format")("enum")
+    format("internalValues").arr.map(_.str) shouldBe Vector("secret")
+    format("values").arr.map(_("wire").str) should not contain "secret"
+    paramOf(moduleOf(json, "query+samples"), "prop")("enum")("internalValues").arr shouldBe empty
+  }
+
   it should "name each enum's type and cases as the generated class does" in {
     val samples = moduleOf(docs(g), "query+samples")
     val format = paramOf(samples, "format")

@@ -4,6 +4,7 @@
   {
    "className": "AbuseFilterCheckMatchParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -26,6 +27,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -34,6 +37,8 @@
      "role": "argument",
      "sensitive": false,
      "setter": "filter",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "filter"
     },
@@ -51,6 +56,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -59,6 +66,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "vars",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "vars"
     },
@@ -76,6 +85,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -84,6 +95,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "rcid",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "rcid"
     },
@@ -101,6 +114,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -109,6 +124,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "logid",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "logid"
     }
@@ -119,6 +136,7 @@
   {
    "className": "AbuseFilterCheckSyntaxParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -141,6 +159,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -149,6 +169,8 @@
      "role": "argument",
      "sensitive": false,
      "setter": "filter",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "filter"
     }
@@ -159,6 +181,7 @@
   {
    "className": "AbuseFilterEvalExpressionParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -181,6 +204,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -189,6 +214,8 @@
      "role": "argument",
      "sensitive": false,
      "setter": "expression",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "expression"
     },
@@ -206,6 +233,8 @@
      "kind": "boolean",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -214,6 +243,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prettyprint",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "prettyprint"
     }
@@ -224,6 +255,7 @@
   {
    "className": "AbuseFilterUnblockAutopromoteParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -246,6 +278,8 @@
      "kind": "user",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -254,6 +288,8 @@
      "role": "argument",
      "sensitive": false,
      "setter": "user",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "user"
     },
@@ -271,6 +307,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -279,6 +317,8 @@
      "role": "session",
      "sensitive": true,
      "setter": "token",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "token"
     }
@@ -289,6 +329,7 @@
   {
    "className": "AbuseLogPrivateDetailsParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -311,6 +352,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -319,6 +362,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "logid",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "logid"
     },
@@ -336,6 +381,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -344,6 +391,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "reason",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "reason"
     },
@@ -361,6 +410,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -369,6 +420,8 @@
      "role": "session",
      "sensitive": true,
      "setter": "token",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "token"
     }
@@ -379,6 +432,7 @@
   {
    "className": "CentralAuthTokenParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -393,6 +447,7 @@
   {
    "className": "CreateLocalAccountParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -415,6 +470,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -423,6 +480,8 @@
      "role": "argument",
      "sensitive": false,
      "setter": "username",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "username"
     },
@@ -440,6 +499,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -448,6 +509,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "reason",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "reason"
     },
@@ -465,6 +528,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -473,6 +538,8 @@
      "role": "session",
      "sensitive": true,
      "setter": "token",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "token"
     }
@@ -483,6 +550,7 @@
   {
    "className": "DeleteGlobalAccountParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -505,6 +573,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -513,6 +583,8 @@
      "role": "argument",
      "sensitive": false,
      "setter": "user",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "user"
     },
@@ -530,6 +602,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -538,6 +612,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "reason",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "reason"
     },
@@ -555,6 +631,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -563,6 +641,8 @@
      "role": "session",
      "sensitive": true,
      "setter": "token",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "token"
     }
@@ -573,6 +653,7 @@
   {
    "className": "GlobalUserRightsParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -595,6 +676,8 @@
      "kind": "user",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -603,6 +686,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "user",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "user"
     },
@@ -620,6 +705,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -628,6 +715,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "userid",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "userid"
     },
@@ -645,6 +734,8 @@
      "kind": "string",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -653,6 +744,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "add",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "add"
     },
@@ -670,6 +763,8 @@
      "kind": "string",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -678,6 +773,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "expiry",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "expiry"
     },
@@ -695,6 +792,8 @@
      "kind": "string",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -703,6 +802,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "remove",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "remove"
     },
@@ -720,6 +821,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -728,6 +831,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "reason",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "reason"
     },
@@ -745,6 +850,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -753,6 +860,8 @@
      "role": "session",
      "sensitive": true,
      "setter": "token",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "token"
     },
@@ -770,6 +879,8 @@
      "kind": "string",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -778,6 +889,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "tags",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "tags"
     }
@@ -788,6 +901,7 @@
   {
    "className": "AbuseFiltersParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "list",
@@ -810,6 +924,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -818,6 +934,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "startid",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "abfstartid"
     },
@@ -835,6 +953,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -843,6 +963,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "endid",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "abfendid"
     },
@@ -854,6 +976,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Dir",
       "values": [
@@ -889,6 +1012,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -897,6 +1022,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "dir",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "abfdir"
     },
@@ -908,6 +1035,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Show",
       "values": [
@@ -979,6 +1107,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -987,6 +1117,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "show",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "abfshow"
     },
@@ -1004,6 +1136,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -1012,6 +1146,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "abflimit"
     },
@@ -1023,6 +1159,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -1112,6 +1249,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -1120,6 +1259,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "abfprop"
     }
@@ -1130,6 +1271,7 @@
   {
    "className": "AbuseLogParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "list",
@@ -1152,6 +1294,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1160,6 +1304,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "logid",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "afllogid"
     },
@@ -1177,6 +1323,8 @@
      "kind": "timestamp",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1185,6 +1333,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "start",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aflstart"
     },
@@ -1202,6 +1352,8 @@
      "kind": "timestamp",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1210,6 +1362,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "end",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aflend"
     },
@@ -1221,6 +1375,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Dir",
       "values": [
@@ -1244,6 +1399,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1252,6 +1409,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "dir",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "afldir"
     },
@@ -1269,6 +1428,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1277,6 +1438,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "user",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "afluser"
     },
@@ -1294,6 +1457,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1302,6 +1467,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "title",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "afltitle"
     },
@@ -1319,6 +1486,8 @@
      "kind": "string",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -1327,6 +1496,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "filter",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aflfilter"
     },
@@ -1344,6 +1515,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -1352,6 +1525,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "afllimit"
     },
@@ -1363,6 +1538,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -1434,6 +1610,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -1442,6 +1620,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aflprop"
     },
@@ -1459,6 +1639,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1467,6 +1649,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aflcontinue"
     }
@@ -1477,6 +1661,7 @@
   {
    "className": "CoordinatesParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "prop",
@@ -1499,6 +1684,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -1507,6 +1694,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "colimit"
     },
@@ -1524,6 +1713,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1532,6 +1723,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "cocontinue"
     },
@@ -1543,6 +1736,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -1590,6 +1784,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -1598,6 +1794,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "coprop"
     },
@@ -1609,6 +1807,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Primary",
       "values": [
@@ -1638,6 +1837,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1646,6 +1847,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "primary",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "coprimary"
     },
@@ -1663,6 +1866,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1671,6 +1876,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "distancefrompoint",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "codistancefrompoint"
     },
@@ -1688,6 +1895,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1696,6 +1905,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "distancefrompage",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "codistancefrompage"
     }
@@ -1706,6 +1917,7 @@
   {
    "className": "ExtractsParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "prop",
@@ -1728,6 +1940,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": 1200,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": 1,
      "multi": false,
@@ -1736,6 +1950,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "chars",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "exchars"
     },
@@ -1753,6 +1969,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": 10,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": 1,
      "multi": false,
@@ -1761,6 +1979,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "sentences",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "exsentences"
     },
@@ -1778,6 +1998,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 20,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -1786,6 +2008,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "exlimit"
     },
@@ -1803,6 +2027,8 @@
      "kind": "boolean",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1811,6 +2037,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "intro",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "exintro"
     },
@@ -1828,6 +2056,8 @@
      "kind": "boolean",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1836,6 +2066,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "plaintext",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "explaintext"
     },
@@ -1847,6 +2079,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Sectionformat",
       "values": [
@@ -1876,6 +2109,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1884,6 +2119,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "sectionformat",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "exsectionformat"
     },
@@ -1901,6 +2138,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1909,6 +2148,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "excontinue"
     }
@@ -1919,6 +2160,7 @@
   {
    "className": "GeoSearchParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": true,
    "group": "list",
@@ -1941,6 +2183,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1949,6 +2193,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "coord",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gscoord"
     },
@@ -1966,6 +2212,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1974,6 +2222,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "page",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gspage"
     },
@@ -1991,6 +2241,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -1999,6 +2251,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "bbox",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gsbbox"
     },
@@ -2016,6 +2270,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": 10000,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": 10,
      "multi": false,
@@ -2024,6 +2280,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "radius",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gsradius"
     },
@@ -2041,6 +2299,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2049,6 +2309,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "maxdim",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gsmaxdim"
     },
@@ -2060,6 +2322,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Sort",
       "values": [
@@ -2083,6 +2346,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2091,6 +2356,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "sort",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gssort"
     },
@@ -2108,6 +2375,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -2116,6 +2385,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gslimit"
     },
@@ -2127,6 +2398,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": true,
       "type": "Globe",
       "values": [
@@ -2162,6 +2434,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2170,6 +2444,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "globe",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gsglobe"
     },
@@ -2187,6 +2463,8 @@
      "kind": "namespace",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -2195,6 +2473,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "namespace",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gsnamespace"
     },
@@ -2206,6 +2486,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -2253,6 +2534,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -2261,6 +2544,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gsprop"
     },
@@ -2272,6 +2557,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Primary",
       "values": [
@@ -2301,6 +2587,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2309,6 +2597,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "primary",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gsprimary"
     },
@@ -2326,6 +2616,8 @@
      "kind": "boolean",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2334,6 +2626,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "debug",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gsdebug"
     }
@@ -2344,6 +2638,7 @@
   {
    "className": "GlobalAllUsersParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "list",
@@ -2366,6 +2661,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2374,6 +2671,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "from",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "agufrom"
     },
@@ -2391,6 +2690,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2399,6 +2700,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "to",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aguto"
     },
@@ -2416,6 +2719,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2424,6 +2729,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prefix",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aguprefix"
     },
@@ -2435,6 +2742,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Dir",
       "values": [
@@ -2458,6 +2766,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2466,6 +2776,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "dir",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "agudir"
     },
@@ -2483,6 +2795,8 @@
      "kind": "string",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -2491,6 +2805,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "group",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "agugroup"
     },
@@ -2508,6 +2824,8 @@
      "kind": "string",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -2516,6 +2834,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "excludegroup",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aguexcludegroup"
     },
@@ -2527,6 +2847,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -2556,6 +2877,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -2564,6 +2887,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aguprop"
     },
@@ -2581,6 +2906,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -2589,6 +2916,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "agulimit"
     },
@@ -2606,6 +2935,8 @@
      "kind": "boolean",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2614,6 +2945,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "excludenamed",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aguexcludenamed"
     },
@@ -2631,6 +2964,8 @@
      "kind": "boolean",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2639,6 +2974,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "excludetemp",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "aguexcludetemp"
     }
@@ -2649,6 +2986,7 @@
   {
    "className": "GlobalGroupsParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "list",
@@ -2665,6 +3003,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -2682,6 +3021,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -2690,6 +3031,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "ggpprop"
     }
@@ -2700,6 +3043,7 @@
   {
    "className": "GlobalRenameQueueParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "list",
@@ -2716,6 +3060,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Queue",
       "values": [
@@ -2739,6 +3084,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2747,6 +3094,8 @@
      "role": "argument",
      "sensitive": false,
      "setter": "queue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "grqqueue"
     },
@@ -2758,6 +3107,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Status",
       "values": [
@@ -2787,6 +3137,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2795,6 +3147,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "status",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "grqstatus"
     },
@@ -2806,6 +3160,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Type",
       "values": [
@@ -2835,6 +3190,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2843,6 +3200,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "type",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "grqtype"
     },
@@ -2860,6 +3219,8 @@
      "kind": "user",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2868,6 +3229,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "user",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "grquser"
     },
@@ -2885,6 +3248,8 @@
      "kind": "user",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2893,6 +3258,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "newname",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "grqnewname"
     },
@@ -2910,6 +3277,8 @@
      "kind": "user",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2918,6 +3287,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "performer",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "grqperformer"
     },
@@ -2935,6 +3306,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -2943,6 +3316,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "grqlimit"
     },
@@ -2960,6 +3335,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -2968,6 +3345,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "grqcontinue"
     }
@@ -2978,6 +3357,7 @@
   {
    "className": "GlobalRenameStatusParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "meta",
@@ -3000,6 +3380,8 @@
      "kind": "user",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3008,6 +3390,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "user",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "grsuser"
     }
@@ -3018,6 +3402,7 @@
   {
    "className": "GlobalUsageParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "prop",
@@ -3034,6 +3419,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -3063,6 +3449,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -3071,6 +3459,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "guprop"
     },
@@ -3088,6 +3478,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -3096,6 +3488,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gulimit"
     },
@@ -3113,6 +3507,8 @@
      "kind": "namespace",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -3121,6 +3517,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "namespace",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gunamespace"
     },
@@ -3138,6 +3536,8 @@
      "kind": "string",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -3146,6 +3546,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "site",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gusite"
     },
@@ -3163,6 +3565,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3171,6 +3575,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gucontinue"
     },
@@ -3188,6 +3594,8 @@
      "kind": "boolean",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3196,6 +3604,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "filterlocal",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gufilterlocal"
     }
@@ -3206,6 +3616,7 @@
   {
    "className": "GlobalUserInfoParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "meta",
@@ -3228,6 +3639,8 @@
      "kind": "user",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3236,6 +3649,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "user",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "guiuser"
     },
@@ -3253,6 +3668,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3261,6 +3678,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "id",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "guiid"
     },
@@ -3272,6 +3691,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -3313,6 +3733,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -3321,6 +3743,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "guiprop"
     }
@@ -3331,6 +3755,7 @@
   {
    "className": "GlobalUsersParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "list",
@@ -3347,6 +3772,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -3400,6 +3826,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -3408,6 +3836,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gusprop"
     },
@@ -3425,6 +3855,8 @@
      "kind": "string",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -3433,6 +3865,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "users",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "gususers"
     },
@@ -3450,6 +3884,8 @@
      "kind": "integer",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -3458,6 +3894,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "centralids",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "guscentralids"
     },
@@ -3475,6 +3913,8 @@
      "kind": "boolean",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3483,6 +3923,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "localgroups",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "guslocalgroups"
     }
@@ -3493,6 +3935,7 @@
   {
    "className": "MostViewedParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": true,
    "group": "list",
@@ -3509,6 +3952,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Metric",
       "values": [
@@ -3526,6 +3970,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3534,6 +3980,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "metric",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pvimmetric"
     },
@@ -3551,6 +3999,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -3559,6 +4009,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pvimlimit"
     },
@@ -3576,6 +4028,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3584,6 +4038,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "offset",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pvimoffset"
     }
@@ -3594,6 +4050,7 @@
   {
    "className": "PageImagesParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "prop",
@@ -3610,6 +4067,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -3639,6 +4097,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -3647,6 +4107,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "piprop"
     },
@@ -3664,6 +4126,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3672,6 +4136,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "thumbsize",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pithumbsize"
     },
@@ -3689,6 +4155,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 50,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -3697,6 +4165,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pilimit"
     },
@@ -3708,6 +4178,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "License",
       "values": [
@@ -3731,6 +4202,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3739,6 +4212,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "license",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pilicense"
     },
@@ -3756,6 +4231,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3764,6 +4241,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "picontinue"
     },
@@ -3781,6 +4260,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3789,6 +4270,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "langcode",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pilangcode"
     }
@@ -3799,6 +4282,7 @@
   {
    "className": "PageViewsParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "prop",
@@ -3815,6 +4299,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Metric",
       "values": [
@@ -3832,6 +4317,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3840,6 +4327,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "metric",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pvipmetric"
     },
@@ -3857,6 +4346,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": 60,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": 1,
      "multi": false,
@@ -3865,6 +4356,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "days",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pvipdays"
     },
@@ -3882,6 +4375,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3890,6 +4385,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pvipcontinue"
     }
@@ -3900,6 +4397,7 @@
   {
    "className": "SiteViewsParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "meta",
@@ -3916,6 +4414,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Metric",
       "values": [
@@ -3939,6 +4438,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -3947,6 +4448,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "metric",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pvismetric"
     },
@@ -3964,6 +4467,8 @@
      "kind": "integer",
      "lowLimit": null,
      "max": 60,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": 1,
      "multi": false,
@@ -3972,6 +4477,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "days",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "pvisdays"
     }
@@ -3982,6 +4489,7 @@
   {
    "className": "WikiSetsParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "list",
@@ -4004,6 +4512,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -4012,6 +4522,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "from",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "wsfrom"
     },
@@ -4023,6 +4535,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Prop",
       "values": [
@@ -4052,6 +4565,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -4060,6 +4575,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "wsprop"
     },
@@ -4077,6 +4594,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -4085,6 +4604,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "wslimit"
     },
@@ -4102,6 +4623,8 @@
      "kind": "boolean",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -4110,6 +4633,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "orderbyname",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "wsorderbyname"
     }
@@ -4120,6 +4645,7 @@
   {
    "className": "SetGlobalAccountStatusParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -4142,6 +4668,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -4150,6 +4678,8 @@
      "role": "argument",
      "sensitive": false,
      "setter": "user",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "user"
     },
@@ -4161,6 +4691,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Locked",
       "values": [
@@ -4190,6 +4721,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -4198,6 +4731,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "locked",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "locked"
     },
@@ -4209,6 +4744,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Hidden",
       "values": [
@@ -4238,6 +4774,8 @@
      "kind": "enum",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -4246,6 +4784,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "hidden",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "hidden"
     },
@@ -4263,6 +4803,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -4271,6 +4813,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "reason",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "reason"
     },
@@ -4288,6 +4832,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -4296,6 +4842,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "statecheck",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "statecheck"
     },
@@ -4313,6 +4861,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -4321,6 +4871,8 @@
      "role": "session",
      "sensitive": true,
      "setter": "token",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "token"
     }
@@ -4331,6 +4883,7 @@
   {
    "className": "SiteMatrixParams",
    "description": null,
+   "dynamicParameters": false,
    "examples": [],
    "generator": false,
    "group": "action",
@@ -4347,6 +4900,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Type",
       "values": [
@@ -4370,6 +4924,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -4378,6 +4934,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "type",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "smtype"
     },
@@ -4389,6 +4947,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "State",
       "values": [
@@ -4430,6 +4989,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -4438,6 +4999,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "state",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "smstate"
     },
@@ -4449,6 +5012,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Langprop",
       "values": [
@@ -4490,6 +5054,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -4498,6 +5064,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "langprop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "smlangprop"
     },
@@ -4509,6 +5077,7 @@
      "deprecated": false,
      "description": null,
      "enum": {
+      "internalValues": [],
       "open": false,
       "type": "Siteprop",
       "values": [
@@ -4550,6 +5119,8 @@
      "kind": "enum",
      "lowLimit": 50,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": true,
@@ -4558,6 +5129,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "siteprop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "smsiteprop"
     },
@@ -4575,6 +5148,8 @@
      "kind": "limit",
      "lowLimit": null,
      "max": 5000,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": "limitMax",
      "min": 1,
      "multi": false,
@@ -4583,6 +5158,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "smlimit"
     },
@@ -4600,6 +5177,8 @@
      "kind": "string",
      "lowLimit": null,
      "max": null,
+     "maxBytes": null,
+     "maxChars": null,
      "maxSetter": null,
      "min": null,
      "multi": false,
@@ -4608,6 +5187,8 @@
      "role": "setter",
      "sensitive": false,
      "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
      "templateVars": [],
      "wireName": "smcontinue"
     }

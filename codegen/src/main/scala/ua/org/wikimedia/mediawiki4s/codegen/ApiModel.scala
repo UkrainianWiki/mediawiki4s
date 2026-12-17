@@ -70,6 +70,12 @@ final case class ApiExample(query: String, description: Option[DocText])
   *   the notes the help adds below the description, in the wiki's order
   * @param valueText
   *   the text of each value that has one, by wire value
+  * @param internalValues
+  *   the values of an enumeration's type list that are internal, in the server's order: no client
+  *   sends them, and the enumeration's values leave them out
+  * @param submoduleParamPrefix
+  *   for a parameter that selects submodules, the prefix the parameters of the selected submodule
+  *   take in its stead (`g` for `query`'s `generator`), `None` when it has none
   */
 final case class ApiParam(
     index: Int,
@@ -94,7 +100,9 @@ final case class ApiParam(
     subtypes: Vector[String],
     allSpecifier: Option[String],
     selectsSubmodules: Boolean,
+    submoduleParamPrefix: Option[String],
     tokenType: Option[String],
+    internalValues: Vector[String],
     description: Option[DocText],
     info: Vector[ApiInfo],
     valueText: Map[String, DocText]
@@ -210,7 +218,9 @@ object ApiModel:
         subtypes = p.subtypes,
         allSpecifier = p.allSpecifier,
         selectsSubmodules = p.selectsSubmodules,
+        submoduleParamPrefix = p.submoduleParamPrefix,
         tokenType = p.tokenType,
+        internalValues = p.values.filter(p.internalValues),
         description = text.flatMap(_.description).flatMap(docOf),
         info = text.toVector.flatMap(
           _.info.flatMap((name, entry) => docOf(entry).map(ApiInfo(name, _)))

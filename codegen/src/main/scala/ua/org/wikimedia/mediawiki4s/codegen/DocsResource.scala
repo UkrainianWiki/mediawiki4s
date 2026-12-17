@@ -10,21 +10,34 @@ package ua.org.wikimedia.mediawiki4s.codegen
   *   - the file: `generatedBy`, `set`, `mediawiki` (the version the snapshot was recorded from),
   *     `package` (of the generated classes) and `modules`, in path order;
   *   - a module: `path`, `name`, `prefix`, `group` (`main`, `action`, `prop`, `list`, `meta` or the
-  *     snapshot's own group), `generator`, `className`, `licenseTag`, `licenseLink`, `helpUrls`,
-  *     `description`, `examples` (`query` and `description`) and `parameters`, in the class's
-  *     order;
-  *   - a parameter: `name`, `wireName`, `kind` (the paraminfo type name, `enum` for a list of
-  *     values, an unknown type name as it is), `role` (`argument`, `setter` or `session`),
-  *     `argumentPosition` (its place among the arguments of `apply`, `null` for any other role),
-  *     `setter` (the name of its main setter, or of its argument of `apply`), `maxSetter`,
-  *     `allSetter`, `required`, `multi`, `deprecated`, `sensitive`, `templateVars`, `allSpecifier`,
-  *     `default`, `lowLimit`, `highLimit`, `min`, `max`, `highMax`, `enum` (`type`, `open` and
-  *     `values`: `wire`, `case`, `deprecated`, `description`; a value of an open enumeration left
-  *     out of the cases is not listed), `description` and `info` (`name` and `text`).
+  *     snapshot's own group), `generator`, `dynamicParameters` (the module takes parameters its
+  *     metadata does not list, `dynamicparameters` of the module file), `className`, `licenseTag`,
+  *     `licenseLink`, `helpUrls`, `description`, `examples` (`query` and `description`) and
+  *     `parameters`, in the class's order;
+  *   - a parameter: `name`, `wireName`, `kind` (the paraminfo type name: `enum` for a list of
+  *     values, a text-like type's own name, `string`, `text`, `user`, `title`, `password` or `raw`,
+  *     and an unknown type name as it is, which a consumer reads as an unknown kind), `role`
+  *     (`argument`, `setter` or `session`), `argumentPosition` (its place among the arguments of
+  *     `apply`, `null` for any other role), `setter` (the name of its main setter, or for a
+  *     required argument the name of its argument of `apply`), `maxSetter`, `allSetter`,
+  *     `required`, `multi`, `deprecated`, `sensitive`, `templateVars`, `allSpecifier`, `default`,
+  *     `lowLimit`, `highLimit`, `min`, `max`, `highMax`, `maxBytes`, `maxChars`, `submodules`
+  *     (whether the parameter selects submodules), `submoduleParamPrefix` (the prefix the
+  *     parameters of the selected submodule take, `null` when the module file gives none), `enum`
+  *     (`type`, `open`, `values`: `wire`, `case`, `deprecated` and `description`, and
+  *     `internalValues`: the values of the type list that are internal, which no client sends and
+  *     which have no case and no entry in `values`; a value of an open enumeration that the class
+  *     leaves out of its cases has no entry either), `description` and `info` (`name` and `text`).
+  *
+  * The names of code (`className`, `setter`, `maxSetter`, `allSetter`, an enum's `type` and each
+  * value's `case`) are written bare, never in backticks: a consumer that writes code from them puts
+  * a Scala hard keyword (`type`, `export`, ...) in backticks, and the soft keyword `using` too
+  * where the name is an argument of `apply`, as the generated class does. (A class, enum type or
+  * case name starts with a capital letter, so only a setter's name can be a keyword.)
   *
   * A text the help does not give, a set without help included, is `null` (`info` and `examples` are
-  * then empty); a name or fact a parameter does not have is `null`. Nothing in it depends on the
-  * time, the machine or the order of the input.
+  * then empty; an example without a text has `description` `null`); a name or fact a parameter does
+  * not have is `null`. Nothing in it depends on the time, the machine or the order of the input.
   */
 object DocsResource:
 
@@ -68,6 +81,7 @@ object DocsResource:
     ujson.Obj(
       "className" -> output.className,
       "description" -> text(model.description),
+      "dynamicParameters" -> model.dynamicParameters,
       "examples" -> ujson.Arr.from(model.examples.map { example =>
         ujson.Obj("description" -> text(example.description), "query" -> example.query)
       }),
@@ -109,6 +123,8 @@ object DocsResource:
         }),
         "kind" -> ujson.Str(api.typeName),
         "maxSetter" -> string(p.maxSetter),
+        "submoduleParamPrefix" -> string(api.submoduleParamPrefix),
+        "submodules" -> ujson.Bool(api.selectsSubmodules),
         "multi" -> ujson.Bool(api.multi),
         "name" -> ujson.Str(api.name),
         "required" -> ujson.Bool(api.required),
@@ -121,12 +137,15 @@ object DocsResource:
         number("highMax", api.highMax),
         number("lowLimit", api.lowLimit.map(_.toLong)),
         number("max", api.max),
+        number("maxBytes", api.maxBytes.map(_.toLong)),
+        number("maxChars", api.maxChars.map(_.toLong)),
         number("min", api.min)
       )
     )
 
   private def enumeration(api: ApiParam, e: ScalaEnum): ujson.Value =
     ujson.Obj(
+      "internalValues" -> ujson.Arr.from(api.internalValues.map(ujson.Str(_))),
       "open" -> e.open,
       "type" -> e.typeName,
       "values" -> ujson.Arr.from(e.cases.map { c =>
