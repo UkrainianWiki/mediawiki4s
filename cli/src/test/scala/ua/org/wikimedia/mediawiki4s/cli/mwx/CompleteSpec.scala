@@ -82,6 +82,18 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     candidates(Vector("query", "list=categorymembers"), "'cmti") shouldBe Vector("cmtitle=")
   }
 
+  it should "read a value whose quote opens after = or after the last |" in {
+    val revisions = Vector("query", "prop=revisions")
+    candidates(revisions, "rvprop='con") should contain("rvprop=content")
+    candidates(revisions, "rvprop=\"con") should contain("rvprop=content")
+    candidates(revisions, "rvprop='ids|con") should contain("rvprop=ids|content")
+    candidates(revisions, "rvprop=ids|'con") should contain("rvprop=ids|content")
+    candidates(Vector("query", "list='categorymembers'"), "cmtype=pa") shouldBe
+      Vector("cmtype=page")
+    candidates(Vector("query", "list=\"categorymembers\""), "cmtype='pa") shouldBe
+      Vector("cmtype=page")
+  }
+
   it should "offer max for a limit and nothing for a free value or an unknown name" in {
     candidates(inQuery, "cmlimit=m") shouldBe Vector("cmlimit=max")
     candidates(inQuery, "cmtitle=Cat") shouldBe empty
@@ -261,6 +273,18 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         Vector("'rvprop=ids|content")
       )
     bashRun("mwx query \"cmtitle=a:b", "cmtitle=a:bc").replies shouldBe Vector("\"cmtitle=a:bc")
+  }
+
+  it should "give what follows a quote that opens inside the word, which bash replaces" in {
+    needBash()
+    bashRun("mwx query prop=revisions rvprop='con", "rvprop=content") shouldBe
+      BashRun("call:__complete bash 3 mwx query prop=revisions rvprop='con\n", Vector("content"))
+    bashRun("mwx query prop=revisions rvprop=\"con", "rvprop=content").replies shouldBe
+      Vector("content")
+    bashRun("mwx query prop=revisions rvprop='ids|con", "rvprop=ids|content").replies shouldBe
+      Vector("ids|content")
+    bashRun("mwx query cmtitle='Category:Ex", "cmtitle=Category:Example").replies shouldBe
+      Vector("Category:Example")
   }
 
   it should "trim at a colon" in {

@@ -40,8 +40,8 @@ private[mediawiki4s] object Complete:
       facts: Facts,
       aliases: Map[String, String]
   ): Vector[String] =
-    val typed = words.drop(1).map(unquote)
-    val current = unquote(typedCurrent)
+    val typed = words.drop(1).map(normalised)
+    val current = normalised(typedCurrent)
     val found = typed.lastOption match
       case Some(WikiFlag)                 => aliases.keys.toVector.sorted
       case Some(ShortOutput | OutputFlag) => Output.values.toVector.map(_.name)
@@ -60,6 +60,24 @@ private[mediawiki4s] object Complete:
         val inner = word.drop(1)
         if inner.endsWith(quote.toString) then inner.dropRight(1) else inner
       case None => word
+
+  /** A word as typed with its quotes left out: those around the whole word ([[unquote]]), then a
+    * quote that opens right after the first `=` (around the whole value), or else one that opens
+    * after the value's last `|` (around its last part): `rvprop='ids|con` and `rvprop=ids|'con`
+    * read as `rvprop=ids|con`.
+    */
+  private def normalised(word: String): String =
+    val whole = unquote(word)
+    whole.indexOf(ValueMark) match
+      case -1 => whole
+      case at =>
+        val value = whole.substring(at + 1)
+        val bare =
+          if value.headOption.exists(Quotes.contains) then unquote(value)
+          else
+            val last = value.lastIndexOf(MultiMark) + 1
+            value.substring(0, last) + unquote(value.substring(last))
+        whole.substring(0, at + 1) + bare
 
   private def optionNames: Vector[String] =
     Options.Tool.map(_.flag) :+ BodiesFlag

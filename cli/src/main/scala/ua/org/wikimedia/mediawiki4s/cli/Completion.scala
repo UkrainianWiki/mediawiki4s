@@ -36,8 +36,10 @@ object Completion:
     * again from the line up to the cursor, from the program's own word on (after a `;`, `&&`, `||`,
     * `|` or `&`), and takes from each candidate what precedes the last of those marks in the word:
     * what bash replaces is only the part after it. A word that starts with a quote is one word to
-    * bash, so its candidates keep the quote and nothing is trimmed. No candidate is expanded as a
-    * pattern.
+    * bash, so its candidates keep the quote and nothing is trimmed. In a word with a quote that
+    * opens later (`rvprop='ids|con`), bash replaces what follows the quote, where `=`, `|` and `:`
+    * break nothing: each candidate loses what precedes the quote (`rvprop=`), the program having
+    * read the word without it. No candidate is expanded as a pattern.
     */
   private def bash(fn: String, program: String): String =
     s"""$fn() {
@@ -55,11 +57,14 @@ object Completion:
        |  words=("$${all[@]:start}")
        |  cur="$${words[$${#words[@]} - 1]}"
        |  quote="$${cur:0:1}"
-       |  if [[ "$$quote" != "'" && "$$quote" != '"' ]]; then
+       |  if [[ "$$quote" == "'" || "$$quote" == '"' ]]; then
+       |    trim=""
+       |  elif [[ "$$cur" == *[\\'\\"]* ]]; then
+       |    quote=""
+       |    trim="$${cur%%[\\'\\"]*}"
+       |  else
        |    quote=""
        |    trim="$${cur%"$${cur##*[=|:]}"}"
-       |  else
-       |    trim=""
        |  fi
        |  local IFS=$$'\\n'
        |  [[ $$- == *f* ]] || noglob=1
