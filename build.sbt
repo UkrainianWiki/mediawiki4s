@@ -42,6 +42,7 @@ lazy val model = project
   .in(file("model"))
   .settings(
     compatSettings,
+    styleChecks,
     name := "mediawiki4s-model",
     description := "Shared data model of mediawiki4s: titles, namespaces and page, revision, file and account records, without HTTP",
     libraryDependencies += "com.lihaoyi" %% "upickle" % "4.4.1"

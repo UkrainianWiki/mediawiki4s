@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.record
 
 import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.title.Title
 
 /** One version (upload) of a file, from any source. `archiveName` is set for an older version. */

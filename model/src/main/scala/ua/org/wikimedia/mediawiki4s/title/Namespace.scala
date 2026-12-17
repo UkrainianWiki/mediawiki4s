@@ -26,24 +26,24 @@ object Namespace:
       if value == "case-sensitive" then CaseSensitive else FirstLetter
 
   // The ids of MediaWiki's core namespaces, the same on every wiki.
-  val Media = -2
-  val Special = -1
-  val Main = 0
-  val Talk = 1
-  val User = 2
-  val UserTalk = 3
-  val Project = 4
-  val ProjectTalk = 5
-  val File = 6
-  val FileTalk = 7
-  val MediaWiki = 8
-  val MediaWikiTalk = 9
-  val Template = 10
-  val TemplateTalk = 11
-  val Help = 12
-  val HelpTalk = 13
-  val Category = 14
-  val CategoryTalk = 15
+  val Media: Int = -2
+  val Special: Int = -1
+  val Main: Int = 0
+  val Talk: Int = 1
+  val User: Int = 2
+  val UserTalk: Int = 3
+  val Project: Int = 4
+  val ProjectTalk: Int = 5
+  val File: Int = 6
+  val FileTalk: Int = 7
+  val MediaWiki: Int = 8
+  val MediaWikiTalk: Int = 9
+  val Template: Int = 10
+  val TemplateTalk: Int = 11
+  val Help: Int = 12
+  val HelpTalk: Int = 13
+  val Category: Int = 14
+  val CategoryTalk: Int = 15
 
   /** The canonical (English) names of the core namespaces but the main one (`NamespaceInfo`), which
     * every wiki accepts as a prefix whatever its language and its local names.
