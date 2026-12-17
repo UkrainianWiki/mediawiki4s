@@ -849,6 +849,21 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       (include("help/query+samples.json") and include("parameter \"prop\" more than once"))
   }
 
+  it should "fail when a help file leaves out a parameter of the module file" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples") { json =>
+      json("parameters") = ujson.Arr.from(json("parameters").arr.filter(_("name").str != "prop"))
+    }
+    readFailure(dir) should (include("help/query+samples.json") and
+      include("leaves out parameter \"prop\" of modules/query+samples.json"))
+  }
+
+  it should "read a help file that names no parameter, its text left out under its licence" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples")(_("parameters") = ujson.Arr())
+    Snapshot.read(dir).help("query+samples").parameters shouldBe empty
+  }
+
   it should "fail when the manifest says help and a module has no help file" in {
     val dir = writtenSet()
     Files.delete(helpFile(dir, "query+other"))

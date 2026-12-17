@@ -444,36 +444,46 @@ object Snapshot:
   private val ExampleId = "(.+)#(0|[1-9][0-9]{0,8})".r
 
   /** A help file agrees with its module file: it names each parameter once, only the module's
-    * parameters (plain or templated), and of each only the values the module file records. `at`
-    * names the help file in a message.
+    * parameters (plain or templated), every one of them or none (a module whose text was left out
+    * under its licence), and of each only the values the module file records. `at` names the help
+    * file in a message.
     */
   private def checkHelp(at: String, help: ModuleHelp, module: SnapshotModule): Unit =
+    helpDisagreement(help, module).foreach(problem =>
+      throw IllegalArgumentException(s"$at: $problem")
+    )
+
+  /** What makes a help disagree with its module file (see `checkHelp`), the first found; `None`
+    * when it agrees.
+    */
+  private[codegen] def helpDisagreement(help: ModuleHelp, module: SnapshotModule): Option[String] =
     val moduleFile = s"modules/${printable(module.path)}.json"
-    val parameters = (module.parameters ++ module.templated).map(p => p.name -> p).toMap
-    help.parameters
-      .map((name, _) => name)
+    val all = module.parameters ++ module.templated
+    val parameters = all.map(p => p.name -> p).toMap
+    val named = help.parameters.map((name, _) => name)
+    val twice = named
       .groupBy(identity)
       .collect { case (name, list) if list.size > 1 => name }
       .toVector
       .sorted
       .headOption
-      .foreach { name =>
-        throw IllegalArgumentException(s"$at: names parameter ${Shown.quoted(name)} more than once")
+      .map(name => s"names parameter ${Shown.quoted(name)} more than once")
+    def unknown = help.parameters.iterator
+      .flatMap { (pname, text) =>
+        parameters.get(pname) match
+          case None            => Some(s"parameter ${Shown.quoted(pname)} is not in $moduleFile")
+          case Some(parameter) =>
+            text.values.collectFirst {
+              case (value, _) if !parameter.values.contains(value) =>
+                s"value ${Shown.quoted(value)} of ${Shown.quoted(pname)} is not in $moduleFile"
+            }
       }
-    help.parameters.foreach { (pname, text) =>
-      val parameter = parameters.getOrElse(
-        pname,
-        throw IllegalArgumentException(
-          s"$at: parameter ${Shown.quoted(pname)} is not in $moduleFile"
-        )
-      )
-      text.values.foreach { (value, _) =>
-        if !parameter.values.contains(value) then
-          throw IllegalArgumentException(
-            s"$at: value ${Shown.quoted(value)} of ${Shown.quoted(pname)} is not in $moduleFile"
-          )
-      }
-    }
+      .nextOption()
+    def leftOut = Option
+      .when(named.nonEmpty)(all.map(_.name).find(name => !named.contains(name)))
+      .flatten
+      .map(name => s"leaves out parameter ${Shown.quoted(name)} of $moduleFile")
+    twice.orElse(unknown).orElse(leftOut)
 
   /** Writes modules, their help files and the manifest; returns true when a file was written or
     * removed. `help` holds the replies of every module the set keeps (it may hold others, of
