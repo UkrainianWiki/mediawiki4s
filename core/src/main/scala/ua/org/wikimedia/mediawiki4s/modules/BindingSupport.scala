@@ -261,6 +261,21 @@ private[mediawiki4s] object BindingSupport:
     case obj: ujson.Obj => obj
     case other          => throw IllegalArgumentException(s"$list: not an object: ${show(other)}")
 
+  /** An action's answer object whose every key is optional (`compare`, `expandtemplates`), with an
+    * empty array read as an empty object; anything else that is not an object fails as in
+    * [[objectOf]], naming `action`.
+    *
+    * PHP has one array type for lists and maps, and `ApiResult` writes an empty array that no code
+    * marked as a map as `[]`. `ApiComparePages::execute` and `ApiExpandTemplates::execute` build
+    * their answer in a plain `[]` and add each key only when it applies, so `compare` with
+    * `prop=rel` alone on a pair that has no previous or next revision, or `expandtemplates` with
+    * `prop=ttl` alone on a text that keeps the default expiry, answers `[]`. [[objectOf]] stays
+    * strict: it reads the rows of a list, which always carry keys, so `[]` there is a fault.
+    */
+  def answerObjectOf(value: ujson.Value, action: String): ujson.Obj = value match
+    case ujson.Arr(items) if items.isEmpty => ujson.Obj()
+    case other                             => objectOf(other, action)
+
   /** The object `key` of an action's answer (`move` of `action=move`), or an
     * `IllegalArgumentException` naming the key when it is absent or not an object.
     */
