@@ -10,7 +10,10 @@ final case class HelpMessage(key: String, params: ujson.Value)
   */
 final case class HelpEntry(text: String, messages: Vector[HelpMessage])
 
-/** An example of a module: its query string and what it does. */
+/** An example of a module: its query string and what it does. When the examples of the two replies
+  * do not pair by position, one example stands for every example of its query in either reply: the
+  * texts of that query joined by a blank line, with all of its raw messages.
+  */
 final case class HelpExample(query: String, description: HelpEntry)
 
 /** The help of one parameter.
@@ -18,14 +21,16 @@ final case class HelpExample(query: String, description: HelpEntry)
   * @param description
   *   the parameter's own text without the texts of its values; `None` when it has none
   * @param info
-  *   the notes the help adds below the description (`singlepageonly`, ...), in the wiki's order
+  *   the notes the help adds below the description, by the item's name (`singlepageonly`, ...), in
+  *   the wiki's order
   * @param values
-  *   each value that has a text of its own, in the order of the parameter's type list; empty when
-  *   the texts could not be told apart (the whole text is then the description)
+  *   each value that has a text of its own and that the module file records, in the order of the
+  *   parameter's type list; empty when the texts could not be told apart (the whole text is then
+  *   the description)
   */
 final case class ParamHelp(
     description: Option[HelpEntry],
-    info: Vector[HelpEntry],
+    info: Vector[(String, HelpEntry)],
     values: Vector[(String, HelpEntry)]
 )
 
@@ -55,6 +60,11 @@ final case class ModuleHelp(
   * value of the parameter's type list. Anything else keeps the whole text, with all its messages,
   * and is listed as unpaired: `{path}:{param}` for a parameter (its description or info texts),
   * `{path}` for the module's description or examples. Nothing is ever paired by guess.
+  *
+  * A value's text is kept only for a value of the type list the module file records
+  * (`fromReply(reply, written)`): a parameter recorded as a plain string (`enumsAsString`) keeps
+  * none, and when its texts do not pair it keeps only its plain messages, without text, so that no
+  * value of it reaches the help file.
   */
 object Help:
 
@@ -63,9 +73,15 @@ object Help:
   private val ValueLine = ";<span[^>]*>(.+?)</span>:(.*)".r
 
   /** One module's help from its two replies, and what could not be paired: `{path}` for its
-    * description or examples, `{path}:{param}` for a parameter.
+    * description or examples, `{path}:{param}` for a parameter. Every value of the raw reply's type
+    * lists may keep its text.
     */
-  def fromReply(reply: HelpReply): (ModuleHelp, Vector[String]) =
+  def fromReply(reply: HelpReply): (ModuleHelp, Vector[String]) = fromReply(reply, reply.raw)
+
+  /** The same, keeping a value's text only when `written`, the module object as the set writes it,
+    * lists the value in the parameter's type.
+    */
+  def fromReply(reply: HelpReply, written: ujson.Value): (ModuleHelp, Vector[String]) =
     val raw = reply.raw
     val text = reply.wikitext
     val path = raw("path").str
@@ -76,7 +92,7 @@ object Help:
     val (description, descriptionPaired) =
       plain(messagesOf(raw.obj.get("description")), stringOf(text.obj.get("description")))
     val (examples, examplesPaired) = examplesOf(raw, text)
-    val parameters = parametersOf(path, raw, text)
+    val parameters = parametersOf(path, raw, text, recordedValues(written))
     val unpaired =
       Option.when(!descriptionPaired || !examplesPaired)(path).toVector ++
         parameters.collect { case Paired(name, _, false) => s"$path:$name" }
@@ -130,23 +146,26 @@ object Help:
   private def examplesOf(raw: ujson.Value, text: ujson.Value): (Vector[HelpExample], Boolean) =
     val raws = raw.obj.get("examples").map(_.arr.toVector).getOrElse(Vector.empty)
     val texts = text.obj.get("examples").map(_.arr.toVector).getOrElse(Vector.empty)
-    val paired = raws.size == texts.size &&
-      raws.zip(texts).forall((r, t) => r("query").str == t("query").str)
+    def query(example: ujson.Value) = example("query").str
+    def messages(example: ujson.Value) =
+      messagesOf(example.obj.get("description")).map(_.message)
+    def description(example: ujson.Value) = stringOf(example.obj.get("description"))
+    val paired = raws.size == texts.size && raws.map(query) == texts.map(query)
     val examples =
       if paired then
-        raws.zip(texts).map { (r, t) =>
+        raws.zip(texts).map((r, t) => HelpExample(query(t), HelpEntry(description(t), messages(r))))
+      else
+        // One example per query, in the order the queries first appear (the wikitext reply's,
+        // then the raw one's): every text and every raw message is kept, none is paired by place.
+        (texts.map(query) ++ raws.map(query)).distinct.map { q =>
           HelpExample(
-            t("query").str,
+            q,
             HelpEntry(
-              stringOf(t.obj.get("description")),
-              messagesOf(r.obj.get("description")).map(_.message)
+              texts.filter(query(_) == q).map(description).mkString(Paragraph),
+              raws.filter(query(_) == q).flatMap(messages)
             )
           )
         }
-      else
-        texts.map(t =>
-          HelpExample(t("query").str, HelpEntry(stringOf(t.obj.get("description")), Vector.empty))
-        )
     (examples, paired)
 
   private def listOf(module: ujson.Value): Vector[ujson.Value] =
@@ -154,7 +173,18 @@ object Help:
       module.obj.get(key).map(_.arr.toVector).getOrElse(Vector.empty)
     )
 
-  private def parametersOf(path: String, raw: ujson.Value, text: ujson.Value): Vector[Paired] =
+  /** The values each parameter of a module object records in its type list, by name (none for a
+    * parameter whose type is not a list).
+    */
+  private def recordedValues(module: ujson.Value): Map[String, Vector[String]] =
+    listOf(module).map(p => p("name").str -> typeValues(p)).toMap
+
+  private def parametersOf(
+      path: String,
+      raw: ujson.Value,
+      text: ujson.Value,
+      recorded: Map[String, Vector[String]]
+  ): Vector[Paired] =
     val raws = listOf(raw)
     val texts = listOf(text)
     def names(list: Vector[ujson.Value]) = list.map(_("name").str)
@@ -163,21 +193,33 @@ object Help:
         s"help of ${Shown.quoted(path)}: the raw and wikitext replies list other parameters " +
           s"(${Shown.list(names(raws))} against ${Shown.list(names(texts))})"
       )
-    raws.zip(texts).map(parameterOf)
+    raws.zip(texts).map((r, t) => parameterOf(path, r, t, recorded))
 
-  private def parameterOf(raw: ujson.Value, text: ujson.Value): Paired =
+  private def parameterOf(
+      path: String,
+      raw: ujson.Value,
+      text: ujson.Value,
+      recorded: Map[String, Vector[String]]
+  ): Paired =
+    val name = raw("name").str
     val messages = messagesOf(raw.obj.get("description"))
     val whole = stringOf(text.obj.get("description"))
-    val (info, infoPaired) = infoOf(raw, text)
+    val (info, infoPaired) = infoOf(path, name, raw, text)
+    val kept = recorded.getOrElse(name, Vector.empty)
     val (description, values, paired) =
       if messages.forall(_.forValue.isEmpty) then
         val (description, paired) = plain(messages, whole)
         (description, Vector.empty, paired)
       else
         withValues(messages, whole, typeValues(raw)) match
-          case Some((description, values)) => (description, values, true)
-          case None                        => (entry(messages, whole), Vector.empty, false)
-    Paired(raw("name").str, ParamHelp(description, info, values), paired && infoPaired)
+          case Some((description, values)) =>
+            (description, values.filter((value, _) => kept.contains(value)), true)
+          case None if messages.flatMap(_.forValue).forall(kept.contains) =>
+            (entry(messages, whole), Vector.empty, false)
+          case None =>
+            // The whole text holds values the module file does not record: none of it is kept.
+            (entry(messages.filter(_.forValue.isEmpty), ""), Vector.empty, false)
+    Paired(name, ParamHelp(description, info, values), paired && infoPaired)
 
   private def typeValues(raw: ujson.Value): Vector[String] = raw.obj.get("type") match
     case Some(list: ujson.Arr) => list.value.toVector.collect { case ujson.Str(v) => v }
@@ -212,21 +254,34 @@ object Help:
       (entry(plainMessages, parts.dropRight(1).mkString(Paragraph)), values)
     }
 
-  /** The info texts of a parameter by position, or all of them as one when the replies differ. */
-  private def infoOf(raw: ujson.Value, text: ujson.Value): (Vector[HelpEntry], Boolean) =
+  /** The info items of a parameter by name, paired by position, and whether every item's text has
+    * as many paragraphs as messages. Two replies whose items differ in names or in order are
+    * refused: an item is never given a text of another name.
+    */
+  private def infoOf(
+      path: String,
+      param: String,
+      raw: ujson.Value,
+      text: ujson.Value
+  ): (Vector[(String, HelpEntry)], Boolean) =
     val raws = raw.obj.get("info").map(_.arr.toVector).getOrElse(Vector.empty)
     val texts = text.obj.get("info").map(_.arr.toVector).getOrElse(Vector.empty)
-    def name(item: ujson.Value) = item.obj.get("name").map(_.str)
-    val items = raws.map(r => messagesOf(r.obj.get("text")))
-    val strings = texts.map(t => stringOf(t.obj.get("text")))
-    if raws.size == texts.size && raws.map(name) == texts.map(name) then
-      val entries = items.zip(strings).map((m, t) => HelpEntry(t, m.map(_.message)))
-      (entries, items.zip(strings).forall((m, t) => agrees(m.size, t)))
-    else
-      (
-        entry(items.flatten, strings.mkString(Paragraph)).toVector,
-        false
+    def names(items: Vector[ujson.Value]) = items.map(_("name").str)
+    if names(raws) != names(texts) then
+      throw IllegalArgumentException(
+        s"help of ${Shown.quoted(path)}: parameter ${Shown.quoted(param)}: the raw and wikitext " +
+          s"replies give other info items (${Shown.list(names(raws))} against " +
+          s"${Shown.list(names(texts))})"
       )
+    val items = raws.zip(texts).map { (r, t) =>
+      val messages = messagesOf(r.obj.get("text"))
+      val string = stringOf(t.obj.get("text"))
+      (r("name").str, messages, string)
+    }
+    (
+      items.map((name, messages, string) => name -> HelpEntry(string, messages.map(_.message))),
+      items.forall((_, messages, string) => agrees(messages.size, string))
+    )
 
   private def messageJson(message: HelpMessage): ujson.Value =
     ujson.Obj("key" -> message.key, "params" -> ujson.copy(message.params))
@@ -243,7 +298,11 @@ object Help:
   private def parameterJson(name: String, help: ParamHelp): ujson.Value =
     ujson.Obj.from(
       Vector(
-        Some("info" -> ujson.Arr.from(help.info.map(entryJson))),
+        Some(
+          "info" -> ujson.Arr.from(help.info.map { (name, text) =>
+            ujson.Obj("name" -> name, "text" -> entryJson(text))
+          })
+        ),
         Some("name" -> ujson.Str(name)),
         Some(
           "values" -> ujson.Arr.from(help.values.map { (value, text) =>
@@ -294,7 +353,7 @@ object Help:
       parameters = json("parameters").arr.toVector.map { p =>
         p("name").str -> ParamHelp(
           description = p.obj.get("description").map(entryFrom),
-          info = p("info").arr.toVector.map(entryFrom),
+          info = p("info").arr.toVector.map(i => i("name").str -> entryFrom(i("text"))),
           values = p("values").arr.toVector.map(v => v("value").str -> entryFrom(v("text")))
         )
       }

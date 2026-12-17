@@ -146,9 +146,19 @@ class HelpSpec extends AnyFlatSpec with Matchers:
   it should "keep a parameter's info texts with their messages" in {
     val (help, _) = Help.fromReply(replyOf("query+revisions"))
     val info = help.parameters.toMap.apply("limit").info
-    info.map(_.text) shouldBe Vector("May only be used with a single page (mode #2).")
-    info.flatMap(_.messages).map(_.key) shouldBe
+    info.map((name, _) => name) shouldBe Vector("singlepageonly")
+    info.map((_, entry) => entry.text) shouldBe
+      Vector("May only be used with a single page (mode #2).")
+    info.flatMap((_, entry) => entry.messages).map(_.key) shouldBe
       Vector("apihelp-query+revisions-paraminfo-singlepageonly")
+  }
+
+  it should "refuse replies whose info items have other names, naming the parameter" in {
+    val reply = replyOf("query+revisions")
+    parameter(reply.wikitext, "limit")("info")(0)("name") = "other"
+    val message = intercept[IllegalArgumentException](Help.fromReply(reply)).getMessage
+    message should (include("\"limit\"") and include("info") and include("singlepageonly") and
+      include("other"))
   }
 
   it should "give the parameters, templated ones included, in the module's order" in {
@@ -196,8 +206,58 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     }
     val (help, unpaired) = Help.fromReply(reply)
     help.examples.map(_.description.text) should have size 2
-    help.examples.flatMap(_.description.messages) shouldBe empty
+    help.examples.flatMap(_.description.messages).map(_.key) shouldBe
+      Vector("apihelp-query+categorymembers-example-generator")
     unpaired shouldBe Vector("query+samples")
+  }
+
+  it should "keep every raw message of examples in another order, each with its own query" in {
+    val reply = changed("query+samples") { reply =>
+      val reversed = reply.raw("examples").arr.reverse
+      reply.raw("examples") = ujson.Arr.from(reversed)
+    }
+    val (help, unpaired) = Help.fromReply(reply)
+    help.examples.map(e => e.query -> e.description.messages.map(_.key)) shouldBe Vector(
+      "action=query&list=categorymembers&cmtitle=Category:Physics" ->
+        Vector("apihelp-query+categorymembers-example-simple"),
+      "action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info" ->
+        Vector("apihelp-query+categorymembers-example-generator")
+    )
+    help.examples.head.description.text should startWith("Get first 10 pages")
+    unpaired shouldBe Vector("query+samples")
+  }
+
+  "fromReply with the module as written" should "keep no value text for a string parameter" in {
+    val reply = replyOf("query+categorymembers")
+    val written = ujson.copy(reply.raw)
+    parameter(written, "prop")("type") = "string"
+    val (help, unpaired) = Help.fromReply(reply, written)
+    val prop = help.parameters.toMap.apply("prop")
+    prop.values shouldBe empty
+    prop.description.map(_.text) shouldBe Some("Which pieces of information to include:")
+    unpaired shouldBe empty
+  }
+
+  it should "keep only the values the written type lists" in {
+    val reply = replyOf("query+categorymembers")
+    val written = ujson.copy(reply.raw)
+    parameter(written, "prop")("type") = ujson.Arr("ids", "title")
+    val (help, _) = Help.fromReply(reply, written)
+    help.parameters.toMap.apply("prop").values.map((value, _) => value) shouldBe
+      Vector("ids", "title")
+  }
+
+  it should "keep neither text nor value messages of a string parameter that does not pair" in {
+    val reply = replyWithBlankLineIn("query+samples", "prop")
+    val written = ujson.copy(reply.raw)
+    parameter(written, "prop")("type") = "string"
+    val (help, unpaired) = Help.fromReply(reply, written)
+    val prop = help.parameters.toMap.apply("prop")
+    prop.values shouldBe empty
+    prop.description.map(_.text) shouldBe Some("")
+    prop.description.toVector.flatMap(_.messages).map(_.key) shouldBe
+      Vector("apihelp-query+categorymembers-param-prop")
+    unpaired shouldBe Vector("query+samples:prop")
   }
 
   it should "refuse two replies of different modules" in {

@@ -371,18 +371,22 @@ object Snapshot:
 
   private val NoHelp = "a recording needs help for every module"
 
-  /** The help of every kept path, from its replies, and the texts that could not be paired. */
+  /** The help of every kept module, from its replies, and the texts that could not be paired. A
+    * value keeps its text only when the module as written lists it, so a parameter recorded as a
+    * string (`enumsAsString`) keeps none and the help file agrees with the module file.
+    */
   private def helpOf(
-      paths: Vector[String],
+      kept: Vector[ujson.Obj],
       help: Map[String, HelpReply]
   ): Vector[(ModuleHelp, Vector[String])] =
     if help.isEmpty then throw IllegalArgumentException(s"$NoHelp; the crawl gave none")
-    paths.map { path =>
+    kept.map { written =>
+      val path = written("path").str
       val reply = help.getOrElse(
         path,
         throw IllegalArgumentException(s"$NoHelp; there is none for '${printable(path)}'")
       )
-      val paired = Help.fromReply(reply)
+      val paired = Help.fromReply(reply, written)
       val (module, _) = paired
       if module.path != path then
         throw IllegalArgumentException(
@@ -411,7 +415,7 @@ object Snapshot:
       .sortBy(_.kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
     validatePaths(normalised.map(_.kept.value.get("path")))
     val paths = normalised.map(_.kept("path").str).toVector
-    val helps = helpOf(paths, help)
+    val helps = helpOf(normalised.map(_.kept).toVector, help)
     val files = paths.zip(normalised.map(n => render(n.kept)))
     val helpFiles = paths.zip(helps.map((h, _) => render(Help.toJson(h))))
     val unpaired = helps.flatMap((_, u) => u)

@@ -37,12 +37,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   /** The two help replies of a module as a crawl reads them: a message and a text for the module
     * and each parameter, and one more of each for every value of an enumeration.
     */
-  private def helpOf(module: ujson.Value): HelpReply = helpOf(module, Set.empty)
-
-  /** The replies with no value text for the parameters named in `plain` (until Task 5 drops the
-    * value text of a parameter recorded as a string, the read check refuses it).
-    */
-  private def helpOf(module: ujson.Value, plain: Set[String]): HelpReply =
+  private def helpOf(module: ujson.Value): HelpReply =
     val path = module("path").str
     def message(key: String): ujson.Obj = ujson.Obj("key" -> key, "params" -> ujson.Arr(path))
     val raw = ujson.copy(module)
@@ -52,9 +47,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     for key <- Vector("parameters", "templatedparameters") if module.obj.contains(key) do
       raw(key).arr.zip(text(key).arr).foreach { (r, t) =>
         val name = r("name").str
-        val values =
-          if plain(name) then Vector.empty
-          else r("type").arrOpt.map(_.map(_.str).toVector).getOrElse(Vector.empty)
+        val values = r("type").arrOpt.map(_.map(_.str).toVector).getOrElse(Vector.empty)
         val valueMessages = values.map { v =>
           val m = message(s"apihelp-$path-paramvalue-$name-$v")
           m("forvalue") = v
@@ -419,12 +412,11 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Files.writeString(dir.resolve("set.json"), setJson)
     val module = ujson.read(raw)
     edit(module)
-    Snapshot.write(
+    written(
       dir,
       config.copy(enumsAsString = names.toVector),
       "1.43.5",
       Seq(module),
-      Map("query+samples" -> helpOf(module, names.toSet)),
       LocalDate.parse("2026-11-30")
     )
     dir
@@ -448,6 +440,29 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val templated = Snapshot.read(writtenWith("contentformat-{slot}")()).modules.head
     templated.templated.head.typeName shouldBe "string"
     templated.parameters(0).typeName shouldBe "enum"
+  }
+
+  it should "write no value text for a listed enum whose values have messages, and read it back" in {
+    val dir = writtenWith("prop", "contentformat-{slot}")()
+    val reply = helpOf(ujson.read(raw))
+    reply
+      .raw("parameters")
+      .arr
+      .find(_("name").str == "prop")
+      .get("description")
+      .arr
+      .exists(
+        _.obj.contains("forvalue")
+      ) shouldBe true
+    val help = Snapshot.read(dir).help("query+samples")
+    val prop = help.parameters.toMap.apply("prop")
+    prop.values shouldBe empty
+    prop.description.map(_.text) shouldBe Some("Text of prop.")
+    prop.description.toVector.flatMap(_.messages).map(_.key) shouldBe
+      Vector("apihelp-query+samples-param-prop")
+    help.parameters.toMap.apply("contentformat-{slot}").values shouldBe empty
+    val file = Files.readString(helpFile(dir, "query+samples"), StandardCharsets.UTF_8)
+    file should (not include "paramvalue" and not include "Value ids" and not include "text/x-wiki")
   }
 
   it should "ignore a listed name whose parameter is not an enum" in {
