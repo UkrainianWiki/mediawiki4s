@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.ListModule
 import ua.org.wikimedia.mediawiki4s.query.RowOf
 
+import BindingSupport.mainSlot
 import BindingSupport.objectOf
 import BindingSupport.propParameter
 import BindingSupport.sized
@@ -31,15 +32,17 @@ export generated.AllDeletedRevisionsParams
   */
 object AllDeletedRevisions:
 
-  /** `adrlimit=max` is sent unless `params` set a limit; `params` name the user or the page range.
-    * A page reads with its revisions, newest first unless the params say otherwise.
+  /** `adrlimit=max` is sent unless `params` set a limit, and `adrslots=main` with content unless
+    * they name the slots; `params` name the user or the page range. A page reads with its
+    * revisions, newest first unless the params say otherwise.
     */
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: AllDeletedRevisionsParams
   ): ListModule[DeletedPage[RowOf[N, V]]] =
     val meta = AllDeletedRevisionsParams.meta
-    ListModule(meta.name, propParameter(meta, fields, sized(meta, params.toParams))) { item =>
+    val own = sized(meta, params.toParams)
+    ListModule(meta.name, propParameter(meta, fields, own) ++ mainSlot(meta, fields, own)) { item =>
       val page = objectOf(item, meta.name)
       DeletedPage(
         pageId = page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L),
