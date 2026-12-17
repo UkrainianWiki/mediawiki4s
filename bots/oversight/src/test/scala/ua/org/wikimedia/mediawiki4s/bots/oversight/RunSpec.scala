@@ -494,8 +494,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
     saved.size should be >= 2
     fake.text("Article") shouldBe Some("INTRO\nend")
     val matcher = Matcher(Seq(Street))
-    saved.filter((_, text, _) => matcher.matches(text)).map(_._3) should not be empty
-    all(saved.filter((_, text, _) => matcher.matches(text)).map(_._3)) shouldBe
+    saved.collect { case (_, text, hidden) if matcher.matches(text) => hidden } should not be empty
+    all(saved.collect { case (_, text, hidden) if matcher.matches(text) => hidden }) shouldBe
       Hidden(true, false, false, true)
     terminal.lines.find(_.startsWith("wiki a: ")).get should not include "check"
     terminal.text should include("revisions saved on the way that carry a string: 1, 1 hidden")
@@ -685,18 +685,16 @@ object RunSpec:
     private val printed = ConcurrentLinkedQueue[String]()
     private val asked = ConcurrentLinkedQueue[String]()
     private val ordered = ConcurrentLinkedQueue[String]()
-    private var left = strings
+    private val left = ConcurrentLinkedQueue[String](strings.asJava)
     def readHidden(prompt: String): String =
       asked.add(prompt)
       ordered.add(s"prompt: $prompt")
-      val next = left.headOption.getOrElse("")
-      left = left.drop(1)
-      next
+      Option(left.poll()).getOrElse("")
     def readLine(prompt: String): String =
       asked.add(prompt)
       ordered.add(s"prompt: $prompt")
       answer(prompt)
-    def println(line: String): Unit =
+    def println(line: String): Unit = // scalafix:ok DisableSyntax.println
       printed.add(line)
       ordered.add(s"line: $line")
 

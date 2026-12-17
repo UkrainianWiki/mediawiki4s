@@ -1,8 +1,7 @@
 # Code-style tooling
 
 What checks the rules of [CONTRIBUTING.md](../CONTRIBUTING.md#code-style) automatically, why these
-tools and settings were chosen, what was tried and left out, and what remains before the library is
-checked as the bots are. Versions are those of the build: Scala 3.9.0, sbt 1.13.1, Scalafmt 3.11.5,
+tools and settings were chosen and what was tried and left out. Versions are those of the build: Scala 3.9.0, sbt 1.13.1, Scalafmt 3.11.5,
 sbt-scalafix 0.14.10.
 
 ## What runs
@@ -10,10 +9,16 @@ sbt-scalafix 0.14.10.
 | Check | Where | How |
 |---|---|---|
 | Scalafmt | every project | `sbt scalafmtCheckAll scalafmtSbtCheck` (CI's build job) |
-| Scalafix, `.scalafix.conf` | `codegen`, main code | `sbt "codegen/scalafixAll --check"` (CI's build job) |
-| Scalafix, `bots/.scalafix.conf`: `.scalafix.conf` with `rawRequest` and `effectPolymorphism` | `botsCommon`, `botsOversight`, main code | `sbt "bots/scalafix --check"` (CI's build job) |
-| Scalafix, `.scalafix-test.conf`: `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName` of `.scalafix.conf` | `codegen`, tests | `sbt "codegen/scalafixAll --check"` (CI's build job) |
-| Compiler warnings, fatal | `botsCommon`, `botsOversight`, `codegen` | `styleChecks` in `build.sbt`, on every compile |
+| Scalafix, `.scalafix.conf` | main code of every project but the bots and `examples`, the generated code included | `sbt "scalafixAll --check"` (CI's build job) |
+| Scalafix, `bots/.scalafix.conf`: `.scalafix.conf` with `rawRequest` and `effectPolymorphism` | `botsCommon`, `botsOversight`, main code | `sbt "scalafixAll --check"` (CI's build job) |
+| Scalafix, `.scalafix-test.conf`: `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName` of `.scalafix.conf` | tests of every project | `sbt "scalafixAll --check"` (CI's build job) |
+| Compiler warnings, fatal | every project but the aggregates (`styleChecks` in `build.sbt`); the bots' main code also `-Wtostring-interpolated` (`botsChecks`) | on every compile |
+
+`scalafixAll` on the root runs every aggregated project's main code and tests, each with its own
+configuration (`smoke/` is a build of its own and not among them). `examples` is the code of the
+README and the migration guide, word for word (`DocSnippetsSpec`): its main code takes the
+compiler's checks but not Scalafix (`Compile / scalafix / unmanagedSources := Seq.empty`), which
+would flag the `println`s and the numbers (`limit(5)`) the documents show; its spec is checked.
 
 The rules of `.scalafix.conf`:
 
@@ -42,8 +47,11 @@ A deliberate exception names its rule on its line, with the reason in a comment 
 `// scalafix:ok DisableSyntax.println` (the console's `Terminal` and `ConsoleOperator`, the
 generator's `Main`) or
 `// scalafix:ok DisableSyntax.rawRequest` (a read the bindings cannot make yet, with the binding it
-waits for). A marker at the end of an expression that spans several lines covers the whole
-expression.
+waits for) or `// scalafix:ok DisableSyntax.null` (reflection's read of a static field, a missing
+console under test). A marker at the end of an expression that spans several lines covers the whole
+expression. A file whose purpose is the exception says so once, at its top:
+`// scalafix:off DisableSyntax.var` in the bot's `FakeSite`, an in-memory wiki whose state is
+mutable by design.
 
 `rawRequest` is a text pattern, so it does not see a raw read that uses none of its names: reading
 `response.body` of a binding's answer, or `wiki.pager` of an `ApiRequest` built elsewhere. Review
@@ -85,7 +93,7 @@ catches those.
   ids freely. `NoMagicNumber` would flag every expected count, and the semantic rules would rewrite
   specs for no reader's benefit, so tests take `.scalafix-test.conf` (`Test / scalafixConfig` in
   `styleChecks`): `DisableSyntax` with its regexes, `NestedFlatMap` and `NoQualifiedName`, which `scalafixAll` runs
-  beside the main code's configuration. The bots still run `scalafix` on main code only.
+  beside the main code's configuration.
 
 ## Left out
 
@@ -124,63 +132,9 @@ catches those.
   names: `m.group("name")` on a match taken from the vector fails with `No match found`. Read the
   named groups while iterating (`.map(m => …)` before `.toVector`).
 
-## Before the library is checked too
+## A new project
 
-Measured on the branch that introduced the checks, with the bots' compiler options (without
-`-Werror`) and the syntactic rules, main code only:
-
-Scalafix findings (`DisableSyntax`, `NestedFlatMap`, `NoMagicNumber`; the semantic rules not run):
-
-| Project | `._N` | nested `flatMap` | magic number | `var` | `null` | `return` | `println(` | `val` pattern |
-|---|---|---|---|---|---|---|---|---|
-| `model` | 5 | 0 | 5 | 2 | 0 | 0 | 0 | 0 |
-| `core` | 21 | 15 | 25 | 7 | 1 | 0 | 0 | 0 |
-| `core`, generated | 336 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `testkit` | 2 | 0 | 4 | 0 | 1 | 0 | 0 | 0 |
-| `cats`, `zio`, `pekko` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `ext-wikibase` | 1 | 0 | 2 | 0 | 0 | 0 | 0 | 0 |
-| `ext-wikibase`, generated | 105 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `ext-wikimedia` | 0 | 0 | 1 | 0 | 1 | 0 | 0 | 0 |
-| `ext-wikimedia`, generated | 60 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| `codegen` | 34 | 0 | 11 | 9 | 4 | 1 | 4 | 2 |
-| `examples` | 0 | 0 | 10 | 0 | 0 | 0 | 35 | 0 |
-
-`NoQualifiedName`, added later, finds 13 full names in `core`'s main code and 62 in its tests, 2 in
-`testkit` and 1 in `ox`'s tests; none in the generated code, whose template imports `Instant` and
-`nowarn` since that rule.
-
-Compiler warnings, main code:
-
-| Project | interpolation (`-Wtostring-interpolated`) | value discarded or unused | unused symbol | initialisation (`-Wsafe-init`) | other |
-|---|---|---|---|---|---|
-| `model`, `cats`, `zio`, `pekko` | 0 | 0 | 0 | 0 | 0 |
-| `core` | 23 | 2 | 2 | 2 | 0 |
-| `testkit` | 5 | 1 | 0 | 0 | 0 |
-| `ext-wikimedia` | 0 | 1 | 0 | 0 | 1 (generated: an unused `@nowarn`) |
-| `ext-wikibase` | 0 | 0 | 0 | 0 | 1 (generated: an unused `@nowarn`) |
-| `codegen` | 16 | 11 | 0 | 0 | 0 |
-| `examples` | 1 | 2 | 0 | 0 | 0 |
-
-Notes on them:
-
-- The generated code's tuple accessors and its unused `@nowarn` belong to the generator: they are
-  fixed in `codegen`'s templates (and the golden files), or the generated sources are excluded as
-  above. Hand-edited generated files are never the fix.
-- `core`'s nested `flatMap`s are over an abstract `F`: 10 in `SessionCore`, 2 in `Pipeline`, one
-  each in `SiteOps`, `QueryRun` and `RevisionDelete`; each becomes a `for` with
-  `sttp.monad.syntax.*`, under the session's concurrency tests.
-- `core`'s two `-Wsafe-init` warnings are `Wiki` handing `this` to `SiteOps` and `PageOps` while
-  it is constructed; a `lazy val` or passing the parts `SiteOps` needs removes them.
-- `println(` in `examples` (the documentation's examples print by design) and in `codegen` (a
-  command-line tool) is the program's edge: a `// scalafix:ok` per line, or the rule left off for
-  those two projects.
-- `NoMagicNumber` in `core` is default arguments of the configuration (`maxLag` 5, `writeInterval`
-  10 s, the retry policy's times), HTTP status ranges (200 to 299, 429, 500 to 599) and the
-  lengths error texts are cut to (40, 200): named constants beside their use, as the rule asks.
-  The default arguments go with the rule against default arguments in the bindings.
-
-To extend the checks to a project: fix or knowingly suppress its findings, add `styleChecks` to its
-settings (with the generated-sources exclusion and `-Wconf` above for `core` and the packs), and
-add it to CI's Scalafix step. The published projects take the compiler options without a change to
-their API; a rule that rewrites public signatures (`ExplicitResultTypes`) is checked by
-`sbt compatCheck` once a baseline release exists.
+Add `styleChecks` to its settings (and `botsChecks` for a bot): its compile then fails on a warning,
+and `scalafixAll --check` reaches it through the root's aggregation. Fix or knowingly mark its
+findings first. A published project's rewrites (`ExplicitResultTypes` writes out inferred types) are
+held to its API by `sbt compatCheck`.

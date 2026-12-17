@@ -576,7 +576,8 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     )
     for (base, text) <- cases do
       withClue(text.linesIterator.next()) {
-        taggedAfter("ExampleBot", bot = true, text, base)._2.taggedByBots shouldBe empty
+        val (_, page) = taggedAfter("ExampleBot", bot = true, text, base)
+        page.taggedByBots shouldBe empty
       }
   }
 
@@ -659,7 +660,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     Finder.find(workers, sensitive, defaults, t(100)) shouldBe one
     // Each page's history is read by the worker the applier gives the page's writes to.
     read.asScala.toVector.foreach((w, page) => w shouldBe Dealing.worker(page, 3))
-    read.asScala.map(_._1).toSet shouldBe Set(0, 1, 2)
+    read.asScala.map((w, _) => w).toSet shouldBe Set(0, 1, 2)
   }
 
   it should "read the pages of different workers at once" in {

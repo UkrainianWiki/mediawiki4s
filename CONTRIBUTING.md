@@ -99,10 +99,8 @@ follows these rules:
   error type), never an `Int` status or a line it printed. Only the front end (a console, later a
   web application) turns them into text and exit codes.
 
-Tools check what they can, so far on the bots and the generator (the library has findings left to
-fix first);
-[docs/code-style-tooling.md](docs/code-style-tooling.md) gives the reasons, the tools left out and
-what remains before the library can be checked too:
+Tools check what they can, on the whole build;
+[docs/code-style-tooling.md](docs/code-style-tooling.md) gives the reasons and the tools left out:
 
 - **Scalafix** (`.scalafix.conf`, and for the bots `bots/.scalafix.conf`, which adds the raw-request
   and `F[_]` rules): `DisableSyntax` (no `var`, `null`, `return`, XML or pattern in a `val`, no
@@ -116,11 +114,12 @@ what remains before the library can be checked too:
   whose lambda ends in another `flatMap`), `NoMagicNumber` (a number other than -1, 0 and 1
   that is not the whole right-hand side of a `val`, in the expression of a capitalised `val` or an
   argument of an enum case's parent) and `NoQualifiedName` (a name written from `java`, `javax`,
-  `scala` or `ua` outside an import, export or package clause). Run
-  `sbt "bots/scalafix --check" "codegen/scalafixAll --check"`, which CI's build job runs (tests take
-  the lighter `.scalafix-test.conf`: `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName`); `sbt bots/scalafix`
-  applies what a rule can rewrite (imports, redundant syntax). A deliberate exception carries a
-  reason and `// scalafix:ok {Rule}` on its line.
+  `scala` or `ua` outside an import, export or package clause). Run `sbt "scalafixAll --check"`,
+  which CI's build job runs: every project's main code (`examples`' is the documents' code and
+  left out) and, with the lighter `.scalafix-test.conf` (`DisableSyntax`, `NestedFlatMap` and
+  `NoQualifiedName`), its tests; `sbt {project}/scalafix` applies what a rule can rewrite (imports,
+  result types, redundant syntax). A deliberate exception carries a reason and
+  `// scalafix:ok {Rule}` on its line.
 - **The compiler** (`styleChecks` in `build.sbt`): `-Wunused:all`, `-Wvalue-discard`,
   `-Wnonunit-statement`, `-Wimplausible-patterns`, `-Wsafe-init`, `-Wshadow:all` and
   `-Wrecurse-with-default` with `-Werror`; tests leave out the three that ScalaTest's matchers and
