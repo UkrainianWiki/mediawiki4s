@@ -153,7 +153,7 @@ object GlobalUserInfo:
       case Some(value) => objectOf(value, meta.name)
       case None        =>
         throw IllegalArgumentException(
-          s"the answer has no ${meta.name}: ${response.body.toString.take(200)}"
+          s"the answer has no ${meta.name}: ${ApiResponse.shown(response.body)}"
         )
     Option.unless(flagOf(account, "missing"))(fields.decode(account))
 

@@ -79,7 +79,7 @@ object AbuseLog:
       entry.value.get("result") match
         case Some(ujson.Str(text)) => text.split(',').toVector.filter(_.nonEmpty)
         case other                 =>
-          throw IllegalArgumentException(s"key result is not a text: ${other.toString.take(200)}")
+          throw IllegalArgumentException(s"key result is not a text: ${ApiResponse.shown(other)}")
     }
 
   /** `aflprop=timestamp`. */
@@ -104,7 +104,21 @@ object AbuseLog:
     required[ujson.Value]("details", Gate.anyOf("details"))
 
   /** The server's default props: `ids|user|title|action|result|timestamp|hidden|revid`. */
-  val default: Fields[("id", "filterId", "user", "ns", "title", "action", "result", "timestamp", "hidden", "revid"), (Long, Option[String], String, Int, String, String, Vector[String], Instant, Boolean, Option[Long])] = ids ++ user ++ title ++ action ++ result ++ timestamp ++ hidden ++ revid
+  val default: Fields[
+    ("id", "filterId", "user", "ns", "title", "action", "result", "timestamp", "hidden", "revid"),
+    (
+        Long,
+        Option[String],
+        String,
+        Int,
+        String,
+        String,
+        Vector[String],
+        Instant,
+        Boolean,
+        Option[Long]
+    )
+  ] = ids ++ user ++ title ++ action ++ result ++ timestamp ++ hidden ++ revid
 
   /** The whole log, with [[default]]. */
   def apply(): ListModule[default.Row] = apply(default)

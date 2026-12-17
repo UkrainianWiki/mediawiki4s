@@ -79,7 +79,10 @@ object SiteMatrix:
       flag("fishbowl", Gate.Always) ++ flag("nonglobal", Gate.Always)
 
   /** The server's default site props, `url|dbname|code|sitename`, with the states. */
-  val default: Fields[("url", "dbname", "code", "sitename", "closed", "restricted", "fishbowl", "nonglobal"), (String, String, String, String, Boolean, Boolean, Boolean, Boolean)] = url ++ dbname ++ code ++ sitename ++ states
+  val default: Fields[
+    ("url", "dbname", "code", "sitename", "closed", "restricted", "fishbowl", "nonglobal"),
+    (String, String, String, String, Boolean, Boolean, Boolean, Boolean)
+  ] = url ++ dbname ++ code ++ sitename ++ states
 
   /** Every wiki, with [[default]]. */
   def apply(): PagedCall[default.Row] = apply(default)
@@ -122,7 +125,7 @@ object SiteMatrix:
     val matrix = objectOf(
       response.body.objOpt.flatMap(_.get(meta.name)).getOrElse {
         throw IllegalArgumentException(
-          s"the answer has no ${meta.name}: ${response.body.toString.take(200)}"
+          s"the answer has no ${meta.name}: ${ApiResponse.shown(response.body)}"
         )
       },
       meta.name
@@ -130,7 +133,7 @@ object SiteMatrix:
     def sitesOf(list: ujson.Value, where: String) = list match
       case ujson.Arr(items) => items.iterator.map(s => fields.decode(objectOf(s, where))).toVector
       case other            =>
-        throw IllegalArgumentException(s"$where is not an array: ${other.toString.take(200)}")
+        throw IllegalArgumentException(s"$where is not an array: ${ApiResponse.shown(other)}")
     val languages = matrix.value.iterator
       .collect {
         case (key, group) if key != Count && key != Specials =>

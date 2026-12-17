@@ -191,7 +191,7 @@ object GlobalStatusError:
       stateAfter: Option[GlobalAccountState]
   ): GlobalStatusError =
     val typed = fromApi(error, stateAfter)
-    if typed.getCause == null then typed.initCause(error)
+    if Option(typed.getCause).isEmpty then typed.initCause(error): Unit
     typed
 
   private def fromApi(error: ApiError, state: Option[GlobalAccountState]): GlobalStatusError =
