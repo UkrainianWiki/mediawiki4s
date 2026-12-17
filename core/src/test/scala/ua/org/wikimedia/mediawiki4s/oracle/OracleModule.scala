@@ -35,6 +35,10 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
   *   binding needs one of them
   * @param targets
   *   the parameters that name the seeded pages, revisions or users, as an example gets them
+  * @param exampleTarget
+  *   the page an example that names one page gets: the title of the module's own state
+  *   ([[Catalogue.FileTwoVersions]] for `imageinfo`, [[Catalogue.Linking]] for the modules whose
+  *   rows it holds, [[Catalogue.OrdinaryPage]] for the others)
   * @param targetParams
   *   the example parameters the targets replace (`titles`, `pageids`, `revids`, `ucuser`, …); a
   *   list module's generator form names them with the prefix `g`
@@ -49,5 +53,6 @@ final case class OracleModule(
     restrictedValues: Set[String],
     excludedValues: Set[String],
     targets: Seeded => Vector[(String, ParamValue)],
-    targetParams: Set[String]
+    targetParams: Set[String],
+    exampleTarget: Seeded => String
 )

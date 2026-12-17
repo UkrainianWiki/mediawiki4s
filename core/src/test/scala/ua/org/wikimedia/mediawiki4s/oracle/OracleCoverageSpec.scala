@@ -209,17 +209,45 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
       case other => fail(s"no examples: $other")
   }
 
-  it should "give an example that names one page one target, and one that names several all" in {
-    val module = byPath("query+revisions")
-    val requests = Examples.of("query+revisions").map { case (index, params) =>
-      index -> Examples.request(module, seeded, params).flatMap(_.params.toMap.get("titles"))
-    }
-    requests shouldBe Vector(
+  it should "give an example that names one page the page in the module's state" in {
+    def titlesOf(path: String): Vector[(Int, Option[ParamValue])] =
+      Examples.of(path).map { case (index, params) =>
+        index -> Examples
+          .request(byPath(path), seeded, params)
+          .flatMap(_.params.toMap.get("titles"))
+      }
+    titlesOf("query+revisions") shouldBe Vector(
       0 -> Some(Multi(SeededTitles.sorted)),
-      1 -> Some(Multi(SeededTitles.sorted.take(1))),
-      2 -> Some(Multi(SeededTitles.sorted.take(1))),
-      3 -> Some(Multi(SeededTitles.sorted.take(1)))
+      1 -> Some(Multi(Seq(Ordinary))),
+      2 -> Some(Multi(Seq(Ordinary))),
+      3 -> Some(Multi(Seq(Ordinary)))
     )
+    titlesOf("query+info").toMap.get(0) shouldBe Some(Some(Multi(Seq(Ordinary))))
+    titlesOf("query+imageinfo").toMap.get(0) shouldBe Some(Some(Multi(Seq(FileTwoVersions))))
+    for path <- LinkingFamily do
+      withClue(path)(titlesOf(path).toMap.get(0) shouldBe Some(Some(Multi(Seq(Linking)))))
+    titlesOf("query+categoryinfo").toMap.get(0) shouldBe Some(Some(Multi(SeededTitles.sorted)))
+  }
+
+  it should "name each module's example page by its state" in {
+    for module <- OracleModules.all do
+      val expected =
+        if module.path == "query+imageinfo" then FileTwoVersions
+        else if LinkingFamily(module.path) then Linking
+        else Ordinary
+      withClue(module.path)(module.exampleTarget(seeded) shouldBe expected)
+  }
+
+  it should "give an example that names one revision the ordinary page's current revision" in {
+    val example = Vector("action" -> "query", "prop" -> "revisions", "revids" -> "5")
+    val request =
+      Examples.request(byPath("query+revisions"), seeded, example).getOrElse(fail("no request"))
+    request.params.toMap.get("revids") shouldBe Some(Multi(Seq("12")))
+    request.params.toMap.keySet should not contain "titles"
+  }
+
+  it should "read every module's rows where its binding reads them" in {
+    OracleModules.all.map(module => module.path -> module.rows.map(_.show)).toMap shouldBe Rows
   }
 
   it should "give a list module's generator form its target with the generator prefix" in {
@@ -271,13 +299,17 @@ object OracleCoverageSpec:
   /** A typed core binding: its module's path, its object and its stated tier. */
   final case class TypedBinding(path: String, binding: AnyRef, tier: String)
 
+  /** Every binding file of `core`'s modules, each with its module and a typed tier: goal 8 stands
+    * on its own only if none is skipped.
+    */
   private lazy val typed: Vector[TypedBinding] =
-    BindingStyle.bindingObjects(files, ModulesPackage).flatMap { cls =>
-      val tier = tiers.getOrElse(BindingStyle.simpleName(cls), "")
-      BindingStyle
-        .metaOf(cls)
-        .filter(_ => Typed(tier))
-        .map(meta => TypedBinding(meta.path, cls.getField("MODULE$").get(cls), tier))
+    BindingStyle.bindingObjects(files, ModulesPackage).map { cls =>
+      val name = BindingStyle.simpleName(cls)
+      val tier = tiers.getOrElse(name, "")
+      require(Typed(tier), s"$name states no typed tier: '$tier'")
+      val meta =
+        BindingStyle.metaOf(cls).getOrElse(throw IllegalStateException(s"$name has no module"))
+      TypedBinding(meta.path, cls.getField("MODULE$").get(cls), tier)
     }
 
   lazy val typedCorePaths: Set[String] = typed.map(_.path).toSet
@@ -299,14 +331,57 @@ object OracleCoverageSpec:
   val Prefix = s"Oracle $Run/"
   val Editor = "ExampleOracle"
   val FullCategory = s"Category:${Prefix}Full"
+  val Ordinary = s"${Prefix}Ordinary"
+  val Linking = s"${Prefix}Linking"
+  val FileTwoVersions = s"File:Oracle $Run-Two versions.png"
+
+  /** The prop modules whose rows the linking page holds. */
+  val LinkingFamily: Set[String] = Set(
+    "query+links",
+    "query+templates",
+    "query+images",
+    "query+categories",
+    "query+langlinks"
+  )
+
+  /** Where each module's rows sit. */
+  val Rows: Map[String, Option[String]] = Map(
+    "compare" -> None,
+    "expandtemplates" -> None,
+    "paraminfo" -> None,
+    "parse" -> None,
+    "query+alldeletedrevisions" -> Some("query.alldeletedrevisions[].revisions[]"),
+    "query+allpages" -> Some("query.allpages[]"),
+    "query+allrevisions" -> Some("query.allrevisions[].revisions[]"),
+    "query+allusers" -> Some("query.allusers[]"),
+    "query+backlinks" -> Some("query.backlinks[]"),
+    "query+categories" -> Some("query.pages[].categories[]"),
+    "query+categoryinfo" -> Some("query.pages[]"),
+    "query+categorymembers" -> Some("query.categorymembers[]"),
+    "query+embeddedin" -> Some("query.embeddedin[]"),
+    "query+imageinfo" -> Some("query.pages[]"),
+    "query+images" -> Some("query.pages[].images[]"),
+    "query+info" -> Some("query.pages[]"),
+    "query+langlinks" -> Some("query.pages[].langlinks[]"),
+    "query+links" -> Some("query.pages[].links[]"),
+    "query+logevents" -> Some("query.logevents[]"),
+    "query+recentchanges" -> Some("query.recentchanges[]"),
+    "query+revisions" -> Some("query.pages[].revisions[]"),
+    "query+search" -> Some("query.search[]"),
+    "query+siteinfo" -> None,
+    "query+templates" -> Some("query.pages[].templates[]"),
+    "query+usercontribs" -> Some("query.usercontribs[]"),
+    "query+userinfo" -> None,
+    "query+users" -> Some("query.users[]")
+  )
 
   private val pages: Vector[(String, StateId)] = Vector(
-    s"${Prefix}Ordinary" -> Catalogue.OrdinaryPage,
+    Ordinary -> Catalogue.OrdinaryPage,
     s"Talk:${Prefix}Ordinary" -> Catalogue.OtherNamespace,
     s"Template:${Prefix}Template" -> Catalogue.OtherNamespace,
     FullCategory -> Catalogue.FullCategory,
-    s"${Prefix}Linking" -> Catalogue.Linking,
-    s"File:Oracle $Run-Two versions.png" -> Catalogue.FileTwoVersions,
+    Linking -> Catalogue.Linking,
+    FileTwoVersions -> Catalogue.FileTwoVersions,
     s"${Prefix}User hidden" -> Catalogue.UserHidden,
     s"${Prefix}Missing" -> Catalogue.Missing
   )

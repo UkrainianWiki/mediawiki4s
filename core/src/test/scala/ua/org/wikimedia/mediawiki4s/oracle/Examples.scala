@@ -23,7 +23,8 @@ object Examples:
   private val GeneratorPrefix = "g"
 
   /** MediaWiki's examples of a module from the test classpath's `core/help/{path}.json`, as decoded
-    * wire parameters (`%XX` and `+` decoded), with their index in the help file.
+    * wire parameters (`%XX` and `+` decoded), with their index in the help file, counted before an
+    * example without a query is left out.
     */
   def of(path: String): Vector[(Int, Vector[(String, String)])] =
     CoreSnapshot
@@ -31,9 +32,10 @@ object Examples:
       .obj
       .get(ExamplesKey)
       .fold(Vector.empty[ujson.Value])(_.arr.toVector)
-      .flatMap(_.obj.get(QueryKey).map(query => parameters(query.str)))
       .zipWithIndex
-      .map((params, index) => index -> params)
+      .flatMap((example, index) =>
+        example.obj.get(QueryKey).map(query => index -> parameters(query.str))
+      )
 
   private def parameters(query: String): Vector[(String, String)] =
     query
@@ -56,18 +58,26 @@ object Examples:
     }
     pageSet.nonEmpty && pageSet.forall(!_.contains(ValueSeparator))
 
-  /** The first value of a multi-value; any other value as it is. */
-  private def firstOf(value: ParamValue): ParamValue = value match
-    case Multi(values) => Multi(values.take(1))
-    case other         => other
+  /** The page set of an example that names one page: the ordinary page's current revision when it
+    * names a revision, else the module's [[OracleModule.exampleTarget]].
+    */
+  private def onePageTarget(
+      module: OracleModule,
+      seeded: Seeded,
+      example: Vector[(String, String)]
+  ): (String, ParamValue) =
+    if example.toMap.contains(OracleModules.RevIds) then
+      OracleModules.RevIds -> Multi(Seq(OracleModules.ordinaryCurrentRevision(seeded).toString))
+    else OracleModules.Titles -> Multi(Seq(module.exampleTarget(seeded)))
 
   private def decode(text: String): String = URLDecoder.decode(text, StandardCharsets.UTF_8)
 
   /** The example as a request with the parameters of `targetParams` replaced by the module's
     * targets: in a list module's generator form (`gcmtitle`) the targets go with the prefix `g`, a
-    * page set (`titles`) without it, and only its first value when the example's own page set names
-    * one page. An example that names none of them is sent as it is, unless the module's targets are
-    * a page set, which it then lacks: None. None also for an example without an action.
+    * page set (`titles`) without it; when the example's own page set names one page, the page set
+    * is that of [[onePageTarget]]. An example that names none of them is sent as it is, unless the
+    * module's targets are a page set, which it then lacks: None. None also for an example without
+    * an action.
     */
   def request(
       module: OracleModule,
@@ -86,10 +96,13 @@ object Examples:
       def sent(params: Vector[(String, String)]): Vector[(String, ParamValue)] =
         params.map((key, value) => key -> Single(value))
       if keys.exists(names) then
-        val put = targets.map { (key, value) =>
-          if OracleModules.PageSetParams(key) then
-            key -> (if onePage(example) then firstOf(value) else value)
-          else (if generatorForm then GeneratorPrefix + key else key) -> value
+        val (pageSet, others) = targets.partition((key, _) => OracleModules.PageSetParams(key))
+        val pages =
+          if pageSet.nonEmpty && onePage(example) then
+            Vector(onePageTarget(module, seeded, example))
+          else pageSet
+        val put = pages ++ others.map { (key, value) =>
+          (if generatorForm then GeneratorPrefix + key else key) -> value
         }
         Some(ApiRequest(action, sent(rest.filterNot((key, _) => names(key))) ++ put))
       else Option.unless(needsPageSet)(ApiRequest(action, sent(rest)))

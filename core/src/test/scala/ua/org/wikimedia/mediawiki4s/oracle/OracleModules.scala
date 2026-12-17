@@ -42,9 +42,9 @@ object OracleModules:
     "upload"
   )
 
-  private val Titles = "titles"
-  private val PageIds = "pageids"
-  private val RevIds = "revids"
+  val Titles = "titles"
+  val PageIds = "pageids"
+  val RevIds = "revids"
 
   /** The parameters of `action=query` that name its page set. */
   val PageSetParams: Set[String] = Set(Titles, PageIds, RevIds)
@@ -76,6 +76,26 @@ object OracleModules:
     RecentChangesParams.meta.path -> Set(Patrolled),
     UserContribsParams.meta.path -> Set(Patrolled)
   )
+
+  /** The state of the page a one-page example gets, by module; [[Catalogue.OrdinaryPage]] for the
+    * others.
+    */
+  private val ExampleStates: Map[String, StateId] = Map(
+    ImageInfoParams.meta.path -> Catalogue.FileTwoVersions,
+    LinksParams.meta.path -> Catalogue.Linking,
+    TemplatesParams.meta.path -> Catalogue.Linking,
+    ImagesParams.meta.path -> Catalogue.Linking,
+    CategoriesParams.meta.path -> Catalogue.Linking,
+    LangLinksParams.meta.path -> Catalogue.Linking
+  )
+
+  private def exampleTargetOf(meta: ModuleMeta): Seeded => String =
+    seeded => target(seeded, ExampleStates.getOrElse(meta.path, Catalogue.OrdinaryPage))
+
+  /** The current revision of the ordinary page: the revision a one-revision example gets (the
+    * seeding records no revision's page, so it is the same for every module).
+    */
+  def ordinaryCurrentRevision(seeded: Seeded): Long = ordinaryRevisions(seeded).to
 
   private def restrictedOf(meta: ModuleMeta): Set[String] =
     Restricted.getOrElse(meta.path, Set.empty)
@@ -167,7 +187,8 @@ object OracleModules:
       restrictedValues = restrictedOf(meta),
       excludedValues = excludedOf(meta),
       targets = targets,
-      targetParams = targetParams
+      targetParams = targetParams,
+      exampleTarget = exampleTargetOf(meta)
     )
     Entry(module, Some(binding))
 
@@ -192,7 +213,8 @@ object OracleModules:
       restrictedValues = Set.empty,
       excludedValues = Set.empty,
       targets = targets,
-      targetParams = targetParams
+      targetParams = targetParams,
+      exampleTarget = exampleTargetOf(meta)
     )
     Entry(module, None)
 
@@ -361,7 +383,7 @@ object OracleModules:
       AllRevisionsParams.meta,
       // its rows are Revisions' rows, selected by Revisions' fields
       Revisions,
-      listRows("allrevisions"),
+      path("query.allrevisions[].revisions[]"),
       NoBaseline,
       single(AllRevisionsParams.meta, "user")(editor),
       wires(AllRevisionsParams.meta, "user")
