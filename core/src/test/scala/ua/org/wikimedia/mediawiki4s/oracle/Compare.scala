@@ -94,7 +94,8 @@ object Compare:
   private def neverSent(observed: Observed, probe: ProbeResult): Vector[Finding] =
     val missing = sorted(probe.reads.filterNot(observed.keys.contains))
     val noKey =
-      if keyLeaves(probe.reads).isEmpty then Vector(deepest(probe.reads)) else Vector.empty
+      if keyLeaves(observed, probe.reads).isEmpty then Vector(deepest(probe.reads))
+      else Vector.empty
     (missing ++ noKey).distinct.map(Finding.NeverSent(probe.unit.module, probe.unit.label, _))
 
   /** Goal 4. */
@@ -102,7 +103,7 @@ object Compare:
     probe.unit.gate.fold(Vector.empty[Finding]) { gate =>
       val values = observed.keys.values.flatMap(_.presentWith).toSet -- FixedRow
       for
-        path <- sorted(keyLeaves(probe.reads))
+        path <- sorted(keyLeaves(observed, probe.reads))
         facts <- observed.keys.get(path).toVector
         seen = facts.presentWith
         if seen.nonEmpty && seen != FixedRow
@@ -130,6 +131,10 @@ object Compare:
     )
 
   private def accepts(entry: Accepted, finding: Finding, units: Vector[ProbeResult]): Boolean =
+    finding.acceptable && matches(entry, finding, units)
+
+  /** Whether the entry names the finding (an `Unread` entry also the paths under it). */
+  private def matches(entry: Accepted, finding: Finding, units: Vector[ProbeResult]): Boolean =
     (finding, entry) match
       case (
             Finding.OptionNeverAbsent(module, label, path),
@@ -157,9 +162,23 @@ object Compare:
   private def leaves(reads: Set[KeyPath]): Set[KeyPath] =
     reads.filterNot(path => reads.exists(other => other != path && path.isPrefixOf(other)))
 
-  /** The leaves that name a key, not the elements of an array. */
-  private def keyLeaves(reads: Set[KeyPath]): Set[KeyPath] =
-    leaves(reads).filter(_.segments.lastOption.exists(_ != KeyPath.Elements))
+  /** The leaves that name a key; a leaf `x[]` whose elements are all scalars stands for the key `x`
+    * (an array of strings is read element by element), one of objects (rows) for none.
+    */
+  private def keyLeaves(observed: Observed, reads: Set[KeyPath]): Set[KeyPath] =
+    leaves(reads).flatMap { leaf =>
+      if leaf.segments.lastOption.exists(_ != KeyPath.Elements) then Set(leaf)
+      else if scalarElements(observed, leaf) then parent(leaf).toSet
+      else Set.empty
+    }
+
+  private def scalarElements(observed: Observed, elements: KeyPath): Boolean =
+    observed.keys
+      .get(elements)
+      .exists(facts =>
+        facts.types.nonEmpty &&
+          facts.types.forall(kind => kind != JsonType.Object && kind != JsonType.List)
+      )
 
   private def deepest(reads: Set[KeyPath]): KeyPath =
     reads.toVector

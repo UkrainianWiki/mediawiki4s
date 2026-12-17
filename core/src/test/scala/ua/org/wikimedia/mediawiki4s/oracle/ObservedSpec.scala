@@ -165,7 +165,7 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     observed.own should contain(path("query.pages[].touched"))
   }
 
-  it should "see a zero or an empty value under the rows, but not in a baseline answer" in {
+  it should "see a zero or an empty value in a seeded row, but not in a baseline or an example" in {
     val creation = revisionsBody("""{"revid":5,"parentid":0,"comment":""}""")
     val baseline = answer(
       revisionsBody("""{"revid":5,"parentid":0,"comment":"","size":0}"""),
@@ -181,10 +181,17 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     )
     observed.keys(path("query.pages[].revisions[].parentid")).zeroOrEmptySeen shouldBe true
     observed.keys(path("query.pages[].revisions[].comment")).zeroOrEmptySeen shouldBe true
-    observed.keys(path("query.pages[].revisions[].sha1")).zeroOrEmptySeen shouldBe true
+    observed.keys(path("query.pages[].revisions[].sha1")).zeroOrEmptySeen shouldBe false
     observed.keys(path("query.pages[].revisions[].revid")).zeroOrEmptySeen shouldBe false
     observed.keys(path("query.pages[].revisions[].size")).zeroOrEmptySeen shouldBe false
     observed.keys(path("query.pages[].title")).zeroOrEmptySeen shouldBe false
+  }
+
+  it should "see no zero in a row the run did not seed" in {
+    val unseeded = answer(revisionsBody("""{"revid":99,"parentid":0}"""))
+    revisionFacts(unseeded)
+      .keys(path("query.pages[].revisions[].parentid"))
+      .zeroOrEmptySeen shouldBe false
   }
 
   it should "see no zero above the rows" in {

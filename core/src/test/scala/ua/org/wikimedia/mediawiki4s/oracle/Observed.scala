@@ -4,8 +4,9 @@ package ua.org.wikimedia.mediawiki4s.oracle
   * holding the key sent exactly `{v}` (a fixed row's `{""}` is one value); when no single-value
   * answer holds the key, the union of the props of the holding answers with the fewest values.
   * Baseline answers add nothing; examples count as presence evidence. `zeroOrEmptySeen`: some
-  * answer other than a baseline (an example too) held the key, under the rows, with the value 0 or
-  * "", the value an `optionalId` or a text field reads as none.
+  * answer that is neither a baseline nor an example held the key, under the rows, in an element
+  * with a seeded state (the state an absence would be recorded with), with the value 0 or "", the
+  * value an `optionalId` or a text field reads as none; an example is never evidence of none.
   */
 final case class KeyFacts(
     path: KeyPath,
@@ -40,10 +41,7 @@ object Observed:
         presentWith,
         absences(path, presentWith, seen, rowPath, seeded),
         held.forall(_.answer.isExample),
-        strictlyUnder(path, rowPath) &&
-          held.exists(s =>
-            !s.answer.isBaseline && KeyPath.at(s.answer.body, path).exists(zeroOrEmpty)
-          )
+        zeroOrEmptySeen(path, held, rowPath, seeded)
       )
       path -> facts
     }.toMap
@@ -77,6 +75,15 @@ object Observed:
   private def strictlyUnder(path: KeyPath, rows: Option[KeyPath]): Boolean =
     rows.forall(r => r.isPrefixOf(path) && path.segments.size > r.segments.size)
 
+  /** The key a path names under the rows, None for an array's elements or a path not under them.
+    */
+  private def keyUnder(path: KeyPath, rows: Option[KeyPath]): Option[String] =
+    path.segments.lastOption.filter(_ != KeyPath.Elements).filter(_ => strictlyUnder(path, rows))
+
+  /** The answers that count as evidence of none: neither baselines nor examples. */
+  private def counted(seen: Seq[Seen]): Seq[Seen] =
+    seen.filter(s => !s.answer.isExample && !s.answer.isBaseline)
+
   private def absences(
       path: KeyPath,
       presentWith: Set[String],
@@ -84,36 +91,53 @@ object Observed:
       rows: Option[KeyPath],
       seeded: Seeded
   ): Set[(StateId, Reader)] =
-    val key = path.segments.lastOption.filter(_ != KeyPath.Elements)
-    key.filter(_ => strictlyUnder(path, rows)).fold(Set.empty[(StateId, Reader)]) { last =>
-      seen
-        .filter(s => !s.answer.isExample && !s.answer.isBaseline)
+    keyUnder(path, rows).fold(Set.empty[(StateId, Reader)]) { last =>
+      counted(seen)
         .filter(s => s.answer.props.exists(presentWith.contains))
-        .flatMap(s => absentStates(s.answer, path, last, rows, seeded).map(_ -> s.answer.reader))
+        .flatMap { s =>
+          parents(s.answer, path, rows, seeded)
+            .filterNot(_.obj.value.contains(last))
+            .flatMap(_.state)
+            .map(_ -> s.answer.reader)
+        }
         .toSet
+    }
+
+  /** A 0 or "" at path in an element with a seeded state, in a counted answer that held it. */
+  private def zeroOrEmptySeen(
+      path: KeyPath,
+      held: Seq[Seen],
+      rows: Option[KeyPath],
+      seeded: Seeded
+  ): Boolean =
+    keyUnder(path, rows).exists { last =>
+      counted(held).exists(s =>
+        parents(s.answer, path, rows, seeded).exists(parent =>
+          parent.state.isDefined && parent.obj.value.get(last).exists(zeroOrEmpty)
+        )
+      )
     }
 
   /** A parent object reached from a row, with the state of the nearest seeded element on the way.
     */
   private final case class Parent(obj: ujson.Obj, state: Option[StateId])
 
-  private def absentStates(
+  /** The objects that hold (or would hold) the key of path, from each row of the answer. */
+  private def parents(
       answer: Answer,
       path: KeyPath,
-      last: String,
       rows: Option[KeyPath],
       seeded: Seeded
-  ): Vector[StateId] =
+  ): Vector[Parent] =
     val skip = rows.fold(0)(_.segments.size)
     val parent = path.segments.drop(skip).dropRight(1)
     val starts = rows.fold(Vector(answer.body))(KeyPath.at(answer.body, _))
-    val parents = starts.flatMap { row =>
+    starts.flatMap { row =>
       val state = row match
         case obj: ujson.Obj => seeded.stateOf(obj)
         case _              => None
       walk(row, parent, rows.fold(state.orElse(Some(StateId.Unconditional)))(_ => state), seeded)
     }
-    parents.filterNot(_.obj.value.contains(last)).flatMap(_.state)
 
   private def walk(
       value: ujson.Value,

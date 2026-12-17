@@ -55,14 +55,21 @@ class CompareSpec extends AnyFlatSpec with Matchers:
       presentWith: Set[String],
       absentIn: Set[(StateId, Reader)] = Set.empty,
       fromExamplesOnly: Boolean = false,
-      zeroOrEmptySeen: Boolean = false
-  ) = KeyFacts(at, Set(JsonType.Text), presentWith, absentIn, fromExamplesOnly, zeroOrEmptySeen)
+      zeroOrEmptySeen: Boolean = false,
+      types: Set[JsonType] = Set(JsonType.Text)
+  ) = KeyFacts(at, types, presentWith, absentIn, fromExamplesOnly, zeroOrEmptySeen)
+
+  /** The JSON types of the containers: objects, and arrays of objects. */
+  private def containerTypes(at: KeyPath): Set[JsonType] =
+    if at.segments.lastOption.contains(KeyPath.Elements) || at.segments.size == 1 then
+      Set(JsonType.Object)
+    else Set(JsonType.List)
 
   private val PageRowDepth = path("query.pages[]").segments.size
 
   /** Facts of the containers (sent with every value) and of `keys`; own: everything under rows. */
   private def observed(keys: KeyFacts*) =
-    val all = Containers.map(facts(_, Values)) ++ keys
+    val all = Containers.map(at => facts(at, Values, types = containerTypes(at))) ++ keys
     Observed(
       m,
       all.map(f => f.path -> f).toMap,
@@ -202,6 +209,7 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     val probes = Seq(probe("revid", Set(revidPath), failures = Vector("sample 0: boom")))
     Compare(seen, probes, Nil).failing shouldBe
       Vector(Finding.DecodeFailed(m, "revid", "sample 0: boom"))
+    Finding.DecodeFailed(m, "revid", "sample 0: boom").acceptable shouldBe false
   }
 
   it should "fail a unit without samples" in {
@@ -218,6 +226,32 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     )
     Compare(Observed(m, Map.empty, Set.empty), probes, Nil).failing shouldBe
       Vector(Finding.NoSample(m, "user"))
+    Finding.NoSample(m, "user").acceptable shouldBe false
+  }
+
+  private val groups = Rows / "groups"
+
+  private def groupsObserved(presentWith: Set[String]) = observed(
+    facts(groups, presentWith, types = Set(JsonType.List)),
+    facts(groups.elements, presentWith)
+  )
+
+  it should "take an array of scalars read element by element as the field's key" in {
+    val probes = Seq(probe("groups", Set(groups, groups.elements), Some(Gate.anyOf("groups"))))
+    Compare(groupsObserved(Set("groups")), probes, Nil).failing shouldBe empty
+    Compare(groupsObserved(Set("rights")), probes, Nil).failing shouldBe
+      Vector(Finding.GateMismatch(m, "groups", groups, Set("groups"), Set("rights")))
+  }
+
+  it should "find a field whose only read leaf is an array of objects never sent" in {
+    val slots = Rows / "slots"
+    val seen = observed(
+      facts(slots, Set("content"), types = Set(JsonType.List)),
+      facts(slots.elements, Set("content"), types = Set(JsonType.Object))
+    )
+    val probes = Seq(probe("content", Set(slots, slots.elements), Some(Gate.anyOf("content"))))
+    Compare(seen, probes, Nil).failing shouldBe
+      Vector(Finding.NeverSent(m, "content", slots.elements))
   }
 
   it should "find a read key no answer held" in {
