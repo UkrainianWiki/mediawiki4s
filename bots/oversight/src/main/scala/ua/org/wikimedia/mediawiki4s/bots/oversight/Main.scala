@@ -108,7 +108,6 @@ object Main:
           WikiSiteReader(o.site, if i == 0 then o.wiki else o.writers(i))
         ),
       o => o.writers.map(WikiSiteWriter(o.site, _)),
-      Parallel.threads,
       () => Instant.now()
     )
 

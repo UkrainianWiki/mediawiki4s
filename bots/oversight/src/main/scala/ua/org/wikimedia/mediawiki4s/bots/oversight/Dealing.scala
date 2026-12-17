@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import ua.org.wikimedia.mediawiki4s.bots.Parallel
+import ua.org.wikimedia.mediawiki4s.bots.FanOut
 
 /** How one wiki's work is dealt to its workers (on a wiki where the operator has `noratelimit`, one
   * logged-in `Wiki` each). A page always goes to the same worker, [[worker]] of its id, in the
@@ -13,10 +13,11 @@ private[oversight] object Dealing:
   def worker(pageId: Long, workers: Int): Int = Math.floorMod(pageId, workers.toLong).toInt
 
   /** `act` on every item, each on the worker of its page (`pageOf`), an item without a page on the
-    * next worker in turn; the workers' shares run through `parallel`, each share in the order of
-    * `items`; the results in the order of `items`.
+    * next worker in turn; the workers' shares all at once ([[FanOut.each]]), each share in the
+    * order of `items`; the results in the order of `items`. A share that fails does not stop the
+    * others: once every share has ended, the first failure in worker order is thrown.
     */
-  def deal[W, A, B](workers: Vector[W], parallel: Parallel, items: Vector[A])(
+  def deal[W, A, B](workers: Vector[W], items: Vector[A])(
       pageOf: A => Option[Long]
   )(act: (W, A) => B): Vector[B] =
     require(workers.nonEmpty, "at least one worker")
@@ -31,7 +32,8 @@ private[oversight] object Dealing:
     val jobs = shares.map { (w, share) => () =>
       share.map(next => Indexed(act(workers(w), next.item), next.index))
     }
-    parallel.all(jobs).flatten.sortBy(_.index).map(_.item)
+    val done = FanOut.each(jobs, None)(_())
+    done.map(_.fold(e => throw e, identity)).flatten.sortBy(_.index).map(_.item)
 
   /** An item with its index among the items dealt. */
   private final case class Indexed[A](item: A, index: Int)

@@ -6,7 +6,7 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
+import ua.org.wikimedia.mediawiki4s.bots.Site
 
 class ApplierSpec extends AnyFlatSpec with Matchers:
 
@@ -387,7 +387,6 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val writers = Vector.tabulate(2)(Recording(_, log))
     val out = Applier.site(
       writers,
-      Parallel.sequential,
       "ExampleVandal",
       spreadPlan,
       matcher,
@@ -435,7 +434,6 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         CleanResult(Outcome.Done)
     val out = Applier.site(
       Vector.fill(writers)(Gated()),
-      Parallel.threads,
       "ExampleVandal",
       spreadPlan,
       matcher,

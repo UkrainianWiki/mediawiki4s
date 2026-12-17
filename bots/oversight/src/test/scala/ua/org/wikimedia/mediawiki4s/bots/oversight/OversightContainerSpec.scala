@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{ApiError, Container, Wiki}
-import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Parallel, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
@@ -22,7 +22,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
 
 /** The bot end to end on the three container wikis (`MEDIAWIKI4S_CONTAINER_WIKIS=3`): an attack is
   * staged with the vandal's, the patroller's and the oversighter's sessions, then [[Run]] runs as
-  * [[Main]] wires it (one logged-in `Wiki` per writer, [[Parallel.threads]]) with a scripted
+  * [[Main]] wires it (one logged-in `Wiki` per writer, the shares on ox's `par`) with a scripted
   * terminal answering `yes`, and every wiki is read again, anonymously where a reader can see it.
   *
   *   - wiki 1: the vandal adds the string to page A, the patroller reverts it naming the vandal,
@@ -260,7 +260,6 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
           o.writers.indices.toVector
             .map(i => WikiSiteReader(o.site, if i == 0 then o.wiki else o.writers(i))),
         o => o.writers.map(WikiSiteWriter(o.site, _)),
-        Parallel.threads,
         () => Instant.now()
       )
     finally opened.asScala.foreach(o => (o.wiki +: o.writers).distinct.foreach(logOut))

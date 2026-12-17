@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.bots.Parallel
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`
@@ -120,17 +119,16 @@ object Finder:
       options: FindOptions,
       now: Instant
   ): SiteFindings =
-    find(Vector(reader), Parallel.sequential, sensitive, options, now)
+    find(Vector(reader), sensitive, options, now)
 
   /** The findings of one wiki read through `readers`, one per worker of the wiki (each logged in as
     * the operator): the account-level reads on the first, each page's reads on the worker of its
-    * page ([[Dealing]]), the workers' shares run through `parallel`. The findings are those one
-    * reader gives. Every text read is also checked for near misses ([[NearMissReader]]), whose
-    * count is `nearMisses`.
+    * page ([[Dealing]]), the workers' shares all at once. The findings are those one reader gives.
+    * Every text read is also checked for near misses ([[NearMissReader]]), whose count is
+    * `nearMisses`.
     */
   def find(
       readers: Vector[SiteReader],
-      parallel: Parallel,
       sensitive: Sensitive,
       options: FindOptions,
       now: Instant
@@ -139,11 +137,10 @@ object Finder:
     val seen = NearMisses()
     val counted =
       readers.map(NearMissReader(_, sensitive.textMatcher, sensitive.metaMatcher, seen))
-    findAll(counted, parallel, sensitive, options, now).copy(nearMisses = seen.count)
+    findAll(counted, sensitive, options, now).copy(nearMisses = seen.count)
 
   private def findAll(
       readers: Vector[SiteReader],
-      parallel: Parallel,
       sensitive: Sensitive,
       options: FindOptions,
       now: Instant
@@ -170,7 +167,7 @@ object Finder:
     (seeds.firstAction ++ options.since).minOption match
       case None     => nothing
       case Some(t0) =>
-        val found = FinderRun(readers, parallel, sensitive, options, t0).run(seeds)
+        val found = FinderRun(readers, sensitive, options, t0).run(seeds)
         nothing.copy(
           findings = found.findings,
           dirtyPages = found.dirtyPages,
