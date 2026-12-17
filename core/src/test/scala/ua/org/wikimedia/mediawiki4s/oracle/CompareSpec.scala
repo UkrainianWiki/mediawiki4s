@@ -114,6 +114,51 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     Compare(seen, probes, Seq(entry)).accepted.map(_.entry) shouldBe Vector(entry)
   }
 
+  it should "accept an Option never seen absent whose none is a value, as NoneByValue" in {
+    val seen = observed(facts(commentPath, Set("comment")))
+    val probes = Seq(
+      probe(
+        "comment",
+        Set(commentPath),
+        Some(Gate.anyOf("comment")),
+        absentAsNone = Set(commentPath)
+      )
+    )
+    val entry =
+      Accepted.NoneByValue(
+        m,
+        "comment",
+        commentPath.show,
+        "ApiQueryRevisionsBase::extractRevisionInfo"
+      )
+    val verdict = Compare(seen, probes, Seq(entry))
+    verdict.failing shouldBe empty
+    verdict.accepted shouldBe
+      Vector(Acceptance(Finding.OptionNeverAbsent(m, "comment", commentPath), entry))
+    Compare.stale(Seq(entry), verdict.accepted.map(_.entry), Seq(seen), probes) shouldBe empty
+  }
+
+  it should "accept a flag never seen absent as NoneByValue" in {
+    val minor = Rows / "minor"
+    val seen = observed(facts(minor, Set("flags")))
+    val probes =
+      Seq(probe("minor", Set(minor), Some(Gate.anyOf("flags")), absentAsNone = Set(minor)))
+    val entry = Accepted.NoneByValue(m, "minor", minor.show, "ApiQueryRevisionsBase")
+    Compare(seen, probes, Nil).failing shouldBe
+      Vector(Finding.OptionNeverAbsent(m, "minor", minor))
+    Compare(seen, probes, Seq(entry)).failing shouldBe empty
+  }
+
+  it should "accept nothing but an Option never seen absent with NoneByValue" in {
+    val probes = Seq(probe("sha1", Set.empty, Some(Gate.anyOf("sha1"))))
+    val entry = Accepted.NoneByValue(m, "sha1", Rows.show, "ApiQueryRevisionsBase")
+    val verdict = Compare(observed(), probes, Seq(entry))
+    verdict.failing shouldBe Vector(Finding.NeverSent(m, "sha1", Rows))
+    verdict.accepted shouldBe empty
+    Compare.stale(Seq(entry), verdict.accepted.map(_.entry), Seq(observed()), probes) shouldBe
+      Vector(Finding.Stale(entry))
+  }
+
   it should "pass an Option seen absent" in {
     val seen = observed(facts(commentPath, Set("comment"), Set(UserHidden -> Reader.Anonymous)))
     val probes = Seq(

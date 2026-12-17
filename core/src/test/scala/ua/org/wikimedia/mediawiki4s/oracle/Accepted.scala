@@ -12,6 +12,12 @@ enum Accepted:
     */
   case OmissionNotSeeded(module: String, label: String, path: String, state: String, php: String)
 
+  /** Accepts an `OptionNeverAbsent`, a flag's included: the server always sends the key (as the
+    * method `php` shows) and its none is a value (`0`, `""` or `false`), which the reader reads as
+    * none, as it does a missing key.
+    */
+  case NoneByValue(module: String, label: String, path: String, php: String)
+
   /** Accepts a `NeverSent`: the key is sent only in a state the run did not seed. */
   case PresenceNotSeeded(module: String, label: String, path: String, state: String)
 

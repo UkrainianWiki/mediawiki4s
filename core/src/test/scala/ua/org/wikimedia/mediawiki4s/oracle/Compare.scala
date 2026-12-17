@@ -142,6 +142,11 @@ object Compare:
           ) =>
         module == entryModule && label == entryLabel && path.show == entryPath
       case (
+            Finding.OptionNeverAbsent(module, label, path),
+            Accepted.NoneByValue(entryModule, entryLabel, entryPath, _)
+          ) =>
+        module == entryModule && label == entryLabel && path.show == entryPath
+      case (
             Finding.NeverSent(module, label, path),
             Accepted.PresenceNotSeeded(entryModule, entryLabel, entryPath, _)
           ) =>

@@ -97,6 +97,23 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     note.arr.head("reason").str shouldBe "the php says so"
   }
 
+  it should "annotate a key accepted as none by value with the method that always sends it" in {
+    val entry = Accepted.NoneByValue(
+      "query+revisions",
+      "user",
+      "query.pages[].revisions[].user",
+      "ApiQueryRevisionsBase::extractRevisionInfo"
+    )
+    val finding = Finding.OptionNeverAbsent("query+revisions", "user", userPath)
+    val out = SchemaRenderer(observed, Seq(probe), Seq(Acceptance(finding, entry)))
+    val note =
+      out("properties")("query")("properties")("pages")("items")("properties")("revisions")(
+        "items"
+      )("properties")("user")("x-accepted")
+    note.arr.head("kind").str shouldBe "NoneByValue"
+    note.arr.head("reason").str shouldBe "ApiQueryRevisionsBase::extractRevisionInfo"
+  }
+
   it should "list every acceptance of a key as a sorted array" in {
     val second = Acceptance(
       acceptance.finding,
@@ -220,6 +237,25 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     accepted should include("query+revisions: user")
     accepted should include("the php says so")
     summary.indexOf("## Failing") should be < summary.indexOf("## Accepted")
+  }
+
+  it should "write an entry of a none by value in the accepted section" in withDir { dir =>
+    val byValue = Acceptance(
+      Finding.OptionNeverAbsent("query+revisions", "user", userPath),
+      Accepted.NoneByValue("query+revisions", "user", userPath.show, "the method that sends it")
+    )
+    Report.write(
+      dir,
+      Seq(observed),
+      Seq(probe),
+      Verdict(Vector.empty, Vector(byValue)),
+      timings,
+      Seq.empty
+    )
+    val summary = Files.readString(dir.resolve("summary.md"))
+    val accepted = summary.substring(summary.indexOf("## Accepted"))
+    accepted should include("NoneByValue")
+    accepted should include("the method that sends it")
   }
 
   it should "describe a gate mismatch and a stale entry" in withDir { dir =>
