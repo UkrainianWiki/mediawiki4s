@@ -596,6 +596,55 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
   }
 
+  it should "find an account named through entities, double escapes, bidi marks or more pages" in {
+    val named = Vector(
+      "[[User&#58;SomeRealName]]",
+      "[[User&#x3A;SomeRealName]]",
+      "[[User&nbsp;talk:SomeRealName]]",
+      "title=Special:Contributions&amp;target=SomeRealName",
+      "User&#37;3ASomeRealName",
+      "User%26%2358%3BSomeRealName",
+      "User%253ASomeRealName",
+      "Special%25253AContribs%25252FSomeRealName",
+      "User\u200e:SomeRealName",
+      "[[User\u202b talk\u202c:SomeRealName]]",
+      "User&#8206;:SomeRealName",
+      "User%E2%80%8F:SomeRealName",
+      "User\u180etalk:SomeRealName",
+      "Special:Log/SomeRealName",
+      "[[Special:UserRights/SomeRealName]]",
+      "Special:ListFiles/SomeRealName",
+      "special:unblock/SomeRealName",
+      "index.php?target=SomeRealName&title=Special:Contributions",
+      "target=Some+Real+Name&limit=5&title=Special:DeletedContributions",
+      "{{ping|Example|SomeRealName}}",
+      "{{reply to|Alice|Bob|SomeRealName}}",
+      "{{ping|Example|2=SomeRealName}}",
+      "{{subst:u|SomeRealName}}",
+      "{{ safesubst: user links | SomeRealName }}",
+      "{{SUBST:Template:ping|SomeRealName}}"
+    )
+    val placeholders = Vector(
+      "[[User&#58;Example]]",
+      "[[User&nbsp;talk:Alice]]",
+      "title=Special:Contributions&amp;target=Example",
+      "User%253AExample",
+      "User\u200e:Example",
+      "Special:Log/Example",
+      "Special:Unblock/192.0.2.7",
+      "index.php?target=Example&title=Special:Contributions",
+      "target=SomeRealName&title=Special:ContributionsX",
+      "target=SomeRealName\nSpecial:Contributions on another line",
+      "{{ping|Example}}",
+      "{{ping|Example|Bob}}",
+      "{{subst:u|Example}}",
+      "{{subst:userbox|border=1}}",
+      "100%25 sure, no account"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
   it should "give the location of another text that names an account, without the name" in {
     def withParam(text: String) = optionsHelp().copy(
       parameters = Vector(

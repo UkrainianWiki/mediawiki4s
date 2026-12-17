@@ -188,10 +188,13 @@ before it is written:
   of its own module, or one that any value of its query or its description names through a user
   page or a link to one (`User:{name}`, `User talk:{name}`; an account's special page with the name
   as its subpage, `Special:Contributions/{name}`, `Contribs`, `DeletedContributions`,
-  `EmailUser`, `Block`, `CentralAuth`, or as its `target`, `Special:Contributions?target={name}`,
-  `&target=`, `wpTarget`; a template that links to an account, `{{user|{name}}}`, `{{u|…}}`,
-  `{{ping|…}}`, ...; in any case, with `_`, `+`, a Unicode space or percent-encoding for a space,
-  each run of well-formed escapes decoded even beside a malformed `%`); an example `set.json` lists
+  `EmailUser`, `Block`, `Unblock`, `CentralAuth`, `Log`, `UserRights`, `ListFiles`, or as its
+  `target`, `Special:Contributions?target={name}`, `&target=`, `wpTarget`, before or after the
+  page in one address; any unnamed or numbered argument of a template that links to an account,
+  `{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:` before it; in any case,
+  with `_`, `+`, a Unicode space or percent-encoding for a space, bidi marks dropped, and read again
+  after up to three rounds of decoding its entities, `&#58;`, `&nbsp;`, `&amp;`, and each run of
+  well-formed percent escapes, even beside a malformed `%`); an example `set.json` lists
   in `excludedExamples` is left out too;
 - any other text of the help that names an account so (a description, a note, a value's text)
   makes the crawl fail, naming the help file and the place in it but not the name, before anything

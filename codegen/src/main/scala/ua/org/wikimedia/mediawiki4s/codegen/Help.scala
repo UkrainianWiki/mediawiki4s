@@ -380,16 +380,19 @@ object Help:
   * query or its description names one through a user page or a link to one: `User:{name}`,
   * `User talk:{name}`, an account's special page with the name as its subpage
   * (`Special:Contributions/{name}`, `Contribs`, `DeletedContributions`, `EmailUser`, `Block`,
-  * `CentralAuth`) or as its `target` (`Special:Contributions?target={name}`, `&target=`,
-  * `wpTarget`), or a template that links to an account (`{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`,
-  * ...). The namespace is read in any case, a space also written `_`, `+`, a Unicode space (a
-  * non-breaking one too) or percent-encoded (each run of well-formed escapes decoded, a malformed
-  * `%` elsewhere notwithstanding), the name ending at `|`, `]`, `/`, `#`, `&` or the end. An
-  * account is accepted when it is a placeholder or a documentation address. Any other text of the
-  * help that names an account so is found by `accountLink`, and the recording refuses it rather
-  * than edit it. A licence link on a loopback host (the container's own page) is not kept. A value
-  * text of a parameter recorded as a string (`enumsAsString`) is dropped by
-  * `Help.fromReply(reply, written)`, not here.
+  * `Unblock`, `CentralAuth`, `Log`, `UserRights`, `ListFiles`) or as its `target`
+  * (`Special:Contributions?target={name}`, `&target=`, `wpTarget`, before or after the page in one
+  * address), or any unnamed or numbered argument of a template that links to an account
+  * (`{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:` before it). The
+  * namespace is read in any case, a space also written `_`, `+`, a Unicode space (a non-breaking
+  * one too) or percent-encoded, bidi marks dropped, and the text read again after up to three
+  * rounds of decoding its entities and its runs of well-formed percent escapes (a malformed `%`
+  * elsewhere notwithstanding), the name ending at `|`, `]`, `/`, `#`, `&` or the end. An account is
+  * accepted when it is a placeholder or a documentation address. Any other text of the help that
+  * names an account so is found by `accountLink`, and the recording refuses it rather than edit it.
+  * A licence link on a loopback host (the container's own page) is not kept. A value text of a
+  * parameter recorded as a string (`enumsAsString`) is dropped by `Help.fromReply(reply, written)`,
+  * not here.
   */
 object HelpFilter:
 
@@ -491,8 +494,18 @@ object HelpFilter:
   private val LoopbackIpv4 = "127."
   private val LoopbackIpv6 = Set("::1", "[::1]", "0:0:0:0:0:0:0:1", "[0:0:0:0:0:0:0:1]")
 
-  /** A space as a title reads it: white space or any Unicode space (a non-breaking one too). */
-  private val Space = "[\\s\\p{Z}]"
+  /** A space as a title reads it: white space, any Unicode space (a non-breaking one too) or the
+    * Mongolian vowel separator.
+    */
+  private val Space = "[\\s\\p{Z}\u180e]"
+
+  /** The bidi marks MediaWiki strips from a title (U+200E, U+200F, U+202A to U+202E), as characters
+    * or as the named entities `&lrm;` and `&rlm;`.
+    */
+  private val BidiMarks = "[\u200e\u200f\u202a-\u202e]|&(?:lrm|rlm);".r
+
+  /** How many times a text is decoded (entities, percent escapes) to find a name encoded twice. */
+  private val DecodeRounds = 3
 
   /** A name, up to `|`, `]`, `/`, `#`, `&`, a line break, a character no title holds (`[`, `{`,
     * `}`, `<`, `>`) or the end.
@@ -501,24 +514,43 @@ object HelpFilter:
 
   /** The special pages that name an account as their subpage or `target`, aliases included. */
   private val AccountPages =
-    "(?:contributions|contribs|deletedcontributions|emailuser|block|centralauth)"
+    "(?:contributions|contribs|deletedcontributions|emailuser|block|unblock|centralauth|log|" +
+      "userrights|listfiles)(?![\\p{L}\\p{N}])"
 
-  /** Templates that link to an account named by their first argument (`{{user|…}}`). */
+  /** An account's special page (`AccountPages`). */
+  private val AccountPage =
+    s"(?<![\\p{L}\\p{N}])special$Space*:$Space*$AccountPages"
+
+  /** What may lie between a special page and its `target` parameter in one address. */
+  private val SameAddress = "[^#\\n|\\]\\[<>{}]*?"
+
+  /** Templates that link to an account named by an unnamed argument (`{{user|…}}`). */
   private val AccountTemplates =
     s"(?:u|user[0-9]?|user$Space*links?|user$Space*tools|user-multi|ping|reply$Space*to|re)"
 
   /** The ways a text names an account, after `_` and `+` became spaces, each with the name as its
-    * one group: a user page or its talk page, an account's special page with the name as its
-    * subpage or as its `target` (`wpTarget`) parameter, and a template of `AccountTemplates`.
+    * one group: a user page or its talk page, and an account's special page with the name as its
+    * subpage or as its `target` (`wpTarget`) parameter, before or after the page in one address.
     */
   private val AccountLinks = Vector(
     s"(?iu)(?<![\\p{L}\\p{N}])user(?:$Space+talk)?$Space*:$Name",
-    s"(?iu)(?<![\\p{L}\\p{N}])special$Space*:$Space*$AccountPages$Space*/$Name",
-    s"(?iu)(?<![\\p{L}\\p{N}])special$Space*:$Space*$AccountPages$Space*[?&]" +
-      s"(?:[^#\\n|\\]\\[<>{}]*?&)?(?:wp)?target=$Name",
-    s"(?iu)\\{\\{$Space*(?:template$Space*:$Space*)?$AccountTemplates$Space*\\|$Space*" +
-      s"(?:1$Space*=)?$Name"
+    s"(?iu)$AccountPage$Space*/$Name",
+    s"(?iu)$AccountPage$Space*[?&](?:$SameAddress&)?(?:wp)?target=$Name",
+    s"(?iu)(?<![\\p{L}\\p{N}])(?:wp)?target=$Name(?=$SameAddress$AccountPage)"
   ).map(_.r)
+
+  /** A template of `AccountTemplates`, `subst:` or `safesubst:` allowed before it, with its
+    * arguments up to the first brace as the one group.
+    */
+  private val AccountTemplate =
+    (s"(?iu)\\{\\{$Space*(?:(?:safe)?subst$Space*:$Space*)?(?:template$Space*:$Space*)?" +
+      s"$AccountTemplates$Space*\\|([^{}]*)").r
+
+  /** A numbered argument's name (`2=`), which an unnamed one stands for. */
+  private val ArgumentNumber = s"^$Space*[0-9]+$Space*=".r
+
+  /** A name's part of an argument (`Name`). */
+  private val NamePart = s"^$Name".r
 
   /** A run of well-formed percent escapes. */
   private val PercentEscapes = "(?:%[0-9A-Fa-f]{2})+".r
@@ -583,18 +615,36 @@ object HelpFilter:
       new String(Character.toChars(Character.toUpperCase(first))) +
         trimmed.substring(Character.charCount(first))
 
-  /** Whether a text names an account outside the placeholders (`AccountLinks`). The text is read as
-    * it is and with every run of well-formed percent escapes decoded, so a malformed `%` elsewhere
-    * in it does not keep the decoded form from being read.
+  /** Whether a text names an account outside the placeholders (`AccountLinks`, `AccountTemplate`).
+    * The text is read as it is and as every text that up to `DecodeRounds` rounds of decoding give
+    * (its entities, `&amp;` and `&nbsp;` too, and every run of well-formed percent escapes, so a
+    * malformed `%` elsewhere in it does not keep the decoded form from being read), each with its
+    * bidi marks dropped, as MediaWiki drops them from a title.
     */
   def namesAccount(text: String): Boolean =
-    Vector(text, decodeEscapes(text)).distinct.exists { form =>
+    forms(text).exists { form =>
       val spaced = form.replace('_', ' ').replace('+', ' ')
-      AccountLinks.exists(
-        _.findAllMatchIn(spaced)
-          .map(m => canonical(m.group(1)))
-          .exists(name => name.nonEmpty && !acceptable(name))
-      )
+      names(spaced).map(canonical).exists(name => name.nonEmpty && !acceptable(name))
+    }
+
+  /** The names a text gives through `AccountLinks` and every unnamed or numbered argument of an
+    * `AccountTemplate` (a named one read whole, which fails closed).
+    */
+  private def names(text: String): Iterator[String] =
+    val linked = AccountLinks.iterator.flatMap(_.findAllMatchIn(text).map(_.group(1)))
+    val templated = AccountTemplate.findAllMatchIn(text).flatMap { m =>
+      m.group(1).split("\\|", -1).iterator.map { argument =>
+        val unnumbered = ArgumentNumber.replaceFirstIn(argument, "")
+        NamePart.findFirstMatchIn(unnumbered).fold("")(_.group(1))
+      }
+    }
+    linked ++ templated
+
+  /** The text and what up to `DecodeRounds` rounds of decoding make of it, bidi marks dropped. */
+  private def forms(text: String): Set[String] =
+    def unmarked(t: String) = BidiMarks.replaceAllIn(t, "")
+    (1 to DecodeRounds).foldLeft(Set(unmarked(text))) { (found, _) =>
+      found ++ found.flatMap(t => Set(decodeEscapes(t), HelpText.decodeEntities(t)).map(unmarked))
     }
 
   /** The text with each run of well-formed percent escapes decoded as UTF-8, the rest as it is. */
