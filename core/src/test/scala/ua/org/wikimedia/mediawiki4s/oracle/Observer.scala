@@ -86,7 +86,7 @@ final class Observer(
       planned: Planned
   ): Either[Refusal, Answer] =
     def answered(request: ApiRequest, prefix: String): Either[String, ujson.Value] =
-      try Right(Answer.merge(Observer.fragments(wiki, request)))
+      try Right(Answer.merge(Observer.fragments(wiki, request, Observer.followed(planned.shape))))
       catch case error: ApiError if !Observer.fatal(error) => Left(prefix + error.code)
     val outcome = for
       merged <- answered(planned.request, "")
@@ -104,6 +104,16 @@ object Observer:
 
   /** The most answers one request's continuation may take; past it the observation fails. */
   val MaxSteps = 50
+
+  /** Whether a shape's request is followed to the end of its continuation: every shape but an
+    * example, whose first answer shows its shape. An example names no limit, and the unfiltered
+    * lists (`logevents`, `recentchanges`, `allrevisions`) hold every earlier run's rows, so on a
+    * container seeded many times the server's default limit would take more than [[MaxSteps]]
+    * answers.
+    */
+  def followed(shape: Shape): Boolean = shape match
+    case Shape.Example(_) => false
+    case _                => true
 
   /** The code of a [[Refusal]] whose shadow's rows do not pair with its own ([[labelled]]). */
   val Unaligned = "unaligned"
@@ -256,11 +266,15 @@ object Observer:
         )
       case _ => value
 
-  /** Every answer body of the request, its continuation followed to the end; an [[ApiError]] of any
-    * step is thrown, and an `IllegalStateException` when the continuation does not advance or takes
-    * more than [[MaxSteps]] answers.
+  /** Every answer body of the request, its continuation followed to the end (`whole`), or its first
+    * answer alone; an [[ApiError]] of any step is thrown, and an `IllegalStateException` when the
+    * continuation does not advance or takes more than [[MaxSteps]] answers.
     */
-  def fragments(wiki: Wiki[Identity], request: ApiRequest): Vector[ujson.Value] =
+  def fragments(
+      wiki: Wiki[Identity],
+      request: ApiRequest,
+      whole: Boolean
+  ): Vector[ujson.Value] =
     @tailrec
     def follow(
         position: Option[Continuation],
@@ -274,6 +288,7 @@ object Observer:
       val next = response.next.fold(error => throw error, identity)
       val collected = bodies :+ response.body
       next match
+        case _ if !whole                                           => collected
         case None                                                  => collected
         case Some(continuation) if position.contains(continuation) =>
           throw IllegalStateException(

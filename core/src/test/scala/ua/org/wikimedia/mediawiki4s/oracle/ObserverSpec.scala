@@ -245,6 +245,27 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "read an example's first answer only, its continuation not followed" in {
+    // An example names no limit and the unfiltered lists (logevents, recentchanges) hold every
+    // earlier run's rows: followed to the end, the server's default limit would take more answers
+    // than the cap on a container seeded many times. Its first answer shows the example's shape.
+    val documented = fixed.copy(units = _ => Vector.empty, baseline = _ => None)
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "prop" -> "revisions",
+        "titles" -> Title,
+        Prop -> "ids|user"
+      )(Reply.json(FirstFragment))
+    )
+    val observation =
+      new Observer(Map(Reader.Anonymous -> wiki(backend)), _ => Vector.empty, _ => Documented)
+        .observe(documented, seeded)
+    observation.answers.map(_.shape) shouldBe Vector(Shape.Example(ExampleIndex))
+    observation.refusals shouldBe empty
+    backend.assertExhausted()
+  }
+
   it should "fail when the continuation does not advance" in {
     val backend = ScriptedBackend.sync(
       Step.api(UnitParams*)(Reply.json(continuing(1))),
