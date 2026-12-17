@@ -44,7 +44,7 @@ enum UsageProblem:
   /** No string was given, or every one was blank. */
   case NoStrings
 
-  /** A [[ua.org.wikimedia.mediawiki4s.bots.UsageError]]'s fixed message. */
+  /** A [[ua.org.wikimedia.mediawiki4s.cli.UsageError]]'s fixed message. */
   case Usage(text: String)
 
   def message: String = this match

@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots
+package ua.org.wikimedia.mediawiki4s.cli
 
 import sun.misc.Signal
 

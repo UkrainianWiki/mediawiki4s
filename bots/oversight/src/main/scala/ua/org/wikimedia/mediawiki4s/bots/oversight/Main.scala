@@ -13,6 +13,10 @@ import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.bots.*
+import ua.org.wikimedia.mediawiki4s.cli.CtrlC
+import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.cli.Terminal
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** The bot's entry point: the options, the credentials from the environment, the console, one

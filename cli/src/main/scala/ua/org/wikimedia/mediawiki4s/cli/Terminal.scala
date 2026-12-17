@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots
+package ua.org.wikimedia.mediawiki4s.cli
 
 import java.io.Console
 import java.util.Arrays

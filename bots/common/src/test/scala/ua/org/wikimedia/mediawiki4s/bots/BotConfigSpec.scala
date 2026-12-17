@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.{ApiMessage, UserAgent}
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
 
 class BotConfigSpec extends AnyFlatSpec with Matchers:
 

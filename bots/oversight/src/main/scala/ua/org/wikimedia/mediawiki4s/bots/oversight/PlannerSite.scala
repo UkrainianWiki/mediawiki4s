@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import ua.org.wikimedia.mediawiki4s.bots.Masking
+import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 import ua.org.wikimedia.mediawiki4s.title.UserName
 

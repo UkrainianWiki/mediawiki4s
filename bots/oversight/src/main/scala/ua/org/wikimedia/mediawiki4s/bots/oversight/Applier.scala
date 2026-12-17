@@ -4,7 +4,7 @@ import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.bots.StopSignal
+import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 
 /** The fixed texts the bot sends; each may be overridden by an option. */
 final case class Texts(

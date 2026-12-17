@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots
+package ua.org.wikimedia.mediawiki4s.cli
 
 /** The characters `[from, until)` of a text. */
 final case class Span(from: Int, until: Int)

@@ -15,7 +15,8 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{ApiError, Container, Wiki}
-import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, Sites, StopSignal}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}

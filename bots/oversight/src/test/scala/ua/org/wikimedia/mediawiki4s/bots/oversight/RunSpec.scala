@@ -9,7 +9,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki}
-import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, StopSignal, Terminal}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site}
+import ua.org.wikimedia.mediawiki4s.cli.{StopSignal, Terminal}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
 
 class RunSpec extends AnyFlatSpec with Matchers:

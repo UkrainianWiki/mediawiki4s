@@ -5,7 +5,7 @@ import java.util.Locale
 
 import scala.collection.mutable.ArrayBuffer
 
-import ua.org.wikimedia.mediawiki4s.bots.Span
+import ua.org.wikimedia.mediawiki4s.cli.Span
 
 /** Finds sensitive patterns in text, tolerant of case, punctuation, spacing, invisible characters
   * and Cyrillic look-alikes. Spans point into the original text. Shows no pattern in its text.
