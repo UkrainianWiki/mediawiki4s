@@ -5,7 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.{DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
-import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
@@ -44,6 +44,11 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     Revisions.texthidden.values shouldBe Set("content")
     Revisions.suppressed.values shouldBe Set("user")
     (Revisions.suppressed ++ Revisions.comment).values shouldBe Set("comment")
+  }
+
+  it should "take slotsha1 as a prop that brings suppressed, as the server does" in {
+    val slotSha1Flag = Fields.flag("slotsha1hidden", Gate.anyOf("slotsha1"))
+    (slotSha1Flag ++ Revisions.suppressed).values shouldBe Set("slotsha1")
   }
 
   "AllDeletedRevisions" should "group deleted revisions by page" in {
