@@ -91,7 +91,34 @@ class WriteExamplesSpec extends AnyFlatSpec with Matchers:
     WriteExamples.write(directory, Vector("B.scala" -> "val b = f(\"x\\\"y\")\n")).size shouldBe 1
   }
 
-  "sameCode" should "keep the whitespace of literals and drop the rest" in {
+  "removeStale" should "remove a generated examples file of a set no longer written, only that" in {
+    val directory = temporary()
+    val header = s"${WriteExamples.Header}apidocs/src/main/resources/x/gone/docs.json.\n"
+    Files.writeString(directory.resolve("GoneExamples.scala"), header + "object GoneExamples\n")
+    Files.writeString(directory.resolve("CoreExamples.scala"), header + "object CoreExamples\n")
+    Files.writeString(directory.resolve("HandExamples.scala"), "object HandExamples\n")
+    Files.writeString(directory.resolve("Other.scala"), header)
+    val removed = WriteExamples.removeStale(directory, Set("CoreExamples.scala"))
+    removed.map(_.getFileName.toString) shouldBe Vector("GoneExamples.scala")
+    Files.exists(directory.resolve("GoneExamples.scala")) shouldBe false
+    Vector("CoreExamples.scala", "HandExamples.scala", "Other.scala").foreach { name =>
+      withClue(name)(Files.exists(directory.resolve(name)) shouldBe true)
+    }
+    WriteExamples.removeStale(temporary().resolve("absent"), Set.empty) shouldBe empty
+  }
+
+  "sameCode" should "keep the space between two tokens that would join without it" in {
+    WriteExamples.sameCode("val a = 1", "vala = 1") shouldBe false
+    WriteExamples.sameCode("val  a =\n  1", "val a = 1") shouldBe true
+    WriteExamples.sameCode("a  +  b", "a+b") shouldBe true
+    WriteExamples.sameCode("x = >", "x =>") shouldBe false
+    WriteExamples.sameCode("s \"x\"", "s\"x\"") shouldBe false
+    WriteExamples.sameCode("// x  y\n", "// x y\n") shouldBe true
+    WriteExamples.sameCode("// xy\n", "// x y\n") shouldBe false
+    WriteExamples.sameCode("/** ab */", "/** a b */") shouldBe false
+  }
+
+  it should "keep the whitespace of literals and drop the rest" in {
     WriteExamples.sameCode("f( \"a b\" )", "f(\"a b\")") shouldBe true
     WriteExamples.sameCode("f(\"a b\")", "f(\"ab\")") shouldBe false
     WriteExamples.sameCode(
