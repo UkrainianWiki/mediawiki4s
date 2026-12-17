@@ -81,17 +81,45 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
   it should "give an AllValues request exactly to the selection modules" in {
     for module <- OracleModules.all do
       withClue(module.path) {
-        module.allValues(seeded).isDefined shouldBe selectedPaths(module.path)
+        for reader <- Reader.values do
+          module.allValues(seeded, reader).isDefined shouldBe selectedPaths(module.path)
       }
   }
 
   it should "send every prop value in the AllValues request" in {
     val module = byPath("query+revisions")
-    val request = module.allValues(seeded).getOrElse(fail("no AllValues request"))
+    val request = module.allValues(seeded, Reader.Sysop).getOrElse(fail("no AllValues request"))
     val wire = module.propParameter.getOrElse(fail("no prop parameter"))
     request.params.toMap.get(wire) shouldBe Some(Multi(OracleModules.propValues(module)))
     OracleModules.propValues(module) should contain allOf ("content", "ids", "user")
     request.params.toMap.get("rvslots") shouldBe Some(Multi(Seq("main")))
+  }
+
+  it should "leave out of the anonymous AllValues request the values only a logged-in reader asks" in {
+    for path <- Seq("query+recentchanges", "query+usercontribs") do
+      val module = byPath(path)
+      val wire = module.propParameter.getOrElse(fail("no prop parameter"))
+      def values(reader: Reader) =
+        module
+          .allValues(seeded, reader)
+          .flatMap(_.params.toMap.get(wire))
+          .map(BindingValues.of)
+          .getOrElse(fail(s"$path: no AllValues request"))
+      withClue(path) {
+        module.restrictedValues shouldBe Set("patrolled")
+        values(Reader.Anonymous) should not contain "patrolled"
+        values(Reader.Sysop) should contain("patrolled")
+        values(Reader.Suppressor) should contain("patrolled")
+        values(Reader.Anonymous) shouldBe
+          OracleModules.propValues(module).filterNot(module.restrictedValues)
+      }
+  }
+
+  it should "restrict no value the module's snapshot lacks" in {
+    for module <- OracleModules.all do
+      withClue(module.path) {
+        OracleModules.propValues(module) should contain allElementsOf module.restrictedValues
+      }
   }
 
   it should "ask a prop module about the seeded pages, as the query engine does" in {
@@ -153,6 +181,19 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
         request.params.toMap.get("rvslots").map(BindingValues.of) shouldBe Some(Seq("*"))
         request.params.toMap.keySet should not contain "action"
       case other => fail(s"no examples: $other")
+  }
+
+  it should "give an example that names one page one target, and one that names several all" in {
+    val module = byPath("query+revisions")
+    val requests = Examples.of("query+revisions").map { case (index, params) =>
+      index -> Examples.request(module, seeded, params).flatMap(_.params.toMap.get("titles"))
+    }
+    requests shouldBe Vector(
+      0 -> Some(Multi(SeededTitles.sorted)),
+      1 -> Some(Multi(SeededTitles.sorted.take(1))),
+      2 -> Some(Multi(SeededTitles.sorted.take(1))),
+      3 -> Some(Multi(SeededTitles.sorted.take(1)))
+    )
   }
 
   it should "give a list module's generator form its target with the generator prefix" in {

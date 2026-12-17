@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets
 
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.modules.CoreSnapshot
 
@@ -43,13 +44,30 @@ object Examples:
         case Array(key, value) => decode(key) -> decode(value)
         case parts             => decode(parts.mkString) -> "")
 
+  /** The separator of a multi-value. */
+  private val ValueSeparator = "|"
+
+  /** Whether the example's own page set names one page: a value of `titles`, `pageids` or `revids`
+    * without a separator (enumeration mode, `rvlimit`, takes one page only).
+    */
+  private def onePage(example: Vector[(String, String)]): Boolean =
+    val pageSet = example.collect {
+      case (key, value) if OracleModules.PageSetParams(key) => value
+    }
+    pageSet.nonEmpty && pageSet.forall(!_.contains(ValueSeparator))
+
+  /** The first value of a multi-value; any other value as it is. */
+  private def firstOf(value: ParamValue): ParamValue = value match
+    case Multi(values) => Multi(values.take(1))
+    case other         => other
+
   private def decode(text: String): String = URLDecoder.decode(text, StandardCharsets.UTF_8)
 
   /** The example as a request with the parameters of `targetParams` replaced by the module's
     * targets: in a list module's generator form (`gcmtitle`) the targets go with the prefix `g`, a
-    * page set (`titles`) as it is. An example that names none of them is sent as it is, unless the
-    * module's targets are a page set, which it then lacks: None. None also for an example without
-    * an action.
+    * page set (`titles`) without it, and only its first value when the example's own page set names
+    * one page. An example that names none of them is sent as it is, unless the module's targets are
+    * a page set, which it then lacks: None. None also for an example without an action.
     */
   def request(
       module: OracleModule,
@@ -69,8 +87,9 @@ object Examples:
         params.map((key, value) => key -> Single(value))
       if keys.exists(names) then
         val put = targets.map { (key, value) =>
-          val prefixed = generatorForm && !OracleModules.PageSetParams(key)
-          (if prefixed then GeneratorPrefix + key else key) -> value
+          if OracleModules.PageSetParams(key) then
+            key -> (if onePage(example) then firstOf(value) else value)
+          else (if generatorForm then GeneratorPrefix + key else key) -> value
         }
         Some(ApiRequest(action, sent(rest.filterNot((key, _) => names(key))) ++ put))
       else Option.unless(needsPageSet)(ApiRequest(action, sent(rest)))

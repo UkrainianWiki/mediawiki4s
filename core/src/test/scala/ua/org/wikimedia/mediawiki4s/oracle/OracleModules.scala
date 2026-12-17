@@ -63,6 +63,23 @@ object OracleModules:
 
   private type Selection = Fields[Tuple, Tuple]
 
+  /** The prop value that shows whether a change is patrolled. */
+  private val Patrolled = "patrolled"
+
+  /** The prop values the server refuses outright to an anonymous reader, by module:
+    * `rcprop=patrolled` and `ucprop=patrolled` need `patrol` or `patrolmarks`
+    * (`ApiQueryRecentChanges::run`, `ApiQueryUserContribs::prepareQuery`: `useRCPatrol` or
+    * `useNPPatrol`, else `apierror-permissiondenied-patrolflag`). No other prop value of the 27 is
+    * refused for want of a right in MediaWiki 1.43.
+    */
+  private val Restricted: Map[String, Set[String]] = Map(
+    RecentChangesParams.meta.path -> Set(Patrolled),
+    UserContribsParams.meta.path -> Set(Patrolled)
+  )
+
+  private def restrictedOf(meta: ModuleMeta): Set[String] =
+    Restricted.getOrElse(meta.path, Set.empty)
+
   /** A request and the binding's decoder over a whole answer body. */
   private final case class Form(request: ApiRequest, decode: ujson.Value => Any)
 
@@ -132,11 +149,13 @@ object OracleModules:
           )
         },
       baseline = baseline,
-      allValues = seeded =>
-        Some(
-          form(seeded, union(selectionsOf(binding))).request
-            .param(wire, Multi(valuesOf(meta.path, binding)))
-        ),
+      allValues = (seeded, reader) =>
+        val values = valuesOf(meta.path, binding).filterNot(value =>
+          reader == Reader.Anonymous && restrictedOf(meta)(value)
+        )
+        Some(form(seeded, union(selectionsOf(binding))).request.param(wire, Multi(values)))
+      ,
+      restrictedValues = restrictedOf(meta),
       targets = targets,
       targetParams = targetParams
     )
@@ -159,7 +178,8 @@ object OracleModules:
         Vector(ClaimUnit(meta.path, Claims.Row, None, built.request, built.decode))
       ,
       baseline = baseline,
-      allValues = _ => None,
+      allValues = (_, _) => None,
+      restrictedValues = Set.empty,
       targets = targets,
       targetParams = targetParams
     )

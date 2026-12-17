@@ -22,7 +22,12 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
   *   for a selection, the request of the binding's whole selection with the prop parameter set to
   *   every value of `OracleModules.propValues`, its other parameters as the binding sends them; its
   *   answers are probe samples beside the units' own (a gated field's key read even when its own
-  *   unit's answer lacks it). None for a fixed row
+  *   unit's answer lacks it). For [[Reader.Anonymous]] it leaves out `restrictedValues`. None for a
+  *   fixed row
+  * @param restrictedValues
+  *   the prop values the server refuses outright to a reader who is not logged in (the whole
+  *   request fails, `permissiondenied`), such as `patrolled` of `recentchanges`; values the module
+  *   itself hides per row from a reader without a right are not among them
   * @param targets
   *   the parameters that name the seeded pages, revisions or users, as an example gets them
   * @param targetParams
@@ -35,7 +40,8 @@ final case class OracleModule(
     propParameter: Option[String],
     units: Seeded => Vector[ClaimUnit],
     baseline: Seeded => Option[ApiRequest],
-    allValues: Seeded => Option[ApiRequest],
+    allValues: (Seeded, Reader) => Option[ApiRequest],
+    restrictedValues: Set[String],
     targets: Seeded => Vector[(String, ParamValue)],
     targetParams: Set[String]
 )
