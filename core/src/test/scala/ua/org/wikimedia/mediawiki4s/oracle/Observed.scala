@@ -22,7 +22,7 @@ object Observed:
     */
   def apply(module: String, rows: Option[KeyPath], answers: Seq[Answer], seeded: Seeded): Observed =
     val rowPath = rows.map(rowElements)
-    val seen = answers.map(answer => Seen(answer, pathsUnder(answer.body, rowPath)))
+    val seen = answers.map(answer => Seen(answer, KeyPath.of(answer.body)))
     val all = seen.flatMap(_.paths).toSet
     val keys = all.iterator.map { path =>
       val held = seen.filter(_.paths.contains(path))
@@ -50,9 +50,8 @@ object Observed:
   private def rowElements(rows: KeyPath): KeyPath =
     if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements
 
-  private def pathsUnder(body: ujson.Value, rows: Option[KeyPath]): Set[KeyPath] =
-    val all = KeyPath.of(body)
-    rows.fold(all)(r => all.filter(p => r.isPrefixOf(p) && p.segments.size > r.segments.size))
+  private def strictlyUnder(path: KeyPath, rows: Option[KeyPath]): Boolean =
+    rows.forall(r => r.isPrefixOf(path) && path.segments.size > r.segments.size)
 
   private def absences(
       path: KeyPath,
@@ -62,13 +61,17 @@ object Observed:
       seeded: Seeded
   ): Set[(StateId, Reader)] =
     val key = path.segments.lastOption.filter(_ != KeyPath.Elements)
-    key.fold(Set.empty[(StateId, Reader)]) { last =>
+    key.filter(_ => strictlyUnder(path, rows)).fold(Set.empty[(StateId, Reader)]) { last =>
       seen
         .filter(s => !s.answer.isExample && !s.answer.isBaseline)
         .filter(s => s.answer.props.exists(presentWith.contains))
         .flatMap(s => absentStates(s.answer, path, last, rows, seeded).map(_ -> s.answer.reader))
         .toSet
     }
+
+  /** A parent object reached from a row, with the state of the nearest seeded element on the way.
+    */
+  private final case class Parent(obj: ujson.Obj, state: Option[StateId])
 
   private def absentStates(
       answer: Answer,
@@ -77,24 +80,32 @@ object Observed:
       rows: Option[KeyPath],
       seeded: Seeded
   ): Vector[StateId] =
-    val rowValues = rows.fold(Vector(answer.body))(KeyPath.at(answer.body, _))
     val skip = rows.fold(0)(_.segments.size)
-    val parent = KeyPath(path.segments.drop(skip).dropRight(1))
-    rowValues.flatMap { row =>
-      val state = rows match
-        case None =>
-          Some(row match
-            case obj: ujson.Obj => seeded.stateOf(obj).getOrElse(StateId.Unconditional)
-            case _              => StateId.Unconditional)
-        case Some(_) =>
-          row match
-            case obj: ujson.Obj => seeded.stateOf(obj)
-            case _              => None
-      state.toVector
-        .filter(_ =>
-          KeyPath.at(row, parent).exists {
-            case obj: ujson.Obj => !obj.value.contains(last)
-            case _              => false
-          }
-        )
+    val parent = path.segments.drop(skip).dropRight(1)
+    val starts = rows.fold(Vector(answer.body))(KeyPath.at(answer.body, _))
+    val parents = starts.flatMap { row =>
+      val state = row match
+        case obj: ujson.Obj => seeded.stateOf(obj)
+        case _              => None
+      walk(row, parent, rows.fold(state.orElse(Some(StateId.Unconditional)))(_ => state), seeded)
     }
+    parents.filterNot(_.obj.value.contains(last)).flatMap(_.state)
+
+  private def walk(
+      value: ujson.Value,
+      segments: Vector[String],
+      state: Option[StateId],
+      seeded: Seeded
+  ): Vector[Parent] =
+    (value, segments.headOption) match
+      case (obj: ujson.Obj, None)                     => Vector(Parent(obj, state))
+      case (ujson.Arr(items), Some(KeyPath.Elements)) =>
+        items.toVector.flatMap { item =>
+          val inner = item match
+            case obj: ujson.Obj => seeded.stateOf(obj).orElse(state)
+            case _              => state
+          walk(item, segments.drop(1), inner, seeded)
+        }
+      case (ujson.Obj(fields), Some(key)) if key != KeyPath.Elements =>
+        fields.get(key).toVector.flatMap(walk(_, segments.drop(1), state, seeded))
+      case _ => Vector.empty

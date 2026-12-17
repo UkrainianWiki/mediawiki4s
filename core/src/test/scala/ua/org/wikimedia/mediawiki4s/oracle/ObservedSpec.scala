@@ -76,9 +76,35 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     val noRevisions = ujson.read("""{"query":{"pages":[{"title":"Oracle 1/A","touched":"t"}]}}""")
     val observed = facts(answer(hiddenUser), answer(noRevisions))
     observed.keys(path("query.pages[].revisions[].user")).absentIn shouldBe
-      Set(Visible -> Reader.Anonymous)
+      Set(Hidden -> Reader.Anonymous)
     observed.keys(path("query.pages[].revisions")).absentIn shouldBe
       Set(Visible -> Reader.Anonymous)
+  }
+
+  it should "give a page-row key's absence the state of the nearest seeded element" in {
+    val observed = facts(answer(hiddenUser))
+    observed.keys(path("query.pages[].revisions[].user")).absentIn shouldBe
+      Set(Hidden -> Reader.Anonymous)
+    observed.keys(path("query.pages[].revisions[].tags")).absentIn shouldBe empty
+  }
+
+  it should "count no absence in an element none of whose enclosing rows is seeded" in {
+    val unseeded = ujson.read(
+      """{"query":{"pages":[{"title":"Other","revisions":[{"revid":99}]}]}}"""
+    )
+    val observed = facts(answer(unseeded), answer(hiddenUser))
+    observed.keys(path("query.pages[].revisions[].user")).absentIn shouldBe
+      Set(Hidden -> Reader.Anonymous)
+  }
+
+  it should "hold facts for the ancestors of the rows, but not as own" in {
+    val baseline = answer(ujson.read("""{"query":{"pages":[]}}"""), Shape.Baseline, props = Set())
+    val observed = facts(answer(hiddenUser), baseline)
+    observed.keys(path("query.pages")).types shouldBe Set(JsonType.List)
+    observed.keys(path("query")).types shouldBe Set(JsonType.Object)
+    observed.keys(path("query.pages")).absentIn shouldBe empty
+    observed.own should not contain path("query.pages")
+    observed.own should contain(path("query.pages[].touched"))
   }
 
   it should "leave baseline keys out of own" in {
