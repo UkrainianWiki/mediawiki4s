@@ -54,6 +54,15 @@ object UserInfo:
   /** Reads `query.userinfo`. `id` and `name` are required; absent groups or rights are empty; rate
     * limits that are not an object are none, and a limit without numeric `hits` and `seconds` is
     * skipped.
+    *
+    * The rate limits are read leniently on purpose, although `ApiQueryUserInfo::getRateLimits`
+    * always sends `hits` and `seconds` for every limit it lists:
+    *   - this decoder runs on every login and every `userInfo`, so one malformed limit must not
+    *     break the session; a limit only informs, nothing in the library depends on it;
+    *   - PHP encodes an empty array as `[]`, not as an object, unless it is marked `assoc`. 1.43's
+    *     `getRateLimits` marks it (`ApiResult::META_TYPE => 'assoc'`), so the empty limits of a
+    *     user with `noratelimit` come as `{}`, but the decoder does not rely on that marking: a
+    *     `ratelimits` that is not an object reads as none.
     */
   private[mediawiki4s] def decode(response: ApiResponse): UserInfo =
     def missing(what: String): Nothing =
