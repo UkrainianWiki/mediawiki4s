@@ -89,8 +89,9 @@ private[mediawiki4s] object Help:
     * words select (the action, each selected module, `main`) listing each parameter with its kind,
     * values, default, limits, whether it is required, deprecated or secret, and the first sentence
     * of its description. An unknown action is refused with the nearest names, and so is a selecting
-    * word's value the docs do not know, unless `allowUnknown` (`--unknown`). An action that a
-    * command of the tool shadows (`help`) is named with the replay that reaches it.
+    * word's value the docs do not know, unless `allowUnknown` (`--unknown`), with which an action
+    * the docs lack is told as one ([[lacking]]). An action that a command of the tool shadows
+    * (`help`) is named with the replay that reaches it.
     */
   def forLine(
       action: String,
@@ -100,7 +101,8 @@ private[mediawiki4s] object Help:
       allowUnknown: Boolean
   ): Either[UsageError, Vector[String]] =
     facts.action(action) match
-      case None =>
+      case None if allowUnknown => Right(s"$Program $action" +: lacking(width))
+      case None                 =>
         Left(UsageError(s"unknown action $action", Suggest.nearest(action, facts.actions)))
       case Some(doc) =>
         ParamReader.layout(action, words, facts, allowUnknown).map { layout =>
@@ -118,6 +120,15 @@ private[mediawiki4s] object Help:
             else Vector.empty
           (s"$Program $action" +: (reach ++ about)) ++ sections
         }
+
+  /** What the tool does with an action the docs lack, given with `--unknown`. */
+  private def lacking(width: Int): Vector[String] =
+    HelpLayout.wrap(
+      "an action the docs lack: its parameters are not checked, and with " +
+        s"${Options.Unknown.flag} it is sent as a posted write, a dry run without " +
+        s"${Options.Confirm.flag}",
+      width
+    )
 
   private def title(owner: Owner): String =
     owner.selectedBy.fold(owner.module.path) { by =>

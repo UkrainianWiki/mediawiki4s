@@ -1,19 +1,22 @@
 package ua.org.wikimedia.mediawiki4s.cli
 
 import java.nio.file.Path
+import java.util.Locale
 
 /** The shells a completion stub is written for. */
 enum Shell:
   case Bash, Zsh, Fish
 
+  /** The shell's name on a command line: its case's name in lower case (`bash`). */
+  def name: String = toString.toLowerCase(Locale.ROOT)
+
 object Shell:
 
-  /** The shell named `name` (`bash`, `zsh` or `fish`). */
-  def of(name: String): Option[Shell] = name match
-    case "bash" => Some(Shell.Bash)
-    case "zsh"  => Some(Shell.Zsh)
-    case "fish" => Some(Shell.Fish)
-    case _      => None
+  /** The shells' names, in the order of the cases: `bash`, `zsh`, `fish`. */
+  def names: Vector[String] = values.toVector.map(_.name)
+
+  /** The shell whose [[Shell.name]] is `name`, exactly. */
+  def of(name: String): Option[Shell] = values.find(_.name == name)
 
 /** Tab completion through the program itself: a stub the shell loads calls
   * `{program} __complete {shell} {index} {words…}` and uses the lines it prints as the candidates.

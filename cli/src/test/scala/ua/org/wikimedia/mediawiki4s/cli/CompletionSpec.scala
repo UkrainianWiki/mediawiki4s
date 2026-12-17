@@ -22,6 +22,12 @@ class CompletionSpec extends AnyFlatSpec with Matchers:
     Shell.of("zsh") shouldBe Some(Shell.Zsh)
     Shell.of("fish") shouldBe Some(Shell.Fish)
     Shell.of("tcsh") shouldBe None
+    Shell.of("Bash") shouldBe None
+  }
+
+  it should "read back every shell's name, the names those of the cases in lower case" in {
+    Shell.names shouldBe Vector("bash", "zsh", "fish")
+    Shell.values.foreach(shell => Shell.of(shell.name) shouldBe Some(shell))
   }
 
   "Completion.stub" should "call __complete with the shell name" in {

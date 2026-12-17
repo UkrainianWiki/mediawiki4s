@@ -28,6 +28,7 @@ import ua.org.wikimedia.mediawiki4s.cli.Completion
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.Shell
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.cli.Suggest
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
@@ -123,6 +124,7 @@ private[mediawiki4s] object Run:
   )(using ApiRuntime[Identity]): ExitStatus =
     val options = invocation.options
     val run = Running(options, env, io, backend, facts, stop)
+    nearLacking(invocation.command, options.unknown, io, facts)
     val outcome: Either[UsageError, ExitStatus] = invocation.command match
       case Command.Action(name, words) if options.help =>
         Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
@@ -165,6 +167,21 @@ private[mediawiki4s] object Run:
         complete(index, words, env, io, facts)
         Right(ExitStatus.Ok)
     outcome.fold(usage(io, _), identity)
+
+  /** Under `--unknown`, an action the docs lack that is near a command or an action they know (a
+    * typo, most likely): said on stderr with the nearest names before it runs, still a dry run
+    * unless `--confirm`, or before its help.
+    */
+  private def nearLacking(command: Command, unknown: Boolean, io: Io, facts: Facts): Unit =
+    val named = command match
+      case Command.Action(name, _)        => Some(name)
+      case Command.Help(words) if unknown => words.headOption
+      case _                              => None
+    named.filter(facts.action(_).isEmpty).foreach { name =>
+      val nearest = Suggest.nearest(name, CommandLine.Commands ++ facts.actions)
+      if nearest.nonEmpty then
+        io.err(s"$name: an action the docs lack; nearest: ${nearest.mkString(", ")}")
+    }
 
   /** A usage error on stderr, exit 2. */
   private def usage(io: Io, error: UsageError): ExitStatus =
@@ -494,9 +511,7 @@ private[mediawiki4s] object Run:
       * SIGINT, 143 for SIGTERM), 130 when none is recorded.
       */
     private def stopped(signal: StopSignal): ExitStatus =
-      signal.stoppedWith
-        .flatMap(code => ExitStatus.values.find(_.code == code))
-        .getOrElse(ExitStatus.Interrupted)
+      signal.stoppedWith.getOrElse(ExitStatus.Interrupted)
 
     /** `body`'s status, or the status of its failure: an API error (followed by the lines
       * `explained` gives for it) or a refused login 1, a transport failure or exhausted retries 3,

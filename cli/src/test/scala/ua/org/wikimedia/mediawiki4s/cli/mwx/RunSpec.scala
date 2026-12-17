@@ -21,7 +21,6 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
-import ua.org.wikimedia.mediawiki4s.cli.CtrlC
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
@@ -392,6 +391,43 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.io.errText shouldBe Vector("dry run, not sent: someaction x=1")
   }
 
+  it should "name the nearest actions of an action the docs lack under --unknown, still a dry run" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous, backend, "qurey", "x=1", "--unknown")
+    ran.status shouldBe ExitStatus.Ok
+    backend.sent shouldBe empty
+    ran.io.outText shouldBe empty
+    ran.io.errText shouldBe Vector(
+      "qurey: an action the docs lack; nearest: query",
+      "dry run, not sent: qurey x=1"
+    )
+  }
+
+  it should "give the help of an action the docs lack under --unknown, exit 0" in {
+    Vector(Vector("qurey", "--help", "--unknown"), Vector("help", "qurey", "--unknown")).foreach {
+      args =>
+        val backend = ScriptedBackend.sync()
+        val ran = run(anonymous, backend, args*)
+        withClue(args.mkString(" ") + ": ") {
+          ran.status shouldBe ExitStatus.Ok
+          backend.sent shouldBe empty
+          ran.io.outText.head shouldBe "mwx qurey"
+          ran.io.outText.mkString(" ") should include("an action the docs lack")
+          ran.io.outText.mkString(" ") should include("--confirm")
+          ran.io.errText shouldBe Vector("qurey: an action the docs lack; nearest: query")
+        }
+    }
+    val far = run(anonymous, ScriptedBackend.sync(), "someaction", "--help", "--unknown")
+    far.status shouldBe ExitStatus.Ok
+    far.io.errText shouldBe empty
+  }
+
+  it should "keep the help of an action the docs lack a usage error without --unknown" in {
+    val ran = run(anonymous, ScriptedBackend.sync(), "help", "qurey")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.head should include("unknown action qurey")
+  }
+
   it should "refuse an action the docs lack without --unknown" in {
     val backend = ScriptedBackend.sync()
     val ran = run(anonymous, backend, "someaction", "x=1")
@@ -723,7 +759,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val stop = StopSignal()
     val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
     // The press comes as the first request goes out, inside the read's window.
-    val probe = Probe(scripted, () => stop.stopIfWriting(CtrlC.QuitCode) shouldBe true)
+    val probe = Probe(scripted, () => stop.stopIfWriting(ExitStatus.Interrupted) shouldBe true)
     val ran = runWith(anonymous, probe, stop, Vector.empty, "query", "list=allpages", "--all")
     scripted.assertExhausted()
     ran.status shouldBe ExitStatus.Interrupted
@@ -814,7 +850,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   it should "end a read that SIGTERM stopped with 143" in {
     val stop = StopSignal()
     val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
-    val probe = Probe(scripted, () => stop.stopIfWriting(CtrlC.TermCode) shouldBe true)
+    val probe = Probe(scripted, () => stop.stopIfWriting(ExitStatus.Terminated) shouldBe true)
     val ran = runWith(anonymous, probe, stop, Vector.empty, "query", "list=allpages", "--all")
     scripted.assertExhausted()
     ran.status shouldBe ExitStatus.Terminated

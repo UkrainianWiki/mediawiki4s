@@ -18,7 +18,7 @@ final class StopSignal:
   private val guard = Object()
   private val stopping = AtomicBoolean(false)
   private val writing = AtomicBoolean(false)
-  private val pressedWith = AtomicReference[Option[Int]](None)
+  private val pressedWith = AtomicReference[Option[ExitStatus]](None)
 
   /** Asks the run to start no new write. */
   def requestStop(): Unit = guard.synchronized(stopping.set(true))
@@ -32,15 +32,15 @@ final class StopSignal:
     */
   def stopIfWriting(): Boolean = press(None)
 
-  /** [[stopIfWriting]] by a signal whose exit status is `code`, which [[stoppedWith]] then gives,
+  /** [[stopIfWriting]] by a signal whose exit status is `status`, which [[stoppedWith]] then gives,
     * so the run can end with the status of the signal that stopped it.
     */
-  def stopIfWriting(code: Int): Boolean = press(Some(code))
+  def stopIfWriting(status: ExitStatus): Boolean = press(Some(status))
 
-  private def press(code: Option[Int]): Boolean = guard.synchronized {
+  private def press(status: Option[ExitStatus]): Boolean = guard.synchronized {
     val stops = writing.get && !stopping.get
     if stops then
-      pressedWith.set(code)
+      pressedWith.set(status)
       stopping.set(true)
     stops
   }
@@ -48,7 +48,7 @@ final class StopSignal:
   /** The exit status of the signal whose press requested the stop; none when no press did (or one
     * through [[stopIfWriting]] without a code, or [[requestStop]]).
     */
-  def stoppedWith: Option[Int] = pressedWith.get
+  def stoppedWith: Option[ExitStatus] = pressedWith.get
 
   /** `body` with a write window open; windows do not nest. */
   def duringWrites[A](body: => A): A =

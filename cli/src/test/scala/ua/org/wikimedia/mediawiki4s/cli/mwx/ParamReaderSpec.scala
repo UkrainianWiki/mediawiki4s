@@ -238,6 +238,17 @@ class ParamReaderSpec extends AnyFlatSpec with Matchers with EitherValues:
       "errorformat is set by mwx"
   }
 
+  it should "refuse the session's assertion, as the parameters the pipeline sets" in {
+    error("query", "assert=bot").message shouldBe "assert is set by mwx"
+    read("query", Seq("assertuser=ExampleBot"), allowUnknown = true).left.value.message shouldBe
+      "assertuser is set by mwx"
+  }
+
+  it should "refuse as words exactly what a replay leaves out" in {
+    Replay.Dropped shouldBe ParamReader.SetByTool.keySet + ParamReader.TokenName
+    Replay.Dropped should contain allOf ("assert", "assertuser", "token", "format")
+  }
+
   it should "read maxlag" in {
     params("query", "maxlag=5") shouldBe Vector("maxlag" -> ParamValue.Single("5"))
   }

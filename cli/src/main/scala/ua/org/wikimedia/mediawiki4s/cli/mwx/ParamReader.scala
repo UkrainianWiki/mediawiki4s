@@ -58,11 +58,16 @@ private[mediawiki4s] object ParamReader:
   /** The values of a boolean parameter that set it, as `ParamValue.Flag`. */
   private val FlagValues = Set("", "1")
 
-  /** The parameters the pipeline sets on every request and the tool's option for each, if any. */
+  /** The parameters the library sets (the pipeline's on every request, the session's assertion
+    * while credentials are set) and the tool's option for each, if any: refused as words, with the
+    * session's [[TokenName]] the parameters a replay leaves out (`Replay.Dropped`).
+    */
   private[mwx] val SetByTool = Map(
     "format" -> Some("-o"),
     "formatversion" -> None,
-    "errorformat" -> None
+    "errorformat" -> None,
+    "assert" -> None,
+    "assertuser" -> None
   )
 
   /** The prefix of the environment variable that holds a secret parameter's value. */

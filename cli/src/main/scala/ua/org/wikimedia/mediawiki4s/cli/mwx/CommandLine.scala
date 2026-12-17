@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import java.util.Locale
-
 import scala.annotation.tailrec
 
 import cats.syntax.all.*
@@ -240,7 +238,7 @@ private[mediawiki4s] object CommandLine:
           rest match
             case Vector(InstallName, name) => shellOf(name).map(Command.CompletionInstall(_))
             case _                         =>
-              Left(UsageError(s"$CompletionName $InstallName {${shellNames.mkString("|")}}"))
+              Left(UsageError(s"$CompletionName $InstallName {${Shell.names.mkString("|")}}"))
         case action if facts.action(action).isDefined || (unknown && !action.contains(ValueMark)) =>
           Right(Command.Action(action, rest.map(Word.of)))
         case word if word.contains(ValueMark) =>
@@ -263,8 +261,5 @@ private[mediawiki4s] object CommandLine:
         yield Command.Complete(shell, at, rest.drop(CompleteHead))
       case _ => Left(UsageError(s"$CompleteName {shell} {index} {words...}"))
 
-  private def shellNames: Vector[String] =
-    Shell.values.toVector.map(_.toString.toLowerCase(Locale.ROOT))
-
   private def shellOf(name: String): Either[UsageError, Shell] =
-    Shell.of(name).toRight(UsageError(s"unknown shell $name", Suggest.nearest(name, shellNames)))
+    Shell.of(name).toRight(UsageError(s"unknown shell $name", Suggest.nearest(name, Shell.names)))

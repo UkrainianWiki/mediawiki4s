@@ -64,5 +64,5 @@ class MwxEntrySpec extends AnyFlatSpec with Matchers:
     assertDoesNotCompile("ua.org.wikimedia.mediawiki4s.cli.mwx.Run")
     // The manifest's main class, which `cs launch` starts: public, not called here (it exits).
     val entry: Array[String] => Unit = Main.main
-    entry should not be null
+    Option(entry) shouldBe defined
   }

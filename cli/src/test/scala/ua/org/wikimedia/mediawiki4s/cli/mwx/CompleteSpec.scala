@@ -146,6 +146,16 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.sent shouldBe empty
   }
 
+  it should "read only the docs, never the generated registries" in {
+    // Facts whose module metadata fails if asked: the callback must not need it.
+    val docsOnly = Facts(facts.docs, throw IllegalStateException("the registries were read"))
+    val io = RecordingIo()
+    val args =
+      Vector("__complete", "bash", "3", "mwx", "query", "list=categorymembers", "cmtype=pa")
+    Run.line(args, env, io, ScriptedBackend.sync(), docsOnly, StopSignal()) shouldBe ExitStatus.Ok
+    io.outText shouldBe Vector("cmtype=page")
+  }
+
   it should "complete the word after the last typed one when the cursor is past the end" in {
     val (_, io, _) = run(env, "__complete", "fish", "1", "mwx")
     io.outText should contain("query")

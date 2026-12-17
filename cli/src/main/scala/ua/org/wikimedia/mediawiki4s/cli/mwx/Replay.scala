@@ -39,9 +39,10 @@ private[mediawiki4s] final case class Replayed(
   */
 private[mediawiki4s] object Replay:
 
-  /** The parameters the library sets on every request, which a replay leaves out. */
-  val Dropped: Set[String] =
-    Set("format", "formatversion", "errorformat", "assert", "assertuser", "token")
+  /** The parameters the library sets, which a replay leaves out: those a word may not name
+    * (`ParamReader.SetByTool`) and the token the session fills.
+    */
+  val Dropped: Set[String] = ParamReader.SetByTool.keySet + ParamReader.TokenName
 
   /** The parameter that configures the wiki's `maxLag` instead of going out. */
   val MaxLagName: String = "maxlag"

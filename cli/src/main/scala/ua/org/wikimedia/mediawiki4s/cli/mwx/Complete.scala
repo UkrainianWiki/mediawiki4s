@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import java.util.Locale
-
 import ua.org.wikimedia.mediawiki4s.apidocs.Found
 import ua.org.wikimedia.mediawiki4s.apidocs.Layout
 import ua.org.wikimedia.mediawiki4s.apidocs.ParamDoc
@@ -94,7 +92,7 @@ private[mediawiki4s] object Complete:
       case Some((CommandLine.HelpName, _))              => Vector.empty
       case Some((CommandLine.CompletionName, Vector())) => Vector(CommandLine.InstallName)
       case Some((CommandLine.CompletionName, Vector(CommandLine.InstallName))) =>
-        Shell.values.toVector.map(_.toString.toLowerCase(Locale.ROOT))
+        Shell.names
       case Some((action, after)) if facts.action(action).isDefined =>
         parameters(action, after.map(Word.of), current, facts)
       case _ => Vector.empty
