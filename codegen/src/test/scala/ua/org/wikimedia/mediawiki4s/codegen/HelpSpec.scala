@@ -693,6 +693,31 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
   }
 
+  it should "find an account behind a comment, and read a log type at the end of an address" in {
+    val named = Vector(
+      "[[User<!-- x -->:SomeRealName]]",
+      "[[User:Example<!-- -->SomeRealName]]",
+      "[[User:Example<!--SomeRealName]]",
+      "[[Special:Log/block for SomeRealName]]",
+      "see Special:Log/block/SomeRealName for details",
+      "https://example.org/wiki/Special:Log/block/SomeRealName?limit=5",
+      "https://example.org/wiki/Special:Log/block_SomeRealName",
+      "https://example.org/wiki/Special:Log/Example_SomeRealName",
+      "Special_:Log/block_SomeRealName",
+      "listed at Special:Log/SomeRealName."
+    )
+    val placeholders = Vector(
+      "[[User<!-- x -->:Example]]",
+      "see Special:Log/block for details",
+      "listed at Special:Log/delete.",
+      "https://example.org/wiki/Special:Log/block?limit=5",
+      "(Special:Log/move)",
+      "<!-- a note --> [[User:Example]]"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
   it should "drop an example whose query holds an entity the filter does not know" in {
     val (kept, dropped) = HelpFilter(
       optionsModule,

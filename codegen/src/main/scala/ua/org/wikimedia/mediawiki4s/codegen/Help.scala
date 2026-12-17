@@ -381,13 +381,15 @@ object Help:
   * `User talk:{name}`, an account's special page with the name as its subpage
   * (`Special:Contributions/{name}`, `Contribs`, `DeletedContributions`, `EmailUser`, `Block`,
   * `Unblock`, `CentralAuth`, `UserRights`, `ListFiles`; `Log/{name}` or `Log/{type}/{name}`, a
-  * subpage that is exactly one of `LogTypes` being a type) or as its `target` or `user` parameter
+  * subpage that is exactly one of `LogTypes` being a type, and outside a wiki link one that is a
+  * type up to a space, a `?` or trailing punctuation) or as its `target` or `user` parameter
   * (`Special:Contributions?target={name}`, `&target=`, `wpTarget`, `Special:Log?user={name}`,
   * before or after the page in one address), or any unnamed or numbered argument of a template that
   * links to an account (`{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:`
   * before it; one holding a nested template call fails closed). The namespace is read in any case,
   * a space also written `_`, `+`, a Unicode space (a non-breaking one too) or percent-encoded, bidi
-  * marks dropped, and the text read again after up to three rounds of decoding its entities (the
+  * marks dropped, the text read again with its HTML comments dropped (an unclosed one to the end)
+  * and with their markers alone dropped, and after up to three rounds of decoding its entities (the
   * HTML5 names of the characters a name or a link is told by too, `&colon;`, `&sol;`, `&lowbar;`,
   * `&ensp;`) and its runs of well-formed percent escapes (a malformed `%` elsewhere
   * notwithstanding), the name ending at `|`, `]`, `/`, `#`, `&` or the end. A named reference
@@ -548,6 +550,19 @@ object HelpFilter:
     "rlm" -> "\u200f"
   )
 
+  /** An HTML comment, an unclosed one running to the end of the text, and a comment's marker. */
+  private val Comment = "(?s)<!--.*?(?:-->|\\z)".r
+  private val CommentMarker = "<!--|-->".r
+
+  /** The opening of a wiki link right before a page name (`[[`, `[[:`). */
+  private val LinkOpening = "\\[\\[[\\s:]*\\z".r
+
+  /** Where an address in prose or a bare URL ends: a space or a query. */
+  private val AddressEnd = "[\\s?]".r
+
+  /** Punctuation that ends a sentence or a bracket after an address. */
+  private val TrailingPunctuation = "[.,;:!)'\"]+\\z".r
+
   /** A named character reference, its name as the one group. */
   private val NamedEntity = "&([A-Za-z][A-Za-z0-9]*);".r
 
@@ -586,9 +601,13 @@ object HelpFilter:
   /** An account's special page (`AccountPages`). */
   private val AccountPage = s"$SpecialPrefix$AccountPages"
 
+  /** A space as `LogPage` reads it in a text whose `_` and `+` are not yet spaces. */
+  private val RawSpace = "[\\s\\p{Z}\u180e\u200b\u2060_+]"
+
   /** `Special:Log/` with its subpage, slashes included, as the one group (`logUser`). */
   private val LogPage =
-    s"(?iu)${SpecialPrefix}log(?![\\p{L}\\p{N}])$Space*/([^|\\]#&\\n\\[{}<>]*)".r
+    (s"(?iu)(?<![\\p{L}\\p{N}])special$RawSpace*:${RawSpace}*log(?![\\p{L}\\p{N}])$RawSpace*/" +
+      "([^|\\]#&\\n\\[{}<>]*)").r
 
   /** The log types `Special:Log/{type}` takes as a type rather than an account, compared exactly as
     * `SpecialLog::parseParams` compares them (`*` and `all` too): MediaWiki 1.43's, from the core
@@ -742,22 +761,38 @@ object HelpFilter:
     forms(text).exists { form =>
       val spaced = form.replace('_', ' ').replace('+', ' ')
       unknownEntityIn(form) || nestedAccountTemplate(spaced) ||
-      names(spaced).map(canonical).exists(name => name.nonEmpty && !acceptable(name))
+      (names(spaced) ++ logUsers(form))
+        .map(canonical)
+        .exists(name => name.nonEmpty && !acceptable(name))
     }
 
-  /** The names a text gives through `AccountLinks`, `LogPage` and every unnamed or numbered
-    * argument of an `AccountTemplate` (a named one read whole, which fails closed).
+  /** The names a text gives through `AccountLinks` and every unnamed or numbered argument of an
+    * `AccountTemplate` (a named one read whole, which fails closed).
     */
   private def names(text: String): Iterator[String] =
     val linked = AccountLinks.iterator.flatMap(_.findAllMatchIn(text).map(_.group(1)))
-    val logged = LogPage.findAllMatchIn(text).map(m => logUser(m.group(1)))
     val templated = AccountTemplate.findAllMatchIn(text).flatMap { m =>
       m.group(1).split("\\|", -1).iterator.map { argument =>
         val unnumbered = ArgumentNumber.replaceFirstIn(argument, "")
         NamePart.findFirstMatchIn(unnumbered).fold("")(_.group(1))
       }
     }
-    linked ++ logged ++ templated
+    linked ++ templated
+
+  /** The accounts of the `LogPage`s of a text (read before `_` and `+` become spaces, so
+    * `Special:Log/block_x` is not cut at a space it does not hold). Inside a wiki link the subpage
+    * runs to its end; elsewhere (prose, a bare URL) an address that, cut at a space or `?` and
+    * without trailing punctuation, is a log type alone names no account, and any other is read
+    * whole (`logUser`), which fails closed.
+    */
+  private def logUsers(text: String): Iterator[String] =
+    LogPage.findAllMatchIn(text).map { m =>
+      val subpage = m.group(1)
+      val inLink = LinkOpening.findFirstIn(text.substring(0, m.start)).nonEmpty
+      val address = TrailingPunctuation.replaceFirstIn(AddressEnd.split(subpage).head, "")
+      val user = if !inLink && LogTypes(address) then "" else logUser(subpage)
+      user.replace('_', ' ').replace('+', ' ')
+    }
 
   /** The account of `Special:Log/{subpage}`, as `SpecialLog::parseParams` reads it: after a type of
     * `LogTypes`, the rest; with an empty first segment, the second; else the whole subpage.
@@ -792,11 +827,21 @@ object HelpFilter:
       )
     )
 
-  /** The text and what up to `DecodeRounds` rounds of decoding make of it, bidi marks dropped. */
+  /** The text and what up to `DecodeRounds` rounds of decoding make of it, bidi marks dropped: its
+    * escapes and its references decoded, its comments dropped as MediaWiki's preprocessor drops
+    * them (an unclosed one to the end), and its comment markers alone dropped, which fails closed.
+    */
   private def forms(text: String): Set[String] =
     def unmarked(t: String) = BidiMarks.replaceAllIn(t, "")
     (1 to DecodeRounds).foldLeft(Set(unmarked(text))) { (found, _) =>
-      found ++ found.flatMap(t => Set(decodeEscapes(t), decodeAllEntities(t)).map(unmarked))
+      found ++ found.flatMap(t =>
+        Set(
+          decodeEscapes(t),
+          decodeAllEntities(t),
+          Comment.replaceAllIn(t, ""),
+          CommentMarker.replaceAllIn(t, "")
+        ).map(unmarked)
+      )
     }
 
   /** The text with each run of well-formed percent escapes decoded as UTF-8, the rest as it is. */

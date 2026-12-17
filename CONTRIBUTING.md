@@ -189,12 +189,14 @@ before it is written:
   page or a link to one (`User:{name}`, `User talk:{name}`; an account's special page with the name
   as its subpage, `Special:Contributions/{name}`, `Contribs`, `DeletedContributions`,
   `EmailUser`, `Block`, `Unblock`, `CentralAuth`, `UserRights`, `ListFiles`, `Log/{name}` or
-  `Log/{type}/{name}` (a subpage that is exactly a log type is a type), or as its `target` or
+  `Log/{type}/{name}` (a subpage that is exactly a log type is a type, and outside a wiki link so
+  is one that is a log type up to a space, a `?` or trailing punctuation), or as its `target` or
   `user`, `Special:Contributions?target={name}`, `&target=`, `wpTarget`, `Special:Log?user=`,
   before or after the page in one address; any unnamed or numbered argument of a template that
   links to an account, `{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:`
   before it, one holding a nested template call failing closed; in any case, with `_`, `+`, a
-  Unicode space or percent-encoding for a space, bidi marks dropped, and read again after up to
+  Unicode space or percent-encoding for a space, bidi marks dropped, read again with its HTML
+  comments dropped (an unclosed one to the end) and with their markers alone dropped, and after up to
   three rounds of decoding its entities, `&#58;`, `&nbsp;`, `&amp;` and the HTML5 names of the
   characters a name or a link is told by, `&colon;`, `&sol;`, `&ensp;`, and each run of
   well-formed percent escapes, even beside a malformed `%`; a named reference the filter does not
