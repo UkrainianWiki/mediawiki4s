@@ -19,9 +19,11 @@ import ua.org.wikimedia.mediawiki4s.query.PropModule
   *   - `query+imageinfo` asks `iilimit=max` (the old versions carry `archivename` and the deleted
   *     one's flags) and `iiurlwidth` (the server fills `thumb` only then); its rows are the pages,
   *     because a version names no title, revision or seeded user.
-  *   - `query+logevents`, `query+recentchanges` and `query+allrevisions` are unfiltered: the run's
-  *     entries span performers (the editor, the admin, an IP address, the blocked accounts) and
-  *     namespaces, so no filter selects them; `Seeded.keep` drops the rest.
+  *   - `query+logevents`, `query+recentchanges` and `query+allrevisions` are filtered by time only:
+  *     the run's entries span performers (the editor, the admin, an IP address, the blocked
+  *     accounts) and namespaces, so no other filter selects them. They are read back to the
+  *     seeding's start (`{prefix}end`, `Seeded.since`), so a container seeded many times answers
+  *     them no longer; `Seeded.keep` drops the rows of other specs written meanwhile.
   *   - `query+allrevisions` and `query+alldeletedrevisions` claim `Revisions`' selections, which
   *     its binding reads.
   *   - A composite selection (`default`, `recordFields`) is skipped as `Claims.Composites` says,
@@ -436,7 +438,7 @@ object OracleModules:
       NoBaseline,
       single(LogEventsParams.meta, "user")(editor),
       wires(LogEventsParams.meta, "user", "title", "prefix")
-    )((_, fields) => listForm(LogEvents(fields))),
+    )((seeded, fields) => listForm(LogEvents(fields, LogEventsParams().end(seeded.since)))),
     selected(
       RecentChangesParams.meta,
       RecentChanges,
@@ -444,7 +446,7 @@ object OracleModules:
       NoBaseline,
       single(RecentChangesParams.meta, "user")(editor),
       wires(RecentChangesParams.meta, "user", "title")
-    )((_, fields) => listForm(RecentChanges(fields))),
+    )((seeded, fields) => listForm(RecentChanges(fields, RecentChangesParams().end(seeded.since)))),
     selected(
       AllRevisionsParams.meta,
       // its rows are Revisions' rows, selected by Revisions' fields
@@ -453,7 +455,7 @@ object OracleModules:
       NoBaseline,
       single(AllRevisionsParams.meta, "user")(editor),
       wires(AllRevisionsParams.meta, "user")
-    )((_, fields) => listForm(AllRevisions(fields))),
+    )((seeded, fields) => listForm(AllRevisions(fields, AllRevisionsParams().end(seeded.since)))),
     selected(
       UserContribsParams.meta,
       UserContribs,

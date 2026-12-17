@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.time.Instant
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
@@ -20,7 +22,8 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     logs = Map.empty,
     changes = Map.empty,
     users = Map("ExampleOracle" -> Visible),
-    targets = Map.empty
+    targets = Map.empty,
+    started = Instant.EPOCH
   )
 
   private def request(prop: String): ApiRequest =

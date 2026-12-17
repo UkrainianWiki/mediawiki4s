@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.time.Instant
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
@@ -302,7 +304,8 @@ object ObserverSpec:
     Map(LogId -> Hidden),
     Map.empty,
     Map.empty,
-    Map(Ordinary -> Vector(Title))
+    Map(Ordinary -> Vector(Title)),
+    Instant.EPOCH
   )
 
   private val Documented = Vector(
@@ -435,19 +438,20 @@ object ObserverSpec:
     """{"batchcomplete":true,"query":{"pages":[
       |{"pageid":1,"title":"Oracle 1/A","revisions":[{"revid":5,"user":"ExampleOracle"}]}]}}""".stripMargin
 
+  /** The unit's answer as kept: each seeded row with its state, the page whose only revision was
+    * not seeded dropped.
+    */
   private val Labelled =
     s"""{"query":{"pages":[
        |{"pageid":1,"title":"Oracle 1/A","revisions":[
        |{"user":"ExampleOracle","${Seeded.StateKey}":"ordinary page"},
-       |{"userhidden":true,"${Seeded.StateKey}":"user hidden"}]},
-       |{"pageid":2,"title":"Other","revisions":[]}]}}""".stripMargin
+       |{"userhidden":true,"${Seeded.StateKey}":"user hidden"}]}]}}""".stripMargin
 
-  /** The shadow's answer as kept: the unseeded revision dropped. */
+  /** The shadow's answer as kept: the unseeded revision and its emptied page dropped. */
   private val KeptShadow =
     """{"query":{"pages":[
       |{"pageid":1,"title":"Oracle 1/A","revisions":[{"revid":5,"user":"ExampleOracle"},
-      |{"revid":7,"userhidden":true}]},
-      |{"pageid":2,"title":"Other","revisions":[]}]}}""".stripMargin
+      |{"revid":7,"userhidden":true}]}]}}""".stripMargin
 
   /** A flat list whose rows need `ids`: one unit, `leprop=comment`. */
   private val logRequest = ApiRequest(

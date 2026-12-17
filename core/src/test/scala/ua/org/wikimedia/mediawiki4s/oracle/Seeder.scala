@@ -133,7 +133,7 @@ final class Seeder(
     val users = accounts.map(account => account.name -> account.state).toMap
     awaitPurge(pageTitles, started)
     val changes = changesOf(all.revisions, all.logs, started)
-    Seeded(run, prefix, all.titles, all.revisions, all.logs, changes, users, all.targets)
+    Seeded(run, prefix, all.titles, all.revisions, all.logs, changes, users, all.targets, started)
 
   /** One saved edit's revision id. */
   private def save(wiki: Wiki[Identity], title: String, text: String): Long =

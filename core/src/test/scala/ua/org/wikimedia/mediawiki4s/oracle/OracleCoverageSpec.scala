@@ -1,12 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.time.Instant
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.modules.BindingStyle
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
 import ua.org.wikimedia.mediawiki4s.modules.CoreSnapshot
+import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.Revisions
 import ua.org.wikimedia.mediawiki4s.query.Gate
 
@@ -196,6 +200,22 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
       Some(Multi(SeededRevisions.sorted.map(_.toString)))
   }
 
+  it should "read the lists of every run's rows back to the seeding's start only" in {
+    val bounds = Map(
+      "query+logevents" -> "leend",
+      "query+recentchanges" -> "rcend",
+      "query+allrevisions" -> "arvend"
+    )
+    val since = Some(Single(ParamsSupport.instant(seeded.since)))
+    for (path, end) <- bounds do
+      val module = byPath(path)
+      withClue(path) {
+        for unit <- module.units(seeded) do unit.request.params.toMap.get(end) shouldBe since
+        for reader <- Reader.values do
+          module.allValues(seeded, reader).flatMap(_.params.toMap.get(end)) shouldBe since
+      }
+  }
+
   it should "give a list or a call no baseline" in {
     for module <- OracleModules.all if !module.path.startsWith("query+") do
       withClue(module.path)(module.baseline(seeded) shouldBe None)
@@ -378,6 +398,9 @@ object OracleCoverageSpec:
     OracleModules.all.find(_.path == path).getOrElse(throw IllegalStateException(s"no $path"))
 
   val Run = "1"
+
+  /** When the made-up seeding started. */
+  val Started: Instant = Instant.parse("2026-12-17T10:00:00Z")
   val Prefix = s"Oracle $Run/"
   val Editor = "ExampleOracle"
   val FullCategory = s"Category:${Prefix}Full"
@@ -460,7 +483,8 @@ object OracleCoverageSpec:
     Map(31L -> Catalogue.DeletedPage),
     Map.empty,
     users.toMap,
-    (pages ++ users).groupMap { case (_, state) => state } { case (target, _) => target }
+    (pages ++ users).groupMap { case (_, state) => state } { case (target, _) => target },
+    Started
   )
 
 /** The values of a parameter as the wire would carry them. */

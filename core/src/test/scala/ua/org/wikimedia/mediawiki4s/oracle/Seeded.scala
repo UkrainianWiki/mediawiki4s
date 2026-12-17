@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.time.Instant
+
 final case class StateId(name: String)
 
 object StateId:
@@ -24,7 +26,50 @@ object Seeded:
     case ujson.Arr(items) => ujson.Arr.from(items.map(strip))
     case other            => other
 
-/** What a run seeded: its prefix and how to tell a row's state. */
+  /** `kept` (the `rows` of `original` filtered, every array above the rows mapped element by
+    * element) without the elements of an array above the rows that held rows in `original` and hold
+    * none in `kept`: a page container of `query.allrevisions[]` whose revisions were all another
+    * run's is no row of this run, and its keys (`pageid`, `title`) are not this run's.
+    */
+  def pruneEmptied(original: ujson.Value, kept: ujson.Value, rows: KeyPath): ujson.Value =
+    prune(original, kept, rows.segments.filterNot(_ == KeyPath.Elements))
+
+  private def prune(original: ujson.Value, kept: ujson.Value, keys: Vector[String]): ujson.Value =
+    (original, kept, keys.headOption) match
+      case (ujson.Arr(before), ujson.Arr(after), Some(_)) =>
+        ujson.Arr.from(
+          before.iterator
+            .zip(after.iterator)
+            .filterNot((was, now) => rowCount(was, keys) > 0 && rowCount(now, keys) == 0)
+            .map((was, now) => prune(was, now, keys))
+            .toVector
+        )
+      case (ujson.Obj(before), ujson.Obj(after), Some(key)) =>
+        (before.get(key), after.get(key)) match
+          case (Some(was), Some(now)) =>
+            ujson.Obj.from(
+              after.iterator.map((name, child) =>
+                name -> (if name == key then prune(was, now, keys.drop(1)) else child)
+              )
+            )
+          case _ => kept
+      case _ => kept
+
+  /** How many rows the value holds under `keys` (the rows path without its "[]" segments). */
+  private def rowCount(value: ujson.Value, keys: Vector[String]): Int =
+    (value, keys.headOption) match
+      case (ujson.Arr(items), None)       => items.size
+      case (ujson.Arr(items), Some(_))    => items.iterator.map(rowCount(_, keys)).sum
+      case (ujson.Obj(fields), Some(key)) => fields.get(key).fold(0)(rowCount(_, keys.drop(1)))
+      case _                              => 0
+
+/** What a run seeded: its prefix and how to tell a row's state.
+  *
+  * @param started
+  *   when the seeding started: the lists that hold every run's rows (`logevents`, `recentchanges`,
+  *   `allrevisions`) are read back to this, less [[Seeder.ClockMargin]] for the wiki's clock, so
+  *   that a container seeded many times answers them no longer
+  */
 final case class Seeded(
     run: String,
     prefix: String,
@@ -33,8 +78,13 @@ final case class Seeded(
     logs: Map[Long, StateId],
     changes: Map[Long, StateId],
     users: Map[String, StateId],
-    targets: Map[StateId, Vector[String]]
+    targets: Map[StateId, Vector[String]],
+    started: Instant
 ):
+
+  /** How far back the lists of every run's rows are read: [[started]] less [[Seeder.ClockMargin]].
+    */
+  def since: Instant = started.minus(Seeder.ClockMargin)
 
   /** The state written under [[Seeded.StateKey]] first; then by revid, then logid, then rcid (a row
     * of recentchanges, `changes`), then title, then user or name: the first of these keys the row
@@ -58,9 +108,15 @@ final case class Seeded(
     else if fields.contains("name") then text("name").flatMap(users.get)
     else None
 
-  /** Drops every element of the arrays at `rows` whose stateOf is None. */
+  /** Drops every element of the arrays at `rows` whose stateOf is None, then every element of an
+    * array above them whose rows it emptied ([[Seeded.pruneEmptied]]).
+    */
   def keep(body: ujson.Value, rows: KeyPath): ujson.Value =
-    rewrite(ujson.copy(body), rows.segments.filterNot(_ == KeyPath.Elements))
+    Seeded.pruneEmptied(
+      body,
+      rewrite(ujson.copy(body), rows.segments.filterNot(_ == KeyPath.Elements)),
+      rows
+    )
 
   private def rewrite(value: ujson.Value, keys: Vector[String]): ujson.Value =
     (value, keys.headOption) match

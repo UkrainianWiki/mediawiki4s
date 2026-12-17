@@ -106,10 +106,10 @@ object Observer:
   val MaxSteps = 50
 
   /** Whether a shape's request is followed to the end of its continuation: every shape but an
-    * example, whose first answer shows its shape. An example names no limit, and the unfiltered
-    * lists (`logevents`, `recentchanges`, `allrevisions`) hold every earlier run's rows, so on a
-    * container seeded many times the server's default limit would take more than [[MaxSteps]]
-    * answers.
+    * example, whose first answer shows its shape. An example names no limit and no time bound (the
+    * oracle's own requests of `logevents`, `recentchanges` and `allrevisions` go back to the
+    * seeding's start only, `Seeded.since`), so on a container seeded many times the server's
+    * default limit would take more than [[MaxSteps]] answers.
     */
   def followed(shape: Shape): Boolean = shape match
     case Shape.Example(_) => false
@@ -212,7 +212,8 @@ object Observer:
     * dropped; an element that is not an object is kept. None (unaligned) when the two hold
     * different counts of rows, or when a pair differs: the shadow's row must hold every key of the
     * body's row with the same value (a superset), and an element that is not an object must equal
-    * its shadow's.
+    * its shadow's. A container above the rows whose rows were all dropped is dropped too
+    * ([[Seeded.pruneEmptied]]).
     */
   def labelled(
       body: ujson.Value,
@@ -228,7 +229,9 @@ object Observer:
       case row: ujson.Obj => seeded.stateOf(row)
       case _              => None
     }
-    Option.when(aligned)(relabel(ujson.copy(body), elements.segments, states.iterator))
+    Option.when(aligned)(
+      Seeded.pruneEmptied(body, relabel(ujson.copy(body), elements.segments, states.iterator), rows)
+    )
 
   /** Whether the shadow's row holds every key of the row with the same value. */
   private def pairs(row: ujson.Value, shadow: ujson.Value): Boolean = (row, shadow) match

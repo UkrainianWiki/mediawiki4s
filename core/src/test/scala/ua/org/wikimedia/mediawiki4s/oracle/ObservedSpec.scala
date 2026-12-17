@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.time.Instant
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
@@ -17,7 +19,8 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     logs = Map(9L -> Hidden),
     changes = Map(12L -> Hidden),
     users = Map("ExampleOracle" -> Visible),
-    targets = Map(Visible -> Vector("Oracle 1/A"))
+    targets = Map(Visible -> Vector("Oracle 1/A")),
+    started = Instant.EPOCH
   )
 
   private def path(text: String) = KeyPath.parse(text)
@@ -210,6 +213,23 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     seeded.keep(body, KeyPath.parse("query.recentchanges[]")) shouldBe ujson.read(
       """{"query":{"recentchanges":[{"revid":5,"title":"Oracle 1/A"},{"logid":9}]}}"""
     )
+  }
+
+  it should "drop a page container whose rows it emptied, and keep one that had none" in {
+    val body = ujson.read(
+      """{"query":{"allrevisions":[{"pageid":1,"title":"Other","revisions":[{"revid":77}]},
+        |{"pageid":2,"title":"Oracle 1/A","revisions":[{"revid":5},{"revid":78}]},
+        |{"pageid":3,"title":"Bare"}]}}""".stripMargin
+    )
+    seeded.keep(body, KeyPath.parse("query.allrevisions[].revisions[]")) shouldBe ujson.read(
+      """{"query":{"allrevisions":[{"pageid":2,"title":"Oracle 1/A","revisions":[{"revid":5}]},
+        |{"pageid":3,"title":"Bare"}]}}""".stripMargin
+    )
+  }
+
+  "Seeded.since" should "go back from the seeding's start by the clock margin" in {
+    seeded.copy(started = Instant.parse("2026-12-17T10:00:00Z")).since shouldBe
+      Instant.parse("2026-12-17T10:00:00Z").minus(Seeder.ClockMargin)
   }
 
   "Seeded.stateOf" should "look at revid, logid, title, then user or name" in {

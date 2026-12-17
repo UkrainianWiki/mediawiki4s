@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.time.Instant
+
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Comparator
@@ -21,7 +23,8 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     logs = Map.empty,
     changes = Map.empty,
     users = Map.empty,
-    targets = Map.empty
+    targets = Map.empty,
+    started = Instant.EPOCH
   )
   private val RevisionRows = KeyPath.parse("query.pages[].revisions[]")
   private val body = ujson.read(
