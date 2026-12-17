@@ -1,0 +1,236 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
+import scala.jdk.CollectionConverters.*
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.bots.{OpenSite, Site, StopSignal}
+import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
+
+/** A run the operator stops (Ctrl-C inside a write window, [[StopSignal]]): the writes started end,
+  * nothing more is read, asked or written, and the run ends with what is left.
+  */
+class RunStopSpec extends AnyFlatSpec with Matchers:
+  import RunScene.*
+  import RunStopSpec.*
+
+  private val siteA = Site("a", uri"http://localhost/a/api.php")
+  private val siteB = Site("b", uri"http://localhost/b/api.php")
+
+  /** A wiki that never sends: the fakes stand for every read and write. */
+  private val idle = Wiki(TestWiki.config, ScriptedBackend.sync())
+
+  private def run(
+      args: Seq[String],
+      operator: Operator,
+      stop: StopSignal,
+      fakes: Map[String, FakeSite],
+      writers: Map[String, SiteWriter] = Map.empty,
+      central: Option[Central] = None
+  ): RunResult =
+    Run(
+      Options.parse(Seq("--account", Vandal) ++ args).fold(e => fail(e), identity),
+      operator,
+      site => OpenSite(site, idle, TestSession.user, Vector(idle)),
+      site => fakes(site.id).reader(anonymous = true),
+      central,
+      o => Vector(fakes(o.site.id).reader()),
+      o => Vector(writers.getOrElse(o.site.id, fakes(o.site.id).writer)),
+      stop,
+      () => startedAt
+    )
+
+  /** A wiki where the account exists and did nothing: no work, so it is only verified. */
+  private def quiet(site: Site): FakeSite =
+    val fake = FakeSite(site)
+    fake.grant("block", "edit", "suppressrevision", "deletedtext")
+    fake.register(Vandal, 0)
+    fake
+
+  private def leftOf(result: RunResult): Map[String, String] = result match
+    case RunResult.Unfinished(left, _) => left.map(l => l.what -> l.state).toMap
+    case other                         => fail(s"not unfinished: $other")
+
+  "Run" should "stop after the stop-first stage without searching" in {
+    val stop = StopSignal()
+    val a = RunScene(siteA)
+    val b = RunScene(siteB)
+    val count = AtomicInteger(0)
+    val writers = Map(
+      "a" -> StoppingWriter(a.fake.writer, stop, count, 1),
+      "b" -> StoppingWriter(b.fake.writer, stop, count, 1)
+    )
+    val operator = Answering(stop, stopFirst = true)
+    val result = run(
+      Seq("--site", s"a=${siteA.endpoint}", "--site", s"b=${siteB.endpoint}", "--stop-first"),
+      operator,
+      stop,
+      Map("a" -> a.fake, "b" -> b.fake),
+      writers
+    )
+    result shouldBe RunResult.Unfinished(
+      Vector(Leftover("a", "not searched"), Leftover("b", "not searched")),
+      planSaved = false
+    )
+    val blocks = operator.told.collect { case RunEvent.StopFirstBlock(_, o, _) => o }
+    // Whichever wiki started first was blocked; at least the first write ran to its end.
+    blocks should contain(Outcome.Done)
+    blocks should have size 2
+    blocks.toSet.subsetOf(Set(Outcome.Done, Outcome.NotSent)) shouldBe true
+    Vector(a, b).foreach(_.fake.reads("contributions") shouldBe 0)
+    operator.told.collect { case e: RunEvent.PlanShown => e } shouldBe empty
+    operator.told.count(_ == RunEvent.RunStopped) shouldBe 1
+    operator.asked shouldBe Vector("strings", "stop first")
+  }
+
+  it should "leave the global account's wikis without an address among the leftovers" in {
+    val stop = StopSignal()
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA), unplaced = Vector("xxwiki"))
+    val a = RunScene(siteA)
+    val writers = Map("a" -> StoppingWriter(a.fake.writer, stop, AtomicInteger(0), 1))
+    val result = run(
+      Seq("--global", "--stop-first"),
+      Answering(stop, stopFirst = true),
+      stop,
+      Map("a" -> a.fake),
+      writers,
+      Some(fakeCentral)
+    )
+    leftOf(result) shouldBe Map("a" -> "not searched", "xxwiki" -> "not searched")
+  }
+
+  it should "skip the remaining prompts and the apply after a stop during the lock from confirm" in {
+    val stop = StopSignal()
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB))
+    fakeCentral.grant("centralauth-lock")
+    val central = new Central:
+      def account(name: String) = fakeCentral.account(name)
+      def rights = fakeCentral.rights
+      def lock(name: String, hide: Boolean, reason: String) =
+        stop.requestStop()
+        fakeCentral.lock(name, hide, reason)
+    val a = RunScene(siteA)
+    val b = RunScene(siteB)
+    val operator = Answering(stop, apply = ApplyChoice.PerWiki)
+    val result =
+      run(
+        Seq("--global"),
+        operator,
+        stop,
+        Map("a" -> a.fake, "b" -> b.fake),
+        central = Some(central)
+      )
+    fakeCentral.locks should have size 1
+    operator.asked shouldBe Vector("strings", "apply", "global lock")
+    Vector(a, b).foreach(_.fake.writes shouldBe empty)
+    leftOf(result) shouldBe Map("a" -> Report.NotApplied, "b" -> Report.NotApplied)
+    operator.told.count(_ == RunEvent.RunStopped) shouldBe 1
+    operator.told.collect { case RunEvent.Reported(r) => r.checks } shouldBe Vector(Vector.empty)
+  }
+
+  it should "stop the apply and skip the verification" in {
+    val stop = StopSignal()
+    val a = RunScene(siteA)
+    val b = quiet(siteB)
+    val writers = Map("a" -> StoppingWriter(a.fake.writer, stop, AtomicInteger(0), 3))
+    val operator = Answering(stop)
+    val result = run(
+      Seq("--site", s"a=${siteA.endpoint}", "--site", s"b=${siteB.endpoint}"),
+      operator,
+      stop,
+      Map("a" -> a.fake, "b" -> b),
+      writers
+    )
+    // The block and the hiding of its own entry, then the clean edit that was starting when the
+    // stop came.
+    a.fake.writes.map(_.getClass.getSimpleName.takeWhile(_ != '(')) shouldBe
+      Vector("Blocked", "Suppressed", "Cleaned")
+    val reports = operator.told.collect { case RunEvent.Reported(r) => r }
+    reports should have size 1
+    reports.head.checks shouldBe empty
+    val outA = reports.head.outcomes.find(_.site.id == "a").get
+    outA.stop shouldBe Some(Outcome.Done)
+    outA.entry shouldBe Some(Outcome.Done)
+    outA.clean.head.outcome shouldBe Outcome.Done
+    outA.items.map(_.outcome).distinct shouldBe Vector(Outcome.NotSent)
+    leftOf(result) shouldBe Map("a" -> Report.NotApplied, "b" -> "not verified")
+    ExitCode.of(result) shouldBe ExitCode.SomethingLeft
+    operator.told.collect { case e: RunEvent.NotVerified => e } shouldBe empty
+    operator.told.count(_ == RunEvent.RunStopped) shouldBe 1
+  }
+
+  it should "keep every prompt outside the write windows" in {
+    val stop = StopSignal()
+    val fakeCentral = FakeCentral()
+    fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB))
+    fakeCentral.grant("centralauth-lock")
+    val a = RunScene(siteA)
+    val b = RunScene(siteB)
+    val operator = Answering(stop, stopFirst = true, apply = ApplyChoice.PerWiki)
+    run(
+      Seq("--global", "--stop-first"),
+      operator,
+      stop,
+      Map("a" -> a.fake, "b" -> b.fake),
+      central = Some(fakeCentral)
+    )
+    operator.asked should contain allOf ("stop first", "apply", "site a", "site b")
+    operator.inWindow.distinct shouldBe Vector(false)
+    stop.requested shouldBe false
+    operator.told.count(_ == RunEvent.RunStopped) shouldBe 0
+  }
+
+  "The console" should "say that the run stopped" in {
+    val terminal = RunSpec.ScriptedTerminal(Vector.empty, _ => "")
+    ConsoleOperator(terminal).tell(RunEvent.RunStopped)
+    terminal.lines shouldBe Vector("stopped: the writes in flight have ended; nothing more is sent")
+  }
+
+object RunStopSpec:
+
+  /** Fixed answers; records the questions, whether a write window was open at each, and the events.
+    */
+  final class Answering(
+      stop: StopSignal,
+      stopFirst: Boolean = false,
+      apply: ApplyChoice = ApplyChoice.Yes
+  ) extends Operator:
+    private val questions = ConcurrentLinkedQueue[String]()
+    private val windows = ConcurrentLinkedQueue[Boolean]()
+    private val events = ConcurrentLinkedQueue[RunEvent]()
+    def asked: Vector[String] = questions.asScala.toVector
+    def inWindow: Vector[Boolean] = windows.asScala.toVector
+    def told: Vector[RunEvent] = events.asScala.toVector
+    private def ask[A](question: String)(answer: A): A =
+      questions.add(question)
+      windows.add(stop.inWriteWindow)
+      answer
+    def sensitiveStrings(): Vector[String] =
+      ask("strings")(Vector(RunScene.Street, RunScene.Person))
+    def confirmStopFirst(): Boolean = ask("stop first")(stopFirst)
+    def chooseApply(): ApplyChoice = ask("apply")(apply)
+    def confirmGlobalLock(): Boolean = ask("global lock")(true)
+    def confirmSite(siteId: String): Boolean = ask(s"site $siteId")(true)
+    def tell(event: RunEvent): Unit = events.add(event)
+    def finished(result: RunResult): Unit = ()
+
+  /** `inner`, requesting the stop as the `n`-th write counted on `count` starts. */
+  final class StoppingWriter(inner: SiteWriter, stop: StopSignal, count: AtomicInteger, n: Int)
+      extends SiteWriter:
+    private def write(): Unit = if count.incrementAndGet() == n then stop.requestStop()
+    def site: Site = inner.site
+    def block(name: String, hide: Boolean, reblock: Boolean, reason: String): Outcome =
+      write()
+      inner.block(name, hide, reblock, reason)
+    def blockEntry(name: String): Option[Long] = inner.blockEntry(name)
+    def suppress(s: Suppression, reason: String): Vector[ItemOutcome] =
+      write()
+      inner.suppress(s, reason)
+    def clean(e: CleanEdit, summary: String, matcher: Matcher): CleanResult =
+      write()
+      inner.clean(e, summary, matcher)

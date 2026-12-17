@@ -13,7 +13,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{ApiError, Container, Wiki}
-import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, Sites, StopSignal}
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
@@ -260,6 +260,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
           o.writers.indices.toVector
             .map(i => WikiSiteReader(o.site, if i == 0 then o.wiki else o.writers(i))),
         o => o.writers.map(WikiSiteWriter(o.site, _)),
+        StopSignal(),
         () => Instant.now()
       )
     finally opened.asScala.foreach(o => (o.wiki +: o.writers).distinct.foreach(logOut))

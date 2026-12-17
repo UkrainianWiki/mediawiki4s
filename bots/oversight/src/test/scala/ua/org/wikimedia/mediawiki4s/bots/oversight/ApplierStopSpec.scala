@@ -1,0 +1,154 @@
+package ua.org.wikimedia.mediawiki4s.bots.oversight
+
+import java.time.Instant
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import ua.org.wikimedia.mediawiki4s.bots.{Site, StopSignal}
+
+/** The applier under a stop: a unit of writes started runs to its end, with the follow-ups that
+  * cover what the bot itself just did; no other unit starts.
+  */
+class ApplierStopSpec extends AnyFlatSpec with Matchers:
+
+  private val site = Site("a", uri"http://localhost/a/api.php")
+  private val t0 = Instant.parse("2026-01-01T00:00:00Z")
+  private val Street = "1 Example Street"
+  private val matcher = Matcher(Seq(Street))
+  private val texts = Texts.Default
+  private val Name = "ExampleVandal"
+
+  private def kinds(fake: FakeSite) =
+    fake.writes.map(_.getClass.getSimpleName.takeWhile(_ != '('))
+
+  /** A wiki with the account's string on two pages, and a plan to block, redact one and suppress
+    * both revisions' text.
+    */
+  private final class Scene(hideEntry: Boolean = false):
+    val fake = new FakeSite(site)
+    fake.grant("block", "edit", "suppressrevision")
+    fake.register(Name, 3)
+    val r1: Long = fake.edit("Page", Name, s"a\n$Street\nb", "new", t0)
+    val r2: Long = fake.edit("Other", Name, s"c\n$Street\nd", "new", t0.plusSeconds(1))
+    val plan: SitePlan = SitePlan(
+      site,
+      1,
+      Some(new Stop.LocalBlock(site, hideName = false, reblock = false, hideEntry = hideEntry)),
+      Vector(CleanEdit(site, fake.pageId("Page"), "Page", r1, CleanKind.Redact, "preview")),
+      Vector(Suppression(site, ItemType.Revision, None, Vector(r1, r2), Set(Part.Text))),
+      Vector.empty
+    )
+
+  /** `inner`, requesting `stop` as `at` (a port method's name) starts. */
+  private final class StoppingAt(inner: SiteWriter, stop: StopSignal, at: String)
+      extends SiteWriter:
+    private def mark(method: String): Unit = if method == at then stop.requestStop()
+    def site: Site = inner.site
+    def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+      mark("block")
+      inner.block(n, h, rb, r)
+    def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
+    def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+      mark("suppress")
+      inner.suppress(s, r)
+    def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
+      mark("clean")
+      inner.clean(e, s, m)
+
+  "the applier" should "send nothing once a stop is requested before the site starts" in {
+    val scene = Scene()
+    val stop = StopSignal()
+    stop.requestStop()
+    val out = Applier.site(Vector(scene.fake.writer), Name, scene.plan, matcher, texts, stop)
+    out.stop shouldBe Some(Outcome.NotSent)
+    out.entry shouldBe None
+    out.clean.map(_.outcome) shouldBe Vector(Outcome.NotSent)
+    out.items.map(_.outcome).distinct shouldBe Vector(Outcome.NotSent)
+    scene.fake.writes shouldBe empty
+  }
+
+  it should "finish a started block with its entry" in {
+    val scene = Scene(hideEntry = true)
+    val stop = StopSignal()
+    val writer = StoppingAt(scene.fake.writer, stop, "block")
+    val out = Applier.site(Vector(writer), Name, scene.plan, matcher, texts, stop)
+    out.stop shouldBe Some(Outcome.Done)
+    out.entry shouldBe Some(Outcome.Done)
+    out.clean.map(_.outcome) shouldBe Vector(Outcome.NotSent)
+    out.items.map(_.outcome).distinct shouldBe Vector(Outcome.NotSent)
+    kinds(scene.fake) shouldBe Vector("Blocked", "Suppressed")
+  }
+
+  it should "keep a clean edit not sent out of the hand-offs, its base's text still listed" in {
+    val scene = Scene()
+    val stop = StopSignal()
+    stop.requestStop()
+    val out = Applier.site(Vector(scene.fake.writer), Name, scene.plan, matcher, texts, stop)
+    out.handOffs shouldBe empty
+    out.items.map(i => i.item.id -> i.outcome) shouldBe
+      Vector(scene.r1 -> Outcome.NotSent, scene.r2 -> Outcome.NotSent)
+  }
+
+  /** A page the account edited twice, then another user: undoing both saves two revisions, the
+    * first of which still carries the account's earlier string; and a second page to redact.
+    */
+  private final class UndoScene:
+    val fake = new FakeSite(site)
+    fake.grant("edit", "suppressrevision")
+    fake.edit("Page", "ExampleUser", "one\ntwo", "x", t0)
+    val a1: Long = fake.edit("Page", Name, s"one\n$Street\ntwo", "y", t0.plusSeconds(1))
+    val a2: Long = fake.edit("Page", Name, s"one\n$Street\ntwo\nmore", "y", t0.plusSeconds(2))
+    val cur: Long =
+      fake.edit("Page", "ExamplePatroller", s"ONE\n$Street\ntwo\nmore", "z", t0.plusSeconds(3))
+    val other: Long = fake.edit("Other", Name, s"c\n$Street\nd", "new", t0.plusSeconds(4))
+    val page: Long = fake.pageId("Page")
+    val plan: SitePlan = SitePlan(
+      site,
+      1,
+      None,
+      Vector(
+        CleanEdit(site, page, "Page", cur, CleanKind.Undo(Vector(a2, a1)), "p"),
+        CleanEdit(site, fake.pageId("Other"), "Other", other, CleanKind.Redact, "p")
+      ),
+      Vector(
+        Suppression(
+          site,
+          ItemType.Revision,
+          Some("Page"),
+          Vector(a1, a2, cur),
+          Set(Part.Text),
+          Some(page)
+        )
+      ),
+      Vector.empty
+    )
+    def saved: Vector[Long] = fake.reader().history(page, t0).map(_.revId).filter(_ > cur)
+
+  it should "finish a started clean edit with all its saves" in {
+    val scene = UndoScene()
+    val stop = StopSignal()
+    val writer = StoppingAt(scene.fake.writer, stop, "clean")
+    val out = Applier.site(Vector(writer), Name, scene.plan, matcher, texts, stop)
+    out.clean.map(_.outcome) shouldBe Vector(Outcome.Done, Outcome.NotSent)
+    scene.saved should have size 2
+  }
+
+  it should "send carrying ids alone after a stop" in {
+    val scene = UndoScene()
+    val stop = StopSignal()
+    val writer = StoppingAt(scene.fake.writer, stop, "clean")
+    val out = Applier.site(Vector(writer), Name, scene.plan, matcher, texts, stop)
+    val carrying = scene.saved.head
+    out.intermediate.map(i => i.item.id -> i.outcome) shouldBe Vector(carrying -> Outcome.Done)
+    out.items.map(_.outcome).distinct shouldBe Vector(Outcome.NotSent)
+    scene.fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe
+      Vector((Vector(carrying), Set(Part.Text)))
+  }
+
+  "Report.state" should "give a wiki with a write not sent the state not applied" in {
+    val scene = Scene()
+    val stop = StopSignal()
+    stop.requestStop()
+    val out = Applier.site(Vector(scene.fake.writer), Name, scene.plan, matcher, texts, stop)
+    Report.state(scene.plan, Some(out), None) shouldBe Report.NotApplied
+  }

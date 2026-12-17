@@ -13,6 +13,10 @@ final class ConsoleOperator(terminal: Terminal) extends Operator:
 
   private def say(line: String): Unit = terminal.println(line) // scalafix:ok DisableSyntax.println
 
+  /** Says that the run stops after the writes in flight (the first Ctrl-C inside a write window).
+    */
+  def stopping(): Unit = say(ConsoleOperator.Stopping)
+
   private def ask(prompt: String): String =
     terminal.readLine(prompt).trim.toLowerCase(Locale.ROOT)
 
@@ -43,6 +47,12 @@ final class ConsoleOperator(terminal: Terminal) extends Operator:
   def finished(result: RunResult): Unit = resultLine(result).foreach(say)
 
 object ConsoleOperator:
+
+  /** What the console says when a stopped run's writes have ended. */
+  val Stopped: String = "stopped: the writes in flight have ended; nothing more is sent"
+
+  /** What the console says at the first Ctrl-C inside a write window. */
+  val Stopping: String = "stopping after the writes in flight; press Ctrl-C again to quit at once"
 
   private val Yes = "yes"
   private val PerWiki = "per wiki"
@@ -92,6 +102,7 @@ object ConsoleOperator:
       )
     case RunEvent.SitePlanShown(site)       => siteLines(site)
     case RunEvent.NothingApplied            => Vector("nothing applied")
+    case RunEvent.RunStopped                => Vector(ConsoleOperator.Stopped)
     case RunEvent.ApplyStopped(siteId, why) => Vector(s"wiki $siteId: apply stopped: $why")
     case RunEvent.NotVerified(siteId, why)  => Vector(s"wiki $siteId: not verified: $why")
     case RunEvent.Reported(report)          => reportLines(report)

@@ -158,18 +158,21 @@ object Report:
     * during the run), `check` (something matched is still visible, the account was to be stopped
     * here, by a local block or a covering global lock, and is not, or the search saw near misses,
     * [[SitePlan.nearMisses]]), `handed off` (hand-offs remain, the plan's or the apply's), `clean`,
-    * or `not verified` (no verification).
+    * or `not verified` (no verification); [[NotApplied]] first for a wiki with a write not sent
+    * because the run was stopped.
     */
   def state(plan: SitePlan, outcome: Option[SiteOutcome], check: Option[Verification]): String =
     val handOffs = plan.handOffs ++ outcome.fold(Vector.empty[HandOff])(_.handOffs)
-    check match
-      case None                               => "not verified"
-      case Some(c) if c.rerun                 => "rerun"
-      case Some(c) if c.stillVisible.nonEmpty => "check"
-      case Some(c) if c.unstopped             => "check"
-      case Some(_) if plan.nearMisses > 0     => "check"
-      case Some(_) if handOffs.nonEmpty       => "handed off"
-      case Some(_)                            => CleanState
+    if outcome.exists(_.notSent) then NotApplied
+    else
+      check match
+        case None                               => "not verified"
+        case Some(c) if c.rerun                 => "rerun"
+        case Some(c) if c.stillVisible.nonEmpty => "check"
+        case Some(c) if c.unstopped             => "check"
+        case Some(_) if plan.nearMisses > 0     => "check"
+        case Some(_) if handOffs.nonEmpty       => "handed off"
+        case Some(_)                            => CleanState
 
   /** One line per hand-off, the plan's first, then those of the apply: wiki, item, parts to hide,
     * reason and link.
@@ -252,6 +255,7 @@ object Report:
     case Outcome.Done              => "done"
     case Outcome.Refused(code)     => s"refused $code"
     case Outcome.Failed(described) => s"failed $described"
+    case Outcome.NotSent           => LockNotSentState
 
   private def item(ref: ItemRef): String = s"${ref.itemType.toString} ${ref.id}"
 

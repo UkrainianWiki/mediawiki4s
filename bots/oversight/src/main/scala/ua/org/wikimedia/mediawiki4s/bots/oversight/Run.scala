@@ -25,7 +25,14 @@ object Run:
   /** `open` logs in to a wiki; `anonymous` reads it as anyone does; `central` reads and locks the
     * global account (needed with `--global` or `--lock`); `readersOf` and `writersOf` give one
     * reader and one writer per worker of an open wiki (the first reader is the one the
-    * account-level reads use); `clock` gives the time the search starts.
+    * account-level reads use); `stop` is the operator's request to stop (Ctrl-C), read before each
+    * unit of writes; `clock` gives the time the search starts.
+    *
+    * The writes are sent in write windows (`StopSignal.duringWrites`), which hold no prompt: the
+    * stop-first stage's lock and blocks, the global lock sent at the confirmation, and the apply.
+    * After a stop, nothing more is read, asked or written: a stop in the stop-first stage ends the
+    * run before the search, every wiki `not searched`; a stop at the confirmation's lock leaves
+    * every wiki `not applied`; a stop in the apply skips the verification.
     */
   def apply(
       options: Options,
@@ -35,6 +42,7 @@ object Run:
       central: Option[Central],
       readersOf: OpenSite => Vector[SiteReader],
       writersOf: OpenSite => Vector[SiteWriter],
+      stop: StopSignal,
       clock: () => Instant
   ): RunResult =
     val run = RunSession(
@@ -45,6 +53,7 @@ object Run:
       central,
       readersOf,
       writersOf,
+      stop,
       clock
     )
     val result =
@@ -74,12 +83,22 @@ private final class RunSession(
     central: Option[Central],
     readersOf: OpenSite => Vector[SiteReader],
     writersOf: OpenSite => Vector[SiteWriter],
+    stop: StopSignal,
     clock: () => Instant
 ):
   private val name = options.account
   private val texts = options.texts
 
   private def tell(event: RunEvent): Unit = operator.tell(event)
+
+  private val stopTold = java.util.concurrent.atomic.AtomicBoolean(false)
+
+  /** Whether the operator asked the run to stop; the first time it has, [[RunEvent.RunStopped]] is
+    * told.
+    */
+  private def halted(): Boolean =
+    if stop.requested && stopTold.compareAndSet(false, true) then tell(RunEvent.RunStopped)
+    stop.requested
 
   def run(): RunResult =
     if options.searchStrings then tell(RunEvent.SearchWarning)
@@ -150,14 +169,29 @@ private final class RunSession(
       ready.foreach(o => tell(RunEvent.LoggedIn(o.site.id, o.writers.size)))
       val stopped =
         if options.stopFirst then stopFirst(sensitive, global, ready) else StopFirst.None
-      val searched = search(sensitive, ready, stopped)
-      val notSearched = unplaced ++ unopened ++ searched.failed
-      val plan = planOf(sensitive, global, searched.inputs, global.rights)
-      tell(RunEvent.PlanShown(planView(plan, sensitive, stopped, notSearched)))
-      val toApply = confirm(plan, sensitive, global, searched, stopped)
-      val applied = applyChosen(toApply, plan, sensitive, ready, searched, stopped)
-      val checks = verify(applied, sensitive, global, searched)
-      report(applied, checks, notSearched)
+      if halted() then stoppedFirst(stopped, sites.map(_.id) ++ unplaced.map(_.siteId))
+      else
+        val searched = search(sensitive, ready, stopped)
+        val notSearched = unplaced ++ unopened ++ searched.failed
+        val plan = planOf(sensitive, global, searched.inputs, global.rights)
+        tell(RunEvent.PlanShown(planView(plan, sensitive, stopped, notSearched)))
+        val toApply = confirm(plan, sensitive, global, searched, stopped)
+        val applied = applyChosen(toApply, plan, sensitive, ready, searched, stopped)
+        val checks = if halted() then Vector.empty else verify(applied, sensitive, global, searched)
+        report(applied, checks, notSearched)
+
+  /** The end of a run stopped in the stop-first stage: no plan, so no report and no plan saved; the
+    * global lock when not done, and every wiki not searched (the global account's wikis without an
+    * address too). The lock's and each block's outcome were told as they came.
+    */
+  private def stoppedFirst(stopped: StopFirst, siteIds: Vector[String]): RunResult =
+    val lock = stopped.lock
+      .filter(_ != Outcome.Done)
+      .map(o => Leftover(GlobalLock, Report.lockState(Some(o))))
+    RunResult.Unfinished(
+      lock.toVector ++ siteIds.map(Leftover(_, NotSearchedState)),
+      planSaved = false
+    )
 
   /** The stop alone (the global lock, the local blocks), planned from the accounts as they are now,
     * shown, and applied once the operator confirms.
@@ -185,18 +219,22 @@ private final class RunSession(
         tell(RunEvent.NotStoppedFirst)
         StopFirst.None
       else
-        val lock = plan.global.map(sendLock)
         val byId = ready.map(o => o.site.id -> o).toMap
         val blocking = plan.sites.filter(_.stop.isDefined)
-        val done = FanOut.each(blocking, options.parallelism) { sp =>
-          val stopOnly = sp.copy(clean = Vector.empty, suppressions = Vector.empty)
-          Applier.site(
-            writersOf(byId(sp.site.id)),
-            name,
-            stopOnly,
-            sensitive.textMatcher,
-            texts
-          )
+        val (lock, done) = stop.duringWrites {
+          val lock = plan.global.map(sendLock)
+          val done = FanOut.each(blocking, options.parallelism) { sp =>
+            val stopOnly = sp.copy(clean = Vector.empty, suppressions = Vector.empty)
+            Applier.site(
+              writersOf(byId(sp.site.id)),
+              name,
+              stopOnly,
+              sensitive.textMatcher,
+              texts,
+              stop
+            )
+          }
+          (lock, done)
         }
         val outcomes = blocking.zip(done).flatMap { (sp, result) =>
           val outcome =
@@ -217,7 +255,7 @@ private final class RunSession(
 
   /** Sends the global lock and tells its outcome. */
   private def sendLock(lock: Stop.GlobalLock): Outcome =
-    val outcome = Applier.global(central.get, name, lock, texts)
+    val outcome = Applier.global(central.get, name, lock, texts, stop)
     tell(RunEvent.GlobalLockSent(outcome))
     outcome
 
@@ -310,39 +348,57 @@ private final class RunSession(
         case choice =>
           val perWiki = choice == ApplyChoice.PerWiki
           val taken = pending.isDefined && (!perWiki || operator.confirmGlobalLock())
-          val lockOutcome = pending.filter(_ => taken).map(sendLock)
-          val declined = pending.isDefined && !taken
-          val notDone = lockOutcome.exists(_ != Outcome.Done)
-          val replan = if declined then Some(ReplanReason.LockDeclined)
-          else if notDone then Some(ReplanReason.LockNotDone)
-          else None
-          replan.foreach(reason => tell(RunEvent.Replanned(reason)))
-          val plan = replan match
-            case None                            => shown
-            case Some(ReplanReason.LockDeclined) =>
-              planOf(sensitive, global, searched.inputs, Set.empty)
-            case Some(ReplanReason.LockNotDone) =>
-              planOf(sensitive, global, searched.inputs, Set.empty).copy(global = shown.global)
-          def changed(sp: SitePlan) = !shown.sites.contains(sp)
-          val (idle, withWork) = plan.sites.partition(!hasWork(_, stopped))
-          val accepted = withWork.filter { sp =>
-            if perWiki || changed(sp) then
-              if replan.isDefined then
-                tell(RunEvent.SitePlanShown(siteView(sp, sensitive, stopped)))
-              operator.confirmSite(sp.site.id)
-            else true
-          }
-          val chosen = (idle ++ accepted).map(_.site.id).toSet
-          val left = withWork.filterNot(accepted.contains).map { sp =>
-            val state =
-              if !changed(sp) then Report.NotApplied
-              else if declined then Report.DeclinedState
-              else Report.LockNotDoneState
-            sp.site.id -> state
-          }
-          val lockState = lockOutcome.orElse(stopped.lock)
-          val unapplied = Declined(pending.filter(_ => declined), left.toMap)
-          Some(ToApply(chosen, plan, lockState, unapplied))
+          val lockOutcome = pending.filter(_ => taken).map(l => stop.duringWrites(sendLock(l)))
+          if halted() then
+            // Nothing more is asked or written: every wiki is left as it is.
+            val left = shown.sites.map(_.site.id -> Report.NotApplied).toMap
+            Some(ToApply(Set.empty, shown, lockOutcome.orElse(stopped.lock), Declined(None, left)))
+          else
+            confirmSites(shown, sensitive, global, searched, stopped, pending, perWiki, lockOutcome)
+
+  /** The rest of [[confirm]] once the global lock is decided (and sent when taken). */
+  private def confirmSites(
+      shown: Plan,
+      sensitive: Sensitive,
+      global: Global,
+      searched: Searched,
+      stopped: StopFirst,
+      pending: Option[Stop.GlobalLock],
+      perWiki: Boolean,
+      lockOutcome: Option[Outcome]
+  ): Option[ToApply] =
+    val taken = lockOutcome.isDefined
+    val declined = pending.isDefined && !taken
+    val notDone = lockOutcome.exists(_ != Outcome.Done)
+    val replan = if declined then Some(ReplanReason.LockDeclined)
+    else if notDone then Some(ReplanReason.LockNotDone)
+    else None
+    replan.foreach(reason => tell(RunEvent.Replanned(reason)))
+    val plan = replan match
+      case None                            => shown
+      case Some(ReplanReason.LockDeclined) =>
+        planOf(sensitive, global, searched.inputs, Set.empty)
+      case Some(ReplanReason.LockNotDone) =>
+        planOf(sensitive, global, searched.inputs, Set.empty).copy(global = shown.global)
+    def changed(sp: SitePlan) = !shown.sites.contains(sp)
+    val (idle, withWork) = plan.sites.partition(!hasWork(_, stopped))
+    val accepted = withWork.filter { sp =>
+      if perWiki || changed(sp) then
+        if replan.isDefined then tell(RunEvent.SitePlanShown(siteView(sp, sensitive, stopped)))
+        operator.confirmSite(sp.site.id)
+      else true
+    }
+    val chosen = (idle ++ accepted).map(_.site.id).toSet
+    val left = withWork.filterNot(accepted.contains).map { sp =>
+      val state =
+        if !changed(sp) then Report.NotApplied
+        else if declined then Report.DeclinedState
+        else Report.LockNotDoneState
+      sp.site.id -> state
+    }
+    val lockState = lockOutcome.orElse(stopped.lock)
+    val unapplied = Declined(pending.filter(_ => declined), left.toMap)
+    Some(ToApply(chosen, plan, lockState, unapplied))
 
   /** Every chosen wiki at once (the global lock was sent when the operator took it); a block
     * already done by a stop first is not sent again and keeps its outcome, also on a wiki not
@@ -362,12 +418,14 @@ private final class RunSession(
     val globalOutcome = toApply.fold(stopped.lock)(_.global)
     val byId = searched.sites.map(s => s.open.site.id -> s.open).toMap
     val chosenPlans = plan.sites.filter(sp => chosen(sp.site.id))
-    val applied = FanOut.each(chosenPlans, options.parallelism) { sp =>
-      val done = stopped.blocks.get(sp.site.id).filter(_.block == Outcome.Done)
-      val toApply = if done.isDefined then sp.copy(stop = None) else sp
-      val out = Applier
-        .site(writersOf(byId(sp.site.id)), name, toApply, sensitive.textMatcher, texts)
-      done.fold(out)(sent => out.copy(stop = Some(sent.block), entry = sent.entry))
+    val applied = stop.duringWrites {
+      FanOut.each(chosenPlans, options.parallelism) { sp =>
+        val done = stopped.blocks.get(sp.site.id).filter(_.block == Outcome.Done)
+        val toApply = if done.isDefined then sp.copy(stop = None) else sp
+        val out = Applier
+          .site(writersOf(byId(sp.site.id)), name, toApply, sensitive.textMatcher, texts, stop)
+        done.fold(out)(sent => out.copy(stop = Some(sent.block), entry = sent.entry))
+      }
     }
     val appliedOutcomes = chosenPlans.zip(applied).flatMap {
       case (_, Right(out)) => Some(out)

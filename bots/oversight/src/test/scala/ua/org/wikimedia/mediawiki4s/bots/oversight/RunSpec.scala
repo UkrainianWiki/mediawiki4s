@@ -9,7 +9,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki}
-import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, Terminal}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, StopSignal, Terminal}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
 
 class RunSpec extends AnyFlatSpec with Matchers:
@@ -47,6 +47,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         central,
         o => Vector(readers.getOrElse(o.site.id, scene(o.site.id).fake.reader())),
         o => Vector(writers.getOrElse(o.site.id, scene(o.site.id).fake.writer)),
+        StopSignal(),
         () => startedAt
       )
 
@@ -126,6 +127,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       None,
       _ => Vector(fake.reader()),
       _ => Vector(fake.writer),
+      StopSignal(),
       () => startedAt
     )
     terminal.text should include("wiki a: clean")
@@ -305,6 +307,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       None,
       _ => Vector(fake.reader()),
       _ => Vector(fake.writer),
+      StopSignal(),
       () => startedAt
     )
     val printed = terminal.text.toLowerCase(Locale.ROOT)
@@ -332,6 +335,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         central,
         o => Vector(fakes(o.site.id).reader()),
         o => Vector(fakes(o.site.id).writer),
+        StopSignal(),
         () => startedAt
       )
     )

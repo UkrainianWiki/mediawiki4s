@@ -321,14 +321,29 @@ record for the operator; the bot does not read it back.
 A run can be repeated: a second run, with more strings or after the account struck again, finds only
 what is still visible.
 
+## Stopping a run (Ctrl-C)
+
+While the bot writes (the stop-first lock and blocks, the global lock sent at the confirmation, the
+apply), the first Ctrl-C (or SIGTERM) asks it to stop: it says so at once, lets the writes already
+started finish, starts no new one, and ends with the report and exit code `1`. A write started
+includes what covers the bot's own write: the hiding of a block's own log entry, every save of a
+clean edit, and the text of the revisions that clean edit saved on the way that still carry a
+string. Nothing more is read, asked or written: a wiki with a write not sent is `not applied`, the
+others `not verified`; a stop in the stop-first stage ends before the search, every wiki
+`not searched`. Rerun to finish.
+
+Anywhere else (at a prompt, during the search), or pressed a second time, Ctrl-C quits at once with
+exit code `130`.
+
 ## Exit codes
 
 - `0`: every wiki was searched and verified clean (and the plan, if asked, was saved).
 - `1`: something is left: a wiki to rerun or check, hand-offs, a wiki not applied, not verified or
-  not searched, a declined lock, a plan that could not be saved, no wiki to work on, or a run
-  stopped by an error.
+  not searched, a declined lock, a plan that could not be saved, no wiki to work on, a run stopped
+  by an error, or a run stopped by Ctrl-C after its writes in flight.
 - `2`: a usage error: a bad option, no credentials, no console, no strings or an unreadable strings
   file, an override text that matches a string, or a Wikimedia host without an operator contact.
+- `130`: quit by Ctrl-C outside the writes, or by a second Ctrl-C.
 
 ## Known gaps
 
@@ -366,7 +381,7 @@ what is still visible.
   with no time bound: replica lag, or another block of the same account by the same operator at the
   same moment, could make it hide another entry.
 - A planned log entry that none of the verifier's reads returns keeps its wiki at `rerun`.
-- An interrupt (Ctrl-C) stops the run without waiting for the writes in flight: a write already sent
-  may complete on the wiki with its outcome unreported. Rerun to see what is left.
+- A second Ctrl-C, SIGKILL or a crash quits without waiting for the writes in flight: a write
+  already sent may complete on the wiki with its outcome unreported. Rerun to see what is left.
 - The run is blocking, on virtual threads; the engine is plain blocking code, free of the console,
   but only this command line drives it.

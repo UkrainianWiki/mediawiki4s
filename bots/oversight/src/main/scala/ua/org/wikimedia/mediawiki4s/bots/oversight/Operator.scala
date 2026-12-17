@@ -71,6 +71,11 @@ enum RunEvent:
 
   case NothingApplied
 
+  /** The operator asked the run to stop (Ctrl-C) and the writes then in flight have ended: nothing
+    * more is read, asked or written, and the run ends with what is left.
+    */
+  case RunStopped
+
   /** The apply on the wiki `siteId` stopped; `why` is a `SafeError` description. */
   case ApplyStopped(siteId: String, why: String)
 
