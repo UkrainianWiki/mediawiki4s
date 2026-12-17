@@ -725,6 +725,42 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
   }
 
+  it should "read a documentation range whole and an account after decoding it" in {
+    val named = Vector(
+      "Special:Block/198.51.100.0/23",
+      "Special:Block?wpTarget=192.0.2.0/23",
+      "wpTarget=192.0.2.0/16&title=Special:Block",
+      "{{u|2001:db8::/31}}",
+      "Special:Log/block/192.0.2.0/23",
+      "{{ping|Some&#82;ealName}}",
+      "[[User:Some&#x52;ealName]]",
+      "[[User:Example&spades;]]"
+    )
+    val placeholders = Vector(
+      "Special:Block/198.51.100.0/24",
+      "Special:Contributions/192.0.2.0/28",
+      "Special:Block?wpTarget=2001:db8::/48",
+      "User:Example/sub",
+      "{{ping|Ex&#97;mple}}",
+      "[[User:Ex&#97;mple]]",
+      "[[User:Ex%61mple]]"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
+  it should "read a log subpage of spaces or a query as naming no account" in {
+    for text <- Vector("see Special:Log/ ", "Special:Log/?", "Special:Log/", "Special:Log/ ?x")
+    do withClue(text)(HelpFilter.namesAccount(text) shouldBe false)
+    HelpFilter.namesAccount("Special:Log/?user=SomeRealName") shouldBe true
+    HelpFilter.namesAccount("Special:Contributions/Example?target=SomeRealName") shouldBe true
+  }
+
+  it should "read a link opener before many log pages in linear time" in {
+    val text = "x " * 50000 + "[[Special:Log/block]] " * 4000
+    HelpFilter.namesAccount(text) shouldBe false
+  }
+
   it should "drop an example whose query holds an entity the filter does not know" in {
     val (kept, dropped) = HelpFilter(
       optionsModule,

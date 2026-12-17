@@ -557,15 +557,15 @@ object HelpFilter:
     "rlm" -> "\u200f"
   )
 
-  /** An HTML comment, an unclosed one running to the end of the text, and a comment's marker. */
-  private val Comment = "(?s)<!--.*?(?:-->|\\z)".r
+  /** A comment's marker. */
   private val CommentMarker = "<!--|-->".r
 
-  /** The opening of a wiki link right before a page name (`[[`, `[[:`). */
-  private val LinkOpening = "\\[\\[[\\s:]*\\z".r
+  /** The opening of a wiki link (`[[`), before a page name and any spaces or colons. */
+  private val LinkOpening = "[["
 
   /** Where an address in prose or a bare URL ends: a space or a query. */
   private val AddressEnd = "[\\s?]".r
+  private val Query = "?"
 
   /** Punctuation that ends a sentence or a bracket after an address. */
   private val TrailingPunctuation = "[.,;:!)'\"]+\\z".r
@@ -589,10 +589,21 @@ object HelpFilter:
   /** How many times a text is decoded (entities, percent escapes) to find a name encoded twice. */
   private val DecodeRounds = 3
 
-  /** A name, up to `|`, `]`, `/`, `#`, `&`, a line break, a character no title holds (`[`, `{`,
-    * `}`, `<`, `>`) or the end.
+  /** How many times a name is decoded at most before it is read (`resolved`). */
+  private val NameRounds = 8
+
+  /** A character reference, numeric or named, which a name may hold (`resolved` decodes it). */
+  private val Reference = "&(?:#[0-9]+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]*);"
+
+  /** An IPv4 or IPv6 address with a range's suffix, read whole as a name. */
+  private val AddressRange =
+    "(?:[0-9]{1,3}(?:\\.[0-9]{1,3}){3}|[0-9A-Fa-f]*:[0-9A-Fa-f:]+)/[0-9]{1,3}(?![0-9])"
+
+  /** A name: an address range (`AddressRange`), or up to `|`, `]`, `/`, `#`, a `&` that starts no
+    * character reference, a line break, a character no title holds (`[`, `{`, `}`, `<`, `>`) or the
+    * end.
     */
-  private val Name = "([^|\\]/#&\\n\\[{}<>]*)"
+  private val Name = s"($AddressRange|(?:[^|\\]/#&\\n\\[{}<>]|$Reference)*)"
 
   /** The special pages that name an account as their subpage (`Special:Log` aside, `LogPage`) or as
     * their `target` or `user` parameter, aliases included.
@@ -614,7 +625,7 @@ object HelpFilter:
   /** `Special:Log/` with its subpage, slashes included, as the one group (`logUser`). */
   private val LogPage =
     (s"(?iu)(?<![\\p{L}\\p{N}])special$RawSpace*:${RawSpace}*log(?![\\p{L}\\p{N}])$RawSpace*/" +
-      "([^|\\]#&\\n\\[{}<>]*)").r
+      s"((?:[^|\\]#&\\n\\[{}<>]|$Reference)*)").r
 
   /** The log types `Special:Log/{type}` takes as a type rather than an account, compared exactly as
     * `SpecialLog::parseParams` compares them (`*` and `all` too): MediaWiki 1.43's, from the core
@@ -671,7 +682,7 @@ object HelpFilter:
   private val AccountLinks = Vector(
     s"(?iu)(?<![\\p{L}\\p{N}])user(?:$Space+talk)?$Space*:$Name",
     s"(?iu)$SpecialPrefix$SubpagePages$Space*/$Name",
-    s"(?iu)$AccountPage$Space*[?&](?:$SameAddress&)?$AccountParameter=$Name",
+    s"(?iu)$AccountPage$Space*(?:/$SameAddress)?[?&](?:$SameAddress&)?$AccountParameter=$Name",
     s"(?iu)(?<![\\p{L}\\p{N}])$AccountParameter=$Name(?=$SameAddress$AccountPage)"
   ).map(_.r)
 
@@ -768,7 +779,7 @@ object HelpFilter:
     forms(text).exists { form =>
       val spaced = form.replace('_', ' ').replace('+', ' ')
       unknownEntityIn(form) || nestedAccountTemplate(spaced) ||
-      (names(spaced) ++ logUsers(form))
+      (names(spaced).map(name => cut(resolved(name))) ++ logUsers(form))
         .map(canonical)
         .exists(name => name.nonEmpty && !acceptable(name))
     }
@@ -789,17 +800,46 @@ object HelpFilter:
   /** The accounts of the `LogPage`s of a text (read before `_` and `+` become spaces, so
     * `Special:Log/block_x` is not cut at a space it does not hold). Inside a wiki link the subpage
     * runs to its end; elsewhere (prose, a bare URL) an address that, cut at a space or `?` and
-    * without trailing punctuation, is a log type alone names no account, and any other is read
-    * whole (`logUser`), which fails closed.
+    * without trailing punctuation, is a log type alone, or a subpage of spaces alone or of spaces
+    * and a query, names no account, and any other is read whole (`logUser`), which fails closed.
+    * The subpage is `resolved` first.
     */
   private def logUsers(text: String): Iterator[String] =
     LogPage.findAllMatchIn(text).map { m =>
-      val subpage = m.group(1)
-      val inLink = LinkOpening.findFirstIn(text.substring(0, m.start)).nonEmpty
-      val address = TrailingPunctuation.replaceFirstIn(AddressEnd.split(subpage).head, "")
-      val user = if !inLink && LogTypes(address) then "" else logUser(subpage)
+      val subpage = resolved(m.group(1))
+      val end = AddressEnd.findFirstMatchIn(subpage).fold(subpage.length)(_.start)
+      val address = TrailingPunctuation.replaceFirstIn(subpage.substring(0, end), "")
+      val rest = subpage.dropWhile(_.isWhitespace)
+      val nameless = rest.isEmpty || rest.startsWith(Query)
+      val inProse = !opensLink(text, m.start)
+      val user =
+        if inProse && (nameless || LogTypes(address)) then "" else logUser(subpage)
       user.replace('_', ' ').replace('+', ' ')
     }
+
+  /** Whether a wiki link opens right before `at`, over any spaces and colons, read backward from
+    * `at` without copying the text before it.
+    */
+  private def opensLink(text: String, at: Int): Boolean =
+    @tailrec def start(i: Int): Int =
+      if i > 0 && (text.charAt(i - 1).isWhitespace || text.charAt(i - 1) == ':') then start(i - 1)
+      else i
+    val from = start(at) - LinkOpening.length
+    from >= 0 && text.startsWith(LinkOpening, from)
+
+  /** A name with its references and escapes decoded, `NameRounds` times at most, bidi marks
+    * dropped; as it is when it does not settle, or when a named reference neither decoder knows is
+    * left in it, both of which fail closed (such a name is never a placeholder).
+    */
+  private def resolved(name: String): String =
+    def once(t: String) = BidiMarks.replaceAllIn(decodeAllEntities(decodeEscapes(t)), "")
+    val rounds = Iterator.iterate(name)(once).take(NameRounds + 1).toVector
+    val settled = rounds.zip(rounds.drop(1)).collectFirst { case (a, b) if a == b => a }
+    settled.filterNot(unknownEntity).getOrElse(name)
+
+  /** A decoded name up to where a name ends (`NamePart`), `_` and `+` as spaces. */
+  private def cut(name: String): String =
+    NamePart.findFirstMatchIn(name).fold("")(_.group(1)).replace('_', ' ').replace('+', ' ')
 
   /** The account of `Special:Log/{subpage}`, as `SpecialLog::parseParams` reads it: after a type of
     * `LogTypes`, the rest; with an empty first segment, the second; else the whole subpage.
@@ -845,7 +885,7 @@ object HelpFilter:
         Set(
           decodeEscapes(t),
           decodeAllEntities(t),
-          Comment.replaceAllIn(t, ""),
+          HelpText.withoutComments(t, unclosedToEnd = true),
           CommentMarker.replaceAllIn(t, "")
         ).map(unmarked)
       )
