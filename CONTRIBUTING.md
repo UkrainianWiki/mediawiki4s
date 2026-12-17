@@ -157,9 +157,10 @@ is checked before anything is written: the generator changes only `.scala` files
 file there without its header, on a symbolic link and on file names that differ only in case. The
 same snapshot, name files and generator give byte-identical files.
 
-`apidocsGen` then reads the fresh `docs.json` of every set and writes each set's examples (those of
-its help, without the ones `droppedExamples` lists or `excludedExamples` names) as code:
-`{Set}Examples.scala` under `apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`,
+`apidocsGen` then reads the fresh `docs.json` of the built-in sets, those of `ApiDocs.Sets`
+(`core`, `wikibase` and `wikimedia`; not every set with a `docsOutput`), and writes each one's
+examples (those of its help, without the ones `droppedExamples` lists or `excludedExamples` names)
+as code: `{Set}Examples.scala` under `apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`,
 one entry per example, its query and a function that builds it through `Snippet`. It rewrites a file
 only when its code changed, compared without layout, so a formatted file is left as it is.
 `ExamplesSpec` compiles them and checks that each builds exactly its query's parameters with its
@@ -321,6 +322,19 @@ Create `snapshots/{set}/set.json` with:
 Then run `sbt "snapshotParamInfo {set} {endpoint}"` (its User-Agent names the project page as
 the contact; `MEDIAWIKI4S_USER_AGENT` overrides it), then `sbt generateModules`. The generator and the `generated` job pick the set up without a change; the
 `Snapshot refresh` workflow records `core` only.
+
+A set with a `docsOutput` gets its `docs.json`, but `ApiDocs()` reads it, and `apidocsGen` writes
+and the specs check its examples, only once the set is registered as a built-in set, in the same
+pull request as its first `docs.json`:
+
+1. add its name to `ApiDocs.Sets` (`apidocs/src/main/scala/ua/org/wikimedia/mediawiki4s/apidocs/ApiDocs.scala`),
+   in the order `ApiDocs()` searches the sets: `WriteExamples` then writes its
+   `{Set}Examples.scala` beside the others;
+2. put its pack on `apidocs`' test classpath in `build.sbt` (`.dependsOn(core, extWikibase % Test,
+   extWikimedia % Test, …)`), so its examples, which build the pack's classes, compile;
+3. add its `{Set}Examples.all` to `all` in `ExamplesSpec` and to the two lists of every set's
+   examples in `ExplainSpec`;
+4. run `sbt generateModules` and commit the new examples file with the rest.
 
 ### Adding a field to a selection
 
