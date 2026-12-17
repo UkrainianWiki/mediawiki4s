@@ -135,7 +135,10 @@ final class Seeder(
   private def ipEdit(title: String): Made =
     made(IpEdit, title, Vector(save(anonymous, title, "An IP address's edit.")))
 
-  /** A first revision with `hide` hidden (and suppressed with `suppress`) and a current one. */
+  /** A first revision with `hide` hidden (and suppressed with `suppress`), the only revision in
+    * `state`, and a current one, an ordinary visible revision in [[Catalogue.OrdinaryPage]]; the
+    * title is in `state`.
+    */
   private def hiddenParts(
       state: StateId,
       title: String,
@@ -150,7 +153,8 @@ final class Seeder(
       .suppress(suppress)
       .reason(Reason)
     done(title, admin.call(RevisionDelete(params)))
-    made(state, title, Vector(first, current))
+    made(state, title, Vector(first)) ++
+      Made(Map.empty, Map(current -> OrdinaryPage), Map.empty, Map.empty)
 
   private def done(target: String, result: RevisionDeleteResult): Unit = result match
     case RevisionDeleteResult.Done(items) if items.nonEmpty && items.forall(_.ok) => ()

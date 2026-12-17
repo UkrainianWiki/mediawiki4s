@@ -54,8 +54,30 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
       case Vector(title) => title
       case other         => fail(s"not one target of $state: $other")
 
-    // The first revision of the page is the hidden one; the second, current one cannot be hidden.
-    val hiddenUser = seeded.revisions.collect { case (id, Catalogue.UserHidden) => id }.min
+    // Only the hidden revision is in its page's state; the current one, which cannot be hidden, is
+    // an ordinary visible revision.
+    val hiddenStates =
+      Vector(
+        Catalogue.UserHidden,
+        Catalogue.CommentHidden,
+        Catalogue.TextHidden,
+        Catalogue.Suppressed
+      )
+    hiddenStates.foreach { state =>
+      val revisions = query(
+        reader,
+        "prop" -> Multi(Seq("revisions")),
+        "titles" -> Multi(Seq(only(state))),
+        "rvprop" -> Multi(Seq("ids"))
+      )("pages")(0)("revisions")
+      val current = revisions(0)("revid").num.toLong
+      seeded.revisions.get(current) shouldBe Some(Catalogue.OrdinaryPage)
+      seeded.revisions.collect { case (id, `state`) => id }.toVector should have size 1
+    }
+    val hiddenUser =
+      seeded.revisions.collect { case (id, Catalogue.UserHidden) => id }.toVector match
+        case Vector(id) => id
+        case other      => fail(s"not one user-hidden revision: $other")
     val revision =
       query(reader, "prop" -> Multi(Seq("revisions")), "revids" -> Single(hiddenUser.toString))(
         "pages"
