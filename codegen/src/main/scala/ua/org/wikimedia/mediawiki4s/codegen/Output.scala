@@ -6,6 +6,7 @@ import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.Locale
 
+import scala.collection.immutable.SortedMap
 import scala.jdk.CollectionConverters.*
 
 /** The generated files of one directory. The directory belongs to the generator as far as its
@@ -24,9 +25,12 @@ object Output:
   private val FileName = "[A-Za-z0-9_]+\\.scala".r
 
   /** What `write` would do, found out without changing anything. */
+  /** One file to write: where, and its bytes. */
+  private[Output] final class FileWrite(val path: Path, val bytes: Array[Byte])
+
   final class Plan private[Output] (
       private[Output] val directory: Path,
-      private[Output] val writes: Vector[(Path, Array[Byte])],
+      private[Output] val writes: Vector[FileWrite],
       private[Output] val deletes: Vector[Path]
   )
 
@@ -38,7 +42,7 @@ object Output:
 
   /** Checks the directory and the files; changes nothing. */
   def plan(directory: Path, files: Map[String, String]): Plan =
-    files.toVector.sortBy((name, _) => name).foreach { (name, content) =>
+    SortedMap.from(files).foreach { (name, content) =>
       if name.length > MaxNameLength || !FileName.matches(name) then
         throw GenerationError(
           s"${directory.toString}: not a generated file name: ${Naming.stringLiteral(name)} " +
@@ -49,16 +53,12 @@ object Output:
           s"${directory.toString}/$name: the content does not start with the header"
         )
     }
-    files.keys.toVector
-      .groupBy(_.toLowerCase(Locale.ROOT))
-      .toVector
-      .sortBy((lower, _) => lower)
-      .foreach { (_, same) =>
-        if same.size > 1 then
-          throw GenerationError(
-            s"${directory.toString}: file names that differ only in case: ${same.sorted.mkString(", ")}"
-          )
-      }
+    SortedMap.from(files.keys.toVector.groupBy(_.toLowerCase(Locale.ROOT))).values.foreach { same =>
+      if same.size > 1 then
+        throw GenerationError(
+          s"${directory.toString}: file names that differ only in case: ${same.sorted.mkString(", ")}"
+        )
+    }
     if Files.isSymbolicLink(directory) then
       throw GenerationError(
         s"${directory.toString} is a symbolic link; the generator will not follow it"
@@ -88,7 +88,7 @@ object Output:
       else Vector.empty
     val deletes = Vector.newBuilder[Path]
     val present = existing.map(p => p.getFileName.toString -> p).toMap
-    for (name, path) <- present.toVector.sortBy((name, _) => name) do
+    for (name, path) <- SortedMap.from(present) do
       val scala = name.endsWith(Extension)
       if scala && Files.isSymbolicLink(path) then
         throw GenerationError(
@@ -108,19 +108,19 @@ object Output:
           )
         }
         if !files.contains(name) then deletes += path
-    val writes = files.toVector.sortBy((name, _) => name).flatMap { (name, content) =>
+    val writes = SortedMap.from(files).toVector.flatMap { (name, content) =>
       val path = directory.resolve(name)
       val bytes = content.getBytes(StandardCharsets.UTF_8)
       val same =
         present.get(name).exists(p => java.util.Arrays.equals(Files.readAllBytes(p), bytes))
-      Option.unless(same)(path -> bytes)
+      Option.unless(same)(FileWrite(path, bytes))
     }
     Plan(directory, writes, deletes.result())
 
   /** Carries out a plan. */
   def apply(plan: Plan): Unit =
     Files.createDirectories(plan.directory)
-    plan.writes.foreach((path, bytes) => Files.write(path, bytes))
+    plan.writes.foreach(w => Files.write(w.path, w.bytes))
     plan.deletes.foreach(Files.delete)
 
   private def startsWithHeader(path: Path): Boolean =

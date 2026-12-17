@@ -294,12 +294,12 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val served = java.util.concurrent.atomic.AtomicLong(0L)
     val stream = new java.io.InputStream:
       def read(): Int =
-        val _ = served.incrementAndGet()
+        served.incrementAndGet()
         'x'.toInt
       override def read(b: Array[Byte], off: Int, len: Int): Int =
         val n = math.min(len, 64)
         java.util.Arrays.fill(b, off, off + n, 'x'.toByte)
-        val _ = served.addAndGet(n.toLong)
+        served.addAndGet(n.toLong)
         n
     intercept[CrawlError](Crawler.readLimited(stream, limits.maxBodyBytes)).getMessage should
       include("maxBodyBytes")

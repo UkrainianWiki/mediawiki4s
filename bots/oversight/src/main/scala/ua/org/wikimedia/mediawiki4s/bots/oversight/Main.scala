@@ -148,7 +148,7 @@ object Main:
 
     // A failed login leaves it unset, so the next use logs in again.
     private lazy val central: WikiCentral =
-      val _ = wiki.session.login(credentials)
+      wiki.session.login(credentials): Unit
       WikiCentral(wiki)
 
     def account(name: String): Option[GlobalAccount] = central.account(name)

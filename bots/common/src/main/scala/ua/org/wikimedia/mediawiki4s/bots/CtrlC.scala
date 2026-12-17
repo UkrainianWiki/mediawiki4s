@@ -30,5 +30,5 @@ object CtrlC:
   def install(stop: StopSignal, onFirst: () => Unit, exit: Int => Unit): Unit =
     Vector("INT" -> QuitCode, "TERM" -> TermCode).foreach { (name, code) =>
       val press = handler(stop, onFirst, exit, code)
-      val _ = Signal.handle(Signal(name), (_: Signal) => press())
+      Signal.handle(Signal(name), (_: Signal) => press())
     }

@@ -43,7 +43,7 @@ object Main:
     def crawl(set: String, endpoint: Option[String]) = failing {
       val backend = DefaultSyncBackend()
       try
-        val _ = snapshot(root, set, endpoint, sys.env, backend, LocalDate.now())
+        snapshot(root, set, endpoint, sys.env, backend, LocalDate.now()): Unit
       finally backend.close()
     }
     args match
@@ -140,6 +140,12 @@ object Main:
     * set is generated, and every output directory checked, before any file is written, so a failure
     * leaves all of them as they were. A set's `output` and `testOutput` are paths inside `root`.
     */
+  /** One set's generated files and the directories its main and test files go to. */
+  private final case class SetOutput(output: Path, testOutput: Path, files: Generated)
+
+  /** Files of one kind (main or test) and the directory they go to. */
+  private final case class Target(directory: Path, files: Map[String, String])
+
   def generate(root: Path): Vector[String] =
     val snapshots = root.resolve("snapshots")
     val sets =
@@ -164,27 +170,26 @@ object Main:
         throw GenerationError(s"snapshots/$name/set.json names the set ${set.config.name}")
       val output = inside(root, name, "output", set.config.output)
       val testOutput = inside(root, name, "testOutput", set.config.testOutput)
-      (name, output, testOutput, Generator.generate(set, names, open))
+      SetOutput(output, testOutput, Generator.generate(set, names, open))
     }
-    val targets = generated.flatMap { (name, output, testOutput, g) =>
+    val targets = generated.flatMap { set =>
       Vector(
-        Option.when(g.main.nonEmpty)((name, output, g.main)),
-        Option.when(g.test.nonEmpty)((name, testOutput, g.test))
+        Option.when(set.files.main.nonEmpty)(Target(set.output, set.files.main)),
+        Option.when(set.files.test.nonEmpty)(Target(set.testOutput, set.files.test))
       ).flatten
     }
     targets
-      .groupBy((_, directory, _) => directory)
-      .toVector
-      .sortBy((directory, _) => directory.toString)
-      .foreach { (directory, group) =>
-        if group.size > 1 then
-          throw GenerationError(
-            s"${root.relativize(directory).toString} is the output of more than one set or kind of file"
-          )
+      .groupBy(_.directory)
+      .collect { case (directory, group) if group.size > 1 => directory }
+      .minByOption(_.toString)
+      .foreach { directory =>
+        throw GenerationError(
+          s"${root.relativize(directory).toString} is the output of more than one set or kind of file"
+        )
       }
-    val plans = targets.map((_, directory, files) => Output.plan(directory, files))
+    val plans = targets.map(target => Output.plan(target.directory, target.files))
     plans.foreach(Output.apply)
-    generated.flatMap((_, _, _, g) => g.warnings)
+    generated.flatMap(_.files.warnings)
 
   /** `value` of a set's `key`, resolved against `root`, which it must not leave. */
   private def inside(root: Path, set: String, key: String, value: String): Path =

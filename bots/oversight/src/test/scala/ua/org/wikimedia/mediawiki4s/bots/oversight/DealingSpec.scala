@@ -23,7 +23,7 @@ class DealingSpec extends AnyFlatSpec with Matchers:
     val items = Vector(0L, 1L)
     Thread.ofVirtual().start { () =>
       try
-        val _ = Dealing.deal(Vector(0, 1), items)(Some(_)) { (worker, _) =>
+        Dealing.deal(Vector(0, 1), items)(Some(_)) { (worker, _) =>
           if worker == 0 then
             seen.put("failed")
             throw boom

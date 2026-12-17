@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import scala.collection.immutable.SortedMap
+
 import ScalaText.code
 import ScalaText.define
 
@@ -85,9 +87,12 @@ object Renderer:
   private def usedNames(cls: String) =
     Vector("ParamValue", "ParamsSupport", "FilePart", "Vector", cls)
 
-  private def stopOnClash(model: ApiModule, what: String, entries: Vector[(String, String)]): Unit =
-    entries.groupBy((name, _) => name).toVector.sortBy((name, _) => name).foreach { (name, group) =>
-      val sources = group.map((_, source) => source).distinct
+  /** A name the generated code would define, and what it comes from. */
+  private final case class NameSource(name: String, source: String)
+
+  private def stopOnClash(model: ApiModule, what: String, entries: Vector[NameSource]): Unit =
+    SortedMap.from(entries.groupMap(_.name)(_.source)).foreach { (name, all) =>
+      val sources = all.distinct
       if sources.size > 1 then
         throw GenerationError(
           s"${model.path}: the $what `$name` comes from ${sources.mkString(" and from ")}"
@@ -103,9 +108,9 @@ object Renderer:
     stopOnClash(
       model,
       "member",
-      params.flatMap(p => p.memberNames.map(_ -> source(p))) ++
-        FixedMembers.map(n => n -> s"the member `$n` of every class") ++
-        usedNames(cls).map(n => n -> s"the name `$n` the class uses")
+      params.flatMap(p => p.memberNames.map(NameSource(_, source(p)))) ++
+        FixedMembers.map(n => NameSource(n, s"the member `$n` of every class")) ++
+        usedNames(cls).map(n => NameSource(n, s"the name `$n` the class uses"))
     )
 
   /** Any two types or terms of the companion with one name. */
@@ -113,8 +118,14 @@ object Renderer:
     stopOnClash(
       model,
       "companion member",
-      params.flatMap(p => p.enumeration.map(_.typeName -> s"the enum of ${source(p)}")) ++
-        Vector(cls -> s"the class `$cls`", "apply" -> "`apply`", "meta" -> "`meta`")
+      params.flatMap(p =>
+        p.enumeration.map(e => NameSource(e.typeName, s"the enum of ${source(p)}"))
+      ) ++
+        Vector(
+          NameSource(cls, s"the class `$cls`"),
+          NameSource("apply", "`apply`"),
+          NameSource("meta", "`meta`")
+        )
     )
 
   private def header(set: String, path: String): String =
@@ -232,9 +243,9 @@ object Renderer:
       if arguments.isEmpty then
         s"  /** No parameter set yet. */\n  def apply(): $cls = new $cls(Vector.empty$empty)"
       else
-        val entries = arguments.map((_, entry) => s"        $entry").mkString(",\n")
+        val entries = arguments.map(a => s"        ${a.entry}").mkString(",\n")
         "  /** The required parameters; the others are set by the methods of the class. */\n" +
-          s"  def apply(${arguments.map((argument, _) => argument).mkString(", ")}): $cls =\n" +
+          s"  def apply(${arguments.map(_.declaration).mkString(", ")}): $cls =\n" +
           s"    new $cls(\n      Vector(\n$entries\n      )" +
           (if empty.nonEmpty then ",\n      Vector.empty\n    )" else "\n    )")
     val meta = Vector(

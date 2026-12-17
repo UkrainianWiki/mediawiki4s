@@ -32,16 +32,16 @@ private[codegen] object Shown:
 
   /** `text` with the hidden characters escaped, at most `max` characters of the escaped text. */
   def apply(text: String, max: Int = DefaultLength): String =
-    val out = new java.lang.StringBuilder
+    val out = new StringBuilder
     val it = text.codePoints().iterator()
     @scala.annotation.tailrec
     def fill(): String =
       if !it.hasNext then out.toString
       else
         val p = piece(it.nextInt())
-        if out.length + p.length > max then out.append(Marker).toString
+        if out.length + p.length > max then (out ++= Marker).toString
         else
-          val _ = out.append(p)
+          out ++= p
           fill()
     fill()
 
@@ -51,8 +51,8 @@ private[codegen] object Shown:
 
   /** The text in double quotes, escaped as `apply` does and `"` as `\"`; never cut. */
   def quoted(text: String): String =
-    val out = new java.lang.StringBuilder("\"")
-    text.codePoints().forEach { cp =>
-      val _ = out.append(if cp == '"' then "\\\"" else piece(cp))
-    }
-    out.append('"').toString
+    text
+      .codePoints()
+      .toArray
+      .map(cp => if cp == '"' then "\\\"" else piece(cp))
+      .mkString("\"", "", "\"")

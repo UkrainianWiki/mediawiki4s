@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
 
+import scala.collection.immutable.SortedMap
 import scala.collection.immutable.TreeSet
 import scala.jdk.CollectionConverters.*
 
@@ -151,7 +152,7 @@ object Snapshot:
   /** The object with every nested object's keys in sorted order; arrays keep their order. */
   private def sorted(value: ujson.Value): ujson.Value = value match
     case obj: ujson.Obj =>
-      ujson.Obj.from(obj.value.toVector.sortBy((k, _) => k).map((k, v) => k -> sorted(v)))
+      ujson.Obj.from(SortedMap.from(obj.value).map((k, v) => k -> sorted(v)))
     case arr: ujson.Arr => ujson.Arr.from(arr.value.map(sorted))
     case other          => other
 
@@ -165,10 +166,15 @@ object Snapshot:
         if !DroppedParameterKeys.contains(key) then reported += s"parameter:$key"
         None
     }
-    ujson.Obj.from(kept.sortBy((k, _) => k))
+    ujson.Obj.from(SortedMap.from(kept))
 
-  /** The kept object, and the reported keys (`module:{key}`, `parameter:{key}`), sorted. */
-  def normalise(module: ujson.Value): (ujson.Obj, Vector[String]) =
+  /** A module as the snapshot keeps it, and the keys it did not know, `module:{key}` or
+    * `parameter:{key}`, sorted.
+    */
+  final case class Normalised(kept: ujson.Obj, reported: Vector[String])
+
+  /** The kept object and the reported keys. */
+  def normalise(module: ujson.Value): Normalised =
     val reported = collection.mutable.Set.empty[String]
     val kept = module.obj.toVector.flatMap { (key, value) =>
       if ModuleKeys.contains(key) then
@@ -182,7 +188,7 @@ object Snapshot:
         if !DroppedModuleKeys.contains(key) then reported += s"module:$key"
         None
     }
-    (ujson.Obj.from(kept.sortBy((k, _) => k)), TreeSet.from(reported).toVector)
+    Normalised(ujson.Obj.from(SortedMap.from(kept)), TreeSet.from(reported).toVector)
 
   /** The kept module with every parameter or templated parameter that is an enumeration (its `type`
     * a list) and whose name is listed turned into a plain string: `"type": "string"`, without
@@ -334,13 +340,13 @@ object Snapshot:
     val normalised = modules
       .filter(_.obj.get("source").exists(s => config.moduleSources.contains(s.str)))
       .map(normalise)
-      .map((kept, reported) => (enumsAsString(kept, config.enumsAsString.toSet), reported))
-      .sortBy((kept, _) => kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
-    validatePaths(normalised.map((kept, _) => kept.value.get("path")))
+      .map(n => n.copy(kept = enumsAsString(n.kept, config.enumsAsString.toSet)))
+      .sortBy(_.kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
+    validatePaths(normalised.map(_.kept.value.get("path")))
     Files.createDirectories(modulesDirectory)
-    val files = normalised.map((kept, _) => kept("path").str -> render(kept))
-    val dropped = TreeSet.from(normalised.flatMap((_, reported) => reported)).toVector
-    val paths = files.map((path, _) => path).toVector
+    val paths = normalised.map(_.kept("path").str).toVector
+    val files = paths.zip(normalised.map(n => render(n.kept)))
+    val dropped = TreeSet.from(normalised.flatMap(_.reported)).toVector
 
     // Every file is written, then whether any changed.
     val written =
@@ -383,7 +389,7 @@ object Snapshot:
         "set" -> config.name,
         "source" -> config.source
       )
-      val _ = writeIfChanged(manifestFile, render(manifest))
+      writeIfChanged(manifestFile, render(manifest)): Unit
     changed || !unchanged
 
   private def flag(obj: ujson.Obj, key: String): Boolean =
