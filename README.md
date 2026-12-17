@@ -179,7 +179,7 @@ println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 
 ## API help and request checks
 
-`mediawiki4s-apidocs` holds the API's own help for every generated module of the three sets, in English, as it was recorded with the snapshots, and reads it without asking a wiki. It also writes a request as Scala code over the generated classes, and checks a request against the recorded parameters, before it is sent or after the wiki refused it.
+`mediawiki4s-apidocs` holds the facts and code names of every generated module of the three sets, and the API's own help for `core`'s modules, in English, as it was recorded with the snapshots; it reads them without asking a wiki. The `wikibase` and `wikimedia` sets were recorded before help was kept, so their modules have no help text and no examples. It also writes a request as Scala code over the generated classes, and checks a request against the recorded parameters, before it is sent or after the wiki refused it.
 
 ```scala
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
@@ -200,7 +200,7 @@ val request = ApiRequest(
   "cmlimit" -> ParamValue.Single("5000")
 )
 println(Snippet.render(request, docs, SnippetOptions(comments = true)))
-Explain.check(request, docs).foreach(finding => println(s"${finding.severity}: $finding"))
+Explain.check(request, docs).foreach(finding => println(finding.summary))
 
 val wiki = Wiki("commons.wikimedia.org")
 if Explain.refusals(request, docs).isEmpty then
@@ -208,7 +208,7 @@ if Explain.refusals(request, docs).isEmpty then
   catch case error: ApiError => println(Explain(error, request, docs).causes)
 ```
 
-`ApiDocs()` gives a `ModuleDoc` per module: its class and setter names, its parameters' facts (kind, limits, values) and its help, as plain text or Markdown. `Snippet.render` writes the request above as `QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).toParams ++ CategoryMembersParams()….limit(5000).toParams)`, each call commented with its help, and the name it does not know as `.param("cmtitel", …)`. `Explain.check` finds `cmtitel` unknown, with `cmtitle` suggested, and `cmlimit` above its maximum of 500; both are `Warned`, because the server ignores the name and lowers the limit, so `Explain.refusals`, the findings for which the server would refuse the request, is empty. `Explain(error, request, docs)` explains an `ApiError` of parameter validation by the same findings, split into likely causes and warnings.
+`ApiDocs()` gives a `ModuleDoc` per module: its class and setter names, its parameters' facts (kind, limits, values) and its help, as plain text or Markdown. `Snippet.render` writes the request above as `QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).toParams ++ CategoryMembersParams()….limit(5000).toParams)`, each call commented with its help, and the name it does not know as `.param("cmtitel", …)`. `Explain.check` finds `cmtitel` unknown, with `cmtitle` suggested, and `cmlimit` above its maximum of 500; both are `Warned`, because the server ignores the name and lowers the limit, so `Explain.refusals`, the findings for which the server would refuse the request, is empty. Each finding names the parameter as the request sends it and its module (`wireName`, `path`), and `summary` is one line such as `Warned cmtitel (query+categorymembers): unknown parameter; nearest: cmtitle`. The bounds are those of a caller without `apihighlimits`; a bot that has the right passes `Limits.High` (`Explain.check(request, docs, Limits.High)`). `Explain(error, request, docs)` explains an `ApiError` of parameter validation by the same findings, split into likely causes and warnings. Neither a snippet nor a finding shows the value of a password or a token: it is written as `"<redacted>"`.
 
 ## Etiquette defaults
 

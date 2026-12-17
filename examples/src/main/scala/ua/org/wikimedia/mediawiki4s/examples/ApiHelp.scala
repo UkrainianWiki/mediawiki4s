@@ -22,7 +22,7 @@ object ApiHelp:
       "cmlimit" -> ParamValue.Single("5000")
     )
     println(Snippet.render(request, docs, SnippetOptions(comments = true)))
-    Explain.check(request, docs).foreach(finding => println(s"${finding.severity}: $finding"))
+    Explain.check(request, docs).foreach(finding => println(finding.summary))
 
     val wiki = Wiki("commons.wikimedia.org")
     if Explain.refusals(request, docs).isEmpty then
