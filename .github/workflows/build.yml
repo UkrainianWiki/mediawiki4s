@@ -43,7 +43,7 @@ jobs:
       - name: Compile
         run: sbt -Dsbt.color=false Test/compile
       - name: Code style
-        run: sbt -Dsbt.color=false "bots/scalafix --check"
+        run: sbt -Dsbt.color=false "bots/scalafix --check" "codegen/scalafixAll --check"
       - name: Test
         run: sbt -Dsbt.color=false test
 

@@ -7,9 +7,9 @@ package ua.org.wikimedia.mediawiki4s.codegen
   */
 private[codegen] object ScalaText:
 
-  val MaxColumn = 100
+  val MaxColumn: Int = 100
 
-  val Deprecated = "@deprecated(\"Deprecated in the MediaWiki API.\", \"\")"
+  val Deprecated: String = "@deprecated(\"Deprecated in the MediaWiki API.\", \"\")"
 
   private def invisible(codePoint: Int): Boolean = Naming.invisible(codePoint)
 
@@ -53,12 +53,13 @@ private[codegen] object ScalaText:
       variables: Vector[String]
   ): String =
     val literals = Words.literals(name, declared)
-    val pieces = (prefix + literals.head) +:
-      variables.zip(literals.tail).flatMap((v, l) => Vector(v, l))
-    pieces.zipWithIndex
+    // Left: a literal piece; Right: a template variable.
+    val pieces = Left(prefix + literals.head) +:
+      variables.zip(literals.tail).flatMap((v, l) => Vector(Right(v), Left(l)))
+    pieces
       .collect {
-        case (piece, i) if i % 2 == 1     => piece
-        case (piece, _) if piece.nonEmpty => Naming.stringLiteral(piece)
+        case Right(variable)                   => variable
+        case Left(literal) if literal.nonEmpty => Naming.stringLiteral(literal)
       }
       .mkString(" + ")
 
@@ -83,16 +84,13 @@ private[codegen] object ScalaText:
     if one.length <= MaxColumn then one
     else
       val words = text.split(" +").toVector.filter(_.nonEmpty)
-      val lines = Vector.newBuilder[String]
-      var line = s"$indent/** ${words.head}"
-      words.tail.foreach { word =>
-        if line.length + 1 + word.length <= MaxColumn then line = s"$line $word"
-        else
-          lines += line
-          line = s"$indent  * $word"
-      }
-      lines += line
-      lines.result().mkString("", "\n", s"\n$indent  */")
+      val (full, last) =
+        words.tail.foldLeft((Vector.empty[String], s"$indent/** ${words.head}")) {
+          case ((full, line), word) =>
+            if line.length + 1 + word.length <= MaxColumn then (full, s"$line $word")
+            else (full :+ line, s"$indent  * $word")
+        }
+      (full :+ last).mkString("", "\n", s"\n$indent  */")
 
   /** The package clause; `GenerationError` unless every segment is a plain identifier. */
   def packageClause(pkg: String): String =

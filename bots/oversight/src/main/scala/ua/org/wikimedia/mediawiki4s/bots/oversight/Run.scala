@@ -3,8 +3,10 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.time.Instant
+
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
+
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 
@@ -502,7 +504,7 @@ private final class RunSession(
       // Only the write decides whether the plan was saved; the events come after it.
       val failure =
         try
-          val _ = Files.writeString(
+          Files.writeString(
             path,
             Report.planFile(plan, notSearched.map(_.siteId), declined),
             UTF_8

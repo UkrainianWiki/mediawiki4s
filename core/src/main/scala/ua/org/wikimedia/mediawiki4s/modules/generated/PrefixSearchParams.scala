@@ -5,7 +5,10 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
+import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
+import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
+import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
 /** Parameters of `query+prefixsearch` (prefix `ps`). */
 final class PrefixSearchParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -40,10 +43,11 @@ final class PrefixSearchParams private (private val underlying: Vector[(String, 
   def toParams: Vector[(String, ParamValue)] = underlying
 
   /** The value set for this wire name, if any. */
-  def get(wireName: String): Option[ParamValue] = underlying.find(_._1 == wireName).map(_._2)
+  def get(wireName: String): Option[ParamValue] =
+    underlying.collectFirst { case (name, value) if name == wireName => value }
 
   /** Whether a value is set for this wire name. */
-  def contains(wireName: String): Boolean = underlying.exists(_._1 == wireName)
+  def contains(wireName: String): Boolean = underlying.exists((name, _) => name == wireName)
 
   /** The parameters as a generator: `generator=prefixsearch` and every name prefixed with `g`. */
   def toGeneratorParams: Vector[(String, ParamValue)] =

@@ -80,7 +80,7 @@ class FanOutSpec extends AnyFlatSpec with Matchers:
     val caller = Thread.ofVirtual().start { () =>
       val interrupted =
         try
-          val _ = FanOut.each(Vector(0, 1, 2), None) { k =>
+          FanOut.each(Vector(0, 1, 2), None) { k =>
             started.countDown()
             // Each job outlives its interrupt until the test lets it end.
             try never.await()
@@ -118,7 +118,7 @@ class FanOutSpec extends AnyFlatSpec with Matchers:
         // Still waiting while job 0's exception leaves it: a job cancelled by that failure would
         // be interrupted within this wait, and say so.
         try
-          val _ = CountDownLatch(1).await(Quiet, TimeUnit.MILLISECONDS)
+          CountDownLatch(1).await(Quiet, TimeUnit.MILLISECONDS)
           "ran on"
         catch case _: InterruptedException => "interrupted"
     }

@@ -76,11 +76,12 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       withClue(s"$path: ") {
         source should include(
           "  /** The value set for this wire name, if any. */\n" +
-            "  def get(wireName: String): Option[ParamValue] = underlying.find(_._1 == wireName).map(_._2)"
+            "  def get(wireName: String): Option[ParamValue] =\n" +
+            "    underlying.collectFirst { case (name, value) if name == wireName => value }"
         )
         source should include(
           "  /** Whether a value is set for this wire name. */\n" +
-            "  def contains(wireName: String): Boolean = underlying.exists(_._1 == wireName)"
+            "  def contains(wireName: String): Boolean = underlying.exists((name, _) => name == wireName)"
         )
         source.indexOf("def toParams") should be < source.indexOf("def get(")
         source.indexOf("def get(") should be < source.indexOf("def contains(")
@@ -111,6 +112,32 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     ).foreach(s => text should include(s))
   }
 
+  it should "write java, scala and the rest as import blocks of their own, as OrganizeImports (blankLines = Auto) keeps them" in {
+    def group(line: String) =
+      if line.matches("import javax?\\..*") then 0
+      else if line.startsWith("import scala.") then 1
+      else 2
+    for path <- Seq("query+samples", "sampleedit", "query+oldlist") do
+      val lines = out(path).source.linesIterator.toVector
+      val first = lines.indexWhere(_.startsWith("import "))
+      val last = lines.lastIndexWhere(_.startsWith("import "))
+      val block = lines.slice(first, last + 1)
+      withClue(s"$path: ") {
+        // A blank line exactly where the group changes, and nowhere else.
+        block.zip(block.drop(1)).foreach { (a, b) =>
+          if a.isEmpty || b.isEmpty then (a.isEmpty && b.isEmpty) shouldBe false
+          else group(a) shouldBe group(b)
+        }
+        block.sliding(3).foreach {
+          case Vector(a, "", b) => group(a) should be < group(b)
+          case _                => succeed
+        }
+      }
+    out("query+samples").source should include(
+      "import java.time.Instant\n\nimport scala.annotation.varargs\n\nimport ua."
+    )
+  }
+
   it should "make a boolean setter two overloads and annotate every variadic setter" in {
     val text = flat(out("query+samples").source)
     // a default argument, not the result type of `contains`
@@ -132,19 +159,14 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     for path <- Seq("query+samples", "sampleedit", "query+oldlist") do
       val text = out(path).source
       for m <- signature.findAllMatchIn(text) do
-        var depth = 0
-        var i = m.end - 1
-        val list = new StringBuilder
-        while
-          val c = text(i)
-          if c == '(' then depth += 1
-          if c == ')' then depth -= 1
-          list += c
-          i += 1
-          depth > 0
-        do ()
+        // The parameter list: from its `(` to the `)` that closes it.
+        val depths = text.drop(m.end - 1).scanLeft(0) { (depth, c) =>
+          if c == '(' then depth + 1 else if c == ')' then depth - 1 else depth
+        }
+        val list = text.slice(m.end - 1, m.end - 1 + depths.indexWhere(_ == 0, 1))
         withClue(s"$path: ${m.matched}${list.drop(1)}: ") {
-          "[^=!<>]=[^=>]".r.findFirstIn(list.toString) shouldBe None
+          list should (startWith("(") and endWith(")"))
+          "[^=!<>]=[^=>]".r.findFirstIn(list) shouldBe None
         }
   }
 
@@ -625,10 +647,17 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     val bare = render(action("bare")).source
     bare should not include "ParamMeta"
     bare should include("parameters = Vector.empty")
+    // One import a line, as OrganizeImports has them.
     bare should include(
-      "import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamsSupport}"
+      "import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup\n" +
+        "import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta\n" +
+        "import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport\n"
     )
-    out("query+oldlist").source should include("ParamMeta, ParamsSupport}")
+    bare.linesIterator.filter(_.startsWith("import")).filter(_.contains("{")) shouldBe empty
+    out("query+oldlist").source should include(
+      "import ua.org.wikimedia.mediawiki4s.modules.ParamMeta\n" +
+        "import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport\n"
+    )
   }
 
   it should "sample every setter once in the example" in {

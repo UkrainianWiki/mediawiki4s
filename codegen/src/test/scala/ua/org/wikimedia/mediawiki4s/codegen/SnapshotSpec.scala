@@ -54,7 +54,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ujson.read(Files.readString(dir.resolve("manifest.json"), StandardCharsets.UTF_8))
 
   "normalise" should "keep the listed keys, sorted, and drop help text and the session limit" in {
-    val (kept, _) = Snapshot.normalise(ujson.read(raw))
+    val kept = Snapshot.normalise(ujson.read(raw)).kept
     kept.value.keys.toVector shouldBe Vector(
       "classname",
       "dynamicparameters",
@@ -82,7 +82,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "report keys it does not know" in {
-    val (_, reported) = Snapshot.normalise(ujson.read(raw))
+    val reported = Snapshot.normalise(ujson.read(raw)).reported
     reported shouldBe Vector("module:newmodulekey", "parameter:newparamkey")
   }
 
@@ -418,7 +418,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     set.config.registry shouldBe "SampleRegistry"
     listing(dir.resolve("modules")).filter(_.endsWith(".json")).foreach { file =>
       val text = Files.readString(dir.resolve("modules").resolve(file), StandardCharsets.UTF_8)
-      Snapshot.render(Snapshot.normalise(ujson.read(text))._1) shouldBe text
+      Snapshot.render(Snapshot.normalise(ujson.read(text)).kept) shouldBe text
     }
   }
 

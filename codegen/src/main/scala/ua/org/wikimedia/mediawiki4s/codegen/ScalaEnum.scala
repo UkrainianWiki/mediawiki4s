@@ -17,26 +17,32 @@ import ScalaText.code
   * @param leftOut
   *   for an open enumeration, the values that would share one case name, by that name
   */
+/** One case of an enum: its Scala name and the value it stands for. */
+private[codegen] final case class EnumCase(name: String, value: ApiValue)
+
+/** Values of an open enumeration that would all be the case `name`, so none is a case. */
+private[codegen] final case class LeftOut(name: String, values: Vector[ApiValue])
+
 private[codegen] final case class ScalaEnum(
     cls: String,
     typeName: String,
     wireName: String,
     open: Boolean,
-    cases: Vector[(String, ApiValue)],
-    leftOut: Vector[(String, Vector[ApiValue])],
+    cases: Vector[EnumCase],
+    leftOut: Vector[LeftOut],
     warnings: Vector[String]
 ):
   import ScalaEnum.*
 
   /** The case an example uses: the first that is not deprecated, else the first. */
   def sampleCase: Option[String] =
-    cases.find(!_._2.deprecated).orElse(cases.headOption).map(_._1)
+    cases.find(!_.value.deprecated).orElse(cases.headOption).map(_.name)
 
   /** An outside name (a key of `Qualified`) as the enum writes it: plain, or from `_root_` when one
     * of the enum's cases (`Other` is never one of these names) has it.
     */
   private def outside(name: String): String =
-    if cases.exists(_._1 == name) then Qualified(name) + name else name
+    if cases.exists(_.name == name) then Qualified(name) + name else name
 
   private def string = outside("String")
 
@@ -46,13 +52,13 @@ private[codegen] final case class ScalaEnum(
     val note = if open then "; any other value through `Other`" else ""
     lines += ScalaText.doc("  ", s"Values of ${code(wireName)}$note.")
     lines += s"  enum $t extends WireValue:"
-    leftOut.foreach { (name, values) =>
-      lines += s"    // ${values.map(v => code(v.wire)).mkString(", ")} would all be the case " +
-        s"`$name`: left out, they go through `Other`."
+    leftOut.foreach { out =>
+      lines += s"    // ${out.values.map(v => code(v.wire)).mkString(", ")} would all be the case " +
+        s"`${out.name}`: left out, they go through `Other`."
     }
-    cases.foreach { (name, value) =>
-      if value.deprecated then lines += s"    ${ScalaText.Deprecated}"
-      lines += s"    case $name"
+    cases.foreach { c =>
+      if c.value.deprecated then lines += s"    ${ScalaText.Deprecated}"
+      lines += s"    case ${c.name}"
     }
     if open then lines += s"    case Other(value: $string)"
     lines ++= wire
@@ -60,10 +66,10 @@ private[codegen] final case class ScalaEnum(
     lines += s"  object $t:"
     if cases.nonEmpty then
       lines += s"    private val wires: ${outside("Array")}[$string] ="
-      lines += array(outside("Array"), cases.map(c => Naming.stringLiteral(c._2.wire)))
+      lines += array(outside("Array"), cases.map(c => Naming.stringLiteral(c.value.wire)))
     if open then
       lines += s"    val known: ${outside("Vector")}[$t] ="
-      lines += array(outside("Vector"), cases.map(_._1))
+      lines += array(outside("Vector"), cases.map(_.name))
       lines += s"    def of(value: $string): $t ="
       lines += "      known.find(_.wire == value).getOrElse(Other(value))"
     lines.result().mkString("\n")
@@ -114,33 +120,35 @@ private[codegen] object ScalaEnum:
         module.path,
         s"parameter ${Naming.stringLiteral(param.name)}, value ${Naming.stringLiteral(v.wire)}"
       )(Naming.identifier(Naming.enumCase(v.wire)))
-      name -> v
+      EnumCase(name, v)
     }
-    val clashes = named
-      .groupBy(_._1)
-      .collect { case (name, group) if group.size > 1 => name -> group.map(_._2) }
-    val ordered = named.map(_._1).distinct.filter(clashes.contains).map(n => n -> clashes(n))
-    def describe(name: String, vs: Vector[ApiValue]) =
+    val byName = named.groupMap(_.name)(_.value)
+    // In the order the server gives the values.
+    val ordered =
+      named.map(_.name).distinct.filter(byName(_).size > 1).map(n => LeftOut(n, byName(n)))
+    val clashing = ordered.map(_.name).toSet
+    def describe(out: LeftOut) =
       s"${module.path}: parameter ${Naming.stringLiteral(param.name)}: the values " +
-        s"${vs.map(v => Naming.stringLiteral(v.wire)).mkString(" and ")} would all be the case $name"
-    named.find(_._1 == cls).foreach { (name, v) =>
+        s"${out.values.map(v => Naming.stringLiteral(v.wire)).mkString(" and ")} would all be " +
+        s"the case ${out.name}"
+    named.find(_.name == cls).foreach { c =>
       throw GenerationError(
         s"${module.path}: parameter ${Naming.stringLiteral(param.name)}: the value " +
-          s"${Naming.stringLiteral(v.wire)} would be the case $name, the name of the class"
+          s"${Naming.stringLiteral(c.value.wire)} would be the case ${c.name}, the name of the class"
       )
     }
-    if ordered.nonEmpty && !open then
-      val (name, vs) = ordered.head
+    ordered.headOption.filter(_ => !open).foreach { out =>
       throw GenerationError(
-        describe(name, vs) + "; add the parameter to open-enums.tsv to leave them out " +
+        describe(out) + "; add the parameter to open-enums.tsv to leave them out " +
           "(they stay reachable through Other)"
       )
+    }
     ScalaEnum(
       cls = cls,
       typeName = typeName,
       wireName = param.wireName,
       open = open,
-      cases = named.filterNot(n => clashes.contains(n._1)),
+      cases = named.filterNot(c => clashing.contains(c.name)),
       leftOut = ordered,
-      warnings = ordered.map((name, vs) => describe(name, vs) + "; they are left out")
+      warnings = ordered.map(out => describe(out) + "; they are left out")
     )

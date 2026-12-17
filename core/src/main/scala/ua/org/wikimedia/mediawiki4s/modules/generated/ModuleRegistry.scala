@@ -2,7 +2,8 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.modules.generated
 
-import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}
+import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
+import ua.org.wikimedia.mediawiki4s.modules.ModuleSet
 
 /** The modules of the set core, in path order. */
 @scala.annotation.nowarn("cat=deprecation")

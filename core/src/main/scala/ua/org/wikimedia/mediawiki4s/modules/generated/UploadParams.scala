@@ -4,14 +4,14 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 
 import scala.annotation.varargs
 
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, FilePart, ParamValue}
-import ua.org.wikimedia.mediawiki4s.modules.{
-  ModuleGroup,
-  ModuleMeta,
-  ParamMeta,
-  ParamsSupport,
-  WireValue
-}
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.FilePart
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
+import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
+import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
+import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
+import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
 /** Parameters of `upload`. */
 final class UploadParams private (
@@ -120,10 +120,11 @@ final class UploadParams private (
   def toParams: Vector[(String, ParamValue)] = underlying
 
   /** The value set for this wire name, if any. */
-  def get(wireName: String): Option[ParamValue] = underlying.find(_._1 == wireName).map(_._2)
+  def get(wireName: String): Option[ParamValue] =
+    underlying.collectFirst { case (name, value) if name == wireName => value }
 
   /** Whether a value is set for this wire name. */
-  def contains(wireName: String): Boolean = underlying.exists(_._1 == wireName)
+  def contains(wireName: String): Boolean = underlying.exists((name, _) => name == wireName)
 
   /** The files, sent as parts of a multipart request. */
   def toFiles: Vector[FilePart] = fileParts
