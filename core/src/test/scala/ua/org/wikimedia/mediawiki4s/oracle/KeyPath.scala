@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import scala.annotation.tailrec
+
 /** A path to a key; the segment "[]" stands for every element of an array. */
 final case class KeyPath(segments: Vector[String]):
 
@@ -25,12 +27,13 @@ object KeyPath:
 
   def parse(text: String): KeyPath =
     if text.isEmpty then Root
-    else
-      KeyPath(text.split('.').toVector.flatMap { part =>
-        val keys = part.stripSuffix(Elements)
-        val arrays = (part.length - keys.length) / Elements.length
-        (if keys.isEmpty then Vector.empty else Vector(keys)) ++ Vector.fill(arrays)(Elements)
-      })
+    else KeyPath(text.split('.').toVector.flatMap(part => split(part, Vector.empty)))
+
+  /** Strips the trailing "[]" segments of part one at a time. */
+  @tailrec
+  private def split(part: String, arrays: Vector[String]): Vector[String] =
+    if part.endsWith(Elements) then split(part.stripSuffix(Elements), arrays :+ Elements)
+    else (if part.isEmpty then Vector.empty else Vector(part)) ++ arrays
 
   /** Every key path under value, arrays as "[]". */
   def of(value: ujson.Value): Set[KeyPath] = under(value, Root)

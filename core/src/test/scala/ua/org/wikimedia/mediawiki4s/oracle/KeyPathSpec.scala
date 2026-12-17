@@ -10,6 +10,19 @@ class KeyPathSpec extends AnyFlatSpec with Matchers:
       Set("a", "a.b", "c", "c[]", "c[].d", "c[].e")
   }
 
+  it should "give just the key for an empty array" in {
+    val paths = KeyPath.of(ujson.read("""{"c":[]}"""))
+    paths.map(_.show) shouldBe Set("c")
+    paths.foreach(path => KeyPath.parse(path.show) shouldBe path)
+  }
+
+  it should "give nested arrays one [] each and parse them back" in {
+    val paths = KeyPath.of(ujson.read("""{"a":[[{"b":1}]]}"""))
+    paths.map(_.show) shouldBe Set("a", "a[]", "a[][]", "a[][].b")
+    paths.foreach(path => KeyPath.parse(path.show) shouldBe path)
+    KeyPath.parse("a[][]").segments shouldBe Vector("a", "[]", "[]")
+  }
+
   "KeyPath.parse" should "round-trip show" in {
     KeyPath.parse("query.pages[].revisions[].user").show shouldBe "query.pages[].revisions[].user"
     (KeyPath.Root / "a").elements.show shouldBe "a[]"
@@ -67,6 +80,10 @@ class KeyPathSpec extends AnyFlatSpec with Matchers:
   it should "find nothing in equal values and compare maps by key" in {
     ValueDiff.changes(Map("a" -> 1), Map("a" -> 1)) shouldBe empty
     ValueDiff.changes(Map("a" -> 1), Map("a" -> 2)) shouldBe Vector(1 -> 2)
+  }
+
+  it should "give the two whole vectors when their lengths differ" in {
+    ValueDiff.changes(Vector(1, 2), Vector(1)) shouldBe Vector(Vector(1, 2) -> Vector(1))
   }
 
   "ValueDiff.isNone" should "hold for None, false, empty text and empty collections" in {
