@@ -1,0 +1,3267 @@
+{
+ "rows": [
+  {
+   "path": "abusefiltercheckmatch",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "abusefilterchecksyntax",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "abusefilterevalexpression",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "abusefilterunblockautopromote",
+   "set": "wikimedia",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "abuselogprivatedetails",
+   "set": "wikimedia",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "acquiretempusername",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "block",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:3017 APISite.blockuser"
+   ],
+   "internal": [],
+   "weak": [
+    "site/_apisite.py:3069 APISite.unblockuser"
+   ],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 9,
+   "params_total": 9,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "centralauthtoken",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "changeauthenticationdata",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "changecontentmodel",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "checktoken",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "clearhasmsg",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "clientlogin",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "login.py:419 ClientLoginManager.login_to_site"
+   ],
+   "internal": [
+    "login.py:396 ClientLoginManager._login_parameters"
+   ],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "compare",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:3275 APISite.compare"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "createaccount",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "createlocalaccount",
+   "set": "wikimedia",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "delete",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:2691 APISite.delete"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "deleteglobalaccount",
+   "set": "wikimedia",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "edit",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:2035 APISite.editpage"
+   ],
+   "internal": [
+    "specialbots/_unlink.py:36 InteractiveUnlink.__init__"
+   ],
+   "weak": [
+    "data/api/_requests.py:1438 encode_url"
+   ],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 9,
+   "params_total": 9,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "emailuser",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "page/_user.py:467 User.send_email"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "expandtemplates",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1163 APISite.expand_text"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "feedcontributions",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "feedrecentchanges",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "feedwatchlist",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "filerevert",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "globaluserrights",
+   "set": "wikimedia",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "help",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "imagerotate",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "import",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "linkaccount",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "login",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "login.py:419 ClientLoginManager.login_to_site"
+   ],
+   "internal": [
+    "login.py:396 ClientLoginManager._login_parameters"
+   ],
+   "weak": [
+    "login.py:313 LoginManager.login",
+    "login.py:611 OauthLoginManager.login"
+   ],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "logout",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:492 APISite.logout"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "managetags",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "mergehistory",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:2332 APISite.merge_history"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "move",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:2452 APISite.movepage"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 6,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "opensearch",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "options",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "paraminfo",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "data/api/_paraminfo.py:113 ParamInfo.fetch",
+    "data/api/_paraminfo.py:270 ParamInfo.normalize_modules",
+    "data/api/_paraminfo.py:384 ParamInfo.action_modules"
+   ],
+   "internal": [
+    "data/api/_paraminfo.py:79 ParamInfo._init",
+    "data/api/_paraminfo.py:141 ParamInfo._fetch"
+   ],
+   "weak": [],
+   "returns": {
+    "scalar": 2,
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 1,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "parse",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1872 APISite.get_parsed_page"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 1,
+   "params_total": 1,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "patrol",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:2102 GeneratorsMixin.patrol"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "protect",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:2945 APISite.protect"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "purge",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "proofreadpage.py:1168 IndexPage.purge",
+    "site/_apisite.py:3159 APISite.purgepages"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 2
+   },
+   "objects": [],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+abusefilters",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+abuselog",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1498 GeneratorsMixin.abuselog"
+   ],
+   "internal": [],
+   "weak": [
+    "page/_user.py:552 User.last_activity"
+   ],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "query+allcategories",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1066 GeneratorsMixin.allcategories"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Category"
+   ],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+alldeletedrevisions",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1959 GeneratorsMixin.alldeletedrevisions"
+   ],
+   "internal": [],
+   "weak": [
+    "data/api/_generators.py:382 QueryGenerator._add_slots"
+   ],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "query+allfileusages",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+allimages",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1186 GeneratorsMixin.allimages"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "FilePage"
+   ],
+   "params_annotated": 9,
+   "params_total": 9,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+alllinks",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+allmessages",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1028 APISite.mediawiki_messages"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+allpages",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:969 GeneratorsMixin.allpages"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 13,
+   "params_total": 13,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+allredirects",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+allrevisions",
+   "set": "core",
+   "write": false,
+   "level": "parameters/doc only",
+   "functions": [],
+   "internal": [],
+   "weak": [
+    "data/api/_generators.py:382 QueryGenerator._add_slots"
+   ],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+alltransclusions",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+allusers",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1122 GeneratorsMixin.allusers"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 10,
+   "params_total": 10,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+authmanagerinfo",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+backlinks",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:262 GeneratorsMixin.pagebacklinks"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 5,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+blocks",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1270 GeneratorsMixin.blocks"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 11,
+   "params_total": 11,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+categories",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:492 GeneratorsMixin.pagecategories"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+categoryinfo",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1890 APISite.getcategoryinfo"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 1,
+   "params_total": 1,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+categorymembers",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "page/_category.py:291 Category.newest_pages",
+    "site/_generators.py:599 GeneratorsMixin.categorymembers"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 2
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 12,
+   "params_total": 12,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+contributors",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+coordinates",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_extensions.py:320 GeoDataMixin.loadcoordinfo"
+   ],
+   "internal": [],
+   "weak": [
+    "site/_generators.py:126 GeneratorsMixin.preloadpages"
+   ],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 1,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+deletedrevisions",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1881 GeneratorsMixin.deletedrevs"
+   ],
+   "internal": [],
+   "weak": [
+    "data/api/_generators.py:382 QueryGenerator._add_slots"
+   ],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 4,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "query+deletedrevs",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+duplicatefiles",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+embeddedin",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:336 GeneratorsMixin.page_embeddedin"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 4,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+entityterms",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+extlinks",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:946 GeneratorsMixin.page_extlinks"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+extracts",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_extensions.py:707 TextExtractsMixin.extract"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+exturlusage",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1355 GeneratorsMixin.exturlusage"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+filearchive",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1233 GeneratorsMixin.filearchive"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "query+filerepoinfo",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+fileusage",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+geosearch",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_extensions.py:212 GeoDataMixin.geosearch"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 6,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+globalallusers",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+globalgroups",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+globalrenamequeue",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+globalrenamestatus",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+globalusage",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_extensions.py:519 GlobalUsageMixin.globalusage"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+globaluserinfo",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:729 APISite.get_globaluserinfo"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+globalusers",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+imageinfo",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1549 APISite.loadimageinfo"
+   ],
+   "internal": [],
+   "weak": [
+    "page/_filepage.py:167 FilePage.get_file_url",
+    "page/_filepage.py:341 FilePage.download"
+   ],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 6,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+images",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:546 GeneratorsMixin.pageimages"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+imageusage",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1396 GeneratorsMixin.imageusage"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+info",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1517 APISite.loadpageinfo",
+    "site/_apisite.py:1659 APISite.getredirtarget",
+    "site/_generators.py:70 GeneratorsMixin.load_pages_from_pageids",
+    "site/_generators.py:773 GeneratorsMixin.loadrevisions"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 2,
+    "object": 2
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 8,
+   "params_total": 8,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "query+iwbacklinks",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+iwlinks",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+langbacklinks",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+langlinks",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:906 GeneratorsMixin.pagelanglinks"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Link"
+   ],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+languageinfo",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+links",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:456 GeneratorsMixin.pagelinks"
+   ],
+   "internal": [],
+   "weak": [
+    "page/_basepage.py:1747 BasePage.linkedPages"
+   ],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+linkshere",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+logevents",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1432 GeneratorsMixin.logevents"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "LogEntry"
+   ],
+   "params_annotated": 9,
+   "params_total": 9,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+mostviewed",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_extensions.py:429 PageViewInfoMixin.mostviewed"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+mystashedfiles",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+pageimages",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_extensions.py:338 PageImagesMixin.loadpageimage"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 1,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+pagepropnames",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:3263 APISite.get_property_names"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 1,
+   "params_total": 1,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+pageprops",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1540 APISite.loadpageprops"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 1,
+   "params_total": 1,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+pageswithprop",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:2527 GeneratorsMixin.pages_with_property"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+pageterms",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+pageviews",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_extensions.py:361 PageViewInfoMixin.pageviews"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+prefixsearch",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+protectedtitles",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:2491 GeneratorsMixin.protectedpages"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+querypage",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:2241 GeneratorsMixin.querypage",
+    "site/_generators.py:2268 GeneratorsMixin.longpages",
+    "site/_generators.py:2285 GeneratorsMixin.shortpages",
+    "site/_generators.py:2312 GeneratorsMixin.ancientpages"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 4
+   },
+   "objects": [
+    "Page",
+    "Timestamp"
+   ],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+random",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:2050 GeneratorsMixin.randompages"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+recentchanges",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1529 GeneratorsMixin.recentchanges"
+   ],
+   "internal": [],
+   "weak": [
+    "pagegenerators/_generators.py:229 RecentChangesPageGenerator"
+   ],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 16,
+   "params_total": 16,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+redirects",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:371 GeneratorsMixin.page_redirects"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+revisions",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:773 GeneratorsMixin.loadrevisions"
+   ],
+   "internal": [],
+   "weak": [
+    "data/api/_generators.py:382 QueryGenerator._add_slots",
+    "page/_basepage.py:2099 BasePage.revisions"
+   ],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "query+search",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1623 GeneratorsMixin.search"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 6,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+siteinfo",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_siteinfo.py:262 Siteinfo.get"
+   ],
+   "internal": [
+    "site/_siteinfo.py:119 Siteinfo._get_siteinfo",
+    "site/_siteinfo.py:217 Siteinfo._get_general"
+   ],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+siteviews",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_extensions.py:398 PageViewInfoMixin.siteviews"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+stashimageinfo",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:3217 APISite.stash_info"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+tags",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+templates",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:566 GeneratorsMixin.pagetemplates"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+tokens",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1771 APISite.get_tokens"
+   ],
+   "internal": [],
+   "weak": [
+    "login.py:649 OauthLoginManager.consumer_token",
+    "login.py:657 OauthLoginManager.access_token"
+   ],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 1,
+   "params_total": 1,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+transcludedin",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+usercontribs",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1690 GeneratorsMixin.usercontribs"
+   ],
+   "internal": [],
+   "weak": [
+    "page/_user.py:584 User.contributions",
+    "page/_user.py:663 User.contribs"
+   ],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 14,
+   "params_total": 14,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+userinfo",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:648 APISite.userinfo",
+    "site/_apisite.py:857 APISite.get_searched_namespaces"
+   ],
+   "internal": [],
+   "weak": [
+    "data/api/_requests.py:427 Request._add_defaults",
+    "site/_apisite.py:1007 APISite.has_right"
+   ],
+   "returns": {
+    "raw data": 1,
+    "object": 1
+   },
+   "objects": [
+    "Namespace"
+   ],
+   "params_annotated": 1,
+   "params_total": 1,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+users",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:2015 GeneratorsMixin.users"
+   ],
+   "internal": [],
+   "weak": [
+    "login.py:133 LoginManager.check_user_exists"
+   ],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+watchlist",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:1813 GeneratorsMixin.watchlist_revs"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 6,
+   "params_total": 8,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+watchlistraw",
+   "set": "core",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_generators.py:2547 GeneratorsMixin.watched_pages"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "Page"
+   ],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+wbcontentlanguages",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+wbentityusage",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+wblistentityusage",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+wbsubscribers",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+wikibase",
+   "set": "wikibase",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1360 APISite.data_repository"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "DataSite"
+   ],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "query+wikisets",
+   "set": "wikimedia",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "removeauthenticationdata",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "resetpassword",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "revisiondelete",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:1926 APISite.deleterevs"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 6,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "rollback",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:2563 APISite.rollbackpage"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "rsd",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "setglobalaccountstatus",
+   "set": "wikimedia",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "setnotificationtimestamp",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "setpagelanguage",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "sitematrix",
+   "set": "wikimedia",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:209 APISite.fromDBName"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 1
+   },
+   "objects": [
+    "BaseSite"
+   ],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "tag",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "unblock",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:3069 APISite.unblockuser"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 2,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "undelete",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:2816 APISite.undelete"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "unlinkaccount",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "upload",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_upload.py:169 Uploader.upload",
+    "site/_upload.py:659 Uploader.submit"
+   ],
+   "internal": [
+    "site/_upload.py:197 Uploader._upload",
+    "site/_upload.py:222 Uploader._run_upload"
+   ],
+   "weak": [
+    "page/_filepage.py:288 FilePage.upload",
+    "site/_apisite.py:3232 APISite.upload"
+   ],
+   "returns": {
+    "scalar": 2
+   },
+   "objects": [],
+   "params_annotated": 1,
+   "params_total": 7,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "userrights",
+   "set": "core",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "validatepassword",
+   "set": "core",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "watch",
+   "set": "core",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_apisite.py:3089 APISite.watch"
+   ],
+   "internal": [],
+   "weak": [
+    "page/_basepage.py:1663 BasePage.watch"
+   ],
+   "returns": {
+    "scalar": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbavailablebadges",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbcheckconstraintparameters",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbcheckconstraints",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbcreateclaim",
+   "set": "wikibase",
+   "write": true,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbcreateredirect",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:786 DataSite.set_redirect_target"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 1,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbeditentity",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:286 DataSite.editEntity"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "wbformatentities",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbformatvalue",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbgetclaims",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbgetentities",
+   "set": "wikibase",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "pagegenerators/_generators.py:1290 WikidataPageFromItemGenerator",
+    "site/_datasite.py:173 DataSite.loadcontent",
+    "site/_datasite.py:194 DataSite.preload_entities",
+    "site/_datasite.py:240 DataSite.get_property_type"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "object": 2,
+    "unannotated": 1,
+    "scalar": 1
+   },
+   "objects": [
+    "Page",
+    "WikibaseEntity"
+   ],
+   "params_annotated": 6,
+   "params_total": 6,
+   "params_any": 1,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbgraphql",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wblinktitles",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:694 DataSite.linkTitles"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wblmergelexemes",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:760 DataSite.mergeLexemes"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 1,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbmergeitems",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:722 DataSite.mergeItems"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 6,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbparsevalue",
+   "set": "wikibase",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:836 DataSite.parsevalue"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "raw data": 1
+   },
+   "objects": [],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 1,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbremoveclaims",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:590 DataSite.removeClaims"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 4,
+   "params_total": 4,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbremovequalifiers",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:660 DataSite.remove_qualifiers"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbremovereferences",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:626 DataSite.removeSources"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbsearchentities",
+   "set": "wikibase",
+   "write": false,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:805 DataSite.search_entities"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 3,
+   "params_total": 3,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "wbsetaliases",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:1007 DataSite.wbsetaliases"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "wbsetclaim",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:355 DataSite.addClaim",
+    "site/_datasite.py:436 DataSite.save_claim"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "scalar": 1,
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 9,
+   "params_total": 9,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbsetclaimvalue",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:393 DataSite.changeClaimTarget"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 5,
+   "params_total": 5,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbsetdescription",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:1014 DataSite.wbsetdescription"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "wbsetlabel",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:1022 DataSite.wbsetlabel"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "wbsetqualifier",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:538 DataSite.editQualifier"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 6,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbsetreference",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:477 DataSite.editSource"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 6,
+   "params_total": 6,
+   "params_any": 0,
+   "kwargs_open": false
+  },
+  {
+   "path": "wbsetsitelink",
+   "set": "wikibase",
+   "write": true,
+   "level": "dedicated",
+   "functions": [
+    "site/_datasite.py:1029 DataSite.wbsetsitelink"
+   ],
+   "internal": [],
+   "weak": [],
+   "returns": {
+    "unannotated": 1
+   },
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 2,
+   "params_any": 0,
+   "kwargs_open": true
+  },
+  {
+   "path": "wbsgetsuggestions",
+   "set": "wikibase",
+   "write": false,
+   "level": "none",
+   "functions": [],
+   "internal": [],
+   "weak": [],
+   "returns": {},
+   "objects": [],
+   "params_annotated": 0,
+   "params_total": 0,
+   "params_any": 0,
+   "kwargs_open": false
+  }
+ ],
+ "literals": [
+  {
+   "where": "bot_choice.py:655 InteractiveReplace.__init__(new_link)",
+   "values": [],
+   "malformed": false,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "page/_basepage.py:1666 BasePage.watch(expiry)",
+   "values": [
+    "infinite",
+    "indefinite",
+    "infinity",
+    "never"
+   ],
+   "malformed": false,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "page/_wikibase.py:2023 Claim.changeTarget(snaktype)",
+   "values": [
+    "novalue",
+    "value",
+    "somevalue"
+   ],
+   "malformed": true,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "page/_wikibase.py:2056 Claim.setSnakType(value)",
+   "values": [
+    "novalue",
+    "value",
+    "somevalue"
+   ],
+   "malformed": true,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "pagegenerators/_generators.py:46 AllpagesPageGenerator(includeredirects)",
+   "values": [
+    "only"
+   ],
+   "malformed": false,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "pagegenerators/_generators.py:118 PrefixingPageGenerator(includeredirects)",
+   "values": [
+    "only"
+   ],
+   "malformed": false,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "site/_apisite.py:3094 APISite.watch(expiry)",
+   "values": [
+    "infinite",
+    "indefinite",
+    "infinity",
+    "never"
+   ],
+   "malformed": false,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "site/_generators.py:1628 GeneratorsMixin.search(where)",
+   "values": [
+    "text",
+    "title",
+    "nearmatch"
+   ],
+   "malformed": false,
+   "matched": "query+search what",
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "site/_generators.py:1631 GeneratorsMixin.search(sort)",
+   "values": [
+    "create_timestamp_asc",
+    "create_timestamp_desc",
+    "incoming_links_asc",
+    "incoming_links_desc",
+    "just_match",
+    "last_edit_asc",
+    "last_edit_desc",
+    "none",
+    "random",
+    "relevance",
+    "user_random"
+   ],
+   "malformed": false,
+   "matched": "query+search sort",
+   "unknown": [
+    "create_timestamp_asc",
+    "create_timestamp_desc",
+    "incoming_links_asc",
+    "incoming_links_desc",
+    "just_match",
+    "last_edit_asc",
+    "last_edit_desc",
+    "none",
+    "random",
+    "user_random"
+   ],
+   "not offered": []
+  },
+  {
+   "where": "site/_siteinfo.py:198 Siteinfo._is_expired(cache_date)",
+   "values": [],
+   "malformed": false,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "site/_siteinfo.py:199 Siteinfo._is_expired(expire)",
+   "values": [],
+   "malformed": false,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  },
+  {
+   "where": "userinterfaces/terminal_interface_base.py:93 UI.init_handlers(default_stream)",
+   "values": [
+    "stderr",
+    "stdout"
+   ],
+   "malformed": false,
+   "matched": null,
+   "unknown": [],
+   "not offered": []
+  }
+ ]
+}

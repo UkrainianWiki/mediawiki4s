@@ -1,0 +1,2218 @@
+[
+ {
+  "fn": "proofreadpage.py:1168 purge",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "login.py:419 login_to_site",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "page/_user.py:467 send_email",
+  "args": [
+   "ccme",
+   "subject",
+   "text"
+  ],
+  "bound": {
+   "subject": [
+    "subject",
+    "direct"
+   ],
+   "text": [
+    "text",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "page/_category.py:291 newest_pages",
+  "args": [
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_upload.py:169 upload",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "site/_upload.py:659 submit",
+  "args": [
+   "data_result",
+   "file_key",
+   "ignore_all_warnings",
+   "ignore_warnings",
+   "report_success",
+   "request",
+   "result"
+  ],
+  "bound": {
+   "request": [
+    "request",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:209 fromDBName",
+  "args": [
+   "dbname",
+   "site"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:492 logout",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:648 userinfo",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:729 get_globaluserinfo",
+  "args": [
+   "force",
+   "user"
+  ],
+  "bound": {
+   "user": [
+    "guiuser",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:857 get_searched_namespaces",
+  "args": [
+   "force"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:1028 mediawiki_messages",
+  "args": [
+   "keys",
+   "lang"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:1163 expand_text",
+  "args": [
+   "includecomments",
+   "text",
+   "title"
+  ],
+  "bound": {
+   "text": [
+    "text",
+    "direct"
+   ],
+   "title": [
+    "title",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:1360 data_repository",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:1517 loadpageinfo",
+  "args": [
+   "page",
+   "preload"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:1540 loadpageprops",
+  "args": [
+   "page"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:1549 loadimageinfo",
+  "args": [
+   "history",
+   "page",
+   "timestamp",
+   "url_height",
+   "url_param",
+   "url_width"
+  ],
+  "bound": {
+   "page": [
+    "titles",
+    "converted"
+   ],
+   "url_width": [
+    "iiurlwidth",
+    "direct"
+   ],
+   "url_height": [
+    "iiurlheight",
+    "direct"
+   ],
+   "url_param": [
+    "iiurlparam",
+    "direct"
+   ],
+   "timestamp": [
+    "iiend",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:1659 getredirtarget",
+  "args": [
+   "ignore_section",
+   "page"
+  ],
+  "bound": {
+   "page": [
+    "source",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:1771 get_tokens",
+  "args": [
+   "types"
+  ],
+  "bound": {
+   "types": [
+    "type",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:1872 get_parsed_page",
+  "args": [
+   "page"
+  ],
+  "bound": {
+   "page": [
+    "page",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:1890 getcategoryinfo",
+  "args": [
+   "category"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:1926 deleterevs",
+  "args": [
+   "hide",
+   "ids",
+   "reason",
+   "show",
+   "target",
+   "targettype"
+  ],
+  "bound": {
+   "targettype": [
+    "type",
+    "direct"
+   ],
+   "ids": [
+    "ids",
+    "direct"
+   ],
+   "hide": [
+    "hide",
+    "direct"
+   ],
+   "show": [
+    "show",
+    "direct"
+   ],
+   "target": [
+    "target",
+    "direct"
+   ],
+   "reason": [
+    "reason",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:2035 editpage",
+  "args": [
+   "bot",
+   "createonly",
+   "minor",
+   "nocreate",
+   "notminor",
+   "page",
+   "recreate",
+   "summary",
+   "watch"
+  ],
+  "bound": {
+   "page": [
+    "title",
+    "direct"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ],
+   "recreate": [
+    "recreate",
+    "direct"
+   ],
+   "createonly": [
+    "createonly",
+    "direct"
+   ],
+   "nocreate": [
+    "nocreate",
+    "direct"
+   ],
+   "minor": [
+    "minor",
+    "direct"
+   ],
+   "notminor": [
+    "notminor",
+    "converted"
+   ],
+   "watch": [
+    "watchlist",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:2332 merge_history",
+  "args": [
+   "dest",
+   "reason",
+   "source",
+   "timestamp"
+  ],
+  "bound": {
+   "source": [
+    "from",
+    "direct"
+   ],
+   "dest": [
+    "to",
+    "direct"
+   ],
+   "reason": [
+    "reason",
+    "direct"
+   ],
+   "timestamp": [
+    "timestamp",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:2452 movepage",
+  "args": [
+   "movesubpages",
+   "movetalk",
+   "newtitle",
+   "noredirect",
+   "page",
+   "summary"
+  ],
+  "bound": {
+   "noredirect": [
+    "noredirect",
+    "direct"
+   ],
+   "summary": [
+    "reason",
+    "direct"
+   ],
+   "movetalk": [
+    "movetalk",
+    "direct"
+   ],
+   "movesubpages": [
+    "movesubpages",
+    "direct"
+   ],
+   "newtitle": [
+    "to",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:2563 rollbackpage",
+  "args": [
+   "page",
+   "pageid"
+  ],
+  "bound": {
+   "page": [
+    "title",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:2691 delete",
+  "args": [
+   "deletetalk",
+   "oldimage",
+   "page",
+   "summary"
+  ],
+  "bound": {
+   "summary": [
+    "reason",
+    "direct"
+   ],
+   "oldimage": [
+    "oldimage",
+    "direct"
+   ],
+   "page": [
+    "title",
+    "direct"
+   ],
+   "deletetalk": [
+    "deletetalk",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:2816 undelete",
+  "args": [
+   "fileids",
+   "page",
+   "revisions",
+   "summary"
+  ],
+  "bound": {
+   "page": [
+    "title",
+    "direct"
+   ],
+   "summary": [
+    "reason",
+    "direct"
+   ],
+   "revisions": [
+    "timestamps",
+    "direct"
+   ],
+   "fileids": [
+    "fileids",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:2945 protect",
+  "args": [
+   "expiry",
+   "page",
+   "protections",
+   "summary"
+  ],
+  "bound": {
+   "page": [
+    "title",
+    "direct"
+   ],
+   "summary": [
+    "reason",
+    "direct"
+   ],
+   "expiry": [
+    "expiry",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:3017 blockuser",
+  "args": [
+   "allowusertalk",
+   "anononly",
+   "autoblock",
+   "expiry",
+   "nocreate",
+   "noemail",
+   "reason",
+   "reblock",
+   "user"
+  ],
+  "bound": {
+   "user": [
+    "user",
+    "converted"
+   ],
+   "expiry": [
+    "expiry",
+    "direct"
+   ],
+   "reason": [
+    "reason",
+    "direct"
+   ],
+   "anononly": [
+    "anononly",
+    "direct"
+   ],
+   "nocreate": [
+    "nocreate",
+    "direct"
+   ],
+   "autoblock": [
+    "autoblock",
+    "direct"
+   ],
+   "noemail": [
+    "noemail",
+    "direct"
+   ],
+   "reblock": [
+    "reblock",
+    "direct"
+   ],
+   "allowusertalk": [
+    "allowusertalk",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:3069 unblockuser",
+  "args": [
+   "reason",
+   "user"
+  ],
+  "bound": {
+   "user": [
+    "user",
+    "converted"
+   ],
+   "reason": [
+    "reason",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:3089 watch",
+  "args": [
+   "expiry",
+   "pages",
+   "unwatch"
+  ],
+  "bound": {
+   "pages": [
+    "titles",
+    "direct"
+   ],
+   "unwatch": [
+    "unwatch",
+    "direct"
+   ],
+   "expiry": [
+    "expiry",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:3159 purgepages",
+  "args": [
+   "converttitles",
+   "forcelinkupdate",
+   "forcerecursivelinkupdate",
+   "pages",
+   "redirects"
+  ],
+  "bound": {
+   "pages": [
+    "titles",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:3217 stash_info",
+  "args": [
+   "file_key",
+   "props"
+  ],
+  "bound": {
+   "file_key": [
+    "siifilekey",
+    "direct"
+   ],
+   "props": [
+    "siiprop",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_apisite.py:3263 get_property_names",
+  "args": [
+   "force"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_apisite.py:3275 compare",
+  "args": [
+   "diff",
+   "difftype",
+   "old"
+  ],
+  "bound": {
+   "difftype": [
+    "difftype",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_extensions.py:69 notifications",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "site/_extensions.py:163 proofread_index_ns",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "site/_extensions.py:170 proofread_page_ns",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "site/_extensions.py:177 proofread_levels",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "site/_extensions.py:212 geosearch",
+  "args": [
+   "bbox",
+   "coord",
+   "namespaces",
+   "page",
+   "radius",
+   "total"
+  ],
+  "bound": {
+   "namespaces": [
+    "gsnamespace",
+    "converted"
+   ],
+   "total": [
+    "gslimit",
+    "converted"
+   ],
+   "coord": [
+    "gscoord",
+    "direct"
+   ],
+   "radius": [
+    "gsradius",
+    "direct"
+   ],
+   "bbox": [
+    "gsbbox",
+    "direct"
+   ],
+   "page": [
+    "gspage",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_extensions.py:320 loadcoordinfo",
+  "args": [
+   "page"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_extensions.py:338 loadpageimage",
+  "args": [
+   "page"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_extensions.py:361 pageviews",
+  "args": [
+   "days",
+   "metric",
+   "page"
+  ],
+  "bound": {
+   "page": [
+    "titles",
+    "converted"
+   ],
+   "metric": [
+    "pvipmetric",
+    "direct"
+   ],
+   "days": [
+    "pvipdays",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_extensions.py:398 siteviews",
+  "args": [
+   "days",
+   "metric"
+  ],
+  "bound": {
+   "metric": [
+    "pvismetric",
+    "direct"
+   ],
+   "days": [
+    "pvisdays",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_extensions.py:429 mostviewed",
+  "args": [
+   "metric",
+   "total"
+  ],
+  "bound": {
+   "metric": [
+    "pvimmetric",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_extensions.py:460 is_globally_blocked",
+  "args": [
+   "user"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_extensions.py:519 globalusage",
+  "args": [
+   "page",
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_extensions.py:707 extract",
+  "args": [
+   "chars",
+   "intro",
+   "page",
+   "plaintext",
+   "sentences"
+  ],
+  "bound": {
+   "page": [
+    "titles",
+    "converted"
+   ],
+   "chars": [
+    "exchars",
+    "direct"
+   ],
+   "sentences": [
+    "exsentences",
+    "direct"
+   ],
+   "intro": [
+    "exintro",
+    "direct"
+   ],
+   "plaintext": [
+    "explaintext",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_extensions.py:754 flagged_state",
+  "args": [
+   "page"
+  ],
+  "bound": {
+   "page": [
+    "titles",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:173 loadcontent",
+  "args": [
+   "identification"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_datasite.py:194 preload_entities",
+  "args": [
+   "groupsize",
+   "pagelist"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_datasite.py:240 get_property_type",
+  "args": [
+   "prop"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_datasite.py:286 editEntity",
+  "args": [
+   "bot",
+   "data",
+   "entity"
+  ],
+  "bound": {
+   "data": [
+    "data",
+    "converted"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ],
+   "entity": [
+    "new",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:355 addClaim",
+  "args": [
+   "bot",
+   "claim",
+   "entity",
+   "summary",
+   "tags"
+  ],
+  "bound": {
+   "claim": [
+    "claim",
+    "converted"
+   ],
+   "entity": [
+    "baserevid",
+    "converted"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "tags": [
+    "tags",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:393 changeClaimTarget",
+  "args": [
+   "bot",
+   "claim",
+   "snaktype",
+   "summary",
+   "tags"
+  ],
+  "bound": {
+   "claim": [
+    "value",
+    "converted"
+   ],
+   "snaktype": [
+    "snaktype",
+    "direct"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "tags": [
+    "tags",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:436 save_claim",
+  "args": [
+   "bot",
+   "claim",
+   "summary",
+   "tags"
+  ],
+  "bound": {
+   "claim": [
+    "baserevid",
+    "converted"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "tags": [
+    "tags",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:477 editSource",
+  "args": [
+   "bot",
+   "claim",
+   "new",
+   "source",
+   "summary",
+   "tags"
+  ],
+  "bound": {
+   "claim": [
+    "baserevid",
+    "converted"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "tags": [
+    "tags",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:538 editQualifier",
+  "args": [
+   "bot",
+   "claim",
+   "new",
+   "qualifier",
+   "summary",
+   "tags"
+  ],
+  "bound": {
+   "qualifier": [
+    "value",
+    "converted"
+   ],
+   "claim": [
+    "baserevid",
+    "converted"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "tags": [
+    "tags",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:590 removeClaims",
+  "args": [
+   "bot",
+   "claims",
+   "summary",
+   "tags"
+  ],
+  "bound": {
+   "claims": [
+    "claim",
+    "converted"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "tags": [
+    "tags",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:626 removeSources",
+  "args": [
+   "bot",
+   "claim",
+   "sources",
+   "summary",
+   "tags"
+  ],
+  "bound": {
+   "claim": [
+    "baserevid",
+    "converted"
+   ],
+   "sources": [
+    "references",
+    "converted"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "tags": [
+    "tags",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:660 remove_qualifiers",
+  "args": [
+   "bot",
+   "claim",
+   "qualifiers",
+   "summary",
+   "tags"
+  ],
+  "bound": {
+   "claim": [
+    "baserevid",
+    "converted"
+   ],
+   "qualifiers": [
+    "qualifiers",
+    "converted"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "tags": [
+    "tags",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:694 linkTitles",
+  "args": [
+   "bot",
+   "page1",
+   "page2"
+  ],
+  "bound": {
+   "page1": [
+    "totitle",
+    "converted"
+   ],
+   "page2": [
+    "fromtitle",
+    "converted"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:722 mergeItems",
+  "args": [
+   "bot",
+   "from_item",
+   "ignore_conflicts",
+   "summary",
+   "tags",
+   "to_item"
+  ],
+  "bound": {
+   "from_item": [
+    "fromid",
+    "converted"
+   ],
+   "to_item": [
+    "toid",
+    "converted"
+   ],
+   "ignore_conflicts": [
+    "ignoreconflicts",
+    "direct"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "tags": [
+    "tags",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:760 mergeLexemes",
+  "args": [
+   "bot",
+   "from_lexeme",
+   "summary",
+   "to_lexeme"
+  ],
+  "bound": {
+   "from_lexeme": [
+    "source",
+    "converted"
+   ],
+   "to_lexeme": [
+    "target",
+    "converted"
+   ],
+   "summary": [
+    "summary",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:786 set_redirect_target",
+  "args": [
+   "bot",
+   "from_item",
+   "to_item"
+  ],
+  "bound": {
+   "from_item": [
+    "from",
+    "converted"
+   ],
+   "to_item": [
+    "to",
+    "converted"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:805 search_entities",
+  "args": [
+   "language",
+   "search",
+   "total"
+  ],
+  "bound": {
+   "search": [
+    "search",
+    "direct"
+   ],
+   "language": [
+    "language",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:836 parsevalue",
+  "args": [
+   "datatype",
+   "language",
+   "options",
+   "validate",
+   "values"
+  ],
+  "bound": {
+   "datatype": [
+    "datatype",
+    "direct"
+   ],
+   "values": [
+    "values",
+    "direct"
+   ],
+   "options": [
+    "options",
+    "converted"
+   ],
+   "validate": [
+    "validate",
+    "direct"
+   ],
+   "language": [
+    "uselang",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:1007 wbsetaliases",
+  "args": [
+   "aliases",
+   "itemdef"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_datasite.py:1014 wbsetdescription",
+  "args": [
+   "description",
+   "itemdef"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_datasite.py:1022 wbsetlabel",
+  "args": [
+   "itemdef",
+   "label"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_datasite.py:1029 wbsetsitelink",
+  "args": [
+   "itemdef",
+   "sitelink"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_datasite.py:1038 add_form",
+  "args": [
+   "baserevid",
+   "bot",
+   "form",
+   "lexeme"
+  ],
+  "bound": {
+   "lexeme": [
+    "lexemeId",
+    "converted"
+   ],
+   "form": [
+    "data",
+    "converted"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ],
+   "baserevid": [
+    "baserevid",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:1065 remove_form",
+  "args": [
+   "baserevid",
+   "bot",
+   "form"
+  ],
+  "bound": {
+   "form": [
+    "id",
+    "converted"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ],
+   "baserevid": [
+    "baserevid",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_datasite.py:1088 edit_form_elements",
+  "args": [
+   "baserevid",
+   "bot",
+   "data",
+   "form"
+  ],
+  "bound": {
+   "form": [
+    "formId",
+    "converted"
+   ],
+   "data": [
+    "data",
+    "converted"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ],
+   "baserevid": [
+    "baserevid",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_siteinfo.py:262 get",
+  "args": [
+   "cache",
+   "expiry",
+   "get_default",
+   "key"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:70 load_pages_from_pageids",
+  "args": [
+   "pageids"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:262 pagebacklinks",
+  "args": [
+   "content",
+   "filter_redirects",
+   "follow_redirects",
+   "namespaces",
+   "page",
+   "total"
+  ],
+  "bound": {
+   "filter_redirects": [
+    "gblfilterredir",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:336 page_embeddedin",
+  "args": [
+   "content",
+   "filter_redirects",
+   "namespaces",
+   "page",
+   "total"
+  ],
+  "bound": {
+   "page": [
+    "geititle",
+    "converted"
+   ],
+   "filter_redirects": [
+    "geifilterredir",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:371 page_redirects",
+  "args": [
+   "content",
+   "filter_fragments",
+   "namespaces",
+   "page",
+   "total"
+  ],
+  "bound": {
+   "page": [
+    "titles",
+    "converted"
+   ],
+   "filter_fragments": [
+    "grdshow",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:456 pagelinks",
+  "args": [
+   "content",
+   "follow_redirects",
+   "namespaces",
+   "page",
+   "total"
+  ],
+  "bound": {
+   "page": [
+    "pageids",
+    "converted"
+   ],
+   "follow_redirects": [
+    "redirects",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:492 pagecategories",
+  "args": [
+   "content",
+   "page",
+   "total",
+   "with_sort_key"
+  ],
+  "bound": {
+   "page": [
+    "titles",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:546 pageimages",
+  "args": [
+   "content",
+   "page",
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:566 pagetemplates",
+  "args": [
+   "content",
+   "namespaces",
+   "page",
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:599 categorymembers",
+  "args": [
+   "category",
+   "content",
+   "endprefix",
+   "endtime",
+   "member_type",
+   "namespaces",
+   "reverse",
+   "sortby",
+   "startprefix",
+   "starttime",
+   "total"
+  ],
+  "bound": {
+   "sortby": [
+    "gcmsort",
+    "direct"
+   ],
+   "member_type": [
+    "gcmtype",
+    "direct"
+   ],
+   "starttime": [
+    "gcmstart",
+    "direct"
+   ],
+   "endtime": [
+    "gcmend",
+    "direct"
+   ],
+   "startprefix": [
+    "gcmstartsortkeyprefix",
+    "direct"
+   ],
+   "endprefix": [
+    "gcmendsortkeyprefix",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:773 loadrevisions",
+  "args": [
+   "content",
+   "page",
+   "section"
+  ],
+  "bound": {
+   "content": [
+    "rvprop",
+    "converted"
+   ],
+   "section": [
+    "rvsection",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:906 pagelanglinks",
+  "args": [
+   "include_empty_titles",
+   "include_obsolete",
+   "page",
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:946 page_extlinks",
+  "args": [
+   "page",
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:969 allpages",
+  "args": [
+   "content",
+   "filterlanglinks",
+   "filterredir",
+   "maxsize",
+   "minsize",
+   "namespace",
+   "prefix",
+   "protect_level",
+   "protect_type",
+   "reverse",
+   "start",
+   "total",
+   "until"
+  ],
+  "bound": {
+   "start": [
+    "gapfrom",
+    "direct"
+   ],
+   "until": [
+    "gapto",
+    "direct"
+   ],
+   "prefix": [
+    "gapprefix",
+    "direct"
+   ],
+   "filterredir": [
+    "gapfilterredir",
+    "converted"
+   ],
+   "filterlanglinks": [
+    "gapfilterlanglinks",
+    "converted"
+   ],
+   "minsize": [
+    "gapminsize",
+    "converted"
+   ],
+   "maxsize": [
+    "gapmaxsize",
+    "converted"
+   ],
+   "protect_type": [
+    "gapprtype",
+    "direct"
+   ],
+   "protect_level": [
+    "gapprlevel",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1066 allcategories",
+  "args": [
+   "content",
+   "prefix",
+   "reverse",
+   "start",
+   "total"
+  ],
+  "bound": {
+   "start": [
+    "gacfrom",
+    "direct"
+   ],
+   "prefix": [
+    "gacprefix",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1122 allusers",
+  "args": [
+   "active_only",
+   "end",
+   "group",
+   "named_only",
+   "prefix",
+   "reverse",
+   "start",
+   "temp_only",
+   "total",
+   "withedits"
+  ],
+  "bound": {
+   "start": [
+    "aufrom",
+    "converted"
+   ],
+   "end": [
+    "auto",
+    "converted"
+   ],
+   "prefix": [
+    "auprefix",
+    "converted"
+   ],
+   "withedits": [
+    "auwitheditsonly",
+    "direct"
+   ],
+   "active_only": [
+    "auactiveusers",
+    "direct"
+   ],
+   "temp_only": [
+    "auexcludenamed",
+    "direct"
+   ],
+   "named_only": [
+    "auexcludetemp",
+    "direct"
+   ],
+   "group": [
+    "augroup",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1186 allimages",
+  "args": [
+   "content",
+   "maxsize",
+   "minsize",
+   "prefix",
+   "reverse",
+   "sha1",
+   "sha1base36",
+   "start",
+   "total"
+  ],
+  "bound": {
+   "start": [
+    "gaifrom",
+    "direct"
+   ],
+   "prefix": [
+    "gaiprefix",
+    "direct"
+   ],
+   "minsize": [
+    "gaiminsize",
+    "converted"
+   ],
+   "maxsize": [
+    "gaimaxsize",
+    "converted"
+   ],
+   "sha1": [
+    "gaisha1",
+    "direct"
+   ],
+   "sha1base36": [
+    "gaisha1base36",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1233 filearchive",
+  "args": [
+   "end",
+   "reverse",
+   "start",
+   "total"
+  ],
+  "bound": {
+   "start": [
+    "fafrom",
+    "direct"
+   ],
+   "end": [
+    "fato",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1270 blocks",
+  "args": [
+   "account",
+   "blockids",
+   "endtime",
+   "ip",
+   "ip_range",
+   "iprange",
+   "reverse",
+   "starttime",
+   "temp",
+   "total",
+   "users"
+  ],
+  "bound": {
+   "starttime": [
+    "bkstart",
+    "direct"
+   ],
+   "endtime": [
+    "bkend",
+    "direct"
+   ],
+   "blockids": [
+    "bkids",
+    "direct"
+   ],
+   "users": [
+    "bkusers",
+    "direct"
+   ],
+   "iprange": [
+    "bkip",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1355 exturlusage",
+  "args": [
+   "content",
+   "namespaces",
+   "protocol",
+   "total",
+   "url"
+  ],
+  "bound": {
+   "url": [
+    "geuquery",
+    "direct"
+   ],
+   "protocol": [
+    "geuprotocol",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1396 imageusage",
+  "args": [
+   "content",
+   "filterredir",
+   "image",
+   "namespaces",
+   "total"
+  ],
+  "bound": {
+   "image": [
+    "giutitle",
+    "converted"
+   ],
+   "filterredir": [
+    "giufilterredir",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1432 logevents",
+  "args": [
+   "end",
+   "logtype",
+   "namespace",
+   "page",
+   "reverse",
+   "start",
+   "tag",
+   "total",
+   "user"
+  ],
+  "bound": {
+   "logtype": [
+    "letype",
+    "direct"
+   ],
+   "user": [
+    "leuser",
+    "direct"
+   ],
+   "page": [
+    "letitle",
+    "direct"
+   ],
+   "start": [
+    "lestart",
+    "direct"
+   ],
+   "end": [
+    "leend",
+    "direct"
+   ],
+   "tag": [
+    "letag",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1498 abuselog",
+  "args": [
+   "end",
+   "reverse",
+   "start",
+   "total",
+   "user"
+  ],
+  "bound": {
+   "user": [
+    "afluser",
+    "direct"
+   ],
+   "start": [
+    "aflstart",
+    "direct"
+   ],
+   "end": [
+    "aflend",
+    "direct"
+   ],
+   "reverse": [
+    "afldir",
+    "converted"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1529 recentchanges",
+  "args": [
+   "anon",
+   "bot",
+   "changetype",
+   "end",
+   "excludeuser",
+   "minor",
+   "namespaces",
+   "page",
+   "patrolled",
+   "redirect",
+   "reverse",
+   "start",
+   "tag",
+   "top_only",
+   "total",
+   "user"
+  ],
+  "bound": {
+   "tag": [
+    "rctag",
+    "direct"
+   ],
+   "top_only": [
+    "rctoponly",
+    "direct"
+   ],
+   "start": [
+    "rcstart",
+    "direct"
+   ],
+   "end": [
+    "rcend",
+    "direct"
+   ],
+   "changetype": [
+    "rctype",
+    "direct"
+   ],
+   "page": [
+    "rctitle",
+    "direct"
+   ],
+   "minor": [
+    "minor",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ],
+   "redirect": [
+    "redirect",
+    "direct"
+   ],
+   "user": [
+    "rcuser",
+    "direct"
+   ],
+   "excludeuser": [
+    "rcexcludeuser",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1623 search",
+  "args": [
+   "content",
+   "namespaces",
+   "searchstring",
+   "sort",
+   "total",
+   "where"
+  ],
+  "bound": {
+   "searchstring": [
+    "gsrsearch",
+    "direct"
+   ],
+   "where": [
+    "gsrwhat",
+    "direct"
+   ],
+   "sort": [
+    "gsrsort",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1690 usercontribs",
+  "args": [
+   "autopatrolled",
+   "end",
+   "formatversion",
+   "minor",
+   "namespaces",
+   "new",
+   "patrolled",
+   "prop",
+   "reverse",
+   "start",
+   "top",
+   "total",
+   "user",
+   "userprefix"
+  ],
+  "bound": {
+   "prop": [
+    "ucprop",
+    "direct"
+   ],
+   "start": [
+    "ucstart",
+    "direct"
+   ],
+   "end": [
+    "ucend",
+    "direct"
+   ],
+   "formatversion": [
+    "formatversion",
+    "direct"
+   ],
+   "userprefix": [
+    "ucuserprefix",
+    "direct"
+   ],
+   "minor": [
+    "minor",
+    "direct"
+   ],
+   "new": [
+    "new",
+    "direct"
+   ],
+   "user": [
+    "uciprange",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1813 watchlist_revs",
+  "args": [
+   "anon",
+   "bot",
+   "end",
+   "minor",
+   "namespaces",
+   "reverse",
+   "start",
+   "total"
+  ],
+  "bound": {
+   "start": [
+    "wlstart",
+    "direct"
+   ],
+   "end": [
+    "wlend",
+    "direct"
+   ],
+   "minor": [
+    "minor",
+    "direct"
+   ],
+   "bot": [
+    "bot",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1881 deletedrevs",
+  "args": [
+   "content",
+   "end",
+   "reverse",
+   "start",
+   "titles",
+   "total"
+  ],
+  "bound": {
+   "start": [
+    "drvstart",
+    "direct"
+   ],
+   "end": [
+    "drvend",
+    "direct"
+   ],
+   "titles": [
+    "titles",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:1959 alldeletedrevisions",
+  "args": [
+   "content",
+   "namespaces",
+   "reverse",
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:2015 users",
+  "args": [
+   "extra_props",
+   "usernames"
+  ],
+  "bound": {
+   "usernames": [
+    "ususers",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:2050 randompages",
+  "args": [
+   "content",
+   "namespaces",
+   "redirects",
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:2102 patrol",
+  "args": [
+   "rcid",
+   "revid",
+   "revision"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:2241 querypage",
+  "args": [
+   "special_page",
+   "total"
+  ],
+  "bound": {
+   "special_page": [
+    "gqppage",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:2268 longpages",
+  "args": [
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:2285 shortpages",
+  "args": [
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:2312 ancientpages",
+  "args": [
+   "total"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "site/_generators.py:2491 protectedpages",
+  "args": [
+   "level",
+   "namespace",
+   "protect_type",
+   "total"
+  ],
+  "bound": {
+   "level": [
+    "gptlevel",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:2527 pages_with_property",
+  "args": [
+   "propname",
+   "total"
+  ],
+  "bound": {
+   "propname": [
+    "gpwppropname",
+    "direct"
+   ]
+  }
+ },
+ {
+  "fn": "site/_generators.py:2547 watched_pages",
+  "args": [
+   "force",
+   "total",
+   "with_talkpage"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "data/api/_paraminfo.py:113 fetch",
+  "args": [
+   "modules"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "data/api/_paraminfo.py:270 normalize_modules",
+  "args": [
+   "modules"
+  ],
+  "bound": {}
+ },
+ {
+  "fn": "data/api/_paraminfo.py:384 action_modules",
+  "args": [],
+  "bound": {}
+ },
+ {
+  "fn": "pagegenerators/_generators.py:1290 WikidataPageFromItemGenerator",
+  "args": [
+   "gen",
+   "site"
+  ],
+  "bound": {}
+ }
+]
