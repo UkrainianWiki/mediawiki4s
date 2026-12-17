@@ -9,7 +9,7 @@ Central Portal. All artifacts share one version, taken from the tag (sbt-dynver)
 
 Everything here is the owner's; no task, script or workflow does it.
 
-1. The organisation `ua.org.wikimedia` (the group id), the Apache-2.0 licence and the POM's
+1. The organisation `ua.org.wikimedia` (the group id), the GPL-3.0-or-later licence and the POM's
    `developers` entry are confirmed. If the namespace ever changes, change `organization` in
    `build.sbt` first (and the coordinates in `README.md`, `smoke/` and
    `docs/compatibility.md`).

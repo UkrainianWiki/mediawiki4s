@@ -91,7 +91,8 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "Extension packs",
       "Etiquette defaults",
       "Compatibility",
-      "Not in scope"
+      "Not in scope",
+      "Licence"
     )
   }
 
