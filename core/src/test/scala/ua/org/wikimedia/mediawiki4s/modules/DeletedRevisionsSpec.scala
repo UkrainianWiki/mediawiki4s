@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.{DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.ListModule
@@ -61,6 +61,48 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     wiki.pager(AllDeletedRevisions.byUser("ExampleUser", fields)).all shouldBe Vector(
       DeletedPage(None, 0, "Example page", Vector((7101L, None, Some("Example summary"))))
     )
+    backend.assertExhausted()
+  }
+
+  it should "fail with DecodeError when a page lacks its title" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "alldeletedrevisions",
+        "adruser" -> "ExampleUser",
+        "adrprop" -> "ids",
+        "adrlimit" -> "max"
+      )(
+        Reply.json(
+          """{"batchcomplete":true,"query":{"alldeletedrevisions":[{"pageid":0,"ns":0,"revisions":[{"revid":7101,"parentid":0}]}]}}"""
+        )
+      )
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    intercept[DecodeError](
+      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)).all
+    ).getMessage should include("key title is absent")
+    backend.assertExhausted()
+  }
+
+  it should "fail with DecodeError when a page lacks its namespace" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "alldeletedrevisions",
+        "adruser" -> "ExampleUser",
+        "adrprop" -> "ids",
+        "adrlimit" -> "max"
+      )(
+        Reply.json(
+          """{"batchcomplete":true,"query":{"alldeletedrevisions":[{"pageid":0,"title":"Example page","revisions":[{"revid":7101,"parentid":0}]}]}}"""
+        )
+      )
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    intercept[DecodeError](
+      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)).all
+    ).getMessage should include("key ns is absent")
     backend.assertExhausted()
   }
 

@@ -42,9 +42,17 @@ object SiteInfo:
 
   final case class Interwiki(prefix: String, url: String, local: Boolean, language: Option[String])
 
+  /** An entry of `extensions`.
+    *
+    * @param type
+    *   the kind of extension (`media`, `skin`, `specialpage`, `parserhook`, `other`, …); the server
+    *   starts every entry with it (`ApiQuerySiteinfo::appendExtensions`: `[ 'type' => $type ]`), so
+    *   an entry without it fails to decode. `name`, `version` and `url` are sent only when the
+    *   extension declares them.
+    */
   final case class Extension(
       name: Option[String],
-      `type`: Option[String],
+      `type`: String,
       version: Option[String],
       url: Option[String]
   )
@@ -84,7 +92,7 @@ object SiteInfo:
       arraySection(query, "extensions") { (i, e) =>
         entry("extensions", e.objOpt.flatMap(_.get("name")).flatMap(_.strOpt).getOrElse(s"#$i")) {
           val o = e.obj
-          Extension(str(o, "name"), str(o, "type"), str(o, "version"), str(o, "url"))
+          Extension(str(o, "name"), requiredStr(o, "type"), str(o, "version"), str(o, "url"))
         }
       }
     )
@@ -143,6 +151,11 @@ object SiteInfo:
     o.value.get(key).filter(_ != ujson.Null)
 
   private def str(o: ujson.Obj, key: String): Option[String] = present(o, key).map(_.str)
+
+  private def requiredStr(o: ujson.Obj, key: String): String =
+    present(o, key)
+      .flatMap(_.strOpt)
+      .getOrElse(throw IllegalArgumentException(s"'$key' is missing or not a string"))
 
   private def long(o: ujson.Obj, key: String): Option[Long] = present(o, key).map(_.num.toLong)
 
