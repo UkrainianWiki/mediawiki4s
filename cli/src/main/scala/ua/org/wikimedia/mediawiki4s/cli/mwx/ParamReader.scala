@@ -49,7 +49,7 @@ final case class Built(
 object ParamReader:
 
   /** The parameter the session fills; never taken from the command line. */
-  private val TokenName = "token"
+  private[mwx] val TokenName = "token"
 
   /** Marks a value as the path of a file, for an upload parameter; doubled, a literal `@`. */
   private val FileMark = "@"
@@ -59,7 +59,7 @@ object ParamReader:
   private val FlagValues = Set("", "1")
 
   /** The parameters the pipeline sets on every request and the tool's option for each, if any. */
-  private val SetByTool = Map(
+  private[mwx] val SetByTool = Map(
     "format" -> Some("-o"),
     "formatversion" -> None,
     "errorformat" -> None

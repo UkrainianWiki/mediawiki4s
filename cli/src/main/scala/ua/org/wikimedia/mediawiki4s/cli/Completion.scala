@@ -25,29 +25,57 @@ object Completion:
   def stub(shell: Shell, program: String): String =
     val fn = "_" + program.replaceAll("[^A-Za-z0-9]", "_") + "_complete"
     shell match
-      case Shell.Bash =>
-        s"""$fn() {
-           |  local IFS=$$'\\n'
-           |  COMPREPLY=( $$($program __complete bash "$$COMP_CWORD" "$${COMP_WORDS[@]}") )
-           |}
-           |complete -F $fn $program
-           |""".stripMargin
-      case Shell.Zsh =>
-        s"""#compdef $program
-           |$fn() {
-           |  local -a candidates
-           |  candidates=( "$${(@f)$$($program __complete zsh "$$((CURRENT - 1))" "$${words[@]}")}" )
-           |  compadd -- $$candidates
-           |}
-           |compdef $fn $program
-           |""".stripMargin
-      case Shell.Fish =>
-        s"""function $fn
-           |  set -l words (commandline -opc) (commandline -ct)
-           |  $program __complete fish (math (count $$words) - 1) $$words
-           |end
-           |complete -c $program -f -a '($fn)'
-           |""".stripMargin
+      case Shell.Bash => bash(fn, program)
+      case Shell.Zsh  => zsh(program)
+      case Shell.Fish => fish(fn, program)
+
+  /** Bash splits the line at `=`, `|` and `:`, so the stub reads the words again from the line up
+    * to the cursor and takes from each candidate what precedes the last of those marks in the word
+    * (what bash replaces is only the part after it).
+    */
+  private def bash(fn: String, program: String): String =
+    s"""$fn() {
+       |  local line="$${COMP_LINE:0:COMP_POINT}" words cur trim candidate
+       |  IFS=' ' read -ra words <<< "$$line"
+       |  [[ "$$line" == *[[:space:]] ]] && words+=("")
+       |  cur="$${words[$${#words[@]} - 1]}"
+       |  trim="$${cur%"$${cur##*[=|:]}"}"
+       |  local IFS=$$'\\n'
+       |  COMPREPLY=()
+       |  for candidate in $$($program __complete bash "$$(($${#words[@]} - 1))" "$${words[@]}"); do
+       |    COMPREPLY+=("$${candidate#"$$trim"}")
+       |  done
+       |  if (( $${#COMPREPLY[@]} == 1 )) && [[ "$${COMPREPLY[0]}" == *= ]]; then
+       |    compopt -o nospace 2>/dev/null || true
+       |  fi
+       |}
+       |complete -F $fn $program
+       |""".stripMargin
+
+  /** The standard autoloadable form: the file's body is the completion function itself (zsh runs it
+    * as `_{program}` at the first TAB), with `#compdef` on its first line.
+    */
+  private def zsh(program: String): String =
+    s"""#compdef $program
+       |local -a candidates keys others
+       |candidates=( $${(f)"$$($program __complete zsh "$$((CURRENT - 1))" "$${words[@]}")"} )
+       |keys=( $${(M)candidates:#*=} )
+       |others=( $${candidates:#*=} )
+       |compadd -S '' -- $$keys
+       |compadd -- $$others
+       |""".stripMargin
+
+  /** Fish gives the words before the cursor and the one at it apart: the index is how many come
+    * before, and an empty current word (which a command substitution drops) is left out.
+    */
+  private def fish(fn: String, program: String): String =
+    s"""function $fn
+       |  set -l before (commandline -opc)
+       |  set -l current (commandline -ct)
+       |  $program __complete fish (count $$before) $$before $$current
+       |end
+       |complete -c $program -f -a '($fn)'
+       |""".stripMargin
 
   /** The folder `shell` loads completions from, under the XDG folders of `env` or else `home`. */
   def installPath(shell: Shell, env: Map[String, String], home: Path): Path =

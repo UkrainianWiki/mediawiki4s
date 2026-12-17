@@ -1,9 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.io.IOException
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 
+import scala.util.Try
 import scala.util.control.NonFatal
 
 import sttp.client4.Backend
@@ -22,7 +24,9 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet
+import ua.org.wikimedia.mediawiki4s.cli.Completion
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.cli.Shell
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -155,9 +159,11 @@ object Run:
             maxLag
           )
         yield status
-      case Command.WhoAmI               => run.whoami()
-      case Command.CompletionInstall(_) => notYet(io, CommandLine.CompletionName)
-      case Command.Complete(_, _, _)    => notYet(io, CommandLine.CompleteName)
+      case Command.WhoAmI                    => run.whoami()
+      case Command.CompletionInstall(shell)  => install(shell, env, io)
+      case Command.Complete(_, index, words) =>
+        complete(index, words, env, io, facts)
+        Right(ExitStatus.Ok)
     outcome.fold(usage(io, _), identity)
 
   /** A usage error on stderr, exit 2. */
@@ -169,9 +175,48 @@ object Run:
     lines.foreach(io.out)
     ExitStatus.Ok
 
-  private def notYet(io: Io, command: String): Either[UsageError, ExitStatus] =
-    io.err(s"$Program: $command is not available yet")
-    Right(ExitStatus.Failed)
+  /** The candidates of the shell's callback, one per line on stdout and nothing else: a failure
+    * (the aliases file unreadable, a word the docs cannot lay out) gives no candidates, and nothing
+    * reaches the network.
+    */
+  private def complete(
+      index: Int,
+      line: Vector[String],
+      env: Map[String, String],
+      io: Io,
+      facts: Facts
+  ): Unit =
+    val (typed, current) = Completion.words(line, index)
+    val aliases = Aliases.load(env, homeOf(env)).getOrElse(Map.empty)
+    Try(Complete.candidates(typed, current, facts, aliases)).getOrElse(Vector.empty).foreach(io.out)
+
+  /** Writes the shell's stub to its folder under the home folder (made when missing), the path on
+    * stdout and, for zsh, what the user adds to `fpath` on stderr.
+    */
+  private def install(
+      shell: Shell,
+      env: Map[String, String],
+      io: Io
+  ): Either[UsageError, ExitStatus] =
+    for
+      home <- homeOf(env).toRight(UsageError("no home folder: set HOME"))
+      file = Completion.installPath(shell, env, home).resolve(Completion.fileName(shell, Program))
+      _ <- Try {
+        Files.createDirectories(file.getParent)
+        Files.writeString(file, Completion.stub(shell, Program), StandardCharsets.UTF_8)
+      }.toEither.left.map(e => UsageError(s"cannot write $file: ${e.getClass.getSimpleName}"))
+    yield
+      io.out(file.toString)
+      if shell == Shell.Zsh then io.err(s"add ${file.getParent} to fpath before compinit")
+      ExitStatus.Ok
+
+  /** The home folder: `HOME`, else the JVM's; none when neither is set. */
+  private def homeOf(env: Map[String, String]): Option[Path] =
+    env
+      .get(HomeVariable)
+      .orElse(Option(System.getProperty(HomeProperty)))
+      .filter(_.nonEmpty)
+      .map(Path.of(_))
 
   /** The names a replay left out, on one line of stderr. */
   private def leftOut(io: Io, dropped: Vector[String]): Unit =
@@ -328,12 +373,7 @@ object Run:
         case None => options.resume.fold(Right(None))(ResumeToken.decode(_).map(Some(_)))
 
     /** The home folder of the aliases file: `HOME`, else the JVM's; none when neither is set. */
-    private def home: Option[Path] =
-      env
-        .get(HomeVariable)
-        .orElse(Option(System.getProperty(HomeProperty)))
-        .filter(_.nonEmpty)
-        .map(Path.of(_))
+    private def home: Option[Path] = homeOf(env)
 
     /** Why a login may not go out: over plain http to a host that is not loopback, the credentials
       * would cross in clear.

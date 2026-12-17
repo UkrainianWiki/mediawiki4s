@@ -30,13 +30,44 @@ class CompletionSpec extends AnyFlatSpec with Matchers:
       stub should include("mwx __complete " + shell.toString.toLowerCase(Locale.ROOT))
   }
 
-  it should "be valid bash" in {
-    assume(Try(Seq("bash", "--version").!!).isSuccess, "bash is not on the PATH")
-    val file = Files.createTempFile("mwx-stub", ".bash")
+  private def available(shell: String, check: String*): Boolean =
+    Try(Seq(shell, "--version").!!).isSuccess || Try((shell +: check).!!).isSuccess
+
+  private def syntaxChecked(shell: Shell, command: Path => Seq[String]): Unit =
+    val file = Files.createTempFile("mwx-stub", ".sh")
     try
-      Files.writeString(file, Completion.stub(Shell.Bash, "mwx"))
-      Seq("bash", "-n", file.toString).! shouldBe 0
+      Files.writeString(file, Completion.stub(shell, "mwx"))
+      command(file).! shouldBe 0
     finally Files.delete(file)
+
+  it should "be valid bash" in {
+    assume(available("bash"), "bash is not on the PATH")
+    syntaxChecked(Shell.Bash, file => Seq("bash", "-n", file.toString))
+  }
+
+  it should "be valid zsh" in {
+    assume(available("zsh"), "zsh is not on the PATH")
+    syntaxChecked(Shell.Zsh, file => Seq("zsh", "-n", file.toString))
+  }
+
+  it should "be valid fish" in {
+    assume(available("fish"), "fish is not on the PATH")
+    syntaxChecked(Shell.Fish, file => Seq("fish", "--no-execute", file.toString))
+  }
+
+  it should "pass the index of the word being completed as each shell knows it" in {
+    Completion.stub(Shell.Bash, "mwx") should include("""$((${#words[@]} - 1))""")
+    Completion.stub(Shell.Zsh, "mwx") should include("$((CURRENT - 1))")
+    Completion.stub(Shell.Fish, "mwx") should include(
+      "__complete fish (count $before) $before $current"
+    )
+  }
+
+  it should "give zsh the completion code directly in the file, not a function to call" in {
+    val stub = Completion.stub(Shell.Zsh, "mwx")
+    stub should startWith("#compdef mwx\n")
+    stub should not include "\ncompdef"
+    stub should not include "() {"
   }
 
   "Completion.installPath" should "honour the XDG folders" in {
