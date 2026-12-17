@@ -19,6 +19,7 @@ import sttp.client4.Response
 import sttp.client4.wrappers.DelegateBackend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.WikiConfig
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.cli.CtrlC
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
@@ -602,6 +603,50 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       ran.status shouldBe ExitStatus.Ok
       ran.io.outText shouldBe (if output == Output.Json then Vector("[]") else Vector.empty)
       ran.io.errText shouldBe Vector("0 rows")
+    }
+  }
+
+  /** A token as a wiki sends it, which no line of stdout may hold. */
+  private val SentToken = "f00dcafe0123+\\\\"
+
+  private val ShownToken = "f00dcafe0123"
+
+  it should "print a meta=tokens answer with its tokens redacted, in each format" in {
+    val tokens =
+      s"""{"batchcomplete":true,"query":{"tokens":{"csrftoken":"$SentToken","logintoken":"$SentToken"}}}"""
+    Output.values.foreach { output =>
+      val backend = ScriptedBackend.sync(
+        Step.api("action" -> "query", "meta" -> "tokens", "type" -> "csrf|login")(
+          Reply.json(tokens)
+        )
+      )
+      val ran =
+        run(anonymous, backend, "query", "meta=tokens", "type=csrf|login", "-o", output.name)
+      backend.assertExhausted()
+      withClue(s"${output.name}: ${ran.io.outText.mkString(" / ")}: ") {
+        ran.status shouldBe ExitStatus.Ok
+        ran.io.outText.exists(_.contains(ShownToken)) shouldBe false
+        ran.io.errText.exists(_.contains(ShownToken)) shouldBe false
+        // A table and CSV show this row's scalar columns only; the CentralAuth case covers them.
+        if output == Output.Json || output == Output.Jsonl then
+          ran.io.outText.mkString("\n") should include(ApiRequest.Redacted)
+      }
+    }
+  }
+
+  it should "print a CentralAuth token redacted, in each format" in {
+    val answer = s"""{"centralauthtoken":{"centralauthtoken":"$SentToken"}}"""
+    Output.values.foreach { output =>
+      val backend = ScriptedBackend.sync(
+        Step.api("action" -> "centralauthtoken", "maxlag" -> "5")(Reply.json(answer))
+      )
+      val ran = run(anonymous, backend, "centralauthtoken", "-o", output.name)
+      backend.assertExhausted()
+      withClue(s"${output.name}: ${ran.io.outText.mkString(" / ")}: ") {
+        ran.status shouldBe ExitStatus.Ok
+        ran.io.outText.exists(_.contains(ShownToken)) shouldBe false
+        ran.io.outText.mkString("\n") should include(ApiRequest.Redacted)
+      }
     }
   }
 

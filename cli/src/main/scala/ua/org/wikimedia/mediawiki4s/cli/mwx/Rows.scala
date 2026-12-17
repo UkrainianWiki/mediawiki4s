@@ -36,7 +36,8 @@ enum Extent:
   case All
 
 /** The rows of a request, read through `wiki.pager`, which follows `continue` (and a one-module
-  * `query-continue`).
+  * `query-continue`), each with the value of every secret by name as `<redacted>`
+  * ([[Redact.json]]): `meta=tokens`, `centralauthtoken` and the like print no token.
   */
 object Rows:
 
@@ -97,7 +98,7 @@ object Rows:
     def answer(start: Option[Continuation]): Answer = mode match
       case RowMode.Pages        => batch(start, PageMerge.Empty)
       case RowMode.ListItems(k) => single(start)(response => items(response, k))
-      case RowMode.Responses    => single(start)(response => Vector(response.body))
+      case RowMode.Responses    => single(start)(response => Vector(redacted(response)))
 
     def single(start: Option[Continuation])(rows: ApiResponse => Vector[ujson.Value]): Answer =
       step(start).fold(Answer.Failed(_), (response, next) => Answer.Read(rows(response), next))
@@ -163,9 +164,14 @@ object Rows:
   private def pages(response: ApiResponse): Vector[ujson.Value] =
     queryPart(response, PagesKey).flatMap(_.arrOpt).fold(Vector.empty)(_.toVector)
 
+  /** The body every row is taken from: a secret's value, a token's among them, as `<redacted>`
+    * ([[Redact.json]]), so no format prints one.
+    */
+  private def redacted(response: ApiResponse): ujson.Value = Redact.json(response.body)
+
   private def queryPart(response: ApiResponse, key: String): Option[ujson.Value] =
     for
-      body <- response.body.objOpt
+      body <- redacted(response).objOpt
       query <- body.get(Query).flatMap(_.objOpt)
       part <- query.get(key)
     yield part

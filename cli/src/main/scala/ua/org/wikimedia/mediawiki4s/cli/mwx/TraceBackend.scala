@@ -23,7 +23,6 @@ import sttp.model.HeaderNames
 import sttp.model.MediaType
 import sttp.model.Part
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 
 /** `--trace`: passes each exchange to `delegate` and writes it to `err`. Before it, the wait since
   * the previous exchange ended when over half a second (`… waited {ms} ms`), then `→ {METHOD}
@@ -77,7 +76,7 @@ final class TraceBackend(
     if level == TraceLevel.Bodies then
       body.foreach { text =>
         json match
-          case Some(value) => cut(ujson.write(redacted(value, false), indent = Indent)).foreach(err)
+          case Some(value) => cut(ujson.write(Redact.json(value), indent = Indent)).foreach(err)
           case None        =>
             val kind = response.contentType.flatMap(mediaType).getOrElse(UnknownType)
             err(s"(${text.length} chars of $kind)")
@@ -169,19 +168,6 @@ object TraceBackend:
       case _                => 1
     }
     count.filter(_ > 0).fold("")(k => if k == 1 then ", 1 warning" else s", $k warnings")
-
-  /** The value with every value under a key that is a secret by name as `<redacted>`: a scalar
-    * replaced, an object or a list kept with each scalar inside it replaced (`tokens` keeps its
-    * keys, `logintoken` among them, and hides their values).
-    */
-  private def redacted(json: ujson.Value, hidden: Boolean): ujson.Value = json match
-    case ujson.Obj(items) =>
-      ujson.Obj.from(items.map { (key, value) =>
-        key -> redacted(value, hidden || ApiRequest.isSecret(key))
-      })
-    case ujson.Arr(items) => ujson.Arr.from(items.map(redacted(_, hidden)))
-    case _ if hidden      => ujson.Str(ApiRequest.Redacted)
-    case other            => other
 
   /** The text whole, or its first [[BodyLimit]] characters and a line with its length. */
   private def cut(text: String): Vector[String] =

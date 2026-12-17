@@ -93,3 +93,13 @@ class RedactSpec extends AnyFlatSpec with Matchers:
     Redact.className(anonymous) shouldBe anonymous.getClass.getName
     Redact.className(anonymous) should not be empty
   }
+
+  "Redact.json" should "hide every value under a secret key at any depth, keeping keys and order" in {
+    val body = ujson.read(
+      """{"z":1,"query":{"tokens":{"csrftoken":"t1+\\","logintoken":"t2"},"pages":[{"title":"A"}]},""" +
+        """"list":[{"centralauthtoken":"t3","n":2}],"a":"keep"}"""
+    )
+    ujson.write(Redact.json(body)) shouldBe
+      """{"z":1,"query":{"tokens":{"csrftoken":"<redacted>","logintoken":"<redacted>"},""" +
+      """"pages":[{"title":"A"}]},"list":[{"centralauthtoken":"<redacted>","n":2}],"a":"keep"}"""
+  }

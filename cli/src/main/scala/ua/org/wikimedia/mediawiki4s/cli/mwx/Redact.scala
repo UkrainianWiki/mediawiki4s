@@ -65,6 +65,23 @@ object Redact:
       }
       .mkString(PairSeparator)
 
+  /** A JSON value with every value under a key that is a secret by name (`ApiRequest.isSecret`, at
+    * any depth) as `<redacted>`: a scalar replaced, an object or a list kept with each scalar
+    * inside it replaced (`tokens` keeps its keys, `csrftoken` among them, and hides their values).
+    * The rows of a read and the bodies of a trace go through it.
+    */
+  def json(value: ujson.Value): ujson.Value = json(value, hidden = false)
+
+  private def json(value: ujson.Value, hidden: Boolean): ujson.Value = value match
+    case ujson.Obj(items) =>
+      // Through an iterator: the map of `items` would not keep the keys' order.
+      ujson.Obj.from(items.iterator.map { (key, inner) =>
+        key -> json(inner, hidden || ApiRequest.isSecret(key))
+      })
+    case ujson.Arr(items) => ujson.Arr.from(items.map(json(_, hidden)))
+    case _ if hidden      => ujson.Str(ApiRequest.Redacted)
+    case other            => other
+
   /** A failure shown by its class alone (its message may name a request's address or values): the
     * simple name, or the full name of a class that has none (an anonymous one).
     */
