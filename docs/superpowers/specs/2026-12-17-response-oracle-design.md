@@ -228,7 +228,10 @@ Each run writes `target/response-oracle/{module}.json` (observations and inferen
 describing what the oracle observed, rendered from the check's internal model (the comparison
 never reads the schema). Standard keywords carry what JSON Schema can say: types (a number the
 server may send as a string is `"type": ["integer", "string"]`), nesting, arrays, and `required`
-for a key seen in every observed answer of a selection that brought it, per reader. Annotations
+for a key no reader's row lacked and no entry accepts as omitted. *(Amended:)* `required` is one
+list for all readers, not one per reader: the observations keep the readers of an absence, not of
+a presence, so a reader that never saw a key's parent cannot be told from one that saw the key each
+time; a key one reader's rows lack is not required, and `x-absent-in` names that reader. Annotations
 under an `x-` prefix carry the rest, which validators ignore and other tools keep:
 
 - the gate: the prop values a key was seen with (`x-gate`; a request's `prop` is not in its
@@ -329,12 +332,32 @@ that reason; the report lists it under "Gates checked without single-value evide
 passwords with `highvolume`, so the seeding is not slowed by rate limits; `[[de:…]]` and `[[fr:…]]`
 are language links through two prefixes the setup adds.
 
+**The reused accounts.** The blocked and the hidden accounts persist across runs. Each run lifts
+the block an earlier run left (through the generated `UnblockParams` and `wiki.request`: there is
+no typed `unblock`), edits once as each, and blocks them again, the hidden one with `hidename`, so
+each run has a revision of both inside its own window; an account found unblocked is fine. Only
+that revision is in the account's state.
+
+**IP edits.** A run makes two anonymous edits (the IP-edit page and the deleted IP edit). MediaWiki
+1.43 counts each anonymous edit twice against stock MediaWiki's limit for an IP address (8 per
+60 s, which the container keeps), so a run takes 4 of the 8: two seedings fit in a minute, and a
+third waits out `ratelimited` retries. The specs of one JVM that only read a seeding
+(`ObserverContainerSpec`, `ResponseOracleSpec`) share one (`OracleContainer.shared`).
+
+**Forms.** A unit names the form of its module it is asked in (`main`, or another form's name), and
+its answers' and refusals' shape carries it, so an expected refusal names its form and the same
+label refused in another form is unexpected. `alldeletedrevisions` has a second form, the run's
+pages by prefix, whose rows include the deleted IP edit's (`anon`) and the hidden parts of
+another editor's revisions.
+
 **Waits.** The seeding waits, each bounded and failing loudly: for recentchanges to hold the rows
 of a page's edits before deleting it (they are written after the edit's answer), for the rows of
 the deleted pages to be gone, for the links updates of the purged pages, and for the search index
 to find every page of the run. The lists of every run's rows (`logevents`, `recentchanges`,
 `allrevisions`) are read back only to the seeding's start, less a margin for the wiki's clock, so
-they do not grow with the container's age.
+they do not grow with the container's age; `usercontribs` and `alldeletedrevisions`, which list the
+editor's rows, likewise. `summary.md` sums each kind of wait (count, total, longest), so a slow
+seeding can be attributed.
 
 **States reached.** After observing, every state of the catalogue must label a kept row of some
 module, except those `Catalogue.Unobserved` names with a reason (an interwiki title, answered beside
