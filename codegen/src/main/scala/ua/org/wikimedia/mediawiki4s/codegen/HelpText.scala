@@ -93,6 +93,14 @@ object HelpText:
   private val StrongRun = 3
   private val BothRun = 5
 
+  /** A comment that is closed, over any number of lines. */
+  private val ClosedComment = Pattern.compile("<!--.*?-->", Pattern.DOTALL)
+
+  /** The characters a link address of a comment cannot carry (`SafeUrl`), percent-encoded in a
+    * mediawiki.org page name.
+    */
+  private val UnsafeInUrl = Pattern.compile("[\\[\\]()<>\"`\\\\$@*|]")
+
   def parse(wikitext: String): DocText =
     val blocks = Vector.newBuilder[DocBlock]
     val lines = Vector.newBuilder[String]
@@ -101,7 +109,7 @@ object HelpText:
       lines.clear()
       val parts = readInline(joined)
       if parts.nonEmpty then blocks += DocBlock.Paragraph(parts)
-    wikitext.split("\\R", -1).foreach { line =>
+    ClosedComment.matcher(wikitext).replaceAll("").split("\\R", -1).foreach { line =>
       val trimmed = line.trim
       if trimmed.isEmpty then flush()
       else if ListMarker.matcher(trimmed).find() then
@@ -214,10 +222,12 @@ object HelpText:
       case (done, part)                             => done :+ part
     }
 
-  /** A module link, a link to a mediawiki.org page (`mw:X`) or, for any other page, its text. */
+  /** A module link, a link to a mediawiki.org page (`mw:X`) or, for any other page, its text; the
+    * target's entities decoded.
+    */
   private def wikiLink(content: String): Inline =
     val bar = content.indexOf('|')
-    val target = (if bar < 0 then content else content.take(bar)).trim.stripPrefix(":")
+    val target = decode((if bar < 0 then content else content.take(bar)).trim).stripPrefix(":")
     val label = if bar < 0 then None else Some(plain(content.drop(bar + 1)).trim)
     val shown = label.filter(_.nonEmpty)
     val colon = target.indexOf(':')
@@ -301,9 +311,15 @@ object HelpText:
   private def url(target: String): Option[String] =
     val address =
       if target.startsWith(MediaWikiSite + ":") then
-        MediaWikiPages + target.drop(MediaWikiSite.length + 1).replace(' ', '_')
+        MediaWikiPages + percentEncoded(target.drop(MediaWikiSite.length + 1).replace(' ', '_'))
       else target
     externalUrl(address)
+
+  /** A page name with each character `SafeUrl` refuses percent-encoded (`(` as `%28`). */
+  private def percentEncoded(page: String): String =
+    UnsafeInUrl
+      .matcher(page)
+      .replaceAll(m => "%%%02X".formatLocal(Locale.ROOT, m.group().charAt(0).toInt))
 
   /** An http or https address that a comment can carry as it is: `None` for any other. */
   def externalUrl(address: String): Option[String] =

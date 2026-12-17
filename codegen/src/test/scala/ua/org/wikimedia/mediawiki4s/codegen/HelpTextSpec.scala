@@ -10,6 +10,17 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
 
   private def doc(wikitext: String): String = HelpText.scaladoc(HelpText.parse(wikitext), _ => None)
 
+  /** Every string of the recorded wikitext help pass (`help/wikitext.json`). */
+  private lazy val recordedTexts: Vector[String] =
+    val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
+    val modules = ujson.read(Files.readString(file, StandardCharsets.UTF_8))("paraminfo")("modules")
+    def texts(value: ujson.Value): Vector[String] = value match
+      case ujson.Str(s)  => Vector(s)
+      case ujson.Arr(vs) => vs.toVector.flatMap(texts)
+      case ujson.Obj(kv) => kv.values.toVector.flatMap(texts)
+      case _             => Vector.empty
+    texts(modules)
+
   "parse" should "read code, module links, wiki links, lists and definitions" in {
     HelpText.parse(
       "Which <var>cmprop</var>; see [[Special:ApiHelp/query+info|info]].\n* one\n* two"
@@ -140,20 +151,39 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
       DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text("ab")))))
   }
 
+  it should "decode the entities of a bare local link's target" in {
+    HelpText.parse("see [[A&amp;B]] and [[mw:C&amp;D]]") shouldBe DocText(
+      Vector(
+        DocBlock.Paragraph(
+          Vector(Inline.Text("see A&B and "), Inline.Link("mw:C&D", "C&D"))
+        )
+      )
+    )
+  }
+
+  it should "drop a comment over several lines, blank ones and list markers included" in {
+    HelpText.parse("a<!-- one\n\n* two\nthree -->b\n\nc") shouldBe DocText(
+      Vector(
+        DocBlock.Paragraph(Vector(Inline.Text("ab"))),
+        DocBlock.Paragraph(Vector(Inline.Text("c")))
+      )
+    )
+    HelpText.parse("a <!-- never closed\n\nb").blocks should have size 2
+  }
+
+  "scaladoc" should "percent-encode what a mediawiki.org link target cannot carry, keeping the link" in {
+    doc("[[mw:Manual:Foo (bar)|foo]]") shouldBe
+      "[foo](https://www.mediawiki.org/wiki/Manual:Foo_%28bar%29)"
+    doc("[[mw:Q@$*\"`\\x|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Q%40%24%2A%22%60%5Cx)"
+  }
+
   "guard" should "break every comment terminator and opener of a whole text" in {
     HelpText.guard("a*" + "/b/" + "*c*" + "/*" + "/d") shouldBe "a*&#47;b&#47;*c*&#47;*&#47;d"
     HelpText.guard("plain text") shouldBe "plain text"
   }
 
   "every recorded text" should "convert without failing and stay inert" in {
-    val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
-    val modules = ujson.read(Files.readString(file, StandardCharsets.UTF_8))("paraminfo")("modules")
-    def texts(value: ujson.Value): Vector[String] = value match
-      case ujson.Str(s)  => Vector(s)
-      case ujson.Arr(vs) => vs.toVector.flatMap(texts)
-      case ujson.Obj(kv) => kv.values.toVector.flatMap(texts)
-      case _             => Vector.empty
-    val all = texts(modules)
+    val all = recordedTexts
     all should not be empty
     all.foreach { t =>
       val s = doc(t)
@@ -163,14 +193,7 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     }
   }
   it should "stay inert for every two recorded texts joined" in {
-    val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
-    val modules = ujson.read(Files.readString(file, StandardCharsets.UTF_8))("paraminfo")("modules")
-    def texts(value: ujson.Value): Vector[String] = value match
-      case ujson.Str(s)  => Vector(s)
-      case ujson.Arr(vs) => vs.toVector.flatMap(texts)
-      case ujson.Obj(kv) => kv.values.toVector.flatMap(texts)
-      case _             => Vector.empty
-    val all = texts(modules).distinct.take(60) ++ Vector("a*", "/b", "*", "/")
+    val all = recordedTexts.distinct.take(60) ++ Vector("a*", "/b", "*", "/")
     for a <- all; b <- all do
       val s = doc(a + b)
       s should not include "*/"
