@@ -380,19 +380,23 @@ object Help:
   * query or its description names one through a user page or a link to one: `User:{name}`,
   * `User talk:{name}`, an account's special page with the name as its subpage
   * (`Special:Contributions/{name}`, `Contribs`, `DeletedContributions`, `EmailUser`, `Block`,
-  * `Unblock`, `CentralAuth`, `Log`, `UserRights`, `ListFiles`) or as its `target`
-  * (`Special:Contributions?target={name}`, `&target=`, `wpTarget`, before or after the page in one
-  * address), or any unnamed or numbered argument of a template that links to an account
-  * (`{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:` before it). The
-  * namespace is read in any case, a space also written `_`, `+`, a Unicode space (a non-breaking
-  * one too) or percent-encoded, bidi marks dropped, and the text read again after up to three
-  * rounds of decoding its entities and its runs of well-formed percent escapes (a malformed `%`
-  * elsewhere notwithstanding), the name ending at `|`, `]`, `/`, `#`, `&` or the end. An account is
-  * accepted when it is a placeholder or a documentation address. Any other text of the help that
-  * names an account so is found by `accountLink`, and the recording refuses it rather than edit it.
-  * A licence link on a loopback host (the container's own page) is not kept. A value text of a
-  * parameter recorded as a string (`enumsAsString`) is dropped by `Help.fromReply(reply, written)`,
-  * not here.
+  * `Unblock`, `CentralAuth`, `UserRights`, `ListFiles`; `Log/{name}` or `Log/{type}/{name}`, a
+  * subpage that is exactly one of `LogTypes` being a type) or as its `target` or `user` parameter
+  * (`Special:Contributions?target={name}`, `&target=`, `wpTarget`, `Special:Log?user={name}`,
+  * before or after the page in one address), or any unnamed or numbered argument of a template that
+  * links to an account (`{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:`
+  * before it; one holding a nested template call fails closed). The namespace is read in any case,
+  * a space also written `_`, `+`, a Unicode space (a non-breaking one too) or percent-encoded, bidi
+  * marks dropped, and the text read again after up to three rounds of decoding its entities (the
+  * HTML5 names of the characters a name or a link is told by too, `&colon;`, `&sol;`, `&lowbar;`,
+  * `&ensp;`) and its runs of well-formed percent escapes (a malformed `%` elsewhere
+  * notwithstanding), the name ending at `|`, `]`, `/`, `#`, `&` or the end. A named reference
+  * neither decoder knows in a wiki link's target, a template call, a URL or an example's query
+  * fails closed. An account is accepted when it is a placeholder or a documentation address. Any
+  * other text of the help that names an account so is found by `accountLink`, and the recording
+  * refuses it rather than edit it. A licence link on a loopback host (the container's own page) is
+  * not kept. A value text of a parameter recorded as a string (`enumsAsString`) is dropped by
+  * `Help.fromReply(reply, written)`, not here.
   */
 object HelpFilter:
 
@@ -494,15 +498,71 @@ object HelpFilter:
   private val LoopbackIpv4 = "127."
   private val LoopbackIpv6 = Set("::1", "[::1]", "0:0:0:0:0:0:0:1", "[0:0:0:0:0:0:0:1]")
 
-  /** A space as a title reads it: white space, any Unicode space (a non-breaking one too) or the
-    * Mongolian vowel separator.
+  /** A space as a title reads it, failing closed: white space, any Unicode space (a non-breaking
+    * one too), the Mongolian vowel separator, the zero-width space and the word joiner.
     */
-  private val Space = "[\\s\\p{Z}\u180e]"
+  private val Space = "[\\s\\p{Z}\u180e\u200b\u2060]"
 
-  /** The bidi marks MediaWiki strips from a title (U+200E, U+200F, U+202A to U+202E), as characters
-    * or as the named entities `&lrm;` and `&rlm;`.
+  /** The HTML5 named references (MediaWiki decodes them in a link target) that give a character a
+    * name or a link is told by: `:`, `/`, `_`, `?`, `=`, `&`, `#`, `|`, `%`, `+`, a space of
+    * `Space` or a bidi mark. `HelpText.decodeEntities` knows the others it decodes.
     */
-  private val BidiMarks = "[\u200e\u200f\u202a-\u202e]|&(?:lrm|rlm);".r
+  private val FilterEntities = Map(
+    "colon" -> ":",
+    "sol" -> "/",
+    "lowbar" -> "_",
+    "UnderBar" -> "_",
+    "quest" -> "?",
+    "equals" -> "=",
+    "num" -> "#",
+    "amp" -> "&",
+    "AMP" -> "&",
+    "verbar" -> "|",
+    "vert" -> "|",
+    "VerticalLine" -> "|",
+    "percnt" -> "%",
+    "plus" -> "+",
+    "Tab" -> "\t",
+    "NewLine" -> "\n",
+    "nbsp" -> "\u00a0",
+    "NonBreakingSpace" -> "\u00a0",
+    "ensp" -> "\u2002",
+    "emsp" -> "\u2003",
+    "emsp13" -> "\u2004",
+    "emsp14" -> "\u2005",
+    "numsp" -> "\u2007",
+    "puncsp" -> "\u2008",
+    "thinsp" -> "\u2009",
+    "ThinSpace" -> "\u2009",
+    "hairsp" -> "\u200a",
+    "VeryThinSpace" -> "\u200a",
+    "MediumSpace" -> "\u205f",
+    "ThickSpace" -> "\u205f\u200a",
+    "ZeroWidthSpace" -> "\u200b",
+    "NegativeMediumSpace" -> "\u200b",
+    "NegativeThickSpace" -> "\u200b",
+    "NegativeThinSpace" -> "\u200b",
+    "NegativeVeryThinSpace" -> "\u200b",
+    "NoBreak" -> "\u2060",
+    "lrm" -> "\u200e",
+    "rlm" -> "\u200f"
+  )
+
+  /** A named character reference, its name as the one group. */
+  private val NamedEntity = "&([A-Za-z][A-Za-z0-9]*);".r
+
+  /** The places where MediaWiki reads a reference as part of a title or an address: a wiki link's
+    * target, a template call and a URL. A name neither `FilterEntities` nor
+    * `HelpText.decodeEntities` knows there makes the text fail closed.
+    */
+  private val EntityPlaces = Vector(
+    "\\[\\[([^\\]|\\n]*)",
+    "\\{\\{([^{}]*)",
+    "(?i)((?:https?:)?//[^\\s\\[\\]<>\"|{}]*)"
+  ).map(_.r)
+
+  /** The bidi marks MediaWiki strips from a title (U+200E, U+200F, U+202A to U+202E). */
+  private val BidiMarks = "[\u200e\u200f\u202a-\u202e]".r
 
   /** How many times a text is decoded (entities, percent escapes) to find a name encoded twice. */
   private val DecodeRounds = 3
@@ -512,14 +572,64 @@ object HelpFilter:
     */
   private val Name = "([^|\\]/#&\\n\\[{}<>]*)"
 
-  /** The special pages that name an account as their subpage or `target`, aliases included. */
-  private val AccountPages =
-    "(?:contributions|contribs|deletedcontributions|emailuser|block|unblock|centralauth|log|" +
-      "userrights|listfiles)(?![\\p{L}\\p{N}])"
+  /** The special pages that name an account as their subpage (`Special:Log` aside, `LogPage`) or as
+    * their `target` or `user` parameter, aliases included.
+    */
+  private val SubpagePages =
+    "(?:contributions|contribs|deletedcontributions|emailuser|block|unblock|centralauth|" +
+      "userrights|listfiles)"
+  private val AccountPages = s"(?:$SubpagePages|log)(?![\\p{L}\\p{N}])"
+
+  /** A special page, its name to follow. */
+  private val SpecialPrefix = s"(?<![\\p{L}\\p{N}])special$Space*:$Space*"
 
   /** An account's special page (`AccountPages`). */
-  private val AccountPage =
-    s"(?<![\\p{L}\\p{N}])special$Space*:$Space*$AccountPages"
+  private val AccountPage = s"$SpecialPrefix$AccountPages"
+
+  /** `Special:Log/` with its subpage, slashes included, as the one group (`logUser`). */
+  private val LogPage =
+    s"(?iu)${SpecialPrefix}log(?![\\p{L}\\p{N}])$Space*/([^|\\]#&\\n\\[{}<>]*)".r
+
+  /** The log types `Special:Log/{type}` takes as a type rather than an account, compared exactly as
+    * `SpecialLog::parseParams` compares them (`*` and `all` too): MediaWiki 1.43's, from the core
+    * snapshot's `letype`, and those of the extensions the Wikimedia wikis run. A type not listed
+    * reads as an account, which fails closed.
+    */
+  val LogTypes: Set[String] = Set(
+    "*",
+    "all",
+    "block",
+    "contentmodel",
+    "create",
+    "delete",
+    "import",
+    "managetags",
+    "merge",
+    "move",
+    "newusers",
+    "patrol",
+    "protect",
+    "renameuser",
+    "rights",
+    "suppress",
+    "tag",
+    "upload",
+    "abusefilter",
+    "gblblock",
+    "gblrename",
+    "gblrights",
+    "globalauth",
+    "interwiki",
+    "massmessage",
+    "newsletter",
+    "notifytranslators",
+    "pagetranslation",
+    "thanks",
+    "timedmediahandler"
+  )
+
+  /** The parameters of an account's special page that name the account. */
+  private val AccountParameter = "(?:(?:wp)?target|user)"
 
   /** What may lie between a special page and its `target` parameter in one address. */
   private val SameAddress = "[^#\\n|\\]\\[<>{}]*?"
@@ -534,17 +644,24 @@ object HelpFilter:
     */
   private val AccountLinks = Vector(
     s"(?iu)(?<![\\p{L}\\p{N}])user(?:$Space+talk)?$Space*:$Name",
-    s"(?iu)$AccountPage$Space*/$Name",
-    s"(?iu)$AccountPage$Space*[?&](?:$SameAddress&)?(?:wp)?target=$Name",
-    s"(?iu)(?<![\\p{L}\\p{N}])(?:wp)?target=$Name(?=$SameAddress$AccountPage)"
+    s"(?iu)$SpecialPrefix$SubpagePages$Space*/$Name",
+    s"(?iu)$AccountPage$Space*[?&](?:$SameAddress&)?$AccountParameter=$Name",
+    s"(?iu)(?<![\\p{L}\\p{N}])$AccountParameter=$Name(?=$SameAddress$AccountPage)"
   ).map(_.r)
 
   /** A template of `AccountTemplates`, `subst:` or `safesubst:` allowed before it, with its
-    * arguments up to the first brace as the one group.
+    * arguments up to the first brace as the first group and a nested template call that follows
+    * them, if any, as the second.
     */
   private val AccountTemplate =
     (s"(?iu)\\{\\{$Space*(?:(?:safe)?subst$Space*:$Space*)?(?:template$Space*:$Space*)?" +
-      s"$AccountTemplates$Space*\\|([^{}]*)").r
+      s"$AccountTemplates$Space*\\|([^{}]*)(\\{\\{)?").r
+
+  /** The group of `AccountTemplate` that holds a nested template call. */
+  private val NestedCall = 2
+
+  /** A log subpage's segments as `SpecialLog::parseParams` splits them: the type and the rest. */
+  private val LogSegments = 2
 
   /** A numbered argument's name (`2=`), which an unnamed one stands for. */
   private val ArgumentNumber = s"^$Space*[0-9]+$Space*=".r
@@ -624,27 +741,62 @@ object HelpFilter:
   def namesAccount(text: String): Boolean =
     forms(text).exists { form =>
       val spaced = form.replace('_', ' ').replace('+', ' ')
+      unknownEntityIn(form) || nestedAccountTemplate(spaced) ||
       names(spaced).map(canonical).exists(name => name.nonEmpty && !acceptable(name))
     }
 
-  /** The names a text gives through `AccountLinks` and every unnamed or numbered argument of an
-    * `AccountTemplate` (a named one read whole, which fails closed).
+  /** The names a text gives through `AccountLinks`, `LogPage` and every unnamed or numbered
+    * argument of an `AccountTemplate` (a named one read whole, which fails closed).
     */
   private def names(text: String): Iterator[String] =
     val linked = AccountLinks.iterator.flatMap(_.findAllMatchIn(text).map(_.group(1)))
+    val logged = LogPage.findAllMatchIn(text).map(m => logUser(m.group(1)))
     val templated = AccountTemplate.findAllMatchIn(text).flatMap { m =>
       m.group(1).split("\\|", -1).iterator.map { argument =>
         val unnumbered = ArgumentNumber.replaceFirstIn(argument, "")
         NamePart.findFirstMatchIn(unnumbered).fold("")(_.group(1))
       }
     }
-    linked ++ templated
+    linked ++ logged ++ templated
+
+  /** The account of `Special:Log/{subpage}`, as `SpecialLog::parseParams` reads it: after a type of
+    * `LogTypes`, the rest; with an empty first segment, the second; else the whole subpage.
+    */
+  private def logUser(subpage: String): String =
+    subpage.split("/", LogSegments).toVector match
+      case Vector(first, rest) if first.nonEmpty && LogTypes(first) => rest
+      case Vector(first) if LogTypes(first)                         => ""
+      case Vector("", rest)                                         => rest
+      case _                                                        => subpage
+
+  /** Whether an `AccountTemplate` holds a nested template call, whose arguments are not read. */
+  private def nestedAccountTemplate(text: String): Boolean =
+    AccountTemplate.findAllMatchIn(text).exists(m => Option(m.group(NestedCall)).nonEmpty)
+
+  /** Whether a text holds a named reference neither decoder knows in one of `EntityPlaces`. */
+  private def unknownEntityIn(text: String): Boolean =
+    EntityPlaces.exists(_.findAllMatchIn(text).exists(m => unknownEntity(m.group(1))))
+
+  /** Whether a text holds a named reference neither `FilterEntities` nor `HelpText` knows. */
+  private def unknownEntity(text: String): Boolean =
+    NamedEntity.findAllMatchIn(text).exists { m =>
+      !FilterEntities.contains(m.group(1)) && HelpText.decodeEntities(m.matched) == m.matched
+    }
+
+  /** The text with the references of `FilterEntities` and those `HelpText` knows decoded. */
+  private def decodeAllEntities(text: String): String =
+    HelpText.decodeEntities(
+      NamedEntity.replaceAllIn(
+        text,
+        m => Regex.quoteReplacement(FilterEntities.getOrElse(m.group(1), m.matched))
+      )
+    )
 
   /** The text and what up to `DecodeRounds` rounds of decoding make of it, bidi marks dropped. */
   private def forms(text: String): Set[String] =
     def unmarked(t: String) = BidiMarks.replaceAllIn(t, "")
     (1 to DecodeRounds).foldLeft(Set(unmarked(text))) { (found, _) =>
-      found ++ found.flatMap(t => Set(decodeEscapes(t), HelpText.decodeEntities(t)).map(unmarked))
+      found ++ found.flatMap(t => Set(decodeEscapes(t), decodeAllEntities(t)).map(unmarked))
     }
 
   /** The text with each run of well-formed percent escapes decoded as UTF-8, the rest as it is. */
@@ -661,8 +813,8 @@ object HelpFilter:
     case _ => Vector.empty
 
   /** The location in the help file (a JSON pointer, `/parameters/0/description/text`) of the first
-    * text that names an account outside the placeholders through a user page; `None` when none
-    * does. The location never holds the name.
+    * text that names an account outside the placeholders (`namesAccount`); `None` when none does.
+    * The location never holds the name.
     */
   def accountLink(help: ModuleHelp): Option[String] =
     strings(Help.toJson(help), "").collectFirst { case (at, text) if namesAccount(text) => at }
@@ -670,7 +822,8 @@ object HelpFilter:
   private def namesAccountIn(example: HelpExample): Boolean =
     val texts = Vector(example.query, example.description.text) ++
       example.description.messages.flatMap(m => strings(m.params, "").map((_, t) => t))
-    texts.exists(namesAccount) || example.query.split("&").exists(namesAccount)
+    texts.exists(namesAccount) || example.query.split("&").exists(namesAccount) ||
+    forms(example.query).exists(unknownEntity)
 
   private def loopbackHost(link: String): Boolean =
     Try(URI(link)).toOption.flatMap(u => Option(u.getHost)).exists { raw =>

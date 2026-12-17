@@ -645,6 +645,64 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
   }
 
+  it should "find an account named through any HTML5 entity, a user parameter or a log subpage" in {
+    val named = Vector(
+      "[[User&colon;SomeRealName]]",
+      "[[User&ensp;talk:SomeRealName]]",
+      "[[User&lowbar;talk:SomeRealName]]",
+      "[[Special:Contributions&sol;SomeRealName]]",
+      "[[User&ThickSpace;talk:SomeRealName]]",
+      "[[User&emsp13;talk&Colon;SomeRealName]]",
+      "User&percnt;3ASomeRealName",
+      "[[Special:Log?user=SomeRealName]]",
+      "Special:ListFiles?limit=5&user=SomeRealName",
+      "Special:UserRights?user=SomeRealName",
+      "Special:DeletedContributions?user=SomeRealName",
+      "user=SomeRealName&title=Special:Log",
+      "Special:Log/block/SomeRealName",
+      "Special:Log/Block",
+      "Special:Log/blocks",
+      "Special:Log/ block",
+      "Special:Log//SomeRealName",
+      "Special:Log/SomeRealName/block",
+      "Special:Log/Example/SomeRealName",
+      "{{ping|{{!}}|SomeRealName}}",
+      "{{ping|Example|{{!}}}}",
+      "[[Help&spades;x]]",
+      "{{ping|Example&spades;}}",
+      "see https://example.org/wiki/Help&spades;x"
+    )
+    val placeholders = Vector(
+      "[[User&colon;Example]]",
+      "[[User&ensp;talk:Alice]]",
+      "Special:Log/block",
+      "Special:Log/delete",
+      "Special:Log/abusefilter",
+      "Special:Log/*",
+      "Special:Log/all",
+      "Special:Log/block/Example",
+      "Special:Log?user=Example",
+      "Special:Log?type=block&page=Main_Page",
+      "Special:ListFiles?user=192.0.2.7",
+      "a &spades; b in plain text",
+      "[[Help:Contents|a &spades; b]]",
+      "&lt;b&gt; and [[Help:A&amp;B]]",
+      "{{!}} and {{ping|Example}}"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
+  it should "drop an example whose query holds an entity the filter does not know" in {
+    val (kept, dropped) = HelpFilter(
+      optionsModule,
+      optionsHelp("optionvalue=Help&spades;x", "optionvalue=a&amp;b", "optionvalue=plain"),
+      filterConfig
+    )
+    kept.examples.map(_.query) shouldBe Vector("optionvalue=a&amp;b", "optionvalue=plain")
+    dropped shouldBe Vector("options#0")
+  }
+
   it should "give the location of another text that names an account, without the name" in {
     def withParam(text: String) = optionsHelp().copy(
       parameters = Vector(

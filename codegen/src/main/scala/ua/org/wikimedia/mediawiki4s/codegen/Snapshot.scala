@@ -407,10 +407,11 @@ object Snapshot:
     * value keeps its text only when the module as written lists it, so a parameter recorded as a
     * string (`enumsAsString`) keeps none and the help file agrees with the module file. The help
     * then goes through `HelpFilter`, whose drops are the third part; a kept text that still names
-    * an account through a user page (`HelpFilter.accountLink`) is refused, by its file and place.
-    * The kept help is checked against the module as written (`checkHelp`, as `read` checks it), so
-    * replies of the help passes that differ from the module pass (a deploy between them) are
-    * refused, and so is an entry of `excludedExamples` that names no example of the replies.
+    * an account through a user page, an account's special page or an account template
+    * (`HelpFilter.accountLink`) is refused, by its file and place. The kept help is checked against
+    * the module as written (`checkHelp`, as `read` checks it), so replies of the help passes that
+    * differ from the module pass (a deploy between them) are refused, and so is an entry of
+    * `excludedExamples` that names no example of the replies.
     */
   private def helpOf(
       kept: Vector[ujson.Obj],
@@ -434,7 +435,8 @@ object Snapshot:
       HelpFilter.accountLink(filtered).foreach { at =>
         throw IllegalArgumentException(
           s"$file: the text at ${printable(at)} names an account " +
-            "outside the placeholders through a user page; nothing is written (make HelpFilter " +
+            "outside the placeholders through a user page, an account's special page or an " +
+            "account template; nothing is written (make HelpFilter " +
             "drop it, or list the example in excludedExamples, and record again)"
         )
       }

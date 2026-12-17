@@ -744,6 +744,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       )
     }
     e.getMessage should (include("help/query+samples.json") and include("/description/text"))
+    e.getMessage should include("a user page, an account's special page or an account template")
     e.getMessage should not include "SomeRealName"
     listing(dir) shouldBe Vector.empty
   }

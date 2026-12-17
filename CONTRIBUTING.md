@@ -188,14 +188,18 @@ before it is written:
   of its own module, or one that any value of its query or its description names through a user
   page or a link to one (`User:{name}`, `User talk:{name}`; an account's special page with the name
   as its subpage, `Special:Contributions/{name}`, `Contribs`, `DeletedContributions`,
-  `EmailUser`, `Block`, `Unblock`, `CentralAuth`, `Log`, `UserRights`, `ListFiles`, or as its
-  `target`, `Special:Contributions?target={name}`, `&target=`, `wpTarget`, before or after the
-  page in one address; any unnamed or numbered argument of a template that links to an account,
-  `{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:` before it; in any case,
-  with `_`, `+`, a Unicode space or percent-encoding for a space, bidi marks dropped, and read again
-  after up to three rounds of decoding its entities, `&#58;`, `&nbsp;`, `&amp;`, and each run of
-  well-formed percent escapes, even beside a malformed `%`); an example `set.json` lists
-  in `excludedExamples` is left out too;
+  `EmailUser`, `Block`, `Unblock`, `CentralAuth`, `UserRights`, `ListFiles`, `Log/{name}` or
+  `Log/{type}/{name}` (a subpage that is exactly a log type is a type), or as its `target` or
+  `user`, `Special:Contributions?target={name}`, `&target=`, `wpTarget`, `Special:Log?user=`,
+  before or after the page in one address; any unnamed or numbered argument of a template that
+  links to an account, `{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:`
+  before it, one holding a nested template call failing closed; in any case, with `_`, `+`, a
+  Unicode space or percent-encoding for a space, bidi marks dropped, and read again after up to
+  three rounds of decoding its entities, `&#58;`, `&nbsp;`, `&amp;` and the HTML5 names of the
+  characters a name or a link is told by, `&colon;`, `&sol;`, `&ensp;`, and each run of
+  well-formed percent escapes, even beside a malformed `%`; a named reference the filter does not
+  know in a link target, a template call, a URL or an example's query fails closed); an example
+  `set.json` lists in `excludedExamples` is left out too;
 - any other text of the help that names an account so (a description, a note, a value's text)
   makes the crawl fail, naming the help file and the place in it but not the name, before anything
   is written: the filter is fixed, never the file; `Snapshot.read` runs the same check on every
