@@ -22,6 +22,14 @@ final case class Observed(module: String, keys: Map[KeyPath, KeyFacts], own: Set
 
 object Observed:
 
+  /** The top-level keys the API writes beside any module's answer, never a module's own: its
+    * `warnings` (which the pipeline reads as `ApiResponse.warnings`) and the `limits` it echoes for
+    * a limit sent as `max` (`ApiResult::addParsedLimit`).
+    */
+  val Envelope: Set[String] = Set("warnings", "limits")
+
+  private def enveloped(path: KeyPath): Boolean = path.segments.headOption.exists(Envelope)
+
   /** The states and the reader of the answer's rows that lack the key of `path` while its parent is
     * there, whatever the prop values the answer sent; none for a path that names no key under the
     * rows.
@@ -43,10 +51,11 @@ object Observed:
   private final case class Seen(answer: Answer, paths: Set[KeyPath])
 
   /** Facts per key path under `rows` (the whole body when rows is None); `own` holds the paths seen
-    * in AllValues or Unit answers and never in Baseline answers. A path through [[Seeded.StateKey]]
-    * is the observer's, not the server's: no key, no `own`, no absence. Example answers add
-    * presence and types only. An absence of K is recorded in a row of a non-example, non-baseline
-    * answer that requested one of K's prop values, when K's parent is there and lacks K.
+    * in AllValues or Unit answers and never in Baseline answers, outside the [[Envelope]]. A path
+    * through [[Seeded.StateKey]] is the observer's, not the server's: no key, no `own`, no absence.
+    * Example answers add presence and types only. An absence of K is recorded in a row of a
+    * non-example, non-baseline answer that requested one of K's prop values, when K's parent is
+    * there and lacks K.
     */
   def apply(module: String, rows: Option[KeyPath], answers: Seq[Answer], seeded: Seeded): Observed =
     val rowPath = rows.map(rowElements)
@@ -75,7 +84,8 @@ object Observed:
           case _                               => false
       )
       .flatMap(_.paths)
-      .toSet -- baseline
+      .toSet
+      .filterNot(enveloped) -- baseline
     Observed(module, keys, own)
 
   private def zeroOrEmpty(value: ujson.Value): Boolean = value match

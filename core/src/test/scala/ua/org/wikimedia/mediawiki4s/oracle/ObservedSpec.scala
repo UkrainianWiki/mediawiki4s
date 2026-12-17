@@ -270,6 +270,20 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     observed.keys(path("query.pages[].revisions[].sha1")).presentWith shouldBe Set("ids", "sha1")
   }
 
+  it should "leave the API's envelope out of own: its warnings and the limits it echoes" in {
+    val enveloped = ujson.read(
+      """{"warnings":{"revisions":{"warnings":"x"}},"limits":{"revisions":500},
+        |"query":{"pages":[{"title":"Oracle 1/A","touched":"t"}]}}""".stripMargin
+    )
+    val observed = facts(answer(enveloped, Shape.AllValues))
+    observed.own.filter(own =>
+      Observed.Envelope.exists(key => own.segments.headOption.contains(key))
+    ) shouldBe
+      empty
+    observed.own should contain(path("query.pages[].touched"))
+    observed.keys.keySet should contain(path("limits.revisions"))
+  }
+
   "Observed.absencesIn" should "give the states and reader of the rows of one answer lacking a key" in {
     val absences =
       Observed.absencesIn(
