@@ -34,6 +34,9 @@ $wgGroupPermissions['suppress']['deletedhistory'] = true;
 $wgGroupPermissions['suppress']['deletedtext'] = true;
 $wgGroupPermissions['suppress']['deleterevision'] = true;
 $wgGroupPermissions['suppress']['deletelogentry'] = true;
+// The response oracle's accounts seed without rate limits, as a group of their own; the other
+// accounts keep the stock limits.
+$wgGroupPermissions['oracle']['noratelimit'] = true;
 PHP
 php maintenance/run.php createAndPromote --force --custom-groups suppress ExampleAdmin > /dev/null
 # createBotPassword echoes the password on success; keep it out of the output of up.
@@ -53,16 +56,18 @@ for account in Vandal Patroller; do
     "Example$account" "${!password_var}" > /dev/null
 done
 # The response oracle's own accounts: one that edits, one it blocks and one it blocks with the name
-# hidden; no other spec uses them.
+# hidden; no other spec uses them. They are in the group `oracle` (`noratelimit`), which their bot
+# passwords carry through `highvolume`.
 for account in Oracle OracleBlocked OracleHidden; do
   case "$account" in
     Oracle) password_var=ORACLE_PASSWORD ;;
     OracleBlocked) password_var=ORACLE_BLOCKED_PASSWORD ;;
     OracleHidden) password_var=ORACLE_HIDDEN_PASSWORD ;;
   esac
-  php maintenance/run.php createAndPromote --force "Example$account" "${!password_var}" > /dev/null
+  php maintenance/run.php createAndPromote --force --custom-groups oracle "Example$account" \
+    "${!password_var}" > /dev/null
   php maintenance/run.php createBotPassword --appid ExampleBot \
-    --grants basic,editpage,createeditmovepage \
+    --grants basic,highvolume,editpage,createeditmovepage \
     "Example$account" "${!password_var}" > /dev/null
 done
 # Two language prefixes (stock interwiki.list has none), so [[de:…]] and [[fr:…]] are language links
