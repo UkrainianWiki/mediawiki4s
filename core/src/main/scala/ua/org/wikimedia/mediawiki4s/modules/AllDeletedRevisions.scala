@@ -43,7 +43,7 @@ object AllDeletedRevisions:
       val page = objectOf(item, meta.name)
       DeletedPage(
         pageId = page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L),
-        ns = page.value.get("ns").map(_.num.toInt).getOrElse(0),
+        ns = BindingSupport.requiredKey[Int](page, meta.name, "ns"),
         title = BindingSupport.requiredKey[String](page, meta.name, "title"),
         revisions = fields.decodeArray(page, "revisions")
       )

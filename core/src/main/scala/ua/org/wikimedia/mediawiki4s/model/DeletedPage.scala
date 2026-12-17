@@ -5,6 +5,9 @@ package ua.org.wikimedia.mediawiki4s.model
   * @param pageId
   *   the id the page had, `None` when the wiki reports 0 (a page deleted whose id is gone, or a
   *   title that has no live page)
+  * @param ns
+  *   the namespace; sent with every page beside the title (`ApiQueryBase::addTitleInfo`), so a page
+  *   without it fails to decode
   * @param title
   *   the prefixed title; the server sends it with every page (`ApiQueryAllDeletedRevisions::run`
   *   adds it through `ApiQueryBase::addTitleInfo`), so a page without it fails to decode

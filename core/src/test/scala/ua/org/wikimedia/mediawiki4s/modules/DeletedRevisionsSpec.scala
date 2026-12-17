@@ -84,6 +84,27 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "fail with DecodeError when a page lacks its namespace" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "alldeletedrevisions",
+        "adruser" -> "ExampleUser",
+        "adrprop" -> "ids",
+        "adrlimit" -> "max"
+      )(
+        Reply.json(
+          """{"batchcomplete":true,"query":{"alldeletedrevisions":[{"pageid":0,"title":"Example page","revisions":[{"revid":7101,"parentid":0}]}]}}"""
+        )
+      )
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    intercept[DecodeError](
+      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)).all
+    ).getMessage should include("key ns is absent")
+    backend.assertExhausted()
+  }
+
   it should "read one page's deleted revisions" in {
     val backend = ScriptedBackend.sync(
       Step.api(
