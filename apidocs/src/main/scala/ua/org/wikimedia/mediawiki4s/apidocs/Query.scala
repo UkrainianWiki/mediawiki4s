@@ -212,7 +212,7 @@ private[apidocs] object Layout:
 
   val ActionName: String = "action"
   private val ActionGroup = "action"
-  private val MainPath = "main"
+  val MainPath: String = "main"
   private val PathSeparator = "+"
 
   /** The module whose submodules a generator selects, whatever the action. */

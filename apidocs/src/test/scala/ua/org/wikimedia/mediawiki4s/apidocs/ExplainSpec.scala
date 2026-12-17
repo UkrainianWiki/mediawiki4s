@@ -56,6 +56,64 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
       Vector(Finding.NotAllowed(param("query+categorymembers", "cmtype"), Vector("bogus")))
   }
 
+  it should "mark a bad value of a multi-valued enumeration as warned: the server drops it" in {
+    Explain.check(bad, docs).map(_.severity) shouldBe Vector(Severity.Warned)
+    Explain.refusals(bad, docs) shouldBe empty
+  }
+
+  it should "mark a bad value of a single-valued enumeration as refused" in {
+    val request = valid.param("cmsort", Single("bogus"))
+    val finding = Finding.NotAllowed(param("query+categorymembers", "cmsort"), Vector("bogus"))
+    Explain.check(request, docs) shouldBe Vector(finding)
+    finding.severity shouldBe Severity.Refused
+    Explain.refusals(request, docs) shouldBe Vector(finding)
+  }
+
+  it should "mark a number out of range as warned (clamped), one that is not whole as refused" in {
+    val limit = param("query+categorymembers", "cmlimit")
+    Finding.OutOfRange(limit, "5000").severity shouldBe Severity.Warned
+    Finding.OutOfRange(limit, "0").severity shouldBe Severity.Warned
+    Finding.OutOfRange(limit, "abc").severity shouldBe Severity.Refused
+    Explain.refusals(valid.param("cmlimit", Single("5000")), docs) shouldBe empty
+    Explain.refusals(valid.param("cmlimit", Single("abc")), docs) shouldBe
+      Vector(Finding.OutOfRange(limit, "abc"))
+  }
+
+  it should "mark a namespace that is not a number as refused when single, warned when multi" in {
+    Finding.OutOfRange(param("import", "namespace"), "main").severity shouldBe Severity.Refused
+    Finding.OutOfRange(param("query+categorymembers", "cmnamespace"), "main").severity shouldBe
+      Severity.Warned
+  }
+
+  it should "mark a text too long, a missing or too many values as refused" in {
+    val title = param(bare, "query+categorymembers", "cmtitle")
+    Finding.OutOfRange(title, "x" * 129).severity shouldBe Severity.Refused
+    Finding.MissingRequired(title).severity shouldBe Severity.Refused
+    Finding.TooManyValues(param("query", "titles"), 51, 50).severity shouldBe Severity.Refused
+  }
+
+  it should "mark an unknown parameter as warned: the server ignores it" in {
+    Finding.UnknownParameter("cmtitel", Vector("cmtitle")).severity shouldBe Severity.Warned
+    Explain.refusals(valid.param("cmtitel", Single("X")), docs) shouldBe empty
+  }
+
+  it should "leave the format module's parameters unchecked" in {
+    val formatted = valid
+      .param("formatversion", Single("2"))
+      .param("utf8", Flag)
+      .param("ascii", Flag)
+      .param("callback", Single("f"))
+    Explain.check(formatted, docs) shouldBe empty
+    Explain.check(
+      formatted.param("format", Single("xml")).param("xslt", Single("X")),
+      docs
+    ) shouldBe
+      empty
+    Explain
+      .check(formatted.param("format", Single("json")).param("cmtitel", Single("X")), docs)
+      .collect { case Finding.UnknownParameter(wire, _) => wire } shouldBe Vector("cmtitel")
+  }
+
   it should "find an unknown parameter and suggest the nearest" in {
     val findings = Explain.check(members("cmtitel" -> Single("Category:X")), docs)
     findings should have size 1
@@ -254,26 +312,62 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
     Invalid.keySet.diff(keys) shouldBe empty
   }
 
+  private val badSort = valid.param("cmsort", Single("bogus"))
+  private val badSortFinding =
+    Finding.NotAllowed(param("query+categorymembers", "cmsort"), Vector("bogus"))
+
   "apply" should "explain a badvalue error" in {
-    Explain(ApiError("badvalue", "…"), bad, docs) should not be empty
-    Explain(ApiError("badvalue", "…"), bad, docs) shouldBe Explain.check(bad, docs)
+    Explain(ApiError("badvalue", "…"), bad, docs).isEmpty shouldBe false
+    Explain(ApiError("badvalue", "…"), badSort, docs) shouldBe
+      Explanation(Vector(badSortFinding), Vector.empty)
+  }
+
+  it should "list warned findings apart from the causes" in {
+    val request = badSort.param("cmtype", Multi(Seq("page", "bogus")))
+    Explain(ApiError("badvalue", "…"), request, docs) shouldBe Explanation(
+      Vector(badSortFinding),
+      Vector(Finding.NotAllowed(param("query+categorymembers", "cmtype"), Vector("bogus")))
+    )
+    Explain(ApiError("badvalue", "…"), bad, docs).causes shouldBe empty
   }
 
   it should "explain an error whose code starts with unknown_" in {
-    Explain(ApiError("unknown_action", "…"), bad, docs) should not be empty
+    Explain(ApiError("unknown_action", "…"), badSort, docs).causes shouldBe Vector(badSortFinding)
+  }
+
+  it should "explain an unknown action as an unknown value of main's action" in {
+    val action = param("main", "action")
+    val explanation = Explain(ApiError("unknown_action", "…"), ApiRequest("qeury"), docs)
+    explanation.warnings shouldBe empty
+    explanation.causes match
+      case Vector(Finding.UnknownValue(p, value, suggestions)) =>
+        p shouldBe action
+        value shouldBe "qeury"
+        suggestions should contain("query")
+        suggestions.size should be <= 3
+      case other => fail(s"not one unknown value: $other")
+    explanation.causes.map(_.severity) shouldBe Vector(Severity.Refused)
+    Explain(ApiError("badvalue", "…", Some("main")), ApiRequest("qeury"), docs).causes should
+      have size 1
+  }
+
+  it should "not call an action unknown for an error that is not about it" in {
+    Explain(ApiError("badvalue", "…"), ApiRequest("qeury"), docs).isEmpty shouldBe true
+    Explain(ApiError("missingparam", "…"), ApiRequest("qeury"), docs).isEmpty shouldBe true
   }
 
   it should "explain an error whose other messages hold a validation code" in {
     val others = List(ApiMessage("badvalue", "…", None, ujson.Null))
-    Explain(ApiError("internal", "…", others = others), bad, docs) should not be empty
+    Explain(ApiError("internal", "…", others = others), badSort, docs).causes shouldBe
+      Vector(badSortFinding)
   }
 
   it should "say nothing for an error that is not about parameters" in {
-    Explain(ApiError("permissiondenied", "…"), bad, docs) shouldBe empty
+    Explain(ApiError("permissiondenied", "…"), badSort, docs) shouldBe Explanation.Empty
   }
 
   it should "never read the error's text" in {
-    Explain(ApiError("badvalue", "cmtitle"), valid, docs) shouldBe empty
+    Explain(ApiError("badvalue", "cmtitle"), valid, docs) shouldBe Explanation.Empty
   }
 
   "ValidationCodes" should "hold the codes of parameter validation" in {
