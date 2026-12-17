@@ -277,9 +277,9 @@ private[mediawiki4s] object BindingSupport:
     case obj: ujson.Obj => obj
     case other          => throw IllegalArgumentException(s"$list: not an object: ${show(other)}")
 
-  /** An action's answer object whose every key is optional (`compare`, `expandtemplates`), with an
-    * empty array read as an empty object; anything else that is not an object fails as in
-    * [[objectOf]], naming `action`.
+  /** An action's answer object whose keys all depend on the props asked (and, for `compare`, on the
+    * sides): `compare` and `expandtemplates`, with an empty array read as an empty object; anything
+    * else that is not an object fails as in [[objectOf]], naming `action`.
     *
     * PHP has one array type for lists and maps, and `ApiResult` writes an empty array that no code
     * marked as a map as `[]`. `ApiComparePages::execute` and `ApiExpandTemplates::execute` build
