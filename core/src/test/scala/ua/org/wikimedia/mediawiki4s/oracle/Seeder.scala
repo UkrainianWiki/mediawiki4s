@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.oracle
 
 import java.time.{Duration, Instant}
 
+import scala.annotation.tailrec
 import scala.util.Random
 
 import sttp.shared.Identity
@@ -130,6 +131,7 @@ final class Seeder(
     // The entries a write reported win over those read by title (the same state either way).
     val all = (logs +: written +: withoutPages).reduce(_ ++ _)
     val users = accounts.map(account => account.name -> account.state).toMap
+    awaitPurge(pageTitles, started)
     val changes = changesOf(all.revisions, all.logs, started)
     Seeded(run, prefix, all.titles, all.revisions, all.logs, changes, users, all.targets)
 
@@ -176,7 +178,21 @@ final class Seeder(
     case RevisionDeleteResult.Done(items) if items.nonEmpty && items.forall(_.ok) => ()
     case other => throw IllegalStateException(s"$target was not hidden: $other")
 
-  private def deleted(title: String): Long =
+  /** Deletes `title` once recentchanges holds a row of each of its `revisions`: the row of an edit
+    * is written after the edit's answer is sent (`RecentChange::notifyEdit` and `notifyNew`,
+    * `POSTSEND`), and the deletion removes only the rows already written (`LinksDeletionUpdate`),
+    * so a row written after it would stay and be read or not depending on timing.
+    */
+  private def deleted(title: String, revisions: Vector[Long]): Long =
+    val params = RecentChangesParams()
+      .title(title)
+      .`type`(RecentChangesParams.Type.Edit, RecentChangesParams.Type.New)
+    def unwritten(): Vector[Long] =
+      val written = admin.pager(RecentChanges(RecentChanges.ids, params)).all.flatMap(_.revid)
+      revisions.filterNot(written.contains)
+    awaitNone(s"rows of recentchanges of $title", PurgeTimeout, PurgeInterval, Clock, Sleep)(
+      unwritten
+    )
     admin.call(Delete(title, Reason)) match
       case DeleteResult.Deleted(_, logId) => logId
       case other => throw IllegalStateException(s"$title was not deleted: $other")
@@ -184,7 +200,7 @@ final class Seeder(
   private def deletedPage(title: String): Made =
     val revisions =
       Vector(save(editor, title, "First version."), save(editor, title, "Second version."))
-    val log = deleted(title)
+    val log = deleted(title, revisions)
     made(DeletedPage, title, revisions) ++ Made.log(log, DeletedPage)
 
   /** A page of two revisions whose first revision's text is hidden (and suppressed with
@@ -201,7 +217,7 @@ final class Seeder(
       .suppress(suppress)
       .reason(Reason)
     done(title, admin.call(RevisionDelete(params)))
-    deleted(title)
+    deleted(title, Vector(first, current))
     made(state, title, Vector(first)) ++
       Made(Map.empty, Map(current -> DeletedPage), Map.empty, Map.empty)
 
@@ -216,7 +232,7 @@ final class Seeder(
       suppress: Suppress
   ): Made =
     val revision = save(editor, title, "A page whose deletion entry hides a part.")
-    val log = deleted(title)
+    val log = deleted(title, Vector(revision))
     done(
       s"log entry $log",
       admin.call(
@@ -261,6 +277,26 @@ final class Seeder(
           case other => throw IllegalStateException(s"$archiveName was not deleted: $other")
       case other => throw IllegalStateException(s"not one old version of $title: $other")
     two ++ Made.log(log, OldVersionDeleted)
+
+  /** Waits until no row of recentchanges is left of an edit of the pages the seeding deleted (the
+    * deletion removes them, `LinksDeletionUpdate`), so that every later read of recentchanges sees
+    * the same rows; fails naming the pages after [[PurgeTimeout]].
+    */
+  private def awaitPurge(titles: Vector[String], started: Instant): Unit =
+    val deleted = admin.pages.exists(titles).collect { case (title, false) => title }.toSet
+    val edits = RecentChangesParams()
+      .`type`(RecentChangesParams.Type.Edit, RecentChangesParams.Type.New)
+      .end(started.minus(ClockMargin))
+    def left(): Vector[String] =
+      admin
+        .pager(RecentChanges(RecentChanges.ids ++ RecentChanges.title, edits))
+        .all
+        .flatMap(_.title)
+        .filter(deleted)
+        .distinct
+    awaitNone("rows of recentchanges of deleted pages", PurgeTimeout, PurgeInterval, Clock, Sleep)(
+      left
+    )
 
   /** Purges the pages with a links update, so the link tables hold every seeded link before the
     * oracle reads them (an edit updates them after its answer is sent).
@@ -372,6 +408,35 @@ object Seeder:
 
   /** How far before the run's start the seeder reads recentchanges, for the wiki's clock. */
   val ClockMargin: Duration = Duration.ofMinutes(1)
+
+  /** How long the seeding waits for the wiki to write, or to remove, the rows of recentchanges of a
+    * page it deletes, and how often it reads them meanwhile.
+    */
+  val PurgeTimeout: Duration = Duration.ofSeconds(30)
+  val PurgeInterval: Duration = Duration.ofMillis(200)
+
+  private val Clock: () => Instant = () => Instant.now
+  private val Sleep: Duration => Unit = pause => Thread.sleep(pause)
+
+  /** Reads `left` until it is empty, sleeping `interval` between reads; once `timeout` has passed
+    * since the first read and something is still left, fails naming it as `what`.
+    */
+  def awaitNone[A](
+      what: String,
+      timeout: Duration,
+      interval: Duration,
+      now: () => Instant,
+      sleep: Duration => Unit
+  )(left: () => Vector[A]): Unit =
+    val deadline = now().plus(timeout)
+    @tailrec def poll(): Unit =
+      val rest = left()
+      if rest.nonEmpty then
+        if now().isBefore(deadline) then
+          sleep(interval)
+          poll()
+        else throw IllegalStateException(s"$what still left after $timeout: ${rest.mkString(", ")}")
+    poll()
 
   /** Edits and moves for sysops only. */
   val Protections: Seq[(String, String)] = Seq("edit" -> "sysop", "move" -> "sysop")

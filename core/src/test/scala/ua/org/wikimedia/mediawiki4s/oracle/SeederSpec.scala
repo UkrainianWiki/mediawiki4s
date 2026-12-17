@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
-import java.time.Instant
+import java.time.{Duration, Instant}
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
+import scala.collection.mutable.ArrayBuffer
 import scala.util.Random
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -43,4 +45,47 @@ class SeederSpec extends AnyFlatSpec with Matchers:
     Seeder.namesRun(s"Oracle $first/", s"Oracle $other/Ordinary") shouldBe false
     Seeder.namesRun(s"Oracle $first/", s"File:Oracle $other-Two versions.png") shouldBe false
     Seeder.namesRun(s"Oracle $first/", s"File:Oracle $first-Two versions.png") shouldBe true
+  }
+
+  /** A clock that only the poll's sleeps move, and the reads it answers in turn. */
+  private final class Poll(answers: Vector[Vector[String]]):
+    private val clock = AtomicReference(Instant.ofEpochSecond(1_700_000_000L))
+    private val count = AtomicInteger(0)
+    private val pauses = ArrayBuffer.empty[Duration]
+    def reads: Int = count.get
+    def sleeps: Vector[Duration] = pauses.toVector
+    def await(timeout: Duration, interval: Duration): Unit =
+      Seeder.awaitNone("rows of deleted pages", timeout, interval, () => clock.get, sleep)(read)
+    private def read(): Vector[String] = answers(math.min(count.getAndIncrement, answers.size - 1))
+    private def sleep(pause: Duration): Unit =
+      pauses += pause
+      clock.updateAndGet(_.plus(pause))
+
+  private val timeout = Duration.ofSeconds(2)
+  private val interval = Duration.ofMillis(500)
+
+  "Seeder.awaitNone" should "return at once, without sleeping, when nothing is left" in {
+    val poll = Poll(Vector(Vector.empty))
+    poll.await(timeout, interval)
+    poll.reads shouldBe 1
+    poll.sleeps shouldBe empty
+  }
+
+  it should "read again after each interval until nothing is left" in {
+    val poll = Poll(Vector(Vector("Oracle 12/Deleted"), Vector("Oracle 12/Deleted"), Vector.empty))
+    poll.await(timeout, interval)
+    poll.reads shouldBe 3
+    poll.sleeps shouldBe Vector(interval, interval)
+  }
+
+  it should "fail naming what is left once the timeout has passed" in {
+    val poll = Poll(Vector(Vector("Oracle 12/Deleted", "Oracle 12/Action hidden")))
+    val error = the[IllegalStateException] thrownBy poll.await(timeout, interval)
+    error.getMessage should include("rows of deleted pages")
+    error.getMessage should include("Oracle 12/Deleted")
+    error.getMessage should include("Oracle 12/Action hidden")
+    error.getMessage should include(timeout.toString)
+    // Four intervals reach the timeout; the read at the deadline is the last one.
+    poll.sleeps shouldBe Vector.fill(4)(interval)
+    poll.reads shouldBe 5
   }
