@@ -3,9 +3,6 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import ScalaText.code
 import ScalaText.define
 
-/** The Scala form of one parameter of a generated class `cls`: its setters (or its argument of
-  * `apply`), its line in `meta`, its enum and its sample call. "Types of setters" in the plan.
-  */
 /** A required argument of `apply`: its declaration, its entry in the initial parameters, and its
   * `@param` line for the scaladoc of `apply` when the help describes it.
   */
@@ -15,6 +12,9 @@ private[codegen] final case class ApplyArgument(
     doc: Option[String]
 )
 
+/** The Scala form of one parameter of a generated class `cls`: its setters (or its argument of
+  * `apply`), its line in `meta`, its enum and its sample call. "Types of setters" in the plan.
+  */
 private[codegen] final class ScalaParam(
     module: ApiModule,
     cls: String,

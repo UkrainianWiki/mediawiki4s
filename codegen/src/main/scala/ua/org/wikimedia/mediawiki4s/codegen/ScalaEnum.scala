@@ -2,6 +2,12 @@ package ua.org.wikimedia.mediawiki4s.codegen
 
 import ScalaText.code
 
+/** One case of an enum: its Scala name and the value it stands for. */
+private[codegen] final case class EnumCase(name: String, value: ApiValue)
+
+/** Values of an open enumeration that would all be the case `name`, so none is a case. */
+private[codegen] final case class LeftOut(name: String, values: Vector[ApiValue])
+
 /** The Scala enum of one enumeration parameter, nested in the companion of its class: simple cases
   * with a wire-value array, and for an open enumeration a last case `Other(value)`, `known` and
   * `of`. Scala imports the cases into the enum's own body and defines them in its companion, so in
@@ -19,12 +25,6 @@ import ScalaText.code
   * @param caseDocs
   *   the scaladoc text of each value that has a text in the help, by wire value
   */
-/** One case of an enum: its Scala name and the value it stands for. */
-private[codegen] final case class EnumCase(name: String, value: ApiValue)
-
-/** Values of an open enumeration that would all be the case `name`, so none is a case. */
-private[codegen] final case class LeftOut(name: String, values: Vector[ApiValue])
-
 private[codegen] final case class ScalaEnum(
     cls: String,
     typeName: String,

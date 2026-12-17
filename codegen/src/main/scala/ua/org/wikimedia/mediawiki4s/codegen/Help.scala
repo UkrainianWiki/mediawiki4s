@@ -80,13 +80,8 @@ object Help:
   private val ValueLine = ";<span[^>]*>(.+?)</span>:(.*)".r
 
   /** One module's help from its two replies, and what could not be paired: `{path}` for its
-    * description or examples, `{path}:{param}` for a parameter. Every value of the raw reply's type
-    * lists may keep its text.
-    */
-  def fromReply(reply: HelpReply): (ModuleHelp, Vector[String]) = fromReply(reply, reply.raw)
-
-  /** The same, keeping a value's text only when `written`, the module object as the set writes it,
-    * lists the value in the parameter's type.
+    * description or examples, `{path}:{param}` for a parameter. A value keeps its text only when
+    * `written`, the module object as the set writes it, lists the value in the parameter's type.
     */
   def fromReply(reply: HelpReply, written: ujson.Value): (ModuleHelp, Vector[String]) =
     val raw = reply.raw

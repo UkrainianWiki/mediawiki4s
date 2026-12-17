@@ -249,11 +249,6 @@ object HelpText:
     case Inline.Emphasis(inner)     => ujson.Obj("e" -> inlines(inner))
   })
 
-  /** Scaladoc body text, safe for a comment: every piece through `ScalaText.comment` or `code`, and
-    * a last pass over the whole text that breaks every comment opener and terminator the pieces
-    * could form together. The build reads comments as Scala 3 Markdown: a module link is
-    * `[[Class]]`, an external link `[label](url)`, emphasis `*...*`.
-    */
   /** The text with a colon that ends it (the last piece of text of its last block, spaces after it
     * ignored) made a full stop: a description that introduced a list of values its own text no
     * longer holds. Any other text is returned as it is.
@@ -269,6 +264,11 @@ object HelpText:
       case Some(DocBlock.Item(parts)) => DocText(text.blocks.init :+ DocBlock.Item(ended(parts)))
       case None                       => text
 
+  /** Scaladoc body text, safe for a comment: every piece through `ScalaText.comment` or `code`, and
+    * a last pass over the whole text that breaks every comment opener and terminator the pieces
+    * could form together. The build reads comments as Scala 3 Markdown: a module link is
+    * `[[Class]]`, an external link `[label](url)`, emphasis `*...*`.
+    */
   def scaladoc(text: DocText, classOf: String => Option[String]): String =
     val blocks = text.blocks
     val body = blocks.zipWithIndex.map { (block, index) =>
