@@ -40,7 +40,7 @@ object ParamInfoOracle:
     val named = params.collect { case ("generator", v) => v }
     val nameViolations = named match
       case Seq(Single(v)) if v == generator.name => Vector.empty
-      case Seq(v) => Vector(s"generator '${v.toString}' is not the module '${generator.name}'")
+      case Seq(v) => Vector(s"generator '${wire(v)}' is not the module '${generator.name}'")
       case other  =>
         Vector(s"expected one 'generator' parameter but got ${other.size}")
     val capable =
@@ -54,6 +54,12 @@ object ParamInfoOracle:
       else Vector(s"generator parameter '$k' does not start with 'g'")
     }
     nameViolations ++ capable ++ listed ++ others
+
+  /** A value as the request sends it: one text, `|`-joined values, or nothing for a flag. */
+  private def wire(value: ParamValue): String = value match
+    case Single(v) => v
+    case Multi(vs) => vs.mkString("|")
+    case Flag      => ""
 
   private def actionViolations(action: String, modules: Seq[ModuleInfo]): Vector[String] =
     modules.find(_.name == "main").flatMap(_.parameters.find(_.name == "action")) match

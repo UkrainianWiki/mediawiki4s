@@ -430,6 +430,19 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
       include("invalidreason")
   }
 
+  it should "show at most 200 characters of a value it cannot read" in {
+    val long = "x" * 500
+    val reason =
+      s"""{"batchcomplete":true,"purge":[{"title":"<bad>","invalidreason":"$long","invalid":true}]}"""
+    val message = intercept[DecodeError](runPurge(purge, purgeStep(json(reason)))).getMessage
+    message should include("x" * 150)
+    message should not include ("x" * 250)
+    val noArray = s"""{"batchcomplete":true,"other":"$long"}"""
+    val body = intercept[DecodeError](runPurge(purge, purgeStep(json(noArray)))).getMessage
+    body should include("no purge array")
+    body should not include ("x" * 250)
+  }
+
   it should "fail with the ApiError itself, having no typed errors" in {
     intercept[ApiError](runPurge(purge, purgeStep(err("blocked")))).code shouldBe "blocked"
   }

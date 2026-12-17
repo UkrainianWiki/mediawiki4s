@@ -38,7 +38,7 @@ object Purge:
             PurgeResult.Purged(items.iterator.map(i => page(objectOf(i, "purge"))).toVector)
           case _ =>
             throw IllegalArgumentException(
-              s"the answer has no purge array: ${response.body.toString}"
+              s"the answer has no purge array: ${ApiResponse.shown(response.body)}"
             )
     }
 
@@ -71,6 +71,5 @@ object Purge:
       case Some(obj: ujson.Obj) if obj.value.get("code").exists(_.strOpt.isDefined) =>
         Pipeline.message(obj)
       case other =>
-        throw IllegalArgumentException(
-          s"purge: key invalidreason is not a message: ${other.toString}"
-        )
+        val shown = other.fold("nothing")(ApiResponse.shown)
+        throw IllegalArgumentException(s"purge: key invalidreason is not a message: $shown")

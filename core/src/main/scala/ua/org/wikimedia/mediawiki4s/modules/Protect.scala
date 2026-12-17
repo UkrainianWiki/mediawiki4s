@@ -67,7 +67,7 @@ object Protect:
       case Some(ujson.Arr(items)) => items.iterator.map(applied).toVector
       case _                      =>
         throw IllegalArgumentException(
-          s"protect: key protections is not an array: ${protect.toString}"
+          s"protect: key protections is not an array: ${ApiResponse.shown(protect)}"
         )
     ProtectResult.Protected(requiredKey[String](protect, "protect", "title"), protections)
 
@@ -83,7 +83,7 @@ object Protect:
         AppliedProtection(action, Option.when(level.nonEmpty)(level), expiry)
       case other =>
         throw IllegalArgumentException(
-          s"protections: expected expiry and one action, not ${other.size} actions in ${entry.toString}"
+          s"protections: expected expiry and one action, not ${other.size} actions in ${ApiResponse.shown(entry)}"
         )
 
 /** What `action=protect` can fail with, beyond the errors every request has. Each case keeps the

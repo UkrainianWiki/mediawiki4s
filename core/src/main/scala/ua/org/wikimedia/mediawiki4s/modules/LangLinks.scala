@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.Fields.computed
 import ua.org.wikimedia.mediawiki4s.query.Fields.optional
@@ -84,4 +85,5 @@ object LangLinks:
     row.value.get(key) match
       case None | Some(ujson.Null) => None
       case Some(ujson.Str(text))   => Option.when(text.nonEmpty)(text)
-      case Some(other) => throw IllegalArgumentException(s"$key is not a string: ${other.toString}")
+      case Some(other)             =>
+        throw IllegalArgumentException(s"$key is not a string: ${ApiResponse.shown(other)}")

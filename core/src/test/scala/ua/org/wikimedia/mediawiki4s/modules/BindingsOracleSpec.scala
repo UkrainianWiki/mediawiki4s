@@ -604,6 +604,14 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
   private val fakeToken = "t+\\"
 
   /** The request as the session sends it: `assert` (not for login and logout) and the token. */
+  "the oracle" should "name a generator by the value the request sends" in {
+    ParamInfoOracle.generatorViolations(
+      Vector("generator" -> ParamValue.Multi(Seq("links", "templates"))),
+      modules("links").head,
+      modules("query").head
+    ) should contain("generator 'links|templates' is not the module 'links'")
+  }
+
   private def asSent(request: ApiRequest): ApiRequest =
     val asserted =
       if Pipeline.SessionActions(request.action) then request
