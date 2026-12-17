@@ -919,6 +919,22 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     message should not include "SomeRealName"
   }
 
+  it should "fail when an example of a help file is one the recording drops, by its place" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples")(
+      _("examples") = ujson.Arr(
+        ujson.Obj(
+          "query" -> "action=query&list=samples&x=Some&spades;RealName",
+          "description" -> ujson.Obj("text" -> "List.", "messages" -> ujson.Arr())
+        )
+      )
+    )
+    val message = readFailure(dir)
+    message should (include("help/query+samples.json") and include("/examples/0") and
+      include("names an account"))
+    message should not include "RealName"
+  }
+
   it should "read a set without help/ as a set without text" in {
     val old = setWith(_ => ())
     val set = Snapshot.read(old)

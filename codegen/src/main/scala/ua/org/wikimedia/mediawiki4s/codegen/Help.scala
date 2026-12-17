@@ -501,7 +501,8 @@ object HelpFilter:
       case Some(id) if isLicenceId(id) => Some(Parsed(CompatibleLicences.contains(id), at + 1))
       case _                           => None
 
-  private val UserType = "user"
+  /** The `paraminfo` type of a parameter that names an account. */
+  val UserType: String = "user"
   private val Loopback = "localhost"
   private val LoopbackSuffix = ".localhost"
   private val LoopbackIpv4 = "127."
@@ -911,6 +912,18 @@ object HelpFilter:
   def accountLink(help: ModuleHelp): Option[String] =
     strings(Help.toJson(help), "").collectFirst { case (at, text) if namesAccount(text) => at }
 
+  /** The examples of a help (their indexes) that the recording drops for naming an account: in a
+    * parameter of type `user` (`userParameters`, prefixed names) or through `namesAccountIn`.
+    * `Snapshot.read` refuses a help file that holds one, by its place.
+    */
+  def examplesNamingAccounts(help: ModuleHelp, userParameters: Set[String]): Vector[Int] =
+    help.examples.zipWithIndex.collect {
+      case (example, index) if namesAccountThrough(example, userParameters) => index
+    }
+
+  private def namesAccountThrough(example: HelpExample, users: Set[String]): Boolean =
+    !accountsOf(example.query, users).exists(_.forall(acceptable)) || namesAccountIn(example)
+
   private def namesAccountIn(example: HelpExample): Boolean =
     val texts = Vector(example.query, example.description.text) ++
       example.description.messages.flatMap(m => strings(m.params, "").map((_, t) => t))
@@ -980,9 +993,7 @@ object HelpFilter:
       val users = userParameters(module)
       val checked = help.examples.zipWithIndex.map { (example, index) =>
         val id = s"${help.path}#$index"
-        val named = accountsOf(example.query, users)
-        val keep = !config.excludedExamples.contains(id) && named.exists(_.forall(acceptable)) &&
-          !namesAccountIn(example)
+        val keep = !config.excludedExamples.contains(id) && !namesAccountThrough(example, users)
         (example, id, keep)
       }
       val kept = checked.collect { case (example, _, true) => example }
