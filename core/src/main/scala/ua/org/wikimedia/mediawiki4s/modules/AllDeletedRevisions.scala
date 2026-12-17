@@ -44,7 +44,7 @@ object AllDeletedRevisions:
       DeletedPage(
         pageId = page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L),
         ns = page.value.get("ns").map(_.num.toInt).getOrElse(0),
-        title = page.value.get("title").map(_.str).getOrElse(""),
+        title = BindingSupport.requiredKey[String](page, meta.name, "title"),
         revisions = fields.decodeArray(page, "revisions")
       )
     }
