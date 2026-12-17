@@ -115,6 +115,23 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     note.arr.head("reason").str shouldBe "ApiQueryRevisionsBase::extractRevisionInfo"
   }
 
+  it should "annotate a key accepted as lenient with the reason of the choice" in {
+    val entry = Accepted.Lenient(
+      "query+revisions",
+      "user",
+      "query.pages[].revisions[].user",
+      "the reader drops it on purpose"
+    )
+    val finding = Finding.OptionNeverAbsent("query+revisions", "user", userPath)
+    val out = SchemaRenderer(observed, Seq(probe), Seq(Acceptance(finding, entry)))
+    val note =
+      out("properties")("query")("properties")("pages")("items")("properties")("revisions")(
+        "items"
+      )("properties")("user")("x-accepted")
+    note.arr.head("kind").str shouldBe "Lenient"
+    note.arr.head("reason").str shouldBe "the reader drops it on purpose"
+  }
+
   it should "list every acceptance of a key as a sorted array" in {
     val second = Acceptance(
       acceptance.finding,
@@ -257,6 +274,25 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     val accepted = summary.substring(summary.indexOf("## Accepted"))
     accepted should include("NoneByValue")
     accepted should include("the method that sends it")
+  }
+
+  it should "write a lenient entry in the accepted section" in withDir { dir =>
+    val lenient = Acceptance(
+      Finding.OptionNeverAbsent("query+revisions", "user", userPath),
+      Accepted.Lenient("query+revisions", "user", userPath.show, "the reader drops it on purpose")
+    )
+    Report.write(
+      dir,
+      Seq(observed),
+      Seq(probe),
+      Verdict(Vector.empty, Vector(lenient)),
+      timings,
+      Seq.empty
+    )
+    val summary = Files.readString(dir.resolve("summary.md"))
+    val accepted = summary.substring(summary.indexOf("## Accepted"))
+    accepted should include("Lenient")
+    accepted should include("the reader drops it on purpose")
   }
 
   it should "describe a gate mismatch and a stale entry" in withDir { dir =>

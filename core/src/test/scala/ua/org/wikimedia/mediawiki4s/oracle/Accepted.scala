@@ -18,6 +18,11 @@ enum Accepted:
     */
   case NoneByValue(module: String, label: String, path: String, php: String)
 
+  /** Accepts an `OptionNeverAbsent` only: the server always sends the key, and the binding reads a
+    * missing one as none by the owner's choice (`reason`), leniently rather than failing.
+    */
+  case Lenient(module: String, label: String, path: String, reason: String)
+
   /** Accepts a `NeverSent`: the key is sent only in a state the run did not seed. */
   case PresenceNotSeeded(module: String, label: String, path: String, state: String)
 

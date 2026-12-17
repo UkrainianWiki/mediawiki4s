@@ -181,6 +181,33 @@ class CompareSpec extends AnyFlatSpec with Matchers:
       Vector(Finding.Stale(entry))
   }
 
+  it should "accept an Option never seen absent that the binding reads leniently, as Lenient" in {
+    // userinfo's ratelimits: always sent with hits and seconds; session.UserInfo drops a limit
+    // without them by the owner's choice.
+    val hits = Rows / "hits"
+    val seen = observed(facts(hits, Set("ratelimits")))
+    val probes =
+      Seq(probe("ratelimits", Set(hits), Some(Gate.anyOf("ratelimits")), absentAsNone = Set(hits)))
+    val entry = Accepted.Lenient(m, "ratelimits", hits.show, "session.UserInfo drops it")
+    Compare(seen, probes, Nil).failing shouldBe
+      Vector(Finding.OptionNeverAbsent(m, "ratelimits", hits))
+    val verdict = Compare(seen, probes, Seq(entry))
+    verdict.failing shouldBe empty
+    verdict.accepted shouldBe
+      Vector(Acceptance(Finding.OptionNeverAbsent(m, "ratelimits", hits), entry))
+    Compare.stale(Seq(entry), verdict.accepted.map(_.entry), Seq(seen), probes) shouldBe empty
+  }
+
+  it should "accept nothing but an Option never seen absent with Lenient" in {
+    val probes = Seq(probe("sha1", Set.empty, Some(Gate.anyOf("sha1"))))
+    val entry = Accepted.Lenient(m, "sha1", Rows.show, "a choice")
+    val verdict = Compare(observed(), probes, Seq(entry))
+    verdict.failing shouldBe Vector(Finding.NeverSent(m, "sha1", Rows))
+    verdict.accepted shouldBe empty
+    Compare.stale(Seq(entry), verdict.accepted.map(_.entry), Seq(observed()), probes) shouldBe
+      Vector(Finding.Stale(entry))
+  }
+
   it should "pass an Option seen absent" in {
     val seen = observed(facts(commentPath, Set("comment"), Set(UserHidden -> Reader.Anonymous)))
     val probes = Seq(

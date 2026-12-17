@@ -82,6 +82,7 @@ object SchemaRenderer:
     val reason = acceptance.entry match
       case Accepted.OmissionNotSeeded(_, _, _, _, php) => php
       case Accepted.NoneByValue(_, _, _, php)          => php
+      case Accepted.Lenient(_, _, _, why)              => why
       case Accepted.PresenceNotSeeded(_, _, _, state)  => state
       case Accepted.Unread(_, _, why)                  => why
     ujson.Obj("kind" -> acceptance.entry.productPrefix, "reason" -> reason)
