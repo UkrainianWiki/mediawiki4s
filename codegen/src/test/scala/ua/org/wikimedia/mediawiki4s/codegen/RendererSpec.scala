@@ -76,11 +76,12 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       withClue(s"$path: ") {
         source should include(
           "  /** The value set for this wire name, if any. */\n" +
-            "  def get(wireName: String): Option[ParamValue] = underlying.find(_._1 == wireName).map(_._2)"
+            "  def get(wireName: String): Option[ParamValue] =\n" +
+            "    underlying.collectFirst { case (name, value) if name == wireName => value }"
         )
         source should include(
           "  /** Whether a value is set for this wire name. */\n" +
-            "  def contains(wireName: String): Boolean = underlying.exists(_._1 == wireName)"
+            "  def contains(wireName: String): Boolean = underlying.exists((name, _) => name == wireName)"
         )
         source.indexOf("def toParams") should be < source.indexOf("def get(")
         source.indexOf("def get(") should be < source.indexOf("def contains(")
@@ -625,10 +626,17 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     val bare = render(action("bare")).source
     bare should not include "ParamMeta"
     bare should include("parameters = Vector.empty")
+    // One import a line, as OrganizeImports has them.
     bare should include(
-      "import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamsSupport}"
+      "import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup\n" +
+        "import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta\n" +
+        "import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport\n"
     )
-    out("query+oldlist").source should include("ParamMeta, ParamsSupport}")
+    bare.linesIterator.filter(_.startsWith("import")).filter(_.contains("{")) shouldBe empty
+    out("query+oldlist").source should include(
+      "import ua.org.wikimedia.mediawiki4s.modules.ParamMeta\n" +
+        "import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport\n"
+    )
   }
 
   it should "sample every setter once in the example" in {
