@@ -12,7 +12,7 @@ sbt-scalafix 0.14.10.
 | Scalafmt | every project | `sbt scalafmtCheckAll scalafmtSbtCheck` (CI's build job) |
 | Scalafix, `.scalafix.conf` | `codegen`, main code | `sbt "codegen/scalafixAll --check"` (CI's build job) |
 | Scalafix, `bots/.scalafix.conf`: `.scalafix.conf` with `rawRequest` and `effectPolymorphism` | `botsCommon`, `botsOversight`, main code | `sbt "bots/scalafix --check"` (CI's build job) |
-| Scalafix, `.scalafix-test.conf`: `DisableSyntax` and `NestedFlatMap` of `.scalafix.conf` | `codegen`, tests | `sbt "codegen/scalafixAll --check"` (CI's build job) |
+| Scalafix, `.scalafix-test.conf`: `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName` of `.scalafix.conf` | `codegen`, tests | `sbt "codegen/scalafixAll --check"` (CI's build job) |
 | Compiler warnings, fatal | `botsCommon`, `botsOversight`, `codegen` | `styleChecks` in `build.sbt`, on every compile |
 
 The rules of `.scalafix.conf`:
@@ -26,6 +26,7 @@ The rules of `.scalafix.conf`:
 | `DisableSyntax` regex `effectPolymorphism` (bots only) | no `sttp.monad`, `MonadError` or `F[_]` | the bots in direct style (bots only: the library is effect-polymorphic, so the shared `.scalafix.conf` leaves this rule to `bots/.scalafix.conf`). A tripwire, not a proof: a regex over the text of the main sources, it misses another name for a type constructor (`G[_]`) and the effect libraries' own types (a cats `IO`, a ZIO `Task`), and it also matches a comment |
 | `NestedFlatMap` (local) | a `flatMap` whose lambda ends in another `flatMap` | for-comprehensions |
 | `NoMagicNumber` (local) | a number other than -1, 0, 1 not named by a `val`, a constant or an enum case | named constants |
+| `NoQualifiedName` (local) | a name written from `java`, `javax`, `scala` or `ua` outside an import, export or package clause (`_root_.` allowed) | imports, not full names |
 | `RedundantSyntax` | `final` on an object, `new` on a case class, … (rewrites) | (general) |
 | `OrganizeImports` | java and javax, scala, the rest, each a block of its own; unused removed (rewrites) | (general) |
 | `ExplicitResultTypes` | a public member without a declared type, a bare reference included (rewrites) | (general) |
@@ -53,10 +54,13 @@ catches those.
   own rules. Its syntactic rules need nothing from the compiler; its semantic rules
   (`OrganizeImports` with `removeUnused`, `ExplicitResultTypes`) read SemanticDB, which
   `styleChecks` turns on (`semanticdbEnabled := true`) only for the projects it covers.
-- **The two local rules** live as source in `scalafix-rules/` and are loaded with
+- **The three local rules** live as source in `scalafix-rules/` and are loaded with
   `"file:scalafix-rules/{Rule}.scala"`: Scalafix compiles them itself (Scala 2.13 source against
-  `scalafix-core`), so the build has no rules project. Both are syntactic, so they cannot tell an
-  effect `F` from a collection: `NestedFlatMap` flags a `flatMap` ending in a `flatMap` on either
+  `scalafix-core`), so the build has no rules project. All three are syntactic. `NoQualifiedName`
+  flags the root of a selection chain (`java` in `java.util.Locale`), so a name written in full
+  counts once however long it is, and a string or a comment is never code; it cannot tell a
+  package from a local value named `java` or `scala`, which nothing here has. The other two cannot
+  tell an effect `F` from a collection: `NestedFlatMap` flags a `flatMap` ending in a `flatMap` on either
   (three steps or more read better as a `for` on both), and leaves a `flatMap` that ends in a `map`
   alone (two steps). `NoMagicNumber` allows -1, 0 and 1, a literal that is the whole right-hand
   side of a `val`, any literal in the right-hand side of a capitalised `val` (the named constant
@@ -76,7 +80,7 @@ catches those.
   that ends in one), a spec's registrations trip `-Wsafe-init`, and tests interpolate endpoints and
   ids freely. `NoMagicNumber` would flag every expected count, and the semantic rules would rewrite
   specs for no reader's benefit, so tests take `.scalafix-test.conf` (`Test / scalafixConfig` in
-  `styleChecks`): `DisableSyntax` with its regexes and `NestedFlatMap`, which `scalafixAll` runs
+  `styleChecks`): `DisableSyntax` with its regexes, `NestedFlatMap` and `NoQualifiedName`, which `scalafixAll` runs
   beside the main code's configuration. The bots still run `scalafix` on main code only.
 
 ## Left out
@@ -136,6 +140,10 @@ Scalafix findings (`DisableSyntax`, `NestedFlatMap`, `NoMagicNumber`; the semant
 | `ext-wikimedia`, generated | 60 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | `codegen` | 34 | 0 | 11 | 9 | 4 | 1 | 4 | 2 |
 | `examples` | 0 | 0 | 10 | 0 | 0 | 0 | 35 | 0 |
+
+`NoQualifiedName`, added later, finds 13 full names in `core`'s main code and 62 in its tests, 2 in
+`testkit` and 1 in `ox`'s tests; none in the generated code, whose template imports `Instant` and
+`nowarn` since that rule.
 
 Compiler warnings, main code:
 

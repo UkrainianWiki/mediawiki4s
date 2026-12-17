@@ -86,7 +86,8 @@ every other project, one commit per module, and moves CI to one Scalafix run ove
 - Create: `bots/.scalafix.conf` — `include` of the shared file (relative path, tried: `include` and
   `DisableSyntax.regex += {…}` work) and the two regexes appended, as they read today
 - Create: `.scalafix-test.conf` — `include` of the shared file, then
-  `rules = [DisableSyntax, "file:scalafix-rules/NestedFlatMap.scala"]`
+  `rules = [DisableSyntax, "file:scalafix-rules/NestedFlatMap.scala"]` (`NoQualifiedName`, a later
+  rule, was added to both lists by the pull request that introduced it)
 - Modify: `build.sbt` — `styleChecks` gains `Test / scalafixConfig := Some(file(".scalafix-test.conf"))`
   (if sbt-scalafix does not honour the setting per configuration, CI passes
   `--config=.scalafix-test.conf` to `Test/scalafix` instead; record the ruling); `botsCommon` and
@@ -156,15 +157,17 @@ semantic rewrites in their own commit, the fixes by hand in the next, the module
 after PR 1), `core/src/test/scala/...` (28 files).
 
 - [ ] **Step 1: Switch on; see it fail:** `sbt core/compile "core/scalafixAll --check"`. Expected:
-  29 warnings as errors; Scalafix: 21 `._N`, 27 numbers, 21 nested `flatMap`, 7 `var`, 2 `null`;
-  tests: their `._N`, `var`, `null`, `val` patterns. No `effectPolymorphism` or `rawRequest`
+  29 warnings as errors; Scalafix: 21 `._N`, 27 numbers, 21 nested `flatMap`, 7 `var`, 2 `null`,
+  13 full names (`NoQualifiedName`); tests: their `._N`, `var`, `null`, `val` patterns and 62 full
+  names. No `effectPolymorphism` or `rawRequest`
   finding (the shared config has neither).
 - [ ] **Step 2: Semantic rewrites; commit** ("Core: imports and result types by Scalafix"). The 7
   `Fields` selections get their full types (the owner's choice).
 - [ ] **Step 3: Compiler findings; commit** ("Core: interpolations and discarded values explicit,
   initialisation order").
 - [ ] **Step 4: Scalafix findings in main code; commit** ("Core: no tuple accessors, named numbers,
-  for-comprehensions"). A nested `flatMap` over an abstract `F` becomes a `for` with
+  for-comprehensions, imports instead of full names"). A full name is imported, under an alias
+  where it clashes (`_root_.` only where a local name shadows a root package). A nested `flatMap` over an abstract `F` becomes a `for` with
   `sttp.monad.syntax.*` (CONTRIBUTING.md).
 - [ ] **Step 5: Tests' findings; commit** ("Core's tests: the shared rules").
 - [ ] **Step 6: Run** `sbt core/test extWikibase/test extWikimedia/test "core/scalafixAll --check"`,
@@ -175,7 +178,8 @@ after PR 1), `core/src/test/scala/...` (28 files).
 **Files:** `build.sbt`; `testkit` (4 main files, 2 test files), `ext-wikibase` (1 + 1), `ext-wikimedia`
 (4 + 1); `cats`, `zio`, `pekko`, `ox` (semantic rewrites only).
 
-- [ ] **Step 1: Switch on; see it fail**, per project as Task 4 step 1.
+- [ ] **Step 1: Switch on; see it fail**, per project as Task 4 step 1 (full names: 2 in
+  `testkit`, 1 in `ox`'s tests).
 - [ ] **Step 2: Semantic rewrites; commit.** Then the hand fixes; commit per project with findings.
 - [ ] **Step 3: Run** `sbt test "testkit/scalafixAll --check" "cats/scalafixAll --check" "zio/scalafixAll --check" "pekko/scalafixAll --check" "ox/scalafixAll --check" "extWikibase/scalafixAll --check" "extWikimedia/scalafixAll --check"`, the `generated` check (the packs' generated code), the API dump diff. Expected: PASS, empty diff.
 

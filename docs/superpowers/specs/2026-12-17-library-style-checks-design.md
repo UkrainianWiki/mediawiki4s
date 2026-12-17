@@ -84,7 +84,8 @@ change to a selection then shows in a diff as a change of type.
   it. The template stops writing `._N`, writes one import a line and no unused `@nowarn`; a later
   template change that breaks a rule then fails CI.
 - **Tests** (every project, the bots' too): Scalafix with `.scalafix-test.conf`, which `include`s the
-  shared file and sets `rules` to `DisableSyntax` and `NestedFlatMap`. Left out there: the magic
+  shared file and sets `rules` to `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName` (the last a
+  later rule). Left out there: the magic
   numbers (2,477 expected values), the two bots-only regexes (tests script raw requests and drive the
   library's effects on purpose), and the semantic rules (not measured on tests; a later change may
   add them). The compiler's set for tests stays as it is: ScalaTest's assertions are values
