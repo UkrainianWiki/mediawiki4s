@@ -106,11 +106,12 @@ change to a selection then shows in a diff as a change of type.
    `sbt generateModules` and the golden files of `GeneratorSpec` follow; `codegen`'s own findings
    fixed, its tests' too; `codegen` gets `styleChecks` and joins CI's Scalafix run, main and test.
    `codegen` is a command-line tool: its prints at the edge carry the `println` marker with a
-   reason.
+   reason. The config split (`bots/.scalafix.conf`, `.scalafix-test.conf`) lands here, since
+   `codegen` is the first project under the shared file without the bots' rules (its snapshot
+   crawler is a raw-API tool) and its tests need the test config.
 2. **The library.** `model`, `core`, `testkit`, the four integrations, the two packs and `examples`
    get `styleChecks`; all of them join the Scalafix run (main code but `examples`'s, and tests), and
-   the bots' tests too; the config split above lands (`bots/.scalafix.conf`,
-   `.scalafix-test.conf`); the generated code joins the run with its project. One commit per module,
+   the bots' tests too; the generated code joins the run with its project. One commit per module,
    and the semantic rules' rewrites in commits of their own, apart from the fixes by hand, so a
    reviewer reads the hand-made ones without 1,650 lines of imports around them. The docs follow: `docs/code-style-tooling.md` ("What runs"; the section "Before the library
    is checked too" goes), CONTRIBUTING.md and CLAUDE.md where they say only the bots are checked.
