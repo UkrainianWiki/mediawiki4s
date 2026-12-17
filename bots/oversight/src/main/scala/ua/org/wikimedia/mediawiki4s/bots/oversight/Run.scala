@@ -31,8 +31,9 @@ object Run:
     * The writes are sent in write windows (`StopSignal.duringWrites`), which hold no prompt: the
     * stop-first stage's lock and blocks, the global lock sent at the confirmation, and the apply.
     * After a stop, nothing more is read, asked or written: a stop in the stop-first stage ends the
-    * run before the search, every wiki `not searched`; a stop at the confirmation's lock leaves
-    * every wiki `not applied`; a stop in the apply skips the verification.
+    * run before the search, every wiki `not searched` (`not searched; block log entry not hidden`
+    * where the block was done and its own log entry not hidden); a stop at the confirmation's lock
+    * leaves every wiki `not applied`; a stop in the apply skips the verification.
     */
   def apply(
       options: Options,

@@ -342,7 +342,7 @@ exit code `130` (SIGTERM with `143`).
 - `0`: every wiki was searched and verified clean (and the plan, if asked, was saved).
 - `1`: something is left: a wiki to rerun or check, hand-offs, a wiki not applied, not verified or
   not searched, a declined lock, a plan that could not be saved, no wiki to work on, a run stopped
-  by an error, or a run stopped by Ctrl-C after its writes in flight.
+  by an error, or a run stopped by Ctrl-C (or SIGTERM) after its writes in flight.
 - `2`: a usage error: a bad option, no credentials, no console, no strings or an unreadable strings
   file, an override text that matches a string, or a Wikimedia host without an operator contact.
 - `130`: quit by Ctrl-C outside the writes, or by a Ctrl-C once the stop was asked for.

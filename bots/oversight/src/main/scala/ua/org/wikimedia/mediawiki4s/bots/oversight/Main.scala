@@ -25,8 +25,8 @@ object Main:
 
   /** `body`'s exit code; anything that leaves it (a fatal error, or an error the run did not turn
     * into a result) is printed to `err` as `stopped: {class}` ([[SafeError.describe]]) and exits
-    * with [[ExitCode.SomethingLeft]], so that nothing reaches the JVM's default handler, which
-    * would print the message and the stack trace.
+    * with [[ExitCode.SomethingLeft]], so that nothing from the main thread reaches the JVM's
+    * default handler, which would print the message and the stack trace.
     */
   private[oversight] def guarded(body: => ExitCode, err: String => Unit): ExitCode =
     try body

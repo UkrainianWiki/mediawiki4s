@@ -36,7 +36,10 @@ the alternatives were per point:
    with. README's exit codes name both.
 2. **`NotSent` wins over a failure of the other half.** In `Applier.suppressAll` an id's outcome is
    `NotSent` when any of its halves was not sent, else the first refusal or failure, else `Done`. A
-   wiki with such an id reads `not applied`.
+   wiki with such an id reads `not applied`. One refusal ranks above `NotSent`: a deleted revision
+   refused as sharing its timestamp with one not planned (`WikiSiteWriter.SameTimestamp`) is
+   handed off whole, and a rerun would only meet the same refusal, so its hand-off is kept (found
+   by the final review).
 3. **A failed hide of a stop-first block's log entry is a leftover.** After a stop in the stop-first
    stage, a wiki whose block was done but whose entry was not hidden reads
    `not searched; block log entry not hidden`, not just `not searched`: a rerun finds the account
