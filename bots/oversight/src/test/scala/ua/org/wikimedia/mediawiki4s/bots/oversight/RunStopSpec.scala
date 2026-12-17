@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -165,7 +167,13 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
     val stop = StopSignal()
     val a = RunScene(siteA)
     val b = quiet(siteB)
-    val writers = Map("a" -> StoppingWriter(a.fake.writer, stop, AtomicInteger(0), 3))
+    // Every wiki is applied at once: b's block, its only unit, goes out before a's third write
+    // stops the run, so b is applied (and then not verified) whatever the threads' order.
+    val bBlocked = CountDownLatch(1)
+    val writers = Map(
+      "a" -> StoppingWriter(a.fake.writer, stop, AtomicInteger(0), 3, bBlocked),
+      "b" -> Signalling(b.writer, bBlocked)
+    )
     val operator = Answering(stop)
     val result = run(
       Seq("--site", s"a=${siteA.endpoint}", "--site", s"b=${siteB.endpoint}"),
@@ -186,6 +194,8 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
     outA.entry shouldBe Some(Outcome.Done)
     outA.clean.head.outcome shouldBe Outcome.Done
     outA.items.map(_.outcome).distinct shouldBe Vector(Outcome.NotSent)
+    bBlocked.getCount shouldBe 0
+    b.writes.map(_.getClass.getSimpleName.takeWhile(_ != '(')) should contain("Blocked")
     leftOf(result) shouldBe Map("a" -> Report.NotApplied, "b" -> "not verified")
     ExitCode.of(result) shouldBe ExitCode.SomethingLeft
     operator.told.collect { case e: RunEvent.NotVerified => e } shouldBe empty
@@ -247,10 +257,26 @@ object RunStopSpec:
     def tell(event: RunEvent): Unit = events.add(event)
     def finished(result: RunResult): Unit = ()
 
-  /** `inner`, requesting the stop as the `n`-th write counted on `count` starts. */
-  final class StoppingWriter(inner: SiteWriter, stop: StopSignal, count: AtomicInteger, n: Int)
-      extends SiteWriter:
-    private def write(): Unit = if count.incrementAndGet() == n then stop.requestStop()
+  /** How long a gated stop waits for the writes that must come first. */
+  private val Patience = 10L
+
+  /** `inner`, requesting the stop as the `n`-th write counted on `count` starts, once `after` is
+    * open (the writes the test needs sent first; another wiki's, applied at the same time).
+    */
+  final class StoppingWriter(
+      inner: SiteWriter,
+      stop: StopSignal,
+      count: AtomicInteger,
+      n: Int,
+      after: CountDownLatch
+  ) extends SiteWriter:
+    def this(inner: SiteWriter, stop: StopSignal, count: AtomicInteger, n: Int) =
+      this(inner, stop, count, n, CountDownLatch(0))
+    private def write(): Unit =
+      if count.incrementAndGet() == n then
+        // Not opened in time: the test's assertion on the gate reports it.
+        val _ = after.await(Patience, TimeUnit.SECONDS)
+        stop.requestStop()
     def site: Site = inner.site
     def block(name: String, hide: Boolean, reblock: Boolean, reason: String): Outcome =
       write()
@@ -261,4 +287,16 @@ object RunStopSpec:
       inner.suppress(s, reason)
     def clean(e: CleanEdit, summary: String, matcher: Matcher): CleanResult =
       write()
+      inner.clean(e, summary, matcher)
+
+  /** `inner`, opening `blocked` once its block has been sent. */
+  final class Signalling(inner: SiteWriter, blocked: CountDownLatch) extends SiteWriter:
+    def site: Site = inner.site
+    def block(name: String, hide: Boolean, reblock: Boolean, reason: String): Outcome =
+      val outcome = inner.block(name, hide, reblock, reason)
+      blocked.countDown()
+      outcome
+    def blockEntry(name: String): Option[Long] = inner.blockEntry(name)
+    def suppress(s: Suppression, reason: String): Vector[ItemOutcome] = inner.suppress(s, reason)
+    def clean(e: CleanEdit, summary: String, matcher: Matcher): CleanResult =
       inner.clean(e, summary, matcher)
