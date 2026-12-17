@@ -89,6 +89,7 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
     version("MediaWiki 1.43.0") shouldBe Some((1, 43))
     version("MediaWiki 1.46.0-wmf.5") shouldBe Some((1, 46))
     version("Other") shouldBe None
+    version("Not MediaWiki 1.43.0") shouldBe None
   }
 
   "Namespace" should "name the well-known ids" in {
