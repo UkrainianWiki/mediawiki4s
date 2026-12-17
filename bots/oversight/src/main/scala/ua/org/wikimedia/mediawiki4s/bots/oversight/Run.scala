@@ -3,11 +3,13 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.*
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 
 /** One interactive run of the bot over the ports: read the strings, open the wikis, optionally stop
@@ -94,7 +96,7 @@ private final class RunSession(
 
   private def tell(event: RunEvent): Unit = operator.tell(event)
 
-  private val stopTold = java.util.concurrent.atomic.AtomicBoolean(false)
+  private val stopTold = AtomicBoolean(false)
 
   /** Whether the operator asked the run to stop; the first time it has, [[RunEvent.RunStopped]] is
     * told.
@@ -580,7 +582,7 @@ private final case class Global(account: Option[GlobalAccount], rights: Set[Stri
 /** A wiki's local account and the operator there, as a stop first reads them. */
 private final case class AccountAndOperator(
     account: Option[LocalAccount],
-    operator: ua.org.wikimedia.mediawiki4s.session.UserInfo
+    operator: UserInfo
 )
 
 /** What a stop first did: the lock's outcome, each block's by wiki id, and the local accounts as

@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.util.Arrays
 import java.util.Locale
 
 import scala.collection.immutable.SortedMap
@@ -112,7 +113,7 @@ object Output:
       val path = directory.resolve(name)
       val bytes = content.getBytes(StandardCharsets.UTF_8)
       val same =
-        present.get(name).exists(p => java.util.Arrays.equals(Files.readAllBytes(p), bytes))
+        present.get(name).exists(p => Arrays.equals(Files.readAllBytes(p), bytes))
       Option.unless(same)(FileWrite(path, bytes))
     }
     Plan(directory, writes, deletes.result())
@@ -128,5 +129,5 @@ object Output:
     val in = Files.newInputStream(path)
     try
       val head = in.readNBytes(expected.length)
-      java.util.Arrays.equals(head, expected)
+      Arrays.equals(head, expected)
     finally in.close()

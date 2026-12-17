@@ -1,5 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.io.InputStream
+import java.net.ConnectException
+import java.util.Arrays
+import java.util.concurrent.atomic.AtomicLong
+
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
@@ -168,7 +173,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val refused = FakeWiki { request =>
       throw new SttpClientException.ConnectException(
         request,
-        new java.net.ConnectException("Connection refused")
+        new ConnectException("Connection refused")
       )
     }
     intercept[CrawlError](Crawler.crawl(Endpoint, Agent, refused.backend)).getMessage should
@@ -291,14 +296,14 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "read only the cap from a body" in {
     val limits = CrawlLimits(maxRequests = 10, maxModules = 100, maxBodyBytes = 100)
-    val served = java.util.concurrent.atomic.AtomicLong(0L)
-    val stream = new java.io.InputStream:
+    val served = AtomicLong(0L)
+    val stream = new InputStream:
       def read(): Int =
         served.incrementAndGet()
         'x'.toInt
       override def read(b: Array[Byte], off: Int, len: Int): Int =
         val n = math.min(len, 64)
-        java.util.Arrays.fill(b, off, off + n, 'x'.toByte)
+        Arrays.fill(b, off, off + n, 'x'.toByte)
         served.addAndGet(n.toLong)
         n
     intercept[CrawlError](Crawler.readLimited(stream, limits.maxBodyBytes)).getMessage should

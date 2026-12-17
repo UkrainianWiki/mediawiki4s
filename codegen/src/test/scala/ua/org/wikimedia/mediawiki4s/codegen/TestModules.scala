@@ -12,7 +12,7 @@ object TestModules:
     )
 
   def module(path: String): SnapshotModule =
-    sample.modules.find(_.path == path).getOrElse(throw java.util.NoSuchElementException(path))
+    sample.modules.find(_.path == path).getOrElse(throw new NoSuchElementException(path))
 
   private val Variable = "\\{([^}]+)\\}".r
 

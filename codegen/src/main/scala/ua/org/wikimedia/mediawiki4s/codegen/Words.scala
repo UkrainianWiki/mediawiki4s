@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.util.regex.Pattern
+
 import scala.jdk.CollectionConverters.*
 
 /** How the API's vocabulary splits into words, for every emitter. Nothing here knows a target
@@ -58,10 +60,10 @@ object Words:
   def literals(name: String, declared: Vector[String]): Vector[String] =
     if declared.isEmpty then Vector(name)
     else
-      val token = java.util.regex.Pattern.compile(
+      val token = Pattern.compile(
         declared.distinct
           .sortBy(v => -v.length)
-          .map(v => java.util.regex.Pattern.quote("{" + v + "}"))
+          .map(v => Pattern.quote("{" + v + "}"))
           .mkString("|")
       )
       val matches = token.matcher(name).results().toList.asScala.toVector
