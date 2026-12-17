@@ -47,6 +47,11 @@ object Catalogue:
   /** A deleted page of two revisions. */
   val DeletedPage: StateId = StateId("deleted page")
 
+  /** A deleted page of two revisions whose first revision's text was hidden before the deletion
+    * (the archive keeps the hidden bit).
+    */
+  val DeletedTextHidden: StateId = StateId("deleted text hidden")
+
   /** A file with two versions. */
   val FileTwoVersions: StateId = StateId("file with two versions")
 
@@ -102,6 +107,7 @@ object Catalogue:
     Suppressed,
     Creation,
     DeletedPage,
+    DeletedTextHidden,
     FileTwoVersions,
     OldVersionDeleted,
     PerformerHidden,

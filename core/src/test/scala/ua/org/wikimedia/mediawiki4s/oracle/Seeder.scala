@@ -94,6 +94,7 @@ final class Seeder(
         Suppress.Yes
       ),
       deletedPage(page("Deleted")),
+      deletedTextHidden(page("Deleted text hidden")),
       hiddenLogEntry(PerformerHidden, page("Performer hidden"), Seq(Hide.User), Suppress.No),
       hiddenLogEntry(ActionHidden, page("Action hidden"), Seq(Hide.Content), Suppress.No),
       hiddenLogEntry(LogCommentHidden, page("Log comment hidden"), Seq(Hide.Comment), Suppress.No),
@@ -184,6 +185,21 @@ final class Seeder(
       Vector(save(editor, title, "First version."), save(editor, title, "Second version."))
     val log = deleted(title)
     made(DeletedPage, title, revisions) ++ Made.log(log, DeletedPage)
+
+  /** A page of two revisions whose first revision's text is hidden, then deleted: only the hidden
+    * revision is in [[Catalogue.DeletedTextHidden]], the other one in [[Catalogue.DeletedPage]].
+    */
+  private def deletedTextHidden(title: String): Made =
+    val first = save(editor, title, "The revision whose text is hidden before the deletion.")
+    val current = save(editor, title, "The current revision.")
+    val params = RevisionDeleteParams(Type.Revision, Seq(first.toString))
+      .target(title)
+      .hide(Hide.Content)
+      .reason(Reason)
+    done(title, admin.call(RevisionDelete(params)))
+    deleted(title)
+    made(DeletedTextHidden, title, Vector(first)) ++
+      Made(Map.empty, Map(current -> DeletedPage), Map.empty, Map.empty)
 
   /** A deleted page whose deletion entry has `hide` hidden (and suppressed with `suppress`): the
     * performer ([[Hide.User]]), the action ([[Hide.Content]], the title and the parameters of a log
@@ -374,6 +390,7 @@ object Seeder:
     Catalogue.TextHidden,
     Catalogue.Suppressed,
     Catalogue.PerformerHidden,
+    Catalogue.DeletedTextHidden,
     Catalogue.ActionHidden,
     Catalogue.LogCommentHidden,
     Catalogue.LogSuppressed
