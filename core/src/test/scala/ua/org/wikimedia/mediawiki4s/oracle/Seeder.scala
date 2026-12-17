@@ -1,0 +1,368 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.model.{
+  BlockResult,
+  DeleteResult,
+  EditResult,
+  ProtectResult,
+  PurgeResult,
+  RevisionDeleteResult,
+  UploadResult,
+  UserLookup
+}
+import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
+import ua.org.wikimedia.mediawiki4s.{ContainerWiki, Wiki}
+
+/** Creates the states of [[Catalogue]] on the container's wiki through the typed writes, every
+  * title under `Oracle {run}/`, and records which revisions, log entries, titles and accounts it
+  * made in which state.
+  *
+  * @param admin
+  *   logged in as `ExampleAdmin` with the account's own password (a full session: `hidename` needs
+  *   `hideuser`, which no bot password grant carries); it protects, deletes, hides, uploads and
+  *   blocks, and reads back what a result does not carry
+  * @param anonymous
+  *   never logged in, with `anonymousWrites`, for the IP address's edit
+  * @param editor
+  *   `ExampleOracle`, the author of the pages
+  * @param blocked
+  *   `ExampleOracleBlocked`, blocked by the seeding
+  * @param hidden
+  *   `ExampleOracleHidden`, blocked by the seeding with the name hidden
+  */
+final class Seeder(
+    admin: Wiki[Identity],
+    anonymous: Wiki[Identity],
+    editor: Wiki[Identity],
+    blocked: Wiki[Identity],
+    hidden: Wiki[Identity]
+):
+  import Catalogue.*
+  import Seeder.*
+
+  /** Creates every state under "Oracle {run}/" and returns what it made. A container an earlier run
+    * seeded is fine: the pages, revisions and log entries are made anew under the run's prefix, and
+    * the accounts, which persist, are blocked again (`reblock`).
+    */
+  def seed(run: String): Seeded =
+    val prefix = s"Oracle $run/"
+    def page(name: String): String = prefix + name
+    val ordinary = page("Ordinary")
+    val template = s"${TemplatePrefix}${page("Template")}"
+    val emptyCategory = s"${CategoryPrefix}${page("Empty")}"
+    val fullCategory = s"${CategoryPrefix}${page("Full")}"
+    val twoVersions = s"${fileNamePrefix(prefix)}Two versions.png"
+    val oldDeleted = s"${fileNamePrefix(prefix)}Old version deleted.png"
+    val inFull = s"[[$fullCategory]]"
+
+    val pages = Vector(
+      made(
+        OrdinaryPage,
+        ordinary,
+        Vector(save(editor, ordinary, "First version."), save(editor, ordinary, "Second version."))
+      ),
+      created(Creation, page("Creation"), "The only revision."),
+      created(OtherNamespace, s"$TalkPrefix$ordinary", "A talk page."),
+      created(OtherNamespace, template, "Transcluded text."),
+      created(Redirect, page("Redirect"), s"#REDIRECT [[$ordinary]]"),
+      protectedPage(page("Protected")),
+      file(FileTwoVersions, twoVersions, inFull),
+      fileWithOldVersionDeleted(oldDeleted),
+      created(EmptyCategory, emptyCategory, s"A category without members. $inFull"),
+      created(FullCategory, fullCategory, "A category with a page, a subcategory and a file."),
+      created(
+        Linking,
+        page("Linking"),
+        s"[[$ordinary]] {{${page("Template")}}} [[$FilePrefix$twoVersions]] $inFull " +
+          LanguagePrefixes.map(language => s"[[$language:${page("Linking")}]]").mkString(" ")
+      ),
+      ipEdit(page("IP edit")),
+      hiddenParts(UserHidden, page("User hidden"), Seq(Hide.User), Suppress.No),
+      hiddenParts(CommentHidden, page("Comment hidden"), Seq(Hide.Comment), Suppress.No),
+      hiddenParts(TextHidden, page("Text hidden"), Seq(Hide.Content), Suppress.No),
+      hiddenParts(
+        Suppressed,
+        page("Suppressed"),
+        Seq(Hide.User, Hide.Comment, Hide.Content),
+        Suppress.Yes
+      ),
+      deletedPage(page("Deleted")),
+      performerHidden(page("Performer hidden"))
+    )
+    val accounts = Vector(
+      account(Editor, editor),
+      blockedAccount(Blocked, blocked, page("Blocked account's edit"), BlockParams(), run),
+      blockedAccount(
+        HiddenUser,
+        hidden,
+        page("Hidden account's edit"),
+        BlockParams().hidename(),
+        run
+      )
+    )
+    val written = (pages ++ accounts.map(_.made)).reduce(_ ++ _)
+    val pageTitles = written.titles.keys.toVector
+    purgeLinks(pageTitles)
+    val logs = pageTitles.map(logsOf(written.titles)).reduce(_ ++ _)
+    val withoutPages = Vector(
+      titled(Missing, page("Missing")),
+      titled(Invalid, page("<Invalid>")),
+      titled(Special, s"${SpecialPrefix}PrefixIndex/$prefix"),
+      titled(Interwiki, s"$InterwikiPrefix:${page("Interwiki")}")
+    )
+    // The entries a write reported win over those read by title (the same state either way).
+    val all = (logs +: written +: withoutPages).reduce(_ ++ _)
+    val users = accounts.map(account => account.name -> account.state).toMap
+    Seeded(run, prefix, all.titles, all.revisions, all.logs, users, all.targets)
+
+  /** One saved edit's revision id. */
+  private def save(wiki: Wiki[Identity], title: String, text: String): Long =
+    wiki.pages.save(title, text, Summary) match
+      case EditResult.Saved(_, _, _, revId, _, _) => revId
+      case other => throw IllegalStateException(s"$title was not saved: $other")
+
+  private def created(state: StateId, title: String, text: String): Made =
+    made(state, title, Vector(save(editor, title, text)))
+
+  private def protectedPage(title: String): Made =
+    val revision = save(editor, title, "A protected page.")
+    admin.call(Protect(title, Protections, Infinite, Reason)) match
+      case ProtectResult.Protected(_, _) => made(Protected, title, Vector(revision))
+      case other => throw IllegalStateException(s"$title was not protected: $other")
+
+  private def ipEdit(title: String): Made =
+    made(IpEdit, title, Vector(save(anonymous, title, "An IP address's edit.")))
+
+  /** A first revision with `hide` hidden (and suppressed with `suppress`) and a current one. */
+  private def hiddenParts(
+      state: StateId,
+      title: String,
+      hide: Seq[Hide],
+      suppress: Suppress
+  ): Made =
+    val first = save(editor, title, "The revision whose parts are hidden.")
+    val current = save(editor, title, "The current revision.")
+    val params = RevisionDeleteParams(Type.Revision, Seq(first.toString))
+      .target(title)
+      .hide(hide*)
+      .suppress(suppress)
+      .reason(Reason)
+    done(title, admin.call(RevisionDelete(params)))
+    made(state, title, Vector(first, current))
+
+  private def done(target: String, result: RevisionDeleteResult): Unit = result match
+    case RevisionDeleteResult.Done(items) if items.nonEmpty && items.forall(_.ok) => ()
+    case other => throw IllegalStateException(s"$target was not hidden: $other")
+
+  private def deleted(title: String): Long =
+    admin.call(Delete(title, Reason)) match
+      case DeleteResult.Deleted(_, logId) => logId
+      case other => throw IllegalStateException(s"$title was not deleted: $other")
+
+  private def deletedPage(title: String): Made =
+    val revisions =
+      Vector(save(editor, title, "First version."), save(editor, title, "Second version."))
+    val log = deleted(title)
+    made(DeletedPage, title, revisions) ++ Made.log(log, DeletedPage)
+
+  /** A deleted page whose deletion entry has its performer hidden. */
+  private def performerHidden(title: String): Made =
+    val revision = save(editor, title, "A page whose deletion hides its performer.")
+    val log = deleted(title)
+    done(
+      s"log entry $log",
+      admin.call(
+        RevisionDelete(
+          RevisionDeleteParams(Type.Logging, Seq(log.toString)).hide(Hide.User).reason(Reason)
+        )
+      )
+    )
+    made(PerformerHidden, title, Vector(revision)) ++ Made.log(log, PerformerHidden)
+
+  private def upload(fileName: String, text: String): Unit =
+    admin.pages.upload(
+      fileName,
+      ContainerWiki.randomPng(),
+      text,
+      Summary,
+      UploadOptions(ignoreWarnings = true)
+    ) match
+      case UploadResult.Uploaded(_, _, _, _, _) => ()
+      case other => throw IllegalStateException(s"$fileName was not uploaded: $other")
+
+  /** A file of two versions, with the revisions of its description page. */
+  private def file(state: StateId, fileName: String, text: String): Made =
+    upload(fileName, text)
+    upload(fileName, text)
+    val title = FilePrefix + fileName
+    made(state, title, admin.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid))
+
+  private def fileWithOldVersionDeleted(fileName: String): Made =
+    val two = file(OldVersionDeleted, fileName, "A file whose old version is deleted.")
+    val title = FilePrefix + fileName
+    val log = admin
+      .pager(ImageInfo.history(title, ImageInfo.archivename))
+      .all
+      .flatMap(_.archivename) match
+      case Vector(archiveName) =>
+        admin.call(Delete(DeleteParams().title(title).oldimage(archiveName).reason(Reason))) match
+          case DeleteResult.Deleted(_, logId) => logId
+          case other => throw IllegalStateException(s"$archiveName was not deleted: $other")
+      case other => throw IllegalStateException(s"not one old version of $title: $other")
+    two ++ Made.log(log, OldVersionDeleted)
+
+  /** Purges the pages with a links update, so the link tables hold every seeded link before the
+    * oracle reads them (an edit updates them after its answer is sent).
+    */
+  private def purgeLinks(titles: Vector[String]): Unit =
+    admin.call(Purge(PurgeParams().titles(titles*).forcelinkupdate())) match
+      case PurgeResult.Purged(_) => ()
+      case other                 => throw IllegalStateException(s"not purged: $other")
+
+  /** Every log entry of `title`, as the admin sees them, in the title's state. */
+  private def logsOf(titles: Map[String, StateId])(title: String): Made =
+    val state = titles(title)
+    val ids = admin.pager(LogEvents(LogEvents.ids, LogEventsParams().title(title))).all
+    Made(Map.empty, Map.empty, ids.map(_.logid -> state).toMap, Map.empty)
+
+  private def isBlocked(name: String): Boolean =
+    admin.pager(Users.byNames(Seq(name), Users.identity ++ Users.block)).all match
+      case Vector(UserLookup.Found(user)) => user.block.isDefined
+      case other => throw IllegalStateException(s"$name was not found: $other")
+
+  /** The account `wiki` is logged in as, the author of the pages. */
+  private def account(state: StateId, wiki: Wiki[Identity]): Account =
+    val name = wiki.session.userInfo.name
+    Account(state, name, Made.target(state, name))
+
+  /** The account `wiki` is logged in as: it saves `title` unless an earlier run blocked it, then it
+    * is blocked (again) with `block`, its reason naming the run so that the reblock differs from an
+    * earlier run's block (MediaWiki refuses a reblock equal to the block in place as
+    * `alreadyblocked`, which is tolerated: the block in place stands); every revision the account
+    * ever made is in its state, and so is the newest block entry.
+    */
+  private def blockedAccount(
+      state: StateId,
+      wiki: Wiki[Identity],
+      title: String,
+      block: BlockParams,
+      run: String
+  ): Account =
+    val name = wiki.session.userInfo.name
+    // The page is the account's, not a target: its state's rows are selected by the name.
+    val edited =
+      if isBlocked(name) then Made.empty
+      else
+        val revision = save(wiki, title, "An edit before the block.")
+        Made(Map(title -> state), Map(revision -> state), Map.empty, Map.empty)
+    val reblock = block.user(name).expiry(Infinite).reblock().reason(s"$Reason $run")
+    try
+      admin.call(Block(reblock)) match
+        case BlockResult.Blocked(_, _, _, _) => ()
+        case other => throw IllegalStateException(s"$name was not blocked: $other")
+    catch case _: BlockError.AlreadyBlocked => ()
+    val log = latestBlock(state, name)
+    val contributions = admin.pager(UserContribs.byUser(name, UserContribs.ids)).all
+    val revisions = Made(Map.empty, contributions.map(_.revid -> state).toMap, Map.empty, Map.empty)
+    Account(state, name, Vector(edited, log, revisions, Made.target(state, name)).reduce(_ ++ _))
+
+  /** The newest entry of the user page's logs, which the block just wrote: a block or a suppression
+    * entry of a block or a reblock, else it fails.
+    */
+  private def latestBlock(state: StateId, name: String): Made =
+    val newest = admin
+      .pager(
+        LogEvents(LogEvents.ids ++ LogEvents.`type`, LogEventsParams().title(s"$UserPrefix$name"))
+      )
+      .take(1)
+    newest match
+      case Vector(entry) if BlockLogs(entry.logtype) && BlockActions(entry.action) =>
+        Made.log(entry.logid, state)
+      case other => throw IllegalStateException(s"no block entry for $name: $other")
+
+object Seeder:
+  /** The edit summary and the log reason of every seeded write. */
+  val Summary = "Response oracle seed"
+  val Reason = "Response oracle seed"
+
+  val Infinite = "infinite"
+
+  /** Edits and moves for sysops only. */
+  val Protections: Seq[(String, String)] = Seq("edit" -> "sysop", "move" -> "sysop")
+
+  /** The language prefixes `setup.sh` adds to the interwiki table. */
+  val LanguagePrefixes: Vector[String] = Vector("de", "fr")
+
+  /** A stock interwiki prefix that is not a language. */
+  val InterwikiPrefix = "mediawikiwiki"
+
+  val TalkPrefix = "Talk:"
+  val TemplatePrefix = "Template:"
+  val CategoryPrefix = "Category:"
+  val FilePrefix = "File:"
+  val SpecialPrefix = "Special:"
+  val UserPrefix = "User:"
+
+  /** The logs a block entry is written to: `block`, or `suppress` for a block that hides the name.
+    */
+  val BlockLogs: Set[String] = Set("block", "suppress")
+  val BlockActions: Set[String] = Set("block", "reblock")
+
+  /** A file name cannot hold `/` (`$wgIllegalFileChars`), so a file's name starts with the prefix
+    * with `-` for its slash.
+    */
+  def fileNamePrefix(prefix: String): String = s"${prefix.stripSuffix("/")}-"
+
+  /** Whether `title` names the run of `prefix`: the title or the name after its namespace or
+    * interwiki prefix starts with the prefix, a special page's subpage does, or a file's name
+    * starts with [[fileNamePrefix]].
+    */
+  def namesRun(prefix: String, title: String): Boolean =
+    val name = title.drop(title.indexOf(':') + 1)
+    val subpage = name.drop(name.indexOf('/') + 1)
+    title.startsWith(prefix) || name.startsWith(prefix) ||
+    title.startsWith(SpecialPrefix) && subpage.startsWith(prefix) ||
+    title.startsWith(FilePrefix) && name.startsWith(fileNamePrefix(prefix))
+
+  /** Titles, revisions, log entries and targets made in their states. */
+  private final case class Made(
+      titles: Map[String, StateId],
+      revisions: Map[Long, StateId],
+      logs: Map[Long, StateId],
+      targets: Map[StateId, Vector[String]]
+  ):
+    def ++(other: Made): Made =
+      Made(
+        titles ++ other.titles,
+        revisions ++ other.revisions,
+        logs ++ other.logs,
+        (targets.keySet ++ other.targets.keySet).map { state =>
+          state -> (targets.getOrElse(state, Vector.empty) ++
+            other.targets.getOrElse(state, Vector.empty))
+        }.toMap
+      )
+
+  private object Made:
+    val empty: Made = Made(Map.empty, Map.empty, Map.empty, Map.empty)
+    def log(id: Long, state: StateId): Made =
+      Made(Map.empty, Map.empty, Map(id -> state), Map.empty)
+    def target(state: StateId, target: String): Made =
+      Made(Map.empty, Map.empty, Map.empty, Map(state -> Vector(target)))
+
+  /** A page `title` of `state` with its `revisions`. */
+  private def made(state: StateId, title: String, revisions: Vector[Long]): Made =
+    Made(
+      Map(title -> state),
+      revisions.map(_ -> state).toMap,
+      Map.empty,
+      Map(state -> Vector(title))
+    )
+
+  /** A title without a page. */
+  private def titled(state: StateId, title: String): Made =
+    Made(Map(title -> state), Map.empty, Map.empty, Map(state -> Vector(title)))
+
+  /** An account's state and name, and what the seeding made with it. */
+  private final case class Account(state: StateId, name: String, made: Made)
