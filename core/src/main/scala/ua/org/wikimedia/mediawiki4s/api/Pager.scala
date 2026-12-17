@@ -74,18 +74,18 @@ object Pager:
 
   extension [A](pager: Pager[Identity, A])
     /** Requests the next batch only when the previous one is used up. */
-    def iterator: Iterator[A] = new Iterator[A]:
-      private var buffer: Iterator[A] = Iterator.empty
-      private var continuation: Option[Continuation] = None
-      private var exhausted = false
+    def iterator: Iterator[A] =
+      // The state is the continuation of the next step, `None` once a batch had no next.
+      val items = Iterator
+        .unfold(Option(Option.empty[Continuation])) {
+          case None               => None
+          case Some(continuation) =>
+            val batch = pager.step(continuation)
+            Some((batch.items, batch.next.map(Some(_))))
+        }
+        .flatten
+      new Iterator[A]:
+        def hasNext: Boolean = items.hasNext
 
-      def hasNext: Boolean =
-        while !buffer.hasNext && !exhausted do
-          val batch = pager.step(continuation)
-          buffer = batch.items.iterator
-          continuation = batch.next
-          exhausted = batch.next.isEmpty
-        buffer.hasNext
-
-      def next(): A =
-        if hasNext then buffer.next() else throw new NoSuchElementException("end of pager")
+        def next(): A =
+          if hasNext then items.next() else throw new NoSuchElementException("end of pager")

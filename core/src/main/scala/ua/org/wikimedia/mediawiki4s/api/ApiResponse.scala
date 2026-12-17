@@ -51,7 +51,9 @@ final case class ApiResponse(
               case (_, position: ujson.Obj) => Right(Some(Continuation.fromJson(position)))
               case (module, other)          =>
                 Left(
-                  ApiResponse.legacyError(s"$module is not an object: ${other.toString.take(200)}")
+                  ApiResponse.legacyError(
+                    s"$module is not an object: ${other.toString.take(ApiResponse.Shown)}"
+                  )
                 )
           case Some(ujson.Obj(modules)) =>
             Left(
@@ -61,9 +63,14 @@ final case class ApiResponse(
               )
             )
           case Some(other) =>
-            Left(ApiResponse.legacyError(s"not an object: ${other.toString.take(200)}"))
+            Left(
+              ApiResponse.legacyError(s"not an object: ${other.toString.take(ApiResponse.Shown)}")
+            )
 
 object ApiResponse:
+
+  /** How much of a value an error shows. */
+  private val Shown = 200
 
   /** The key of the older continuation, from before MediaWiki 1.26. */
   private[mediawiki4s] val LegacyContinue = "query-continue"

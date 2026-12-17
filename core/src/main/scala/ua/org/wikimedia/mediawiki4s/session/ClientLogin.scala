@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.session
 
+import scala.collection.immutable.SortedMap
+
 import ua.org.wikimedia.mediawiki4s.DecodeError
 import ua.org.wikimedia.mediawiki4s.LoginFailed
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
@@ -190,8 +192,8 @@ object ClientLogin:
       case "RESTART"  => Status.Restart(string("message"))
       case other      =>
         throw DecodeError(
-          s"unknown clientlogin status ${ujson.write(ujson.Str(other.take(40)))}",
-          new NoSuchElementException(other.take(40))
+          s"unknown clientlogin status ${ujson.write(ujson.Str(other.take(ShownStatus)))}",
+          new NoSuchElementException(other.take(ShownStatus))
         )
 
   /** The next step: [[Move.Finish]] on `PASS`; [[Move.Stop]] on `FAIL`, with the message code as
@@ -247,7 +249,7 @@ object ClientLogin:
         s"$name: an answer's field must not be named after a parameter of clientlogin"
       )
     }
-    val answered = fields.toVector.sortBy(_._1).foldLeft(ClientLoginParams(token).continue()) {
+    val answered = SortedMap.from(fields).foldLeft(ClientLoginParams(token).continue()) {
       case (params, (name, value)) => params.param(name, Single(value))
     }
     tokenLast(answered.messageformat(ClientLoginParams.Messageformat.Wikitext).toRequest)
@@ -255,6 +257,9 @@ object ClientLogin:
   /** The names an answer's field must not take: `action` and the parameters of `clientlogin`. */
   private val Reserved: Set[String] =
     ClientLoginParams.meta.parameters.map(_.wireName).toSet + "action"
+
+  /** How much of an unknown status an error shows. */
+  private val ShownStatus = 40
 
   private val TokenName: String =
     ClientLoginParams.meta.parameters.find(_.name == "token").fold("logintoken")(_.wireName)
@@ -266,7 +271,7 @@ object ClientLogin:
     * the bot-password login's `lgtoken` does.
     */
   private def tokenLast(request: ApiRequest): ApiRequest =
-    val (token, others) = request.params.partition(_._1 == TokenName)
+    val (token, others) = request.params.partition((name, _) => name == TokenName)
     request.copy(params = others ++ token)
 
   private def authRequest(value: ujson.Value): AuthRequest =

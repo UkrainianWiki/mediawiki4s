@@ -2,10 +2,12 @@ package ua.org.wikimedia.mediawiki4s
 
 import java.text.Normalizer
 import java.time.Instant
+import java.util.Arrays
 
 import scala.util.control.NonFatal
 
 import sttp.monad.MonadError
+import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.Batch
 import ua.org.wikimedia.mediawiki4s.api.Pacing
 import ua.org.wikimedia.mediawiki4s.api.Pager
@@ -40,6 +42,7 @@ final case class PageRevision(pageId: Long, title: String, revId: Long, timestam
 final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
 
   private def monad: MonadError[F] = wiki.monad
+  private given MonadError[F] = monad
 
   /** The text of `title`'s current revision; `None` when the page has no local text. A title that
     * names no local page (invalid, special or on another wiki) fails with
@@ -172,15 +175,14 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     */
   def edit(title: String, summary: String)(transform: String => String): F[EditResult] =
     def once: F[EditResult] = wiki.withWriteSlot { pacing =>
-      monad.flatMap(text(title)) {
-        case None       => monad.error(EditError.Missing(title))
-        case Some(page) =>
-          monad.flatMap(applied(transform, page.content)) { updated =>
-            if updated == page.content then
-              monad.unit(EditResult.Unchanged(page.pageId, page.title))
-            else wiki.callWith(Edit(guarded(title, page, updated, summary)), pacing)
-          }
-      }
+      for
+        read <- text(title)
+        page <- read.fold(monad.error[PageText](EditError.Missing(title)))(monad.unit)
+        updated <- applied(transform, page.content)
+        result <-
+          if updated == page.content then monad.unit(EditResult.Unchanged(page.pageId, page.title))
+          else wiki.callWith(Edit(guarded(title, page, updated, summary)), pacing)
+      yield result
     }
     // A conflict is handled outside the slot, so the retry waits for the slot again.
     def attempt(retriesLeft: Int): F[EditResult] =
@@ -262,7 +264,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     wiki.runtime.loop[(Int, Option[String]), UploadResult]((0, None)) { (offset, key) =>
       val end = math.min(offset.toLong + chunkSize, total.toLong).toInt
       val params = key.fold(stashing.offset(offset.toLong))(stashing.offset(offset.toLong).filekey)
-      val slice = java.util.Arrays.copyOfRange(bytes, offset, end)
+      val slice = Arrays.copyOfRange(bytes, offset, end)
       monad.flatMap(wiki.callWith(Upload.chunk(params, slice), Pacing.Unpaced)) {
         case Upload.ChunkResult.Continue(next, nextKey) =>
           if end < total && next == end.toLong then monad.unit(Left((end, Some(nextKey))))

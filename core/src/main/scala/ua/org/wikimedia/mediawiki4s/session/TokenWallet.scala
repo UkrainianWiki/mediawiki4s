@@ -64,7 +64,7 @@ private[mediawiki4s] final class TokenWallet[F[_]](runtime: ApiRuntime[F], monad
     */
   def invalidate(tokenType: String, stale: String): F[Unit] =
     cell.modify { state =>
-      if state.tokens.get(tokenType).exists(_._1 == stale) then
+      if state.tokens.get(tokenType).exists((token, _) => token == stale) then
         (state.copy(tokens = state.tokens - tokenType), ())
       else (state, ())
     }

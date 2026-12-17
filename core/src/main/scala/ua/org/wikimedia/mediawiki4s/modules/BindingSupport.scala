@@ -45,7 +45,7 @@ private[mediawiki4s] object BindingSupport:
   /** Whether `params` set the module's limit. */
   def hasLimit(meta: ModuleMeta, params: Params): Boolean =
     val limit = wireName(meta, "limit")
-    params.exists(_._1 == limit)
+    params.exists((name, _) => name == limit)
 
   /** `params` with the module's limit at `max` appended, unless they set a limit. For a generator
     * the limit is its batch size (the pages of one request, each then read by the query's props),
@@ -85,7 +85,7 @@ private[mediawiki4s] object BindingSupport:
     */
   def propParameter(meta: ModuleMeta, name: String, fields: Fields[?, ?], params: Params): Params =
     val prop = parameter(meta, name)
-    val (own, rest) = params.partition(_._1 == prop.wireName)
+    val (own, rest) = params.partition((name, _) => name == prop.wireName)
     val values = fields.values
     if !prop.open then
       val named = own.flatMap((_, value) => valuesOf(value)).toSet
@@ -121,7 +121,7 @@ private[mediawiki4s] object BindingSupport:
     */
   def propForm(meta: ModuleMeta, params: Params): Params =
     val continue = wireName(meta, "continue")
-    if params.exists(_._1 == continue) then
+    if params.exists((name, _) => name == continue) then
       throw IllegalArgumentException(
         s"$continue is set: the query engine continues prop=${meta.name} itself; resume a query " +
           "from its pager's continuation instead"
@@ -380,4 +380,7 @@ private[mediawiki4s] object BindingSupport:
       typed
     }
 
-  private def show(value: ujson.Value): String = value.toString.take(200)
+  /** How much of a value an error shows. */
+  private val Shown = 200
+
+  private def show(value: ujson.Value): String = value.toString.take(Shown)

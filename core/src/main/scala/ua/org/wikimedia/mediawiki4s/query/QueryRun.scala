@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.query
 
 import scala.util.control.NonFatal
 
+import sttp.monad.MonadError
+import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.DecodeError
@@ -22,6 +24,12 @@ private[mediawiki4s] enum QueryPlan:
   case Generated(request: ApiRequest)
 
 private[mediawiki4s] object QueryRun:
+
+  /** How much of a value an error shows. */
+  private val Shown = 200
+
+  /** What ends the `continue` value's own part, before the list of the finished modules. */
+  private val Finished = "||"
 
   /** The continuation key holding the position in an explicit page set; it is never sent to the
     * server, and with it a continuation is a complete resume token: a pager built again from an
@@ -59,7 +67,7 @@ private[mediawiki4s] object QueryRun:
   private final case class Acc(
       order: Vector[Key],
       entries: Map[Key, Entry],
-      interwiki: Vector[(String, String)],
+      interwiki: Vector[PageResult.Interwiki],
       titles: TitleMap,
       warnings: List[ApiMessage]
   )
@@ -82,7 +90,7 @@ private[mediawiki4s] object QueryRun:
   private def asObj(what: String, value: ujson.Value): ujson.Obj = value match
     case o: ujson.Obj => o
     case other        =>
-      throw new IllegalStateException(s"$what is not an object: ${other.toString.take(200)}")
+      throw new IllegalStateException(s"$what is not an object: ${other.toString.take(Shown)}")
 
   private def stuck(continuation: Continuation): DecodeError =
     DecodeError(
@@ -104,6 +112,7 @@ private[mediawiki4s] final class QueryRun[F[_], R](
   import QueryRun.*
 
   private val monad = wiki.monad
+  private given MonadError[F] = monad
   private val props = modules.map(_.asInstanceOf[PropModule[?, Any]])
 
   /** One item per complete batch: the step's requests are followed until `batchcomplete`. */
@@ -167,8 +176,9 @@ private[mediawiki4s] final class QueryRun[F[_], R](
   private def prepared[B](continuation: Option[Continuation], insideBatch: Boolean)(
       body: ((Option[Chunk], Option[Continuation])) => F[B]
   ): F[B] =
-    monad.flatMap(monad.suspend(wiki.multiValueLimit)) { limit =>
-      val cursor =
+    for
+      limit <- monad.suspend(wiki.multiValueLimit)
+      cursor <-
         try
           val params = continuation.fold(Map.empty[String, String])(_.params)
           val server = params - ChunkKey
@@ -176,8 +186,8 @@ private[mediawiki4s] final class QueryRun[F[_], R](
           val chunk = locate(plan(limit), params.get(ChunkKey), position)
           monad.unit((chunk, Option.when(server.nonEmpty)(Continuation(server))))
         catch case NonFatal(e) => monad.error(e)
-      monad.flatMap(cursor)(body)
-    }
+      result <- body(cursor)
+    yield result
 
   /** `value` without its [[PartialMarker]]; a marked value fails with `IllegalArgumentException`
     * unless `insideBatch` is set, and so does a malformed one.
@@ -275,12 +285,12 @@ private[mediawiki4s] final class QueryRun[F[_], R](
           new IllegalStateException(s"continue=${params.toString}")
         )
         val value = params.getOrElse("continue", fail("the response has no continue"))
-        val at = value.indexOf("||")
+        val at = value.indexOf(Finished)
         if at < 0 then fail(s"continue=$value has no list of finished modules")
-        val finished = value.drop(at + 2).split('|').toVector.filter(_.nonEmpty)
+        val finished = value.drop(at + Finished.length).split('|').toVector.filter(_.nonEmpty)
         val all = finished ++ names.filterNot(finished.contains)
         val rewritten = params -- declining.flatMap(_.declinedContinuation) +
-          ("continue" -> s"${value.take(at)}||${all.mkString("|")}")
+          ("continue" -> s"${value.take(at)}$Finished${all.mkString("|")}")
         if explicit && rewritten.keySet == Set("continue") then
           response.copy(continuation = None, batchComplete = true)
         else response.copy(continuation = Some(Continuation(rewritten)))
@@ -328,7 +338,9 @@ private[mediawiki4s] final class QueryRun[F[_], R](
     val pages = query.flatMap(_.value.get("pages")).fold(Vector.empty[ujson.Value])(_.arr.toVector)
     val interwiki = query
       .flatMap(_.value.get("interwiki"))
-      .fold(Vector.empty[(String, String)])(_.arr.toVector.map(e => e("title").str -> e("iw").str))
+      .fold(Vector.empty[PageResult.Interwiki])(
+        _.arr.toVector.map(e => PageResult.Interwiki(e("title").str, e("iw").str))
+      )
     val withPages = pages.foldLeft(acc)((a, page) => addPage(a, asObj("page", page)))
     withPages.copy(
       interwiki = withPages.interwiki ++ interwiki,
@@ -358,4 +370,4 @@ private[mediawiki4s] final class QueryRun[F[_], R](
     acc.order.map { key =>
       val entry = acc.entries(key)
       PageResult.fromPage(entry.raw)(row(entry.props))
-    } ++ acc.interwiki.distinctBy(_._1).map(PageResult.Interwiki(_, _))
+    } ++ acc.interwiki.distinctBy(_.title0)

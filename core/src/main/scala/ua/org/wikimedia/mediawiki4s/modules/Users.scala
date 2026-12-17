@@ -40,6 +40,9 @@ export generated.UsersParams
   */
 object Users:
 
+  /** How much of an item an error shows. */
+  private val Shown = 200
+
   /** Most names one request takes for an account without `apihighlimits`. */
   val MaxNames: Int = 50
 
@@ -150,7 +153,7 @@ object Users:
 
   private def key(obj: ujson.Obj, name: String): ujson.Value =
     obj.value.get(name).filter(_ != ujson.Null).getOrElse {
-      throw IllegalArgumentException(s"users: item has no $name: ${obj.toString.take(200)}")
+      throw IllegalArgumentException(s"users: item has no $name: ${obj.toString.take(Shown)}")
     }
 
   private def readRegistration(obj: ujson.Obj): Option[Instant] =

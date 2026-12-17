@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.api
 
+import java.util.Locale
+
 sealed trait ParamValue
 
 object ParamValue:
@@ -36,7 +38,7 @@ final case class ApiRequest(
 
   /** Replaces a parameter of the same name in place, else appends it. */
   def param(name: String, value: ParamValue): ApiRequest =
-    val at = params.indexWhere(_._1 == name)
+    val at = params.indexWhere((wire, _) => wire == name)
     if at >= 0 then copy(params = params.updated(at, name -> value))
     else copy(params = params :+ (name -> value))
 
@@ -62,7 +64,7 @@ object ApiRequest:
     * or is `retype`.
     */
   private[mediawiki4s] def isSecret(name: String): Boolean =
-    val lower = name.toLowerCase(java.util.Locale.ROOT)
+    val lower = name.toLowerCase(Locale.ROOT)
     lower.contains("token") || lower.contains("password") || lower == "retype"
 
   def apply(action: String, params: (String, ParamValue)*): ApiRequest =

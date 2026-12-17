@@ -37,9 +37,14 @@ object RevisionDelete:
       item.obj
         .get(key)
         .flatMap(_.arrOpt)
-        .fold(Vector.empty[String])(_.toVector.flatMap { m =>
-          m.objOpt.flatMap(_.get("code")).flatMap(_.strOpt)
-        })
+        .fold(Vector.empty[String]) { messages =>
+          for
+            message <- messages.toVector
+            fields <- message.objOpt
+            code <- fields.get("code")
+            text <- code.strOpt
+          yield text
+        }
     codes("errors") ++ codes("warnings").filter(_ == OnlyRestricted)
 
   private val OnlyRestricted = "revdelete-only-restricted"

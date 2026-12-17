@@ -56,16 +56,19 @@ object PageResult:
   private def reason(page: ujson.Obj): Option[String] =
     page.value.get("invalidreason").flatMap {
       case ujson.Str(s)   => Some(s)
-      case obj: ujson.Obj => obj.value.get("text").flatMap(_.strOpt)
+      case obj: ujson.Obj => obj.value.get("text").collect { case ujson.Str(s) => s }
       case _              => None
     }
+
+  /** How much of a page an error shows. */
+  private val Shown = 200
 
   /** `props` is evaluated only for `Found` and `Known`. A malformed page fails with its JSON in the
     * message, cut to 200 characters.
     */
   private[mediawiki4s] def fromPage[R](page: ujson.Obj)(props: => R): PageResult[R] =
     def fail(what: String) =
-      throw new NoSuchElementException(s"page without $what: ${ujson.write(page).take(200)}")
+      throw new NoSuchElementException(s"page without $what: ${ujson.write(page).take(Shown)}")
     def title = str(page, "title")
     def required = title.getOrElse(fail("title"))
     def ns = page.value.get("ns").collect { case ujson.Num(n) => n.toInt }.getOrElse(fail("ns"))

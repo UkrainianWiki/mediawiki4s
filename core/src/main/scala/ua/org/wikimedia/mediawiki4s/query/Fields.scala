@@ -75,7 +75,10 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
         }.toVector
       case Some(other) => throw IllegalArgumentException(s"$key is not an array: ${show(other)}")
 
-  private def show(value: ujson.Value): String = value.toString.take(200)
+  /** How much of a value an error shows. */
+  private val Shown = 200
+
+  private def show(value: ujson.Value): String = value.toString.take(Shown)
 
   /** Joins two fragments of the same row, field by field. */
   def merge(earlier: Row, later: Row): Row =

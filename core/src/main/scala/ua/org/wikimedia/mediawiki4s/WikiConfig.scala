@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s
 
+import java.util.Locale
+
 import scala.concurrent.duration.*
 
 import sttp.client4.*
@@ -56,19 +58,29 @@ enum AssertAs(val value: String):
 final case class WikiConfig(
     endpoint: Uri,
     userAgent: UserAgent = UserAgent.fromEnv,
-    maxLag: Option[Int] = Some(5),
+    maxLag: Option[Int] = Some(WikiConfig.DefaultMaxLag),
     retry: RetryPolicy = RetryPolicy(),
     maxConcurrent: Int = 1,
-    writeInterval: FiniteDuration = 10.seconds,
+    writeInterval: FiniteDuration = WikiConfig.DefaultWriteInterval,
     dryRun: Boolean = false,
     onWarning: ApiMessage => Unit = WikiConfig.logWarning,
     onDryRun: ApiRequest => Unit = WikiConfig.logDryRun,
     assertAs: AssertAs = AssertAs.User,
     anonymousWrites: Boolean = false
 ):
-  require(maxConcurrent >= 1 && maxConcurrent <= 3, s"maxConcurrent must be 1 to 3: $maxConcurrent")
+  require(
+    maxConcurrent >= 1 && maxConcurrent <= WikiConfig.MostConcurrent,
+    s"maxConcurrent must be 1 to ${WikiConfig.MostConcurrent}: $maxConcurrent"
+  )
 
 object WikiConfig:
+
+  private val DefaultMaxLag = 5
+
+  private val DefaultWriteInterval = 10.seconds
+
+  /** The most requests of one wiki in flight at once. */
+  private val MostConcurrent = 3
 
   /** The configuration of a wiki whose API is at `https://{host}/w/api.php`. */
   def forHost(host: String): WikiConfig = WikiConfig(uri"https://$host/w/api.php")
@@ -90,8 +102,9 @@ object WikiConfig:
     * carries no value, because a value may be a token, a password or the text of an edit.
     */
   private[mediawiki4s] def dryRunNotice(request: ApiRequest): String =
-    val names = request.params.map(_._1) ++ request.files.map(_.name)
-    s"dry run: action=${request.action} was not sent; parameters: ${names.mkString(", ")}"
+    val (names, _) = request.params.unzip
+    val shown = names ++ request.files.map(_.name)
+    s"dry run: action=${request.action} was not sent; parameters: ${shown.mkString(", ")}"
 
   val WikimediaDomains: Set[String] = Set(
     "wikipedia.org",
@@ -110,5 +123,5 @@ object WikiConfig:
 
   /** Whether the host is a Wikimedia domain or a subdomain of one. */
   def isWikimediaHost(host: String): Boolean =
-    val h = host.toLowerCase(java.util.Locale.ROOT)
+    val h = host.toLowerCase(Locale.ROOT)
     WikimediaDomains.exists(d => h == d || h.endsWith("." + d))

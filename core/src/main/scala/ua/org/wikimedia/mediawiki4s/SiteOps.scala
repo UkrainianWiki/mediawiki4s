@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s
 
+import sttp.monad.MonadError
+import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
 import ua.org.wikimedia.mediawiki4s.api.Cell
 import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
@@ -15,12 +17,14 @@ import ua.org.wikimedia.mediawiki4s.title.TitleCodec
 final class SiteOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
 
   // Lazy, as `known`: the `Wiki` is still being built when it makes its `SiteOps`.
-  private lazy val cell: Cell[F, Option[(SiteInfo, TitleCodec)]] = wiki.runtime.unsafeCell(None)
+  private lazy val cell: Cell[F, Option[Loaded]] = wiki.runtime.unsafeCell(None)
 
-  def info: F[SiteInfo] = wiki.monad.map(loaded)(_._1)
+  private given MonadError[F] = wiki.monad
+
+  def info: F[SiteInfo] = wiki.monad.map(loaded)(_.info)
 
   /** Title normalisation for this wiki, built from [[info]]. */
-  def titleCodec: F[TitleCodec] = wiki.monad.map(loaded)(_._2)
+  def titleCodec: F[TitleCodec] = wiki.monad.map(loaded)(_.codec)
 
   private lazy val known: Cell[F, Map[String, Boolean]] = wiki.runtime.unsafeCell(Map.empty)
 
@@ -40,12 +44,12 @@ final class SiteOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
       else
         monad.flatMap(monad.suspend(wiki.multiValueLimit)) { limit =>
           todo.grouped(math.max(limit, 1)).foldLeft(monad.unit(())) { (done, batch) =>
-            monad.flatMap(done) { _ =>
-              monad.flatMap(wiki.call(ParamInfo(batch*))) { reply =>
-                val have = reply.modules.map(_.path).toSet
-                known.modify(m => (m ++ batch.map(p => p -> have(p)), ()))
-              }
-            }
+            for
+              _ <- done
+              reply <- wiki.call(ParamInfo(batch*))
+              have = reply.modules.map(_.path).toSet
+              _ <- known.modify(m => (m ++ batch.map(p => p -> have(p)), ()))
+            yield ()
           }
         }
     }
@@ -62,7 +66,7 @@ final class SiteOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
       missing.headOption.fold(monad.unit(()))(m => monad.error(ModuleUnavailable(m.path)))
     }
 
-  private def loaded: F[(SiteInfo, TitleCodec)] =
+  private def loaded: F[Loaded] =
     val monad = wiki.monad
     monad.flatMap(monad.suspend(cell.get)) {
       case Some(site) => monad.unit(site)
@@ -70,7 +74,13 @@ final class SiteOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
         val fetch = modules.SiteInfo()
         val call = ApiCall(fetch.request) { response =>
           val info = fetch.decode(response)
-          (info, TitleCodec(info))
+          Loaded(info, TitleCodec(info))
         }
-        monad.flatMap(wiki.call(call))(site => cell.modify(_ => (Some(site), site)))
+        for
+          site <- wiki.call(call)
+          kept <- cell.modify(_ => (Some(site), site))
+        yield kept
     }
+
+  /** The site information and the title codec built from it, kept together. */
+  private final case class Loaded(info: SiteInfo, codec: TitleCodec)
