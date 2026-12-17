@@ -1,9 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.ox
 
-import _root_.ox.flow.Flow
 import scala.annotation.tailrec
+
+import _root_.ox.flow.Flow
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.api.{Continuation, Pager}
+import ua.org.wikimedia.mediawiki4s.api.Continuation
+import ua.org.wikimedia.mediawiki4s.api.Pager
 
 /** Ox support: `import ua.org.wikimedia.mediawiki4s.ox.syntax.*`. The runtime is core's
   * `ApiRuntime.identityRuntime`: ox code calls the blocking API directly, on the sync backend.

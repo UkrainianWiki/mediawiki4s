@@ -99,6 +99,7 @@ lazy val testkit = project
   .dependsOn(core)
   .settings(
     compatSettings,
+    styleChecks,
     name := "mediawiki4s-testkit",
     description := "Scripted sttp backend and fixtures for testing code that uses mediawiki4s"
   )
@@ -109,6 +110,7 @@ lazy val cats = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-cats",
     description := "fs2 streams and a cats-effect runtime for mediawiki4s",
     libraryDependencies ++= Seq(
@@ -125,6 +127,7 @@ lazy val zio = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-zio",
     description := "ZIO streams and runtime for mediawiki4s",
     libraryDependencies ++= Seq(
@@ -141,6 +144,7 @@ lazy val pekko = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-pekko",
     description := "Pekko Streams sources for mediawiki4s",
     libraryDependencies ++= Seq(
@@ -156,6 +160,7 @@ lazy val ox = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-ox",
     description := "Ox flows for mediawiki4s in direct style",
     libraryDependencies ++= Seq(
@@ -172,6 +177,7 @@ lazy val extWikibase = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-ext-wikibase",
     description := "Wikibase modules for mediawiki4s, generated from a wikidata.org snapshot",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
@@ -183,6 +189,7 @@ lazy val extWikimedia = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-ext-wikimedia",
     description := "Wikimedia extension modules for mediawiki4s, generated from a commons.wikimedia.org snapshot",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test

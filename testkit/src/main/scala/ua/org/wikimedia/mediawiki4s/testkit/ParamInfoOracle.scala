@@ -1,10 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.testkit
 
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
-import ua.org.wikimedia.mediawiki4s.model.{ModuleInfo, ParameterInfo, ParameterType}
-
 import java.util.regex.Pattern
+
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.model.ModuleInfo
+import ua.org.wikimedia.mediawiki4s.model.ParameterInfo
+import ua.org.wikimedia.mediawiki4s.model.ParameterType
 
 /** Checks a request's parameters against the module descriptions of `action=paraminfo`. */
 object ParamInfoOracle:

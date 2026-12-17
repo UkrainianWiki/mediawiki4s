@@ -3,8 +3,11 @@ package ua.org.wikimedia.mediawiki4s.testkit
 import scala.collection.immutable.SortedMap
 
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
-import ua.org.wikimedia.mediawiki4s.session.{Credentials, RateLimit, UserInfo}
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.WikiConfig
+import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.session.RateLimit
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** Scripted logins for offline tests: the steps of a bot-password login, a csrf token, and a test
   * wiki that has logged in. Every value is an obvious fake.
@@ -12,24 +15,24 @@ import ua.org.wikimedia.mediawiki4s.session.{Credentials, RateLimit, UserInfo}
 object TestSession:
 
   /** The bot-password user name, `{account}@{bot name}`. */
-  val BotUser = "ExampleAdmin@ExampleBot"
+  val BotUser: String = "ExampleAdmin@ExampleBot"
 
   /** The bot password of `BotUser`: an obvious fake. */
-  val Password = "not-a-real-password"
+  val Password: String = "not-a-real-password"
 
   /** `BotUser` with `Password`, as the login steps of [[login]] expect them. */
   val credentials: Credentials.BotPassword = Credentials.BotPassword(BotUser, Password)
 
   /** The login token of the login steps, with the `+\` suffix MediaWiki gives every token. */
-  val LoginToken = "login-1+\\"
+  val LoginToken: String = "login-1+\\"
 
   /** The csrf token [[csrf]] answers by default and [[Step.write]] expects, with the `+\` suffix
     * MediaWiki gives every token.
     */
-  val CsrfToken = "csrf-1+\\"
+  val CsrfToken: String = "csrf-1+\\"
 
   /** The session cookie the login token step sets, as the wiki's requests send it back. */
-  val SessionCookie = "examplewiki_session=s1"
+  val SessionCookie: String = "examplewiki_session=s1"
 
   /** The logged-in user: an administrator with `apihighlimits`. */
   val user: UserInfo = UserInfo(

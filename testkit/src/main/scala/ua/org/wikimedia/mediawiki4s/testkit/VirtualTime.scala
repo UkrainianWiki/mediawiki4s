@@ -1,7 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.testkit
 
 import scala.concurrent.duration.*
-import ua.org.wikimedia.mediawiki4s.api.{ApiRuntime, Cell, Limiter}
+
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.api.Cell
+import ua.org.wikimedia.mediawiki4s.api.Limiter
 
 /** A runtime whose sleeps return at once. Each sleep is recorded in `slept` and advances
   * `monotonic`, which starts at zero; like the real runtimes, a sleep of zero or less is no sleep.

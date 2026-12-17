@@ -1,10 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
 
-import BindingSupport.{SelectedRows, optionalText, propParameter, sized, wholeInt, wholeNumber}
+import BindingSupport.SelectedRows
+import BindingSupport.optionalText
+import BindingSupport.propParameter
+import BindingSupport.sized
+import BindingSupport.wholeInt
+import BindingSupport.wholeNumber
 
 /** The parameters of `prop=globalusage` (GlobalUsage), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:GlobalUsage

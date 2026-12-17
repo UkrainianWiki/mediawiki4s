@@ -1,15 +1,26 @@
 package ua.org.wikimedia.mediawiki4s.testkit
 
 import java.net.URLDecoder
-import java.nio.charset.{Charset, StandardCharsets}
+import java.nio.charset.Charset
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
-import scala.concurrent.{ExecutionContext, Future}
+
+import scala.concurrent.ExecutionContext
+import scala.concurrent.Future
+
 import sttp.capabilities.Effect
 import sttp.client4.*
-import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
-import sttp.model.{Header, MediaType, Part, StatusCode}
-import sttp.monad.{FutureMonad, IdentityMonad, MonadError}
+import sttp.client4.testing.BackendStub
+import sttp.client4.testing.ResponseStub
+import sttp.client4.testing.StubBody
+import sttp.model.Header
+import sttp.model.MediaType
+import sttp.model.Part
+import sttp.model.StatusCode
+import sttp.monad.FutureMonad
+import sttp.monad.IdentityMonad
+import sttp.monad.MonadError
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 
