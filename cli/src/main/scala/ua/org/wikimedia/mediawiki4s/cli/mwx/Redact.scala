@@ -132,6 +132,18 @@ private[mediawiki4s] object Redact:
     if layout.action.isEmpty then name => ApiRequest.isSecret(name) || facts.sensitiveNames(name)
     else name => ParamReader.secret(name, layout.lookup(name).map(_.doc))
 
+  /** The names of `request`'s parameters whose value is a secret ([[hiddenIn]], or one of
+    * `secrets`), each once, in the request's order.
+    */
+  private[mwx] def secretsOf(
+      request: ApiRequest,
+      facts: Facts,
+      secrets: Set[String]
+  ): Vector[String] =
+    val wires = request.params.map((name, value) => name -> Replay.wire(value))
+    val hiddenByDocs = hiddenIn(Some(request.action), wires, facts)
+    wires.map((name, _) => name).filter(name => secrets(name) || hiddenByDocs(name)).distinct
+
   /** The request as one line, `{action} name=value …` in the request's order, then each file part
     * as `name=({n} bytes)`, then `token=<redacted>` when the session would fill a token. The value
     * of a secret is `<redacted>` ([[hiddenIn]], or one of `secrets`), a long value is cut

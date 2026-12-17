@@ -532,6 +532,58 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.status shouldBe ExitStatus.Ok
   }
 
+  private val validated = """{"validatepassword":{"validity":"Good"}}"""
+
+  private val withPassword = anonymous + ("MWX_PASSWORD" -> "v4lue-from-env")
+
+  it should "refuse a secret of the environment over plain http to a host that is not loopback" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      withPassword,
+      backend,
+      "--wiki",
+      "http://wiki.example.org/w/api.php",
+      "validatepassword"
+    )
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText shouldBe Vector(
+      "mwx: a request with a secret (password) sends it in clear over http: use https"
+    )
+    backend.sent shouldBe empty
+  }
+
+  it should "refuse a secret of a replay over plain http to a host that is not loopback" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      withPassword,
+      backend,
+      "--wiki",
+      "http://wiki.example.org/w/api.php",
+      "request",
+      "action=validatepassword&password=%3Credacted%3E"
+    )
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.head should include("in clear over http")
+    ran.io.errText.mkString should not include "v4lue-from-env"
+    backend.sent shouldBe empty
+  }
+
+  it should "send a secret of the environment over https and over http to a loopback host" in {
+    Vector("wiki.example.org" -> "https", "http://127.0.0.1:8080/api.php" -> "http").foreach {
+      (wiki, scheme) =>
+        val backend = ScriptedBackend.sync(
+          Step.api("action" -> "validatepassword", "password" -> "v4lue-from-env", "maxlag" -> "5")(
+            Reply.json(validated)
+          )
+        )
+        val ran = run(withPassword, backend, "--wiki", wiki, "validatepassword")
+        backend.assertExhausted()
+        ran.status shouldBe ExitStatus.Ok
+        backend.sent.map(_.uri) should have size 1
+        backend.sent.foreach(_.uri should startWith(s"$scheme://"))
+    }
+  }
+
   it should "show a secret read from the environment as <redacted> on the dry-run line" in {
     val backend = ScriptedBackend.sync(TestSession.login()*)
     val ran = run(

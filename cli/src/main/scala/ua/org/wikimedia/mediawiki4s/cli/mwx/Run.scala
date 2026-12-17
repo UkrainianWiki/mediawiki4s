@@ -284,6 +284,7 @@ private[mediawiki4s] object Run:
           resume <- pagingOf(request)
           endpoint <- endpointOf(name)
           _ <- loginRefusal(endpoint)
+          _ <- secretRefusal(request, built.secrets, endpoint)
           _ <- writeRefusal(request, endpoint)
         yield
           val dryRun = request.write && !options.confirm
@@ -394,13 +395,33 @@ private[mediawiki4s] object Run:
     private def home: Option[Path] = homeOf(env)
 
     /** Why a login may not go out: over plain http to a host that is not loopback, the credentials
-      * would cross in clear.
+      * would cross in clear ([[secretRefusal]] is the same rule for a request's own secrets).
       */
     private def loginRefusal(endpoint: Uri): Either[UsageError, Unit] =
       if credentials.isDefined && !Endpoints.secure(endpoint) then
         Left(
           UsageError(
             "a login sends its credentials in clear over http: use https, or --no-login"
+          )
+        )
+      else Right(())
+
+    /** Why a request may not go out: it carries a secret (a name `ApiRequest.isSecret` holds, one
+      * the docs mark sensitive, or one of `secrets`, read from the environment), which over plain
+      * http to a host that is not loopback would cross in clear; the message names the parameters,
+      * never their values.
+      */
+    private def secretRefusal(
+        request: ApiRequest,
+        secrets: Set[String],
+        endpoint: Uri
+    ): Either[UsageError, Unit] =
+      val carried = Redact.secretsOf(request, facts, secrets)
+      if carried.nonEmpty && !Endpoints.secure(endpoint) then
+        Left(
+          UsageError(
+            s"a request with a secret (${carried.mkString(", ")}) sends it in clear over http: " +
+              "use https"
           )
         )
       else Right(())
