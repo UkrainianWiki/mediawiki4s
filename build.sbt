@@ -337,6 +337,11 @@ lazy val cli = project
     name := "mediawiki4s-cli",
     description := "Command-line layer and the mwx tool for the MediaWiki API, on mediawiki4s",
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.cli.mwx.Main"),
+    // SuggestLocaleSpec changes the JVM's default locale: the specs run in a JVM of their own, one
+    // suite after another, started in the locale of sbt's JVM.
+    Test / fork := true,
+    Test / javaOptions ++= Seq("user.language", "user.country")
+      .flatMap(key => sys.props.get(key).map(value => s"-D$key=$value")),
     libraryDependencies ++= Seq(
       "com.monovore" %% "decline" % DeclineVersion,
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
