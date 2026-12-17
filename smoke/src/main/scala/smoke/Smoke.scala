@@ -1,7 +1,9 @@
 package smoke
 
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Explain, Snippet, SnippetOptions}
 import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
+import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
 import ua.org.wikimedia.mediawiki4s.title.TitleCodec
@@ -34,6 +36,15 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   require(Sha1.fromHex("0" * 40).map(_.hex) == Some("0" * 40), "Sha1")
   val normalized = TitleCodec(Vector.empty).normalize("example_page").toOption
   require(normalized == Some("Example page"), s"TitleCodec: $normalized")
+
+  // mediawiki4s-apidocs: every set's docs resource is in the published jar
+  val docs = ApiDocs()
+  require(docs.modules.map(_.set).distinct == ApiDocs.Sets, "ApiDocs: a set without its resource")
+  val members = docs.module("query+categorymembers").map(_.className)
+  require(members == Some("CategoryMembersParams"), s"ApiDocs: $members")
+  val search = OpenSearchParams("Example").toRequest
+  require(Explain.refusals(search, docs).isEmpty, "Explain")
+  require(Snippet.render(search, docs, SnippetOptions(comments = false)).nonEmpty, "Snippet")
 
   // the effect adapters compile against the published artifacts
   locally:

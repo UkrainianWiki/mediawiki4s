@@ -1,0 +1,524 @@
+package ua.org.wikimedia.mediawiki4s.apidocs
+
+import java.time.Instant
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.api.Pipeline
+import ua.org.wikimedia.mediawiki4s.modules.generated.*
+
+class SnippetSpec extends AnyFlatSpec with Matchers:
+
+  private lazy val docs = ApiDocs()
+  private val off = SnippetOptions(comments = false)
+
+  /** As `WriteExamples` writes MediaWiki's examples: the values kept, placeholders included. */
+  private val keep = SnippetOptions(comments = false, redactSecrets = false)
+  private val on = SnippetOptions(comments = true)
+  private val ImportParamValue = "// import ua.org.wikimedia.mediawiki4s.api.ParamValue"
+  private val ImportInstant = "// import java.time.Instant"
+
+  private def query(q: String): String = Snippet.render(Query.request(q, docs).get, docs, keep)
+
+  /** What `toRequest` adds beside the parameters: post, write and the token type. */
+  private def flags(request: ApiRequest): (Boolean, Boolean, Option[String]) =
+    (request.post, request.write, request.token)
+
+  /** The parameters by name, each as the pipeline encodes its value. */
+  private def wire(params: Vector[(String, ParamValue)]): Map[String, String] =
+    params.map((name, value) => name -> Pipeline.encodeValue(value)).toMap
+
+  "SnippetOptions" should "redact secrets unless told to keep them" in {
+    SnippetOptions(comments = true).redactSecrets shouldBe true
+    SnippetOptions(comments = false).redactSecrets shouldBe true
+    SnippetOptions.Default shouldBe SnippetOptions(comments = false, redactSecrets = true)
+  }
+
+  private val login = ApiRequest(
+    "login",
+    "lgname" -> Single("ExampleBot@bot"),
+    "lgpassword" -> Single("hunter2-secret"),
+    "lgtoken" -> Single("abc123-token+\\")
+  )
+
+  "render" should "write a secret's value as <redacted>, in the same setter, by default" in {
+    val redacted: ApiRequest =
+      LoginParams().name("ExampleBot@bot").password("<redacted>").token("<redacted>").toRequest
+    val code =
+      "LoginParams().name(\"ExampleBot@bot\").password(\"<redacted>\").token(\"<redacted>\")" +
+        ".toRequest"
+    Snippet.render(login, docs) shouldBe code
+    Snippet.render(login, docs, off) shouldBe code
+    redacted.params.map((name, _) => name) shouldBe login.params.map((name, _) => name)
+    val commented = Snippet.render(login, docs, SnippetOptions(comments = true))
+    commented should not include "hunter2"
+    commented should not include "abc123"
+    commented should include(".password(\"<redacted>\")")
+    Snippet.render(login, docs, keep) should include(".password(\"hunter2-secret\")")
+  }
+
+  it should "redact an argument, a name the docs mark sensitive and a raw request's secret" in {
+    val account = ApiRequest(
+      "createaccount",
+      "createtoken" -> Single("abc123-token"),
+      "username" -> Single("ExampleUser"),
+      "password" -> Single("hunter2-secret"),
+      "retype" -> Single("hunter2-secret")
+    )
+    val code = Snippet.render(account, docs)
+    code should not include "hunter2"
+    code should not include "abc123"
+    code should startWith("// import ua.org.wikimedia.mediawiki4s.api.ParamValue\n")
+    code should include("CreateAccountParams(\"<redacted>\")")
+    code should include(".param(\"password\", ParamValue.Single(\"<redacted>\"))")
+    code should include(".param(\"retype\", ParamValue.Single(\"<redacted>\"))")
+    code should include(".param(\"username\", ParamValue.Single(\"ExampleUser\"))")
+    val explain = ApiDocs(Vector("explain", "core"))
+    val sensitive =
+      ApiRequest("query", "list" -> Single("examplelist"), "exsecret" -> Single("hunter2-known"))
+    val listed = Snippet.render(sensitive, explain)
+    listed should not include "hunter2"
+    listed should include(".param(\"exsecret\", ParamValue.Single(\"<redacted>\"))")
+    val unknown = Snippet.render(
+      ApiRequest("nosuchaction", "secretpassword" -> Multi(Seq("hunter2-a", "hunter2-b"))),
+      docs
+    )
+    unknown should not include "hunter2"
+    unknown should include("ParamValue.Multi(Seq(\"<redacted>\"))")
+  }
+
+  it should "write a one-module action" in {
+    Snippet.render(
+      "opensearch",
+      Vector("search" -> Single("Example"), "limit" -> Single("5")),
+      docs,
+      off
+    ) shouldBe
+      "OpenSearchParams(\"Example\").limit(5).toRequest"
+  }
+
+  it should "combine a query with a list and a prop module" in {
+    Snippet.render(
+      "query",
+      Query.parse("list=categorymembers&cmtitle=Category:Physics&cmlimit=max&prop=info", docs),
+      docs,
+      off
+    ) shouldBe
+      "QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).prop(QueryParams.Prop.Info).toParams ++ " +
+      "CategoryMembersParams().title(\"Category:Physics\").limitMax().toParams)"
+  }
+
+  it should "use toGeneratorParams for a generator and not call generator(...)" in {
+    val code = query("action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info")
+    code should include("toGeneratorParams")
+    code should not include ".generator("
+    code shouldBe "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Info).toParams ++ " +
+      "CategoryMembersParams().title(\"Category:Physics\").toGeneratorParams)"
+  }
+
+  it should "give a generator its segment also without parameters of its own" in {
+    query("action=purge&generator=allpages") shouldBe
+      "PurgeParams.meta.request(AllPagesParams().toGeneratorParams)"
+  }
+
+  it should "build a write that takes a generator through the action's metadata" in {
+    query("action=purge&generator=allpages&gapnamespace=0") shouldBe
+      "PurgeParams.meta.request(AllPagesParams().namespace(0).toGeneratorParams)"
+    val purge: ApiRequest =
+      PurgeParams.meta.request(AllPagesParams().namespace(0).toGeneratorParams)
+    purge.write shouldBe true
+    flags(purge) shouldBe flags(PurgeParams().toRequest)
+    wire(purge.params) shouldBe Map("generator" -> "allpages", "gapnamespace" -> "0")
+
+    val rotate =
+      "action=imagerotate&generator=categorymembers&gcmtitle=Category:Flip&rotation=180" +
+        "&token=123ABC"
+    query(rotate) shouldBe
+      "ImageRotateParams.meta.request(ImageRotateParams(ImageRotateParams.Rotation.V180)" +
+      ".token(\"123ABC\").toParams ++ CategoryMembersParams().title(\"Category:Flip\")" +
+      ".toGeneratorParams)"
+    val rotated: ApiRequest = ImageRotateParams.meta.request(
+      ImageRotateParams(ImageRotateParams.Rotation.V180).token("123ABC").toParams ++
+        CategoryMembersParams().title("Category:Flip").toGeneratorParams
+    )
+    rotated.write shouldBe true
+    rotated.token should not be empty
+    flags(rotated) shouldBe
+      flags(ImageRotateParams(ImageRotateParams.Rotation.V180).token("123ABC").toRequest)
+    wire(rotated.params) shouldBe
+      wire(Query.parse(rotate, docs).filterNot((name, _) => name == "action"))
+  }
+
+  it should "fall back to param for a value outside a closed enumeration" in {
+    val code = query("action=query&list=categorymembers&cmtitle=Category:Physics&cmtype=bogus")
+    code should include(".param(\"cmtype\", ParamValue.Multi(Seq(\"bogus\")))")
+    code.linesIterator.next() shouldBe ImportParamValue
+  }
+
+  it should "comment each setter with its description" in {
+    val code = Snippet.render(
+      "opensearch",
+      Vector("search" -> Single("Example"), "limit" -> Single("5")),
+      docs,
+      on
+    )
+    code should include("// ")
+    code shouldBe
+      "OpenSearchParams(\"Example\") // Search the wiki using the OpenSearch protocol.\n" +
+      "  .limit(5) // Maximum number of results to return.\n" +
+      "  .toRequest"
+  }
+
+  it should "lay a combined request out over lines with comments" in {
+    val params = Query.parse("list=categorymembers&cmtitle=Category:Physics&cmlimit=max", docs)
+    Snippet.render("query", params, docs, on) shouldBe
+      """|QueryParams.meta.request(
+         |  QueryParams() // Fetch data from and about MediaWiki.
+         |    .list(QueryParams.List.Categorymembers)
+         |    .toParams ++
+         |  CategoryMembersParams() // List all pages in a given category.
+         |    .title("Category:Physics") // Which category to enumerate (required).
+         |    .limitMax() // The maximum number of pages to return.
+         |    .toParams
+         |)""".stripMargin
+  }
+
+  it should "end a comment that introduces values with a full stop" in {
+    val code = Snippet.render(
+      "query",
+      Query.parse("action=query&prop=revisions&titles=T&rvprop=user", docs),
+      docs,
+      on
+    )
+    code should include(
+      "\n    .prop(RevisionsParams.Prop.User) // Which properties to get for each revision.\n"
+    )
+  }
+
+  it should "write a Scala hard keyword in backticks" in {
+    query("action=query&list=categorymembers&cmtitle=C&cmtype=page&export=") shouldBe
+      "QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).`export`().toParams ++ " +
+      "CategoryMembersParams().title(\"C\").`type`(CategoryMembersParams.Type.Page).toParams)"
+    query("action=checktoken&type=csrf&token=123ABC") shouldBe
+      "CheckTokenParams(CheckTokenParams.Type.Csrf, \"123ABC\").toRequest"
+  }
+
+  it should "know the hard keywords of the Scala 3 scanner" in {
+    Snippet.HardKeywords should contain allOf (
+      "type",
+      "export",
+      "given",
+      "then",
+      "enum",
+      "this",
+      "macro",
+      "forSome",
+      "yield",
+      "match",
+      "lazy"
+    )
+    Snippet.HardKeywords should contain noneOf (
+      "using",
+      "end",
+      "inline",
+      "opaque",
+      "open",
+      "transparent",
+      "infix",
+      "derives",
+      "extension",
+      "as",
+      "into"
+    )
+    Snippet.identifier("type") shouldBe "`type`"
+    Snippet.identifier("forSome") shouldBe "`forSome`"
+    Snippet.identifier("limitMax") shouldBe "limitMax"
+    Snippet.identifier("with-dash") shouldBe "`with-dash`"
+  }
+
+  it should "write the values of each kind" in {
+    query(
+      "action=query&pageids=1|2&list=categorymembers&cmtitle=C&cmnamespace=0|-1&cmlimit=20"
+    ) shouldBe
+      "QueryParams.meta.request(QueryParams().pageids(1L, 2L).list(QueryParams.List.Categorymembers).toParams ++ " +
+      "CategoryMembersParams().title(\"C\").namespace(0, -1).limit(20).toParams)"
+    query("action=opensearch&search=x&namespace=*") shouldBe
+      "OpenSearchParams(\"x\").namespaceAll().toRequest"
+    query("action=undelete&title=T&timestamps=2007-07-03T22:00:45Z|2007-07-02T19:48:56Z") shouldBe
+      ImportInstant + "\n" +
+      "UndeleteParams(\"T\").timestamps(Instant.parse(\"2007-07-03T22:00:45Z\"), " +
+      "Instant.parse(\"2007-07-02T19:48:56Z\")).toRequest"
+    query("action=query&titles=%1FA|B%1FC&redirects=1") shouldBe
+      "QueryParams().titles(\"A|B\", \"C\").redirects().toRequest"
+  }
+
+  it should "write an open enumeration's unknown value as a string" in {
+    query("action=query&prop=revisions&titles=T&rvslots=main|extra") shouldBe
+      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).titles(\"T\").toParams ++ " +
+      "RevisionsParams().slots(RevisionsParams.Slots.Main, \"extra\").toParams)"
+  }
+
+  it should "write a templated parameter with its variables first" in {
+    query("action=query&prop=revisions&titles=T&rvcontentformat-main=text/x-wiki") should include(
+      "RevisionsParams().contentformatSlot(\"main\", RevisionsParams.ContentformatSlot.TextXWiki)"
+    )
+  }
+
+  it should "fall back to param for an unknown parameter, a dynamic one and a malformed value" in {
+    query("action=query&list=categorymembers&cmtitle=C&cmfoo=1") should include(
+      "CategoryMembersParams().title(\"C\").param(\"cmfoo\", ParamValue.Single(\"1\"))"
+    )
+    query(
+      "action=clientlogin&username=Example&logintoken=123ABC&loginreturnurl=http://example.org/"
+    ) shouldBe
+      ImportParamValue + "\n" +
+      "ClientLoginParams(\"123ABC\").param(\"username\", ParamValue.Single(\"Example\"))" +
+      ".returnurl(\"http://example.org/\").toRequest"
+    query("action=query&list=categorymembers&cmtitle=C&cmpageid=abc&cmstart=now") should include(
+      ".param(\"cmpageid\", ParamValue.Single(\"abc\")).param(\"cmstart\", ParamValue.Single(\"now\"))"
+    )
+  }
+
+  it should "keep a multi-value whose typed values would not send its wire value" in {
+    // A lone U+001F splits into no values, which a setter would send as "", not as U+001F.
+    val separator = Snippet.literal("\u001f")
+    Snippet.render(ApiRequest("query", "titles" -> Single("\u001f")), docs, off) shouldBe
+      ImportParamValue + "\n" +
+      s"QueryParams().param(\"titles\", ParamValue.Single($separator)).toRequest"
+    Snippet.render(ApiRequest("query", "titles" -> Single("\u001fA")), docs, off) should include(
+      ".param(\"titles\", ParamValue.Single(" + Snippet.literal("\u001fA") + "))"
+    )
+    // The same for an argument: the module is written as its pairs.
+    Snippet.render(
+      ApiRequest("protect", "title" -> Single("A"), "protections" -> Single("\u001f")),
+      docs,
+      off
+    ) should include(s"\"protections\" -> ParamValue.Single($separator)")
+    // A value the setter sends as it is keeps the typed form.
+    Snippet.render(ApiRequest("query", "titles" -> Single("\u001fA|B")), docs, off) shouldBe
+      "QueryParams().titles(\"A|B\").toRequest"
+    Snippet.render(ApiRequest("query", "titles" -> Single("A|")), docs, off) shouldBe
+      "QueryParams().titles(\"A\", \"\").toRequest"
+  }
+
+  it should "fall back to param for an internal value of an enumeration" in {
+    val mixed = ApiDocs(Vector("bare", "core"))
+    val code = Snippet.render(
+      "query",
+      Query.parse(
+        "action=query&list=categorymembers&cmtitle=Category:Example&cmtype=page|hidden",
+        mixed
+      ),
+      mixed,
+      off
+    )
+    code shouldBe
+      ImportParamValue + "\n" +
+      "// import ua.org.wikimedia.mediawiki4s.bare.generated.CategoryMembersParams\n" +
+      "QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).toParams ++ " +
+      "CategoryMembersParams(\"Category:Example\").param(\"cmtype\", " +
+      "ParamValue.Multi(Seq(\"page\", \"hidden\"))).toParams)"
+  }
+
+  it should "write a module that cannot take its arguments as raw parameters" in {
+    query("action=emailuser&target=WikiSysop&text=Content&token=123ABC") shouldBe
+      ImportParamValue + "\n" +
+      "EmailUserParams.meta.request(Vector(\"target\" -> ParamValue.Single(\"WikiSysop\"), " +
+      "\"text\" -> ParamValue.Single(\"Content\"), \"token\" -> ParamValue.Single(\"123ABC\")))"
+    query("action=imagerotate&rotation=45&titles=File:A.png") should include(
+      "\"rotation\" -> ParamValue.Single(\"45\")"
+    )
+    query("action=nosuchaction&a=b") shouldBe
+      ImportParamValue + "\n" + "ApiRequest(\"nosuchaction\", \"a\" -> ParamValue.Single(\"b\"))"
+  }
+
+  it should "give the main module's parameters to MainParams" in {
+    query("action=query&meta=siteinfo&uselang=de") shouldBe
+      "QueryParams.meta.request(QueryParams().meta(QueryParams.Meta.Siteinfo).toParams ++ " +
+      "MainParams().uselang(\"de\").toParams)"
+  }
+
+  it should "escape a string literal" in {
+    Snippet.render(
+      "opensearch",
+      Vector("search" -> Single("a\"b\\c\u0001d\u200ee\nКиїв \\u0041")),
+      docs,
+      off
+    ) shouldBe
+      "OpenSearchParams(\"a\\\"b\\\\c\\u0001d\\u200ee\\u000aКиїв \\\\u0041\").toRequest"
+  }
+
+  it should "write a pack's class with its import" in {
+    query("action=wbgetentities&ids=Q1|Q2&props=labels&languagefallback=") shouldBe
+      "// import ua.org.wikimedia.mediawiki4s.wikibase.generated.WbGetEntitiesParams\n" +
+      "WbGetEntitiesParams().ids(\"Q1\", \"Q2\").props(WbGetEntitiesParams.Props.Labels)" +
+      ".languagefallback().toRequest"
+    query("action=query&prop=globalusage&titles=File:Example.jpg&gulimit=5&guprop=url") shouldBe
+      "// import ua.org.wikimedia.mediawiki4s.wikimedia.generated.GlobalUsageParams\n" +
+      "QueryParams.meta.request(QueryParams().prop(\"globalusage\").titles(\"File:Example.jpg\").toParams ++ " +
+      "GlobalUsageParams().limit(5).prop(GlobalUsageParams.Prop.Url).toParams)"
+  }
+
+  it should "render an ApiRequest, dropping an action parameter" in {
+    Snippet.render(OpenSearchParams("Example").limitMax().toRequest, docs, off) shouldBe
+      "OpenSearchParams(\"Example\").limitMax().toRequest"
+    Snippet.render(
+      "opensearch",
+      Vector("action" -> Single("opensearch"), "search" -> Single("x")),
+      docs,
+      off
+    ) shouldBe
+      "OpenSearchParams(\"x\").toRequest"
+  }
+
+  it should "render every example of the core set" in {
+    val examples = docs.modules.filter(_.set == "core").flatMap(_.examples)
+    examples should not be empty
+    examples.foreach(example => query(example.query) should not be empty)
+  }
+
+  // The code below is what `render` writes, compiled here as it is: it builds the same parameters.
+
+  it should "write code that compiles and builds the request" in {
+    val one = Snippet.render(
+      "undelete",
+      Query.parse("action=undelete&title=T&timestamps=2007-07-03T22:00:45Z", docs).drop(1),
+      docs,
+      off
+    )
+    one shouldBe ImportInstant + "\n" +
+      "UndeleteParams(\"T\").timestamps(Instant.parse(\"2007-07-03T22:00:45Z\")).toRequest"
+    val built: ApiRequest =
+      UndeleteParams("T").timestamps(Instant.parse("2007-07-03T22:00:45Z")).toRequest
+    wire(built.params) shouldBe Map("title" -> "T", "timestamps" -> "2007-07-03T22:00:45Z")
+
+    val q = "action=query&generator=categorymembers&gcmtitle=C&gcmtype=page|bogus&prop=revisions" +
+      "&rvslots=main|extra&rvcontentformat-main=text/x-wiki&export=&pageids=7&titles=%1FA|B%1FC" +
+      "&uselang=de&gcmnamespace=*"
+    val params = Query.parse(q, docs)
+    query(q) shouldBe ImportParamValue + "\n" +
+      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).`export`().pageids(7L)" +
+      ".titles(\"A|B\", \"C\").toParams ++ CategoryMembersParams().title(\"C\")" +
+      ".param(\"cmtype\", ParamValue.Multi(Seq(\"page\", \"bogus\"))).namespaceAll().toGeneratorParams ++ " +
+      "RevisionsParams().slots(RevisionsParams.Slots.Main, \"extra\")" +
+      ".contentformatSlot(\"main\", RevisionsParams.ContentformatSlot.TextXWiki).toParams ++ " +
+      "MainParams().uselang(\"de\").toParams)"
+    val combined: ApiRequest = QueryParams.meta.request(
+      QueryParams()
+        .prop(QueryParams.Prop.Revisions)
+        .`export`()
+        .pageids(7L)
+        .titles("A|B", "C")
+        .toParams ++ CategoryMembersParams()
+        .title("C")
+        .param("cmtype", ParamValue.Multi(Seq("page", "bogus")))
+        .namespaceAll()
+        .toGeneratorParams ++ RevisionsParams()
+        .slots(RevisionsParams.Slots.Main, "extra")
+        .contentformatSlot("main", RevisionsParams.ContentformatSlot.TextXWiki)
+        .toParams ++ MainParams().uselang("de").toParams
+    )
+    wire(combined.params) shouldBe wire(params.filterNot((name, _) => name == "action"))
+
+    val raw: ApiRequest = ApiRequest(
+      "emailuser",
+      "target" -> ParamValue.Single("WikiSysop"),
+      "flag" -> ParamValue.Flag,
+      "many" -> ParamValue.Multi(Seq("a", "b"))
+    )
+    Snippet.render(raw, docs, off) shouldBe ImportParamValue + "\n" +
+      "EmailUserParams.meta.request(Vector(\"target\" -> ParamValue.Single(\"WikiSysop\"), " +
+      "\"flag\" -> ParamValue.Flag, \"many\" -> ParamValue.Multi(Seq(\"a\", \"b\"))))"
+    val rawBuilt: ApiRequest = EmailUserParams.meta.request(
+      Vector(
+        "target" -> ParamValue.Single("WikiSysop"),
+        "flag" -> ParamValue.Flag,
+        "many" -> ParamValue.Multi(Seq("a", "b"))
+      )
+    )
+    rawBuilt.params shouldBe raw.params
+    flags(rawBuilt) shouldBe flags(EmailUserParams("WikiSysop", "s", "t").toRequest)
+
+    val commented: ApiRequest = QueryParams.meta.request(
+      QueryParams() // Fetch data from and about MediaWiki.
+        .list(QueryParams.List.Categorymembers)
+        .toParams ++
+        CategoryMembersParams() // List all pages in a given category.
+          .title("Category:Physics") // Which category to enumerate (required).
+          .toParams
+    )
+    wire(commented.params) shouldBe Map(
+      "list" -> "categorymembers",
+      "cmtitle" -> "Category:Physics"
+    )
+  }
+
+  "Query.parse" should "parse percent-encoding, +, | and \u001f, and flags" in {
+    Query.parse("action=query&titles=A%20B|C+D&redirects=&indexpageids=1", docs) shouldBe
+      Vector(
+        "action" -> Single("query"),
+        "titles" -> Multi(Seq("A B", "C D")),
+        "redirects" -> Flag,
+        "indexpageids" -> Flag
+      )
+    Query.parse("action=query&titles=%1FA|B%1FC", docs)(1) shouldBe ("titles" -> Multi(
+      Seq("A|B", "C")
+    ))
+  }
+
+  it should "decode an escape only of two ASCII hex digits" in {
+    Query.decode("a%41b") shouldBe "aAb"
+    Query.decode("a%\uFF11\uFF11b") shouldBe "a%\uFF11\uFF11b"
+    Query.decode("a%\u0661\u0662b") shouldBe "a%\u0661\u0662b"
+  }
+
+  "Query.request" should "build a query's request, its action apart" in {
+    Query.request("action=query&list=categorymembers&cmtitle=A&action=x", docs) shouldBe Some(
+      ApiRequest(
+        "query",
+        "list" -> Multi(Seq("categorymembers")),
+        "cmtitle" -> Single("A")
+      )
+    )
+    Query.request("list=categorymembers&cmtitle=A", docs) shouldBe None
+    Query.request("action=&list=categorymembers", docs) shouldBe None
+  }
+
+  "Query.parse" should "split only a parameter the docs know as multi" in {
+    Query.parse("action=query&list=categorymembers&cmtitle=A|B&cmtype=page|subcat", docs) shouldBe
+      Vector(
+        "action" -> Single("query"),
+        "list" -> Multi(Seq("categorymembers")),
+        "cmtitle" -> Single("A|B"),
+        "cmtype" -> Multi(Seq("page", "subcat"))
+      )
+    Query.parse("list=categorymembers&cmtype=page|subcat", docs) shouldBe
+      Vector("list" -> Single("categorymembers"), "cmtype" -> Single("page|subcat"))
+  }
+
+  it should "split the parameters of a generator and keep what does not decode" in {
+    Query.parse(
+      "action=query&generator=categorymembers&gcmtype=page|file&x=100%&e=&&y",
+      docs
+    ) shouldBe
+      Vector(
+        "action" -> Single("query"),
+        "generator" -> Single("categorymembers"),
+        "gcmtype" -> Multi(Seq("page", "file")),
+        "x" -> Single("100%"),
+        "e" -> Single(""),
+        "y" -> Single("")
+      )
+    Query.parse("action=query&titles=&redirects=yes&t=%C3%A9%E2", docs) shouldBe
+      Vector(
+        "action" -> Single("query"),
+        "titles" -> Multi(Seq.empty),
+        "redirects" -> Single("yes"),
+        "t" -> Single("é\uFFFD")
+      )
+  }
