@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */

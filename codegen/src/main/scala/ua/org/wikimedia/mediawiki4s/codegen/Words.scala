@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import scala.jdk.CollectionConverters.*
+
 /** How the API's vocabulary splits into words, for every emitter. Nothing here knows a target
   * language: no keywords, no case conventions, no quoting.
   *
@@ -30,13 +32,14 @@ object Words:
 
   def split(text: String): Vector[String] =
     val words = Vector.newBuilder[String]
-    val current = new java.lang.StringBuilder
+    val current = new StringBuilder
     def flush(): Unit =
       if current.length > 0 then
         words += current.toString
-        current.setLength(0)
+        current.clear()
     text.codePoints().forEach { cp =>
-      if Character.isLetterOrDigit(cp) then current.appendCodePoint(cp) else flush()
+      if Character.isLetterOrDigit(cp) then current ++= Character.toString(cp)
+      else flush()
     }
     flush()
     words.result()
@@ -61,21 +64,18 @@ object Words:
           .map(v => java.util.regex.Pattern.quote("{" + v + "}"))
           .mkString("|")
       )
-      val found = Vector.newBuilder[String]
-      val parts = Vector.newBuilder[String]
-      val matcher = token.matcher(name)
-      var from = 0
-      while matcher.find() do
-        found += matcher.group().drop(1).dropRight(1)
-        parts += name.substring(from, matcher.start)
-        from = matcher.end
-      parts += name.substring(from)
-      if found.result() != declared then
+      val matches = token.matcher(name).results().toList.asScala.toVector
+      val found = matches.map(_.group().drop(1).dropRight(1))
+      // The literal pieces: before the first token, between two, after the last.
+      val parts = (0 +: matches.map(_.end)).zip(matches.map(_.start) :+ name.length).map {
+        (from, to) => name.substring(from, to)
+      }
+      if found != declared then
         throw IllegalArgumentException(
           s"the template variables ${declared.map(v => "{" + v + "}").mkString("(", ", ", ")")} " +
             s"are not the tokens of the name ${Naming.stringLiteral(name)} in that order"
         )
-      parts.result()
+      parts
 
   /** The words of a possibly templated name, and the words of its declared variables, whose tokens
     * the name must hold. A `-` next to a variable is a separator like any other. Throws
@@ -100,13 +100,13 @@ object Words:
   /** The words of a value, with each `*` as the word `all`. */
   private def starredWords(wire: String): Vector[String] =
     val out = Vector.newBuilder[String]
-    val current = new java.lang.StringBuilder
+    val current = new StringBuilder
     def flush(): Unit =
       if current.length > 0 then
         out += current.toString
-        current.setLength(0)
+        current.clear()
     wire.codePoints().forEach { cp =>
-      if Character.isLetterOrDigit(cp) then current.appendCodePoint(cp)
+      if Character.isLetterOrDigit(cp) then current ++= Character.toString(cp)
       else
         flush()
         if cp == '*' then out += "all"

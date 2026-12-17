@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import scala.collection.immutable.SortedMap
+
 /** The files of one set, by name, and what the generation had to say. */
 final case class Generated(
     main: Map[String, String],
@@ -21,17 +23,18 @@ object Generator:
       set.modules.filter(ApiModel.isGenerated).sortBy(_.path).map(ApiModel.module(_, open))
     if models.isEmpty then Generated(Map.empty, Map.empty, Vector.empty)
     else
-      val rendered = models.map(m => m -> Renderer.render(config.name, config.pkg, m, names))
+      val rendered =
+        models.map(m => RenderedModule(m, Renderer.render(config.name, config.pkg, m, names)))
       val registry = config.registry
       if !Naming.isIdentifier(registry) then
         throw GenerationError(
           s"set ${config.name}: the registry name ${Naming.stringLiteral(registry)} is not an identifier"
         )
-      val taken = rendered.map((m, r) => r.className -> s"module ${m.path}").toMap
-      rendered.groupBy(_._2.className).toVector.sortBy(_._1).foreach { (cls, group) =>
-        if group.size > 1 then
+      val taken = rendered.map(r => r.output.className -> s"module ${r.module.path}").toMap
+      SortedMap.from(rendered.groupMap(_.output.className)(_.module.path)).foreach { (cls, paths) =>
+        if paths.size > 1 then
           throw GenerationError(
-            s"the modules ${group.map(_._1.path).sorted.mkString(" and ")} both get the class " +
+            s"the modules ${paths.sorted.mkString(" and ")} both get the class " +
               s"$cls: name one of them in module-names.tsv"
           )
       }
@@ -42,11 +45,13 @@ object Generator:
             "module-names.tsv"
         )
       }
-      val main = rendered.map((_, r) => s"${r.className}.scala" -> r.source).toMap +
-        (s"$registry.scala" -> registryFile(config, rendered.map(_._2.className)))
+      val main = rendered.map(r => s"${r.output.className}.scala" -> r.output.source).toMap +
+        (s"$registry.scala" ->
+          registryFile(config, rendered.map(_.output.className), models.exists(_.deprecated)))
       val test = Map(s"${registry}Examples.scala" -> examplesFile(config, rendered))
-      val warnings = rendered.flatMap { (m, r) =>
-        r.warnings.map(w => if w.startsWith(m.path) then w else s"${m.path}: $w")
+      val warnings = rendered.flatMap { r =>
+        val path = r.module.path
+        r.output.warnings.map(w => if w.startsWith(path) then w else s"$path: $w")
       }
       Generated(main, test, warnings)
 
@@ -55,27 +60,49 @@ object Generator:
       "// Do not edit: change the snapshot or the generator, then regenerate.\n" +
       ScalaText.packageClause(config.pkg)
 
-  private def registryFile(config: SetConfig, classes: Vector[String]): String =
+  /** The `@nowarn` for deprecation and its line break, only when something deprecated is used: an
+    * unused `@nowarn` is itself a warning (`-Wunused`), fatal with `-Werror`.
+    */
+  private def noWarn(used: Boolean): String = if used then s"$NoWarn\n" else ""
+
+  /** Whether the module, one of its parameters or one of their values is deprecated. */
+  private def usesDeprecated(m: ApiModule): Boolean =
+    m.deprecated || m.allParameters.exists { p =>
+      p.deprecated || (p.kind match
+        case ParamKind.Enumeration(values, _) => values.exists(_.deprecated)
+        case _                                => false)
+    }
+
+  private def registryFile(
+      config: SetConfig,
+      classes: Vector[String],
+      deprecated: Boolean
+  ): String =
     val entries = classes.map(c => s"    $c.meta").mkString(",\n")
     Vector(
       header(config),
-      "import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}",
+      "import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta\n" +
+        "import ua.org.wikimedia.mediawiki4s.modules.ModuleSet",
       s"/** The modules of the set ${ScalaText.comment(config.name)}, in path order. */\n" +
-        s"$NoWarn\nobject ${config.registry} extends ModuleSet:\n\n" +
+        s"${noWarn(deprecated)}object ${config.registry} extends ModuleSet:\n\n" +
         s"  val modules: Vector[ModuleMeta] = Vector(\n$entries\n  )"
     ).mkString("", "\n\n", "\n")
 
-  private def examplesFile(config: SetConfig, rendered: Vector[(ApiModule, Rendered)]): String =
+  /** A module with what the renderer wrote for it. */
+  private final case class RenderedModule(module: ApiModule, output: Rendered)
+
+  private def examplesFile(config: SetConfig, rendered: Vector[RenderedModule]): String =
     val entries = rendered
-      .map { (m, r) =>
+      .map { case RenderedModule(module, output) =>
         val files =
-          if m.hasUpload then s"() => (${r.example}).toFiles.map(_.name)" else "() => Vector.empty"
+          if module.hasUpload then s"() => (${output.example}).toFiles.map(_.name)"
+          else "() => Vector.empty"
         val request =
-          if m.group == ApiGroup.Action then s"() => Some((${r.example}).toRequest)"
+          if module.group == ApiGroup.Action then s"() => Some((${output.example}).toRequest)"
           else "() => None"
-        s"    ParamsExample(\n      ${Naming.stringLiteral(m.path)},\n" +
-          s"      () => (${r.example}).toParams,\n      $files,\n" +
-          s"      () => ${r.exampleEnums},\n      $request\n    )"
+        s"    ParamsExample(\n      ${Naming.stringLiteral(module.path)},\n" +
+          s"      () => (${output.example}).toParams,\n      $files,\n" +
+          s"      () => ${output.exampleEnums},\n      $request\n    )"
       }
       .mkString(",\n")
     Vector(
@@ -83,6 +110,6 @@ object Generator:
       "import ua.org.wikimedia.mediawiki4s.modules.ParamsExample",
       s"/** One example per module of the set ${ScalaText.comment(config.name)}, in path order: its " +
         "class built with every setter\n  * called once, the wire values of its enums and its request.\n  */\n" +
-        s"$NoWarn\nobject ${config.registry}Examples:\n\n" +
+        s"${noWarn(rendered.exists(r => usesDeprecated(r.module)))}object ${config.registry}Examples:\n\n" +
         s"  val all: Vector[ParamsExample] = Vector(\n$entries\n  )"
     ).mkString("", "\n\n", "\n")

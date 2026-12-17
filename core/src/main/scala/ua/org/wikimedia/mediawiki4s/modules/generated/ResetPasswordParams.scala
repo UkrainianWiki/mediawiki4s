@@ -2,8 +2,12 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.modules.generated
 
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
-import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
+import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
+import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
+import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
 /** Parameters of `resetpassword`. */
 final class ResetPasswordParams private (private val underlying: Vector[(String, ParamValue)]):
@@ -27,10 +31,11 @@ final class ResetPasswordParams private (private val underlying: Vector[(String,
   def toParams: Vector[(String, ParamValue)] = underlying
 
   /** The value set for this wire name, if any. */
-  def get(wireName: String): Option[ParamValue] = underlying.find(_._1 == wireName).map(_._2)
+  def get(wireName: String): Option[ParamValue] =
+    underlying.collectFirst { case (name, value) if name == wireName => value }
 
   /** Whether a value is set for this wire name. */
-  def contains(wireName: String): Boolean = underlying.exists(_._1 == wireName)
+  def contains(wireName: String): Boolean = underlying.exists((name, _) => name == wireName)
 
   /** The request of this action, as `ModuleMeta.request` builds it. */
   def toRequest: ApiRequest = ResetPasswordParams.meta.request(underlying)

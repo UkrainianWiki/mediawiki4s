@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
+
 import scala.annotation.tailrec
+
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.Wiki

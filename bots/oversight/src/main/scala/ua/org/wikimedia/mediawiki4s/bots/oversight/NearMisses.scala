@@ -2,7 +2,9 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+
 import scala.util.chaining.*
+
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
@@ -18,8 +20,7 @@ private[oversight] final class NearMisses:
   def count: Int = keys.size
 
   def note(key: String, matcher: Matcher, texts: Iterable[String]): Unit =
-    if texts.exists(t => matcher.nearMisses(t) > 0) then
-      val _ = keys.add(key)
+    if texts.exists(t => matcher.nearMisses(t) > 0) then keys.add(key): Unit
 
   override def toString: String = s"NearMisses($count)"
 

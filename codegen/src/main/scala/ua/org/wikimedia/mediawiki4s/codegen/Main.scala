@@ -2,13 +2,15 @@ package ua.org.wikimedia.mediawiki4s.codegen
 
 import java.io.PrintStream
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path}
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
-import sttp.client4.{DefaultSyncBackend, SyncBackend}
+import sttp.client4.DefaultSyncBackend
+import sttp.client4.SyncBackend
 import sttp.model.Uri
 
 /** The generator's commands: `snapshot {set} [{endpoint}]`, `generate` and `coverage`. */
@@ -29,29 +31,38 @@ object Main:
       err: PrintStream,
       generator: Path => Vector[String] = generate
   ): Int =
+    // Main is the command line's edge, where the tool prints (each print carries the marker).
     def failing(body: => Unit): Int =
       try
         body
         0
       catch
         case NonFatal(e) =>
-          err.println(oneLine(e))
+          err.println(oneLine(e)) // scalafix:ok DisableSyntax.println
           1
     def crawl(set: String, endpoint: Option[String]) = failing {
       val backend = DefaultSyncBackend()
-      try snapshot(root, set, endpoint, sys.env, backend, LocalDate.now())
+      try
+        snapshot(root, set, endpoint, sys.env, backend, LocalDate.now()): Unit
       finally backend.close()
     }
     args match
       case List("snapshot", set)           => crawl(set, None)
       case List("snapshot", set, endpoint) => crawl(set, Some(endpoint))
       case List("generate")                =>
-        failing(generator(root).foreach(w => err.println(s"warning: ${oneLine(w)}")))
+        failing(
+          generator(root).foreach { w =>
+            err.println(s"warning: ${oneLine(w)}") // scalafix:ok DisableSyntax.println
+          }
+        )
       case List("coverage") =>
         failing(Coverage.write(root, ModuleNames.load()))
       case _ =>
-        err.println(Usage)
-        2
+        err.println(Usage) // scalafix:ok DisableSyntax.println
+        UsageExit
+
+  /** The exit code of a command line the tool does not know. */
+  private val UsageExit = 2
 
   private def oneLine(e: Throwable): String =
     oneLine(Option(e.getMessage).filter(_.nonEmpty).getOrElse(e.toString))
@@ -86,7 +97,7 @@ object Main:
         )
         if !target.host.exists(loopback) then
           throw CrawlError(
-            s"set $set reads the local container, but $target is not on a loopback host"
+            s"set $set reads the local container, but ${target.toString} is not on a loopback host"
           )
         (target, env.getOrElse("MEDIAWIKI4S_USER_AGENT", DefaultContainerAgent))
       else
@@ -117,17 +128,24 @@ object Main:
     )
     val modules = manifest("modules").arr.size
     val dropped = manifest("droppedKeys").arr.map(_.str)
+    // The crawl's one line of output, at the command line's edge.
     println(
       s"snapshots/$set: $modules modules of MediaWiki ${crawl.mediawiki}; dropped keys: " +
         s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
         (if changed then "changed" else "unchanged")
-    )
+    ) // scalafix:ok DisableSyntax.println
     changed
 
   /** Generates every set under `snapshots/` that has a `set.json` and returns the warnings. Every
     * set is generated, and every output directory checked, before any file is written, so a failure
     * leaves all of them as they were. A set's `output` and `testOutput` are paths inside `root`.
     */
+  /** One set's generated files and the directories its main and test files go to. */
+  private final case class SetOutput(output: Path, testOutput: Path, files: Generated)
+
+  /** Files of one kind (main or test) and the directory they go to. */
+  private final case class Target(directory: Path, files: Map[String, String])
+
   def generate(root: Path): Vector[String] =
     val snapshots = root.resolve("snapshots")
     val sets =
@@ -152,23 +170,26 @@ object Main:
         throw GenerationError(s"snapshots/$name/set.json names the set ${set.config.name}")
       val output = inside(root, name, "output", set.config.output)
       val testOutput = inside(root, name, "testOutput", set.config.testOutput)
-      (name, output, testOutput, Generator.generate(set, names, open))
+      SetOutput(output, testOutput, Generator.generate(set, names, open))
     }
-    val targets = generated.flatMap { (name, output, testOutput, g) =>
+    val targets = generated.flatMap { set =>
       Vector(
-        Option.when(g.main.nonEmpty)((name, output, g.main)),
-        Option.when(g.test.nonEmpty)((name, testOutput, g.test))
+        Option.when(set.files.main.nonEmpty)(Target(set.output, set.files.main)),
+        Option.when(set.files.test.nonEmpty)(Target(set.testOutput, set.files.test))
       ).flatten
     }
-    targets.groupBy(_._2).toVector.sortBy(_._2.toString).foreach { (directory, group) =>
-      if group.size > 1 then
+    targets
+      .groupBy(_.directory)
+      .collect { case (directory, group) if group.size > 1 => directory }
+      .minByOption(_.toString)
+      .foreach { directory =>
         throw GenerationError(
-          s"${root.relativize(directory)} is the output of more than one set or kind of file"
+          s"${root.relativize(directory).toString} is the output of more than one set or kind of file"
         )
-    }
-    val plans = targets.map((_, directory, files) => Output.plan(directory, files))
+      }
+    val plans = targets.map(target => Output.plan(target.directory, target.files))
     plans.foreach(Output.apply)
-    generated.flatMap(_._4.warnings)
+    generated.flatMap(_.files.warnings)
 
   /** `value` of a set's `key`, resolved against `root`, which it must not leave. */
   private def inside(root: Path, set: String, key: String, value: String): Path =
@@ -186,7 +207,7 @@ object Main:
     val parts = base.relativize(resolved)
     (1 to parts.getNameCount).map(n => base.resolve(parts.subpath(0, n))).foreach { prefix =>
       if Files.isSymbolicLink(prefix) then
-        throw bad(s"goes through the symbolic link ${base.relativize(prefix)}")
+        throw bad(s"goes through the symbolic link ${base.relativize(prefix).toString}")
     }
     resolved
 

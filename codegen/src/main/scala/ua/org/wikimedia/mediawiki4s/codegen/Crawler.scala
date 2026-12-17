@@ -40,20 +40,16 @@ object Crawler:
   private val Version = raw"[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*".r
 
   /** A release (`1.43.13`) or a pre-release (`1.46.0-wmf.3`): the whole string, no whitespace. */
-  def isVersion(text: String): Boolean = text.length <= 40 && Version.matches(text)
+  def isVersion(text: String): Boolean = text.length <= MaxVersionLength && Version.matches(text)
+
+  /** The longest version string taken as one. */
+  private val MaxVersionLength = 40
 
   /** Reads a body of at most `max` bytes, and no more than `max + 1` of a longer one. */
   private[codegen] def readLimited(in: java.io.InputStream, max: Int): String =
-    val out = new java.io.ByteArrayOutputStream
-    val buffer = new Array[Byte](8192)
-    var total = 0L
-    var n = in.read(buffer, 0, math.min(buffer.length.toLong, max.toLong + 1 - total).toInt)
-    while n >= 0 do
-      total += n
-      if total > max then throw CrawlError(s"a response is over the cap maxBodyBytes = $max")
-      out.write(buffer, 0, n)
-      n = in.read(buffer, 0, math.min(buffer.length.toLong, max.toLong + 1 - total).toInt)
-    out.toString(java.nio.charset.StandardCharsets.UTF_8)
+    val bytes = in.readNBytes(math.min(max.toLong + 1, Int.MaxValue.toLong).toInt)
+    if bytes.length > max then throw CrawlError(s"a response is over the cap maxBodyBytes = $max")
+    new String(bytes, java.nio.charset.StandardCharsets.UTF_8)
 
   /** The version of the wiki, then `main` and every module reachable through `submodules`. */
   def crawl(
@@ -77,7 +73,9 @@ object Crawler:
             val reason = Option(e.cause).fold(e.getClass.getSimpleName)(c =>
               s"${c.getClass.getSimpleName}: ${c.getMessage}"
             )
-            throw CrawlError(s"$what: cannot reach $endpoint: ${Shown(reason, Shown.ListLength)}")
+            throw CrawlError(
+              s"$what: cannot reach ${endpoint.toString}: ${Shown(reason, Shown.ListLength)}"
+            )
       if response.code.isRedirect then
         // only the host: a redirect's path or query may carry anything
         val target = response.header("Location").flatMap(Uri.parse(_).toOption).flatMap(_.host)
@@ -113,15 +111,14 @@ object Crawler:
           s"siteinfo: no MediaWiki version in generator ${Shown(other.getOrElse("(none)"))}"
         )
 
-    var requests = 0
+    val requests = java.util.concurrent.atomic.AtomicInteger(0)
     val held = mutable.LinkedHashMap.empty[String, ujson.Value]
 
     /** Asks for `modules`; every path of `expected` must be in the reply. */
     def paraminfo(modules: Seq[String], expected: Seq[String]): Unit =
       val list = modules.mkString("|")
       val shownList = Shown(list, Shown.ListLength)
-      requests += 1
-      if requests > limits.maxRequests then
+      if requests.incrementAndGet() > limits.maxRequests then
         throw CrawlError(
           s"the crawl needs more than ${limits.maxRequests} paraminfo requests " +
             s"(cap maxRequests = ${limits.maxRequests}); the wiki keeps naming modules"
@@ -161,10 +158,10 @@ object Crawler:
         throw CrawlError(s"paraminfo did not return ${Shown.list(missing)}$warnings")
 
     paraminfo(Seq("main", "main+**"), expected = Seq("main"))
-    var missing = absent(held)
-    while missing.nonEmpty do
-      missing.grouped(BatchSize).foreach(batch => paraminfo(batch, expected = batch))
-      missing = absent(held)
+    Iterator
+      .continually(absent(held))
+      .takeWhile(_.nonEmpty)
+      .foreach(_.grouped(BatchSize).foreach(batch => paraminfo(batch, expected = batch)))
     Crawl(mediawiki, held.values.toVector)
 
   /** The `error` code or the `errors` codes of a reply, if it has any. */

@@ -79,7 +79,7 @@ object TestModules:
   def golden(name: String): String = resource(s"/golden/expected/$name.scala.txt")
 
   def resource(name: String): String =
-    val stream = getClass.getResourceAsStream(name)
-    require(stream != null, s"resource $name is missing")
+    val stream = Option(getClass.getResourceAsStream(name))
+      .getOrElse(throw IllegalArgumentException(s"resource $name is missing"))
     try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
     finally stream.close()
