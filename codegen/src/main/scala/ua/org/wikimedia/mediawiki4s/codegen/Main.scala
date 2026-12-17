@@ -115,7 +115,13 @@ object Main:
         })
         (target, env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent))
 
-    val crawl = Crawler.crawl(target, agent, backend)
+    val crawl = Crawler.crawl(
+      target,
+      agent,
+      backend,
+      CrawlLimits.Default,
+      Snapshot.keeps(config.moduleSources)
+    )
     config.mediawiki.foreach { expected =>
       if !crawl.mediawiki.startsWith(s"$expected.") then
         throw CrawlError(

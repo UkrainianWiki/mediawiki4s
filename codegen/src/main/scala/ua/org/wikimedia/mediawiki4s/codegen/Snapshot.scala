@@ -88,6 +88,7 @@ final case class SnapshotParam(
     subtypes: Vector[String],
     tokenType: Option[String],
     selectsSubmodules: Boolean,
+    submoduleParamPrefix: Option[String],
     templateVars: Vector[String]
 )
 
@@ -313,6 +314,11 @@ object Snapshot:
 
   private def printable(text: String): String = Shown(text)
 
+  /** Whether a set of these module sources keeps a module object: its `source` is one of them. */
+  def keeps(moduleSources: Vector[String]): ujson.Value => Boolean =
+    module =>
+      module.objOpt.flatMap(_.get("source")).exists(s => s.strOpt.exists(moduleSources.contains))
+
   /** Every kept module has a path that is one safe file name, and no two share one. */
   private def validatePaths(paths: Seq[Option[ujson.Value]]): Unit =
     val strings = paths.map {
@@ -387,6 +393,9 @@ object Snapshot:
     * string (`enumsAsString`) keeps none and the help file agrees with the module file. The help
     * then goes through `HelpFilter`, whose drops are the third part; a kept text that still names
     * an account through a user page (`HelpFilter.accountLink`) is refused, by its file and place.
+    * The kept help is checked against the module as written (`checkHelp`, as `read` checks it), so
+    * replies of the help passes that differ from the module pass (a deploy between them) are
+    * refused, and so is an entry of `excludedExamples` that names no example of the replies.
     */
   private def helpOf(
       kept: Vector[ujson.Obj],
@@ -394,7 +403,7 @@ object Snapshot:
       config: SetConfig
   ): Vector[(ModuleHelp, Vector[String], Vector[String])] =
     if help.isEmpty then throw IllegalArgumentException(s"$NoHelp; the crawl gave none")
-    kept.map { written =>
+    val helps = kept.map { written =>
       val path = written("path").str
       val reply = help.getOrElse(
         path,
@@ -406,14 +415,64 @@ object Snapshot:
           s"the help given for '${printable(path)}' is of '${printable(module.path)}'"
         )
       val (filtered, dropped) = HelpFilter(written, module, config)
+      val file = s"help/${printable(path)}.json"
       HelpFilter.accountLink(filtered).foreach { at =>
         throw IllegalArgumentException(
-          s"help/${printable(path)}.json: the text at ${printable(at)} names an account " +
+          s"$file: the text at ${printable(at)} names an account " +
             "outside the placeholders through a user page; nothing is written (make HelpFilter " +
             "drop it, or list the example in excludedExamples, and record again)"
         )
       }
-      (filtered, unpaired, dropped)
+      checkHelp(file, filtered, readModule(written))
+      (path, module.examples.size, (filtered, unpaired, dropped))
+    }
+    val examples = helps.map((path, count, _) => path -> count).toMap
+    config.excludedExamples.foreach { entry =>
+      val matches = entry match
+        case ExampleId(path, index) => examples.get(path).exists(count => index.toInt < count)
+        case _                      => false
+      if !matches then
+        throw IllegalArgumentException(
+          s"set.json: excludedExamples lists ${Shown.quoted(entry)}, which names no example of " +
+            "the modules the set keeps; nothing is written (an example's index is its place in " +
+            "the module's help, from 0)"
+        )
+    }
+    helps.map((_, _, result) => result)
+
+  /** An entry of `excludedExamples`: `{path}#{index}`. */
+  private val ExampleId = "(.+)#(0|[1-9][0-9]{0,8})".r
+
+  /** A help file agrees with its module file: it names each parameter once, only the module's
+    * parameters (plain or templated), and of each only the values the module file records. `at`
+    * names the help file in a message.
+    */
+  private def checkHelp(at: String, help: ModuleHelp, module: SnapshotModule): Unit =
+    val moduleFile = s"modules/${printable(module.path)}.json"
+    val parameters = (module.parameters ++ module.templated).map(p => p.name -> p).toMap
+    help.parameters
+      .map((name, _) => name)
+      .groupBy(identity)
+      .collect { case (name, list) if list.size > 1 => name }
+      .toVector
+      .sorted
+      .headOption
+      .foreach { name =>
+        throw IllegalArgumentException(s"$at: names parameter ${Shown.quoted(name)} more than once")
+      }
+    help.parameters.foreach { (pname, text) =>
+      val parameter = parameters.getOrElse(
+        pname,
+        throw IllegalArgumentException(
+          s"$at: parameter ${Shown.quoted(pname)} is not in $moduleFile"
+        )
+      )
+      text.values.foreach { (value, _) =>
+        if !parameter.values.contains(value) then
+          throw IllegalArgumentException(
+            s"$at: value ${Shown.quoted(value)} of ${Shown.quoted(pname)} is not in $moduleFile"
+          )
+      }
     }
 
   /** Writes modules, their help files and the manifest; returns true when a file was written or
@@ -430,7 +489,7 @@ object Snapshot:
       today: LocalDate
   ): Boolean =
     val normalised = modules
-      .filter(_.obj.get("source").exists(s => config.moduleSources.contains(s.str)))
+      .filter(keeps(config.moduleSources))
       .map(normalise)
       .map(n => n.copy(kept = enumsAsString(n.kept, config.enumsAsString.toSet)))
       .sortBy(_.kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
@@ -566,6 +625,7 @@ object Snapshot:
       subtypes = opt("subtypes").map(names).getOrElse(Vector.empty),
       tokenType = opt("tokentype").map(_.str),
       selectsSubmodules = p.value.contains("submodules"),
+      submoduleParamPrefix = opt("submoduleparamprefix").map(_.str),
       templateVars = templateVariables(module, p("name").str, p, templated)
     )
 
@@ -671,8 +731,9 @@ object Snapshot:
         )
 
   /** The help files of a set, each checked against its module file: its path is its file name and a
-    * module's, and it names only that module's parameters and their values. With `help` in the
-    * manifest every module has one; without it there is none.
+    * module's, and it names only that module's parameters, each once, and their values
+    * (`checkHelp`, which `write` runs on the help it writes). With `help` in the manifest every
+    * module has one; without it there is none.
     */
   private def readHelp(
       directory: Path,
@@ -694,22 +755,7 @@ object Snapshot:
         )
       val module =
         byPath.getOrElse(help.path, throw IllegalArgumentException(s"$at: no module file"))
-      val moduleFile = s"modules/${printable(module.path)}.json"
-      val parameters = (module.parameters ++ module.templated).map(p => p.name -> p).toMap
-      help.parameters.foreach { (pname, text) =>
-        val parameter = parameters.getOrElse(
-          pname,
-          throw IllegalArgumentException(
-            s"$at: parameter ${Shown.quoted(pname)} is not in $moduleFile"
-          )
-        )
-        text.values.foreach { (value, _) =>
-          if !parameter.values.contains(value) then
-            throw IllegalArgumentException(
-              s"$at: value ${Shown.quoted(value)} of ${Shown.quoted(pname)} is not in $moduleFile"
-            )
-        }
-      }
+      checkHelp(at, help, module)
       help.path -> help
     }.toMap
     if manifest.help then

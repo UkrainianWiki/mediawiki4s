@@ -48,6 +48,7 @@ object TestModules:
       subtypes = Vector.empty,
       tokenType = None,
       selectsSubmodules = false,
+      submoduleParamPrefix = None,
       templateVars = Variable.findAllMatchIn(name).map(_.group(1)).toVector
     )
 

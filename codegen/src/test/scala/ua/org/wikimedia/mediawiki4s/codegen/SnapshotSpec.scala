@@ -310,6 +310,23 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     set.manifest.modules shouldBe Vector("query+samples")
   }
 
+  it should "keep whether a parameter selects submodules, and their parameters' prefix" in {
+    val dir = tempDir()
+    Files.writeString(dir.resolve("set.json"), setJson)
+    val module = ujson.read(raw)
+    val prop = module("parameters").arr.find(_("name").str == "prop").get
+    prop("submodules") = ujson.Obj("ids" -> "query+ids", "title" -> "query+title")
+    prop("submoduleparamprefix") = "g"
+    written(dir, config, "1.43.5", Seq(module), LocalDate.parse("2026-11-30"))
+    Snapshot
+      .read(dir)
+      .modules
+      .head
+      .parameters
+      .map(p => (p.name, p.selectsSubmodules, p.submoduleParamPrefix)) shouldBe
+      Vector(("prop", true, Some("g")), ("limit", false, None))
+  }
+
   /** The set directory of one module file, as a crawl leaves it, with `edit` applied to it. */
   private def setWith(templated: ujson.Value => Unit): Path =
     val dir = tempDir()
@@ -723,6 +740,71 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     listing(dir) shouldBe Vector.empty
   }
 
+  it should "refuse help with a parameter the module as written lacks, before writing anything" in {
+    // the help passes read a module that the module pass did not (a deploy between the passes)
+    val dir = tempDir()
+    val reply = helpOf(ujson.read(raw))
+    for side <- Vector(reply.raw, reply.wikitext) do
+      side("parameters").arr += ujson.Obj("index" -> 9, "name" -> "nosuch", "type" -> "string")
+    val e = intercept[IllegalArgumentException] {
+      Snapshot.write(
+        dir,
+        config,
+        "1.43.5",
+        Seq(ujson.read(raw)),
+        Map("query+samples" -> reply),
+        LocalDate.parse("2026-11-30")
+      )
+    }
+    e.getMessage should (include("help/query+samples.json") and
+      include("parameter \"nosuch\" is not in modules/query+samples.json"))
+    listing(dir) shouldBe Vector.empty
+  }
+
+  /** The help replies of `raw` with one example: its query and its text in each reply. */
+  private def helpWithExample(): Map[String, HelpReply] =
+    val reply = helpOf(ujson.read(raw))
+    val query = "action=query&list=samples"
+    reply.raw("examples") = ujson.Arr(
+      ujson.Obj(
+        "query" -> query,
+        "description" -> ujson.Arr(ujson.Obj("key" -> "apihelp-example", "params" -> ujson.Arr()))
+      )
+    )
+    reply.wikitext("examples") = ujson.Arr(ujson.Obj("query" -> query, "description" -> "List."))
+    Map("query+samples" -> reply)
+
+  it should "refuse an excluded example that matches no example of the set, naming it" in {
+    for entry <- Vector("query+samples#1", "query+nosuch#0", "query+samples", "query+samples#x")
+    do
+      val dir = tempDir()
+      val e = intercept[IllegalArgumentException] {
+        Snapshot.write(
+          dir,
+          config.copy(excludedExamples = Vector("query+samples#0", entry)),
+          "1.43.5",
+          Seq(ujson.read(raw)),
+          helpWithExample(),
+          LocalDate.parse("2026-11-30")
+        )
+      }
+      e.getMessage should (include("excludedExamples") and include(s"\"$entry\""))
+      listing(dir) shouldBe Vector.empty
+  }
+
+  it should "drop an excluded example that matches one" in {
+    val dir = tempDir()
+    Snapshot.write(
+      dir,
+      config.copy(excludedExamples = Vector("query+samples#0")),
+      "1.43.5",
+      Seq(ujson.read(raw)),
+      helpWithExample(),
+      LocalDate.parse("2026-11-30")
+    ) shouldBe true
+    manifest(dir)("droppedExamples").arr.map(_.str) shouldBe Vector("query+samples#0")
+  }
+
   "read" should "fail when a help file has no module file" in {
     val dir = writtenSet()
     Files.copy(helpFile(dir, "query+samples"), helpFile(dir, "query+gone"))
@@ -755,6 +837,16 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       json("parameters").arr.find(_("name").str == "prop").get("values")(0)("value") = "nosuch"
     }
     readFailure(dir) should include("value \"nosuch\" of \"prop\"")
+  }
+
+  it should "fail when a help file names a parameter twice" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples") { json =>
+      val prop = json("parameters").arr.find(_("name").str == "prop").get
+      json("parameters").arr += ujson.copy(prop)
+    }
+    readFailure(dir) should
+      (include("help/query+samples.json") and include("parameter \"prop\" more than once"))
   }
 
   it should "fail when the manifest says help and a module has no help file" in {

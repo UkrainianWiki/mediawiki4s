@@ -300,7 +300,8 @@ Create `snapshots/{set}/set.json` with:
   text of them;
 - `excludedExamples` (optional): examples of the help to leave out, as `{path}#{index}` (the
   example's position in the module's help, from 0), for one the filter would keep but that must
-  not be recorded;
+  not be recorded; an entry that names no example of a module the set keeps fails the recording,
+  naming the entry;
 - `docsOutput` (optional): the directory, inside the repository, of the set's `docs.json`, one per
   set, under `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}`; without it no
   docs resource is written.

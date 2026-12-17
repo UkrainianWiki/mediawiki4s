@@ -14,7 +14,8 @@ import sttp.model.Uri
 final case class HelpReply(raw: ujson.Value, wikitext: ujson.Value)
 
 /** What a crawl read: the version the wiki reports, every module object (each path once), and the
-  * help replies of every one of those paths.
+  * help replies of every one of those paths that the crawl asked help for (`Crawler.crawl`'s
+  * `helpFor`).
   */
 final case class Crawl(
     mediawiki: String,
@@ -27,7 +28,7 @@ final case class Crawl(
   * @param maxRequests
   *   the `paraminfo` requests of a crawl, the module pass and both help passes together. A
   *   Wikimedia wiki answers `main+**` in one; the container needs a few rounds of 50 modules; each
-  *   help pass then asks every held path again, in batches of 50.
+  *   help pass then asks every held path the set keeps again, in batches of 50.
   * @param maxModules
   *   the modules a crawl may collect (Wikidata and Commons have a few hundred)
   * @param maxBodyBytes
@@ -65,12 +66,26 @@ object Crawler:
     if bytes.length > max then throw CrawlError(s"a response is over the cap maxBodyBytes = $max")
     new String(bytes, StandardCharsets.UTF_8)
 
-  /** The version of the wiki, then `main` and every module reachable through `submodules`. */
+  /** The version of the wiki, then `main` and every module reachable through `submodules`, with the
+    * help of every module.
+    */
   def crawl(
       endpoint: Uri,
       userAgent: String,
       backend: SyncBackend,
       limits: CrawlLimits = CrawlLimits.Default
+  ): Crawl = crawl(endpoint, userAgent, backend, limits, _ => true)
+
+  /** The same, asking help only for the modules `helpFor` keeps (`Snapshot.keeps` of the set's
+    * module sources): a module the set leaves out costs no help request, and a help pass that
+    * leaves it out does not stop the crawl.
+    */
+  def crawl(
+      endpoint: Uri,
+      userAgent: String,
+      backend: SyncBackend,
+      limits: CrawlLimits,
+      helpFor: ujson.Value => Boolean
   ): Crawl =
     def get(what: String, params: (String, String)*): ujson.Value =
       val uri = endpoint.addParams((params :+ ("format" -> "json") :+ ("formatversion" -> "2"))*)
@@ -183,7 +198,10 @@ object Crawler:
       .continually(absent(held))
       .takeWhile(_.nonEmpty)
       .foreach(_.grouped(BatchSize).foreach(batch => paraminfo(batch, expected = batch)))
-    val paths = TreeSet.from(held.keys).toVector
+    // Help only for the modules the set keeps: another module's help would cost requests, and a
+    // help pass that left it out would stop the crawl.
+    val paths =
+      TreeSet.from(held.collect { case (path, module) if helpFor(module) => path }).toVector
     val raw = helpPass(paths, RawHelp, ask, pathOf)
     val wikitext = helpPass(paths, WikitextHelp, ask, pathOf)
     val help = paths.map(path => path -> HelpReply(raw(path), wikitext(path))).toMap

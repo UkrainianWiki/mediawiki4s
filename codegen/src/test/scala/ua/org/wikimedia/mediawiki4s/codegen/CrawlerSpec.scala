@@ -132,6 +132,37 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       .foreach(_.contains("uselang") shouldBe false)
   }
 
+  it should "ask help only for the modules the set keeps" in {
+    val ext = mod("query+ext")
+    ext("source") = "Example"
+    val fake = wiki(
+      "MediaWiki 1.43.5",
+      Seq(mod("main", "query" -> "query"), mod("query", "ext" -> "query+ext"), ext)
+    )
+    val keeps = Snapshot.keeps(Vector("MediaWiki"))
+    val crawl = Crawler.crawl(Endpoint, Agent, fake.backend, CrawlLimits.Default, keeps)
+    crawl.modules.map(_("path").str) shouldBe Vector("main", "query", "query+ext")
+    crawl.help.keySet shouldBe Set("main", "query")
+    val help = fake.recorded.filter(_.get("helpformat").exists(_ != "none"))
+    help.map(_("modules")) shouldBe Vector("main|query", "main|query")
+  }
+
+  it should "not stop on a module the set leaves out that a help pass does not return" in {
+    val ext = mod("query+ext")
+    ext("source") = "Example"
+    val fake = FakeWiki { request =>
+      val params = request.uri.paramsMap
+      (params.get("modules"), params.get("helpformat")) match
+        case (None, _)               => json(siteinfo("MediaWiki 1.43.5"))
+        case (Some(_), Some("none")) => json(paraminfo(mod("main"), ext))
+        case (Some(_), Some(format)) => json(paraminfo(marked(mod("main"), Some(format))))
+        case (Some(_), None)         => json(ujson.Obj(), StatusCode.BadRequest)
+    }
+    val keeps = Snapshot.keeps(Vector("MediaWiki"))
+    Crawler.crawl(Endpoint, Agent, fake.backend, CrawlLimits.Default, keeps).help.keySet shouldBe
+      Set("main")
+  }
+
   it should "fail, writing nothing, when a help pass leaves out a module" in {
     val fake = FakeWiki { request =>
       val params = request.uri.paramsMap
