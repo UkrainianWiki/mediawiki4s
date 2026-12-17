@@ -186,19 +186,40 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
     Explain.check(ApiRequest("query", "titles" -> Multi(Seq("a|b"))), docs) shouldBe empty
   }
 
-  it should "refuse a multi-value for a single-valued parameter" in {
+  it should "refuse the U+001F form for a single-valued parameter" in {
     val search = param("opensearch", "search")
-    val multi = Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a|b"))), docs)
-    multi shouldBe Vector(Finding.NotMulti("search", "opensearch", search, Vector("a|b")))
-    multi.map(_.severity) shouldBe Vector(Severity.Refused)
-    multi.head.summary should startWith("Refused search (opensearch): ")
-    multi.head.summary should include("\"a|b\"")
-    Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a", "b"))), docs) shouldBe
-      Vector(Finding.NotMulti("search", "opensearch", search, Vector("a", "b")))
+    val marked = Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a|b"))), docs)
+    marked shouldBe
+      Vector(Finding.NotMulti("search", "opensearch", search, Vector("a|b"), MultiForm.Separated))
+    marked.map(_.severity) shouldBe Vector(Severity.Refused)
+    marked.head.summary should startWith("Refused search (opensearch): ")
+    marked.head.summary should include("\"a|b\"")
+    // A value sent in that form is refused before any other check of it.
     Explain.check(ApiRequest("opensearch", "search" -> Single("\u001fa")), docs) shouldBe
-      Vector(Finding.NotMulti("search", "opensearch", search, Vector("\u001fa")))
+      Vector(
+        Finding.NotMulti("search", "opensearch", search, Vector("\u001fa"), MultiForm.Separated)
+      )
     Explain.refusals(ApiRequest("opensearch", "search" -> Single("a|b")), docs) shouldBe empty
     Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a"))), docs) shouldBe empty
+  }
+
+  it should "warn of several values joined by | for a single-valued parameter" in {
+    val search = param("opensearch", "search")
+    val joined = Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a", "b"))), docs)
+    joined shouldBe
+      Vector(Finding.NotMulti("search", "opensearch", search, Vector("a", "b"), MultiForm.Joined))
+    joined.map(_.severity) shouldBe Vector(Severity.Warned)
+    joined.head.summary should startWith("Warned search (opensearch): ")
+    Explain.refusals(ApiRequest("opensearch", "search" -> Multi(Seq("a", "b"))), docs) shouldBe
+      empty
+    // The server reads the joined value as one value, which fails on its own finding.
+    val pageId = param(Members, "cmpageid")
+    val number = Explain.check(members("cmpageid" -> Multi(Seq("1", "2"))), docs)
+    number shouldBe Vector(
+      Finding.NotMulti("cmpageid", Members, pageId, Vector("1", "2"), MultiForm.Joined),
+      Finding.OutOfRange("cmpageid", Members, pageId, "1|2", RangeReason.NotWhole)
+    )
+    number.map(_.severity) shouldBe Vector(Severity.Warned, Severity.Refused)
   }
 
   it should "accept a valid request" in {

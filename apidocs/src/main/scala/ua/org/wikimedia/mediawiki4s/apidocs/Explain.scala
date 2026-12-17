@@ -42,6 +42,20 @@ enum RangeReason:
   /** A text longer than `maxBytes` (UTF-8) or `maxChars` (code points). */
   case TooLong
 
+/** How a multi-value reaches a single-valued parameter (`Finding.NotMulti`). */
+enum MultiForm:
+
+  /** Sent starting with U+001F (a value holding `|`, or one written so): MediaWiki 1.43 refuses it
+    * (`badvalue`, its message `notmulti`) before any other check of the value.
+    */
+  case Separated
+
+  /** Several values joined by `|`: the server reads them as one value, so the request does not send
+    * what it says, but it is not refused for that; the joined value is checked as one value (a
+    * number or a closed enumeration then fails on its own finding).
+    */
+  case Joined
+
 /** What the recorded parameters say is wrong with one parameter of a request. Each names the
   * parameter as the request sends it (`wireName`: `gsrsearch` for a generator's `srsearch`) and the
   * module whose parameter it is (`path`: `query+search`, `main`, the action's), carries the
@@ -84,15 +98,18 @@ enum Finding:
     */
   case NotAllowed(wireName: String, path: String, param: ParamDoc, values: Vector[String])
 
-  /** Several values, or a value in the multi-value form (starting with U+001F), for a parameter
-    * that takes one (`values`: those the request gives, or its one value as sent). Refused:
-    * MediaWiki refuses a single value that starts with U+001F (`badvalue`, its message `notmulti`),
-    * before any other check of it. A multi-value of plain values reaches the server joined by `|`,
-    * which a single-valued parameter reads as one value: it is refused here too, since the request
-    * does not send what it says (the server refuses most such joins, as not a number or not among
-    * the allowed values, and takes a text as it is).
+  /** Several values, or a value in the multi-value form, for a parameter that takes one (`values`:
+    * those of the request's multi-value, or its one value as sent); `form` says how it is sent.
+    * Refused for `MultiForm.Separated` (U+001F first: `badvalue`), warned for `MultiForm.Joined`
+    * (`a|b`, which the server reads as one value; almost surely a mistake).
     */
-  case NotMulti(wireName: String, path: String, param: ParamDoc, values: Vector[String])
+  case NotMulti(
+      wireName: String,
+      path: String,
+      param: ParamDoc,
+      values: Vector[String],
+      form: MultiForm
+  )
 
   /** A required parameter that is absent, or a required text that is empty. Refused: the server's
     * code is `missingparam`, or for an empty `user` or `title` parameter `baduser` or `badtitle`.
@@ -128,7 +145,7 @@ enum Finding:
     case OutOfRange(_, _, param, _, reason) => Explain.outOfRange(param, reason)
     case UnknownValue(_, _, _, _, _)        => Severity.Refused
     case MissingRequired(_, _, _)           => Severity.Refused
-    case NotMulti(_, _, _, _)               => Severity.Refused
+    case NotMulti(_, _, _, _, form)         => Explain.notMulti(form)
     case TooManyValues(_, _, _, _, _)       => Severity.Refused
 
   /** One line for a person: the severity, the wire name, the module's path and what is wrong, with
@@ -152,8 +169,8 @@ object Finding:
       s"unknown value ${shown(value)}${nearest(suggestions)}"
     case NotAllowed(_, _, _, values) =>
       s"not among the allowed values: ${values.map(shown).mkString(", ")}"
-    case MissingRequired(_, _, _)  => "required, absent or empty"
-    case NotMulti(_, _, _, values) =>
+    case MissingRequired(_, _, _)     => "required, absent or empty"
+    case NotMulti(_, _, _, values, _) =>
       s"takes one value, given a multi-value: ${values.map(shown).mkString(", ")}"
     case TooManyValues(_, _, _, count, limit) => s"$count values, at most $limit"
     case OutOfRange(_, _, _, value, reason)   =>
@@ -201,7 +218,9 @@ object Explanation:
   *   - a value outside a closed enumeration (`NotAllowed`); an internal value is one the server
   *     accepts, and an open enumeration takes any value;
   *   - several values, or a value in the multi-value form, for a single-valued parameter
-  *     (`NotMulti`); a multi-valued parameter's `""` or lone U+001F is read as no values;
+  *     (`NotMulti`: refused when sent starting with U+001F, warned when joined by `|`, then checked
+  *     as the one value the server reads); a multi-valued parameter's `""` or lone U+001F is read
+  *     as no values;
   *   - a required parameter absent, or a required text empty (`MissingRequired`); a templated
   *     parameter is never required here (its names are not known), nor is the token the session
   *     fills when the request names a token type (`ApiRequest.token`);
@@ -393,6 +412,11 @@ object Explain:
   private[apidocs] def unrecognized(param: ParamDoc): Severity =
     if param.multi then Severity.Warned else Severity.Refused
 
+  /** Severity of a `NotMulti`: refused in the U+001F form, warned when joined by `|`. */
+  private[apidocs] def notMulti(form: MultiForm): Severity = form match
+    case MultiForm.Separated => Severity.Refused
+    case MultiForm.Joined    => Severity.Warned
+
   /** Severity of an `OutOfRange`; see `Finding.OutOfRange`. */
   private[apidocs] def outOfRange(param: ParamDoc, reason: RangeReason): Severity =
     (param.kind, reason) match
@@ -439,16 +463,17 @@ object Explain:
           case _                        => Vector.empty
       }
 
-  /** The values a single-valued parameter is given in the multi-value form: a multi-value's own
-    * values when it has more than one or is sent starting with U+001F, else a value sent so; `None`
-    * for one value.
+  /** A value given in the multi-value form, with how it is sent: `Separated` when its wire form
+    * starts with U+001F (a multi-value's own values, else the value as sent), `Joined` for a
+    * multi-value of more than one value sent joined by `|`; `None` for one value.
     */
-  private def multiForm(value: ParamValue): Option[Vector[String]] =
+  private def multiForm(value: ParamValue): Option[(Vector[String], MultiForm)] =
     val marked = wire(value).headOption.contains(Wire.Separator)
     value match
-      case ParamValue.Multi(values) if values.size > 1 || marked => Some(values.toVector)
-      case other if marked                                       => Some(Vector(wire(other)))
-      case _                                                     => None
+      case ParamValue.Multi(values) if marked => Some(values.toVector -> MultiForm.Separated)
+      case other if marked                    => Some(Vector(wire(other)) -> MultiForm.Separated)
+      case ParamValue.Multi(values) if values.size > 1 => Some(values.toVector -> MultiForm.Joined)
+      case _                                           => None
 
   /** A parameter of a request: its name as sent, the module that has it and its doc. */
   private final case class Named(wireName: String, owner: Owner, doc: ParamDoc):
@@ -463,12 +488,12 @@ object Explain:
     val doc = named.doc
     val values = valuesOf(doc, value)
     val all = doc.allSpecifier.exists(all => values == Vector(all))
-    val notMulti = multiForm(value).filterNot(_ => doc.multi)
+    val notMulti = multiForm(value).filterNot(_ => doc.multi).toVector.map { (sent, form) =>
+      Finding.NotMulti(named.wireName, named.path, doc, sent.map(named.shown), form)
+    }
     if all then Vector.empty
-    else if notMulti.isDefined then
-      notMulti.toVector.map(sent =>
-        Finding.NotMulti(named.wireName, named.path, doc, sent.map(named.shown))
-      )
+    // MediaWiki refuses the U+001F form before any other check of the value.
+    else if notMulti.exists(_.severity == Severity.Refused) then notMulti
     else
       val limit = limits match
         case Limits.Low  => doc.lowLimit
@@ -476,7 +501,7 @@ object Explain:
       val count = limit.filter(limit => doc.multi && values.size > limit).toVector.map { limit =>
         Finding.TooManyValues(named.wireName, named.path, doc, values.size, limit)
       }
-      count ++ kindFindings(named, values, limits)
+      notMulti ++ count ++ kindFindings(named, values, limits)
 
   private def kindFindings(named: Named, values: Vector[String], limits: Limits): Vector[Finding] =
     val doc = named.doc
