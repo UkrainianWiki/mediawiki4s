@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+
 /** How a [[Run]] ended. A value for any front end to show: the console prints it and turns it into
   * an [[ExitCode]], a web application would show it on a page.
   */
@@ -64,8 +66,10 @@ enum ExitCode(val code: Int):
     */
   case SomethingLeft extends ExitCode(1)
 
-  /** The bot was started wrongly: an option, the environment, the console or the strings. */
-  case Usage extends ExitCode(2)
+  /** The bot was started wrongly: an option, the environment, the console or the strings; the
+    * command-line layer's usage status.
+    */
+  case Usage extends ExitCode(ExitStatus.Usage.code)
 
 object ExitCode:
 

@@ -45,8 +45,8 @@ object Main:
     * outcome becomes an [[ExitCode]] here and nowhere else.
     */
   private def run(args: Vector[String]): ExitCode =
-    Options.parse(args) match
-      case Left(message)  => refuse(message, Options.Usage)
+    this.options(args, System.err.println) match
+      case Left(code)     => code
       case Right(options) =>
         Credentials.fromEnv match
           case None =>
@@ -81,8 +81,21 @@ object Main:
 
   /** `lines` on the standard error: a run that could not start. */
   private def refuse(lines: String*): ExitCode =
-    lines.foreach(System.err.println)
+    refuseTo(System.err.println)(lines*)
+
+  /** `lines` on `err`: a run that could not start. */
+  private def refuseTo(err: String => Unit)(lines: String*): ExitCode =
+    lines.foreach(err)
     ExitCode.Usage
+
+  /** The options of `args`, or the usage error and the usage printed to `err` and
+    * [[ExitCode.Usage]].
+    */
+  private[oversight] def options(
+      args: Vector[String],
+      err: String => Unit
+  ): Either[ExitCode, Options] =
+    Options.parse(args).left.map(message => refuseTo(err)(message, Options.Usage))
 
   private def withOperator(
       options: Options,
