@@ -20,7 +20,9 @@ every other project, one commit per module, and moves CI to one Scalafix run ove
   (`sbt generateModules` then `git status --porcelain` empty) passes after every task of PR 2 and
   after Task 1.
 - No change of a public signature: the public API dump (Task 3, step 1) is identical before and
-  after every task of PR 2 (`ExplicitResultTypes` writes the types the compiler infers).
+  after every task of PR 2, and `compatCheck` against the `0.0.0-BEFORE` baseline passes (TASTy-MiMa
+  sees the named tuples' field names that class files erase; `ExplicitResultTypes` writes the types
+  the compiler infers).
 - A marker (`// scalafix:ok {Rule}`, `@nowarn`) only for a real exception, with its reason on the
   line: a `var` in a hot loop, a `null` a Java API needs, a print at a command line's edge.
 - A number named for `NoMagicNumber` is a `private val` (or `private[pkg]`) with a capitalised name
@@ -109,7 +111,8 @@ every other project, one commit per module, and moves CI to one Scalafix run ove
   34 `._N`, 11 numbers, 9 `var`, 4 `null`, 2 `val` patterns, 1 `return`, in main code; the prints
   of `Main` (lines ~38, 49, 53, 120) keep `// scalafix:ok DisableSyntax.println` with the reason
   "the command line's edge"; the tests' 5 files.
-- [ ] **Step 5: Run** `sbt codegen/test "bots/scalafix --check" "codegen/scalafixAll --check" scalafmtCheckAll scalafmtSbtCheck`, then `sbt generateModules` and `git status --porcelain` (empty). Expected: all pass.
+- [ ] **Step 5: Run** `sbt codegen/test "bots/scalafix --check" "codegen/scalafixAll --check" scalafmtCheckAll scalafmtSbtCheck`, then `sbt generateModules` and `git status --porcelain`: no generated file listed (the edits of
+  Steps 3 and 4 are still uncommitted, so the status is not empty). Expected: all pass.
 - [ ] **Step 6: Commit** "Codegen: held to the style checks; the Scalafix configuration split" with
   the docs and the workflow.
 
@@ -131,7 +134,10 @@ semantic rewrites in their own commit, the fixes by hand in the next, the module
 - [ ] **Step 1: Dump the public API before any change**, for comparison at the end of every task:
   `sbt "model/compile" "core/compile" "testkit/compile" "cats/compile" "zio/compile" "pekko/compile" "ox/compile" "extWikibase/compile" "extWikimedia/compile"`, then
   `find model core testkit integrations ext-* -path '*target/scala-3.9.0/classes/*' -name '*.class' | sort | xargs javap -public > "$SCRATCH/api-before.txt"`
-  (`$SCRATCH` the session's scratch folder, never the repository).
+  (`$SCRATCH` the session's scratch folder, never the repository). `javap` does not see what
+  class files erase (a named tuple's field names, so a selection's row shape), so the same state is
+  also published as a baseline for TASTy-MiMa: `sbt 'set ThisBuild / version := "0.0.0-BEFORE"'
+  publishLocal` (removed from `~/.ivy2/local/ua.org.wikimedia` after Task 7).
 - [ ] **Step 2: Switch `model` on; see it fail:** `sbt model/compile "model/scalafixAll --check"`.
   Expected: Scalafix reports 5 `._N`, 5 numbers, 2 `var`, and the semantic diffs.
 - [ ] **Step 3: Semantic rewrites; commit.** As Task 2 step 2, for `model` (the 18 `Namespace`
@@ -140,7 +146,8 @@ semantic rewrites in their own commit, the fixes by hand in the next, the module
   (`dated.minByOption((at, _) => at).map((_, v) => v)` or equivalent, same element on ties); the
   rest. `TitleCodec`'s two `var` are rewritten or kept with a marker and its reason.
 - [ ] **Step 5: Run** `sbt model/test core/test "model/scalafixAll --check"` and the API dump again
-  (`api-after.txt`); `diff` the two. Expected: PASS; the diff is empty. Commit
+  (`api-after.txt`); `diff` the two; and `sbt -Dmediawiki4s.compat.baseline=0.0.0-BEFORE
+  compatCheck`. Expected: PASS; the diff is empty and neither MiMa nor TASTy-MiMa reports a problem. Commit
   "Model: held to the style checks".
 
 ### Task 4: `core`
