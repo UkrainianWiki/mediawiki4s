@@ -151,16 +151,28 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     mismatch.acceptable shouldBe false
   }
 
-  it should "find a gate mismatch when the key also comes with a value the gate lacks" in {
-    val seen = observed(facts(revidPath, Set("ids", "timestamp")))
-    val probes = Seq(probe("revid", Set(revidPath), Some(Gate.anyOf("ids"))))
-    Compare(seen, probes, Nil).failing shouldBe
-      Vector(Finding.GateMismatch(m, "revid", revidPath, Set("ids"), Set("ids", "timestamp")))
+  it should "pass a key several values bring, gated on a part of them" in {
+    val sitelinks = Rows / "sitelinks"
+    val seen = observed(facts(sitelinks, Set("sitelinks", "sitelinks/urls")))
+    val probes = Seq(probe("sitelinks", Set(sitelinks), Some(Gate.anyOf("sitelinks"))))
+    Compare(seen, probes, Nil).failing shouldBe empty
   }
 
-  it should "pass a key that comes only with values of its gate, and a fixed row's" in {
+  it should "find a gate mismatch when a value of the gate does not bring the key" in {
+    val flags = Rows / "minor"
+    val seen = observed(facts(flags, Set("ids")))
+    val probes = Seq(probe("minor", Set(flags), Some(Gate.anyOf("ids", "flags"))))
+    Compare(seen, probes, Nil).failing shouldBe
+      Vector(Finding.GateMismatch(m, "minor", flags, Set("ids", "flags"), Set("ids")))
+  }
+
+  it should "pass a key that every value of its gate brings, and a fixed row's" in {
     val alternatives = Seq(probe("revid", Set(revidPath), Some(Gate.anyOf("ids", "timestamp"))))
-    Compare(observed(facts(revidPath, Set("ids"))), alternatives, Nil).failing shouldBe empty
+    Compare(
+      observed(facts(revidPath, Set("ids", "timestamp"))),
+      alternatives,
+      Nil
+    ).failing shouldBe empty
     val fixed = Seq(probe("revid", Set(revidPath), Some(Gate.anyOf("ids"))))
     Compare(observed(facts(revidPath, Set(""))), fixed, Nil).failing shouldBe empty
   }
@@ -248,7 +260,7 @@ class CompareSpec extends AnyFlatSpec with Matchers:
         absentAsNone = Set(sitelinks)
       )
     )
-    val seen = observed(facts(sitelinks, Set("sitelinks")))
+    val seen = observed(facts(sitelinks, Set("sitelinks", "sitelinks/urls")))
     Compare(seen, probes, Nil).failing shouldBe
       Vector(Finding.OptionNeverAbsent(m, "sitelinks", sitelinks))
     val entry = Accepted.OmissionNotSeeded(m, "sitelinks", sitelinks.show, "a state", "a reason")

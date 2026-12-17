@@ -26,9 +26,10 @@ object Compare:
     *     not end in "[]"), the deepest read path (the root when nothing was read): the field's key
     *     never appeared;
     *   - goal 4, on the key leaves only (containers carry no gate) and not for a fixed row: for
-    *     `Gate.AnyOf(ps)` a `presentWith` not within `ps`; for `Gate.Always` a `presentWith` that
-    *     is a strict part of the values the module's keys came with; a fixed row's `{""}` is
-    *     skipped;
+    *     `Gate.AnyOf(ps)` a value of `ps` the key did not come with (the selection may send that
+    *     value alone, and the field would be missing; other values bringing the key too is fine);
+    *     for `Gate.Always` a `presentWith` that is a strict part of the values the module's keys
+    *     came with; a fixed row's `{""}` is skipped;
     *   - goal 5: each failure of an unaltered sample.
     *
     * A unit without samples gives `NoSample` alone. Goal 6: each topmost own path that no unit
@@ -114,7 +115,7 @@ object Compare:
     gate match
       case Gate.AnyOf(props) =>
         val sends = props.toSet
-        Option.when(!seen.exists(sends) || !seen.subsetOf(sends))(sends)
+        Option.when(!sends.subsetOf(seen))(sends)
       case Gate.Always =>
         Option.when(seen.subsetOf(values) && seen != values)(Set.empty)
 

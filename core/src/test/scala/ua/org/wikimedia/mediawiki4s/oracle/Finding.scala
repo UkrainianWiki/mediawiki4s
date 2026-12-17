@@ -20,8 +20,8 @@ enum Finding:
     */
   case NeverSent(module: String, label: String, path: KeyPath)
 
-  /** Goal 4: the key came with other prop values than the field's gate sends (`sends` is empty for
-    * a field sent always), as `seenWith` shows.
+  /** Goal 4: a prop value of the field's gate did not bring the key, or a field sent always
+    * (`sends` empty) came only with some values; `seenWith` is the values that brought it.
     */
   case GateMismatch(
       module: String,
