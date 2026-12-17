@@ -108,3 +108,42 @@ class DocTextSpec extends AnyFlatSpec with Matchers:
     t.plain shouldBe "https://example.org"
     t.markdown shouldBe "[https://example.org](https://example.org)"
   }
+
+  it should "escape an ampersand in text, labels and addresses" in {
+    // CommonMark reads `&copy;` as a character reference and `\&` as a literal `&`.
+    text(paragraph(Inline.Text("&copy; a&b"))).markdown shouldBe "\\&copy; a\\&b"
+    val t = text(paragraph(Inline.Link("https://example.org/?x=&copy;&y=1", "a &amp; b")))
+    t.plain shouldBe "a &amp; b (https://example.org/?x=&copy;&y=1)"
+    t.markdown shouldBe "[a \\&amp; b](https://example.org/?x=\\&copy;\\&y=1)"
+  }
+
+  it should "escape a block marker at every line start, after up to three spaces" in {
+    text(paragraph(Inline.Text("line\n# not a heading"))).markdown shouldBe
+      "line\n\\# not a heading"
+    text(paragraph(Inline.Text("  # not a heading"))).markdown shouldBe "  \\# not a heading"
+    text(paragraph(Inline.Text("a\r\n   - b\r2. c"))).markdown shouldBe
+      "a\r\n   \\- b\r2\\. c"
+    text(paragraph(Inline.Text("a\n===\n~~~"))).markdown shouldBe "a\n\\===\n\\~~~"
+    text(paragraph(Inline.Text("a\n    # b"))).markdown shouldBe "a\n    # b"
+    // A text after a code span starts no line, unless the text before ended one.
+    text(paragraph(Inline.Code("x"), Inline.Text("# y"))).markdown shouldBe "`x`# y"
+    text(paragraph(Inline.Text("a\n"), Inline.Text("# b"))).markdown shouldBe "a\n\\# b"
+    text(paragraph(Inline.Link("https://example.org", "a\n# b"))).markdown shouldBe
+      "[a\n\\# b](https://example.org)"
+    text(paragraph(Inline.Emphasis(Vector(Inline.Text("a\n- b"))))).markdown shouldBe
+      "*a\n\\- b*"
+    text(paragraph(Inline.Text("a # b\nc - d"))).markdown shouldBe "a # b\nc - d"
+  }
+
+  it should "keep a code span's line breaks from starting a block" in {
+    // CommonMark reads a line ending inside a code span as a space.
+    text(paragraph(Inline.Code("a\n# b"))).markdown shouldBe "`a # b`"
+  }
+
+  it should "pad code that starts or ends with a space, so its spaces are kept" in {
+    text(paragraph(Inline.Code(" x "))).markdown shouldBe "`  x  `"
+    text(paragraph(Inline.Code(" x"))).markdown shouldBe "`  x `"
+    text(paragraph(Inline.Code("x "))).markdown shouldBe "` x  `"
+    text(paragraph(Inline.Code("  "))).markdown shouldBe "`  `"
+    text(paragraph(Inline.Code("x"))).markdown shouldBe "`x`"
+  }

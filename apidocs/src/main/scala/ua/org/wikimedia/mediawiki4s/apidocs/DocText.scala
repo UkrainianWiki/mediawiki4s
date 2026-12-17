@@ -37,8 +37,11 @@ final case class DocText(blocks: Vector[DocBlock]):
 
   /** The text as CommonMark: code in backticks, a link as `[label](address)`, a module link as its
     * path in backticks and emphasis in `*`. Text that Markdown would read as syntax is escaped with
-    * a backslash, and a link whose address Markdown cannot hold as it is (spaces, angle brackets,
-    * parentheses, a backslash) or that is not `http` or `https` reads as in `plain`.
+    * a backslash (an `&` too, also in an address, so it never starts a character reference), as is
+    * a marker that would start a heading, a list, a code fence or a heading's underline at the
+    * start of a line, after up to three spaces. A link whose address Markdown cannot hold as it is
+    * (spaces, angle brackets, parentheses, a backslash) or that is not `http` or `https` reads as
+    * in `plain`. Code keeps its spaces; a line break in it reads as a space, as Markdown reads it.
     */
   def markdown: String = DocText.render(blocks, DocText.markdownBlock)
 
@@ -52,11 +55,18 @@ object DocText:
   private val EmphasisMark = "*"
   private val MediaWikiSite = "mw:"
   private val MediaWikiPages = "https://www.mediawiki.org/wiki/"
-  private val MarkdownSpecial = "\\`*_[]<>"
+  private val MarkdownSpecial = "\\`*_[]<>&"
   private val Escape = "\\"
+  private val Ampersand = "&"
+  private val Blank = ' '
   private val SafeAddress = Pattern.compile("https?://[^\\s<>()\\\\]+")
-  private val BlockMarker = Pattern.compile("^([#+-])")
-  private val NumberMarker = Pattern.compile("^([0-9]+)([.)])")
+  private val LineBreak = Pattern.compile("\\r\\n|[\\r\\n]")
+
+  /** A marker that Markdown reads as the start of a block at a line start, after up to three
+    * spaces: a heading, a list item, a heading's underline or a code fence.
+    */
+  private val BlockMarker = Pattern.compile("(?m)^( {0,3})([#+=~-])")
+  private val NumberMarker = Pattern.compile("(?m)^( {0,3}[0-9]+)([.)])")
 
   private def render(blocks: Vector[DocBlock], inlines: Vector[Inline] => String): String =
     blocks.zipWithIndex.map { (block, index) =>
@@ -80,24 +90,31 @@ object DocText:
   private def described(label: String, address: String): String =
     if label == address then address else s"$label ($address)"
 
-  /** The running text of a block: as `markdownInlines`, with a marker at its start that Markdown
-    * would read as a heading or a list escaped.
-    */
+  /** The running text of a block, which starts a line. */
   private def markdownBlock(parts: Vector[Inline]): String =
-    parts.headOption match
-      case Some(Inline.Text(t)) => blockStart(escape(t)) + markdownInlines(parts.tail)
-      case _                    => markdownInlines(parts)
+    markdownInlines(parts, lineStart = true)
 
-  private def markdownInlines(parts: Vector[Inline]): String = parts.map {
-    case Inline.Text(t)             => escape(t)
+  /** Inline parts as Markdown; `lineStart` tells whether the first starts a line. A later part
+    * starts one when the text before it ends with a line break.
+    */
+  private def markdownInlines(parts: Vector[Inline], lineStart: Boolean): String =
+    parts.foldLeft("") { (done, part) =>
+      val startsLine =
+        if done.isEmpty then lineStart else LineBreak.matcher(done.takeRight(1)).matches()
+      done + markdownInline(part, startsLine)
+    }
+
+  private def markdownInline(part: Inline, lineStart: Boolean): String = part match
+    case Inline.Text(t)             => markdownText(t, lineStart)
     case Inline.Code(t)             => codeSpan(t)
     case Inline.ModuleLink(p, _)    => codeSpan(p)
     case Inline.Link(target, label) =>
       address(target).filter(SafeAddress.matcher(_).matches()) match
-        case Some(url) => s"[${escape(label)}]($url)"
-        case None      => escape(described(label, address(target).getOrElse(target)))
-    case Inline.Emphasis(inner) => EmphasisMark + markdownInlines(inner) + EmphasisMark
-  }.mkString
+        case Some(url) =>
+          s"[${markdownText(label, lineStart = false)}](${url.replace(Ampersand, Escape + Ampersand)})"
+        case None => markdownText(described(label, address(target).getOrElse(target)), lineStart)
+    case Inline.Emphasis(inner) =>
+      EmphasisMark + markdownInlines(inner, lineStart = false) + EmphasisMark
 
   /** The address of a link's target: a page of mediawiki.org as its URL, an `http` or `https`
     * address as it is, `None` for another wiki's page.
@@ -107,20 +124,32 @@ object DocText:
       Some(MediaWikiPages + target.drop(MediaWikiSite.length).replace(' ', '_'))
     else Option.when(target.startsWith("http://") || target.startsWith("https://"))(target)
 
-  private def escape(text: String): String =
-    text.flatMap(c => if MarkdownSpecial.contains(c) then Escape + c else c.toString)
+  /** Text with Markdown's syntax escaped, and a block marker at the start of each of its lines: of
+    * the first too when `lineStart`.
+    */
+  private def markdownText(text: String, lineStart: Boolean): String =
+    val escaped = text.flatMap(c => if MarkdownSpecial.contains(c) then Escape + c else c.toString)
+    val firstBreak = LineBreak.matcher(escaped)
+    val from =
+      if lineStart then 0 else if firstBreak.find() then firstBreak.end() else escaped.length
+    escaped.substring(0, from) + blockStarts(escaped.substring(from))
 
-  private def blockStart(text: String): String =
-    val marked = BlockMarker.matcher(text).replaceFirst(Matcher.quoteReplacement(Escape) + "$1")
-    NumberMarker.matcher(marked).replaceFirst("$1" + Matcher.quoteReplacement(Escape) + "$2")
+  private def blockStarts(text: String): String =
+    val marked =
+      BlockMarker.matcher(text).replaceAll("$1" + Matcher.quoteReplacement(Escape) + "$2")
+    NumberMarker.matcher(marked).replaceAll("$1" + Matcher.quoteReplacement(Escape) + "$2")
 
   /** Code in a run of backticks longer than any inside it, with a space inside the run when the
-    * code starts or ends with a backtick.
+    * code starts or ends with a backtick, or with a space and is not all spaces (Markdown drops one
+    * space at each end of such code). A line break reads as a space, as Markdown reads it, so it
+    * never starts a block.
     */
-  private def codeSpan(code: String): String =
+  private def codeSpan(text: String): String =
+    val code = LineBreak.matcher(text).replaceAll(Space)
     if code.isEmpty then ""
     else
       val longest = code.split("[^`]+").map(_.length).maxOption.getOrElse(0)
       val fence = Backtick.toString * (longest + 1)
-      val pad = if code.head == Backtick || code.last == Backtick then Space else ""
+      val spaced = (code.head == Blank || code.last == Blank) && !code.forall(_ == Blank)
+      val pad = if code.head == Backtick || code.last == Backtick || spaced then Space else ""
       fence + pad + code + pad + fence
