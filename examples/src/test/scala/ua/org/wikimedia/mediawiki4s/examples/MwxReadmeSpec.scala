@@ -3,10 +3,9 @@ package ua.org.wikimedia.mediawiki4s.examples
 import java.nio.file.Files
 import java.nio.file.Paths
 
-import scala.collection.mutable.ArrayBuffer
 import scala.jdk.CollectionConverters.*
 
-import org.scalatest.EitherValues
+import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.given
@@ -14,8 +13,9 @@ import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.cli.mwx.CommandLine
 import ua.org.wikimedia.mediawiki4s.cli.mwx.Facts
-import ua.org.wikimedia.mediawiki4s.cli.mwx.Io
+import ua.org.wikimedia.mediawiki4s.cli.mwx.RecordingIo
 import ua.org.wikimedia.mediawiki4s.cli.mwx.Run
+import ua.org.wikimedia.mediawiki4s.cli.mwx.TempFolders
 import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
 
 /** Every command of the README's `mwx` section, written as a shell would pass it, is read by the
@@ -24,13 +24,18 @@ import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
   * `--check`), the line that resumes a read from a token the README only names, and the confirmed
   * write (it needs credentials) are checked by reading only.
   */
-class MwxReadmeSpec extends AnyFlatSpec with Matchers with EitherValues:
+class MwxReadmeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   private val Heading = "## mwx, the command line"
   private val Program = "mwx "
   private val Quotes = Set('\'', '"')
 
-  private val env = Map("MWX_WIKI" -> "example.org")
+  /** An empty home folder, so no aliases file of the machine's is read. */
+  private val homeFolder = Files.createTempDirectory("mwx-readme-home")
+
+  override def afterAll(): Unit = TempFolders.delete(homeFolder)
+
+  private val env = Map("MWX_WIKI" -> "example.org", "HOME" -> homeFolder.toString)
 
   private def section: Vector[String] =
     val all = Files.readAllLines(Paths.get("README.md")).asScala.toVector
@@ -60,17 +65,11 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with EitherValues:
       args.contains("--confirm")
 
   private def offline(args: Vector[String]): (ExitStatus, Vector[String], Int) =
-    val lines = ArrayBuffer.empty[String]
-    val io = new Io:
-      def out(line: String): Unit = lines += line: Unit
-      def err(line: String): Unit = lines += line: Unit
-      def stdin: Iterator[String] = Iterator.empty
-      def terminal: Boolean = false
-      def width: Int = Io.DefaultWidth
+    val io = RecordingIo()
     val backend = ScriptedBackend.sync()
     val checked = if args.headOption.contains("examples") then args else args :+ "--check"
     val status = Run.line(checked, env, io, backend, Facts.default, StopSignal())
-    (status, lines.toVector, backend.sent.size)
+    (status, io.outText ++ io.errText, backend.sent.size)
 
   "the README's mwx section" should "hold commands" in {
     commands.length should be >= 8

@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.cli.UsageError
 /** The aliases of wikis: a file of `alias = endpoint` lines, which names wikis and never holds a
   * secret.
   */
-object Aliases:
+private[mediawiki4s] object Aliases:
 
   private val ConfigVariable = "XDG_CONFIG_HOME"
   private val ConfigFolder = ".config"

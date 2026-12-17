@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.cli.UsageError
 /** Reads the command line: the tool options (with decline), anywhere on the line until `--`, and
   * the words, the first of which picks the command.
   */
-object CommandLine:
+private[mediawiki4s] object CommandLine:
 
   val Program: String = "mwx"
 

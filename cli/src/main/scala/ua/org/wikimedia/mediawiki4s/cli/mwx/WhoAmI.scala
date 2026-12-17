@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.cli.HelpLayout
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** `mwx whoami`: the account a session is, as `label: value` lines. */
-object WhoAmI:
+private[mediawiki4s] object WhoAmI:
 
   private val Separator = ", "
   private val LabelEnd = ": "

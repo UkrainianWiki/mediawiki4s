@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.cli.Shell
 /** The candidates the shell's completion offers for the word being typed. It reads the recorded
   * docs and the aliases only: nothing from the network and nothing secret from the environment.
   */
-object Complete:
+private[mediawiki4s] object Complete:
 
   private val ValueMark = '='
   private val MultiMark = '|'

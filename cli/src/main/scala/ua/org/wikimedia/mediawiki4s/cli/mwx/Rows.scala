@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 
 /** What one row of a read is. */
-enum RowMode:
+private[mediawiki4s] enum RowMode:
 
   /** An element of `query.{key}`, the one list module's items. */
   case ListItems(key: String)
@@ -24,7 +24,7 @@ enum RowMode:
   case Responses
 
 /** How far a read goes. */
-enum Extent:
+private[mediawiki4s] enum Extent:
 
   /** The first answer (a response, or a batch of merged pages), the design's default. */
   case FirstAnswer
@@ -39,7 +39,7 @@ enum Extent:
   * `query-continue`), each with the value of every secret by name as `<redacted>`
   * ([[Redact.json]]): `meta=tokens`, `centralauthtoken` and the like print no token.
   */
-object Rows:
+private[mediawiki4s] object Rows:
 
   private val Query = "query"
   private val ListParam = "list"

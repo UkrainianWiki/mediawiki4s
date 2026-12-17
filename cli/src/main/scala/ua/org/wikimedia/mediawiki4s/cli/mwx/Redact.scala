@@ -18,7 +18,7 @@ import ua.org.wikimedia.mediawiki4s.apidocs.Layout
   * Each text it gives avoids starting with a case class's `{prefix}(`, which ScalaTest's prettifier
   * would take for a default text and replace with the raw fields.
   */
-object Redact:
+private[mediawiki4s] object Redact:
 
   private val PairSeparator = "&"
   private val NameEnd = '='

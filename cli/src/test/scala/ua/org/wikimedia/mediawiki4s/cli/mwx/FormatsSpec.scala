@@ -1,25 +1,15 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import scala.collection.mutable
-
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class FormatsSpec extends AnyFlatSpec with Matchers:
 
-  /** Stdout recorded; stdin empty. */
-  private final class Recorded(val terminal: Boolean, val width: Int) extends Io:
-    val lines: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
-    def out(line: String): Unit = lines += line
-    val errors: mutable.ArrayBuffer[String] = mutable.ArrayBuffer.empty
-    def err(line: String): Unit = errors += line
-    def stdin: Iterator[String] = Iterator.empty
-
   private def written(output: Output, rows: Vector[String], width: Int = 100): Vector[String] =
-    val io = Recorded(terminal = false, width)
+    val io = RecordingIo(terminal = false, width)
     Formats.write(output, rows.iterator.map(ujson.read(_)), io) shouldBe rows.size
-    io.errors shouldBe empty
-    io.lines.toVector
+    io.errText shouldBe empty
+    io.outText
 
   private val pages = Vector(
     """{"pageid":1,"ns":0,"title":"A","revisions":[{"revid":10}]}""",
@@ -103,9 +93,9 @@ class FormatsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "choose a table in a terminal, else JSON lines, unless -o says" in {
-    Formats.chosen(None, Recorded(terminal = true, 80)) shouldBe Output.Table
-    Formats.chosen(None, Recorded(terminal = false, 80)) shouldBe Output.Jsonl
-    Formats.chosen(Some(Output.Csv), Recorded(terminal = true, 80)) shouldBe Output.Csv
+    Formats.chosen(None, RecordingIo(terminal = true, 80)) shouldBe Output.Table
+    Formats.chosen(None, RecordingIo(terminal = false, 80)) shouldBe Output.Jsonl
+    Formats.chosen(Some(Output.Csv), RecordingIo(terminal = true, 80)) shouldBe Output.Csv
   }
 
   "Formats.fitted" should "keep narrow columns and share the rest" in {
@@ -123,10 +113,10 @@ class FormatsSpec extends AnyFlatSpec with Matchers:
 
   "A table or CSV" should "print nothing when the first row has no field, and say so once" in {
     Vector(Output.Table, Output.Csv).foreach { output =>
-      val io = Recorded(terminal = false, 80)
+      val io = RecordingIo(terminal = false, 80)
       val rows = Vector(ujson.Obj(), ujson.Obj("a" -> 1))
       Formats.write(output, rows.iterator, io) shouldBe 2
-      io.lines shouldBe empty
-      io.errors.toVector shouldBe Vector(Formats.NoColumns)
+      io.outText shouldBe empty
+      io.errText shouldBe Vector(Formats.NoColumns)
     }
   }

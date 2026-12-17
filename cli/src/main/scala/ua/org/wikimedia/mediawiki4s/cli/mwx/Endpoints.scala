@@ -7,7 +7,7 @@ import ua.org.wikimedia.mediawiki4s.cli.Suggest
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 
 /** Where `--wiki` (or `MWX_WIKI`) points: an alias, an api.php address or a host. */
-object Endpoints:
+private[mediawiki4s] object Endpoints:
 
   private val SchemeEnd = "://"
   private val Schemes = Set("http", "https")

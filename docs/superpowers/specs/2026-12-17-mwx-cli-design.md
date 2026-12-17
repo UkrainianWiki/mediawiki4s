@@ -109,7 +109,9 @@ How parameters and the tool's options are told apart:
     its shell stubs, and the terminal pieces both `mwx` and the bots need (`Terminal`, `Masking`,
     `CtrlC`, `StopSignal`, moved from `botsCommon`, which then depends on `cli`). Its binary API is
     checked by `compatCheck` like the other artifacts.
-  - `cli.mwx` — **the tool**: commands, output, trace, whoami, hints, `Main`.
+  - `cli.mwx` — **the tool**: commands, output, trace, whoami, hints, `Main`. All of it is
+    `private[mediawiki4s]` but `Main` and `Mwx.run` (the tool as a call), so the binary gates do
+    not freeze the implementation of a command line that carries no promise.
 - `mwx` is a raw-API tool: CLAUDE.md's exception to "bindings, not raw calls" applies, and the
   bots' scalafix configuration (no raw requests, no effect polymorphism) does not cover `cli`. It is
   written in the bots' direct style on `Wiki[Identity]`.

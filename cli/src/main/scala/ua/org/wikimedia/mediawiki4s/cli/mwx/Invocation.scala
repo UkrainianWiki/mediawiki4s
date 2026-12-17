@@ -5,7 +5,7 @@ import scala.runtime.ScalaRunTime
 import ua.org.wikimedia.mediawiki4s.cli.Shell
 
 /** What the command line asks for, beside its options. */
-enum Command:
+private[mediawiki4s] enum Command:
 
   /** A request of an action, with its parameter words. */
   case Action(name: String, words: Vector[Word])
@@ -40,4 +40,4 @@ enum Command:
     case other                         => ScalaRunTime._toString(other)
 
 /** A parsed command line. */
-final case class Invocation(options: Options, command: Command)
+private[mediawiki4s] final case class Invocation(options: Options, command: Command)

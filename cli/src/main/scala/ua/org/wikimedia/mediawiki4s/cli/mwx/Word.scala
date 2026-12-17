@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 /** A word of the command line that is not a tool option. */
-enum Word:
+private[mediawiki4s] enum Word:
 
   /** A parameter of the request: `name=value`, or a bare `name` (`value` `None`). */
   case Param(name: String, value: Option[String])
@@ -12,7 +12,7 @@ enum Word:
   override def toString: String = this match
     case Param(name, value) => s"Param{$name,${value.map(Redact.shown(name, _, Set.empty))}}"
 
-object Word:
+private[mediawiki4s] object Word:
 
   private val NameEnd = '='
 

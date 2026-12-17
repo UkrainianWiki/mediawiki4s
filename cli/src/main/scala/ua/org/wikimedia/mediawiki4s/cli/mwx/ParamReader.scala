@@ -29,7 +29,7 @@ import ua.org.wikimedia.mediawiki4s.cli.UsageError
   *   the names whose value is secret (read from the environment), which `toString` redacts beside
   *   every name `ApiRequest.isSecret` holds
   */
-final case class Built(
+private[mediawiki4s] final case class Built(
     params: Vector[(String, ParamValue)],
     files: Vector[FilePart],
     unknown: Vector[String],
@@ -46,7 +46,7 @@ final case class Built(
 /** Reads `name=value` words into a request's parameters, by the recorded docs of the action and of
   * the modules the words select.
   */
-object ParamReader:
+private[mediawiki4s] object ParamReader:
 
   /** The parameter the session fills; never taken from the command line. */
   private[mwx] val TokenName = "token"

@@ -4,7 +4,7 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
 
 /** The request the tool sends for an action and its parameters. */
-object Requests:
+private[mediawiki4s] object Requests:
 
   /** The request of `action`: as its generated `{Action}Params.toRequest` builds it (from the
     * action's metadata in `facts.modules`: posted, a write and its token type), or, for an action

@@ -3,19 +3,19 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 import java.util.Locale
 
 /** How rows are written to stdout. */
-enum Output:
+private[mediawiki4s] enum Output:
   case Jsonl, Json, Table, Csv
 
   /** The name `-o` takes. */
   def name: String = toString.toLowerCase(Locale.ROOT)
 
-object Output:
+private[mediawiki4s] object Output:
 
   /** The format of this name (`jsonl`, `json`, `table`, `csv`). */
   def of(name: String): Option[Output] = values.find(_.name == name)
 
 /** How much of each exchange `--trace` shows. */
-enum TraceLevel:
+private[mediawiki4s] enum TraceLevel:
   case Off, Exchanges, Bodies
 
 /** The tool's options, the same for every command.
@@ -27,7 +27,7 @@ enum TraceLevel:
   * @param rows
   *   `--rows`, at least 1; never set with `all`
   */
-final case class Options(
+private[mediawiki4s] final case class Options(
     wiki: Option[String],
     output: Option[Output],
     rows: Option[Int],
@@ -48,12 +48,17 @@ final case class Options(
 /** A tool option as help and completion show it: its long name, its short one, the form of its
   * value (`None` for a flag) and what it does.
   */
-final case class ToolOption(long: String, short: Option[Char], value: Option[String], help: String):
+private[mediawiki4s] final case class ToolOption(
+    long: String,
+    short: Option[Char],
+    value: Option[String],
+    help: String
+):
 
   /** `--long`. */
   def flag: String = Options.LongMark + long
 
-object Options:
+private[mediawiki4s] object Options:
 
   /** What starts a long option's name. */
   val LongMark: String = "--"

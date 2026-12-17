@@ -310,16 +310,6 @@ class TraceBackendSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     lines.all.filter(_.startsWith("…")) shouldBe Vector("… waited 501 ms")
   }
 
-  /** The streams of a run, recorded. */
-  private final class RunIo extends Io:
-    private val errLines = ConcurrentLinkedQueue[String]()
-    def out(line: String): Unit = ()
-    def err(line: String): Unit = errLines.add(line): Unit
-    def stdin: Iterator[String] = Iterator.empty
-    def terminal: Boolean = false
-    def width: Int = Io.DefaultWidth
-    def errText: Vector[String] = errLines.asScala.toVector
-
   private val withCredentials = Map(
     "MWX_WIKI" -> "example.org",
     "MEDIAWIKI4S_USER_AGENT" -> TestWiki.userAgent.value,
@@ -342,7 +332,7 @@ class TraceBackendSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         )
       ))*
     )
-    val io = RunIo()
+    val io = RecordingIo()
     val args = Vector("edit", "title=Sandbox", s"text=$longText", "--confirm", trace)
     val status = Run.line(args, withCredentials, io, scripted, Facts.default, StopSignal())
     (status, io.errText, scripted)

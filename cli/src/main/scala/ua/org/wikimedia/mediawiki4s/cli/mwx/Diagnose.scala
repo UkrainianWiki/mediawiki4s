@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.session.UserInfo
   * `--check`) and after the wiki refused it. Each line is a finding's summary (its severity, wire
   * name, module and problem; a secret's value as `<redacted>`) or a hint of [[Hints]].
   */
-object Diagnose:
+private[mediawiki4s] object Diagnose:
 
   /** The limits a request is checked with: the high ones with `--high-limits`, or for a logged-in
     * `user` whose multi-value limit is the high one (`apihighlimits`).

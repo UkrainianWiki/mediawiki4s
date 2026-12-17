@@ -40,24 +40,6 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   /** The attempts of the default retry policy. */
   private val Attempts = 10
 
-  /** The streams of a run, recorded; stdin from `input`. */
-  private final class FakeIo(input: Vector[String]) extends Io:
-    private val outLines = ConcurrentLinkedQueue[String]()
-    private val errLines = ConcurrentLinkedQueue[String]()
-    def out(line: String): Unit = outLines.add(line): Unit
-    def err(line: String): Unit = errLines.add(line): Unit
-    def stdin: Iterator[String] = input.iterator
-    def terminal: Boolean = false
-    def width: Int = Io.DefaultWidth
-    def outText: Vector[String] = outLines.asScala.toVector
-    def errText: Vector[String] = errLines.asScala.toVector
-
-    /** The lines of stderr but the library's notices. */
-    def errors: Vector[String] = errText.filterNot(_.startsWith(Notices.Prefix))
-
-    /** The library's notices on stderr. */
-    def notices: Vector[String] = errText.filter(_.startsWith(Notices.Prefix))
-
   /** A backend that calls `seen` before each request it passes on. */
   private final class Probe(delegate: Backend[Identity], seen: () => Unit)
       extends DelegateBackend[Identity, Any](delegate)
@@ -95,7 +77,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   private def editStep(reply: Reply): Step =
     Step.write("action" -> "edit", "title" -> "Sandbox", "text" -> "hello", "maxlag" -> "5")(reply)
 
-  private final case class Ran(status: ExitStatus, io: FakeIo)
+  private final case class Ran(status: ExitStatus, io: RecordingIo)
 
   private def run(env: Map[String, String], backend: Backend[Identity], args: String*): Ran =
     runWith(env, backend, StopSignal(), Vector.empty, args*)
@@ -107,7 +89,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       input: Vector[String],
       args: String*
   ): Ran =
-    val io = FakeIo(input)
+    val io = RecordingIo(input)
     Ran(Run.line(args.toVector, env, io, backend, Facts.default, stop), io)
 
   "Run" should "send a read without credentials as it is and print its list's items as rows" in {

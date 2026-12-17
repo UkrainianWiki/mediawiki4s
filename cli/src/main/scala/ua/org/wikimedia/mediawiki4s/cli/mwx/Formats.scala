@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 import scala.collection.mutable
 
 /** How rows are written to stdout, through [[Io.out]] only. */
-object Formats:
+private[mediawiki4s] object Formats:
 
   /** The most columns a table or CSV has. */
   val MaxColumns: Int = 20

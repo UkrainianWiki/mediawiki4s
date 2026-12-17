@@ -2,9 +2,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
-import java.util.concurrent.ConcurrentLinkedQueue
 
-import scala.jdk.CollectionConverters.*
 import scala.sys.process.*
 import scala.util.Try
 
@@ -118,23 +116,11 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     candidates(Vector("help"), "quer") shouldBe Vector("query")
   }
 
-  /** The streams of a run, recorded. */
-  private final class FakeIo extends Io:
-    private val outLines = ConcurrentLinkedQueue[String]()
-    private val errLines = ConcurrentLinkedQueue[String]()
-    def out(line: String): Unit = outLines.add(line): Unit
-    def err(line: String): Unit = errLines.add(line): Unit
-    def stdin: Iterator[String] = Iterator.empty
-    def terminal: Boolean = false
-    def width: Int = Io.DefaultWidth
-    def outText: Vector[String] = outLines.asScala.toVector
-    def errText: Vector[String] = errLines.asScala.toVector
-
   private def run(
       env: Map[String, String],
       args: String*
-  ): (ExitStatus, FakeIo, ScriptedBackend[?]) =
-    val io = FakeIo()
+  ): (ExitStatus, RecordingIo, ScriptedBackend[?]) =
+    val io = RecordingIo()
     val backend = ScriptedBackend.sync()
     (
       Run.line(
@@ -206,7 +192,7 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "refuse without a home folder, writing nothing" in {
-    val io = FakeIo()
+    val io = RecordingIo()
     Run.install(Shell.Bash, Map.empty, None, io) shouldBe Left(
       UsageError("no home folder: set HOME")
     )

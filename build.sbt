@@ -271,7 +271,15 @@ lazy val apidocsGen = project
 // Unpublished: the snippets of the README and the migration guide, compiled and never run.
 lazy val examples = project
   .in(file("examples"))
-  .dependsOn(core % "compile->compile;test->test", cats, extWikibase, extWikimedia, apidocs, cli)
+  .dependsOn(
+    core % "compile->compile;test->test",
+    cats,
+    extWikibase,
+    extWikimedia,
+    apidocs,
+    // MwxReadmeSpec runs the tool on cli's recording streams
+    cli % "compile->compile;test->test"
+  )
   .settings(
     compatNotPublished,
     styleChecks,

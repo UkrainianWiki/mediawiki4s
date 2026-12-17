@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.generated.WikimediaRegistry
 /** What the tool knows of the API before it asks a wiki: the recorded docs (parameters, help) and
   * the generated modules' metadata (whether a request is posted or a write, its token type).
   */
-final class Facts(val docs: ApiDocs, val modules: ModuleSet):
+private[mediawiki4s] final class Facts(val docs: ApiDocs, val modules: ModuleSet):
 
   /** The paths of the actions the docs know, in the docs' order. */
   def actions: Vector[String] = docs.modules.filter(_.group == Facts.ActionGroup).map(_.path)
@@ -24,7 +24,7 @@ final class Facts(val docs: ApiDocs, val modules: ModuleSet):
   lazy val sensitiveNames: Set[String] =
     docs.modules.flatMap(_.parameters.filter(_.sensitive).map(_.wireName)).toSet
 
-object Facts:
+private[mediawiki4s] object Facts:
 
   private val ActionGroup = "action"
 

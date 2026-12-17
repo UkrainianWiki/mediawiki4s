@@ -21,7 +21,7 @@ import ua.org.wikimedia.mediawiki4s.cli.UsageError
   *   the names whose value was read from the environment, which `toString` redacts beside every
   *   name `ApiRequest.isSecret` holds
   */
-final case class Replayed(
+private[mediawiki4s] final case class Replayed(
     action: String,
     params: Vector[(String, ParamValue)],
     dropped: Vector[String],
@@ -37,7 +37,7 @@ final case class Replayed(
 
 /** Replays a request from its query string (`action=edit&title=…`, as a log or a trace shows it).
   */
-object Replay:
+private[mediawiki4s] object Replay:
 
   /** The parameters the library sets on every request, which a replay leaves out. */
   val Dropped: Set[String] =

@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.WikiConfig
 /** The library's notices (a retry's wait, a session's repair), which it logs through
   * `System.Logger` under `WikiConfig.LoggerName`, as plain lines of the tool's stderr.
   */
-object Notices:
+private[mediawiki4s] object Notices:
 
   /** What starts each notice's line. */
   val Prefix: String = "notice: "

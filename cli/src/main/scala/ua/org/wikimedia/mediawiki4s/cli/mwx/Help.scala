@@ -18,7 +18,7 @@ import ua.org.wikimedia.mediawiki4s.cli.UsageError
 /** The tool's help: the root help, the parameters a command line accepts and the recorded examples
   * of a module. Every text is the tool's own or the recorded docs'; no value of a secret is shown.
   */
-object Help:
+private[mediawiki4s] object Help:
 
   private val Program = CommandLine.Program
   private val Indent = "  "

@@ -39,7 +39,7 @@ import sttp.shared.Identity
   * @param clock
   *   the time in milliseconds, from any fixed origin
   */
-final class TraceBackend(
+private[mediawiki4s] final class TraceBackend(
     delegate: Backend[Identity],
     level: TraceLevel,
     facts: Facts,
@@ -95,7 +95,7 @@ final class TraceBackend(
       case Param.File(name, bytes) => s" $name=${bytes.fold(Stream)(n => s"($n bytes)")}"
     }.mkString
 
-object TraceBackend:
+private[mediawiki4s] object TraceBackend:
 
   /** A gap between two exchanges this long or shorter is not told, in milliseconds. */
   private val ShortWait = 500L

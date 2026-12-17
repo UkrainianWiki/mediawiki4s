@@ -36,7 +36,7 @@ import ua.org.wikimedia.mediawiki4s.session.Credentials
   * an [[ExitStatus]], printed text goes through the [[Io]] port only, and nothing of an
   * `Invocation`, a `Command`, a `Word` or a `Built` is printed but through [[Redact]].
   */
-object Run:
+private[mediawiki4s] object Run:
 
   private val Program = CommandLine.Program
   private val MaxLagName = Replay.MaxLagName

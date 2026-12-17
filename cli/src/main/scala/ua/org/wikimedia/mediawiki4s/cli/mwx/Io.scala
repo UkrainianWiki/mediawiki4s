@@ -14,7 +14,7 @@ import scala.util.Try
 /** Where the tool reads and writes: stdout holds only rows (and help), stderr everything else. Only
   * this port and `Main` print.
   */
-trait Io:
+private[mediawiki4s] trait Io:
 
   /** A line on stdout. */
   def out(line: String): Unit
@@ -31,7 +31,7 @@ trait Io:
   /** The width the text is laid out to. */
   def width: Int
 
-object Io:
+private[mediawiki4s] object Io:
 
   /** The width when `COLUMNS` does not give one. */
   val DefaultWidth: Int = 100

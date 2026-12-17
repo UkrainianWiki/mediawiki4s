@@ -1,10 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.nio.file.Files
-import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
-
-import scala.jdk.CollectionConverters.*
 
 import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
@@ -23,17 +20,6 @@ import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
   * passed to the tool as its environment; nothing here prints or compares them.
   */
 class MwxContainerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
-
-  private final class Streams extends Io:
-    private val outLines = ConcurrentLinkedQueue[String]()
-    private val errLines = ConcurrentLinkedQueue[String]()
-    def out(line: String): Unit = outLines.add(line): Unit
-    def err(line: String): Unit = errLines.add(line): Unit
-    def stdin: Iterator[String] = Iterator.empty
-    def terminal: Boolean = false
-    def width: Int = Io.DefaultWidth
-    def outText: Vector[String] = outLines.asScala.toVector
-    def errText: Vector[String] = errLines.asScala.toVector
 
   private val homeFolderMade = AtomicBoolean(false)
 
@@ -56,8 +42,8 @@ class MwxContainerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "HOME" -> homeFolder.toString
     )
 
-  private def mwx(args: String*): (ExitStatus, Streams) =
-    val streams = Streams()
+  private def mwx(args: String*): (ExitStatus, RecordingIo) =
+    val streams = RecordingIo()
     val backend = DefaultSyncBackend()
     try
       (Run.line(args.toVector, environment, streams, backend, Facts.default, StopSignal()), streams)

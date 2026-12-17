@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.cli.UsageError
   * @param skip
   *   the rows of the answer already given, at least 0
   */
-final case class ResumeToken(continue: ujson.Obj, skip: Int):
+private[mediawiki4s] final case class ResumeToken(continue: ujson.Obj, skip: Int):
 
   /** The token as compact JSON, `{"continue":{…},"skip":k}`, which [[ResumeToken.decode]] reads. */
   def encode: String =
@@ -27,7 +27,7 @@ final case class ResumeToken(continue: ujson.Obj, skip: Int):
       Continuation(continue.value.iterator.map((key, value) => key -> value.str).toMap)
     )
 
-object ResumeToken:
+private[mediawiki4s] object ResumeToken:
 
   private val ContinueKey = "continue"
   private val SkipKey = "skip"
