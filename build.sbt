@@ -234,16 +234,17 @@ addCommandAlias("coverageReport", "codegen/run coverage")
 addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 
 // The API's own documentation of every generated module, read at run time from the docs resources
-// that sbt generateModules writes to apidocs/src/main/resources (one docs.json per set). Not
-// published yet: the reader comes in a later change.
+// that sbt generateModules writes to apidocs/src/main/resources (one docs.json per set), and its
+// text as plain text or Markdown. Not published yet.
 lazy val apidocs = project
   .in(file("apidocs"))
-  .dependsOn(core)
+  .dependsOn(core % "compile->compile;test->test")
   .settings(
     compatNotPublished,
     styleChecks,
     name := "mediawiki4s-apidocs",
-    publish / skip := true
+    publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
 // Unpublished: the snippets of the README and the migration guide, compiled and never run.

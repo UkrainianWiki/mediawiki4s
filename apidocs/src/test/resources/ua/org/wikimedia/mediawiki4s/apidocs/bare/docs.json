@@ -1,0 +1,137 @@
+{"generatedBy": "sbt generateModules from snapshots/bare/manifest.json",
+ "mediawiki": "1.43.0",
+ "modules": [
+  {
+   "className": "CategoryMembersParams",
+   "description": null,
+   "dynamicParameters": true,
+   "examples": [
+    {
+     "description": null,
+     "query": "action=query&list=categorymembers&cmtitle=Category:Example"
+    }
+   ],
+   "generator": true,
+   "group": "list",
+   "helpUrls": [],
+   "licenseLink": null,
+   "licenseTag": null,
+   "name": "categorymembers",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": 0,
+     "default": null,
+     "deprecated": false,
+     "description": null,
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "title",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": 255,
+     "maxChars": 128,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "title",
+     "required": true,
+     "role": "argument",
+     "sensitive": false,
+     "setter": "title",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "cmtitle"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "page",
+     "deprecated": true,
+     "description": null,
+     "enum": {
+      "internalValues": [
+       "hidden"
+      ],
+      "open": true,
+      "type": "Type",
+      "values": [
+       {
+        "case": "Page",
+        "deprecated": false,
+        "description": null,
+        "wire": "page"
+       },
+       {
+        "case": "Subcat",
+        "deprecated": true,
+        "description": null,
+        "wire": "subcat"
+       }
+      ]
+     },
+     "highLimit": 500,
+     "highMax": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "type",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "type",
+     "submoduleParamPrefix": "g",
+     "submodules": true,
+     "templateVars": [],
+     "wireName": "cmtype"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": null,
+     "enum": null,
+     "highLimit": null,
+     "highMax": 5000,
+     "info": [],
+     "kind": "frobnicate",
+     "lowLimit": null,
+     "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": -9007199254740992,
+     "multi": false,
+     "name": "weight",
+     "required": false,
+     "role": "setter",
+     "sensitive": true,
+     "setter": "weight",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [
+      "slot"
+     ],
+     "wireName": "cmweight"
+    }
+   ],
+   "path": "query+categorymembers",
+   "prefix": "cm"
+  }
+ ],
+ "package": "ua.org.wikimedia.mediawiki4s.bare.generated",
+ "set": "bare"
+}

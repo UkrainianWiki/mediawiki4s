@@ -1,0 +1,6 @@
+{"generatedBy": "sbt generateModules from snapshots/other/manifest.json",
+ "mediawiki": "1.43.0",
+ "modules": [],
+ "package": "ua.org.wikimedia.mediawiki4s.other.generated",
+ "set": "other"
+}
