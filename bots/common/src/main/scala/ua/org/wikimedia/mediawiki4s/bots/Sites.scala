@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots
 
 import scala.concurrent.duration.Duration
 import scala.util.control.NonFatal
+
 import sttp.client4.Backend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki

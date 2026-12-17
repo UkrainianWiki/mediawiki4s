@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 

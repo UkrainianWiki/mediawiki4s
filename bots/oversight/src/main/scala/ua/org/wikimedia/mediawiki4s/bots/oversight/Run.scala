@@ -3,8 +3,10 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.time.Instant
+
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
+
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 

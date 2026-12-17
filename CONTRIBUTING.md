@@ -103,7 +103,8 @@ what remains before the library can be checked too:
   `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`, `.copy(post`, no
   `sttp.monad`, `MonadError` or `F[_]`: the bots are plain blocking code),
   `RedundantSyntax`,
-  `OrganizeImports` (java and javax, scala, the rest, in one block), `ExplicitResultTypes`, and two
+  `OrganizeImports` (java and javax, scala, the rest, each a block of its own),
+  `ExplicitResultTypes`, and two
   rules of this repository in `scalafix-rules/`, loaded from source: `NestedFlatMap` (a `flatMap`
   whose lambda ends in another `flatMap`) and `NoMagicNumber` (a number other than -1, 0 and 1
   that is not the whole right-hand side of a `val`, in the expression of a capitalised `val` or an

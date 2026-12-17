@@ -2,7 +2,9 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.text.Normalizer
 import java.util.Locale
+
 import scala.collection.mutable.ArrayBuffer
+
 import ua.org.wikimedia.mediawiki4s.bots.Span
 
 /** Finds sensitive patterns in text, tolerant of case, punctuation, spacing, invisible characters

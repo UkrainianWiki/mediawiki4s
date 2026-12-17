@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
+
 import scala.collection.immutable.TreeSet
 import scala.jdk.CollectionConverters.*
 
@@ -234,10 +235,10 @@ object Snapshot:
       case scala.util.control.NonFatal(e) =>
         throw IllegalArgumentException(s"$where: ${describe(e)}", e)
 
-  /** The first line of a failure's message, cut short: a reader's message may quote the input. */
   /** How much of a failure's first line a message quotes. */
   private val MessageLength = 120
 
+  /** The first line of a failure's message, cut short: a reader's message may quote the input. */
   private def describe(e: Throwable): String =
     val text = Option(e.getMessage).getOrElse(e.getClass.getSimpleName).linesIterator.nextOption()
     val line = text.getOrElse("").trim

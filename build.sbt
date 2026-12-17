@@ -241,8 +241,8 @@ lazy val examples = project
 // The checks of the code style (CONTRIBUTING.md, "Code style"; docs/code-style-tooling.md): the
 // compiler's, fatal, on main code all of them, on tests those that ScalaTest's matchers and DSL do
 // not trip (an assertion is a value, and a spec's registrations are not transitively initialised);
-// and SemanticDB for scalafix's semantic rules. The bots use them; the library does not yet (it has
-// findings left to fix first).
+// and SemanticDB for scalafix's semantic rules. The bots and `codegen` use them; the library does
+// not yet (it has findings left to fix first).
 lazy val styleChecks = Seq(
   semanticdbEnabled := true,
   Compile / scalacOptions ++= Seq(

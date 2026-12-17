@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.codegen
 
 import scala.collection.immutable.TreeSet
 import scala.collection.mutable
+
 import sttp.client4.*
 import sttp.model.Uri
 

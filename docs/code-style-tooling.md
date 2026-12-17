@@ -27,7 +27,7 @@ The rules of `.scalafix.conf`:
 | `NestedFlatMap` (local) | a `flatMap` whose lambda ends in another `flatMap` | for-comprehensions |
 | `NoMagicNumber` (local) | a number other than -1, 0, 1 not named by a `val`, a constant or an enum case | named constants |
 | `RedundantSyntax` | `final` on an object, `new` on a case class, … (rewrites) | (general) |
-| `OrganizeImports` | java and javax, scala, the rest, one block; unused removed (rewrites) | (general) |
+| `OrganizeImports` | java and javax, scala, the rest, each a block of its own; unused removed (rewrites) | (general) |
 | `ExplicitResultTypes` | a public member without a declared type, a bare reference included (rewrites) | (general) |
 
 The compiler's options (`styleChecks`), all with `-Werror`: `-deprecation`, `-feature`,
@@ -99,6 +99,10 @@ catches those.
   `ExplicitResultTypes.skipSimpleDefinitions = false`. The rule does work on Scala 3.9.0 (through
   the `scalafix-rules` build for the project's Scala version).
 
+- sbt-scalafix caches its results per file and does not see a change to a file the configuration
+  `include`s: after editing `.scalafix.conf`, `bots/scalafix --check` (whose configuration is
+  `bots/.scalafix.conf`) passed on files the edited rule refuses. Check a configuration change with
+  `set ThisBuild / scalafixCaching := false` first; CI starts without a cache.
 - `Test / scalacOptions` extends `Compile`'s: a test-only exemption is written as
   `Test / scalacOptions --= Seq(...)`, not as a second list.
 - Excluding the generated sources from Scalafix works per project

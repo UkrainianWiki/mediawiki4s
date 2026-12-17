@@ -112,6 +112,32 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     ).foreach(s => text should include(s))
   }
 
+  it should "write java, scala and the rest as import blocks of their own, as OrganizeImports (blankLines = Auto) keeps them" in {
+    def group(line: String) =
+      if line.matches("import javax?\\..*") then 0
+      else if line.startsWith("import scala.") then 1
+      else 2
+    for path <- Seq("query+samples", "sampleedit", "query+oldlist") do
+      val lines = out(path).source.linesIterator.toVector
+      val first = lines.indexWhere(_.startsWith("import "))
+      val last = lines.lastIndexWhere(_.startsWith("import "))
+      val block = lines.slice(first, last + 1)
+      withClue(s"$path: ") {
+        // A blank line exactly where the group changes, and nowhere else.
+        block.zip(block.drop(1)).foreach { (a, b) =>
+          if a.isEmpty || b.isEmpty then (a.isEmpty && b.isEmpty) shouldBe false
+          else group(a) shouldBe group(b)
+        }
+        block.sliding(3).foreach {
+          case Vector(a, "", b) => group(a) should be < group(b)
+          case _                => succeed
+        }
+      }
+    out("query+samples").source should include(
+      "import java.time.Instant\n\nimport scala.annotation.varargs\n\nimport ua."
+    )
+  }
+
   it should "make a boolean setter two overloads and annotate every variadic setter" in {
     val text = flat(out("query+samples").source)
     // a default argument, not the result type of `contains`

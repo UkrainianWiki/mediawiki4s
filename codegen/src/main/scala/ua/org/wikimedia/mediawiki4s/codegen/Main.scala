@@ -5,8 +5,10 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
+
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
+
 import sttp.client4.DefaultSyncBackend
 import sttp.client4.SyncBackend
 import sttp.model.Uri
@@ -29,7 +31,7 @@ object Main:
       err: PrintStream,
       generator: Path => Vector[String] = generate
   ): Int =
-    // The command line's edge: the only place the tool prints (each print carries the marker).
+    // Main is the command line's edge, where the tool prints (each print carries the marker).
     def failing(body: => Unit): Int =
       try
         body

@@ -2,8 +2,10 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
+
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
+
 import sttp.client4.Backend
 import sttp.client4.DefaultSyncBackend
 import sttp.shared.Identity

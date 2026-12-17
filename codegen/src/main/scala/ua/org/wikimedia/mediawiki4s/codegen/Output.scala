@@ -5,6 +5,7 @@ import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.Locale
+
 import scala.jdk.CollectionConverters.*
 
 /** The generated files of one directory. The directory belongs to the generator as far as its
