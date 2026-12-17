@@ -171,6 +171,15 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     HelpText.parse("a <!-- never closed\n\nb").blocks should have size 2
   }
 
+  "withoutComments" should "drop closed comments left to right, an unclosed one only when asked" in {
+    HelpText.withoutComments("a<!-- x\ny -->b<!--c-->d", unclosedToEnd = false) shouldBe "abd"
+    HelpText.withoutComments("a<!-- x -->b<!-- open", unclosedToEnd = false) shouldBe "ab<!-- open"
+    HelpText.withoutComments("a<!-- x -->b<!-- open", unclosedToEnd = true) shouldBe "ab"
+    HelpText.withoutComments("a<!--->b-->c", unclosedToEnd = false) shouldBe "ac"
+    HelpText.withoutComments("<!--\n\n" * 3, unclosedToEnd = false) shouldBe "<!--\n\n" * 3
+    HelpText.withoutComments("<!--\n\n" * 50000, unclosedToEnd = false).length shouldBe 300000
+  }
+
   "scaladoc" should "percent-encode what a mediawiki.org link target cannot carry, keeping the link" in {
     doc("[[mw:Manual:Foo (bar)|foo]]") shouldBe
       "[foo](https://www.mediawiki.org/wiki/Manual:Foo_%28bar%29)"

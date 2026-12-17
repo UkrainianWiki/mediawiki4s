@@ -95,9 +95,6 @@ object HelpText:
   private val StrongRun = 3
   private val BothRun = 5
 
-  /** A comment that is closed, over any number of lines. */
-  private val ClosedComment = Pattern.compile("<!--.*?-->", Pattern.DOTALL)
-
   /** The characters a link address of a comment cannot carry (`SafeUrl`), percent-encoded in a
     * mediawiki.org page name.
     */
@@ -122,7 +119,7 @@ object HelpText:
       lines.clear()
       val parts = readInline(joined)
       if parts.nonEmpty then blocks += DocBlock.Paragraph(parts)
-    ClosedComment.matcher(wikitext).replaceAll("").split("\\R", -1).foreach { line =>
+    withoutComments(wikitext, unclosedToEnd = false).split("\\R", -1).foreach { line =>
       val trimmed = line.trim
       if trimmed.isEmpty then flush()
       else if ListMarker.matcher(trimmed).find() then
@@ -136,6 +133,20 @@ object HelpText:
     }
     flush()
     DocText(blocks.result())
+
+  /** A text without its closed comments (`<!-- … -->`, over any number of lines), read once from
+    * left to right; an unclosed comment is dropped to the end of the text when `unclosedToEnd`, as
+    * MediaWiki's preprocessor drops it, else kept with what follows it.
+    */
+  def withoutComments(text: String, unclosedToEnd: Boolean): String =
+    @tailrec def loop(from: Int, out: StringBuilder): String =
+      val open = text.indexOf(Comment, from)
+      val close = if open < 0 then -1 else text.indexOf(CommentEnd, open + Comment.length)
+      if open < 0 then (out ++= text.substring(from)).result()
+      else if close < 0 then
+        (out ++= text.substring(from, if unclosedToEnd then open else text.length)).result()
+      else loop(close + CommentEnd.length, out ++= text.substring(from, open))
+    loop(0, StringBuilder())
 
   /** `term:definition`, the colon being the first outside a tag. */
   private def definition(text: String): DocBlock =
