@@ -55,7 +55,7 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
       DocText(
         Vector(
           DocBlock.Paragraph(
-            Vector(Inline.Code("ids"), Inline.Text(": "), Inline.Text("Adds the ID."))
+            Vector(Inline.Code("ids"), Inline.Text(": Adds the ID."))
           )
         )
       )
@@ -95,7 +95,49 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
   }
   it should "write links, emphasis and items" in {
     doc("[[mw:Help:A b|x]] [https://example.org/a site] [[X|y]] '''e'''\n* one") shouldBe
-      "[[https://www.mediawiki.org/wiki/Help:A_b x]] [[https://example.org/a site]] y ''e''\n\n- one"
+      "[x](https://www.mediawiki.org/wiki/Help:A_b) [site](https://example.org/a) y *e*\n\n- one"
+  }
+
+  it should "break a comment opener or terminator formed across pieces" in {
+    val inputs = Vector(
+      "a*[[Foo|/b]]",
+      "x/[[Bar|*y]]",
+      "q*[[/Sub]]",
+      "[http://x$y /z]",
+      "[[A|x*]][[B|/y]]",
+      "'''a*'''/b",
+      "<var>a*</var>/b",
+      "*<var>/a</var>"
+    )
+    inputs.foreach { in =>
+      val s = doc(in)
+      withClue(in) {
+        s should not include "*/"
+        s should not include "/*"
+      }
+    }
+  }
+  it should "write a link that is not to http, mediawiki.org or a module as its text" in {
+    HelpText.parse("[[Help:X|text]] [[Category:Y]] [[MW:Z|z]]") shouldBe
+      DocText(
+        Vector(
+          DocBlock.Paragraph(Vector(Inline.Text("text Category:Y "), Inline.Link("mw:Z", "z")))
+        )
+      )
+  }
+  it should "decode the table of named entities and keep an unknown one" in {
+    HelpText.parse("a&ndash;b &bogus; &hellip;") shouldBe
+      DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text("a\u2013b &bogus; \u2026")))))
+  }
+  it should "handle empty definitions, adjacent code, breaks and comments" in {
+    HelpText.parse(";:x") shouldBe
+      DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text(": x")))))
+    HelpText.parse("<var>a</var><var>b</var>") shouldBe
+      DocText(Vector(DocBlock.Paragraph(Vector(Inline.Code("ab")))))
+    HelpText.parse("a<br>b<br/>c<br />d") shouldBe
+      DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text("a b c d")))))
+    HelpText.parse("a<!-- gone -->b") shouldBe
+      DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text("ab")))))
   }
 
   "every recorded text" should "convert without failing and stay inert" in {
@@ -114,4 +156,18 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
       s should not include "*/"
       s should not include "/*"
     }
+  }
+  it should "stay inert for every two recorded texts joined" in {
+    val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
+    val modules = ujson.read(Files.readString(file, StandardCharsets.UTF_8))("paraminfo")("modules")
+    def texts(value: ujson.Value): Vector[String] = value match
+      case ujson.Str(s)  => Vector(s)
+      case ujson.Arr(vs) => vs.toVector.flatMap(texts)
+      case ujson.Obj(kv) => kv.values.toVector.flatMap(texts)
+      case _             => Vector.empty
+    val all = texts(modules).distinct.take(60) ++ Vector("a*", "/b", "*", "/")
+    for a <- all; b <- all do
+      val s = doc(a + b)
+      s should not include "*/"
+      s should not include "/*"
   }
