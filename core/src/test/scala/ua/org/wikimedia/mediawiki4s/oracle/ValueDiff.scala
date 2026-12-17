@@ -3,7 +3,8 @@ package ua.org.wikimedia.mediawiki4s.oracle
 object ValueDiff:
 
   /** The pairs of leaf values that differ, walking Products (named tuples, case classes), Options,
-    * Maps and Iterables in step.
+    * Maps and Iterables in step. Collections of different sizes (or Products of different kinds)
+    * are not walked: the change is then one pair, the two whole values.
     */
   def changes(before: Any, after: Any): Vector[(Any, Any)] = (before, after) match
     case (Some(b), Some(a))           => changes(b, a)
