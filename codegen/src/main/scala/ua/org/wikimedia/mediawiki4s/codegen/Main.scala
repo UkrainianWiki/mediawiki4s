@@ -140,16 +140,27 @@ object Main:
     ) // scalafix:ok DisableSyntax.println
     changed
 
-  /** Generates every set under `snapshots/` that has a `set.json` and returns the warnings. Every
-    * set is generated, and every output directory checked, before any file is written, so a failure
-    * leaves all of them as they were. A set's `output` and `testOutput` are paths inside `root`.
+  /** One set's generated files and the directories its main and test files and its docs resource go
+    * to.
     */
-  /** One set's generated files and the directories its main and test files go to. */
-  private final case class SetOutput(output: Path, testOutput: Path, files: Generated)
+  private final case class SetOutput(
+      output: Path,
+      testOutput: Path,
+      docsOutput: Option[Path],
+      files: Generated
+  )
 
   /** Files of one kind (main or test) and the directory they go to. */
   private final case class Target(directory: Path, files: Map[String, String])
 
+  /** A set's docs resource and the directory it goes to. */
+  private final case class Resource(directory: Path, content: String)
+
+  /** Generates every set under `snapshots/` that has a `set.json` and returns the warnings. Every
+    * set is generated, and every output directory and file checked, the docs resources' too, before
+    * any file is written, so a failure leaves all of them as they were. A set's `output`,
+    * `testOutput` and `docsOutput` are paths inside `root`, each the output of one set and kind.
+    */
   def generate(root: Path): Vector[String] =
     val snapshots = root.resolve("snapshots")
     val sets =
@@ -174,7 +185,8 @@ object Main:
         throw GenerationError(s"snapshots/$name/set.json names the set ${set.config.name}")
       val output = inside(root, name, "output", set.config.output)
       val testOutput = inside(root, name, "testOutput", set.config.testOutput)
-      SetOutput(output, testOutput, Generator.generate(set, names, open))
+      val docsOutput = set.config.docsOutput.map(inside(root, name, "docsOutput", _))
+      SetOutput(output, testOutput, docsOutput, Generator.generate(set, names, open))
     }
     val targets = generated.flatMap { set =>
       Vector(
@@ -182,8 +194,14 @@ object Main:
         Option.when(set.files.test.nonEmpty)(Target(set.testOutput, set.files.test))
       ).flatten
     }
-    targets
-      .groupBy(_.directory)
+    val resources = generated.flatMap { set =>
+      for
+        directory <- set.docsOutput
+        content <- set.files.docs
+      yield Resource(directory, content)
+    }
+    (targets.map(_.directory) ++ resources.map(_.directory))
+      .groupBy(identity)
       .collect { case (directory, group) if group.size > 1 => directory }
       .minByOption(_.toString)
       .foreach { directory =>
@@ -191,7 +209,10 @@ object Main:
           s"${root.relativize(directory)} is the output of more than one set or kind of file"
         )
       }
-    val plans = targets.map(target => Output.plan(target.directory, target.files))
+    val plans = targets.map(target => Output.plan(target.directory, target.files)) ++
+      resources.map(resource =>
+        Output.planResource(resource.directory.resolve(DocsResource.FileName), resource.content)
+      )
     plans.foreach(Output.apply)
     generated.flatMap(_.files.warnings)
 

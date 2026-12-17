@@ -2,15 +2,20 @@ package ua.org.wikimedia.mediawiki4s.codegen
 
 import scala.collection.immutable.SortedMap
 
-/** The files of one set, by name, and what the generation had to say. */
+/** The files of one set, by name, and what the generation had to say.
+  *
+  * @param docs
+  *   the set's docs resource (`DocsResource`), `None` for a set without `docsOutput`
+  */
 final case class Generated(
     main: Map[String, String],
     test: Map[String, String],
-    warnings: Vector[String]
+    warnings: Vector[String],
+    docs: Option[String]
 )
 
 /** Renders a whole snapshot set: a `{Module}Params` file per generated module, the registry that
-  * lists their `meta` and the examples that build each class once.
+  * lists their `meta`, the examples that build each class once and the docs resource.
   */
 object Generator:
 
@@ -25,7 +30,7 @@ object Generator:
         .filter(ApiModel.isGenerated)
         .sortBy(_.path)
         .map(m => ApiModel.module(m, open, set.help.get(m.path)))
-    if models.isEmpty then Generated(Map.empty, Map.empty, Vector.empty)
+    if models.isEmpty then Generated(Map.empty, Map.empty, Vector.empty, None)
     else
       val classes = classNames(models, names)
       val rendered = models.map(m =>
@@ -59,7 +64,9 @@ object Generator:
         val path = r.module.path
         r.output.warnings.map(w => if w.startsWith(path) then w else s"$path: $w")
       }
-      Generated(main, test, warnings)
+      val docs =
+        config.docsOutput.map(_ => DocsResource.render(set, models, rendered.map(_.output)))
+      Generated(main, test, warnings, docs)
 
   /** The class of each module, by path: what a link of the help to a module of the set becomes. */
   def classNames(models: Vector[ApiModule], names: ModuleNames): Map[String, String] =

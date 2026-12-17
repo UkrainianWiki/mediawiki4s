@@ -402,6 +402,21 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Snapshot.readConfig(dir).excludedExamples shouldBe Vector("query+users#0")
   }
 
+  it should "read docsOutput and default it to none" in {
+    val dir = tempDir().resolve("demo")
+    Files.createDirectories(dir)
+    Files.writeString(
+      dir.resolve("set.json"),
+      """{"docsOutput":"d/x","moduleSources":["MediaWiki"],"output":"o","package":"p.q","registry":"R","source":"live","testOutput":"t"}"""
+    )
+    Snapshot.readConfig(dir).docsOutput shouldBe Some("d/x")
+    Files.writeString(
+      dir.resolve("set.json"),
+      """{"moduleSources":["MediaWiki"],"output":"o","package":"p.q","registry":"R","source":"live","testOutput":"t"}"""
+    )
+    Snapshot.readConfig(dir).docsOutput shouldBe None
+  }
+
   it should "read enumsAsString and default it to empty" in {
     val dir = tempDir().resolve("demo")
     Files.createDirectories(dir)

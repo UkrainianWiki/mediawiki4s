@@ -41,6 +41,8 @@
   "helpurls": [
     "https://www.mediawiki.org/wiki/API:Samples"
   ],
+  "licenselink": "https://www.mediawiki.org/wiki/Special:Version/License/MediaWiki",
+  "licensetag": "GPL-2.0-or-later",
   "parameters": [
     {
       "description": {

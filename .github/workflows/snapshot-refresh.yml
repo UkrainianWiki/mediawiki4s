@@ -139,16 +139,17 @@ jobs:
             exit 1
           fi
           git checkout -B snapshot-refresh
-          # data and generated code only: snapshots/, docs/coverage.md and the directories each set.json names (a
-          # directory that does not exist, such as the tests of a set without examples, is skipped)
+          # data and generated code only: snapshots/, docs/coverage.md and the directories each set.json names, its
+          # docs resource's included (a directory that does not exist or is not named, such as the tests of a set
+          # without examples, is skipped)
           python3 -I - <<'PY' > "$RUNNER_TEMP/paths.txt"
           import glob, json, os
           print("snapshots")
           print("docs/coverage.md")
           for f in sorted(glob.glob("snapshots/*/set.json")):
               s = json.load(open(f))
-              for key in ("output", "testOutput"):
-                  if os.path.isdir(s[key]):
+              for key in ("output", "testOutput", "docsOutput"):
+                  if key in s and os.path.isdir(s[key]):
                       print(s[key])
           PY
           xargs -d '\n' -a "$RUNNER_TEMP/paths.txt" git add --

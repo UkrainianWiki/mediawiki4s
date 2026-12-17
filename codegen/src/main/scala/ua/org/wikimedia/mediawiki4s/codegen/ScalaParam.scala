@@ -55,7 +55,8 @@ private[codegen] final class ScalaParam(
     if !api.templated then Naming.stringLiteral(api.wireName)
     else guarded(ScalaText.templatedWire(module.prefix, api.name, api.templateVars, variables))
 
-  private val isArgument = api.role == ParamRole.RequiredArgument
+  /** Whether the parameter is a required argument of `apply`, which has no setter. */
+  val isArgument: Boolean = api.role == ParamRole.RequiredArgument
 
   ScalaParam.bodyNames(cls).intersect(variableNames.toSet).headOption.foreach { v =>
     throw GenerationError(
@@ -106,9 +107,15 @@ private[codegen] final class ScalaParam(
 
   private def hasMax: Boolean = !isArgument && api.kind == ParamKind.Limit
 
+  /** The name of the setter `{name}Max()` of a limit, before backticks. */
+  def maxSetter: Option[String] = Option.when(hasMax)(name + "Max")
+
+  /** The name of the setter `{name}All()` of a parameter with an all specifier, before backticks.
+    */
+  def allSetter: Option[String] = Option.when(hasAll)(name + "All")
+
   /** The names this parameter gives to members of the class (an argument's name included). */
-  def memberNames: Vector[String] =
-    Vector(name) ++ Option.when(hasMax)(name + "Max") ++ Option.when(hasAll)(name + "All")
+  def memberNames: Vector[String] = Vector(name) ++ maxSetter ++ allSetter
 
   // Setters
 
@@ -185,29 +192,31 @@ private[codegen] final class ScalaParam(
               put(s"ParamValue.Single(${single("value")})")
             )
           )
-      val max = Option.when(hasMax)(
+      val max = maxSetter.map { setter =>
         member(
           s"${code(api.wireName)} = `max`: the highest limit the user may use.",
-          Naming.identifier(name + "Max"),
+          Naming.identifier(setter),
           Nil,
           put("ParamValue.Single(\"max\")")
         )
-      )
-      val all = api.allSpecifier.filter(_ => hasAll).map { spec =>
-        member(
-          s"${code(api.wireName)} = ${code(spec)}: every value.",
-          Naming.identifier(name + "All"),
-          Nil,
-          put(s"ParamValue.Single(${Naming.stringLiteral(spec)})")
-        )
       }
+      val all = for
+        setter <- allSetter
+        spec <- api.allSpecifier
+      yield member(
+        s"${code(api.wireName)} = ${code(spec)}: every value.",
+        Naming.identifier(setter),
+        Nil,
+        put(s"ParamValue.Single(${Naming.stringLiteral(spec)})")
+      )
       main ++ max ++ all
 
   /** The scaladoc of the main setter: the help's description, the type line, then each of the
     * help's notes, each a paragraph of its own.
     */
   private def describe: String =
-    (api.description.toVector.map(help) ++ Vector(typeLine) ++ api.info.map(help)).mkString("\n\n")
+    (api.description.toVector.map(help) ++ Vector(typeLine) ++ api.info.map(i => help(i.text)))
+      .mkString("\n\n")
 
   private def help(text: DocText): String = HelpText.scaladoc(text, classOf)
 

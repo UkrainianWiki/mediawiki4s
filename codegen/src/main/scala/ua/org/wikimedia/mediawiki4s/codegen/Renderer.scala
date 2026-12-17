@@ -7,13 +7,20 @@ import ScalaText.define
 
 final class GenerationError(message: String) extends RuntimeException(message)
 
+/** What the renderer wrote for one module.
+  *
+  * @param params
+  *   the Scala form of each parameter, in the module's order (`ApiModule.allParameters`): the names
+  *   the class gives them, which the docs resource takes as they are
+  */
 final case class Rendered(
     className: String,
     source: String,
     example: String,
     warnings: Vector[String],
-    exampleEnums: String = "Vector.empty",
-    exampleDeprecated: Boolean = false
+    exampleEnums: String,
+    exampleDeprecated: Boolean,
+    params: Vector[ScalaParam]
 )
 
 /** The Scala emitter: one `{Module}Params` file from the language-neutral model of one module. */
@@ -79,7 +86,8 @@ object Renderer:
       example(cls, params),
       model.warnings ++ enums.flatMap(_.warnings),
       if enumValues.isEmpty then "Vector.empty" else enumValues.mkString("Vector(", ", ", ")"),
-      model.deprecated || params.exists(_.sampleDeprecated)
+      model.deprecated || params.exists(_.sampleDeprecated),
+      params
     )
 
   /** Runs `body`; a naming failure (`IllegalArgumentException`) becomes a `GenerationError` that
@@ -265,7 +273,7 @@ object Renderer:
     val parameters = s"Parameters of ${code(model.path)}${prefix(model)}."
     val description = model.description.map(HelpText.scaladoc(_, classOf))
     val examples = Option.when(model.examples.nonEmpty)(
-      ("Examples:" +: model.examples.map(query => s"- ${code(query)}")).mkString("\n")
+      ("Examples:" +: model.examples.map(e => s"- ${code(e.query)}")).mkString("\n")
     )
     val urls = model.helpUrls.flatMap(HelpText.externalUrl).map(url => s"@see [[$url]]")
     val see = Option.when(urls.nonEmpty)(urls.mkString("\n"))

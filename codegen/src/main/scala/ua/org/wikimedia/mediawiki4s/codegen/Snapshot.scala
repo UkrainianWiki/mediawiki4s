@@ -24,6 +24,9 @@ import scala.util.control.NonFatal
   * @param excludedExamples
   *   examples of the help the set leaves out, as `{path}#{index}` (the example's position in the
   *   module's help; the optional key `excludedExamples`)
+  * @param docsOutput
+  *   the directory, inside the repository, of the set's docs resource `docs.json`; `None` writes
+  *   none (the optional key `docsOutput`)
   */
 final case class SetConfig(
     name: String,
@@ -35,7 +38,8 @@ final case class SetConfig(
     testOutput: String,
     registry: String,
     enumsAsString: Vector[String] = Vector.empty,
-    excludedExamples: Vector[String] = Vector.empty
+    excludedExamples: Vector[String] = Vector.empty,
+    docsOutput: Option[String] = None
 )
 
 /** What a crawl wrote about a set, from `manifest.json`.
@@ -291,7 +295,8 @@ object Snapshot:
       enumsAsString =
         json.obj.get("enumsAsString").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty),
       excludedExamples =
-        json.obj.get("excludedExamples").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty)
+        json.obj.get("excludedExamples").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty),
+      docsOutput = json.obj.get("docsOutput").map(_.str)
     )
   }
 

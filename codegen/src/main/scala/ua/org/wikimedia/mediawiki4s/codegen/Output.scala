@@ -25,10 +25,10 @@ object Output:
   private val Extension = ".scala"
   private val FileName = "[A-Za-z0-9_]+\\.scala".r
 
-  /** What `write` would do, found out without changing anything. */
   /** One file to write: where, and its bytes. */
   private[Output] final class FileWrite(val path: Path, val bytes: Array[Byte])
 
+  /** What `write` would do, found out without changing anything. */
   final class Plan private[Output] (
       private[Output] val directory: Path,
       private[Output] val writes: Vector[FileWrite],
@@ -60,6 +60,77 @@ object Output:
           s"$directory: file names that differ only in case: ${same.sorted.mkString(", ")}"
         )
     }
+    checkDirectory(directory)
+
+    val existing =
+      if Files.isDirectory(directory) then
+        val stream = Files.list(directory)
+        try stream.iterator().asScala.toVector.sortBy(_.getFileName.toString)
+        finally stream.close()
+      else Vector.empty
+    val deletes = Vector.newBuilder[Path]
+    val present = existing.map(p => p.getFileName.toString -> p).toMap
+    for (name, path) <- SortedMap.from(present) do
+      val scala = name.endsWith(Extension)
+      if scala && Files.isSymbolicLink(path) then
+        throw GenerationError(
+          s"$path is a symbolic link; the generator will not follow it"
+        )
+      if files.contains(name) && !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) then
+        throw GenerationError(s"$path is not a regular file")
+      if scala && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) then
+        if !startsWith(path, Header) then
+          throw GenerationError(
+            s"$path was not written by the generator: it does not start " +
+              "with the generated-file header; move or delete it"
+          )
+        files.keys.find(r => r != name && r.equalsIgnoreCase(name)).foreach { requested =>
+          throw GenerationError(
+            s"$path differs from the requested $requested only in case: delete it, then generate again"
+          )
+        }
+        if !files.contains(name) then deletes += path
+    val writes = SortedMap.from(files).toVector.flatMap { (name, content) =>
+      val path = directory.resolve(name)
+      val bytes = content.getBytes(StandardCharsets.UTF_8)
+      val same =
+        present.get(name).exists(p => Arrays.equals(Files.readAllBytes(p), bytes))
+      Option.unless(same)(FileWrite(path, bytes))
+    }
+    Plan(directory, writes, deletes.result())
+
+  /** Writes one generated resource, the file `file` (`DocsResource`), unless it already holds
+    * `content`. Its directory is checked as `plan` checks one; the file must be a regular file the
+    * generator wrote (it starts with `DocsResource.Mark`) or absent, and `content` must start with
+    * the mark. Changes nothing.
+    */
+  def planResource(file: Path, content: String): Plan =
+    val directory = Option(file.toAbsolutePath.normalize.getParent).getOrElse {
+      throw GenerationError(s"$file has no directory")
+    }
+    if !content.startsWith(DocsResource.Mark) then
+      throw GenerationError(
+        s"$file: the content does not start with ${DocsResource.Mark}"
+      )
+    checkDirectory(directory)
+    if Files.isSymbolicLink(file) then
+      throw GenerationError(s"$file is a symbolic link; the generator will not follow it")
+    val exists = Files.exists(file, LinkOption.NOFOLLOW_LINKS)
+    if exists && !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) then
+      throw GenerationError(s"$file is not a regular file")
+    if exists && !startsWith(file, DocsResource.Mark) then
+      throw GenerationError(
+        s"$file was not written by the generator: it does not start with " +
+          s"${DocsResource.Mark}; move or delete it"
+      )
+    val bytes = content.getBytes(StandardCharsets.UTF_8)
+    val same = exists && Arrays.equals(Files.readAllBytes(file), bytes)
+    Plan(directory, Option.unless(same)(FileWrite(file, bytes)).toVector, Vector.empty)
+
+  /** A directory the generator may write into: not a symbolic link, and a directory where it
+    * exists, else below a directory.
+    */
+  private def checkDirectory(directory: Path): Unit =
     if Files.isSymbolicLink(directory) then
       throw GenerationError(
         s"$directory is a symbolic link; the generator will not follow it"
@@ -80,51 +151,14 @@ object Output:
         )
       }
 
-    val existing =
-      if Files.isDirectory(directory) then
-        val stream = Files.list(directory)
-        try stream.iterator().asScala.toVector.sortBy(_.getFileName.toString)
-        finally stream.close()
-      else Vector.empty
-    val deletes = Vector.newBuilder[Path]
-    val present = existing.map(p => p.getFileName.toString -> p).toMap
-    for (name, path) <- SortedMap.from(present) do
-      val scala = name.endsWith(Extension)
-      if scala && Files.isSymbolicLink(path) then
-        throw GenerationError(
-          s"$path is a symbolic link; the generator will not follow it"
-        )
-      if files.contains(name) && !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) then
-        throw GenerationError(s"$path is not a regular file")
-      if scala && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) then
-        if !startsWithHeader(path) then
-          throw GenerationError(
-            s"$path was not written by the generator: it does not start " +
-              "with the generated-file header; move or delete it"
-          )
-        files.keys.find(r => r != name && r.equalsIgnoreCase(name)).foreach { requested =>
-          throw GenerationError(
-            s"$path differs from the requested $requested only in case: delete it, then generate again"
-          )
-        }
-        if !files.contains(name) then deletes += path
-    val writes = SortedMap.from(files).toVector.flatMap { (name, content) =>
-      val path = directory.resolve(name)
-      val bytes = content.getBytes(StandardCharsets.UTF_8)
-      val same =
-        present.get(name).exists(p => Arrays.equals(Files.readAllBytes(p), bytes))
-      Option.unless(same)(FileWrite(path, bytes))
-    }
-    Plan(directory, writes, deletes.result())
-
   /** Carries out a plan. */
   def apply(plan: Plan): Unit =
     Files.createDirectories(plan.directory)
     plan.writes.foreach(w => Files.write(w.path, w.bytes))
     plan.deletes.foreach(Files.delete)
 
-  private def startsWithHeader(path: Path): Boolean =
-    val expected = Header.getBytes(StandardCharsets.UTF_8)
+  private def startsWith(path: Path, prefix: String): Boolean =
+    val expected = prefix.getBytes(StandardCharsets.UTF_8)
     val in = Files.newInputStream(path)
     try
       val head = in.readNBytes(expected.length)

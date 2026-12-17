@@ -1,4 +1,5 @@
 {
+  "docsOutput": "apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/wikimedia",
   "enumsAsString": ["add", "excludegroup", "group", "remove", "site", "tags"],
   "moduleSources": ["Abuse Filter", "CentralAuth", "GeoData", "Global Usage", "PageImages", "PageViewInfo", "SiteMatrix", "TextExtracts"],
   "output": "ext-wikimedia/src/main/scala/ua/org/wikimedia/mediawiki4s/wikimedia/generated",

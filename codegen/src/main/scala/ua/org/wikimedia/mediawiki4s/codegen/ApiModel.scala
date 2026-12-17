@@ -54,6 +54,14 @@ enum ParamRole:
     */
   case FilledBySession
 
+/** A note the help adds below a parameter's description: the item's name (`singlepageonly`, ...)
+  * and its text.
+  */
+final case class ApiInfo(name: String, text: DocText)
+
+/** An example of a module: its query string and its text, `None` when it has none. */
+final case class ApiExample(query: String, description: Option[DocText])
+
 /** One parameter.
   *
   * @param description
@@ -88,7 +96,7 @@ final case class ApiParam(
     selectsSubmodules: Boolean,
     tokenType: Option[String],
     description: Option[DocText],
-    info: Vector[DocText],
+    info: Vector[ApiInfo],
     valueText: Map[String, DocText]
 ):
 
@@ -109,10 +117,14 @@ final case class ApiParam(
   *
   * @param description
   *   the module's text from the recorded help, `None` without help or text
+  * @param licenseTag
+  *   the licence of the module's help text (`licensetag`), `None` without help or licence
+  * @param licenseLink
+  *   the address of that licence (`licenselink`)
   * @param helpUrls
   *   the addresses of its documentation, as the help gives them (none checked)
   * @param examples
-  *   the query strings of its examples
+  *   its examples: the query string and its text
   */
 final case class ApiModule(
     path: String,
@@ -131,8 +143,10 @@ final case class ApiModule(
     templated: Vector[ApiParam],
     warnings: Vector[String],
     description: Option[DocText],
+    licenseTag: Option[String],
+    licenseLink: Option[String],
     helpUrls: Vector[String],
-    examples: Vector[String]
+    examples: Vector[ApiExample]
 ):
 
   /** Plain parameters, then templated ones, each by index. */
@@ -198,7 +212,9 @@ object ApiModel:
         selectsSubmodules = p.selectsSubmodules,
         tokenType = p.tokenType,
         description = text.flatMap(_.description).flatMap(docOf),
-        info = text.toVector.flatMap(_.info.flatMap((_, entry) => docOf(entry))),
+        info = text.toVector.flatMap(
+          _.info.flatMap((name, entry) => docOf(entry).map(ApiInfo(name, _)))
+        ),
         valueText = text.toVector
           .flatMap(_.values.flatMap((value, entry) => docOf(entry).map(value -> _)))
           .toMap
@@ -222,8 +238,12 @@ object ApiModel:
       templated = templated,
       warnings = warnings.result(),
       description = help.flatMap(_.description).flatMap(docOf),
+      licenseTag = help.flatMap(_.licenseTag),
+      licenseLink = help.flatMap(_.licenseLink),
       helpUrls = help.toVector.flatMap(_.helpUrls),
-      examples = help.toVector.flatMap(_.examples.map(_.query))
+      examples = help.toVector.flatMap(
+        _.examples.map(e => ApiExample(e.query, docOf(e.description)))
+      )
     )
 
   /** The text of a help entry, `None` when it reads as nothing. */

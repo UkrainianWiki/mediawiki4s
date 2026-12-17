@@ -1,4 +1,5 @@
 {
+  "docsOutput": "apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/core",
   "mediawiki": "1.43",
   "moduleSources": ["MediaWiki"],
   "output": "core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated",

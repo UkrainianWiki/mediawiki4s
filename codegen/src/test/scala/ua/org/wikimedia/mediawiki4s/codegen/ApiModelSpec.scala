@@ -49,17 +49,24 @@ class ApiModelSpec extends AnyFlatSpec with Matchers:
     samples.description.map(_.blocks.size) shouldBe Some(5)
     samples.helpUrls shouldBe Vector("https://www.mediawiki.org/wiki/API:Samples")
     samples.examples shouldBe Vector(
-      "action=query&list=samples&smlimit=10",
-      "action=query&list=samples&smnamespace=0&smtitle=Example"
+      ApiExample("action=query&list=samples&smlimit=10", Some(HelpText.parse("List ten samples."))),
+      ApiExample(
+        "action=query&list=samples&smnamespace=0&smtitle=Example",
+        Some(HelpText.parse("List the samples of the main namespace from a title."))
+      )
     )
+    samples.licenseTag shouldBe Some("GPL-2.0-or-later")
+    samples.licenseLink shouldBe
+      Some("https://www.mediawiki.org/wiki/Special:Version/License/MediaWiki")
     val prop = p(samples, "prop")
     prop.description shouldBe Some(HelpText.parse("Which properties to get:"))
-    prop.info shouldBe Vector(HelpText.parse("May only be used with a single page."))
+    prop.info shouldBe
+      Vector(ApiInfo("singlepageonly", HelpText.parse("May only be used with a single page.")))
     prop.valueText.keySet shouldBe Set("ids", "title")
     prop.valueText("ids") shouldBe HelpText.parse("Only the id.")
     p(samples, "pageid").description shouldBe None
     val edit = ApiModel.module(module("sampleedit"), open, sample.help.get("sampleedit"))
-    p(edit, "expiry").info shouldBe Vector(
+    p(edit, "expiry").info.map(_.text) shouldBe Vector(
       HelpText.parse("A first note."),
       HelpText.parse("A second note.")
     )
@@ -69,6 +76,7 @@ class ApiModelSpec extends AnyFlatSpec with Matchers:
     val samples = model("query+samples")
     (samples.description, samples.helpUrls, samples.examples) shouldBe
       (None, Vector.empty, Vector.empty)
+    (samples.licenseTag, samples.licenseLink) shouldBe (None, None)
     samples.allParameters.foreach { param =>
       (param.description, param.info, param.valueText) shouldBe (None, Vector.empty, Map.empty)
     }

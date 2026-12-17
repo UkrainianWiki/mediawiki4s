@@ -171,7 +171,8 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
 
   it should "write nothing for a set with no generated module" in {
     val none = sample.copy(modules = sample.modules.filterNot(ApiModel.isGenerated))
-    Generator.generate(none, names, open) shouldBe Generated(Map.empty, Map.empty, Vector.empty)
+    Generator.generate(none, names, open) shouldBe
+      Generated(Map.empty, Map.empty, Vector.empty, None)
   }
 
   it should "collect the warnings of the modules, each with its module path" in {

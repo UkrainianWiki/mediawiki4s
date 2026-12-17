@@ -1,4 +1,5 @@
 {
+  "docsOutput": "apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/wikibase",
   "enumsAsString": ["badges", "fromsite", "language", "languages", "linksite", "site", "sitefilter", "sites", "tags", "tosite"],
   "moduleSources": ["PropertySuggester", "WikibaseClient", "WikibaseLexeme", "WikibaseQualityConstraints"],
   "output": "ext-wikibase/src/main/scala/ua/org/wikimedia/mediawiki4s/wikibase/generated",
