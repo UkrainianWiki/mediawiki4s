@@ -1,0 +1,117 @@
+package ua.org.wikimedia.mediawiki4s.codegen
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path}
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class HelpTextSpec extends AnyFlatSpec with Matchers:
+
+  private def doc(wikitext: String): String = HelpText.scaladoc(HelpText.parse(wikitext), _ => None)
+
+  "parse" should "read code, module links, wiki links, lists and definitions" in {
+    HelpText.parse(
+      "Which <var>cmprop</var>; see [[Special:ApiHelp/query+info|info]].\n* one\n* two"
+    ) shouldBe
+      DocText(
+        Vector(
+          DocBlock.Paragraph(
+            Vector(
+              Inline.Text("Which "),
+              Inline.Code("cmprop"),
+              Inline.Text("; see "),
+              Inline.ModuleLink("query+info", "info"),
+              Inline.Text(".")
+            )
+          ),
+          DocBlock.Item(Vector(Inline.Text("one"))),
+          DocBlock.Item(Vector(Inline.Text("two")))
+        )
+      )
+  }
+  it should "drop unknown tags and keep their text, and decode entities" in {
+    HelpText.parse("<span class=\"x\">a &lt;b&gt;</span>") shouldBe
+      DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text("a <b>")))))
+  }
+  it should "read links, emphasis and definitions" in {
+    HelpText.parse("[[mw:Help:X|x]] [https://example.org/a site] '''b''' ''i''") shouldBe
+      DocText(
+        Vector(
+          DocBlock.Paragraph(
+            Vector(
+              Inline.Link("mw:Help:X", "x"),
+              Inline.Text(" "),
+              Inline.Link("https://example.org/a", "site"),
+              Inline.Text(" "),
+              Inline.Emphasis(Vector(Inline.Text("b"))),
+              Inline.Text(" "),
+              Inline.Emphasis(Vector(Inline.Text("i")))
+            )
+          )
+        )
+      )
+    HelpText.parse(";<span lang=\"en\">ids</span>:Adds the ID.") shouldBe
+      DocText(
+        Vector(
+          DocBlock.Paragraph(
+            Vector(Inline.Code("ids"), Inline.Text(": "), Inline.Text("Adds the ID."))
+          )
+        )
+      )
+  }
+  it should "keep an unbalanced tag or an entity-escaped tag as harmless text" in {
+    HelpText.parse("a <code>b") shouldBe
+      DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text("a b")))))
+    HelpText.parse("&lt;/code&gt; x") shouldBe
+      DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text("</code> x")))))
+  }
+
+  "toJson" should "write the contract" in {
+    ujson.write(HelpText.toJson(HelpText.parse("<var>x</var> [[Special:ApiHelp/edit|e]]"))) shouldBe
+      """[{"p":[{"c":"x"},{"t":" "},{"m":"edit","l":"e"}]}]"""
+  }
+
+  "scaladoc" should "make every dangerous character inert" in {
+    val s = doc("end */ @param $x `y` \\n /* z")
+    s should not include "*/"
+    s should not include "/*"
+    s should not include "@param"
+    s should not include "$x"
+  }
+  it should "keep decoded entities and unbalanced tags inert" in {
+    val s = doc("&lt;/code&gt; &#42;/ a <code>b <var>c *</var>/ [[X|]] {{{ '' __ &#64;x")
+    s should not include "*/"
+    s should not include "/*"
+    s should not include "@"
+    s should not include "$"
+  }
+  it should "link a module of the set to its class" in {
+    HelpText.scaladoc(
+      HelpText.parse("[[Special:ApiHelp/edit|edit]]"),
+      Map("edit" -> "EditParams").get
+    ) shouldBe "[[EditParams]]"
+    doc("[[Special:ApiHelp/edit|edit]]") shouldBe "`edit`"
+  }
+  it should "write links, emphasis and items" in {
+    doc("[[mw:Help:A b|x]] [https://example.org/a site] [[X|y]] '''e'''\n* one") shouldBe
+      "[[https://www.mediawiki.org/wiki/Help:A_b x]] [[https://example.org/a site]] y ''e''\n\n- one"
+  }
+
+  "every recorded text" should "convert without failing and stay inert" in {
+    val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
+    val modules = ujson.read(Files.readString(file, StandardCharsets.UTF_8))("paraminfo")("modules")
+    def texts(value: ujson.Value): Vector[String] = value match
+      case ujson.Str(s)  => Vector(s)
+      case ujson.Arr(vs) => vs.toVector.flatMap(texts)
+      case ujson.Obj(kv) => kv.values.toVector.flatMap(texts)
+      case _             => Vector.empty
+    val all = texts(modules)
+    all should not be empty
+    all.foreach { t =>
+      val s = doc(t)
+      ujson.write(HelpText.toJson(HelpText.parse(t))) should not be empty
+      s should not include "*/"
+      s should not include "/*"
+    }
+  }
