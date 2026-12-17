@@ -122,14 +122,14 @@ what remains before the library can be checked too:
   applies what a rule can rewrite (imports, redundant syntax). A deliberate exception carries a
   reason and `// scalafix:ok {Rule}` on its line.
 - **The compiler** (`styleChecks` in `build.sbt`): `-Wunused:all`, `-Wvalue-discard`,
-  `-Wnonunit-statement`, `-Wimplausible-patterns`, `-Wsafe-init`, `-Wshadow:all`,
-  `-Wtostring-interpolated` and `-Wrecurse-with-default` with `-Werror`; tests leave out the four
-  that ScalaTest's matchers and DSL, or interpolated test values, trip (`-Wvalue-discard`,
-  `-Wnonunit-statement`, `-Wsafe-init`, `-Wtostring-interpolated`). Rather than discard a value, use
+  `-Wnonunit-statement`, `-Wimplausible-patterns`, `-Wsafe-init`, `-Wshadow:all` and
+  `-Wrecurse-with-default` with `-Werror`; tests leave out the three that ScalaTest's matchers and
+  DSL trip (`-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init`). Rather than discard a value, use
   the value or what returns none (Scala's builders: `out ++= text` returns `this.type`, which
   passes); a value dropped on purpose is ascribed, `Files.write(file, bytes): Unit` (the
-  compiler's own hint), never `val _ = …`. Interpolate a value without its own `toString` as
-  `${value.toString}`.
+  compiler's own hint), never `val _ = …`. The bots' main code also takes
+  `-Wtostring-interpolated` (`botsChecks`): there a value that is not a `String` is interpolated as
+  `${value.toString}`, so nothing reaches a line of text unseen.
 
 ## Generated code
 

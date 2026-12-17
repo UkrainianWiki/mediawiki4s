@@ -33,8 +33,9 @@ The rules of `.scalafix.conf`:
 
 The compiler's options (`styleChecks`), all with `-Werror`: `-deprecation`, `-feature`,
 `-unchecked`, `-Wunused:all`, `-Wvalue-discard`, `-Wnonunit-statement`, `-Wimplausible-patterns`,
-`-Wsafe-init`, `-Wshadow:all`, `-Wtostring-interpolated`, `-Wrecurse-with-default`. Tests leave
-out `-Wvalue-discard`, `-Wnonunit-statement`, `-Wsafe-init` and `-Wtostring-interpolated`.
+`-Wsafe-init`, `-Wshadow:all`, `-Wrecurse-with-default`. Tests leave out `-Wvalue-discard`,
+`-Wnonunit-statement` and `-Wsafe-init`. The bots' main code also takes `-Wtostring-interpolated`
+(`botsChecks`).
 
 A deliberate exception names its rule on its line, with the reason in a comment beside it:
 `// scalafix:ok DisableSyntax.var` (the code-point scan of `Matcher`, a hot loop) or
@@ -72,9 +73,12 @@ catches those.
   something that is not a tuple.
 - **The compiler's checks are fatal** because a warning nobody must fix accumulates;
   `-Wunused:all` with `-Werror` makes Scalafix's `RemoveUnused` unnecessary.
-- **`-Wtostring-interpolated`** matters in the oversight bot, which must not print a sensitive
-  string: it makes every interpolation of a value without its own `toString` explicit
-  (`${level.toString}`), so a case class does not reach a line of text by accident.
+- **`-Wtostring-interpolated`** is the bots' only. The oversight bot must not print a sensitive
+  string: the flag makes every interpolation of a value that is not a `String` explicit
+  (`${level.toString}`), so a case class does not reach a line of text by accident. In the library,
+  `codegen` and `examples` it found no such slip and asked for a `.toString` on exceptions, paths,
+  maps, enums, instants and labels that are already strings, which only hid the warning; it is off
+  there.
 - **Tests are held to less**: ScalaTest's assertions are values (`x shouldBe y` as a statement
   trips `-Wnonunit-statement` 3,382 times in the repository and `-Wvalue-discard` in every helper
   that ends in one), a spec's registrations trip `-Wsafe-init`, and tests interpolate endpoints and
