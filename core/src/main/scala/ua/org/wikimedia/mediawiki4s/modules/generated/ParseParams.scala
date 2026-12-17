@@ -12,7 +12,28 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `parse`. */
+/** Parses content and returns parser output.
+  *
+  * See the various prop-modules of `[[Special:ApiHelp/query|action=query]]` to get information from
+  * the current version of a page.
+  *
+  * There are several ways to specify the text to parse:
+  *
+  *   - Specify a page or revision, using `page`, `pageid`, or `oldid`.
+  *   - Specify content explicitly, using `text`, `title`, `revid`, and `contentmodel`.
+  *   - Specify only a summary to parse. `prop` should be given an empty value.
+  *
+  * Parameters of `parse`.
+  *
+  * Examples:
+  *   - `action=parse&page=Project:Sandbox`
+  *   - `action=parse&text={{Project:Sandbox}}&contentmodel=wikitext`
+  *   - `action=parse&text={{PAGENAME}}&title=Test`
+  *   - `action=parse&summary=Some+[[link]]&prop=`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Parsing_wikitext]]
+  */
 final class ParseParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ParseParams =
@@ -21,74 +42,123 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
   private def without(name: String): ParseParams =
     new ParseParams(ParamsSupport.drop(underlying, name))
 
-  /** `title`: string. */
+  /** Title of page the text belongs to. If omitted, `contentmodel` must be specified, and API will
+    * be used as the title.
+    *
+    * `title`: string.
+    */
   def title(value: String): ParseParams = withParam("title", ParamValue.Single(value))
 
-  /** `text`: text. */
+  /** Text to parse. Use `title` or `contentmodel` to control the content model.
+    *
+    * `text`: text.
+    */
   def text(value: String): ParseParams = withParam("text", ParamValue.Single(value))
 
-  /** `revid`: integer. */
+  /** Revision ID, for `{{REVISIONID}}` and similar variables.
+    *
+    * `revid`: integer.
+    */
   def revid(value: Long): ParseParams = withParam("revid", ParamValue.Single(value.toString))
 
-  /** `summary`: string. */
+  /** Summary to parse.
+    *
+    * `summary`: string.
+    */
   def summary(value: String): ParseParams = withParam("summary", ParamValue.Single(value))
 
-  /** `page`: string. */
+  /** Parse the content of this page. Cannot be used together with `text` and `title`.
+    *
+    * `page`: string.
+    */
   def page(value: String): ParseParams = withParam("page", ParamValue.Single(value))
 
-  /** `pageid`: integer. */
+  /** Parse the content of this page. Overrides `page`.
+    *
+    * `pageid`: integer.
+    */
   def pageid(value: Long): ParseParams = withParam("pageid", ParamValue.Single(value.toString))
 
-  /** `redirects`: boolean. */
+  /** If `page` or `pageid` is set to a redirect, resolve it.
+    *
+    * `redirects`: boolean.
+    */
   def redirects(): ParseParams = withParam("redirects", ParamValue.Flag)
 
   /** `redirects` when `on`, else left out. */
   def redirects(on: Boolean): ParseParams =
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
 
-  /** `oldid`: integer. */
+  /** Parse the content of this revision. Overrides `page` and `pageid`.
+    *
+    * `oldid`: integer.
+    */
   def oldid(value: Long): ParseParams = withParam("oldid", ParamValue.Single(value.toString))
 
-  /** `prop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which pieces of information to get.
+    *
+    * `prop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `text|langlinks|categories|links|templates|images|externallinks|sections|tocdata|revid|displaytitle|iwlinks|properties|parsewarnings`.
     */
   @varargs
   def prop(values: ParseParams.Prop*): ParseParams =
     withParam("prop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `wrapoutputclass`: string; default `mw-parser-output`. */
+  /** CSS class to use to wrap the parser output.
+    *
+    * `wrapoutputclass`: string; default `mw-parser-output`.
+    */
   def wrapoutputclass(value: String): ParseParams =
     withParam("wrapoutputclass", ParamValue.Single(value))
 
-  /** `usearticle`: boolean. */
+  /** Use the ArticleParserOptions hook to ensure the options used match those used for article page
+    * views
+    *
+    * `usearticle`: boolean.
+    */
   def usearticle(): ParseParams = withParam("usearticle", ParamValue.Flag)
 
   /** `usearticle` when `on`, else left out. */
   def usearticle(on: Boolean): ParseParams =
     if on then withParam("usearticle", ParamValue.Flag) else without("usearticle")
 
-  /** `parsoid`: boolean. */
+  /** Generate HTML conforming to the [MediaWiki DOM
+    * spec](https://www.mediawiki.org/wiki/Specs/HTML) using
+    * [Parsoid](https://www.mediawiki.org/wiki/Parsoid).
+    *
+    * `parsoid`: boolean.
+    */
   def parsoid(): ParseParams = withParam("parsoid", ParamValue.Flag)
 
   /** `parsoid` when `on`, else left out. */
   def parsoid(on: Boolean): ParseParams =
     if on then withParam("parsoid", ParamValue.Flag) else without("parsoid")
 
-  /** `pst`: boolean. */
+  /** Do a pre-save transform on the input before parsing it. Only valid when used with text.
+    *
+    * `pst`: boolean.
+    */
   def pst(): ParseParams = withParam("pst", ParamValue.Flag)
 
   /** `pst` when `on`, else left out. */
   def pst(on: Boolean): ParseParams =
     if on then withParam("pst", ParamValue.Flag) else without("pst")
 
-  /** `onlypst`: boolean. */
+  /** Do a pre-save transform (PST) on the input, but don't parse it. Returns the same wikitext,
+    * after a PST has been applied. Only valid when used with `text`.
+    *
+    * `onlypst`: boolean.
+    */
   def onlypst(): ParseParams = withParam("onlypst", ParamValue.Flag)
 
   /** `onlypst` when `on`, else left out. */
   def onlypst(on: Boolean): ParseParams =
     if on then withParam("onlypst", ParamValue.Flag) else without("onlypst")
 
-  /** `effectivelanglinks`: boolean. */
+  /** Includes language links supplied by extensions (for use with `prop=langlinks`).
+    *
+    * `effectivelanglinks`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def effectivelanglinks(): ParseParams = withParam("effectivelanglinks", ParamValue.Flag)
 
@@ -97,13 +167,28 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
   def effectivelanglinks(on: Boolean): ParseParams =
     if on then withParam("effectivelanglinks", ParamValue.Flag) else without("effectivelanglinks")
 
-  /** `section`: string. */
+  /** Only parse the content of the section with this identifier.
+    *
+    * When `new`, parse `text` and `sectiontitle` as if adding a new section to the page.
+    *
+    * `new` is allowed only when specifying `text`.
+    *
+    * `section`: string.
+    */
   def section(value: String): ParseParams = withParam("section", ParamValue.Single(value))
 
-  /** `sectiontitle`: string. */
+  /** New section title when `section` is `new`.
+    *
+    * Unlike page editing, this does not fall back to `summary` when omitted or empty.
+    *
+    * `sectiontitle`: string.
+    */
   def sectiontitle(value: String): ParseParams = withParam("sectiontitle", ParamValue.Single(value))
 
-  /** `disablepp`: boolean. */
+  /** Use `disablelimitreport` instead.
+    *
+    * `disablepp`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def disablepp(): ParseParams = withParam("disablepp", ParamValue.Flag)
 
@@ -112,21 +197,30 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
   def disablepp(on: Boolean): ParseParams =
     if on then withParam("disablepp", ParamValue.Flag) else without("disablepp")
 
-  /** `disablelimitreport`: boolean. */
+  /** Omit the limit report ("NewPP limit report") from the parser output.
+    *
+    * `disablelimitreport`: boolean.
+    */
   def disablelimitreport(): ParseParams = withParam("disablelimitreport", ParamValue.Flag)
 
   /** `disablelimitreport` when `on`, else left out. */
   def disablelimitreport(on: Boolean): ParseParams =
     if on then withParam("disablelimitreport", ParamValue.Flag) else without("disablelimitreport")
 
-  /** `disableeditsection`: boolean. */
+  /** Omit edit section links from the parser output.
+    *
+    * `disableeditsection`: boolean.
+    */
   def disableeditsection(): ParseParams = withParam("disableeditsection", ParamValue.Flag)
 
   /** `disableeditsection` when `on`, else left out. */
   def disableeditsection(on: Boolean): ParseParams =
     if on then withParam("disableeditsection", ParamValue.Flag) else without("disableeditsection")
 
-  /** `disablestylededuplication`: boolean. */
+  /** Do not deduplicate inline stylesheets in the parser output.
+    *
+    * `disablestylededuplication`: boolean.
+    */
   def disablestylededuplication(): ParseParams =
     withParam("disablestylededuplication", ParamValue.Flag)
 
@@ -135,14 +229,20 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
     if on then withParam("disablestylededuplication", ParamValue.Flag)
     else without("disablestylededuplication")
 
-  /** `showstrategykeys`: boolean. */
+  /** Whether to include internal merge strategy information in jsconfigvars.
+    *
+    * `showstrategykeys`: boolean.
+    */
   def showstrategykeys(): ParseParams = withParam("showstrategykeys", ParamValue.Flag)
 
   /** `showstrategykeys` when `on`, else left out. */
   def showstrategykeys(on: Boolean): ParseParams =
     if on then withParam("showstrategykeys", ParamValue.Flag) else without("showstrategykeys")
 
-  /** `generatexml`: boolean. */
+  /** Generate XML parse tree (requires content model `wikitext`; replaced by `prop=parsetree`).
+    *
+    * `generatexml`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def generatexml(): ParseParams = withParam("generatexml", ParamValue.Flag)
 
@@ -151,36 +251,56 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
   def generatexml(on: Boolean): ParseParams =
     if on then withParam("generatexml", ParamValue.Flag) else without("generatexml")
 
-  /** `preview`: boolean. */
+  /** Parse in preview mode.
+    *
+    * `preview`: boolean.
+    */
   def preview(): ParseParams = withParam("preview", ParamValue.Flag)
 
   /** `preview` when `on`, else left out. */
   def preview(on: Boolean): ParseParams =
     if on then withParam("preview", ParamValue.Flag) else without("preview")
 
-  /** `sectionpreview`: boolean. */
+  /** Parse in section preview mode (enables preview mode too).
+    *
+    * `sectionpreview`: boolean.
+    */
   def sectionpreview(): ParseParams = withParam("sectionpreview", ParamValue.Flag)
 
   /** `sectionpreview` when `on`, else left out. */
   def sectionpreview(on: Boolean): ParseParams =
     if on then withParam("sectionpreview", ParamValue.Flag) else without("sectionpreview")
 
-  /** `disabletoc`: boolean. */
+  /** Omit table of contents in output.
+    *
+    * `disabletoc`: boolean.
+    */
   def disabletoc(): ParseParams = withParam("disabletoc", ParamValue.Flag)
 
   /** `disabletoc` when `on`, else left out. */
   def disabletoc(on: Boolean): ParseParams =
     if on then withParam("disabletoc", ParamValue.Flag) else without("disabletoc")
 
-  /** `useskin`: enum. */
+  /** Apply the selected skin to the parser output. May affect the following properties: `text`,
+    * `langlinks`, `headitems`, `modules`, `jsconfigvars`, `indicators`.
+    *
+    * `useskin`: enum.
+    */
   def useskin(value: String | ParseParams.Useskin): ParseParams =
     withParam("useskin", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `contentformat`: enum. */
+  /** Content serialization format used for the input text. Only valid when used with text.
+    *
+    * `contentformat`: enum.
+    */
   def contentformat(value: String | ParseParams.Contentformat): ParseParams =
     withParam("contentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `contentmodel`: enum. */
+  /** Content model of the input text. If omitted, title must be specified, and default will be the
+    * model of the specified title. Only valid when used with text.
+    *
+    * `contentmodel`: enum.
+    */
   def contentmodel(value: String | ParseParams.Contentmodel): ParseParams =
     withParam("contentmodel", ParamValue.Single(ParamsSupport.wire(value)))
 
@@ -327,32 +447,92 @@ object ParseParams:
 
   /** Values of `prop`. */
   enum Prop extends WireValue:
+    /** Gives the categories in the parsed wikitext. */
     case Categories
+
+    /** Gives the HTML version of the categories. */
     case Categorieshtml
+
+    /** Adds the title of the parsed wikitext. */
     case Displaytitle
+
+    /** Gives the JavaScript configuration variables specific to the page as a JSON string. */
     case Encodedjsconfigvars
+
+    /** Gives the external links in the parsed wikitext. */
     case Externallinks
+
+    /** Gives parsed doctype, opening `<html>`, `<head>` element and opening `<body>` of the page.
+      */
     case Headhtml
+
+    /** Gives the images in the parsed wikitext. */
     case Images
+
+    /** Gives the HTML of page status indicators used on the page. */
     case Indicators
+
+    /** Gives interwiki links in the parsed wikitext. */
     case Iwlinks
+
+    /** Gives the JavaScript configuration variables specific to the page. To apply, use
+      * `mw.config.set()`.
+      */
     case Jsconfigvars
+
+    /** Gives the language links in the parsed wikitext. */
     case Langlinks
+
+    /** Gives the limit report in a structured way. Gives no data, when `disablelimitreport` is set.
+      */
     case Limitreportdata
+
+    /** Gives the HTML version of the limit report. Gives no data, when `disablelimitreport` is set.
+      */
     case Limitreporthtml
+
+    /** Gives the internal links in the parsed wikitext. */
     case Links
+
+    /** Gives the ResourceLoader modules used on the page. To load, use `mw.loader.using()`. Either
+      * `jsconfigvars` or `encodedjsconfigvars` must be requested jointly with `modules`.
+      */
     case Modules
+
+    /** The XML parse tree of revision content (requires content model `wikitext`) */
     case Parsetree
+
+    /** Gives the warnings that occurred while parsing content (as wikitext). */
     case Parsewarnings
+
+    /** Gives the warnings that occurred while parsing content (as HTML). */
     case Parsewarningshtml
+
+    /** Gives various properties defined in the parsed wikitext. */
     case Properties
+
+    /** Adds the revision ID of the parsed page. */
     case Revid
+
+    /** Gives the sections in the parsed wikitext. */
     case Sections
+
+    /** Adds the page subtitle for the parsed page. */
     case Subtitle
+
+    /** Gives the templates in the parsed wikitext. */
     case Templates
+
+    /** Gives the parsed text of the wikitext. */
     case Text
+
+    /** Gives the table of contents information in the parsed wikitext. */
     case Tocdata
+
+    /** Gives the original wikitext that was parsed. */
     case Wikitext
+
+    /** Deprecated. Gives items to put in the `<head>` of the page. */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Headitems
     def wire: String = ParseParams.Prop.wires(ordinal)

@@ -1,0 +1,1136 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-parse-summary",
+        "params": [
+          "",
+          "parse",
+          "parse"
+        ]
+      },
+      {
+        "key": "apihelp-parse-extended-description",
+        "params": [
+          "",
+          "parse",
+          "parse"
+        ]
+      }
+    ],
+    "text": "Parses content and returns parser output.\n\nSee the various prop-modules of <kbd>[[Special:ApiHelp/query|action=query]]</kbd> to get information from the current version of a page.\n\nThere are several ways to specify the text to parse:\n# Specify a page or revision, using <var>page</var>, <var>pageid</var>, or <var>oldid</var>.\n# Specify content explicitly, using <var>text</var>, <var>title</var>, <var>revid</var>, and <var>contentmodel</var>.\n# Specify only a summary to parse. <var>prop</var> should be given an empty value."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-example-page",
+            "params": [
+              "",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Parse a page."
+      },
+      "query": "action=parse&page=Project:Sandbox"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-example-text",
+            "params": [
+              "",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Parse wikitext."
+      },
+      "query": "action=parse&text={{Project:Sandbox}}&contentmodel=wikitext"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-example-texttitle",
+            "params": [
+              "",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Parse wikitext, specifying the page title."
+      },
+      "query": "action=parse&text={{PAGENAME}}&title=Test"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-example-summary",
+            "params": [
+              "",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Parse a summary."
+      },
+      "query": "action=parse&summary=Some+[[link]]&prop="
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Parsing_wikitext"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-title",
+            "params": [
+              "",
+              "title",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Title of page the text belongs to. If omitted, <var>contentmodel</var> must be specified, and [[API]] will be used as the title."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-text",
+            "params": [
+              "",
+              "text",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Text to parse. Use <var>title</var> or <var>contentmodel</var> to control the content model."
+      },
+      "info": [],
+      "name": "text",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-revid",
+            "params": [
+              "",
+              "revid",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Revision ID, for <code><nowiki>{{REVISIONID}}</nowiki></code> and similar variables."
+      },
+      "info": [],
+      "name": "revid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-summary",
+            "params": [
+              "",
+              "summary",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Summary to parse."
+      },
+      "info": [],
+      "name": "summary",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-page",
+            "params": [
+              "",
+              "page",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Parse the content of this page. Cannot be used together with <var>text</var> and <var>title</var>."
+      },
+      "info": [],
+      "name": "page",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-pageid",
+            "params": [
+              "",
+              "pageid",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Parse the content of this page. Overrides <var>page</var>."
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-redirects",
+            "params": [
+              "",
+              "redirects",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "If <var>page</var> or <var>pageid</var> is set to a redirect, resolve it."
+      },
+      "info": [],
+      "name": "redirects",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-oldid",
+            "params": [
+              "",
+              "oldid",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Parse the content of this revision. Overrides <var>page</var> and <var>pageid</var>."
+      },
+      "info": [],
+      "name": "oldid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-prop",
+            "params": [
+              "",
+              "prop",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-categories",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "categories"
+                ]
+              }
+            ],
+            "text": "Gives the categories in the parsed wikitext."
+          },
+          "value": "categories"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-categorieshtml",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "categorieshtml"
+                ]
+              }
+            ],
+            "text": "Gives the HTML version of the categories."
+          },
+          "value": "categorieshtml"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-displaytitle",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "displaytitle"
+                ]
+              }
+            ],
+            "text": "Adds the title of the parsed wikitext."
+          },
+          "value": "displaytitle"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-encodedjsconfigvars",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "encodedjsconfigvars"
+                ]
+              }
+            ],
+            "text": "Gives the JavaScript configuration variables specific to the page as a JSON string."
+          },
+          "value": "encodedjsconfigvars"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-externallinks",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "externallinks"
+                ]
+              }
+            ],
+            "text": "Gives the external links in the parsed wikitext."
+          },
+          "value": "externallinks"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-headhtml",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "headhtml"
+                ]
+              }
+            ],
+            "text": "Gives parsed doctype, opening <code>&lt;html&gt;</code>, <code>&lt;head&gt;</code> element and opening <code>&lt;body&gt;</code> of the page."
+          },
+          "value": "headhtml"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-images",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "images"
+                ]
+              }
+            ],
+            "text": "Gives the images in the parsed wikitext."
+          },
+          "value": "images"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-indicators",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "indicators"
+                ]
+              }
+            ],
+            "text": "Gives the HTML of page status indicators used on the page."
+          },
+          "value": "indicators"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-iwlinks",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "iwlinks"
+                ]
+              }
+            ],
+            "text": "Gives interwiki links in the parsed wikitext."
+          },
+          "value": "iwlinks"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-jsconfigvars",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "jsconfigvars"
+                ]
+              }
+            ],
+            "text": "Gives the JavaScript configuration variables specific to the page. To apply, use <code>mw.config.set()</code>."
+          },
+          "value": "jsconfigvars"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-langlinks",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "langlinks"
+                ]
+              }
+            ],
+            "text": "Gives the language links in the parsed wikitext."
+          },
+          "value": "langlinks"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-limitreportdata",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "limitreportdata"
+                ]
+              }
+            ],
+            "text": "Gives the limit report in a structured way. Gives no data, when <var>disablelimitreport</var> is set."
+          },
+          "value": "limitreportdata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-limitreporthtml",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "limitreporthtml"
+                ]
+              }
+            ],
+            "text": "Gives the HTML version of the limit report. Gives no data, when <var>disablelimitreport</var> is set."
+          },
+          "value": "limitreporthtml"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-links",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "links"
+                ]
+              }
+            ],
+            "text": "Gives the internal links in the parsed wikitext."
+          },
+          "value": "links"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-modules",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "modules"
+                ]
+              }
+            ],
+            "text": "Gives the ResourceLoader modules used on the page. To load, use <code>mw.loader.using()</code>. Either <kbd>jsconfigvars</kbd> or <kbd>encodedjsconfigvars</kbd> must be requested jointly with <kbd>modules</kbd>."
+          },
+          "value": "modules"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-parsetree",
+                "params": [
+                  "wikitext",
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "parsetree"
+                ]
+              }
+            ],
+            "text": "The XML parse tree of revision content (requires content model <code>wikitext</code>)"
+          },
+          "value": "parsetree"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-parsewarnings",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "parsewarnings"
+                ]
+              }
+            ],
+            "text": "Gives the warnings that occurred while parsing content (as wikitext)."
+          },
+          "value": "parsewarnings"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-parsewarningshtml",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "parsewarningshtml"
+                ]
+              }
+            ],
+            "text": "Gives the warnings that occurred while parsing content (as HTML)."
+          },
+          "value": "parsewarningshtml"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-properties",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "properties"
+                ]
+              }
+            ],
+            "text": "Gives various properties defined in the parsed wikitext."
+          },
+          "value": "properties"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-revid",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "revid"
+                ]
+              }
+            ],
+            "text": "Adds the revision ID of the parsed page."
+          },
+          "value": "revid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-sections",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "sections"
+                ]
+              }
+            ],
+            "text": "Gives the sections in the parsed wikitext."
+          },
+          "value": "sections"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-subtitle",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "subtitle"
+                ]
+              }
+            ],
+            "text": "Adds the page subtitle for the parsed page."
+          },
+          "value": "subtitle"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-templates",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "templates"
+                ]
+              }
+            ],
+            "text": "Gives the templates in the parsed wikitext."
+          },
+          "value": "templates"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-text",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "text"
+                ]
+              }
+            ],
+            "text": "Gives the parsed text of the wikitext."
+          },
+          "value": "text"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-tocdata",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "tocdata"
+                ]
+              }
+            ],
+            "text": "Gives the table of contents information in the parsed wikitext."
+          },
+          "value": "tocdata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-wikitext",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "wikitext"
+                ]
+              }
+            ],
+            "text": "Gives the original wikitext that was parsed."
+          },
+          "value": "wikitext"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-headitems",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "headitems"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Gives items to put in the <code>&lt;head&gt;</code> of the page."
+          },
+          "value": "headitems"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-wrapoutputclass",
+            "params": [
+              "",
+              "wrapoutputclass",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "CSS class to use to wrap the parser output."
+      },
+      "info": [],
+      "name": "wrapoutputclass",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-usearticle",
+            "params": [
+              "",
+              "usearticle",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Use the ArticleParserOptions hook to ensure the options used match those used for article page views"
+      },
+      "info": [],
+      "name": "usearticle",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-parsoid",
+            "params": [
+              "",
+              "parsoid",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Generate HTML conforming to the [[mw:Specs/HTML|MediaWiki DOM spec]] using [[mw:Parsoid|Parsoid]]."
+      },
+      "info": [],
+      "name": "parsoid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-pst",
+            "params": [
+              "",
+              "pst",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Do a pre-save transform on the input before parsing it. Only valid when used with text."
+      },
+      "info": [],
+      "name": "pst",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-onlypst",
+            "params": [
+              "",
+              "onlypst",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Do a pre-save transform (PST) on the input, but don't parse it. Returns the same wikitext, after a PST has been applied. Only valid when used with <var>text</var>."
+      },
+      "info": [],
+      "name": "onlypst",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-effectivelanglinks",
+            "params": [
+              "",
+              "effectivelanglinks",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Includes language links supplied by extensions (for use with <kbd>prop=langlinks</kbd>)."
+      },
+      "info": [],
+      "name": "effectivelanglinks",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-section",
+            "params": [
+              "",
+              "section",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Only parse the content of the section with this identifier.\n\nWhen <kbd>new</kbd>, parse <var>text</var> and <var>sectiontitle</var> as if adding a new section to the page.\n\n<kbd>new</kbd> is allowed only when specifying <var>text</var>."
+      },
+      "info": [],
+      "name": "section",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-sectiontitle",
+            "params": [
+              "",
+              "sectiontitle",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "New section title when <var>section</var> is <kbd>new</kbd>.\n\nUnlike page editing, this does not fall back to <var>summary</var> when omitted or empty."
+      },
+      "info": [],
+      "name": "sectiontitle",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-disablepp",
+            "params": [
+              "",
+              "disablepp",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Use <var>disablelimitreport</var> instead."
+      },
+      "info": [],
+      "name": "disablepp",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-disablelimitreport",
+            "params": [
+              "",
+              "disablelimitreport",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Omit the limit report (\"NewPP limit report\") from the parser output."
+      },
+      "info": [],
+      "name": "disablelimitreport",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-disableeditsection",
+            "params": [
+              "",
+              "disableeditsection",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Omit edit section links from the parser output."
+      },
+      "info": [],
+      "name": "disableeditsection",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-disablestylededuplication",
+            "params": [
+              "",
+              "disablestylededuplication",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Do not deduplicate inline stylesheets in the parser output."
+      },
+      "info": [],
+      "name": "disablestylededuplication",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-showstrategykeys",
+            "params": [
+              "",
+              "showstrategykeys",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Whether to include internal merge strategy information in jsconfigvars."
+      },
+      "info": [],
+      "name": "showstrategykeys",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-generatexml",
+            "params": [
+              "wikitext",
+              "",
+              "generatexml",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Generate XML parse tree (requires content model <code>wikitext</code>; replaced by <kbd>prop=parsetree</kbd>)."
+      },
+      "info": [],
+      "name": "generatexml",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-preview",
+            "params": [
+              "",
+              "preview",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Parse in preview mode."
+      },
+      "info": [],
+      "name": "preview",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-sectionpreview",
+            "params": [
+              "",
+              "sectionpreview",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Parse in section preview mode (enables preview mode too)."
+      },
+      "info": [],
+      "name": "sectionpreview",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-disabletoc",
+            "params": [
+              "",
+              "disabletoc",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Omit table of contents in output."
+      },
+      "info": [],
+      "name": "disabletoc",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-useskin",
+            "params": [
+              "",
+              "useskin",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Apply the selected skin to the parser output. May affect the following properties: <kbd>text</kbd>, <kbd>langlinks</kbd>, <kbd>headitems</kbd>, <kbd>modules</kbd>, <kbd>jsconfigvars</kbd>, <kbd>indicators</kbd>."
+      },
+      "info": [],
+      "name": "useskin",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-contentformat",
+            "params": [
+              "",
+              "contentformat",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Content serialization format used for the input text. Only valid when used with text."
+      },
+      "info": [],
+      "name": "contentformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-contentmodel",
+            "params": [
+              "",
+              "contentmodel",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Content model of the input text. If omitted, title must be specified, and default will be the model of the specified title. Only valid when used with text."
+      },
+      "info": [],
+      "name": "contentmodel",
+      "values": []
+    }
+  ],
+  "path": "parse"
+}

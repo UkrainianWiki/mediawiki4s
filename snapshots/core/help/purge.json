@@ -1,0 +1,256 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-purge-summary",
+        "params": [
+          "",
+          "purge",
+          "purge"
+        ]
+      },
+      {
+        "key": "apihelp-purge-extended-description",
+        "params": [
+          "",
+          "purge",
+          "purge"
+        ]
+      }
+    ],
+    "text": "Purge the cache for the given titles.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-purge-example-simple",
+            "params": [
+              "",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "Purge <kbd>[[Main Page]]</kbd> and the <kbd>API</kbd> page."
+      },
+      "query": "action=purge&titles=Main%20Page|API"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-purge-example-generator",
+            "params": [
+              "",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "Purge the first 10 pages in the main namespace."
+      },
+      "query": "action=purge&generator=allpages&gapnamespace=0&gaplimit=10"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Purge"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-purge-param-forcelinkupdate",
+            "params": [
+              "",
+              "forcelinkupdate",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "Update the links tables and do other secondary data updates."
+      },
+      "info": [],
+      "name": "forcelinkupdate",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-purge-param-forcerecursivelinkupdate",
+            "params": [
+              "",
+              "forcerecursivelinkupdate",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "Same as <kbd>forcelinkupdate</kbd>, and update the links tables for any page that uses this page as a template."
+      },
+      "info": [],
+      "name": "forcerecursivelinkupdate",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "",
+              "continue",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-titles",
+            "params": [
+              "",
+              "titles",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "A list of titles to work on."
+      },
+      "info": [],
+      "name": "titles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-pageids",
+            "params": [
+              "",
+              "pageids",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "A list of page IDs to work on."
+      },
+      "info": [],
+      "name": "pageids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-revids",
+            "params": [
+              "",
+              "revids",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "A list of revision IDs to work on. Note that almost all query modules will convert revision IDs to the corresponding page ID and work on the latest revision instead. Only <kbd>prop=revisions</kbd> uses exact revisions for its response."
+      },
+      "info": [],
+      "name": "revids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-generator",
+            "params": [
+              "",
+              "generator",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "generator",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-redirects-generator",
+            "params": [
+              "",
+              "redirects",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "Automatically resolve redirects in <var>titles</var>, <var>pageids</var>, and <var>revids</var>, and in pages returned by <var>generator</var>."
+      },
+      "info": [],
+      "name": "redirects",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-converttitles",
+            "params": [
+              {
+                "list": [
+                  "ban",
+                  "en",
+                  "crh",
+                  "gan",
+                  "iu",
+                  "ku",
+                  "mni",
+                  "sh",
+                  "shi",
+                  "sr",
+                  "tg",
+                  "tly",
+                  "uz",
+                  "wuu",
+                  "zgh",
+                  "zh"
+                ],
+                "type": "text"
+              },
+              "",
+              "converttitles",
+              "purge",
+              "purge"
+            ]
+          }
+        ],
+        "text": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+      },
+      "info": [],
+      "name": "converttitles",
+      "values": []
+    }
+  ],
+  "path": "purge"
+}

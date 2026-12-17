@@ -9,19 +9,37 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `resetpassword`. */
+/** Send a password reset email to a user.
+  *
+  * Parameters of `resetpassword`.
+  *
+  * Examples:
+  *   - `action=resetpassword&user=Example&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Manage_authentication_data]]
+  */
 final class ResetPasswordParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ResetPasswordParams =
     new ResetPasswordParams(ParamsSupport.put(underlying, name, value))
 
-  /** `user`: user; subtypes `name`. */
+  /** User being reset.
+    *
+    * `user`: user; subtypes `name`.
+    */
   def user(value: String): ResetPasswordParams = withParam("user", ParamValue.Single(value))
 
-  /** `email`: string. */
+  /** Email address of the user being reset.
+    *
+    * `email`: string.
+    */
   def email(value: String): ResetPasswordParams = withParam("email", ParamValue.Single(value))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): ResetPasswordParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

@@ -1,0 +1,178 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-paraminfo-summary",
+        "params": [
+          "",
+          "paraminfo",
+          "paraminfo"
+        ]
+      },
+      {
+        "key": "apihelp-paraminfo-extended-description",
+        "params": [
+          "",
+          "paraminfo",
+          "paraminfo"
+        ]
+      }
+    ],
+    "text": "Obtain information about API modules.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-paraminfo-example-1",
+            "params": [
+              "",
+              "paraminfo",
+              "paraminfo"
+            ]
+          }
+        ],
+        "text": "Show info for <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd>, <kbd>[[Special:ApiHelp/jsonfm|format=jsonfm]]</kbd>, <kbd>[[Special:ApiHelp/query+allpages|action=query&list=allpages]]</kbd>, and <kbd>[[Special:ApiHelp/query+siteinfo|action=query&meta=siteinfo]]</kbd>."
+      },
+      "query": "action=paraminfo&modules=parse|phpfm|query%2Ballpages|query%2Bsiteinfo"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-paraminfo-example-2",
+            "params": [
+              "",
+              "paraminfo",
+              "paraminfo"
+            ]
+          }
+        ],
+        "text": "Show info for all submodules of <kbd>[[Special:ApiHelp/query|action=query]]</kbd>."
+      },
+      "query": "action=paraminfo&modules=query%2B*"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Parameter_information"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-paraminfo-param-modules",
+            "params": [
+              "",
+              "modules",
+              "paraminfo",
+              "paraminfo"
+            ]
+          }
+        ],
+        "text": "List of module names (values of the <var>action</var> and <var>format</var> parameters, or <kbd>main</kbd>). Can specify submodules with a <kbd>+</kbd>, or all submodules with <kbd>+*</kbd>, or all submodules recursively with <kbd>+**</kbd>."
+      },
+      "info": [],
+      "name": "modules",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-paraminfo-param-helpformat",
+            "params": [
+              "",
+              "helpformat",
+              "paraminfo",
+              "paraminfo"
+            ]
+          }
+        ],
+        "text": "Format of help strings."
+      },
+      "info": [],
+      "name": "helpformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-paraminfo-param-querymodules",
+            "params": [
+              "",
+              "querymodules",
+              "paraminfo",
+              "paraminfo"
+            ]
+          }
+        ],
+        "text": "List of query module names (value of <var>prop</var>, <var>meta</var> or <var>list</var> parameter). Use <kbd>modules=query+foo</kbd> instead of <kbd>querymodules=foo</kbd>."
+      },
+      "info": [],
+      "name": "querymodules",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-paraminfo-param-mainmodule",
+            "params": [
+              "",
+              "mainmodule",
+              "paraminfo",
+              "paraminfo"
+            ]
+          }
+        ],
+        "text": "Get information about the main (top-level) module as well. Use <kbd>modules=main</kbd> instead."
+      },
+      "info": [],
+      "name": "mainmodule",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-paraminfo-param-pagesetmodule",
+            "params": [
+              "",
+              "pagesetmodule",
+              "paraminfo",
+              "paraminfo"
+            ]
+          }
+        ],
+        "text": "Get information about the pageset module (providing titles= and friends) as well."
+      },
+      "info": [],
+      "name": "pagesetmodule",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-paraminfo-param-formatmodules",
+            "params": [
+              "",
+              "formatmodules",
+              "paraminfo",
+              "paraminfo"
+            ]
+          }
+        ],
+        "text": "List of format module names (value of <var>format</var> parameter). Use <var>modules</var> instead."
+      },
+      "info": [],
+      "name": "formatmodules",
+      "values": []
+    }
+  ],
+  "path": "paraminfo"
+}

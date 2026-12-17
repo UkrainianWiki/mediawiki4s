@@ -11,22 +11,42 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+tags` (prefix `tg`). */
+/** List change tags.
+  *
+  * Parameters of `query+tags` (prefix `tg`).
+  *
+  * Examples:
+  *   - `action=query&list=tags&tgprop=displayname|description|hitcount|defined`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Tags]]
+  */
 final class TagsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): TagsParams =
     new TagsParams(ParamsSupport.put(underlying, name, value))
 
-  /** `tgcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `tgcontinue`: string.
+    */
   def continue(value: String): TagsParams = withParam("tgcontinue", ParamValue.Single(value))
 
-  /** `tglimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** The maximum number of tags to list.
+    *
+    * `tglimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): TagsParams = withParam("tglimit", ParamValue.Single(n.toString))
 
   /** `tglimit` = `max`: the highest limit the user may use. */
   def limitMax(): TagsParams = withParam("tglimit", ParamValue.Single("max"))
 
-  /** `tgprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty. */
+  /** Which properties to get.
+    *
+    * `tgprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty.
+    */
   @varargs
   def prop(values: TagsParams.Prop*): TagsParams =
     withParam("tgprop", ParamValue.Multi(values.map(_.wire)))
@@ -78,11 +98,24 @@ object TagsParams:
 
   /** Values of `tgprop`. */
   enum Prop extends WireValue:
+    /** Whether the tag is still being applied by the software, or may still be applied by users. */
     case Active
+
+    /** Indicate whether the tag is defined (see `source`). */
     case Defined
+
+    /** Adds the description of the tag. */
     case Description
+
+    /** Adds the displayed name of the tag. This property will be omitted for hidden tags. */
     case Displayname
+
+    /** Adds the number of revisions and log entries that have this tag. */
     case Hitcount
+
+    /** Gets the sources of the tag definition, which may include `software` for software-defined
+      * tags and `manual` for tags that may be applied manually by users.
+      */
     case Source
     def wire: String = TagsParams.Prop.wires(ordinal)
 

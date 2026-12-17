@@ -13,7 +13,22 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+watchlist` (prefix `wl`). */
+/** Get recent changes to pages in the current user's watchlist.
+  *
+  * Parameters of `query+watchlist` (prefix `wl`).
+  *
+  * Examples:
+  *   - `action=query&list=watchlist`
+  *   - `action=query&list=watchlist&wlprop=ids|title|timestamp|user|comment`
+  *   - `action=query&list=watchlist&wlprop=ids|title|timestamp|user|comment|expiry`
+  *   - `action=query&list=watchlist&wlallrev=&wlprop=ids|title|timestamp|user|comment`
+  *   - `action=query&generator=watchlist&prop=info`
+  *   - `action=query&generator=watchlist&gwlallrev=&prop=revisions&rvprop=timestamp|user`
+  *   - `action=query&list=watchlist&wlowner=Example&wltoken=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Watchlist]]
+  */
 final class WatchlistParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): WatchlistParams =
@@ -22,22 +37,34 @@ final class WatchlistParams private (private val underlying: Vector[(String, Par
   private def without(name: String): WatchlistParams =
     new WatchlistParams(ParamsSupport.drop(underlying, name))
 
-  /** `wlallrev`: boolean. */
+  /** Include multiple revisions of the same page within given timeframe.
+    *
+    * `wlallrev`: boolean.
+    */
   def allrev(): WatchlistParams = withParam("wlallrev", ParamValue.Flag)
 
   /** `wlallrev` when `on`, else left out. */
   def allrev(on: Boolean): WatchlistParams =
     if on then withParam("wlallrev", ParamValue.Flag) else without("wlallrev")
 
-  /** `wlstart`: timestamp. */
+  /** The timestamp to start enumerating from.
+    *
+    * `wlstart`: timestamp.
+    */
   def start(value: Instant): WatchlistParams =
     withParam("wlstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `wlend`: timestamp. */
+  /** The timestamp to end enumerating.
+    *
+    * `wlend`: timestamp.
+    */
   def end(value: Instant): WatchlistParams =
     withParam("wlend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `wlnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Filter changes to only the given namespaces.
+    *
+    * `wlnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): WatchlistParams =
     withParam("wlnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -45,49 +72,81 @@ final class WatchlistParams private (private val underlying: Vector[(String, Par
   /** `wlnamespace` = `*`: every value. */
   def namespaceAll(): WatchlistParams = withParam("wlnamespace", ParamValue.Single("*"))
 
-  /** `wluser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Only list changes by this user.
+    *
+    * `wluser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def user(value: String): WatchlistParams = withParam("wluser", ParamValue.Single(value))
 
-  /** `wlexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Don't list changes by this user.
+    *
+    * `wlexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def excludeuser(value: String): WatchlistParams =
     withParam("wlexcludeuser", ParamValue.Single(value))
 
-  /** `wldir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `wldir`: enum; default `older`.
+    */
   def dir(value: WatchlistParams.Dir): WatchlistParams =
     withParam("wldir", ParamValue.Single(value.wire))
 
-  /** `wllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total results to return per request.
+    *
+    * `wllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): WatchlistParams = withParam("wllimit", ParamValue.Single(n.toString))
 
   /** `wllimit` = `max`: the highest limit the user may use. */
   def limitMax(): WatchlistParams = withParam("wllimit", ParamValue.Single("max"))
 
-  /** `wlprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which additional properties to get.
+    *
+    * `wlprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|title|flags`.
     */
   @varargs
   def prop(values: WatchlistParams.Prop*): WatchlistParams =
     withParam("wlprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `wlshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show only items that meet these criteria. For example, to see only minor edits done by
+    * logged-in users, set wlshow=minor|!anon.
+    *
+    * `wlshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: WatchlistParams.Show*): WatchlistParams =
     withParam("wlshow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `wltype`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which types of changes to show.
+    *
+    * `wltype`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `edit|new|log|categorize`.
     */
   @varargs
   def `type`(values: WatchlistParams.Type*): WatchlistParams =
     withParam("wltype", ParamValue.Multi(values.map(_.wire)))
 
-  /** `wlowner`: user; subtypes `name`. */
+  /** Used along with wltoken to access a different user's watchlist.
+    *
+    * `wlowner`: user; subtypes `name`.
+    */
   def owner(value: String): WatchlistParams = withParam("wlowner", ParamValue.Single(value))
 
-  /** `wltoken`: string; sensitive. */
+  /** A security token (available in the user's preferences) to allow access to another user's
+    * watchlist.
+    *
+    * `wltoken`: string; sensitive.
+    */
   def token(value: String): WatchlistParams = withParam("wltoken", ParamValue.Single(value))
 
-  /** `wlcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `wlcontinue`: string.
+    */
   def continue(value: String): WatchlistParams = withParam("wlcontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -193,7 +252,10 @@ object WatchlistParams:
 
   /** Values of `wldir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: wlstart has to be before wlend. */
     case Newer
+
+    /** List newest first (default). Note: wlstart has to be later than wlend. */
     case Older
     def wire: String = WatchlistParams.Dir.wires(ordinal)
 
@@ -203,19 +265,54 @@ object WatchlistParams:
 
   /** Values of `wlprop`. */
   enum Prop extends WireValue:
+    /** Adds comment of the edit. If the comment has been revision deleted, a `commenthidden`
+      * property will be returned.
+      */
     case Comment
+
+    /** Adds the expiry time. */
     case Expiry
+
+    /** Adds flags for the edit. */
     case Flags
+
+    /** Adds revision IDs and page IDs. */
     case Ids
+
+    /** Adds log information where appropriate. */
     case Loginfo
+
+    /** Adds timestamp of when the user was last notified about the edit. */
     case Notificationtimestamp
+
+    /** Adds parsed comment of the edit. If the comment has been revision deleted, a `commenthidden`
+      * property will be returned.
+      */
     case Parsedcomment
+
+    /** Tags edits that are patrolled. */
     case Patrol
+
+    /** Adds the old and new lengths of the page. */
     case Sizes
+
+    /** Lists tags for the entry. */
     case Tags
+
+    /** Adds timestamp of the edit. */
     case Timestamp
+
+    /** Adds title of the page. */
     case Title
+
+    /** Adds the user who made the edit. If the user has been revision deleted, a `userhidden`
+      * property will be returned.
+      */
     case User
+
+    /** Adds user ID of whoever made the edit. If the user has been revision deleted, a `userhidden`
+      * property will be returned.
+      */
     case Userid
     def wire: String = WatchlistParams.Prop.wires(ordinal)
 
@@ -273,10 +370,19 @@ object WatchlistParams:
 
   /** Values of `wltype`. */
   enum Type extends WireValue:
+    /** Category membership changes. */
     case Categorize
+
+    /** Regular page edits. */
     case Edit
+
+    /** External changes. */
     case External
+
+    /** Log entries. */
     case Log
+
+    /** Page creations. */
     case New
     def wire: String = WatchlistParams.Type.wires(ordinal)
 

@@ -1,0 +1,86 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+pagepropnames-summary",
+        "params": [
+          "ppn",
+          "pagepropnames",
+          "query+pagepropnames"
+        ]
+      },
+      {
+        "key": "apihelp-query+pagepropnames-extended-description",
+        "params": [
+          "ppn",
+          "pagepropnames",
+          "query+pagepropnames"
+        ]
+      }
+    ],
+    "text": "List all page property names in use on the wiki.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pagepropnames-example-simple",
+            "params": [
+              "ppn",
+              "pagepropnames",
+              "query+pagepropnames"
+            ]
+          }
+        ],
+        "text": "Get first 10 property names."
+      },
+      "query": "action=query&list=pagepropnames"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Pagepropnames"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "ppn",
+              "continue",
+              "pagepropnames",
+              "query+pagepropnames"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pagepropnames-param-limit",
+            "params": [
+              "ppn",
+              "limit",
+              "pagepropnames",
+              "query+pagepropnames"
+            ]
+          }
+        ],
+        "text": "The maximum number of names to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    }
+  ],
+  "path": "query+pagepropnames"
+}

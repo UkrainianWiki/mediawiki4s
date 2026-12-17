@@ -12,38 +12,69 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `revisiondelete`. */
+/** Delete and undelete revisions.
+  *
+  * Parameters of `revisiondelete`.
+  *
+  * Examples:
+  *   - `action=revisiondelete&target=Main%20Page&type=revision&ids=12345&hide=content&token=123ABC` -
+  *     `action=revisiondelete&type=logging&ids=67890&hide=content|comment|user&reason=BLP%20violation&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Revisiondelete]]
+  */
 final class RevisionDeleteParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): RevisionDeleteParams =
     new RevisionDeleteParams(ParamsSupport.put(underlying, name, value))
 
-  /** `target`: string. */
+  /** Page title for the revision deletion, if required for the type.
+    *
+    * `target`: string.
+    */
   def target(value: String): RevisionDeleteParams = withParam("target", ParamValue.Single(value))
 
-  /** `hide`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** What to hide for each revision.
+    *
+    * `hide`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def hide(values: RevisionDeleteParams.Hide*): RevisionDeleteParams =
     withParam("hide", ParamValue.Multi(values.map(_.wire)))
 
-  /** `show`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** What to unhide for each revision.
+    *
+    * `show`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: RevisionDeleteParams.Show*): RevisionDeleteParams =
     withParam("show", ParamValue.Multi(values.map(_.wire)))
 
-  /** `suppress`: enum; default `nochange`. */
+  /** Whether to suppress data from administrators as well as others.
+    *
+    * `suppress`: enum; default `nochange`.
+    */
   def suppress(value: RevisionDeleteParams.Suppress): RevisionDeleteParams =
     withParam("suppress", ParamValue.Single(value.wire))
 
-  /** `reason`: string. */
+  /** Reason for the deletion or undeletion.
+    *
+    * `reason`: string.
+    */
   def reason(value: String): RevisionDeleteParams = withParam("reason", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Tags to apply to the entry in the deletion log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | RevisionDeleteParams.Tags)*): RevisionDeleteParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): RevisionDeleteParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -64,7 +95,13 @@ final class RevisionDeleteParams private (private val underlying: Vector[(String
 
 object RevisionDeleteParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param type
+    *   Type of revision deletion being performed.
+    * @param ids
+    *   Identifiers for the revisions to be deleted.
+    */
   def apply(`type`: RevisionDeleteParams.Type, ids: Seq[String]): RevisionDeleteParams =
     new RevisionDeleteParams(
       Vector(

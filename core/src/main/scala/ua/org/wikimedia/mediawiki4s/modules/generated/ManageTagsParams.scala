@@ -12,7 +12,19 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `managetags`. */
+/** Perform management tasks relating to change tags.
+  *
+  * Parameters of `managetags`.
+  *
+  * Examples:
+  *   - `action=managetags&operation=create&tag=spam&reason=For+use+in+edit+patrolling&token=123ABC`
+  *   - `action=managetags&operation=delete&tag=vandlaism&reason=Misspelt&token=123ABC`
+  *   - `action=managetags&operation=activate&tag=spam&reason=For+use+in+edit+patrolling&token=123ABC`
+  *   - `action=managetags&operation=deactivate&tag=spam&reason=No+longer+required&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Tag_management]]
+  */
 final class ManageTagsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ManageTagsParams =
@@ -21,22 +33,34 @@ final class ManageTagsParams private (private val underlying: Vector[(String, Pa
   private def without(name: String): ManageTagsParams =
     new ManageTagsParams(ParamsSupport.drop(underlying, name))
 
-  /** `reason`: string; default empty. */
+  /** An optional reason for creating, deleting, activating or deactivating the tag.
+    *
+    * `reason`: string; default empty.
+    */
   def reason(value: String): ManageTagsParams = withParam("reason", ParamValue.Single(value))
 
-  /** `ignorewarnings`: boolean. */
+  /** Whether to ignore any warnings that are issued during the operation.
+    *
+    * `ignorewarnings`: boolean.
+    */
   def ignorewarnings(): ManageTagsParams = withParam("ignorewarnings", ParamValue.Flag)
 
   /** `ignorewarnings` when `on`, else left out. */
   def ignorewarnings(on: Boolean): ManageTagsParams =
     if on then withParam("ignorewarnings", ParamValue.Flag) else without("ignorewarnings")
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the tag management log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | ManageTagsParams.Tags)*): ManageTagsParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): ManageTagsParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -57,7 +81,16 @@ final class ManageTagsParams private (private val underlying: Vector[(String, Pa
 
 object ManageTagsParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param operation
+    *   Which operation to perform.
+    * @param tag
+    *   Tag to create, delete, activate or deactivate. For tag creation, the tag must not exist. For
+    *   tag deletion, the tag must exist. For tag activation, the tag must exist and not be in use
+    *   by an extension. For tag deactivation, the tag must be currently active and manually
+    *   defined.
+    */
   def apply(operation: ManageTagsParams.Operation, tag: String): ManageTagsParams =
     new ManageTagsParams(
       Vector(
@@ -98,9 +131,18 @@ object ManageTagsParams:
 
   /** Values of `operation`. */
   enum Operation extends WireValue:
+    /** Activate a change tag, allowing users to apply it manually. */
     case Activate
+
+    /** Create a new change tag for manual use. */
     case Create
+
+    /** Deactivate a change tag, preventing users from applying it manually. */
     case Deactivate
+
+    /** Remove a change tag from the database, including removing the tag from all revisions, recent
+      * change entries and log entries on which it is used.
+      */
     case Delete
     def wire: String = ManageTagsParams.Operation.wires(ordinal)
 

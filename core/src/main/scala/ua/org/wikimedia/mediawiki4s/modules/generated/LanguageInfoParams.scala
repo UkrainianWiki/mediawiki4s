@@ -11,22 +11,45 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+languageinfo` (prefix `li`). */
+/** Return information about available languages.
+  *
+  * [Continuation](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue) may be applied if
+  * retrieving the information takes too long for one request.
+  *
+  * Parameters of `query+languageinfo` (prefix `li`).
+  *
+  * Examples:
+  *   - `action=query&meta=languageinfo`
+  *   - `action=query&meta=languageinfo&liprop=autonym|name&uselang=de`
+  *   - `action=query&meta=languageinfo&liprop=fallbacks|variants&licode=oc`
+  *   - `action=query&meta=languageinfo&liprop=bcp47|dir`
+  */
 final class LanguageInfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): LanguageInfoParams =
     new LanguageInfoParams(ParamsSupport.put(underlying, name, value))
 
-  /** `liprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `code`. */
+  /** Which information to get for each language.
+    *
+    * `liprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `code`.
+    */
   @varargs
   def prop(values: LanguageInfoParams.Prop*): LanguageInfoParams =
     withParam("liprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `licode`: string, multi-value; at most 50 values (500 with `apihighlimits`); default `*`. */
+  /** Language codes of the languages that should be returned, or `*` for all languages.
+    *
+    * `licode`: string, multi-value; at most 50 values (500 with `apihighlimits`); default `*`.
+    */
   @varargs
   def code(values: String*): LanguageInfoParams = withParam("licode", ParamValue.Multi(values))
 
-  /** `licontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `licontinue`: string.
+    */
   def continue(value: String): LanguageInfoParams =
     withParam("licontinue", ParamValue.Single(value))
 
@@ -78,13 +101,35 @@ object LanguageInfoParams:
 
   /** Values of `liprop`. */
   enum Prop extends WireValue:
+    /** The autonym of the language, that is, the name in that language. */
     case Autonym
+
+    /** The BCP-47 language code. */
     case Bcp47
+
+    /** The language code. (This code is MediaWiki-specific, though there are overlaps with other
+      * standards.)
+      */
     case Code
+
+    /** The writing direction of the language (either `ltr` or `rtl`). */
     case Dir
+
+    /** The language codes of the fallback languages configured for this language. The implicit
+      * final fallback to 'en' is not included (but some languages may fall back to 'en'
+      * explicitly).
+      */
     case Fallbacks
+
+    /** The name of the language in the language specified by the `uselang` parameter, with language
+      * fallbacks applied if necessary.
+      */
     case Name
+
+    /** The short names for language variants used for language conversion links. */
     case Variantnames
+
+    /** The language codes of the variants supported by this language. */
     case Variants
     def wire: String = LanguageInfoParams.Prop.wires(ordinal)
 

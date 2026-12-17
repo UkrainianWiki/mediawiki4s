@@ -1,0 +1,175 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+links-summary",
+        "params": [
+          "pl",
+          "links",
+          "query+links"
+        ]
+      },
+      {
+        "key": "apihelp-query+links-extended-description",
+        "params": [
+          "pl",
+          "links",
+          "query+links"
+        ]
+      }
+    ],
+    "text": "Returns all links from the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+links-example-simple",
+            "params": [
+              "pl",
+              "links",
+              "query+links"
+            ]
+          }
+        ],
+        "text": "Get links from the page [[Main Page]]"
+      },
+      "query": "action=query&prop=links&titles=Main%20Page"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+links-example-generator",
+            "params": [
+              "pl",
+              "links",
+              "query+links"
+            ]
+          }
+        ],
+        "text": "Get information about the link pages in the page [[Main Page]]."
+      },
+      "query": "action=query&generator=links&titles=Main%20Page&prop=info"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+links-example-namespaces",
+            "params": [
+              "pl",
+              "links",
+              "query+links"
+            ]
+          }
+        ],
+        "text": "Get links from the page [[Main Page]] in the User and Template namespaces."
+      },
+      "query": "action=query&prop=links&titles=Main%20Page&plnamespace=2|10"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Links"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+links-param-namespace",
+            "params": [
+              "pl",
+              "namespace",
+              "links",
+              "query+links"
+            ]
+          }
+        ],
+        "text": "Show links in these namespaces only."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+links-param-limit",
+            "params": [
+              "pl",
+              "limit",
+              "links",
+              "query+links"
+            ]
+          }
+        ],
+        "text": "How many links to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "pl",
+              "continue",
+              "links",
+              "query+links"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+links-param-titles",
+            "params": [
+              "pl",
+              "titles",
+              "links",
+              "query+links"
+            ]
+          }
+        ],
+        "text": "Only list links to these titles. Useful for checking whether a certain page links to a certain title."
+      },
+      "info": [],
+      "name": "titles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+links-param-dir",
+            "params": [
+              "pl",
+              "dir",
+              "links",
+              "query+links"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+links"
+}

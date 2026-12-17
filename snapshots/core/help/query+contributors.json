@@ -1,0 +1,162 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+contributors-summary",
+        "params": [
+          "pc",
+          "contributors",
+          "query+contributors"
+        ]
+      },
+      {
+        "key": "apihelp-query+contributors-extended-description",
+        "params": [
+          "pc",
+          "contributors",
+          "query+contributors"
+        ]
+      }
+    ],
+    "text": "Get the list of logged-in contributors and the count of logged-out contributors to a page.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+contributors-example-simple",
+            "params": [
+              "pc",
+              "contributors",
+              "query+contributors"
+            ]
+          }
+        ],
+        "text": "Show contributors to the page [[Main Page]]."
+      },
+      "query": "action=query&prop=contributors&titles=Main%20Page"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Contributors"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+contributors-param-group",
+            "params": [
+              "pc",
+              "group",
+              "contributors",
+              "query+contributors"
+            ]
+          }
+        ],
+        "text": "Only include users in the given groups. Does not include implicit or auto-promoted groups like *, user, or autoconfirmed."
+      },
+      "info": [],
+      "name": "group",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+contributors-param-excludegroup",
+            "params": [
+              "pc",
+              "excludegroup",
+              "contributors",
+              "query+contributors"
+            ]
+          }
+        ],
+        "text": "Exclude users in the given groups. Does not include implicit or auto-promoted groups like *, user, or autoconfirmed."
+      },
+      "info": [],
+      "name": "excludegroup",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+contributors-param-rights",
+            "params": [
+              "pc",
+              "rights",
+              "contributors",
+              "query+contributors"
+            ]
+          }
+        ],
+        "text": "Only include users having the given rights. Does not include rights granted by implicit or auto-promoted groups like *, user, or autoconfirmed."
+      },
+      "info": [],
+      "name": "rights",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+contributors-param-excluderights",
+            "params": [
+              "pc",
+              "excluderights",
+              "contributors",
+              "query+contributors"
+            ]
+          }
+        ],
+        "text": "Exclude users having the given rights. Does not include rights granted by implicit or auto-promoted groups like *, user, or autoconfirmed."
+      },
+      "info": [],
+      "name": "excluderights",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+contributors-param-limit",
+            "params": [
+              "pc",
+              "limit",
+              "contributors",
+              "query+contributors"
+            ]
+          }
+        ],
+        "text": "How many contributors to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "pc",
+              "continue",
+              "contributors",
+              "query+contributors"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+contributors"
+}

@@ -1,0 +1,255 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-delete-summary",
+        "params": [
+          "",
+          "delete",
+          "delete"
+        ]
+      },
+      {
+        "key": "apihelp-delete-extended-description",
+        "params": [
+          "",
+          "delete",
+          "delete"
+        ]
+      }
+    ],
+    "text": "Delete a page.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-example-simple",
+            "params": [
+              "",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Delete [[Main Page]]."
+      },
+      "query": "action=delete&title=Main%20Page&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-example-reason",
+            "params": [
+              "",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Delete [[Main Page]] with the reason <kbd>Preparing for move</kbd>."
+      },
+      "query": "action=delete&title=Main%20Page&token=123ABC&reason=Preparing%20for%20move"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Delete"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-param-title",
+            "params": [
+              "",
+              "title",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Title of the page to delete. Cannot be used together with <var>pageid</var>."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-param-pageid",
+            "params": [
+              "",
+              "pageid",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Page ID of the page to delete. Cannot be used together with <var>title</var>."
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-param-reason",
+            "params": [
+              "",
+              "reason",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Reason for the deletion. If not set, an automatically generated reason will be used."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-param-tags",
+            "params": [
+              "",
+              "tags",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the entry in the deletion log."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-param-deletetalk",
+            "params": [
+              "",
+              "deletetalk",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Delete the talk page, if it exists."
+      },
+      "info": [],
+      "name": "deletetalk",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-param-watch",
+            "params": [
+              "",
+              "watch",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Add the page to the current user's watchlist."
+      },
+      "info": [],
+      "name": "watch",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-param-watchlist",
+            "params": [
+              "",
+              "watchlist",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Unconditionally add or remove the page from the current user's watchlist, use preferences (ignored for bot users) or do not change watch."
+      },
+      "info": [],
+      "name": "watchlist",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-param-unwatch",
+            "params": [
+              "",
+              "unwatch",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "Remove the page from the current user's watchlist."
+      },
+      "info": [],
+      "name": "unwatch",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-delete-param-oldimage",
+            "params": [
+              "",
+              "oldimage",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "The name of the old image to delete as provided by [[Special:ApiHelp/query+imageinfo|action=query&prop=imageinfo&iiprop=archivename]]."
+      },
+      "info": [],
+      "name": "oldimage",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "delete",
+              "delete"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "delete"
+}

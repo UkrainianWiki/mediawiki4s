@@ -1,0 +1,217 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-undelete-summary",
+        "params": [
+          "",
+          "undelete",
+          "undelete"
+        ]
+      },
+      {
+        "key": "apihelp-undelete-extended-description",
+        "params": [
+          "",
+          "undelete",
+          "undelete"
+        ]
+      }
+    ],
+    "text": "Undelete revisions of a deleted page.\n\nA list of deleted revisions (including timestamps) can be retrieved through [[Special:ApiHelp/query+deletedrevisions|prop=deletedrevisions]], and a list of deleted file IDs can be retrieved through [[Special:ApiHelp/query+filearchive|list=filearchive]]."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-undelete-example-page",
+            "params": [
+              "",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "Undelete page [[Main Page]]."
+      },
+      "query": "action=undelete&title=Main%20Page&token=123ABC&reason=Restoring%20Main%20Page"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-undelete-example-revisions",
+            "params": [
+              "",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "Undelete two revisions of page [[Main Page]]."
+      },
+      "query": "action=undelete&title=Main%20Page&token=123ABC&timestamps=2007-07-03T22:00:45Z|2007-07-02T19:48:56Z"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Undelete"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-undelete-param-title",
+            "params": [
+              "",
+              "title",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "Title of the page to undelete."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-undelete-param-reason",
+            "params": [
+              "",
+              "reason",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "Reason for restoring."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-undelete-param-tags",
+            "params": [
+              "",
+              "tags",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the entry in the deletion log."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-undelete-param-timestamps",
+            "params": [
+              "",
+              "timestamps",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "Timestamps of the revisions to undelete. If both <var>timestamps</var> and <var>fileids</var> are empty, all will be undeleted."
+      },
+      "info": [],
+      "name": "timestamps",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-undelete-param-fileids",
+            "params": [
+              "",
+              "fileids",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "IDs of the file revisions to restore. If both <var>timestamps</var> and <var>fileids</var> are empty, all will be restored."
+      },
+      "info": [],
+      "name": "fileids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-undelete-param-undeletetalk",
+            "params": [
+              "",
+              "undeletetalk",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "Undelete all revisions of the associated talk page, if any."
+      },
+      "info": [],
+      "name": "undeletetalk",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-undelete-param-watchlist",
+            "params": [
+              "",
+              "watchlist",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "Unconditionally add or remove the page from the current user's watchlist, use preferences (ignored for bot users) or do not change watch."
+      },
+      "info": [],
+      "name": "watchlist",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "undelete",
+              "undelete"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "undelete"
+}

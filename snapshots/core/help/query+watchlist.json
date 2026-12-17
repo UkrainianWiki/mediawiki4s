@@ -1,0 +1,791 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+watchlist-summary",
+        "params": [
+          "wl",
+          "watchlist",
+          "query+watchlist"
+        ]
+      },
+      {
+        "key": "apihelp-query+watchlist-extended-description",
+        "params": [
+          "wl",
+          "watchlist",
+          "query+watchlist"
+        ]
+      }
+    ],
+    "text": "Get recent changes to pages in the current user's watchlist.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-example-simple",
+            "params": [
+              "wl",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "List the top revision for recently changed pages on the current user's watchlist."
+      },
+      "query": "action=query&list=watchlist"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-example-props",
+            "params": [
+              "wl",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Fetch additional information about the top revision for recently changed pages on the current user's watchlist."
+      },
+      "query": "action=query&list=watchlist&wlprop=ids|title|timestamp|user|comment"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-example-expiry",
+            "params": [
+              "wl",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Fetch additional information about the top revision for recently changed pages on the current user's watchlist, including when temporarily watched items will expire."
+      },
+      "query": "action=query&list=watchlist&wlprop=ids|title|timestamp|user|comment|expiry"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-example-allrev",
+            "params": [
+              "wl",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Fetch information about all recent changes to pages on the current user's watchlist."
+      },
+      "query": "action=query&list=watchlist&wlallrev=&wlprop=ids|title|timestamp|user|comment"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-example-generator",
+            "params": [
+              "wl",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Fetch page info for recently changed pages on the current user's watchlist."
+      },
+      "query": "action=query&generator=watchlist&prop=info"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-example-generator-rev",
+            "params": [
+              "wl",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Fetch revision info for recent changes to pages on the current user's watchlist."
+      },
+      "query": "action=query&generator=watchlist&gwlallrev=&prop=revisions&rvprop=timestamp|user"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-example-wlowner",
+            "params": [
+              "wl",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "List the top revision for recently changed pages on the watchlist of user <kbd>Example</kbd>."
+      },
+      "query": "action=query&list=watchlist&wlowner=Example&wltoken=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Watchlist"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-allrev",
+            "params": [
+              "wl",
+              "allrev",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Include multiple revisions of the same page within given timeframe."
+      },
+      "info": [],
+      "name": "allrev",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-start",
+            "params": [
+              "wl",
+              "start",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "The timestamp to start enumerating from."
+      },
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-end",
+            "params": [
+              "wl",
+              "end",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "The timestamp to end enumerating."
+      },
+      "info": [],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-namespace",
+            "params": [
+              "wl",
+              "namespace",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Filter changes to only the given namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-user",
+            "params": [
+              "wl",
+              "user",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Only list changes by this user."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-excludeuser",
+            "params": [
+              "wl",
+              "excludeuser",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Don't list changes by this user."
+      },
+      "info": [],
+      "name": "excludeuser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "wl",
+              "dir",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "wl",
+                  "dir",
+                  "watchlist",
+                  "query+watchlist",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: wlstart has to be before wlend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "wl",
+                  "dir",
+                  "watchlist",
+                  "query+watchlist",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: wlstart has to be later than wlend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-limit",
+            "params": [
+              "wl",
+              "limit",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "How many total results to return per request."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-prop",
+            "params": [
+              "wl",
+              "prop",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Which additional properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-comment",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Adds comment of the edit. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-expiry",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "expiry"
+                ]
+              }
+            ],
+            "text": "Adds the expiry time."
+          },
+          "value": "expiry"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-flags",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "flags"
+                ]
+              }
+            ],
+            "text": "Adds flags for the edit."
+          },
+          "value": "flags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-ids",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds revision IDs and page IDs."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-loginfo",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "loginfo"
+                ]
+              }
+            ],
+            "text": "Adds log information where appropriate."
+          },
+          "value": "loginfo"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-notificationtimestamp",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "notificationtimestamp"
+                ]
+              }
+            ],
+            "text": "Adds timestamp of when the user was last notified about the edit."
+          },
+          "value": "notificationtimestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-parsedcomment",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Adds parsed comment of the edit. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-patrol",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "patrol"
+                ]
+              }
+            ],
+            "text": "Tags edits that are patrolled."
+          },
+          "value": "patrol"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-sizes",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "sizes"
+                ]
+              }
+            ],
+            "text": "Adds the old and new lengths of the page."
+          },
+          "value": "sizes"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-tags",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "tags"
+                ]
+              }
+            ],
+            "text": "Lists tags for the entry."
+          },
+          "value": "tags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-timestamp",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds timestamp of the edit."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-title",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds title of the page."
+          },
+          "value": "title"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-user",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "user"
+                ]
+              }
+            ],
+            "text": "Adds the user who made the edit. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-prop-userid",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "Adds user ID of whoever made the edit. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "userid"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-show",
+            "params": [
+              "wl",
+              "show",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Show only items that meet these criteria. For example, to see only minor edits done by logged-in users, set wlshow=minor|!anon."
+      },
+      "info": [],
+      "name": "show",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-type",
+            "params": [
+              "wl",
+              "type",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Which types of changes to show:"
+      },
+      "info": [],
+      "name": "type",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-categorize",
+                "params": [
+                  "wl",
+                  "type",
+                  "watchlist",
+                  "query+watchlist",
+                  "categorize"
+                ]
+              }
+            ],
+            "text": "Category membership changes."
+          },
+          "value": "categorize"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-edit",
+                "params": [
+                  "wl",
+                  "type",
+                  "watchlist",
+                  "query+watchlist",
+                  "edit"
+                ]
+              }
+            ],
+            "text": "Regular page edits."
+          },
+          "value": "edit"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-external",
+                "params": [
+                  "wl",
+                  "type",
+                  "watchlist",
+                  "query+watchlist",
+                  "external"
+                ]
+              }
+            ],
+            "text": "External changes."
+          },
+          "value": "external"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-log",
+                "params": [
+                  "wl",
+                  "type",
+                  "watchlist",
+                  "query+watchlist",
+                  "log"
+                ]
+              }
+            ],
+            "text": "Log entries."
+          },
+          "value": "log"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-new",
+                "params": [
+                  "wl",
+                  "type",
+                  "watchlist",
+                  "query+watchlist",
+                  "new"
+                ]
+              }
+            ],
+            "text": "Page creations."
+          },
+          "value": "new"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-owner",
+            "params": [
+              "wl",
+              "owner",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Used along with wltoken to access a different user's watchlist."
+      },
+      "info": [],
+      "name": "owner",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-token",
+            "params": [
+              "wl",
+              "token",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "A security token (available in the user's [[Special:Preferences#mw-prefsection-watchlist|preferences]]) to allow access to another user's watchlist."
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "wl",
+              "continue",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+watchlist"
+}

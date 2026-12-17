@@ -12,7 +12,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `userrights`. */
+/** Change a user's group membership.
+  *
+  * Parameters of `userrights`.
+  *
+  * Examples:
+  *   - `action=userrights&user=FooBot&add=bot&remove=sysop|bureaucrat&token=123ABC`
+  *   - `action=userrights&userid=123&add=bot&remove=sysop|bureaucrat&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:User_group_membership]]
+  */
 final class UserRightsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): UserRightsParams =
@@ -21,41 +31,73 @@ final class UserRightsParams private (private val underlying: Vector[(String, Pa
   private def without(name: String): UserRightsParams =
     new UserRightsParams(ParamsSupport.drop(underlying, name))
 
-  /** `user`: user; subtypes `name`, `id`. */
+  /** User.
+    *
+    * `user`: user; subtypes `name`, `id`.
+    */
   def user(value: String): UserRightsParams = withParam("user", ParamValue.Single(value))
 
-  /** `userid`: integer. */
+  /** Specify `user=#ID` instead.
+    *
+    * `userid`: integer.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def userid(value: Long): UserRightsParams = withParam("userid", ParamValue.Single(value.toString))
 
-  /** `add`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Add the user to these groups, or if they are already a member, update the expiry of their
+    * membership in that group.
+    *
+    * `add`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def add(values: (String | UserRightsParams.Add)*): UserRightsParams =
     withParam("add", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `expiry`: string, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Expiry timestamps. May be relative (e.g. `5 months` or `2 weeks`) or absolute (e.g.
+    * `2014-09-18T12:34:56Z`). If only one timestamp is set, it will be used for all groups passed
+    * to the `add` parameter. Use `infinite`, `indefinite`, `infinity`, or `never` for a
+    * never-expiring user group.
+    *
+    * `expiry`: string, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `infinite`.
     */
   @varargs
   def expiry(values: String*): UserRightsParams = withParam("expiry", ParamValue.Multi(values))
 
-  /** `remove`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Remove the user from these groups.
+    *
+    * `remove`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def remove(values: (String | UserRightsParams.Remove)*): UserRightsParams =
     withParam("remove", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `reason`: string; default empty. */
+  /** Reason for the change.
+    *
+    * `reason`: string; default empty.
+    */
   def reason(value: String): UserRightsParams = withParam("reason", ParamValue.Single(value))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "userrights" token retrieved from [[TokensParams]]
+    *
+    * For compatibility, the token used in the web UI is also accepted.
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): UserRightsParams = withParam("token", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the user rights log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | UserRightsParams.Tags)*): UserRightsParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `watchuser`: boolean. */
+  /** Watch the user's user and talk pages.
+    *
+    * `watchuser`: boolean.
+    */
   def watchuser(): UserRightsParams = withParam("watchuser", ParamValue.Flag)
 
   /** `watchuser` when `on`, else left out. */

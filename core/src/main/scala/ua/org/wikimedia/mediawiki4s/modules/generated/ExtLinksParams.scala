@@ -9,7 +9,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+extlinks` (prefix `el`). */
+/** Returns all external URLs (not interwikis) from the given pages.
+  *
+  * Parameters of `query+extlinks` (prefix `el`).
+  *
+  * Examples:
+  *   - `action=query&prop=extlinks&titles=Main%20Page`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Extlinks]]
+  */
 final class ExtLinksParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ExtLinksParams =
@@ -18,23 +27,42 @@ final class ExtLinksParams private (private val underlying: Vector[(String, Para
   private def without(name: String): ExtLinksParams =
     new ExtLinksParams(ParamsSupport.drop(underlying, name))
 
-  /** `ellimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many links to return.
+    *
+    * `ellimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): ExtLinksParams = withParam("ellimit", ParamValue.Single(n.toString))
 
   /** `ellimit` = `max`: the highest limit the user may use. */
   def limitMax(): ExtLinksParams = withParam("ellimit", ParamValue.Single("max"))
 
-  /** `elcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `elcontinue`: string.
+    */
   def continue(value: String): ExtLinksParams = withParam("elcontinue", ParamValue.Single(value))
 
-  /** `elprotocol`: enum; default empty. */
+  /** Protocol of the URL. If empty and `elquery` is set, the protocol is `http` and `https`. Leave
+    * both this and `elquery` empty to list all external links.
+    *
+    * `elprotocol`: enum; default empty.
+    */
   def protocol(value: String | ExtLinksParams.Protocol): ExtLinksParams =
     withParam("elprotocol", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `elquery`: string. */
+  /** Search string without protocol. Useful for checking whether a certain page contains a certain
+    * external url.
+    *
+    * `elquery`: string.
+    */
   def query(value: String): ExtLinksParams = withParam("elquery", ParamValue.Single(value))
 
-  /** `elexpandurl`: boolean. */
+  /** Expand protocol-relative URLs with the canonical protocol.
+    *
+    * `elexpandurl`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def expandurl(): ExtLinksParams = withParam("elexpandurl", ParamValue.Flag)
 

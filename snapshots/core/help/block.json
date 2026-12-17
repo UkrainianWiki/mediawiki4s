@@ -1,0 +1,372 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-block-summary",
+        "params": [
+          "",
+          "block",
+          "block"
+        ]
+      },
+      {
+        "key": "apihelp-block-extended-description",
+        "params": [
+          "",
+          "block",
+          "block"
+        ]
+      }
+    ],
+    "text": "Block a user.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-example-ip-simple",
+            "params": [
+              "",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Block IP address <kbd>192.0.2.5</kbd> for three days with a reason."
+      },
+      "query": "action=block&user=192.0.2.5&expiry=3%20days&reason=First%20strike&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Block"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-user",
+            "params": [
+              "",
+              "user",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "User to block."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-userid",
+            "params": [
+              "",
+              "userid",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Specify <kbd>user=#<var>ID</var></kbd> instead."
+      },
+      "info": [],
+      "name": "userid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-expiry",
+            "params": [
+              "",
+              "expiry",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Expiry time. May be relative (e.g. <kbd>5 months</kbd> or <kbd>2 weeks</kbd>) or absolute (e.g. <kbd>2014-09-18T12:34:56Z</kbd>). If set to <kbd>infinite</kbd>, <kbd>indefinite</kbd>, or <kbd>never</kbd>, the block will never expire."
+      },
+      "info": [],
+      "name": "expiry",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-reason",
+            "params": [
+              "",
+              "reason",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Reason for block."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-anononly",
+            "params": [
+              "",
+              "anononly",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Block anonymous users only (i.e. disable anonymous edits for this IP address, including temporary account edits)."
+      },
+      "info": [],
+      "name": "anononly",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-nocreate",
+            "params": [
+              "",
+              "nocreate",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Prevent account creation."
+      },
+      "info": [],
+      "name": "nocreate",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-autoblock",
+            "params": [
+              "",
+              "autoblock",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Automatically block the last used IP address, and any subsequent IP addresses they try to login from."
+      },
+      "info": [],
+      "name": "autoblock",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-noemail",
+            "params": [
+              "",
+              "noemail",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Prevent user from sending email through the wiki. (Requires the <code>blockemail</code> right)."
+      },
+      "info": [],
+      "name": "noemail",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-hidename",
+            "params": [
+              "",
+              "hidename",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Hide the username from the block log. (Requires the <code>hideuser</code> right)."
+      },
+      "info": [],
+      "name": "hidename",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-allowusertalk",
+            "params": [
+              "",
+              "allowusertalk",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Allow the user to edit their own talk page (depends on <var>[[mw:Special:MyLanguage/Manual:$wgBlockAllowsUTEdit|$wgBlockAllowsUTEdit]]</var>)."
+      },
+      "info": [],
+      "name": "allowusertalk",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-reblock",
+            "params": [
+              "",
+              "reblock",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "If the user is already blocked, overwrite the existing block."
+      },
+      "info": [],
+      "name": "reblock",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-watchuser",
+            "params": [
+              "",
+              "watchuser",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Watch the user's or IP address's user and talk pages."
+      },
+      "info": [],
+      "name": "watchuser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-tags",
+            "params": [
+              "",
+              "tags",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the entry in the block log."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-partial",
+            "params": [
+              "",
+              "partial",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Block user from specific pages or namespaces rather than the entire site."
+      },
+      "info": [],
+      "name": "partial",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-pagerestrictions",
+            "params": [
+              "",
+              "pagerestrictions",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "List of titles to block the user from editing. Only applies when <var>partial</var> is set to true."
+      },
+      "info": [],
+      "name": "pagerestrictions",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-namespacerestrictions",
+            "params": [
+              "",
+              "namespacerestrictions",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "List of namespace IDs to block the user from editing. Only applies when <var>partial</var> is set to true."
+      },
+      "info": [],
+      "name": "namespacerestrictions",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "block"
+}

@@ -11,13 +11,27 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+templates` (prefix `tl`). */
+/** Returns all pages transcluded on the given pages.
+  *
+  * Parameters of `query+templates` (prefix `tl`).
+  *
+  * Examples:
+  *   - `action=query&prop=templates&titles=Main%20Page`
+  *   - `action=query&generator=templates&titles=Main%20Page&prop=info`
+  *   - `action=query&prop=templates&titles=Main%20Page&tlnamespace=2|10`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Templates]]
+  */
 final class TemplatesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): TemplatesParams =
     new TemplatesParams(ParamsSupport.put(underlying, name, value))
 
-  /** `tlnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show templates in these namespaces only.
+    *
+    * `tlnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): TemplatesParams =
     withParam("tlnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -25,21 +39,35 @@ final class TemplatesParams private (private val underlying: Vector[(String, Par
   /** `tlnamespace` = `*`: every value. */
   def namespaceAll(): TemplatesParams = withParam("tlnamespace", ParamValue.Single("*"))
 
-  /** `tllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many templates to return.
+    *
+    * `tllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): TemplatesParams = withParam("tllimit", ParamValue.Single(n.toString))
 
   /** `tllimit` = `max`: the highest limit the user may use. */
   def limitMax(): TemplatesParams = withParam("tllimit", ParamValue.Single("max"))
 
-  /** `tlcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `tlcontinue`: string.
+    */
   def continue(value: String): TemplatesParams = withParam("tlcontinue", ParamValue.Single(value))
 
-  /** `tltemplates`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list these templates. Useful for checking whether a certain page uses a certain template.
+    *
+    * `tltemplates`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def templates(values: String*): TemplatesParams =
     withParam("tltemplates", ParamValue.Multi(values))
 
-  /** `tldir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `tldir`: enum; default `ascending`.
+    */
   def dir(value: TemplatesParams.Dir): TemplatesParams =
     withParam("tldir", ParamValue.Single(value.wire))
 

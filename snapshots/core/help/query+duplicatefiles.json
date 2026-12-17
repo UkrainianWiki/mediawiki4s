@@ -1,0 +1,140 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+duplicatefiles-summary",
+        "params": [
+          "df",
+          "duplicatefiles",
+          "query+duplicatefiles"
+        ]
+      },
+      {
+        "key": "apihelp-query+duplicatefiles-extended-description",
+        "params": [
+          "df",
+          "duplicatefiles",
+          "query+duplicatefiles"
+        ]
+      }
+    ],
+    "text": "List all files that are duplicates of the given files based on hash values.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+duplicatefiles-example-simple",
+            "params": [
+              "df",
+              "duplicatefiles",
+              "query+duplicatefiles"
+            ]
+          }
+        ],
+        "text": "Look for duplicates of [[:File:Albert Einstein Head.jpg]]."
+      },
+      "query": "action=query&titles=File:Albert_Einstein_Head.jpg&prop=duplicatefiles"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+duplicatefiles-example-generated",
+            "params": [
+              "df",
+              "duplicatefiles",
+              "query+duplicatefiles"
+            ]
+          }
+        ],
+        "text": "Look for duplicates of all files."
+      },
+      "query": "action=query&generator=allimages&prop=duplicatefiles"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Duplicatefiles"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+duplicatefiles-param-limit",
+            "params": [
+              "df",
+              "limit",
+              "duplicatefiles",
+              "query+duplicatefiles"
+            ]
+          }
+        ],
+        "text": "How many duplicate files to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "df",
+              "continue",
+              "duplicatefiles",
+              "query+duplicatefiles"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+duplicatefiles-param-dir",
+            "params": [
+              "df",
+              "dir",
+              "duplicatefiles",
+              "query+duplicatefiles"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+duplicatefiles-param-localonly",
+            "params": [
+              "df",
+              "localonly",
+              "duplicatefiles",
+              "query+duplicatefiles"
+            ]
+          }
+        ],
+        "text": "Look only for files in the local repository."
+      },
+      "info": [],
+      "name": "localonly",
+      "values": []
+    }
+  ],
+  "path": "query+duplicatefiles"
+}

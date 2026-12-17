@@ -1,0 +1,346 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-setnotificationtimestamp-summary",
+        "params": [
+          "",
+          "setnotificationtimestamp",
+          "setnotificationtimestamp"
+        ]
+      },
+      {
+        "key": "apihelp-setnotificationtimestamp-extended-description",
+        "params": [
+          "",
+          "setnotificationtimestamp",
+          "setnotificationtimestamp"
+        ]
+      }
+    ],
+    "text": "Update the notification timestamp for watched pages.\n\nThis affects the highlighting of changed pages in the watchlist and history, and the sending of email when the \"Email me when a page or a file on my watchlist is changed\" preference is enabled."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setnotificationtimestamp-example-all",
+            "params": [
+              "",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Reset the notification status for the entire watchlist."
+      },
+      "query": "action=setnotificationtimestamp&entirewatchlist=&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setnotificationtimestamp-example-page",
+            "params": [
+              "",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Reset the notification status for [[Main Page]]."
+      },
+      "query": "action=setnotificationtimestamp&titles=Main%20Page&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setnotificationtimestamp-example-pagetimestamp",
+            "params": [
+              "",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Set the notification timestamp for [[Main Page]] so all edits since 1 January 2012 are unviewed."
+      },
+      "query": "action=setnotificationtimestamp&titles=Main%20Page&timestamp=2012-01-01T00:00:00Z&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setnotificationtimestamp-example-allpages",
+            "params": [
+              "",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Reset the notification status for pages in the <kbd>User</kbd> namespace."
+      },
+      "query": "action=setnotificationtimestamp&generator=allpages&gapnamespace=2&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:SetNotificationTimestamp"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setnotificationtimestamp-param-entirewatchlist",
+            "params": [
+              "",
+              "entirewatchlist",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Work on all watched pages."
+      },
+      "info": [],
+      "name": "entirewatchlist",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setnotificationtimestamp-param-timestamp",
+            "params": [
+              "",
+              "timestamp",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Timestamp to which to set the notification timestamp."
+      },
+      "info": [],
+      "name": "timestamp",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setnotificationtimestamp-param-torevid",
+            "params": [
+              "",
+              "torevid",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Revision to set the notification timestamp to (one page only)."
+      },
+      "info": [],
+      "name": "torevid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setnotificationtimestamp-param-newerthanrevid",
+            "params": [
+              "",
+              "newerthanrevid",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Revision to set the notification timestamp newer than (one page only)."
+      },
+      "info": [],
+      "name": "newerthanrevid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "",
+              "continue",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-titles",
+            "params": [
+              "",
+              "titles",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "A list of titles to work on."
+      },
+      "info": [],
+      "name": "titles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-pageids",
+            "params": [
+              "",
+              "pageids",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "A list of page IDs to work on."
+      },
+      "info": [],
+      "name": "pageids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-revids",
+            "params": [
+              "",
+              "revids",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "A list of revision IDs to work on. Note that almost all query modules will convert revision IDs to the corresponding page ID and work on the latest revision instead. Only <kbd>prop=revisions</kbd> uses exact revisions for its response."
+      },
+      "info": [],
+      "name": "revids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-generator",
+            "params": [
+              "",
+              "generator",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "generator",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-redirects-generator",
+            "params": [
+              "",
+              "redirects",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Automatically resolve redirects in <var>titles</var>, <var>pageids</var>, and <var>revids</var>, and in pages returned by <var>generator</var>."
+      },
+      "info": [],
+      "name": "redirects",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-converttitles",
+            "params": [
+              {
+                "list": [
+                  "ban",
+                  "en",
+                  "crh",
+                  "gan",
+                  "iu",
+                  "ku",
+                  "mni",
+                  "sh",
+                  "shi",
+                  "sr",
+                  "tg",
+                  "tly",
+                  "uz",
+                  "wuu",
+                  "zgh",
+                  "zh"
+                ],
+                "type": "text"
+              },
+              "",
+              "converttitles",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+      },
+      "info": [],
+      "name": "converttitles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "setnotificationtimestamp",
+              "setnotificationtimestamp"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "setnotificationtimestamp"
+}

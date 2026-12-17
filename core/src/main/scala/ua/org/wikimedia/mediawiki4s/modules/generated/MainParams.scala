@@ -9,7 +9,33 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `main`. */
+/**   - [Documentation](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Main_page)
+  *   - [Etiquette & usage
+  *     guidelines](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Etiquette)
+  *   - [FAQ](https://www.mediawiki.org/wiki/Special:MyLanguage/API:FAQ)
+  *   - [Mailing
+  *     list](https://lists.wikimedia.org/postorius/lists/mediawiki-api.lists.wikimedia.org/)
+  *   - [API
+  *     Announcements](https://lists.wikimedia.org/postorius/lists/mediawiki-api-announce.lists.wikimedia.org/)
+  *   - [Bugs & requests](https://phabricator.wikimedia.org/maniphest/query/GebfyV4uCaLd/#R)
+  *
+  * Status: The MediaWiki API is a mature and stable interface that is actively supported and
+  * improved. While we try to avoid it, we may occasionally need to make breaking changes; subscribe
+  * to the mediawiki-api-announce mailing list for notice of updates.
+  *
+  * Erroneous requests: When erroneous requests are sent to the API, an HTTP header will be sent
+  * with the key "MediaWiki-API-Error" and then both the value of the header and the error code sent
+  * back will be set to the same value. For more information see [API: Errors and
+  * warnings](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Errors_and_warnings).
+  *
+  * Testing: For ease of testing API requests, see Special:ApiSandbox.
+  *
+  * Parameters of `main`.
+  *
+  * Examples:
+  *   - `action=help`
+  *   - `action=help&recursivesubmodules=1`
+  */
 final class MainParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): MainParams =
@@ -26,63 +52,134 @@ final class MainParams private (private val underlying: Vector[(String, ParamVal
   def format(value: String | MainParams.Format): MainParams =
     withParam("format", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `maxlag`: integer. */
+  /** Maximum lag can be used when MediaWiki is installed on a database replicated cluster. To save
+    * actions causing any more site replication lag, this parameter can make the client wait until
+    * the replication lag is less than the specified value. In case of excessive lag, error code
+    * `maxlag` is returned with a message like `Waiting for &#36;host: &#36;lag seconds lagged`. See
+    * [Manual: Maxlag
+    * parameter](https://www.mediawiki.org/wiki/Special:MyLanguage/Manual:Maxlag_parameter) for more
+    * information.
+    *
+    * `maxlag`: integer.
+    */
   def maxlag(value: Long): MainParams = withParam("maxlag", ParamValue.Single(value.toString))
 
-  /** `smaxage`: integer; at least 0; default `0`. */
+  /** Set the `s-maxage` HTTP cache control header to this many seconds. Errors are never cached.
+    *
+    * `smaxage`: integer; at least 0; default `0`.
+    */
   def smaxage(value: Long): MainParams = withParam("smaxage", ParamValue.Single(value.toString))
 
-  /** `maxage`: integer; at least 0; default `0`. */
+  /** Set the `max-age` HTTP cache control header to this many seconds. Errors are never cached.
+    *
+    * `maxage`: integer; at least 0; default `0`.
+    */
   def maxage(value: Long): MainParams = withParam("maxage", ParamValue.Single(value.toString))
 
-  /** `assert`: enum. */
+  /** Verify that the user is logged in (including possibly as a temporary user) if set to `user`,
+    * not logged in if set to `anon`, or has the bot user right if `bot`.
+    *
+    * `assert`: enum.
+    */
   def assert(value: MainParams.Assert): MainParams =
     withParam("assert", ParamValue.Single(value.wire))
 
-  /** `assertuser`: user; subtypes `name`, `temp`. */
+  /** Verify the current user is the named user.
+    *
+    * `assertuser`: user; subtypes `name`, `temp`.
+    */
   def assertuser(value: String): MainParams = withParam("assertuser", ParamValue.Single(value))
 
-  /** `requestid`: string. */
+  /** Any value given here will be included in the response. May be used to distinguish requests.
+    *
+    * `requestid`: string.
+    */
   def requestid(value: String): MainParams = withParam("requestid", ParamValue.Single(value))
 
-  /** `servedby`: boolean. */
+  /** Include the hostname that served the request in the results.
+    *
+    * `servedby`: boolean.
+    */
   def servedby(): MainParams = withParam("servedby", ParamValue.Flag)
 
   /** `servedby` when `on`, else left out. */
   def servedby(on: Boolean): MainParams =
     if on then withParam("servedby", ParamValue.Flag) else without("servedby")
 
-  /** `curtimestamp`: boolean. */
+  /** Include the current timestamp in the result.
+    *
+    * `curtimestamp`: boolean.
+    */
   def curtimestamp(): MainParams = withParam("curtimestamp", ParamValue.Flag)
 
   /** `curtimestamp` when `on`, else left out. */
   def curtimestamp(on: Boolean): MainParams =
     if on then withParam("curtimestamp", ParamValue.Flag) else without("curtimestamp")
 
-  /** `responselanginfo`: boolean. */
+  /** Include the languages used for `uselang` and `errorlang` in the result.
+    *
+    * `responselanginfo`: boolean.
+    */
   def responselanginfo(): MainParams = withParam("responselanginfo", ParamValue.Flag)
 
   /** `responselanginfo` when `on`, else left out. */
   def responselanginfo(on: Boolean): MainParams =
     if on then withParam("responselanginfo", ParamValue.Flag) else without("responselanginfo")
 
-  /** `origin`: string. */
+  /** When accessing the API using a cross-domain AJAX request (CORS), set this to the originating
+    * domain. This must be included in any pre-flight request, and therefore must be part of the
+    * request URI (not the POST body).
+    *
+    * For authenticated requests, this must match one of the origins in the `Origin` header exactly,
+    * so it has to be set to something like `https://en.wikipedia.org` or
+    * `https://meta.wikimedia.org`. If this parameter does not match the `Origin` header, a 403
+    * response will be returned. If this parameter matches the `Origin` header and the origin is
+    * allowed, the `Access-Control-Allow-Origin` and `Access-Control-Allow-Credentials` headers will
+    * be set.
+    *
+    * For non-authenticated requests, specify the value `*`. This will cause the
+    * `Access-Control-Allow-Origin` header to be set, but `Access-Control-Allow-Credentials` will be
+    * `false` and all user-specific data will be restricted.
+    *
+    * `origin`: string.
+    */
   def origin(value: String): MainParams = withParam("origin", ParamValue.Single(value))
 
-  /** `uselang`: string; default `user`. */
+  /** Language to use for message translations.
+    * `[[Special:ApiHelp/query+siteinfo|action=query&meta=siteinfo&siprop=languages]]` returns a
+    * list of language codes. You can specify `user` to use the current user's language preference
+    * or `content` to use this wiki's content language.
+    *
+    * `uselang`: string; default `user`.
+    */
   def uselang(value: String): MainParams = withParam("uselang", ParamValue.Single(value))
 
-  /** `variant`: string. */
+  /** Variant of the language. Only works if the base language supports variant conversion.
+    *
+    * `variant`: string.
+    */
   def variant(value: String): MainParams = withParam("variant", ParamValue.Single(value))
 
-  /** `errorformat`: enum; default `bc`. */
+  /** Format to use for warning and error text output
+    *
+    * `errorformat`: enum; default `bc`.
+    */
   def errorformat(value: MainParams.Errorformat): MainParams =
     withParam("errorformat", ParamValue.Single(value.wire))
 
-  /** `errorlang`: string; default `uselang`. */
+  /** Language to use for warnings and errors.
+    * `[[Special:ApiHelp/query+siteinfo|action=query&meta=siteinfo&siprop=languages]]` returns a
+    * list of language codes. Specify `content` to use this wiki's content language or `uselang` to
+    * use the same value as the `uselang` parameter.
+    *
+    * `errorlang`: string; default `uselang`.
+    */
   def errorlang(value: String): MainParams = withParam("errorlang", ParamValue.Single(value))
 
-  /** `errorsuselocal`: boolean. */
+  /** If given, error texts will use locally-customized messages from the MediaWiki namespace.
+    *
+    * `errorsuselocal`: boolean.
+    */
   def errorsuselocal(): MainParams = withParam("errorsuselocal", ParamValue.Flag)
 
   /** `errorsuselocal` when `on`, else left out. */
@@ -409,11 +506,22 @@ object MainParams:
 
   /** Values of `errorformat`. */
   enum Errorformat extends WireValue:
+    /** Format used prior to MediaWiki 1.29. `errorlang` and `errorsuselocal` are ignored. */
     case Bc
+
+    /** HTML */
     case Html
+
+    /** No text output, only the error codes. */
     case None
+
+    /** Wikitext with HTML tags removed and entities replaced. */
     case Plaintext
+
+    /** Message key and parameters. */
     case Raw
+
+    /** Unparsed wikitext. */
     case Wikitext
     def wire: String = MainParams.Errorformat.wires(ordinal)
 

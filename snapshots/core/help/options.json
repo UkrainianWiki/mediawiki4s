@@ -1,0 +1,198 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-options-summary",
+        "params": [
+          "",
+          "options",
+          "options"
+        ]
+      },
+      {
+        "key": "apihelp-options-extended-description",
+        "params": [
+          "",
+          "options",
+          "options"
+        ]
+      }
+    ],
+    "text": "Change preferences of the current user.\n\nOnly options which are registered in core or in one of installed extensions, or options with keys prefixed with <code>userjs-</code> (intended to be used by user scripts), can be set."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-options-example-reset",
+            "params": [
+              "",
+              "options",
+              "options"
+            ]
+          }
+        ],
+        "text": "Reset all preferences."
+      },
+      "query": "action=options&reset=&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-options-example-change",
+            "params": [
+              "",
+              "options",
+              "options"
+            ]
+          }
+        ],
+        "text": "Change <kbd>skin</kbd> and <kbd>hideminor</kbd> preferences."
+      },
+      "query": "action=options&change=skin=vector|hideminor=1&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Options"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-options-param-reset",
+            "params": [
+              "",
+              "reset",
+              "options",
+              "options"
+            ]
+          }
+        ],
+        "text": "Resets preferences to the site defaults."
+      },
+      "info": [],
+      "name": "reset",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-options-param-resetkinds",
+            "params": [
+              "",
+              "resetkinds",
+              "options",
+              "options"
+            ]
+          }
+        ],
+        "text": "List of types of options to reset when the <var>reset</var> option is set."
+      },
+      "info": [],
+      "name": "resetkinds",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-options-param-change",
+            "params": [
+              "",
+              "change",
+              "options",
+              "options"
+            ]
+          }
+        ],
+        "text": "List of changes, formatted name=value (e.g. skin=vector). If no value is given (not even an equals sign), e.g., optionname|otheroption|..., the option will be reset to its default value. If any value passed contains the pipe character (<kbd>|</kbd>), use the [[Special:ApiHelp/main#main/datatypes|alternative multiple-value separator]] for correct operation."
+      },
+      "info": [],
+      "name": "change",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-options-param-optionname",
+            "params": [
+              "",
+              "optionname",
+              "options",
+              "options"
+            ]
+          }
+        ],
+        "text": "The name of the option that should be set to the value given by <var>optionvalue</var>."
+      },
+      "info": [],
+      "name": "optionname",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-options-param-optionvalue",
+            "params": [
+              "",
+              "optionvalue",
+              "options",
+              "options"
+            ]
+          }
+        ],
+        "text": "The value for the option specified by <var>optionname</var>. When <var>optionname</var> is set but <var>optionvalue</var> is omitted, the option will be reset to its default value."
+      },
+      "info": [],
+      "name": "optionvalue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-options-param-global",
+            "params": [
+              "",
+              "global",
+              "options",
+              "options"
+            ]
+          }
+        ],
+        "text": "What to do if the option was set globally using the GlobalPreferences extension.\n\n* <kbd>ignore</kbd>: Do nothing. The option remains with its previous value.\n* <kbd>override</kbd>: Add a local override.\n* <kbd>update</kbd>: Update the option globally."
+      },
+      "info": [],
+      "name": "global",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "options",
+              "options"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "options"
+}

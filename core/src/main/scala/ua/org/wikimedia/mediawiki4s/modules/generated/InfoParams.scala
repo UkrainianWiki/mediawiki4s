@@ -11,7 +11,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+info` (prefix `in`). */
+/** Get basic page information.
+  *
+  * Parameters of `query+info` (prefix `in`).
+  *
+  * Examples:
+  *   - `action=query&prop=info&titles=Main%20Page`
+  *   - `action=query&prop=info&inprop=protection&titles=Main%20Page`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Info]]
+  */
 final class InfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): InfoParams =
@@ -20,24 +30,41 @@ final class InfoParams private (private val underlying: Vector[(String, ParamVal
   private def without(name: String): InfoParams =
     new InfoParams(ParamsSupport.drop(underlying, name))
 
-  /** `inprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which additional properties to get.
+    *
+    * `inprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: InfoParams.Prop*): InfoParams =
     withParam("inprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `inlinkcontext`: title; default `Main Page`. */
+  /** The context title to use when determining extra CSS classes (e.g. link colors) when `inprop`
+    * contains `linkclasses`.
+    *
+    * `inlinkcontext`: title; default `Main Page`.
+    */
   def linkcontext(value: String): InfoParams = withParam("inlinkcontext", ParamValue.Single(value))
 
-  /** `intestactions`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Test whether the current user can perform certain actions on the page.
+    *
+    * `intestactions`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def testactions(values: String*): InfoParams =
     withParam("intestactions", ParamValue.Multi(values))
 
-  /** `intestactionsdetail`: enum; default `boolean`. */
+  /** Detail level for `intestactions`. Use the [[MainParams]]'s `errorformat` and `errorlang`
+    * parameters to control the format of the messages returned.
+    *
+    * `intestactionsdetail`: enum; default `boolean`.
+    */
   def testactionsdetail(value: InfoParams.Testactionsdetail): InfoParams =
     withParam("intestactionsdetail", ParamValue.Single(value.wire))
 
-  /** `intestactionsautocreate`: boolean. */
+  /** Test whether performing `intestactions` would automatically create a temporary account.
+    *
+    * `intestactionsautocreate`: boolean.
+    */
   def testactionsautocreate(): InfoParams = withParam("intestactionsautocreate", ParamValue.Flag)
 
   /** `intestactionsautocreate` when `on`, else left out. */
@@ -45,36 +72,73 @@ final class InfoParams private (private val underlying: Vector[(String, ParamVal
     if on then withParam("intestactionsautocreate", ParamValue.Flag)
     else without("intestactionsautocreate")
 
-  /** `inpreloadcustom`: string. */
+  /** Title of a custom page to use as preloaded content.
+    *
+    * `inpreloadcustom`: string.
+    *
+    * Only used when `inprop` contains `preloadcontent`.
+    */
   def preloadcustom(value: String): InfoParams =
     withParam("inpreloadcustom", ParamValue.Single(value))
 
-  /** `inpreloadparams`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Parameters for the custom page being used as preloaded content.
+    *
+    * `inpreloadparams`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    *
+    * Only used when `inprop` contains `preloadcontent`.
+    */
   @varargs
   def preloadparams(values: String*): InfoParams =
     withParam("inpreloadparams", ParamValue.Multi(values))
 
-  /** `inpreloadnewsection`: boolean. */
+  /** Return preloaded content for a new section on the page, rather than a new page.
+    *
+    * `inpreloadnewsection`: boolean.
+    *
+    * Only used when `inprop` contains `preloadcontent`.
+    */
   def preloadnewsection(): InfoParams = withParam("inpreloadnewsection", ParamValue.Flag)
 
   /** `inpreloadnewsection` when `on`, else left out. */
   def preloadnewsection(on: Boolean): InfoParams =
     if on then withParam("inpreloadnewsection", ParamValue.Flag) else without("inpreloadnewsection")
 
-  /** `ineditintrostyle`: enum; default `moreframes`. */
+  /** Some intro messages come with optional wrapper frames. Use `moreframes` to include them or
+    * `lessframes` to omit them.
+    *
+    * `ineditintrostyle`: enum; default `moreframes`.
+    *
+    * Only used when `inprop` contains `editintro`.
+    */
   def editintrostyle(value: InfoParams.Editintrostyle): InfoParams =
     withParam("ineditintrostyle", ParamValue.Single(value.wire))
 
-  /** `ineditintroskip`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** List of intro messages to remove from the response. Use this if a specific message is not
+    * relevant to your tool, or if the information is conveyed in a different way.
+    *
+    * `ineditintroskip`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    *
+    * Only used when `inprop` contains `editintro`.
+    */
   @varargs
   def editintroskip(values: String*): InfoParams =
     withParam("ineditintroskip", ParamValue.Multi(values))
 
-  /** `ineditintrocustom`: string. */
+  /** Title of a custom page to use as an additional intro message.
+    *
+    * `ineditintrocustom`: string.
+    *
+    * Only used when `inprop` contains `editintro`.
+    */
   def editintrocustom(value: String): InfoParams =
     withParam("ineditintrocustom", ParamValue.Single(value))
 
-  /** `incontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `incontinue`: string.
+    */
   def continue(value: String): InfoParams = withParam("incontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -160,22 +224,64 @@ object InfoParams:
 
   /** Values of `inprop`. */
   enum Prop extends WireValue:
+    /** The prefixed title of the [associated subject or talk
+      * page](https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Associated_pages).
+      */
     case Associatedpage
+
+    /** Gives the manner in which the page title is actually displayed. */
     case Displaytitle
+
+    /** Gives the intro messages that should be shown to the user while editing this page or
+      * revision, as HTML.
+      */
     case Editintro
+
+    /** Gives the additional CSS classes (e.g. link colors) used for links to this page if they were
+      * to appear on the page named by `inlinkcontext`.
+      */
     case Linkclasses
+
+    /** The watchlist notification timestamp of each page. */
     case Notificationtimestamp
+
+    /** Gives the content to be shown in the editor when the page does not exist or while adding a
+      * new section.
+      */
     case Preloadcontent
+
+    /** List the protection level of each page. */
     case Protection
+
+    /** The page ID of the parent page for each talk page. */
     case Subjectid
+
+    /** The page ID of the talk page for each non-talk page. */
     case Talkid
+
+    /** Gives a full URL, an edit URL, and the canonical URL for each page. */
     case Url
+
+    /** Gives the display title in all variants of the site content language. */
     case Varianttitles
+
+    /** The number of watchers of each page who have visited recent edits to that page, if allowed.
+      */
     case Visitingwatchers
+
+    /** List the watched status of each page. */
     case Watched
+
+    /** The number of watchers, if allowed. */
     case Watchers
+
+    /** Deprecated. Gives the text returned by EditFormPreloadText. Use `preloadcontent` instead,
+      * which supports other kinds of preloaded text too.
+      */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Preload
+
+    /** Deprecated. Whether the user can read this page. Use `intestactions=read` instead. */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Readable
     def wire: String = InfoParams.Prop.wires(ordinal)
@@ -203,8 +309,14 @@ object InfoParams:
 
   /** Values of `intestactionsdetail`. */
   enum Testactionsdetail extends WireValue:
+    /** Return a boolean value for each action. */
     case Boolean
+
+    /** Return messages describing why the action is disallowed, or an empty array if it is allowed.
+      */
     case Full
+
+    /** Like `full` but skipping expensive checks. */
     case Quick
     def wire: String = InfoParams.Testactionsdetail.wires(ordinal)
 

@@ -1,0 +1,216 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+backlinks-summary",
+        "params": [
+          "bl",
+          "backlinks",
+          "query+backlinks"
+        ]
+      },
+      {
+        "key": "apihelp-query+backlinks-extended-description",
+        "params": [
+          "bl",
+          "backlinks",
+          "query+backlinks"
+        ]
+      }
+    ],
+    "text": "Find all pages that link to the given page.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+backlinks-example-simple",
+            "params": [
+              "bl",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "Show links to [[Main Page]]."
+      },
+      "query": "action=query&list=backlinks&bltitle=Main%20Page"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+backlinks-example-generator",
+            "params": [
+              "bl",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "Get information about pages linking to [[Main Page]]."
+      },
+      "query": "action=query&generator=backlinks&gbltitle=Main%20Page&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Backlinks"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+backlinks-param-title",
+            "params": [
+              "bl",
+              "title",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "Title to search. Cannot be used together with <var>blpageid</var>."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+backlinks-param-pageid",
+            "params": [
+              "bl",
+              "pageid",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "Page ID to search. Cannot be used together with <var>bltitle</var>."
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "bl",
+              "continue",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+backlinks-param-namespace",
+            "params": [
+              "bl",
+              "namespace",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "The namespace to enumerate."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+backlinks-param-dir",
+            "params": [
+              "bl",
+              "dir",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+backlinks-param-filterredir",
+            "params": [
+              "bl",
+              "filterredir",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "How to filter for redirects. If set to <kbd>nonredirects</kbd> when <var>blredirect</var> is enabled, this is only applied to the second level."
+      },
+      "info": [],
+      "name": "filterredir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+backlinks-param-limit",
+            "params": [
+              "bl",
+              "limit",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "How many total pages to return. If <var>blredirect</var> is enabled, the limit applies to each level separately (which means up to 2 * <var>bllimit</var> results may be returned)."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+backlinks-param-redirect",
+            "params": [
+              "bl",
+              "redirect",
+              "backlinks",
+              "query+backlinks"
+            ]
+          }
+        ],
+        "text": "If linking page is a redirect, find all pages that link to that redirect as well. Maximum limit is halved."
+      },
+      "info": [],
+      "name": "redirect",
+      "values": []
+    }
+  ],
+  "path": "query+backlinks"
+}

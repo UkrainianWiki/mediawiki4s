@@ -1,0 +1,141 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-patrol-summary",
+        "params": [
+          "",
+          "patrol",
+          "patrol"
+        ]
+      },
+      {
+        "key": "apihelp-patrol-extended-description",
+        "params": [
+          "",
+          "patrol",
+          "patrol"
+        ]
+      }
+    ],
+    "text": "Patrol a page or revision.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-patrol-example-rcid",
+            "params": [
+              "",
+              "patrol",
+              "patrol"
+            ]
+          }
+        ],
+        "text": "Patrol a recent change."
+      },
+      "query": "action=patrol&token=123ABC&rcid=230672766"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-patrol-example-revid",
+            "params": [
+              "",
+              "patrol",
+              "patrol"
+            ]
+          }
+        ],
+        "text": "Patrol a revision."
+      },
+      "query": "action=patrol&token=123ABC&revid=230672766"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Patrol"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-patrol-param-rcid",
+            "params": [
+              "",
+              "rcid",
+              "patrol",
+              "patrol"
+            ]
+          }
+        ],
+        "text": "Recentchanges ID to patrol."
+      },
+      "info": [],
+      "name": "rcid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-patrol-param-revid",
+            "params": [
+              "",
+              "revid",
+              "patrol",
+              "patrol"
+            ]
+          }
+        ],
+        "text": "Revision ID to patrol."
+      },
+      "info": [],
+      "name": "revid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-patrol-param-tags",
+            "params": [
+              "",
+              "tags",
+              "patrol",
+              "patrol"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the entry in the patrol log."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "patrol",
+              "",
+              "token",
+              "patrol",
+              "patrol"
+            ]
+          }
+        ],
+        "text": "A \"patrol\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "patrol"
+}

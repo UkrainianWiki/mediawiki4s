@@ -1,0 +1,198 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-mergehistory-summary",
+        "params": [
+          "",
+          "mergehistory",
+          "mergehistory"
+        ]
+      },
+      {
+        "key": "apihelp-mergehistory-extended-description",
+        "params": [
+          "",
+          "mergehistory",
+          "mergehistory"
+        ]
+      }
+    ],
+    "text": "Merge page histories.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-mergehistory-example-merge",
+            "params": [
+              "",
+              "mergehistory",
+              "mergehistory"
+            ]
+          }
+        ],
+        "text": "Merge the entire history of <kbd>Oldpage</kbd> into <kbd>Newpage</kbd>."
+      },
+      "query": "action=mergehistory&from=Oldpage&to=Newpage&token=123ABC&reason=Reason"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-mergehistory-example-merge-timestamp",
+            "params": [
+              "",
+              "mergehistory",
+              "mergehistory"
+            ]
+          }
+        ],
+        "text": "Merge the page revisions of <kbd>Oldpage</kbd> dating up to <kbd>2015-12-31T04:37:41Z</kbd> into <kbd>Newpage</kbd>."
+      },
+      "query": "action=mergehistory&from=Oldpage&to=Newpage&token=123ABC&reason=Reason&timestamp=2015-12-31T04%3A37%3A41Z"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Mergehistory"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-mergehistory-param-from",
+            "params": [
+              "",
+              "from",
+              "mergehistory",
+              "mergehistory"
+            ]
+          }
+        ],
+        "text": "Title of the page from which history will be merged. Cannot be used together with <var>fromid</var>."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-mergehistory-param-fromid",
+            "params": [
+              "",
+              "fromid",
+              "mergehistory",
+              "mergehistory"
+            ]
+          }
+        ],
+        "text": "Page ID of the page from which history will be merged. Cannot be used together with <var>from</var>."
+      },
+      "info": [],
+      "name": "fromid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-mergehistory-param-to",
+            "params": [
+              "",
+              "to",
+              "mergehistory",
+              "mergehistory"
+            ]
+          }
+        ],
+        "text": "Title of the page to which history will be merged. Cannot be used together with <var>toid</var>."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-mergehistory-param-toid",
+            "params": [
+              "",
+              "toid",
+              "mergehistory",
+              "mergehistory"
+            ]
+          }
+        ],
+        "text": "Page ID of the page to which history will be merged. Cannot be used together with <var>to</var>."
+      },
+      "info": [],
+      "name": "toid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-mergehistory-param-timestamp",
+            "params": [
+              "",
+              "timestamp",
+              "mergehistory",
+              "mergehistory"
+            ]
+          }
+        ],
+        "text": "Timestamp up to which revisions will be moved from the source page's history to the destination page's history. If omitted, the entire page history of the source page will be merged into the destination page."
+      },
+      "info": [],
+      "name": "timestamp",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-mergehistory-param-reason",
+            "params": [
+              "",
+              "reason",
+              "mergehistory",
+              "mergehistory"
+            ]
+          }
+        ],
+        "text": "Reason for the history merge."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "mergehistory",
+              "mergehistory"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "mergehistory"
+}

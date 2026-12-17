@@ -1,0 +1,199 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-jsonfm-summary",
+        "params": [
+          "",
+          "jsonfm",
+          "jsonfm"
+        ]
+      },
+      {
+        "key": "apihelp-jsonfm-extended-description",
+        "params": [
+          "",
+          "jsonfm",
+          "jsonfm"
+        ]
+      }
+    ],
+    "text": "Output data in JSON format (pretty-print in HTML).\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-format-example-generic",
+            "params": [
+              "JSON",
+              "",
+              "jsonfm",
+              "jsonfm"
+            ]
+          }
+        ],
+        "text": "Return the query result in the JSON format."
+      },
+      "query": "action=query&meta=siteinfo&siprop=namespaces&format=jsonfm"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Data_formats"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-format-param-wrappedhtml",
+            "params": [
+              "",
+              "wrappedhtml",
+              "jsonfm",
+              "jsonfm"
+            ]
+          }
+        ],
+        "text": "Return the pretty-printed HTML and associated ResourceLoader modules as a JSON object."
+      },
+      "info": [],
+      "name": "wrappedhtml",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-json-param-callback",
+            "params": [
+              "",
+              "callback",
+              "jsonfm",
+              "jsonfm"
+            ]
+          }
+        ],
+        "text": "If specified, wraps the output into a given function call. For safety, all user-specific data will be restricted."
+      },
+      "info": [],
+      "name": "callback",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-json-param-utf8",
+            "params": [
+              "",
+              "utf8",
+              "jsonfm",
+              "jsonfm"
+            ]
+          }
+        ],
+        "text": "If specified, encodes most (but not all) non-ASCII characters as UTF-8 instead of replacing them with hexadecimal escape sequences. Default when <var>formatversion</var> is not <kbd>1</kbd>."
+      },
+      "info": [],
+      "name": "utf8",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-json-param-ascii",
+            "params": [
+              "",
+              "ascii",
+              "jsonfm",
+              "jsonfm"
+            ]
+          }
+        ],
+        "text": "If specified, encodes all non-ASCII using hexadecimal escape sequences. Default when <var>formatversion</var> is <kbd>1</kbd>."
+      },
+      "info": [],
+      "name": "ascii",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-json-param-formatversion",
+            "params": [
+              "",
+              "formatversion",
+              "jsonfm",
+              "jsonfm"
+            ]
+          }
+        ],
+        "text": "Output formatting"
+      },
+      "info": [],
+      "name": "formatversion",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-json-paramvalue-formatversion-1",
+                "params": [
+                  "",
+                  "formatversion",
+                  "jsonfm",
+                  "jsonfm",
+                  "1"
+                ]
+              }
+            ],
+            "text": "Backwards-compatible format (XML-style booleans, <samp>*</samp> keys for content nodes, etc.)."
+          },
+          "value": "1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-json-paramvalue-formatversion-2",
+                "params": [
+                  "",
+                  "formatversion",
+                  "jsonfm",
+                  "jsonfm",
+                  "2"
+                ]
+              }
+            ],
+            "text": "Modern format."
+          },
+          "value": "2"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-json-paramvalue-formatversion-latest",
+                "params": [
+                  "",
+                  "formatversion",
+                  "jsonfm",
+                  "jsonfm",
+                  "latest"
+                ]
+              }
+            ],
+            "text": "Use the latest format (currently <kbd>2</kbd>), may change without warning."
+          },
+          "value": "latest"
+        }
+      ]
+    }
+  ],
+  "path": "jsonfm"
+}

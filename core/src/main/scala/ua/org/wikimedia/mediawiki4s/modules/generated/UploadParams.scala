@@ -13,7 +13,27 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `upload`. */
+/** Upload a file, or get the status of pending uploads.
+  *
+  * Several methods are available:
+  *
+  *   - Upload file contents directly, using the `file` parameter.
+  *   - Upload the file in pieces, using the `filesize`, `chunk`, and `offset` parameters.
+  *   - Have the MediaWiki server fetch a file from a URL, using the `url` parameter.
+  *   - Complete an earlier upload that failed due to warnings, using the `filekey` parameter.
+  *
+  * Note that the HTTP POST must be done as a file upload (i.e. using `multipart/form-data`) when
+  * sending the `file`.
+  *
+  * Parameters of `upload`.
+  *
+  * Examples: -
+  * `action=upload&filename=Wiki.png&url=http%3A//upload.wikimedia.org/wikipedia/en/b/bc/Wiki.png&token=123ABC`
+  *   - `action=upload&filename=Wiki.png&filekey=filekey&ignorewarnings=1&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Upload]]
+  */
 final class UploadParams private (
     private val underlying: Vector[(String, ParamValue)],
     private val fileParts: Vector[FilePart]
@@ -25,21 +45,36 @@ final class UploadParams private (
   private def without(name: String): UploadParams =
     new UploadParams(ParamsSupport.drop(underlying, name), fileParts)
 
-  /** `filename`: string. */
+  /** Target filename.
+    *
+    * `filename`: string.
+    */
   def filename(value: String): UploadParams = withParam("filename", ParamValue.Single(value))
 
-  /** `comment`: string; default empty. */
+  /** Upload comment. Also used as the initial page text for new files if `text` is not specified.
+    *
+    * `comment`: string; default empty.
+    */
   def comment(value: String): UploadParams = withParam("comment", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the upload log entry and file page revision.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | UploadParams.Tags)*): UploadParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `text`: text. */
+  /** Initial page text for new files.
+    *
+    * `text`: text.
+    */
   def text(value: String): UploadParams = withParam("text", ParamValue.Single(value))
 
-  /** `watch`: boolean. */
+  /** Watch the page.
+    *
+    * `watch`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def watch(): UploadParams = withParam("watch", ParamValue.Flag)
 
@@ -48,69 +83,109 @@ final class UploadParams private (
   def watch(on: Boolean): UploadParams =
     if on then withParam("watch", ParamValue.Flag) else without("watch")
 
-  /** `watchlist`: enum; default `preferences`. */
+  /** Unconditionally add or remove the page from the current user's watchlist, use preferences
+    * (ignored for bot users) or do not change watch.
+    *
+    * `watchlist`: enum; default `preferences`.
+    */
   def watchlist(value: UploadParams.Watchlist): UploadParams =
     withParam("watchlist", ParamValue.Single(value.wire))
 
-  /** `ignorewarnings`: boolean. */
+  /** Ignore any warnings.
+    *
+    * `ignorewarnings`: boolean.
+    */
   def ignorewarnings(): UploadParams = withParam("ignorewarnings", ParamValue.Flag)
 
   /** `ignorewarnings` when `on`, else left out. */
   def ignorewarnings(on: Boolean): UploadParams =
     if on then withParam("ignorewarnings", ParamValue.Flag) else without("ignorewarnings")
 
-  /** `file`: upload. */
+  /** File contents.
+    *
+    * `file`: upload.
+    */
   def file(fileName: String, contentType: String, bytes: Array[Byte]): UploadParams =
     new UploadParams(
       underlying,
       fileParts.filterNot(_.name == "file") :+ FilePart("file", fileName, contentType, bytes)
     )
 
-  /** `url`: string. */
+  /** URL to fetch the file from.
+    *
+    * `url`: string.
+    */
   def url(value: String): UploadParams = withParam("url", ParamValue.Single(value))
 
-  /** `filekey`: string. */
+  /** Key that identifies a previous upload that was stashed temporarily.
+    *
+    * `filekey`: string.
+    */
   def filekey(value: String): UploadParams = withParam("filekey", ParamValue.Single(value))
 
-  /** `sessionkey`: string. */
+  /** Same as filekey, maintained for backward compatibility.
+    *
+    * `sessionkey`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def sessionkey(value: String): UploadParams = withParam("sessionkey", ParamValue.Single(value))
 
-  /** `stash`: boolean. */
+  /** If set, the server will stash the file temporarily instead of adding it to the repository.
+    *
+    * `stash`: boolean.
+    */
   def stash(): UploadParams = withParam("stash", ParamValue.Flag)
 
   /** `stash` when `on`, else left out. */
   def stash(on: Boolean): UploadParams =
     if on then withParam("stash", ParamValue.Flag) else without("stash")
 
-  /** `filesize`: integer; from 0 to 104857600. */
+  /** Filesize of entire upload.
+    *
+    * `filesize`: integer; from 0 to 104857600.
+    */
   def filesize(value: Long): UploadParams = withParam("filesize", ParamValue.Single(value.toString))
 
-  /** `offset`: integer; at least 0. */
+  /** Offset of chunk in bytes.
+    *
+    * `offset`: integer; at least 0.
+    */
   def offset(value: Long): UploadParams = withParam("offset", ParamValue.Single(value.toString))
 
-  /** `chunk`: upload. */
+  /** Chunk contents.
+    *
+    * `chunk`: upload.
+    */
   def chunk(fileName: String, contentType: String, bytes: Array[Byte]): UploadParams =
     new UploadParams(
       underlying,
       fileParts.filterNot(_.name == "chunk") :+ FilePart("chunk", fileName, contentType, bytes)
     )
 
-  /** `async`: boolean. */
+  /** Make potentially large file operations asynchronous when possible.
+    *
+    * `async`: boolean.
+    */
   def async(): UploadParams = withParam("async", ParamValue.Flag)
 
   /** `async` when `on`, else left out. */
   def async(on: Boolean): UploadParams =
     if on then withParam("async", ParamValue.Flag) else without("async")
 
-  /** `checkstatus`: boolean. */
+  /** Only fetch the upload status for the given file key.
+    *
+    * `checkstatus`: boolean.
+    */
   def checkstatus(): UploadParams = withParam("checkstatus", ParamValue.Flag)
 
   /** `checkstatus` when `on`, else left out. */
   def checkstatus(on: Boolean): UploadParams =
     if on then withParam("checkstatus", ParamValue.Flag) else without("checkstatus")
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): UploadParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

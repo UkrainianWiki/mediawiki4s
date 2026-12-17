@@ -1,0 +1,380 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+protectedtitles-summary",
+        "params": [
+          "pt",
+          "protectedtitles",
+          "query+protectedtitles"
+        ]
+      },
+      {
+        "key": "apihelp-query+protectedtitles-extended-description",
+        "params": [
+          "pt",
+          "protectedtitles",
+          "query+protectedtitles"
+        ]
+      }
+    ],
+    "text": "List all titles protected from creation.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+protectedtitles-example-simple",
+            "params": [
+              "pt",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "List protected titles."
+      },
+      "query": "action=query&list=protectedtitles"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+protectedtitles-example-generator",
+            "params": [
+              "pt",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "Find links to protected titles in the main namespace."
+      },
+      "query": "action=query&generator=protectedtitles&gptnamespace=0&prop=linkshere"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Protectedtitles"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+protectedtitles-param-namespace",
+            "params": [
+              "pt",
+              "namespace",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "Only list titles in these namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+protectedtitles-param-level",
+            "params": [
+              "pt",
+              "level",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "Only list titles with these protection levels."
+      },
+      "info": [],
+      "name": "level",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+protectedtitles-param-limit",
+            "params": [
+              "pt",
+              "limit",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "How many total pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "pt",
+              "dir",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "pt",
+                  "dir",
+                  "protectedtitles",
+                  "query+protectedtitles",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: ptstart has to be before ptend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "pt",
+                  "dir",
+                  "protectedtitles",
+                  "query+protectedtitles",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: ptstart has to be later than ptend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+protectedtitles-param-start",
+            "params": [
+              "pt",
+              "start",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "Start listing at this protection timestamp."
+      },
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+protectedtitles-param-end",
+            "params": [
+              "pt",
+              "end",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "Stop listing at this protection timestamp."
+      },
+      "info": [],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+protectedtitles-param-prop",
+            "params": [
+              "pt",
+              "prop",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+protectedtitles-paramvalue-prop-comment",
+                "params": [
+                  "pt",
+                  "prop",
+                  "protectedtitles",
+                  "query+protectedtitles",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Adds the comment for the protection."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+protectedtitles-paramvalue-prop-expiry",
+                "params": [
+                  "pt",
+                  "prop",
+                  "protectedtitles",
+                  "query+protectedtitles",
+                  "expiry"
+                ]
+              }
+            ],
+            "text": "Adds the timestamp of when the protection will be lifted."
+          },
+          "value": "expiry"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+protectedtitles-paramvalue-prop-level",
+                "params": [
+                  "pt",
+                  "prop",
+                  "protectedtitles",
+                  "query+protectedtitles",
+                  "level"
+                ]
+              }
+            ],
+            "text": "Adds the protection level."
+          },
+          "value": "level"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+protectedtitles-paramvalue-prop-parsedcomment",
+                "params": [
+                  "pt",
+                  "prop",
+                  "protectedtitles",
+                  "query+protectedtitles",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Adds the parsed comment for the protection."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+protectedtitles-paramvalue-prop-timestamp",
+                "params": [
+                  "pt",
+                  "prop",
+                  "protectedtitles",
+                  "query+protectedtitles",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds the timestamp of when protection was added."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+protectedtitles-paramvalue-prop-user",
+                "params": [
+                  "pt",
+                  "prop",
+                  "protectedtitles",
+                  "query+protectedtitles",
+                  "user"
+                ]
+              }
+            ],
+            "text": "Adds the user that added the protection."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+protectedtitles-paramvalue-prop-userid",
+                "params": [
+                  "pt",
+                  "prop",
+                  "protectedtitles",
+                  "query+protectedtitles",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "Adds the user ID that added the protection."
+          },
+          "value": "userid"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "pt",
+              "continue",
+              "protectedtitles",
+              "query+protectedtitles"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+protectedtitles"
+}

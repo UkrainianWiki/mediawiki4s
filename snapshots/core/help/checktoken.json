@@ -1,0 +1,105 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-checktoken-summary",
+        "params": [
+          "",
+          "checktoken",
+          "checktoken"
+        ]
+      },
+      {
+        "key": "apihelp-checktoken-extended-description",
+        "params": [
+          "",
+          "checktoken",
+          "checktoken"
+        ]
+      }
+    ],
+    "text": "Check the validity of a token from <kbd>[[Special:ApiHelp/query+tokens|action=query&meta=tokens]]</kbd>.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-checktoken-example-simple",
+            "params": [
+              "",
+              "checktoken",
+              "checktoken"
+            ]
+          }
+        ],
+        "text": "Test the validity of a <kbd>csrf</kbd> token."
+      },
+      "query": "action=checktoken&type=csrf&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Checktoken"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-checktoken-param-type",
+            "params": [
+              "",
+              "type",
+              "checktoken",
+              "checktoken"
+            ]
+          }
+        ],
+        "text": "Type of token being tested."
+      },
+      "info": [],
+      "name": "type",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-checktoken-param-token",
+            "params": [
+              "",
+              "token",
+              "checktoken",
+              "checktoken"
+            ]
+          }
+        ],
+        "text": "Token to test."
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-checktoken-param-maxtokenage",
+            "params": [
+              "",
+              "maxtokenage",
+              "checktoken",
+              "checktoken"
+            ]
+          }
+        ],
+        "text": "Maximum allowed age of the token, in seconds."
+      },
+      "info": [],
+      "name": "maxtokenage",
+      "values": []
+    }
+  ],
+  "path": "checktoken"
+}

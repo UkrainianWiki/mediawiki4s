@@ -1,0 +1,258 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-move-summary",
+        "params": [
+          "",
+          "move",
+          "move"
+        ]
+      },
+      {
+        "key": "apihelp-move-extended-description",
+        "params": [
+          "",
+          "move",
+          "move"
+        ]
+      }
+    ],
+    "text": "Move a page.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-example-move",
+            "params": [
+              "",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Move <kbd>Badtitle</kbd> to <kbd>Goodtitle</kbd> without leaving a redirect."
+      },
+      "query": "action=move&from=Badtitle&to=Goodtitle&token=123ABC&reason=Misspelled%20title&movetalk=&noredirect="
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Move"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-from",
+            "params": [
+              "",
+              "from",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Title of the page to rename. Cannot be used together with <var>fromid</var>."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-fromid",
+            "params": [
+              "",
+              "fromid",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Page ID of the page to rename. Cannot be used together with <var>from</var>."
+      },
+      "info": [],
+      "name": "fromid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-to",
+            "params": [
+              "",
+              "to",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Title to rename the page to."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-reason",
+            "params": [
+              "",
+              "reason",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Reason for the rename."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-movetalk",
+            "params": [
+              "",
+              "movetalk",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Rename the talk page, if it exists."
+      },
+      "info": [],
+      "name": "movetalk",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-movesubpages",
+            "params": [
+              "",
+              "movesubpages",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Rename subpages, if applicable."
+      },
+      "info": [],
+      "name": "movesubpages",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-noredirect",
+            "params": [
+              "",
+              "noredirect",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Don't create a redirect."
+      },
+      "info": [],
+      "name": "noredirect",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-watchlist",
+            "params": [
+              "",
+              "watchlist",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Unconditionally add or remove the page from the current user's watchlist, use preferences (ignored for bot users) or do not change watch."
+      },
+      "info": [],
+      "name": "watchlist",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-ignorewarnings",
+            "params": [
+              "",
+              "ignorewarnings",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Ignore any warnings."
+      },
+      "info": [],
+      "name": "ignorewarnings",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-move-param-tags",
+            "params": [
+              "",
+              "tags",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the entry in the move log and to the null revision on the destination page."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "move",
+              "move"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "move"
+}

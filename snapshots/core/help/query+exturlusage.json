@@ -1,0 +1,236 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+exturlusage-summary",
+        "params": [
+          "eu",
+          "exturlusage",
+          "query+exturlusage"
+        ]
+      },
+      {
+        "key": "apihelp-query+exturlusage-extended-description",
+        "params": [
+          "eu",
+          "exturlusage",
+          "query+exturlusage"
+        ]
+      }
+    ],
+    "text": "Enumerate pages that contain a given URL.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+exturlusage-example-simple",
+            "params": [
+              "eu",
+              "exturlusage",
+              "query+exturlusage"
+            ]
+          }
+        ],
+        "text": "Show pages linking to <kbd>https://www.mediawiki.org</kbd>."
+      },
+      "query": "action=query&list=exturlusage&euquery=www.mediawiki.org"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Exturlusage"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+exturlusage-param-prop",
+            "params": [
+              "eu",
+              "prop",
+              "exturlusage",
+              "query+exturlusage"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+exturlusage-paramvalue-prop-ids",
+                "params": [
+                  "eu",
+                  "prop",
+                  "exturlusage",
+                  "query+exturlusage",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds the ID of page."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+exturlusage-paramvalue-prop-title",
+                "params": [
+                  "eu",
+                  "prop",
+                  "exturlusage",
+                  "query+exturlusage",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds the title and namespace ID of the page."
+          },
+          "value": "title"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+exturlusage-paramvalue-prop-url",
+                "params": [
+                  "eu",
+                  "prop",
+                  "exturlusage",
+                  "query+exturlusage",
+                  "url"
+                ]
+              }
+            ],
+            "text": "Adds the URL used in the page."
+          },
+          "value": "url"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "eu",
+              "continue",
+              "exturlusage",
+              "query+exturlusage"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+exturlusage-param-protocol",
+            "params": [
+              "eu",
+              "protocol",
+              "exturlusage",
+              "query+exturlusage"
+            ]
+          }
+        ],
+        "text": "Protocol of the URL. If empty and <var>euquery</var> is set, the protocol is <kbd>http</kbd> and <kbd>https</kbd>. Leave both this and <var>euquery</var> empty to list all external links."
+      },
+      "info": [],
+      "name": "protocol",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+exturlusage-param-query",
+            "params": [
+              "eu",
+              "query",
+              "exturlusage",
+              "query+exturlusage"
+            ]
+          }
+        ],
+        "text": "Search string without protocol. See [[Special:LinkSearch]]. Leave empty to list all external links."
+      },
+      "info": [],
+      "name": "query",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+exturlusage-param-namespace",
+            "params": [
+              "eu",
+              "namespace",
+              "exturlusage",
+              "query+exturlusage"
+            ]
+          }
+        ],
+        "text": "The page namespaces to enumerate."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+exturlusage-param-limit",
+            "params": [
+              "eu",
+              "limit",
+              "exturlusage",
+              "query+exturlusage"
+            ]
+          }
+        ],
+        "text": "How many pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+exturlusage-param-expandurl",
+            "params": [
+              "eu",
+              "expandurl",
+              "exturlusage",
+              "query+exturlusage"
+            ]
+          }
+        ],
+        "text": "Expand protocol-relative URLs with the canonical protocol."
+      },
+      "info": [],
+      "name": "expandurl",
+      "values": []
+    }
+  ],
+  "path": "query+exturlusage"
+}

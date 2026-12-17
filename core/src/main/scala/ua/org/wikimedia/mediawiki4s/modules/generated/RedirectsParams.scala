@@ -11,20 +11,35 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+redirects` (prefix `rd`). */
+/** Returns all redirects to the given pages.
+  *
+  * Parameters of `query+redirects` (prefix `rd`).
+  *
+  * Examples:
+  *   - `action=query&prop=redirects&titles=Main%20Page`
+  *   - `action=query&generator=redirects&titles=Main%20Page&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Redirects]]
+  */
 final class RedirectsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): RedirectsParams =
     new RedirectsParams(ParamsSupport.put(underlying, name, value))
 
-  /** `rdprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get.
+    *
+    * `rdprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `pageid|title`.
     */
   @varargs
   def prop(values: RedirectsParams.Prop*): RedirectsParams =
     withParam("rdprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `rdnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only include pages in these namespaces.
+    *
+    * `rdnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): RedirectsParams =
     withParam("rdnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -32,18 +47,29 @@ final class RedirectsParams private (private val underlying: Vector[(String, Par
   /** `rdnamespace` = `*`: every value. */
   def namespaceAll(): RedirectsParams = withParam("rdnamespace", ParamValue.Single("*"))
 
-  /** `rdshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show only items that meet these criteria.
+    *
+    * `rdshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: RedirectsParams.Show*): RedirectsParams =
     withParam("rdshow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `rdlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many redirects to return.
+    *
+    * `rdlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): RedirectsParams = withParam("rdlimit", ParamValue.Single(n.toString))
 
   /** `rdlimit` = `max`: the highest limit the user may use. */
   def limitMax(): RedirectsParams = withParam("rdlimit", ParamValue.Single("max"))
 
-  /** `rdcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `rdcontinue`: string.
+    */
   def continue(value: String): RedirectsParams = withParam("rdcontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -100,8 +126,13 @@ object RedirectsParams:
 
   /** Values of `rdprop`. */
   enum Prop extends WireValue:
+    /** Fragment of each redirect, if any. */
     case Fragment
+
+    /** Page ID of each redirect. */
     case Pageid
+
+    /** Title of each redirect. */
     case Title
     def wire: String = RedirectsParams.Prop.wires(ordinal)
 
@@ -111,7 +142,10 @@ object RedirectsParams:
 
   /** Values of `rdshow`. */
   enum Show extends WireValue:
+    /** Only show redirects without a fragment. */
     case NotFragment
+
+    /** Only show redirects with a fragment. */
     case Fragment
     def wire: String = RedirectsParams.Show.wires(ordinal)
 

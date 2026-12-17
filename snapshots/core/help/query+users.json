@@ -1,0 +1,323 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+users-summary",
+        "params": [
+          "us",
+          "users",
+          "query+users"
+        ]
+      },
+      {
+        "key": "apihelp-query+users-extended-description",
+        "params": [
+          "us",
+          "users",
+          "query+users"
+        ]
+      }
+    ],
+    "text": "Get information about a list of users.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+users-example-simple",
+            "params": [
+              "us",
+              "users",
+              "query+users"
+            ]
+          }
+        ],
+        "text": "Return information for user <kbd>Example</kbd>."
+      },
+      "query": "action=query&list=users&ususers=Example&usprop=groups|editcount|gender"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Users"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+users-param-prop",
+            "params": [
+              "us",
+              "prop",
+              "users",
+              "query+users"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-blockinfo",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "blockinfo"
+                ]
+              }
+            ],
+            "text": "Tags if the user is blocked, by whom, and for what reason."
+          },
+          "value": "blockinfo"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-cancreate",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "cancreate"
+                ]
+              }
+            ],
+            "text": "Indicates whether an account for valid but unregistered usernames can be created. To check whether the current user can perform the account creation, use [[Special:ApiHelp/query+userinfo|<kbd>action=query&meta=userinfo&uiprop=cancreateaccount</kbd>]]."
+          },
+          "value": "cancreate"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-centralids",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "centralids"
+                ]
+              }
+            ],
+            "text": "Adds the central IDs and attachment status for the user."
+          },
+          "value": "centralids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-editcount",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "editcount"
+                ]
+              }
+            ],
+            "text": "Adds the user's edit count."
+          },
+          "value": "editcount"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-emailable",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "emailable"
+                ]
+              }
+            ],
+            "text": "Tags if the user can and wants to receive email through [[Special:Emailuser]]."
+          },
+          "value": "emailable"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-gender",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "gender"
+                ]
+              }
+            ],
+            "text": "Tags the gender of the user. Returns \"male\", \"female\", or \"unknown\"."
+          },
+          "value": "gender"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-groupmemberships",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "groupmemberships"
+                ]
+              }
+            ],
+            "text": "Lists groups that each user has been explicitly assigned to, including the expiry date of each group membership."
+          },
+          "value": "groupmemberships"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-groups",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "groups"
+                ]
+              }
+            ],
+            "text": "Lists all the groups each user belongs to."
+          },
+          "value": "groups"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-implicitgroups",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "implicitgroups"
+                ]
+              }
+            ],
+            "text": "Lists all the groups a user is automatically a member of."
+          },
+          "value": "implicitgroups"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-registration",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "registration"
+                ]
+              }
+            ],
+            "text": "Adds the user's registration timestamp."
+          },
+          "value": "registration"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-rights",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "rights"
+                ]
+              }
+            ],
+            "text": "Lists all the rights each user has."
+          },
+          "value": "rights"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+users-param-attachedwiki",
+            "params": [
+              "us",
+              "attachedwiki",
+              "users",
+              "query+users"
+            ]
+          }
+        ],
+        "text": "With <kbd>usprop=centralids</kbd>, indicate whether the user is attached with the wiki identified by this ID."
+      },
+      "info": [],
+      "name": "attachedwiki",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+users-param-users",
+            "params": [
+              "us",
+              "users",
+              "users",
+              "query+users"
+            ]
+          }
+        ],
+        "text": "A list of users to obtain information for."
+      },
+      "info": [],
+      "name": "users",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+users-param-userids",
+            "params": [
+              "us",
+              "userids",
+              "users",
+              "query+users"
+            ]
+          }
+        ],
+        "text": "A list of user IDs to obtain information for."
+      },
+      "info": [],
+      "name": "userids",
+      "values": []
+    }
+  ],
+  "path": "query+users"
+}

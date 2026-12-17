@@ -13,62 +13,113 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+logevents` (prefix `le`). */
+/** Get events from logs.
+  *
+  * Parameters of `query+logevents` (prefix `le`).
+  *
+  * Examples:
+  *   - `action=query&list=logevents`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Logevents]]
+  */
 final class LogEventsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): LogEventsParams =
     new LogEventsParams(ParamsSupport.put(underlying, name, value))
 
-  /** `leprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get.
+    *
+    * `leprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|title|type|user|timestamp|comment|details`.
     */
   @varargs
   def prop(values: LogEventsParams.Prop*): LogEventsParams =
     withParam("leprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `letype`: enum. */
+  /** Filter log entries to only this type.
+    *
+    * `letype`: enum.
+    */
   def `type`(value: String | LogEventsParams.Type): LogEventsParams =
     withParam("letype", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `leaction`: enum. */
+  /** Filter log actions to only this action. Overrides `letype`. In the list of possible values,
+    * values with the asterisk wildcard such as `action&#47;*` can have different strings after the
+    * slash (/).
+    *
+    * `leaction`: enum.
+    */
   def action(value: String | LogEventsParams.Action): LogEventsParams =
     withParam("leaction", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `lestart`: timestamp. */
+  /** The timestamp to start enumerating from.
+    *
+    * `lestart`: timestamp.
+    */
   def start(value: Instant): LogEventsParams =
     withParam("lestart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `leend`: timestamp. */
+  /** The timestamp to end enumerating.
+    *
+    * `leend`: timestamp.
+    */
   def end(value: Instant): LogEventsParams =
     withParam("leend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `ledir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `ledir`: enum; default `older`.
+    */
   def dir(value: LogEventsParams.Dir): LogEventsParams =
     withParam("ledir", ParamValue.Single(value.wire))
 
-  /** `leuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Filter entries to those made by the given user.
+    *
+    * `leuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def user(value: String): LogEventsParams = withParam("leuser", ParamValue.Single(value))
 
-  /** `letitle`: string. */
+  /** Filter entries to those related to a page.
+    *
+    * `letitle`: string.
+    */
   def title(value: String): LogEventsParams = withParam("letitle", ParamValue.Single(value))
 
-  /** `lenamespace`: namespace. */
+  /** Filter entries to those in the given namespace.
+    *
+    * `lenamespace`: namespace.
+    */
   def namespace(value: Int): LogEventsParams =
     withParam("lenamespace", ParamValue.Single(value.toString))
 
-  /** `leprefix`: string. */
+  /** Filter entries that start with this prefix.
+    *
+    * `leprefix`: string.
+    */
   def prefix(value: String): LogEventsParams = withParam("leprefix", ParamValue.Single(value))
 
-  /** `letag`: string. */
+  /** Only list event entries tagged with this tag.
+    *
+    * `letag`: string.
+    */
   def tag(value: String): LogEventsParams = withParam("letag", ParamValue.Single(value))
 
-  /** `lelimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total event entries to return.
+    *
+    * `lelimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): LogEventsParams = withParam("lelimit", ParamValue.Single(n.toString))
 
   /** `lelimit` = `max`: the highest limit the user may use. */
   def limitMax(): LogEventsParams = withParam("lelimit", ParamValue.Single("max"))
 
-  /** `lecontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `lecontinue`: string.
+    */
   def continue(value: String): LogEventsParams = withParam("lecontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -214,15 +265,44 @@ object LogEventsParams:
 
   /** Values of `leprop`. */
   enum Prop extends WireValue:
+    /** Adds the comment of the log event. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Comment
+
+    /** Lists additional details about the log event. If the log event has been revision deleted, an
+      * `actionhidden` property will be returned.
+      */
     case Details
+
+    /** Adds the ID of the log event. */
     case Ids
+
+    /** Adds the parsed comment of the log event. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** Lists tags for the log event. */
     case Tags
+
+    /** Adds the timestamp for the log event. */
     case Timestamp
+
+    /** Adds the title of the page for the log event. */
     case Title
+
+    /** Adds the type of log event. */
     case Type
+
+    /** Adds the user responsible for the log event. If the user has been revision deleted, a
+      * `userhidden` property will be returned.
+      */
     case User
+
+    /** Adds the user ID who was responsible for the log event. If the user has been revision
+      * deleted, a `userhidden` property will be returned.
+      */
     case Userid
     def wire: String = LogEventsParams.Prop.wires(ordinal)
 
@@ -460,7 +540,10 @@ object LogEventsParams:
 
   /** Values of `ledir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: lestart has to be before leend. */
     case Newer
+
+    /** List newest first (default). Note: lestart has to be later than leend. */
     case Older
     def wire: String = LogEventsParams.Dir.wires(ordinal)
 

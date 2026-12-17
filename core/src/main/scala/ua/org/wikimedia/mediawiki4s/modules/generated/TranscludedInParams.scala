@@ -11,20 +11,35 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+transcludedin` (prefix `ti`). */
+/** Find all pages that transclude the given pages.
+  *
+  * Parameters of `query+transcludedin` (prefix `ti`).
+  *
+  * Examples:
+  *   - `action=query&prop=transcludedin&titles=Main%20Page`
+  *   - `action=query&generator=transcludedin&titles=Main%20Page&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Transcludedin]]
+  */
 final class TranscludedInParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): TranscludedInParams =
     new TranscludedInParams(ParamsSupport.put(underlying, name, value))
 
-  /** `tiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get.
+    *
+    * `tiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `pageid|title|redirect`.
     */
   @varargs
   def prop(values: TranscludedInParams.Prop*): TranscludedInParams =
     withParam("tiprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `tinamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only include pages in these namespaces.
+    *
+    * `tinamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): TranscludedInParams =
     withParam("tinamespace", ParamValue.Multi(values.map(_.toString)))
@@ -32,18 +47,29 @@ final class TranscludedInParams private (private val underlying: Vector[(String,
   /** `tinamespace` = `*`: every value. */
   def namespaceAll(): TranscludedInParams = withParam("tinamespace", ParamValue.Single("*"))
 
-  /** `tishow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show only items that meet these criteria.
+    *
+    * `tishow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: TranscludedInParams.Show*): TranscludedInParams =
     withParam("tishow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `tilimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many to return.
+    *
+    * `tilimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): TranscludedInParams = withParam("tilimit", ParamValue.Single(n.toString))
 
   /** `tilimit` = `max`: the highest limit the user may use. */
   def limitMax(): TranscludedInParams = withParam("tilimit", ParamValue.Single("max"))
 
-  /** `ticontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `ticontinue`: string.
+    */
   def continue(value: String): TranscludedInParams =
     withParam("ticontinue", ParamValue.Single(value))
 
@@ -101,8 +127,13 @@ object TranscludedInParams:
 
   /** Values of `tiprop`. */
   enum Prop extends WireValue:
+    /** Page ID of each page. */
     case Pageid
+
+    /** Flag if the page is a redirect. */
     case Redirect
+
+    /** Title of each page. */
     case Title
     def wire: String = TranscludedInParams.Prop.wires(ordinal)
 
@@ -112,7 +143,10 @@ object TranscludedInParams:
 
   /** Values of `tishow`. */
   enum Show extends WireValue:
+    /** Only show non-redirects. */
     case NotRedirect
+
+    /** Only show redirects. */
     case Redirect
     def wire: String = TranscludedInParams.Show.wires(ordinal)
 

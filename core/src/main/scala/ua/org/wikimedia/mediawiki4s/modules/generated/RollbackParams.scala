@@ -12,7 +12,19 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `rollback`. */
+/** Undo the last edit to the page.
+  *
+  * If the last user who edited the page made multiple edits in a row, they will all be rolled back.
+  *
+  * Parameters of `rollback`.
+  *
+  * Examples:
+  *   - `action=rollback&title=Main%20Page&user=Example&token=123ABC` -
+  *     `action=rollback&title=Main%20Page&user=192.0.2.5&token=123ABC&summary=Reverting%20vandalism&markbot=1`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Rollback]]
+  */
 final class RollbackParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): RollbackParams =
@@ -21,32 +33,56 @@ final class RollbackParams private (private val underlying: Vector[(String, Para
   private def without(name: String): RollbackParams =
     new RollbackParams(ParamsSupport.drop(underlying, name))
 
-  /** `title`: string. */
+  /** Title of the page to roll back. Cannot be used together with `pageid`.
+    *
+    * `title`: string.
+    */
   def title(value: String): RollbackParams = withParam("title", ParamValue.Single(value))
 
-  /** `pageid`: integer. */
+  /** Page ID of the page to roll back. Cannot be used together with `title`.
+    *
+    * `pageid`: integer.
+    */
   def pageid(value: Long): RollbackParams = withParam("pageid", ParamValue.Single(value.toString))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Tags to apply to the rollback.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | RollbackParams.Tags)*): RollbackParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `summary`: string; default empty. */
+  /** Custom edit summary. If empty, default summary will be used.
+    *
+    * `summary`: string; default empty.
+    */
   def summary(value: String): RollbackParams = withParam("summary", ParamValue.Single(value))
 
-  /** `markbot`: boolean. */
+  /** Mark the reverted edits and the revert as bot edits.
+    *
+    * `markbot`: boolean.
+    */
   def markbot(): RollbackParams = withParam("markbot", ParamValue.Flag)
 
   /** `markbot` when `on`, else left out. */
   def markbot(on: Boolean): RollbackParams =
     if on then withParam("markbot", ParamValue.Flag) else without("markbot")
 
-  /** `watchlist`: enum; default `preferences`. */
+  /** Unconditionally add or remove the page from the current user's watchlist, use preferences
+    * (ignored for bot users) or do not change watch.
+    *
+    * `watchlist`: enum; default `preferences`.
+    */
   def watchlist(value: RollbackParams.Watchlist): RollbackParams =
     withParam("watchlist", ParamValue.Single(value.wire))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "rollback" token retrieved from [[TokensParams]]
+    *
+    * For compatibility, the token used in the web UI is also accepted.
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): RollbackParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -67,7 +103,11 @@ final class RollbackParams private (private val underlying: Vector[(String, Para
 
 object RollbackParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param user
+    *   Name of the user whose edits are to be rolled back.
+    */
   def apply(user: String): RollbackParams =
     new RollbackParams(
       Vector(

@@ -1,0 +1,106 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-xmlfm-summary",
+        "params": [
+          "",
+          "xmlfm",
+          "xmlfm"
+        ]
+      },
+      {
+        "key": "apihelp-xmlfm-extended-description",
+        "params": [
+          "",
+          "xmlfm",
+          "xmlfm"
+        ]
+      }
+    ],
+    "text": "Output data in XML format (pretty-print in HTML).\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-format-example-generic",
+            "params": [
+              "XML",
+              "",
+              "xmlfm",
+              "xmlfm"
+            ]
+          }
+        ],
+        "text": "Return the query result in the XML format."
+      },
+      "query": "action=query&meta=siteinfo&siprop=namespaces&format=xmlfm"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Data_formats"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-format-param-wrappedhtml",
+            "params": [
+              "",
+              "wrappedhtml",
+              "xmlfm",
+              "xmlfm"
+            ]
+          }
+        ],
+        "text": "Return the pretty-printed HTML and associated ResourceLoader modules as a JSON object."
+      },
+      "info": [],
+      "name": "wrappedhtml",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-xml-param-xslt",
+            "params": [
+              "",
+              "xslt",
+              "xmlfm",
+              "xmlfm"
+            ]
+          }
+        ],
+        "text": "If specified, adds the named page as an XSL stylesheet. The value must be a title in the MediaWiki namespace ending in <code>.xsl</code>."
+      },
+      "info": [],
+      "name": "xslt",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-xml-param-includexmlnamespace",
+            "params": [
+              "",
+              "includexmlnamespace",
+              "xmlfm",
+              "xmlfm"
+            ]
+          }
+        ],
+        "text": "If specified, adds an XML namespace."
+      },
+      "info": [],
+      "name": "includexmlnamespace",
+      "values": []
+    }
+  ],
+  "path": "xmlfm"
+}

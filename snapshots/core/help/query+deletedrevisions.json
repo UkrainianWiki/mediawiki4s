@@ -1,0 +1,759 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+deletedrevisions-summary",
+        "params": [
+          "drv",
+          "deletedrevisions",
+          "query+deletedrevisions"
+        ]
+      },
+      {
+        "key": "apihelp-query+deletedrevisions-extended-description",
+        "params": [
+          "drv",
+          "deletedrevisions",
+          "query+deletedrevisions"
+        ]
+      }
+    ],
+    "text": "Get deleted revision information.\n\nMay be used in several ways:\n# Get deleted revisions for a set of pages, by setting titles or pageids. Ordered by title and timestamp.\n# Get data about a set of deleted revisions by setting their IDs with revids. Ordered by revision ID."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevisions-example-revids",
+            "params": [
+              "drv",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "List the information for deleted revision <kbd>123456</kbd>."
+      },
+      "query": "action=query&prop=deletedrevisions&revids=123456"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevisions-example-titles",
+            "params": [
+              "drv",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "List the deleted revisions of the pages [[Main Page]] and its talk page with content."
+      },
+      "query": "action=query&prop=deletedrevisions&titles=Main%20Page|Talk%3AMain%20Page&drvslots=*&drvprop=user|comment|content"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Deletedrevisions"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-prop",
+            "params": [
+              "drv",
+              "prop",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Which properties to get for each revision:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-comment",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-content",
+                "params": [
+                  50,
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "content"
+                ]
+              }
+            ],
+            "text": "Content of each revision slot. If the content has been revision deleted, a <samp>texthidden</samp> property will be returned. For performance reasons, if this option is used, <var>drvlimit</var> is enforced to 50."
+          },
+          "value": "content"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-contentmodel",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "contentmodel"
+                ]
+              }
+            ],
+            "text": "Content model ID of each revision slot."
+          },
+          "value": "contentmodel"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-flags",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "flags"
+                ]
+              }
+            ],
+            "text": "Revision flags (minor)."
+          },
+          "value": "flags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-ids",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "The ID of the revision."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-parsedcomment",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Parsed comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-roles",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "roles"
+                ]
+              }
+            ],
+            "text": "List content slot roles that exist in the revision."
+          },
+          "value": "roles"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-sha1",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "sha1"
+                ]
+              }
+            ],
+            "text": "SHA-1 (base 16) of the revision. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned."
+          },
+          "value": "sha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-size",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Length (bytes) of the revision."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsha1",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "slotsha1"
+                ]
+              }
+            ],
+            "text": "SHA-1 (base 16) of each revision slot. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned."
+          },
+          "value": "slotsha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsize",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "slotsize"
+                ]
+              }
+            ],
+            "text": "Length (bytes) of each revision slot."
+          },
+          "value": "slotsize"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-tags",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "tags"
+                ]
+              }
+            ],
+            "text": "Tags for the revision."
+          },
+          "value": "tags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-timestamp",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "The timestamp of the revision."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-user",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "user"
+                ]
+              }
+            ],
+            "text": "User that made the revision. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-userid",
+                "params": [
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "User ID of the revision creator. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "userid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-parsetree",
+                "params": [
+                  "wikitext",
+                  50,
+                  "drv",
+                  "prop",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "parsetree"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. The XML parse tree of revision content (requires content model <code>wikitext</code>). For performance reasons, if this option is used, <var>drvlimit</var> is enforced to 50."
+          },
+          "value": "parsetree"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-slots",
+            "params": [
+              "drv",
+              "slots",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Which revision slots to return data for, when slot-related properties are included in <var>drvprops</var>. If omitted, data from the <kbd>main</kbd> slot will be returned in a backwards-compatible format."
+      },
+      "info": [],
+      "name": "slots",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-limit",
+            "params": [
+              50,
+              1,
+              "drv",
+              "limit",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Limit how many revisions will be returned. If <var>drvprop=content</var>, <var>drvprop=parsetree</var>, <var>drvdiffto</var> or <var>drvdifftotext</var> is used, the limit is 50. If <var>drvparse</var> is used, the limit is 1."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-expandtemplates",
+            "params": [
+              "drv",
+              "expandtemplates",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> instead. Expand templates in revision content (requires drvprop=content)."
+      },
+      "info": [],
+      "name": "expandtemplates",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-generatexml",
+            "params": [
+              "drv",
+              "generatexml",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Generate XML parse tree for revision content (requires drvprop=content)."
+      },
+      "info": [],
+      "name": "generatexml",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-parse",
+            "params": [
+              1,
+              "drv",
+              "parse",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Parse revision content (requires <var>drvprop=content</var>). For performance reasons, if this option is used, <var>drvlimit</var> is enforced to 1."
+      },
+      "info": [],
+      "name": "parse",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-section",
+            "params": [
+              "drv",
+              "section",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Only retrieve the content of the section with this identifier."
+      },
+      "info": [],
+      "name": "section",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-diffto",
+            "params": [
+              50,
+              "drv",
+              "diffto",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Revision ID to diff each revision to. Use <kbd>prev</kbd>, <kbd>next</kbd> and <kbd>cur</kbd> for the previous, next and current revision respectively. For performance reasons, if this option is used, <var>drvlimit</var> is enforced to 50."
+      },
+      "info": [],
+      "name": "diffto",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-difftotext",
+            "params": [
+              50,
+              "drv",
+              "difftotext",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Text to diff each revision to. Only diffs a limited number of revisions. Overrides <var>drvdiffto</var>. If <var>drvsection</var> is set, only that section will be diffed against this text. For performance reasons, if this option is used, <var>drvlimit</var> is enforced to 50."
+      },
+      "info": [],
+      "name": "difftotext",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-difftotextpst",
+            "params": [
+              "drv",
+              "difftotextpst",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Perform a pre-save transform on the text before diffing it. Only valid when used with <var>drvdifftotext</var>."
+      },
+      "info": [],
+      "name": "difftotextpst",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-contentformat",
+            "params": [
+              "drv",
+              "contentformat",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Serialization format used for <var>drvdifftotext</var> and expected for output of content."
+      },
+      "info": [],
+      "name": "contentformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevisions-param-start",
+            "params": [
+              "drv",
+              "start",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "The timestamp to start enumerating from. Ignored when processing a list of revision IDs."
+      },
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevisions-param-end",
+            "params": [
+              "drv",
+              "end",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "The timestamp to stop enumerating at. Ignored when processing a list of revision IDs."
+      },
+      "info": [],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "drv",
+              "dir",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "drv",
+                  "dir",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: drvstart has to be before drvend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "drv",
+                  "dir",
+                  "deletedrevisions",
+                  "query+deletedrevisions",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: drvstart has to be later than drvend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevisions-param-tag",
+            "params": [
+              "drv",
+              "tag",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Only list revisions tagged with this tag."
+      },
+      "info": [],
+      "name": "tag",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevisions-param-user",
+            "params": [
+              "drv",
+              "user",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Only list revisions by this user."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevisions-param-excludeuser",
+            "params": [
+              "drv",
+              "excludeuser",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Don't list revisions by this user."
+      },
+      "info": [],
+      "name": "excludeuser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "drv",
+              "continue",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-contentformat-slot",
+            "params": [
+              "drv",
+              "contentformat-{slot}",
+              "deletedrevisions",
+              "query+deletedrevisions"
+            ]
+          }
+        ],
+        "text": "Content serialization format used for output of content."
+      },
+      "info": [],
+      "name": "contentformat-{slot}",
+      "values": []
+    }
+  ],
+  "path": "query+deletedrevisions"
+}

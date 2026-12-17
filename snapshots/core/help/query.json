@@ -1,0 +1,392 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query-summary",
+        "params": [
+          "",
+          "query",
+          "query"
+        ]
+      },
+      {
+        "key": "apihelp-query-extended-description",
+        "params": [
+          "",
+          "query",
+          "query"
+        ]
+      }
+    ],
+    "text": "Fetch data from and about MediaWiki.\n\nAll data modifications will first have to use query to acquire a token to prevent abuse from malicious sites."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-example-revisions",
+            "params": [
+              "",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Fetch [[Special:ApiHelp/query+siteinfo|site info]] and [[Special:ApiHelp/query+revisions|revisions]] of [[Main Page]]."
+      },
+      "query": "action=query&prop=revisions&meta=siteinfo&titles=Main%20Page&rvprop=user|comment&continue="
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-example-allpages",
+            "params": [
+              "",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Fetch revisions of pages beginning with <kbd>API/</kbd>."
+      },
+      "query": "action=query&generator=allpages&gapprefix=API/&prop=revisions&continue="
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Query",
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Meta",
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Properties",
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Lists"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-prop",
+            "params": [
+              "",
+              "prop",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "prop",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-list",
+            "params": [
+              "query+",
+              "list",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "list",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-meta",
+            "params": [
+              "query+",
+              "meta",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "meta",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-indexpageids",
+            "params": [
+              "query+",
+              "indexpageids",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Include an additional pageids section listing all returned page IDs."
+      },
+      "info": [],
+      "name": "indexpageids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-export",
+            "params": [
+              "query+",
+              "export",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Export the current revisions of all given or generated pages."
+      },
+      "info": [],
+      "name": "export",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-exportnowrap",
+            "params": [
+              "query+",
+              "exportnowrap",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Return the export XML without wrapping it in an XML result (same format as [[Special:Export]]). Can only be used with query+export."
+      },
+      "info": [],
+      "name": "exportnowrap",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-exportschema",
+            "params": [
+              "query+",
+              "exportschema",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Target the given version of the XML dump format when exporting. Can only be used with <var>query+export</var>."
+      },
+      "info": [],
+      "name": "exportschema",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-iwurl",
+            "params": [
+              "query+",
+              "iwurl",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Whether to get the full URL if the title is an interwiki link."
+      },
+      "info": [],
+      "name": "iwurl",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "query+",
+              "continue",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-rawcontinue",
+            "params": [
+              "query+",
+              "rawcontinue",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Return raw <samp>query-continue</samp> data for continuation."
+      },
+      "info": [],
+      "name": "rawcontinue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-titles",
+            "params": [
+              "query+",
+              "titles",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "A list of titles to work on."
+      },
+      "info": [],
+      "name": "titles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-pageids",
+            "params": [
+              "query+",
+              "pageids",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "A list of page IDs to work on."
+      },
+      "info": [],
+      "name": "pageids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-revids",
+            "params": [
+              "query+",
+              "revids",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "A list of revision IDs to work on. Note that almost all query modules will convert revision IDs to the corresponding page ID and work on the latest revision instead. Only <kbd>prop=revisions</kbd> uses exact revisions for its response."
+      },
+      "info": [],
+      "name": "revids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-generator",
+            "params": [
+              "query+",
+              "generator",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "generator",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-redirects-generator",
+            "params": [
+              "query+",
+              "redirects",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Automatically resolve redirects in <var>query+titles</var>, <var>query+pageids</var>, and <var>query+revids</var>, and in pages returned by <var>query+generator</var>."
+      },
+      "info": [],
+      "name": "redirects",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-converttitles",
+            "params": [
+              {
+                "list": [
+                  "ban",
+                  "en",
+                  "crh",
+                  "gan",
+                  "iu",
+                  "ku",
+                  "mni",
+                  "sh",
+                  "shi",
+                  "sr",
+                  "tg",
+                  "tly",
+                  "uz",
+                  "wuu",
+                  "zgh",
+                  "zh"
+                ],
+                "type": "text"
+              },
+              "query+",
+              "converttitles",
+              "query",
+              "query"
+            ]
+          }
+        ],
+        "text": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+      },
+      "info": [],
+      "name": "converttitles",
+      "values": []
+    }
+  ],
+  "path": "query"
+}

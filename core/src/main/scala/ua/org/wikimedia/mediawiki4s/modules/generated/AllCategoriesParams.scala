@@ -11,42 +11,81 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+allcategories` (prefix `ac`). */
+/** Enumerate all categories.
+  *
+  * Parameters of `query+allcategories` (prefix `ac`).
+  *
+  * Examples:
+  *   - `action=query&list=allcategories&acprop=size`
+  *   - `action=query&generator=allcategories&gacprefix=List&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allcategories]]
+  */
 final class AllCategoriesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllCategoriesParams =
     new AllCategoriesParams(ParamsSupport.put(underlying, name, value))
 
-  /** `acfrom`: string. */
+  /** The category to start enumerating from.
+    *
+    * `acfrom`: string.
+    */
   def from(value: String): AllCategoriesParams = withParam("acfrom", ParamValue.Single(value))
 
-  /** `accontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `accontinue`: string.
+    */
   def continue(value: String): AllCategoriesParams =
     withParam("accontinue", ParamValue.Single(value))
 
-  /** `acto`: string. */
+  /** The category to stop enumerating at.
+    *
+    * `acto`: string.
+    */
   def to(value: String): AllCategoriesParams = withParam("acto", ParamValue.Single(value))
 
-  /** `acprefix`: string. */
+  /** Search for all category titles that begin with this value.
+    *
+    * `acprefix`: string.
+    */
   def prefix(value: String): AllCategoriesParams = withParam("acprefix", ParamValue.Single(value))
 
-  /** `acdir`: enum; default `ascending`. */
+  /** Direction to sort in.
+    *
+    * `acdir`: enum; default `ascending`.
+    */
   def dir(value: AllCategoriesParams.Dir): AllCategoriesParams =
     withParam("acdir", ParamValue.Single(value.wire))
 
-  /** `acmin`: integer. */
+  /** Only return categories with at least this many members.
+    *
+    * `acmin`: integer.
+    */
   def min(value: Long): AllCategoriesParams = withParam("acmin", ParamValue.Single(value.toString))
 
-  /** `acmax`: integer. */
+  /** Only return categories with at most this many members.
+    *
+    * `acmax`: integer.
+    */
   def max(value: Long): AllCategoriesParams = withParam("acmax", ParamValue.Single(value.toString))
 
-  /** `aclimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many categories to return.
+    *
+    * `aclimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): AllCategoriesParams = withParam("aclimit", ParamValue.Single(n.toString))
 
   /** `aclimit` = `max`: the highest limit the user may use. */
   def limitMax(): AllCategoriesParams = withParam("aclimit", ParamValue.Single("max"))
 
-  /** `acprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty. */
+  /** Which properties to get.
+    *
+    * `acprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty.
+    */
   @varargs
   def prop(values: AllCategoriesParams.Prop*): AllCategoriesParams =
     withParam("acprop", ParamValue.Multi(values.map(_.wire)))
@@ -113,7 +152,10 @@ object AllCategoriesParams:
 
   /** Values of `acprop`. */
   enum Prop extends WireValue:
+    /** Tags categories that are hidden with `__HIDDENCAT__`. */
     case Hidden
+
+    /** Adds number of pages in the category. */
     case Size
     def wire: String = AllCategoriesParams.Prop.wires(ordinal)
 

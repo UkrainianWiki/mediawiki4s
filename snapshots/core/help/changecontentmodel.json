@@ -1,0 +1,182 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-changecontentmodel-summary",
+        "params": [
+          "",
+          "changecontentmodel",
+          "changecontentmodel"
+        ]
+      },
+      {
+        "key": "apihelp-changecontentmodel-extended-description",
+        "params": [
+          "",
+          "changecontentmodel",
+          "changecontentmodel"
+        ]
+      }
+    ],
+    "text": "Change the content model of a page\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-changecontentmodel-example",
+            "params": [
+              "",
+              "changecontentmodel",
+              "changecontentmodel"
+            ]
+          }
+        ],
+        "text": "Change the main page to have the <code>text</code> content model"
+      },
+      "query": "action=changecontentmodel&title=Main Page&model=text&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/Help:ChangeContentModel"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-changecontentmodel-param-title",
+            "params": [
+              "",
+              "title",
+              "changecontentmodel",
+              "changecontentmodel"
+            ]
+          }
+        ],
+        "text": "Title of the page to change the contentmodel of. Cannot be used together with <var>pageid</var>."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-changecontentmodel-param-pageid",
+            "params": [
+              "",
+              "pageid",
+              "changecontentmodel",
+              "changecontentmodel"
+            ]
+          }
+        ],
+        "text": "Page ID of the page to change the contentmodel of. Cannot be used together with <var>title</var>."
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-changecontentmodel-param-summary",
+            "params": [
+              "",
+              "summary",
+              "changecontentmodel",
+              "changecontentmodel"
+            ]
+          }
+        ],
+        "text": "Edit summary and log entry reason"
+      },
+      "info": [],
+      "name": "summary",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-changecontentmodel-param-tags",
+            "params": [
+              "",
+              "tags",
+              "changecontentmodel",
+              "changecontentmodel"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the log entry and edit."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-changecontentmodel-param-model",
+            "params": [
+              "",
+              "model",
+              "changecontentmodel",
+              "changecontentmodel"
+            ]
+          }
+        ],
+        "text": "Content model of the new content."
+      },
+      "info": [],
+      "name": "model",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-changecontentmodel-param-bot",
+            "params": [
+              "",
+              "bot",
+              "changecontentmodel",
+              "changecontentmodel"
+            ]
+          }
+        ],
+        "text": "Mark the content model change with a bot flag."
+      },
+      "info": [],
+      "name": "bot",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "changecontentmodel",
+              "changecontentmodel"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "changecontentmodel"
+}

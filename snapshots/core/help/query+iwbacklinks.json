@@ -1,0 +1,215 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+iwbacklinks-summary",
+        "params": [
+          "iwbl",
+          "iwbacklinks",
+          "query+iwbacklinks"
+        ]
+      },
+      {
+        "key": "apihelp-query+iwbacklinks-extended-description",
+        "params": [
+          "iwbl",
+          "iwbacklinks",
+          "query+iwbacklinks"
+        ]
+      }
+    ],
+    "text": "Find all pages that link to the given interwiki link.\n\nCan be used to find all links with a prefix, or all links to a title (with a given prefix). Using neither parameter is effectively \"all interwiki links\"."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+iwbacklinks-example-simple",
+            "params": [
+              "iwbl",
+              "iwbacklinks",
+              "query+iwbacklinks"
+            ]
+          }
+        ],
+        "text": "Get pages linking to [[wikibooks:Test]]."
+      },
+      "query": "action=query&list=iwbacklinks&iwbltitle=Test&iwblprefix=wikibooks"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+iwbacklinks-example-generator",
+            "params": [
+              "iwbl",
+              "iwbacklinks",
+              "query+iwbacklinks"
+            ]
+          }
+        ],
+        "text": "Get information about pages linking to [[wikibooks:Test]]."
+      },
+      "query": "action=query&generator=iwbacklinks&giwbltitle=Test&giwblprefix=wikibooks&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Iwbacklinks"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+iwbacklinks-param-prefix",
+            "params": [
+              "iwbl",
+              "prefix",
+              "iwbacklinks",
+              "query+iwbacklinks"
+            ]
+          }
+        ],
+        "text": "Prefix for the interwiki."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+iwbacklinks-param-title",
+            "params": [
+              "iwbl",
+              "title",
+              "iwbacklinks",
+              "query+iwbacklinks"
+            ]
+          }
+        ],
+        "text": "Interwiki link to search for. Must be used with <var>iwblblprefix</var>."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "iwbl",
+              "continue",
+              "iwbacklinks",
+              "query+iwbacklinks"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+iwbacklinks-param-limit",
+            "params": [
+              "iwbl",
+              "limit",
+              "iwbacklinks",
+              "query+iwbacklinks"
+            ]
+          }
+        ],
+        "text": "How many total pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+iwbacklinks-param-prop",
+            "params": [
+              "iwbl",
+              "prop",
+              "iwbacklinks",
+              "query+iwbacklinks"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+iwbacklinks-paramvalue-prop-iwprefix",
+                "params": [
+                  "iwbl",
+                  "prop",
+                  "iwbacklinks",
+                  "query+iwbacklinks",
+                  "iwprefix"
+                ]
+              }
+            ],
+            "text": "Adds the prefix of the interwiki."
+          },
+          "value": "iwprefix"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+iwbacklinks-paramvalue-prop-iwtitle",
+                "params": [
+                  "iwbl",
+                  "prop",
+                  "iwbacklinks",
+                  "query+iwbacklinks",
+                  "iwtitle"
+                ]
+              }
+            ],
+            "text": "Adds the title of the interwiki."
+          },
+          "value": "iwtitle"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+iwbacklinks-param-dir",
+            "params": [
+              "iwbl",
+              "dir",
+              "iwbacklinks",
+              "query+iwbacklinks"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+iwbacklinks"
+}

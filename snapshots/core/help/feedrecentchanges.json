@@ -1,0 +1,406 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-feedrecentchanges-summary",
+        "params": [
+          "",
+          "feedrecentchanges",
+          "feedrecentchanges"
+        ]
+      },
+      {
+        "key": "apihelp-feedrecentchanges-extended-description",
+        "params": [
+          "",
+          "feedrecentchanges",
+          "feedrecentchanges"
+        ]
+      }
+    ],
+    "text": "Returns a recent changes feed.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-example-simple",
+            "params": [
+              "",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Show recent changes."
+      },
+      "query": "action=feedrecentchanges"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-example-30days",
+            "params": [
+              "",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Show recent changes for 30 days."
+      },
+      "query": "action=feedrecentchanges&days=30"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Feedrecentchanges"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-feedformat",
+            "params": [
+              "",
+              "feedformat",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "The format of the feed."
+      },
+      "info": [],
+      "name": "feedformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-namespace",
+            "params": [
+              "",
+              "namespace",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Namespace to limit the results to."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-invert",
+            "params": [
+              "",
+              "invert",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "All namespaces but the selected one."
+      },
+      "info": [],
+      "name": "invert",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-associated",
+            "params": [
+              "",
+              "associated",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Include associated (talk or main) namespace."
+      },
+      "info": [],
+      "name": "associated",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-days",
+            "params": [
+              "",
+              "days",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Days to limit the results to."
+      },
+      "info": [],
+      "name": "days",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-limit",
+            "params": [
+              "",
+              "limit",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Maximum number of results to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-from",
+            "params": [
+              "",
+              "from",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Show changes since then."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-hideminor",
+            "params": [
+              "",
+              "hideminor",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Hide minor changes."
+      },
+      "info": [],
+      "name": "hideminor",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-hidebots",
+            "params": [
+              "",
+              "hidebots",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Hide changes made by bots."
+      },
+      "info": [],
+      "name": "hidebots",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-hideanons",
+            "params": [
+              "",
+              "hideanons",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Hide changes made by anonymous users."
+      },
+      "info": [],
+      "name": "hideanons",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-hideliu",
+            "params": [
+              "",
+              "hideliu",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Hide changes made by registered users."
+      },
+      "info": [],
+      "name": "hideliu",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-hidepatrolled",
+            "params": [
+              "",
+              "hidepatrolled",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Hide patrolled changes."
+      },
+      "info": [],
+      "name": "hidepatrolled",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-hidemyself",
+            "params": [
+              "",
+              "hidemyself",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Hide changes made by the current user."
+      },
+      "info": [],
+      "name": "hidemyself",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-hidecategorization",
+            "params": [
+              "",
+              "hidecategorization",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Hide category membership changes."
+      },
+      "info": [],
+      "name": "hidecategorization",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-tagfilter",
+            "params": [
+              "",
+              "tagfilter",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Filter by tag."
+      },
+      "info": [],
+      "name": "tagfilter",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-inverttags",
+            "params": [
+              "",
+              "inverttags",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "All edits except ones tagged with the selected ones."
+      },
+      "info": [],
+      "name": "inverttags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-target",
+            "params": [
+              "",
+              "target",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Show only changes on pages linked from this page."
+      },
+      "info": [],
+      "name": "target",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedrecentchanges-param-showlinkedto",
+            "params": [
+              "",
+              "showlinkedto",
+              "feedrecentchanges",
+              "feedrecentchanges"
+            ]
+          }
+        ],
+        "text": "Show changes on pages linked to the selected page instead."
+      },
+      "info": [],
+      "name": "showlinkedto",
+      "values": []
+    }
+  ],
+  "path": "feedrecentchanges"
+}

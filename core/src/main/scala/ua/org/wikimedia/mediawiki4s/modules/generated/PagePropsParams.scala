@@ -10,16 +10,35 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `query+pageprops` (prefix `pp`). */
+/** Get various page properties defined in the page content.
+  *
+  * Parameters of `query+pageprops` (prefix `pp`).
+  *
+  * Examples:
+  *   - `action=query&prop=pageprops&titles=Main%20Page|MediaWiki`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Pageprops]]
+  */
 final class PagePropsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): PagePropsParams =
     new PagePropsParams(ParamsSupport.put(underlying, name, value))
 
-  /** `ppcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `ppcontinue`: string.
+    */
   def continue(value: String): PagePropsParams = withParam("ppcontinue", ParamValue.Single(value))
 
-  /** `ppprop`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list these page properties
+    * (`[[Special:ApiHelp/query+pagepropnames|action=query&list=pagepropnames]]` returns page
+    * property names in use). Useful for checking whether pages use a certain page property.
+    *
+    * `ppprop`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: String*): PagePropsParams = withParam("ppprop", ParamValue.Multi(values))
 

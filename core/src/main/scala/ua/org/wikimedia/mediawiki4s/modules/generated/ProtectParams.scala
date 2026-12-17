@@ -12,7 +12,18 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `protect`. */
+/** Change the protection level of a page.
+  *
+  * Parameters of `protect`.
+  *
+  * Examples: -
+  * `action=protect&title=Main%20Page&token=123ABC&protections=edit=sysop|move=sysop&cascade=&expiry=20070901163000|never` -
+  * `action=protect&title=Main%20Page&token=123ABC&protections=edit=all|move=all&reason=Lifting%20restrictions`
+  *   - `action=protect&title=Main%20Page&token=123ABC&protections=&reason=Lifting%20restrictions`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Protect]]
+  */
 final class ProtectParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ProtectParams =
@@ -21,34 +32,56 @@ final class ProtectParams private (private val underlying: Vector[(String, Param
   private def without(name: String): ProtectParams =
     new ProtectParams(ParamsSupport.drop(underlying, name))
 
-  /** `title`: string. */
+  /** Title of the page to (un)protect. Cannot be used together with pageid.
+    *
+    * `title`: string.
+    */
   def title(value: String): ProtectParams = withParam("title", ParamValue.Single(value))
 
-  /** `pageid`: integer. */
+  /** ID of the page to (un)protect. Cannot be used together with title.
+    *
+    * `pageid`: integer.
+    */
   def pageid(value: Long): ProtectParams = withParam("pageid", ParamValue.Single(value.toString))
 
-  /** `expiry`: string, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Expiry timestamps. If only one timestamp is set, it'll be used for all protections. Use
+    * `infinite`, `indefinite`, `infinity`, or `never`, for a never-expiring protection.
+    *
+    * `expiry`: string, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `infinite`.
     */
   @varargs
   def expiry(values: String*): ProtectParams = withParam("expiry", ParamValue.Multi(values))
 
-  /** `reason`: string; default empty. */
+  /** Reason for (un)protecting.
+    *
+    * `reason`: string; default empty.
+    */
   def reason(value: String): ProtectParams = withParam("reason", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the protection log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | ProtectParams.Tags)*): ProtectParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `cascade`: boolean. */
+  /** Enable cascading protection (i.e. protect transcluded templates and images used in this page).
+    * Ignored if none of the given protection levels support cascading.
+    *
+    * `cascade`: boolean.
+    */
   def cascade(): ProtectParams = withParam("cascade", ParamValue.Flag)
 
   /** `cascade` when `on`, else left out. */
   def cascade(on: Boolean): ProtectParams =
     if on then withParam("cascade", ParamValue.Flag) else without("cascade")
 
-  /** `watch`: boolean. */
+  /** If set, add the page being (un)protected to the current user's watchlist.
+    *
+    * `watch`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def watch(): ProtectParams = withParam("watch", ParamValue.Flag)
 
@@ -57,11 +90,18 @@ final class ProtectParams private (private val underlying: Vector[(String, Param
   def watch(on: Boolean): ProtectParams =
     if on then withParam("watch", ParamValue.Flag) else without("watch")
 
-  /** `watchlist`: enum; default `preferences`. */
+  /** Unconditionally add or remove the page from the current user's watchlist, use preferences
+    * (ignored for bot users) or do not change watch.
+    *
+    * `watchlist`: enum; default `preferences`.
+    */
   def watchlist(value: ProtectParams.Watchlist): ProtectParams =
     withParam("watchlist", ParamValue.Single(value.wire))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): ProtectParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -82,7 +122,12 @@ final class ProtectParams private (private val underlying: Vector[(String, Param
 
 object ProtectParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param protections
+    *   List of protection levels, formatted `action=level` (e.g. `edit=sysop`). A level of `all`
+    *   means everyone is allowed to take the action, i.e. no restriction.
+    */
   def apply(protections: Seq[String]): ProtectParams =
     new ProtectParams(
       Vector(

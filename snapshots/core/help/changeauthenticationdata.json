@@ -1,0 +1,88 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-changeauthenticationdata-summary",
+        "params": [
+          "changeauth",
+          "changeauthenticationdata",
+          "changeauthenticationdata"
+        ]
+      },
+      {
+        "key": "apihelp-changeauthenticationdata-extended-description",
+        "params": [
+          "changeauth",
+          "changeauthenticationdata",
+          "changeauthenticationdata"
+        ]
+      }
+    ],
+    "text": "Change authentication data for the current user.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-changeauthenticationdata-example-password",
+            "params": [
+              "changeauth",
+              "changeauthenticationdata",
+              "changeauthenticationdata"
+            ]
+          }
+        ],
+        "text": "Attempt to change the current user's password to <kbd>ExamplePassword</kbd>."
+      },
+      "query": "action=changeauthenticationdata&changeauthrequest=MediaWiki%5CAuth%5CPasswordAuthenticationRequest&password=ExamplePassword&retype=ExamplePassword&changeauthtoken=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Manage_authentication_data"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-request",
+            "params": [
+              "change",
+              "changeauth",
+              "request",
+              "changeauthenticationdata",
+              "changeauthenticationdata"
+            ]
+          }
+        ],
+        "text": "Use this authentication request, by the <samp>id</samp> returned from <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> with <kbd>amirequestsfor=change</kbd>."
+      },
+      "info": [],
+      "name": "request",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "changeauth",
+              "token",
+              "changeauthenticationdata",
+              "changeauthenticationdata"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "changeauthenticationdata"
+}

@@ -11,7 +11,21 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+random` (prefix `rn`). */
+/** Get a set of random pages.
+  *
+  * Pages are listed in a fixed sequence, only the starting point is random. This means that if, for
+  * example, `Main Page` is the first random page in the list, `List of fictional monkeys` will
+  * always be second, `List of people on stamps of Vanuatu` third, etc.
+  *
+  * Parameters of `query+random` (prefix `rn`).
+  *
+  * Examples:
+  *   - `action=query&list=random&rnnamespace=0&rnlimit=2`
+  *   - `action=query&generator=random&grnnamespace=0&grnlimit=2&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Random]]
+  */
 final class RandomParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): RandomParams =
@@ -20,7 +34,10 @@ final class RandomParams private (private val underlying: Vector[(String, ParamV
   private def without(name: String): RandomParams =
     new RandomParams(ParamsSupport.drop(underlying, name))
 
-  /** `rnnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Return pages in these namespaces only.
+    *
+    * `rnnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): RandomParams =
     withParam("rnnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -28,11 +45,17 @@ final class RandomParams private (private val underlying: Vector[(String, ParamV
   /** `rnnamespace` = `*`: every value. */
   def namespaceAll(): RandomParams = withParam("rnnamespace", ParamValue.Single("*"))
 
-  /** `rnfilterredir`: enum; default `nonredirects`. */
+  /** How to filter for redirects.
+    *
+    * `rnfilterredir`: enum; default `nonredirects`.
+    */
   def filterredir(value: RandomParams.Filterredir): RandomParams =
     withParam("rnfilterredir", ParamValue.Single(value.wire))
 
-  /** `rnredirect`: boolean. */
+  /** Use `rnfilterredir=redirects` instead.
+    *
+    * `rnredirect`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def redirect(): RandomParams = withParam("rnredirect", ParamValue.Flag)
 
@@ -41,13 +64,21 @@ final class RandomParams private (private val underlying: Vector[(String, ParamV
   def redirect(on: Boolean): RandomParams =
     if on then withParam("rnredirect", ParamValue.Flag) else without("rnredirect")
 
-  /** `rnlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `1`. */
+  /** Limit how many random pages will be returned.
+    *
+    * `rnlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `1`.
+    */
   def limit(n: Int): RandomParams = withParam("rnlimit", ParamValue.Single(n.toString))
 
   /** `rnlimit` = `max`: the highest limit the user may use. */
   def limitMax(): RandomParams = withParam("rnlimit", ParamValue.Single("max"))
 
-  /** `rncontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `rncontinue`: string.
+    */
   def continue(value: String): RandomParams = withParam("rncontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

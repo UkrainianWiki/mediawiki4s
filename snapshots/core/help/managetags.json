@@ -1,0 +1,284 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-managetags-summary",
+        "params": [
+          "",
+          "managetags",
+          "managetags"
+        ]
+      },
+      {
+        "key": "apihelp-managetags-extended-description",
+        "params": [
+          "",
+          "managetags",
+          "managetags"
+        ]
+      }
+    ],
+    "text": "Perform management tasks relating to change tags.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-managetags-example-create",
+            "params": [
+              "",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "Create a tag named <kbd>spam</kbd> with the reason <kbd>For use in edit patrolling</kbd>"
+      },
+      "query": "action=managetags&operation=create&tag=spam&reason=For+use+in+edit+patrolling&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-managetags-example-delete",
+            "params": [
+              "",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "Delete the <kbd>vandlaism</kbd> tag with the reason <kbd>Misspelt</kbd>"
+      },
+      "query": "action=managetags&operation=delete&tag=vandlaism&reason=Misspelt&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-managetags-example-activate",
+            "params": [
+              "",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "Activate a tag named <kbd>spam</kbd> with the reason <kbd>For use in edit patrolling</kbd>"
+      },
+      "query": "action=managetags&operation=activate&tag=spam&reason=For+use+in+edit+patrolling&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-managetags-example-deactivate",
+            "params": [
+              "",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "Deactivate a tag named <kbd>spam</kbd> with the reason <kbd>No longer required</kbd>"
+      },
+      "query": "action=managetags&operation=deactivate&tag=spam&reason=No+longer+required&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Tag_management"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-managetags-param-operation",
+            "params": [
+              "",
+              "operation",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "Which operation to perform:"
+      },
+      "info": [],
+      "name": "operation",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-managetags-paramvalue-operation-activate",
+                "params": [
+                  "",
+                  "operation",
+                  "managetags",
+                  "managetags",
+                  "activate"
+                ]
+              }
+            ],
+            "text": "Activate a change tag, allowing users to apply it manually."
+          },
+          "value": "activate"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-managetags-paramvalue-operation-create",
+                "params": [
+                  "",
+                  "operation",
+                  "managetags",
+                  "managetags",
+                  "create"
+                ]
+              }
+            ],
+            "text": "Create a new change tag for manual use."
+          },
+          "value": "create"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-managetags-paramvalue-operation-deactivate",
+                "params": [
+                  "",
+                  "operation",
+                  "managetags",
+                  "managetags",
+                  "deactivate"
+                ]
+              }
+            ],
+            "text": "Deactivate a change tag, preventing users from applying it manually."
+          },
+          "value": "deactivate"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-managetags-paramvalue-operation-delete",
+                "params": [
+                  "",
+                  "operation",
+                  "managetags",
+                  "managetags",
+                  "delete"
+                ]
+              }
+            ],
+            "text": "Remove a change tag from the database, including removing the tag from all revisions, recent change entries and log entries on which it is used."
+          },
+          "value": "delete"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-managetags-param-tag",
+            "params": [
+              "",
+              "tag",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "Tag to create, delete, activate or deactivate. For tag creation, the tag must not exist. For tag deletion, the tag must exist. For tag activation, the tag must exist and not be in use by an extension. For tag deactivation, the tag must be currently active and manually defined."
+      },
+      "info": [],
+      "name": "tag",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-managetags-param-reason",
+            "params": [
+              "",
+              "reason",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "An optional reason for creating, deleting, activating or deactivating the tag."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-managetags-param-ignorewarnings",
+            "params": [
+              "",
+              "ignorewarnings",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "Whether to ignore any warnings that are issued during the operation."
+      },
+      "info": [],
+      "name": "ignorewarnings",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-managetags-param-tags",
+            "params": [
+              "",
+              "tags",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the entry in the tag management log."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "managetags",
+              "managetags"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "managetags"
+}

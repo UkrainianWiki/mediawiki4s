@@ -1,0 +1,215 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+langbacklinks-summary",
+        "params": [
+          "lbl",
+          "langbacklinks",
+          "query+langbacklinks"
+        ]
+      },
+      {
+        "key": "apihelp-query+langbacklinks-extended-description",
+        "params": [
+          "lbl",
+          "langbacklinks",
+          "query+langbacklinks"
+        ]
+      }
+    ],
+    "text": "Find all pages that link to the given language link.\n\nCan be used to find all links with a language code, or all links to a title (with a given language). Using neither parameter is effectively \"all language links\".\n\nNote that this may not consider language links added by extensions."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langbacklinks-example-simple",
+            "params": [
+              "lbl",
+              "langbacklinks",
+              "query+langbacklinks"
+            ]
+          }
+        ],
+        "text": "Get pages linking to [[:fr:Test]]."
+      },
+      "query": "action=query&list=langbacklinks&lbltitle=Test&lbllang=fr"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langbacklinks-example-generator",
+            "params": [
+              "lbl",
+              "langbacklinks",
+              "query+langbacklinks"
+            ]
+          }
+        ],
+        "text": "Get information about pages linking to [[:fr:Test]]."
+      },
+      "query": "action=query&generator=langbacklinks&glbltitle=Test&glbllang=fr&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Langbacklinks"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langbacklinks-param-lang",
+            "params": [
+              "lbl",
+              "lang",
+              "langbacklinks",
+              "query+langbacklinks"
+            ]
+          }
+        ],
+        "text": "Language for the language link."
+      },
+      "info": [],
+      "name": "lang",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langbacklinks-param-title",
+            "params": [
+              "lbl",
+              "title",
+              "langbacklinks",
+              "query+langbacklinks"
+            ]
+          }
+        ],
+        "text": "Language link to search for. Must be used with lbllang."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "lbl",
+              "continue",
+              "langbacklinks",
+              "query+langbacklinks"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langbacklinks-param-limit",
+            "params": [
+              "lbl",
+              "limit",
+              "langbacklinks",
+              "query+langbacklinks"
+            ]
+          }
+        ],
+        "text": "How many total pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langbacklinks-param-prop",
+            "params": [
+              "lbl",
+              "prop",
+              "langbacklinks",
+              "query+langbacklinks"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+langbacklinks-paramvalue-prop-lllang",
+                "params": [
+                  "lbl",
+                  "prop",
+                  "langbacklinks",
+                  "query+langbacklinks",
+                  "lllang"
+                ]
+              }
+            ],
+            "text": "Adds the language code of the language link."
+          },
+          "value": "lllang"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+langbacklinks-paramvalue-prop-lltitle",
+                "params": [
+                  "lbl",
+                  "prop",
+                  "langbacklinks",
+                  "query+langbacklinks",
+                  "lltitle"
+                ]
+              }
+            ],
+            "text": "Adds the title of the language link."
+          },
+          "value": "lltitle"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langbacklinks-param-dir",
+            "params": [
+              "lbl",
+              "dir",
+              "langbacklinks",
+              "query+langbacklinks"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+langbacklinks"
+}

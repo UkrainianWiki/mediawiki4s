@@ -11,7 +11,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+langlinks` (prefix `ll`). */
+/** Returns all interlanguage links from the given pages.
+  *
+  * Parameters of `query+langlinks` (prefix `ll`).
+  *
+  * Examples:
+  *   - `action=query&prop=langlinks&titles=Main%20Page&redirects=`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Langlinks]]
+  */
 final class LangLinksParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): LangLinksParams =
@@ -20,35 +29,61 @@ final class LangLinksParams private (private val underlying: Vector[(String, Par
   private def without(name: String): LangLinksParams =
     new LangLinksParams(ParamsSupport.drop(underlying, name))
 
-  /** `llprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which additional properties to get for each interlanguage link.
+    *
+    * `llprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: LangLinksParams.Prop*): LangLinksParams =
     withParam("llprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `lllang`: string. */
+  /** Only return language links with this language code.
+    *
+    * `lllang`: string.
+    */
   def lang(value: String): LangLinksParams = withParam("lllang", ParamValue.Single(value))
 
-  /** `lltitle`: string. */
+  /** Link to search for. Must be used with `lllang`.
+    *
+    * `lltitle`: string.
+    */
   def title(value: String): LangLinksParams = withParam("lltitle", ParamValue.Single(value))
 
-  /** `lldir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `lldir`: enum; default `ascending`.
+    */
   def dir(value: LangLinksParams.Dir): LangLinksParams =
     withParam("lldir", ParamValue.Single(value.wire))
 
-  /** `llinlanguagecode`: string; default `en`. */
+  /** Language code for localised language names.
+    *
+    * `llinlanguagecode`: string; default `en`.
+    */
   def inlanguagecode(value: String): LangLinksParams =
     withParam("llinlanguagecode", ParamValue.Single(value))
 
-  /** `lllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many langlinks to return.
+    *
+    * `lllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): LangLinksParams = withParam("lllimit", ParamValue.Single(n.toString))
 
   /** `lllimit` = `max`: the highest limit the user may use. */
   def limitMax(): LangLinksParams = withParam("lllimit", ParamValue.Single("max"))
 
-  /** `llcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `llcontinue`: string.
+    */
   def continue(value: String): LangLinksParams = withParam("llcontinue", ParamValue.Single(value))
 
-  /** `llurl`: boolean. */
+  /** Whether to get the full URL (cannot be used with `llprop`).
+    *
+    * `llurl`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def url(): LangLinksParams = withParam("llurl", ParamValue.Flag)
 
@@ -109,8 +144,15 @@ object LangLinksParams:
 
   /** Values of `llprop`. */
   enum Prop extends WireValue:
+    /** Adds the native language name. */
     case Autonym
+
+    /** Adds the localised language name (best effort). Use `llinlanguagecode` to control the
+      * language.
+      */
     case Langname
+
+    /** Adds the full URL. */
     case Url
     def wire: String = LangLinksParams.Prop.wires(ordinal)
 

@@ -12,7 +12,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `expandtemplates`. */
+/** Expands all templates within wikitext.
+  *
+  * Parameters of `expandtemplates`.
+  *
+  * Examples:
+  *   - `action=expandtemplates&text={{Project:Sandbox}}`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Expandtemplates]]
+  */
 final class ExpandTemplatesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ExpandTemplatesParams =
@@ -21,33 +30,76 @@ final class ExpandTemplatesParams private (private val underlying: Vector[(Strin
   private def without(name: String): ExpandTemplatesParams =
     new ExpandTemplatesParams(ParamsSupport.drop(underlying, name))
 
-  /** `title`: string. */
+  /** Title of the page.
+    *
+    * `title`: string.
+    */
   def title(value: String): ExpandTemplatesParams = withParam("title", ParamValue.Single(value))
 
-  /** `revid`: integer. */
+  /** Revision ID, for `{{REVISIONID}}` and similar variables.
+    *
+    * `revid`: integer.
+    */
   def revid(value: Long): ExpandTemplatesParams =
     withParam("revid", ParamValue.Single(value.toString))
 
-  /** `prop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which pieces of information to get.
+    *
+    * Note that if no values are selected, the result will contain the wikitext, but the output will
+    * be in a deprecated format.
+    *
+    * `wikitext`: The expanded wikitext.
+    *
+    * `categories`: Any categories present in the input that are not represented in the wikitext
+    * output.
+    *
+    * `properties`: Page properties defined by expanded magic words in the wikitext.
+    *
+    * `volatile`: Whether the output is volatile and should not be reused elsewhere within the page.
+    *
+    * `ttl`: The maximum time after which caches of the result should be invalidated.
+    *
+    * `modules`: Any ResourceLoader modules that parser functions have requested be added to the
+    * output. Either `jsconfigvars` or `encodedjsconfigvars` must be requested jointly with
+    * `modules`.
+    *
+    * `jsconfigvars`: Gives the JavaScript configuration variables specific to the page.
+    *
+    * `encodedjsconfigvars`: Gives the JavaScript configuration variables specific to the page as a
+    * JSON string.
+    *
+    * `parsetree`: The XML parse tree of the input.
+    *
+    * `prop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: ExpandTemplatesParams.Prop*): ExpandTemplatesParams =
     withParam("prop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `includecomments`: boolean. */
+  /** Whether to include HTML comments in the output.
+    *
+    * `includecomments`: boolean.
+    */
   def includecomments(): ExpandTemplatesParams = withParam("includecomments", ParamValue.Flag)
 
   /** `includecomments` when `on`, else left out. */
   def includecomments(on: Boolean): ExpandTemplatesParams =
     if on then withParam("includecomments", ParamValue.Flag) else without("includecomments")
 
-  /** `showstrategykeys`: boolean. */
+  /** Whether to include internal merge strategy information in jsconfigvars.
+    *
+    * `showstrategykeys`: boolean.
+    */
   def showstrategykeys(): ExpandTemplatesParams = withParam("showstrategykeys", ParamValue.Flag)
 
   /** `showstrategykeys` when `on`, else left out. */
   def showstrategykeys(on: Boolean): ExpandTemplatesParams =
     if on then withParam("showstrategykeys", ParamValue.Flag) else without("showstrategykeys")
 
-  /** `generatexml`: boolean. */
+  /** Generate XML parse tree (replaced by prop=parsetree).
+    *
+    * `generatexml`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def generatexml(): ExpandTemplatesParams = withParam("generatexml", ParamValue.Flag)
 
@@ -74,7 +126,11 @@ final class ExpandTemplatesParams private (private val underlying: Vector[(Strin
 
 object ExpandTemplatesParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param text
+    *   Wikitext to convert.
+    */
   def apply(text: String): ExpandTemplatesParams =
     new ExpandTemplatesParams(
       Vector(

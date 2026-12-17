@@ -11,13 +11,24 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+filerepoinfo` (prefix `fri`). */
+/** Return meta information about image repositories configured on the wiki.
+  *
+  * Parameters of `query+filerepoinfo` (prefix `fri`).
+  *
+  * Examples:
+  *   - `action=query&meta=filerepoinfo&friprop=name|displayname`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Filerepoinfo]]
+  */
 final class FileRepoInfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): FileRepoInfoParams =
     new FileRepoInfoParams(ParamsSupport.put(underlying, name, value))
 
-  /** `friprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which repository properties to get (properties available may vary on other wikis).
+    *
+    * `friprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `canUpload|displayname|favicon|initialCapital|local|name|rootUrl|scriptDirUrl|thumbUrl|url`.
     */
   @varargs
@@ -80,15 +91,40 @@ object FileRepoInfoParams:
 
   /** Values of `friprop`. */
   enum Prop extends WireValue:
+    /** Whether files can be uploaded to this repository, e.g. via CORS and shared authentication.
+      */
     case CanUpload
+
+    /** The human-readable name of the repository wiki. */
     case Displayname
+
+    /** Repository wiki's favicon URL, from
+      * `[[mw:Special:MyLanguage/Manual:&#36;wgFavicon|&#36;wgFavicon]]`.
+      */
     case Favicon
+
+    /** Whether file names implicitly start with a capital letter. */
     case InitialCapital
+
+    /** Whether that repository is the local one or not. */
     case Local
+
+    /** The key of the repository - used in e.g.
+      * `[[mw:Special:MyLanguage/Manual:&#36;wgForeignFileRepos|&#36;wgForeignFileRepos]]` and
+      * [[ImageInfoParams]] return values.
+      */
     case Name
+
+    /** Root URL path for image paths. */
     case RootUrl
+
+    /** Root URL path for the repository wiki's MediaWiki installation. */
     case ScriptDirUrl
+
+    /** Root URL path for thumbnail paths. */
     case ThumbUrl
+
+    /** Public zone URL path. */
     case Url
     def wire: String = FileRepoInfoParams.Prop.wires(ordinal)
 

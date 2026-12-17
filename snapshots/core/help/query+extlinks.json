@@ -1,0 +1,143 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+extlinks-summary",
+        "params": [
+          "el",
+          "extlinks",
+          "query+extlinks"
+        ]
+      },
+      {
+        "key": "apihelp-query+extlinks-extended-description",
+        "params": [
+          "el",
+          "extlinks",
+          "query+extlinks"
+        ]
+      }
+    ],
+    "text": "Returns all external URLs (not interwikis) from the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+extlinks-example-simple",
+            "params": [
+              "el",
+              "extlinks",
+              "query+extlinks"
+            ]
+          }
+        ],
+        "text": "Get a list of external links on the page [[Main Page]]."
+      },
+      "query": "action=query&prop=extlinks&titles=Main%20Page"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Extlinks"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+extlinks-param-limit",
+            "params": [
+              "el",
+              "limit",
+              "extlinks",
+              "query+extlinks"
+            ]
+          }
+        ],
+        "text": "How many links to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "el",
+              "continue",
+              "extlinks",
+              "query+extlinks"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+extlinks-param-protocol",
+            "params": [
+              "el",
+              "protocol",
+              "extlinks",
+              "query+extlinks"
+            ]
+          }
+        ],
+        "text": "Protocol of the URL. If empty and <var>elquery</var> is set, the protocol is <kbd>http</kbd> and <kbd>https</kbd>. Leave both this and <var>elquery</var> empty to list all external links."
+      },
+      "info": [],
+      "name": "protocol",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+extlinks-param-query",
+            "params": [
+              "el",
+              "query",
+              "extlinks",
+              "query+extlinks"
+            ]
+          }
+        ],
+        "text": "Search string without protocol. Useful for checking whether a certain page contains a certain external url."
+      },
+      "info": [],
+      "name": "query",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+extlinks-param-expandurl",
+            "params": [
+              "el",
+              "expandurl",
+              "extlinks",
+              "query+extlinks"
+            ]
+          }
+        ],
+        "text": "Expand protocol-relative URLs with the canonical protocol."
+      },
+      "info": [],
+      "name": "expandurl",
+      "values": []
+    }
+  ],
+  "path": "query+extlinks"
+}

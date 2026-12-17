@@ -1,0 +1,273 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+watchlistraw-summary",
+        "params": [
+          "wr",
+          "watchlistraw",
+          "query+watchlistraw"
+        ]
+      },
+      {
+        "key": "apihelp-query+watchlistraw-extended-description",
+        "params": [
+          "wr",
+          "watchlistraw",
+          "query+watchlistraw"
+        ]
+      }
+    ],
+    "text": "Get all pages on the current user's watchlist.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-example-simple",
+            "params": [
+              "wr",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "List pages on the current user's watchlist."
+      },
+      "query": "action=query&list=watchlistraw"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-example-generator",
+            "params": [
+              "wr",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "Fetch page info for pages on the current user's watchlist."
+      },
+      "query": "action=query&generator=watchlistraw&gwrshow=changed&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Watchlistraw"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "wr",
+              "continue",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-param-namespace",
+            "params": [
+              "wr",
+              "namespace",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "Only list pages in the given namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-param-limit",
+            "params": [
+              "wr",
+              "limit",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "How many total results to return per request."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-param-prop",
+            "params": [
+              "wr",
+              "prop",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "Which additional properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlistraw-paramvalue-prop-changed",
+                "params": [
+                  "wr",
+                  "prop",
+                  "watchlistraw",
+                  "query+watchlistraw",
+                  "changed"
+                ]
+              }
+            ],
+            "text": "Adds timestamp of when the user was last notified about the edit."
+          },
+          "value": "changed"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-param-show",
+            "params": [
+              "wr",
+              "show",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "Only list items that meet these criteria."
+      },
+      "info": [],
+      "name": "show",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-param-owner",
+            "params": [
+              "wr",
+              "owner",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "Used along with wrtoken to access a different user's watchlist."
+      },
+      "info": [],
+      "name": "owner",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-param-token",
+            "params": [
+              "wr",
+              "token",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "A security token (available in the user's [[Special:Preferences#mw-prefsection-watchlist|preferences]]) to allow access to another user's watchlist."
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-param-dir",
+            "params": [
+              "wr",
+              "dir",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-param-fromtitle",
+            "params": [
+              "wr",
+              "fromtitle",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "Title (with namespace prefix) to begin enumerating from."
+      },
+      "info": [],
+      "name": "fromtitle",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlistraw-param-totitle",
+            "params": [
+              "wr",
+              "totitle",
+              "watchlistraw",
+              "query+watchlistraw"
+            ]
+          }
+        ],
+        "text": "Title (with namespace prefix) to stop enumerating at."
+      },
+      "info": [],
+      "name": "totitle",
+      "values": []
+    }
+  ],
+  "path": "query+watchlistraw"
+}

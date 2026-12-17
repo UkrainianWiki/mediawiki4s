@@ -12,7 +12,18 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `watch`. */
+/** Add or remove pages from the current user's watchlist.
+  *
+  * Parameters of `watch`.
+  *
+  * Examples:
+  *   - `action=watch&titles=Main%20Page&token=123ABC`
+  *   - `action=watch&titles=Main%20Page&unwatch=&token=123ABC`
+  *   - `action=watch&generator=allpages&gapnamespace=0&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Watch]]
+  */
 final class WatchParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): WatchParams =
@@ -21,30 +32,52 @@ final class WatchParams private (private val underlying: Vector[(String, ParamVa
   private def without(name: String): WatchParams =
     new WatchParams(ParamsSupport.drop(underlying, name))
 
-  /** `title`: string. */
+  /** The page to (un)watch. Use `titles` instead.
+    *
+    * `title`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def title(value: String): WatchParams = withParam("title", ParamValue.Single(value))
 
-  /** `unwatch`: boolean. */
+  /** If set the page will be unwatched rather than watched.
+    *
+    * `unwatch`: boolean.
+    */
   def unwatch(): WatchParams = withParam("unwatch", ParamValue.Flag)
 
   /** `unwatch` when `on`, else left out. */
   def unwatch(on: Boolean): WatchParams =
     if on then withParam("unwatch", ParamValue.Flag) else without("unwatch")
 
-  /** `continue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `continue`: string.
+    */
   def continue(value: String): WatchParams = withParam("continue", ParamValue.Single(value))
 
-  /** `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of titles to work on.
+    *
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def titles(values: String*): WatchParams = withParam("titles", ParamValue.Multi(values))
 
-  /** `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of page IDs to work on.
+    *
+    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def pageids(values: Long*): WatchParams =
     withParam("pageids", ParamValue.Multi(values.map(_.toString)))
 
-  /** `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of revision IDs to work on. Note that almost all query modules will convert revision
+    * IDs to the corresponding page ID and work on the latest revision instead. Only
+    * `prop=revisions` uses exact revisions for its response.
+    *
+    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def revids(values: Long*): WatchParams =
     withParam("revids", ParamValue.Multi(values.map(_.toString)))
@@ -53,21 +86,33 @@ final class WatchParams private (private val underlying: Vector[(String, ParamVa
   def generator(value: String | WatchParams.Generator): WatchParams =
     withParam("generator", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `redirects`: boolean. */
+  /** Automatically resolve redirects in `titles`, `pageids`, and `revids`, and in pages returned by
+    * `generator`.
+    *
+    * `redirects`: boolean.
+    */
   def redirects(): WatchParams = withParam("redirects", ParamValue.Flag)
 
   /** `redirects` when `on`, else left out. */
   def redirects(on: Boolean): WatchParams =
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
 
-  /** `converttitles`: boolean. */
+  /** Convert titles to other variants if necessary. Only works if the wiki's content language
+    * supports variant conversion. Languages that support variant conversion include ban, en, crh,
+    * gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh.
+    *
+    * `converttitles`: boolean.
+    */
   def converttitles(): WatchParams = withParam("converttitles", ParamValue.Flag)
 
   /** `converttitles` when `on`, else left out. */
   def converttitles(on: Boolean): WatchParams =
     if on then withParam("converttitles", ParamValue.Flag) else without("converttitles")
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "watch" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): WatchParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

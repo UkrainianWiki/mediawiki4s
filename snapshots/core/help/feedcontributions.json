@@ -1,0 +1,257 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-feedcontributions-summary",
+        "params": [
+          "",
+          "feedcontributions",
+          "feedcontributions"
+        ]
+      },
+      {
+        "key": "apihelp-feedcontributions-extended-description",
+        "params": [
+          "",
+          "feedcontributions",
+          "feedcontributions"
+        ]
+      }
+    ],
+    "text": "Returns a user's contributions feed.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-example-simple",
+            "params": [
+              "",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "Return contributions for user <kbd>Example</kbd>."
+      },
+      "query": "action=feedcontributions&user=Example"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Feedcontributions"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-feedformat",
+            "params": [
+              "",
+              "feedformat",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "The format of the feed."
+      },
+      "info": [],
+      "name": "feedformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-user",
+            "params": [
+              "",
+              "user",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "What users to get the contributions for."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-namespace",
+            "params": [
+              "",
+              "namespace",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "Which namespace to filter the contributions by."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-year",
+            "params": [
+              "",
+              "year",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "From year (and earlier)."
+      },
+      "info": [],
+      "name": "year",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-month",
+            "params": [
+              "",
+              "month",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "From month (and earlier)."
+      },
+      "info": [],
+      "name": "month",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-tagfilter",
+            "params": [
+              "",
+              "tagfilter",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "Filter contributions that have these tags."
+      },
+      "info": [],
+      "name": "tagfilter",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-deletedonly",
+            "params": [
+              "",
+              "deletedonly",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "Show only deleted contributions."
+      },
+      "info": [],
+      "name": "deletedonly",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-toponly",
+            "params": [
+              "",
+              "toponly",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "Only show edits that are the latest revisions."
+      },
+      "info": [],
+      "name": "toponly",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-newonly",
+            "params": [
+              "",
+              "newonly",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "Only show edits that are page creations."
+      },
+      "info": [],
+      "name": "newonly",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-hideminor",
+            "params": [
+              "",
+              "hideminor",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "Hide minor edits."
+      },
+      "info": [],
+      "name": "hideminor",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedcontributions-param-showsizediff",
+            "params": [
+              "",
+              "showsizediff",
+              "feedcontributions",
+              "feedcontributions"
+            ]
+          }
+        ],
+        "text": "Show the size difference between revisions."
+      },
+      "info": [],
+      "name": "showsizediff",
+      "values": []
+    }
+  ],
+  "path": "feedcontributions"
+}

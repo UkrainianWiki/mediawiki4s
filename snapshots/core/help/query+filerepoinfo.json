@@ -1,0 +1,248 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+filerepoinfo-summary",
+        "params": [
+          "fri",
+          "filerepoinfo",
+          "query+filerepoinfo"
+        ]
+      },
+      {
+        "key": "apihelp-query+filerepoinfo-extended-description",
+        "params": [
+          "fri",
+          "filerepoinfo",
+          "query+filerepoinfo"
+        ]
+      }
+    ],
+    "text": "Return meta information about image repositories configured on the wiki.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filerepoinfo-example-simple",
+            "params": [
+              "fri",
+              "filerepoinfo",
+              "query+filerepoinfo"
+            ]
+          }
+        ],
+        "text": "Get information about file repositories."
+      },
+      "query": "action=query&meta=filerepoinfo&friprop=name|displayname"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Filerepoinfo"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filerepoinfo-param-prop",
+            "params": [
+              "fri",
+              "prop",
+              "filerepoinfo",
+              "query+filerepoinfo"
+            ]
+          }
+        ],
+        "text": "Which repository properties to get (properties available may vary on other wikis)."
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-canUpload",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "canUpload"
+                ]
+              }
+            ],
+            "text": "Whether files can be uploaded to this repository, e.g. via CORS and shared authentication."
+          },
+          "value": "canUpload"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-displayname",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "displayname"
+                ]
+              }
+            ],
+            "text": "The human-readable name of the repository wiki."
+          },
+          "value": "displayname"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-favicon",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "favicon"
+                ]
+              }
+            ],
+            "text": "Repository wiki's favicon URL, from <var>[[mw:Special:MyLanguage/Manual:$wgFavicon|$wgFavicon]]</var>."
+          },
+          "value": "favicon"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-initialCapital",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "initialCapital"
+                ]
+              }
+            ],
+            "text": "Whether file names implicitly start with a capital letter."
+          },
+          "value": "initialCapital"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-local",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "local"
+                ]
+              }
+            ],
+            "text": "Whether that repository is the local one or not."
+          },
+          "value": "local"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-name",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "name"
+                ]
+              }
+            ],
+            "text": "The key of the repository - used in e.g. <var>[[mw:Special:MyLanguage/Manual:$wgForeignFileRepos|$wgForeignFileRepos]]</var> and [[Special:ApiHelp/query+imageinfo|imageinfo]] return values."
+          },
+          "value": "name"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-rootUrl",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "rootUrl"
+                ]
+              }
+            ],
+            "text": "Root URL path for image paths."
+          },
+          "value": "rootUrl"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-scriptDirUrl",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "scriptDirUrl"
+                ]
+              }
+            ],
+            "text": "Root URL path for the repository wiki's MediaWiki installation."
+          },
+          "value": "scriptDirUrl"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-thumbUrl",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "thumbUrl"
+                ]
+              }
+            ],
+            "text": "Root URL path for thumbnail paths."
+          },
+          "value": "thumbUrl"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filerepoinfo-paramvalue-prop-url",
+                "params": [
+                  "fri",
+                  "prop",
+                  "filerepoinfo",
+                  "query+filerepoinfo",
+                  "url"
+                ]
+              }
+            ],
+            "text": "Public zone URL path."
+          },
+          "value": "url"
+        }
+      ]
+    }
+  ],
+  "path": "query+filerepoinfo"
+}

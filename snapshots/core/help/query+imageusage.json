@@ -1,0 +1,216 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+imageusage-summary",
+        "params": [
+          "iu",
+          "imageusage",
+          "query+imageusage"
+        ]
+      },
+      {
+        "key": "apihelp-query+imageusage-extended-description",
+        "params": [
+          "iu",
+          "imageusage",
+          "query+imageusage"
+        ]
+      }
+    ],
+    "text": "Find all pages that use the given image title.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageusage-example-simple",
+            "params": [
+              "iu",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "Show pages using [[:File:Albert Einstein Head.jpg]]."
+      },
+      "query": "action=query&list=imageusage&iutitle=File:Albert%20Einstein%20Head.jpg"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageusage-example-generator",
+            "params": [
+              "iu",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "Get information about pages using [[:File:Albert Einstein Head.jpg]]."
+      },
+      "query": "action=query&generator=imageusage&giutitle=File:Albert%20Einstein%20Head.jpg&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Imageusage"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageusage-param-title",
+            "params": [
+              "iu",
+              "title",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "Title to search. Cannot be used together with iupageid."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageusage-param-pageid",
+            "params": [
+              "iu",
+              "pageid",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "Page ID to search. Cannot be used together with iutitle."
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "iu",
+              "continue",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageusage-param-namespace",
+            "params": [
+              "iu",
+              "namespace",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "The namespace to enumerate."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageusage-param-dir",
+            "params": [
+              "iu",
+              "dir",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageusage-param-filterredir",
+            "params": [
+              "iu",
+              "filterredir",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "How to filter for redirects. If set to nonredirects when iuredirect is enabled, this is only applied to the second level."
+      },
+      "info": [],
+      "name": "filterredir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageusage-param-limit",
+            "params": [
+              "iu",
+              "limit",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "How many total pages to return. If <var>iuredirect</var> is enabled, the limit applies to each level separately (which means up to 2 * <var>iulimit</var> results may be returned)."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageusage-param-redirect",
+            "params": [
+              "iu",
+              "redirect",
+              "imageusage",
+              "query+imageusage"
+            ]
+          }
+        ],
+        "text": "If linking page is a redirect, find all pages that link to that redirect as well. Maximum limit is halved."
+      },
+      "info": [],
+      "name": "redirect",
+      "values": []
+    }
+  ],
+  "path": "query+imageusage"
+}

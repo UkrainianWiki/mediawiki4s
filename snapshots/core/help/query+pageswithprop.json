@@ -1,0 +1,214 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+pageswithprop-summary",
+        "params": [
+          "pwp",
+          "pageswithprop",
+          "query+pageswithprop"
+        ]
+      },
+      {
+        "key": "apihelp-query+pageswithprop-extended-description",
+        "params": [
+          "pwp",
+          "pageswithprop",
+          "query+pageswithprop"
+        ]
+      }
+    ],
+    "text": "List all pages using a given page property.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageswithprop-example-simple",
+            "params": [
+              "pwp",
+              "pageswithprop",
+              "query+pageswithprop"
+            ]
+          }
+        ],
+        "text": "List the first 10 pages using <code>&#123;&#123;DISPLAYTITLE:&#125;&#125;</code>."
+      },
+      "query": "action=query&list=pageswithprop&pwppropname=displaytitle&pwpprop=ids|title|value"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageswithprop-example-generator",
+            "params": [
+              "pwp",
+              "pageswithprop",
+              "query+pageswithprop"
+            ]
+          }
+        ],
+        "text": "Get additional information about the first 10 pages using <code>_&#95;NOTOC_&#95;</code>."
+      },
+      "query": "action=query&generator=pageswithprop&gpwppropname=notoc&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Pageswithprop"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageswithprop-param-propname",
+            "params": [
+              "pwp",
+              "propname",
+              "pageswithprop",
+              "query+pageswithprop"
+            ]
+          }
+        ],
+        "text": "Page property for which to enumerate pages (<kbd>[[Special:ApiHelp/query+pagepropnames|action=query&list=pagepropnames]]</kbd> returns page property names in use)."
+      },
+      "info": [],
+      "name": "propname",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageswithprop-param-prop",
+            "params": [
+              "pwp",
+              "prop",
+              "pageswithprop",
+              "query+pageswithprop"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+pageswithprop-paramvalue-prop-ids",
+                "params": [
+                  "pwp",
+                  "prop",
+                  "pageswithprop",
+                  "query+pageswithprop",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds the page ID."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+pageswithprop-paramvalue-prop-title",
+                "params": [
+                  "pwp",
+                  "prop",
+                  "pageswithprop",
+                  "query+pageswithprop",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds the title and namespace ID of the page."
+          },
+          "value": "title"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+pageswithprop-paramvalue-prop-value",
+                "params": [
+                  "pwp",
+                  "prop",
+                  "pageswithprop",
+                  "query+pageswithprop",
+                  "value"
+                ]
+              }
+            ],
+            "text": "Adds the value of the page property."
+          },
+          "value": "value"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "pwp",
+              "continue",
+              "pageswithprop",
+              "query+pageswithprop"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageswithprop-param-limit",
+            "params": [
+              "pwp",
+              "limit",
+              "pageswithprop",
+              "query+pageswithprop"
+            ]
+          }
+        ],
+        "text": "The maximum number of pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageswithprop-param-dir",
+            "params": [
+              "pwp",
+              "dir",
+              "pageswithprop",
+              "query+pageswithprop"
+            ]
+          }
+        ],
+        "text": "In which direction to sort."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+pageswithprop"
+}

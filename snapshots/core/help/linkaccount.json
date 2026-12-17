@@ -1,0 +1,174 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-linkaccount-summary",
+        "params": [
+          "link",
+          "linkaccount",
+          "linkaccount"
+        ]
+      },
+      {
+        "key": "apihelp-linkaccount-extended-description",
+        "params": [
+          "link",
+          "linkaccount",
+          "linkaccount"
+        ]
+      },
+      {
+        "key": "api-help-authmanager-general-usage",
+        "params": [
+          "link",
+          "linkaccount",
+          "linkaccount",
+          "link",
+          "csrf"
+        ]
+      }
+    ],
+    "text": "Link an account from a third-party provider to the current user.\n\n\n\nThe general procedure to use this module is:\n# Fetch the fields available from <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> with <kbd>amirequestsfor=link</kbd>, and a <kbd>csrf</kbd> token from <kbd>[[Special:ApiHelp/query+tokens|action=query&meta=tokens]]</kbd>.\n# Present the fields to the user, and obtain their submission.\n# Post to this module, supplying <var>linkreturnurl</var> and any relevant fields.\n# Check the <samp>status</samp> in the response.\n#* If you received <samp>PASS</samp> or <samp>FAIL</samp>, you're done. The operation either succeeded or it didn't.\n#* If you received <samp>UI</samp>, present the new fields to the user and obtain their submission. Then post to this module with <var>linkcontinue</var> and the relevant fields set, and repeat step 4.\n#* If you received <samp>REDIRECT</samp>, direct the user to the <samp>redirecttarget</samp> and wait for the return to <var>linkreturnurl</var>. Then post to this module with <var>linkcontinue</var> and any fields passed to the return URL, and repeat step 4.\n#* If you received <samp>RESTART</samp>, that means the authentication worked but we don't have a linked user account. You might treat this as <samp>UI</samp> or as <samp>FAIL</samp>."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-linkaccount-example-link",
+            "params": [
+              "link",
+              "linkaccount",
+              "linkaccount"
+            ]
+          }
+        ],
+        "text": "Start the process of linking to an account from <kbd>Example</kbd>."
+      },
+      "query": "action=linkaccount&provider=Example&linkreturnurl=http://example.org/&linktoken=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Linkaccount"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-requests",
+            "params": [
+              "link",
+              "link",
+              "requests",
+              "linkaccount",
+              "linkaccount"
+            ]
+          }
+        ],
+        "text": "Only use these authentication requests, by the <samp>id</samp> returned from <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> with <kbd>amirequestsfor=link</kbd> or from a previous response from this module."
+      },
+      "info": [],
+      "name": "requests",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-messageformat",
+            "params": [
+              "link",
+              "messageformat",
+              "linkaccount",
+              "linkaccount"
+            ]
+          }
+        ],
+        "text": "Format to use for returning messages."
+      },
+      "info": [],
+      "name": "messageformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-mergerequestfields",
+            "params": [
+              "link",
+              "mergerequestfields",
+              "linkaccount",
+              "linkaccount"
+            ]
+          }
+        ],
+        "text": "Merge field information for all authentication requests into one array."
+      },
+      "info": [],
+      "name": "mergerequestfields",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-returnurl",
+            "params": [
+              "link",
+              "returnurl",
+              "linkaccount",
+              "linkaccount"
+            ]
+          }
+        ],
+        "text": "Return URL for third-party authentication flows, must be absolute. Either this or <var>linkcontinue</var> is required.\n\nUpon receiving a <samp>REDIRECT</samp> response, you will typically open a browser or web view to the specified <samp>redirecttarget</samp> URL for a third-party authentication flow. When that completes, the third party will send the browser or web view to this URL. You should extract any query or POST parameters from the URL and pass them as a <var>linkcontinue</var> request to this API module."
+      },
+      "info": [],
+      "name": "returnurl",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-continue",
+            "params": [
+              "link",
+              "continue",
+              "linkaccount",
+              "linkaccount"
+            ]
+          }
+        ],
+        "text": "This request is a continuation after an earlier <samp>UI</samp> or <samp>REDIRECT</samp> response. Either this or <var>linkreturnurl</var> is required."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "link",
+              "token",
+              "linkaccount",
+              "linkaccount"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "linkaccount"
+}

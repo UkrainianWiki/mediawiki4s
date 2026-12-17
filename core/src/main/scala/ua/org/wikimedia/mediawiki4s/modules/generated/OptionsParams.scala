@@ -12,7 +12,20 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `options`. */
+/** Change preferences of the current user.
+  *
+  * Only options which are registered in core or in one of installed extensions, or options with
+  * keys prefixed with `userjs-` (intended to be used by user scripts), can be set.
+  *
+  * Parameters of `options`.
+  *
+  * Examples:
+  *   - `action=options&reset=&token=123ABC`
+  *   - `action=options&change=skin=vector|hideminor=1&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Options]]
+  */
 final class OptionsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): OptionsParams =
@@ -21,34 +34,62 @@ final class OptionsParams private (private val underlying: Vector[(String, Param
   private def without(name: String): OptionsParams =
     new OptionsParams(ParamsSupport.drop(underlying, name))
 
-  /** `reset`: boolean. */
+  /** Resets preferences to the site defaults.
+    *
+    * `reset`: boolean.
+    */
   def reset(): OptionsParams = withParam("reset", ParamValue.Flag)
 
   /** `reset` when `on`, else left out. */
   def reset(on: Boolean): OptionsParams =
     if on then withParam("reset", ParamValue.Flag) else without("reset")
 
-  /** `resetkinds`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `all`.
+  /** List of types of options to reset when the `reset` option is set.
+    *
+    * `resetkinds`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `all`.
     */
   @varargs
   def resetkinds(values: OptionsParams.Resetkinds*): OptionsParams =
     withParam("resetkinds", ParamValue.Multi(values.map(_.wire)))
 
-  /** `change`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** List of changes, formatted name=value (e.g. skin=vector). If no value is given (not even an
+    * equals sign), e.g., optionname|otheroption|..., the option will be reset to its default value.
+    * If any value passed contains the pipe character (`|`), use the `main#main/datatypes` for
+    * correct operation.
+    *
+    * `change`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def change(values: String*): OptionsParams = withParam("change", ParamValue.Multi(values))
 
-  /** `optionname`: string. */
+  /** The name of the option that should be set to the value given by `optionvalue`.
+    *
+    * `optionname`: string.
+    */
   def optionname(value: String): OptionsParams = withParam("optionname", ParamValue.Single(value))
 
-  /** `optionvalue`: string. */
+  /** The value for the option specified by `optionname`. When `optionname` is set but `optionvalue`
+    * is omitted, the option will be reset to its default value.
+    *
+    * `optionvalue`: string.
+    */
   def optionvalue(value: String): OptionsParams = withParam("optionvalue", ParamValue.Single(value))
 
-  /** `global`: enum; default `ignore`. */
+  /** What to do if the option was set globally using the GlobalPreferences extension.
+    *
+    *   - `ignore`: Do nothing. The option remains with its previous value.
+    *   - `override`: Add a local override.
+    *   - `update`: Update the option globally.
+    *
+    * `global`: enum; default `ignore`.
+    */
   def global(value: OptionsParams.Global): OptionsParams =
     withParam("global", ParamValue.Single(value.wire))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): OptionsParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

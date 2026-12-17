@@ -1,0 +1,271 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-protect-summary",
+        "params": [
+          "",
+          "protect",
+          "protect"
+        ]
+      },
+      {
+        "key": "apihelp-protect-extended-description",
+        "params": [
+          "",
+          "protect",
+          "protect"
+        ]
+      }
+    ],
+    "text": "Change the protection level of a page.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-example-protect",
+            "params": [
+              "",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "Protect a page."
+      },
+      "query": "action=protect&title=Main%20Page&token=123ABC&protections=edit=sysop|move=sysop&cascade=&expiry=20070901163000|never"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-example-unprotect",
+            "params": [
+              "",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "Unprotect a page by setting restrictions to <kbd>all</kbd> (i.e. everyone is allowed to take the action)."
+      },
+      "query": "action=protect&title=Main%20Page&token=123ABC&protections=edit=all|move=all&reason=Lifting%20restrictions"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-example-unprotect2",
+            "params": [
+              "",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "Unprotect a page by setting no restrictions."
+      },
+      "query": "action=protect&title=Main%20Page&token=123ABC&protections=&reason=Lifting%20restrictions"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Protect"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-param-title",
+            "params": [
+              "",
+              "title",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "Title of the page to (un)protect. Cannot be used together with pageid."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-param-pageid",
+            "params": [
+              "",
+              "pageid",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "ID of the page to (un)protect. Cannot be used together with title."
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-param-protections",
+            "params": [
+              "",
+              "protections",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "List of protection levels, formatted <kbd>action=level</kbd> (e.g. <kbd>edit=sysop</kbd>). A level of <kbd>all</kbd> means everyone is allowed to take the action, i.e. no restriction.\n\n<strong>Note:</strong> Any actions not listed will have restrictions removed."
+      },
+      "info": [],
+      "name": "protections",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-param-expiry",
+            "params": [
+              "",
+              "expiry",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "Expiry timestamps. If only one timestamp is set, it'll be used for all protections. Use <kbd>infinite</kbd>, <kbd>indefinite</kbd>, <kbd>infinity</kbd>, or <kbd>never</kbd>, for a never-expiring protection."
+      },
+      "info": [],
+      "name": "expiry",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-param-reason",
+            "params": [
+              "",
+              "reason",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "Reason for (un)protecting."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-param-tags",
+            "params": [
+              "",
+              "tags",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the entry in the protection log."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-param-cascade",
+            "params": [
+              "",
+              "cascade",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "Enable cascading protection (i.e. protect transcluded templates and images used in this page). Ignored if none of the given protection levels support cascading."
+      },
+      "info": [],
+      "name": "cascade",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-param-watch",
+            "params": [
+              "",
+              "watch",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "If set, add the page being (un)protected to the current user's watchlist."
+      },
+      "info": [],
+      "name": "watch",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-protect-param-watchlist",
+            "params": [
+              "",
+              "watchlist",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "Unconditionally add or remove the page from the current user's watchlist, use preferences (ignored for bot users) or do not change watch."
+      },
+      "info": [],
+      "name": "watchlist",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "protect",
+              "protect"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "protect"
+}

@@ -1,0 +1,175 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+templates-summary",
+        "params": [
+          "tl",
+          "templates",
+          "query+templates"
+        ]
+      },
+      {
+        "key": "apihelp-query+templates-extended-description",
+        "params": [
+          "tl",
+          "templates",
+          "query+templates"
+        ]
+      }
+    ],
+    "text": "Returns all pages transcluded on the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+templates-example-simple",
+            "params": [
+              "tl",
+              "templates",
+              "query+templates"
+            ]
+          }
+        ],
+        "text": "Get the templates used on the page [[Main Page]]."
+      },
+      "query": "action=query&prop=templates&titles=Main%20Page"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+templates-example-generator",
+            "params": [
+              "tl",
+              "templates",
+              "query+templates"
+            ]
+          }
+        ],
+        "text": "Get information about the template pages used on the page [[Main Page]]."
+      },
+      "query": "action=query&generator=templates&titles=Main%20Page&prop=info"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+templates-example-namespaces",
+            "params": [
+              "tl",
+              "templates",
+              "query+templates"
+            ]
+          }
+        ],
+        "text": "Get pages in the User and Template namespaces that are transcluded on the page [[Main Page]]."
+      },
+      "query": "action=query&prop=templates&titles=Main%20Page&tlnamespace=2|10"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Templates"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+templates-param-namespace",
+            "params": [
+              "tl",
+              "namespace",
+              "templates",
+              "query+templates"
+            ]
+          }
+        ],
+        "text": "Show templates in these namespaces only."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+templates-param-limit",
+            "params": [
+              "tl",
+              "limit",
+              "templates",
+              "query+templates"
+            ]
+          }
+        ],
+        "text": "How many templates to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "tl",
+              "continue",
+              "templates",
+              "query+templates"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+templates-param-templates",
+            "params": [
+              "tl",
+              "templates",
+              "templates",
+              "query+templates"
+            ]
+          }
+        ],
+        "text": "Only list these templates. Useful for checking whether a certain page uses a certain template."
+      },
+      "info": [],
+      "name": "templates",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+templates-param-dir",
+            "params": [
+              "tl",
+              "dir",
+              "templates",
+              "query+templates"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+templates"
+}

@@ -1,0 +1,311 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+allmessages-summary",
+        "params": [
+          "am",
+          "allmessages",
+          "query+allmessages"
+        ]
+      },
+      {
+        "key": "apihelp-query+allmessages-extended-description",
+        "params": [
+          "am",
+          "allmessages",
+          "query+allmessages"
+        ]
+      }
+    ],
+    "text": "Return messages from this site.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-example-ipb",
+            "params": [
+              "am",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Show messages starting with <kbd>ipb-</kbd>."
+      },
+      "query": "action=query&meta=allmessages&amprefix=ipb-"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-example-de",
+            "params": [
+              "am",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Show messages <kbd>august</kbd> and <kbd>mainpage</kbd> in German."
+      },
+      "query": "action=query&meta=allmessages&ammessages=august|mainpage&amlang=de"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allmessages"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-messages",
+            "params": [
+              "am",
+              "messages",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Which messages to output. <kbd>*</kbd> (default) means all messages."
+      },
+      "info": [],
+      "name": "messages",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-prop",
+            "params": [
+              "am",
+              "prop",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Which properties to get."
+      },
+      "info": [],
+      "name": "prop",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-enableparser",
+            "params": [
+              "am",
+              "enableparser",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Set to enable parser, will preprocess the wikitext of message (substitute magic words, handle templates, etc.)."
+      },
+      "info": [],
+      "name": "enableparser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-nocontent",
+            "params": [
+              "am",
+              "nocontent",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "If set, do not include the content of the messages in the output."
+      },
+      "info": [],
+      "name": "nocontent",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-includelocal",
+            "params": [
+              "am",
+              "includelocal",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Also include local messages, i.e. messages that don't exist in the software but do exist as in the MediaWiki namespace.\nThis lists all MediaWiki-namespace pages, so it will also list those that aren't really messages such as [[MediaWiki:Common.js|Common.js]]."
+      },
+      "info": [],
+      "name": "includelocal",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-args",
+            "params": [
+              "am",
+              "args",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Arguments to be substituted into message."
+      },
+      "info": [],
+      "name": "args",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-filter",
+            "params": [
+              "am",
+              "filter",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Return only messages with names that contain this string."
+      },
+      "info": [],
+      "name": "filter",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-customised",
+            "params": [
+              "am",
+              "customised",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Return only messages in this customisation state."
+      },
+      "info": [],
+      "name": "customised",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-lang",
+            "params": [
+              "am",
+              "lang",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Return messages in this language."
+      },
+      "info": [],
+      "name": "lang",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-from",
+            "params": [
+              "am",
+              "from",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Return messages starting at this message."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-to",
+            "params": [
+              "am",
+              "to",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Return messages ending at this message."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-title",
+            "params": [
+              "am",
+              "title",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Page name to use as context when parsing message (for amenableparser option)."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allmessages-param-prefix",
+            "params": [
+              "am",
+              "prefix",
+              "allmessages",
+              "query+allmessages"
+            ]
+          }
+        ],
+        "text": "Return messages with this prefix."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    }
+  ],
+  "path": "query+allmessages"
+}

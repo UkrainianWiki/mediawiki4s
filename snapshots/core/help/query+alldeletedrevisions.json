@@ -1,0 +1,968 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+alldeletedrevisions-summary",
+        "params": [
+          "adr",
+          "alldeletedrevisions",
+          "query+alldeletedrevisions"
+        ]
+      },
+      {
+        "key": "apihelp-query+alldeletedrevisions-extended-description",
+        "params": [
+          "adr",
+          "alldeletedrevisions",
+          "query+alldeletedrevisions"
+        ]
+      }
+    ],
+    "text": "List all deleted revisions by a user or in a namespace.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-example-user",
+            "params": [
+              "adr",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "List the last 50 deleted contributions by user <kbd>Example</kbd>."
+      },
+      "query": "action=query&list=alldeletedrevisions&adruser=Example&adrlimit=50"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-example-ns-main",
+            "params": [
+              "adr",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "List the first 50 deleted revisions in the main namespace."
+      },
+      "query": "action=query&list=alldeletedrevisions&adrdir=newer&adrnamespace=0&adrlimit=50"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Alldeletedrevisions"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-prop",
+            "params": [
+              "adr",
+              "prop",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Which properties to get for each revision:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-comment",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-content",
+                "params": [
+                  50,
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "content"
+                ]
+              }
+            ],
+            "text": "Content of each revision slot. If the content has been revision deleted, a <samp>texthidden</samp> property will be returned. For performance reasons, if this option is used, <var>adrlimit</var> is enforced to 50."
+          },
+          "value": "content"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-contentmodel",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "contentmodel"
+                ]
+              }
+            ],
+            "text": "Content model ID of each revision slot."
+          },
+          "value": "contentmodel"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-flags",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "flags"
+                ]
+              }
+            ],
+            "text": "Revision flags (minor)."
+          },
+          "value": "flags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-ids",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "The ID of the revision."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-parsedcomment",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Parsed comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-roles",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "roles"
+                ]
+              }
+            ],
+            "text": "List content slot roles that exist in the revision."
+          },
+          "value": "roles"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-sha1",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "sha1"
+                ]
+              }
+            ],
+            "text": "SHA-1 (base 16) of the revision. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned."
+          },
+          "value": "sha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-size",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Length (bytes) of the revision."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsha1",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "slotsha1"
+                ]
+              }
+            ],
+            "text": "SHA-1 (base 16) of each revision slot. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned."
+          },
+          "value": "slotsha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsize",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "slotsize"
+                ]
+              }
+            ],
+            "text": "Length (bytes) of each revision slot."
+          },
+          "value": "slotsize"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-tags",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "tags"
+                ]
+              }
+            ],
+            "text": "Tags for the revision."
+          },
+          "value": "tags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-timestamp",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "The timestamp of the revision."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-user",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "user"
+                ]
+              }
+            ],
+            "text": "User that made the revision. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-userid",
+                "params": [
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "User ID of the revision creator. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "userid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-parsetree",
+                "params": [
+                  "wikitext",
+                  50,
+                  "adr",
+                  "prop",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "parsetree"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. The XML parse tree of revision content (requires content model <code>wikitext</code>). For performance reasons, if this option is used, <var>adrlimit</var> is enforced to 50."
+          },
+          "value": "parsetree"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-slots",
+            "params": [
+              "adr",
+              "slots",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Which revision slots to return data for, when slot-related properties are included in <var>adrprops</var>. If omitted, data from the <kbd>main</kbd> slot will be returned in a backwards-compatible format."
+      },
+      "info": [],
+      "name": "slots",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-limit",
+            "params": [
+              50,
+              1,
+              "adr",
+              "limit",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Limit how many revisions will be returned. If <var>adrprop=content</var>, <var>adrprop=parsetree</var>, <var>adrdiffto</var> or <var>adrdifftotext</var> is used, the limit is 50. If <var>adrparse</var> is used, the limit is 1."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-expandtemplates",
+            "params": [
+              "adr",
+              "expandtemplates",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> instead. Expand templates in revision content (requires adrprop=content)."
+      },
+      "info": [],
+      "name": "expandtemplates",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-generatexml",
+            "params": [
+              "adr",
+              "generatexml",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Generate XML parse tree for revision content (requires adrprop=content)."
+      },
+      "info": [],
+      "name": "generatexml",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-parse",
+            "params": [
+              1,
+              "adr",
+              "parse",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Parse revision content (requires <var>adrprop=content</var>). For performance reasons, if this option is used, <var>adrlimit</var> is enforced to 1."
+      },
+      "info": [],
+      "name": "parse",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-section",
+            "params": [
+              "adr",
+              "section",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Only retrieve the content of the section with this identifier."
+      },
+      "info": [],
+      "name": "section",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-diffto",
+            "params": [
+              50,
+              "adr",
+              "diffto",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Revision ID to diff each revision to. Use <kbd>prev</kbd>, <kbd>next</kbd> and <kbd>cur</kbd> for the previous, next and current revision respectively. For performance reasons, if this option is used, <var>adrlimit</var> is enforced to 50."
+      },
+      "info": [],
+      "name": "diffto",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-difftotext",
+            "params": [
+              50,
+              "adr",
+              "difftotext",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Text to diff each revision to. Only diffs a limited number of revisions. Overrides <var>adrdiffto</var>. If <var>adrsection</var> is set, only that section will be diffed against this text. For performance reasons, if this option is used, <var>adrlimit</var> is enforced to 50."
+      },
+      "info": [],
+      "name": "difftotext",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-difftotextpst",
+            "params": [
+              "adr",
+              "difftotextpst",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Perform a pre-save transform on the text before diffing it. Only valid when used with <var>adrdifftotext</var>."
+      },
+      "info": [],
+      "name": "difftotextpst",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-contentformat",
+            "params": [
+              "adr",
+              "contentformat",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Serialization format used for <var>adrdifftotext</var> and expected for output of content."
+      },
+      "info": [],
+      "name": "contentformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-user",
+            "params": [
+              "adr",
+              "user",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Only list revisions by this user."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-namespace",
+            "params": [
+              "adr",
+              "namespace",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Only list pages in this namespace."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-start",
+            "params": [
+              "adr",
+              "start",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "The timestamp to start enumerating from."
+      },
+      "info": [
+        {
+          "name": "useronly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alldeletedrevisions-paraminfo-useronly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "adr"
+                ]
+              }
+            ],
+            "text": "May only be used with <var>adruser</var>."
+          }
+        }
+      ],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-end",
+            "params": [
+              "adr",
+              "end",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "The timestamp to stop enumerating at."
+      },
+      "info": [
+        {
+          "name": "useronly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alldeletedrevisions-paraminfo-useronly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "adr"
+                ]
+              }
+            ],
+            "text": "May only be used with <var>adruser</var>."
+          }
+        }
+      ],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "adr",
+              "dir",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "adr",
+                  "dir",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: adrstart has to be before adrend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "adr",
+                  "dir",
+                  "alldeletedrevisions",
+                  "query+alldeletedrevisions",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: adrstart has to be later than adrend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-from",
+            "params": [
+              "adr",
+              "from",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Start listing at this title."
+      },
+      "info": [
+        {
+          "name": "nonuseronly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alldeletedrevisions-paraminfo-nonuseronly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "adr"
+                ]
+              }
+            ],
+            "text": "Cannot be used with <var>adruser</var>."
+          }
+        }
+      ],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-to",
+            "params": [
+              "adr",
+              "to",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Stop listing at this title."
+      },
+      "info": [
+        {
+          "name": "nonuseronly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alldeletedrevisions-paraminfo-nonuseronly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "adr"
+                ]
+              }
+            ],
+            "text": "Cannot be used with <var>adruser</var>."
+          }
+        }
+      ],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-prefix",
+            "params": [
+              "adr",
+              "prefix",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Search for all page titles that begin with this value."
+      },
+      "info": [
+        {
+          "name": "nonuseronly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alldeletedrevisions-paraminfo-nonuseronly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "adr"
+                ]
+              }
+            ],
+            "text": "Cannot be used with <var>adruser</var>."
+          }
+        }
+      ],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-excludeuser",
+            "params": [
+              "adr",
+              "excludeuser",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Don't list revisions by this user."
+      },
+      "info": [
+        {
+          "name": "nonuseronly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alldeletedrevisions-paraminfo-nonuseronly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "adr"
+                ]
+              }
+            ],
+            "text": "Cannot be used with <var>adruser</var>."
+          }
+        }
+      ],
+      "name": "excludeuser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-tag",
+            "params": [
+              "adr",
+              "tag",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Only list revisions tagged with this tag."
+      },
+      "info": [],
+      "name": "tag",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "adr",
+              "continue",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alldeletedrevisions-param-generatetitles",
+            "params": [
+              "adr",
+              "generatetitles",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "When being used as a generator, generate titles rather than revision IDs."
+      },
+      "info": [],
+      "name": "generatetitles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-contentformat-slot",
+            "params": [
+              "adr",
+              "contentformat-{slot}",
+              "alldeletedrevisions",
+              "query+alldeletedrevisions"
+            ]
+          }
+        ],
+        "text": "Content serialization format used for output of content."
+      },
+      "info": [],
+      "name": "contentformat-{slot}",
+      "values": []
+    }
+  ],
+  "path": "query+alldeletedrevisions"
+}

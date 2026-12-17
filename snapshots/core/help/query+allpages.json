@@ -1,0 +1,420 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+allpages-summary",
+        "params": [
+          "ap",
+          "allpages",
+          "query+allpages"
+        ]
+      },
+      {
+        "key": "apihelp-query+allpages-extended-description",
+        "params": [
+          "ap",
+          "allpages",
+          "query+allpages"
+        ]
+      }
+    ],
+    "text": "Enumerate all pages sequentially in a given namespace.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-example-b",
+            "params": [
+              "ap",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Show a list of pages starting at the letter <kbd>B</kbd>."
+      },
+      "query": "action=query&list=allpages&apfrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-example-generator",
+            "params": [
+              "ap",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Show info about 4 pages starting at the letter <kbd>T</kbd>."
+      },
+      "query": "action=query&generator=allpages&gaplimit=4&gapfrom=T&prop=info"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-example-generator-revisions",
+            "params": [
+              "ap",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Show content of first 2 non-redirect pages beginning at <kbd>Re</kbd>."
+      },
+      "query": "action=query&generator=allpages&gaplimit=2&gapfilterredir=nonredirects&gapfrom=Re&prop=revisions&rvprop=content"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allpages"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-from",
+            "params": [
+              "ap",
+              "from",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "The page title to start enumerating from."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "ap",
+              "continue",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-to",
+            "params": [
+              "ap",
+              "to",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "The page title to stop enumerating at."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-prefix",
+            "params": [
+              "ap",
+              "prefix",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Search for all page titles that begin with this value."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-namespace",
+            "params": [
+              "ap",
+              "namespace",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "The namespace to enumerate."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-filterredir",
+            "params": [
+              "ap",
+              "filterredir",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Which pages to list."
+      },
+      "info": [],
+      "name": "filterredir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-filterlanglinks",
+            "params": [
+              "ap",
+              "filterlanglinks",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Filter based on whether a page has langlinks. Note that this may not consider langlinks added by extensions."
+      },
+      "info": [],
+      "name": "filterlanglinks",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-minsize",
+            "params": [
+              "ap",
+              "minsize",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Limit to pages with at least this many bytes."
+      },
+      "info": [],
+      "name": "minsize",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-maxsize",
+            "params": [
+              "ap",
+              "maxsize",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Limit to pages with at most this many bytes."
+      },
+      "info": [],
+      "name": "maxsize",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-prtype",
+            "params": [
+              "ap",
+              "prtype",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Limit to protected pages only."
+      },
+      "info": [],
+      "name": "prtype",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-prlevel",
+            "params": [
+              "ap",
+              "prlevel",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Filter protections based on protection level (must be used with apprtype= parameter)."
+      },
+      "info": [],
+      "name": "prlevel",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-prfiltercascade",
+            "params": [
+              "ap",
+              "prfiltercascade",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Filter protections based on cascadingness (ignored when apprtype isn't set)."
+      },
+      "info": [],
+      "name": "prfiltercascade",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-prexpiry",
+            "params": [
+              "ap",
+              "prexpiry",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "Which protection expiry to filter the page on:"
+      },
+      "info": [],
+      "name": "prexpiry",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allpages-paramvalue-prexpiry-all",
+                "params": [
+                  "ap",
+                  "prexpiry",
+                  "allpages",
+                  "query+allpages",
+                  "all"
+                ]
+              }
+            ],
+            "text": "Get pages with any protections expiry."
+          },
+          "value": "all"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allpages-paramvalue-prexpiry-definite",
+                "params": [
+                  "ap",
+                  "prexpiry",
+                  "allpages",
+                  "query+allpages",
+                  "definite"
+                ]
+              }
+            ],
+            "text": "Get only pages with a definite (specific) protection expiry."
+          },
+          "value": "definite"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allpages-paramvalue-prexpiry-indefinite",
+                "params": [
+                  "ap",
+                  "prexpiry",
+                  "allpages",
+                  "query+allpages",
+                  "indefinite"
+                ]
+              }
+            ],
+            "text": "Get only pages with indefinite protection expiry."
+          },
+          "value": "indefinite"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-limit",
+            "params": [
+              "ap",
+              "limit",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "How many total pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allpages-param-dir",
+            "params": [
+              "ap",
+              "dir",
+              "allpages",
+              "query+allpages"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+allpages"
+}

@@ -1,0 +1,125 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-filerevert-summary",
+        "params": [
+          "",
+          "filerevert",
+          "filerevert"
+        ]
+      },
+      {
+        "key": "apihelp-filerevert-extended-description",
+        "params": [
+          "",
+          "filerevert",
+          "filerevert"
+        ]
+      }
+    ],
+    "text": "Revert a file to an old version.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-filerevert-example-revert",
+            "params": [
+              "",
+              "filerevert",
+              "filerevert"
+            ]
+          }
+        ],
+        "text": "Revert <kbd>Wiki.png</kbd> to the version of <kbd>2011-03-05T15:27:40Z</kbd>."
+      },
+      "query": "action=filerevert&filename=Wiki.png&comment=Revert&archivename=20110305152740!Wiki.png&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Filerevert"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-filerevert-param-filename",
+            "params": [
+              "",
+              "filename",
+              "filerevert",
+              "filerevert"
+            ]
+          }
+        ],
+        "text": "Target filename, without the File: prefix."
+      },
+      "info": [],
+      "name": "filename",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-filerevert-param-comment",
+            "params": [
+              "",
+              "comment",
+              "filerevert",
+              "filerevert"
+            ]
+          }
+        ],
+        "text": "Upload comment."
+      },
+      "info": [],
+      "name": "comment",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-filerevert-param-archivename",
+            "params": [
+              "",
+              "archivename",
+              "filerevert",
+              "filerevert"
+            ]
+          }
+        ],
+        "text": "Archive name of the revision to revert to."
+      },
+      "info": [],
+      "name": "archivename",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "filerevert",
+              "filerevert"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "filerevert"
+}

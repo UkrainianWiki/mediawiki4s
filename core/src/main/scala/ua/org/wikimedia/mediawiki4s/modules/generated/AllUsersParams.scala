@@ -11,7 +11,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+allusers` (prefix `au`). */
+/** Enumerate all registered users.
+  *
+  * Parameters of `query+allusers` (prefix `au`).
+  *
+  * Examples:
+  *   - `action=query&list=allusers&aufrom=Y`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allusers]]
+  */
 final class AllUsersParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllUsersParams =
@@ -20,71 +29,116 @@ final class AllUsersParams private (private val underlying: Vector[(String, Para
   private def without(name: String): AllUsersParams =
     new AllUsersParams(ParamsSupport.drop(underlying, name))
 
-  /** `aufrom`: string. */
+  /** The username to start enumerating from.
+    *
+    * `aufrom`: string.
+    */
   def from(value: String): AllUsersParams = withParam("aufrom", ParamValue.Single(value))
 
-  /** `auto`: string. */
+  /** The username to stop enumerating at.
+    *
+    * `auto`: string.
+    */
   def to(value: String): AllUsersParams = withParam("auto", ParamValue.Single(value))
 
-  /** `auprefix`: string. */
+  /** Search for all users that begin with this value.
+    *
+    * `auprefix`: string.
+    */
   def prefix(value: String): AllUsersParams = withParam("auprefix", ParamValue.Single(value))
 
-  /** `audir`: enum; default `ascending`. */
+  /** Direction to sort in.
+    *
+    * `audir`: enum; default `ascending`.
+    */
   def dir(value: AllUsersParams.Dir): AllUsersParams =
     withParam("audir", ParamValue.Single(value.wire))
 
-  /** `augroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only include users in the given groups. Does not include implicit or auto-promoted groups like
+    * &#42;, user, or autoconfirmed.
+    *
+    * `augroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def group(values: (String | AllUsersParams.Group)*): AllUsersParams =
     withParam("augroup", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `auexcludegroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Exclude users in the given groups.
+    *
+    * `auexcludegroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def excludegroup(values: (String | AllUsersParams.Excludegroup)*): AllUsersParams =
     withParam("auexcludegroup", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `aurights`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only include users with the given rights. Does not include rights granted by implicit or
+    * auto-promoted groups like &#42;, user, or autoconfirmed.
+    *
+    * `aurights`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def rights(values: (String | AllUsersParams.Rights)*): AllUsersParams =
     withParam("aurights", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `auprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which pieces of information to include.
+    *
+    * `auprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: AllUsersParams.Prop*): AllUsersParams =
     withParam("auprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `aulimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total usernames to return.
+    *
+    * `aulimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): AllUsersParams = withParam("aulimit", ParamValue.Single(n.toString))
 
   /** `aulimit` = `max`: the highest limit the user may use. */
   def limitMax(): AllUsersParams = withParam("aulimit", ParamValue.Single("max"))
 
-  /** `auwitheditsonly`: boolean. */
+  /** Only list users who have made edits.
+    *
+    * `auwitheditsonly`: boolean.
+    */
   def witheditsonly(): AllUsersParams = withParam("auwitheditsonly", ParamValue.Flag)
 
   /** `auwitheditsonly` when `on`, else left out. */
   def witheditsonly(on: Boolean): AllUsersParams =
     if on then withParam("auwitheditsonly", ParamValue.Flag) else without("auwitheditsonly")
 
-  /** `auactiveusers`: boolean. */
+  /** Only list users active in the last 30 days.
+    *
+    * `auactiveusers`: boolean.
+    */
   def activeusers(): AllUsersParams = withParam("auactiveusers", ParamValue.Flag)
 
   /** `auactiveusers` when `on`, else left out. */
   def activeusers(on: Boolean): AllUsersParams =
     if on then withParam("auactiveusers", ParamValue.Flag) else without("auactiveusers")
 
-  /** `auattachedwiki`: string. */
+  /** With `auprop=centralids`, also indicate whether the user is attached with the wiki identified
+    * by this ID.
+    *
+    * `auattachedwiki`: string.
+    */
   def attachedwiki(value: String): AllUsersParams =
     withParam("auattachedwiki", ParamValue.Single(value))
 
-  /** `auexcludenamed`: boolean. */
+  /** Exclude users of named accounts.
+    *
+    * `auexcludenamed`: boolean.
+    */
   def excludenamed(): AllUsersParams = withParam("auexcludenamed", ParamValue.Flag)
 
   /** `auexcludenamed` when `on`, else left out. */
   def excludenamed(on: Boolean): AllUsersParams =
     if on then withParam("auexcludenamed", ParamValue.Flag) else without("auexcludenamed")
 
-  /** `auexcludetemp`: boolean. */
+  /** Exclude users of temporary accounts.
+    *
+    * `auexcludetemp`: boolean.
+    */
   def excludetemp(): AllUsersParams = withParam("auexcludetemp", ParamValue.Flag)
 
   /** `auexcludetemp` when `on`, else left out. */
@@ -606,12 +660,27 @@ object AllUsersParams:
 
   /** Values of `auprop`. */
   enum Prop extends WireValue:
+    /** Adds the information about a current block on the user. */
     case Blockinfo
+
+    /** Adds the central IDs and attachment status for the user. */
     case Centralids
+
+    /** Adds the edit count of the user. */
     case Editcount
+
+    /** Lists groups that the user is in. This uses more server resources and may return fewer
+      * results than the limit.
+      */
     case Groups
+
+    /** Lists all the groups the user is automatically in. */
     case Implicitgroups
+
+    /** Adds the timestamp of when the user registered if available (may be blank). */
     case Registration
+
+    /** Lists rights that the user has. */
     case Rights
     def wire: String = AllUsersParams.Prop.wires(ordinal)
 

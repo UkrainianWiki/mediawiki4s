@@ -1,0 +1,48 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-none-summary",
+        "params": [
+          "",
+          "none",
+          "none"
+        ]
+      },
+      {
+        "key": "apihelp-none-extended-description",
+        "params": [
+          "",
+          "none",
+          "none"
+        ]
+      }
+    ],
+    "text": "Output nothing.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-format-example-generic",
+            "params": [
+              "NONE",
+              "",
+              "none",
+              "none"
+            ]
+          }
+        ],
+        "text": "Return the query result in the NONE format."
+      },
+      "query": "action=query&meta=siteinfo&siprop=namespaces&format=none"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Data_formats"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [],
+  "path": "none"
+}

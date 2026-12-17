@@ -11,23 +11,47 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+embeddedin` (prefix `ei`). */
+/** Find all pages that embed (transclude) the given title.
+  *
+  * Parameters of `query+embeddedin` (prefix `ei`).
+  *
+  * Examples:
+  *   - `action=query&list=embeddedin&eititle=Template:Stub`
+  *   - `action=query&generator=embeddedin&geititle=Template:Stub&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Embeddedin]]
+  */
 final class EmbeddedInParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): EmbeddedInParams =
     new EmbeddedInParams(ParamsSupport.put(underlying, name, value))
 
-  /** `eititle`: string. */
+  /** Title to search. Cannot be used together with eipageid.
+    *
+    * `eititle`: string.
+    */
   def title(value: String): EmbeddedInParams = withParam("eititle", ParamValue.Single(value))
 
-  /** `eipageid`: integer. */
+  /** Page ID to search. Cannot be used together with eititle.
+    *
+    * `eipageid`: integer.
+    */
   def pageid(value: Long): EmbeddedInParams =
     withParam("eipageid", ParamValue.Single(value.toString))
 
-  /** `eicontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `eicontinue`: string.
+    */
   def continue(value: String): EmbeddedInParams = withParam("eicontinue", ParamValue.Single(value))
 
-  /** `einamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** The namespace to enumerate.
+    *
+    * `einamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): EmbeddedInParams =
     withParam("einamespace", ParamValue.Multi(values.map(_.toString)))
@@ -35,15 +59,24 @@ final class EmbeddedInParams private (private val underlying: Vector[(String, Pa
   /** `einamespace` = `*`: every value. */
   def namespaceAll(): EmbeddedInParams = withParam("einamespace", ParamValue.Single("*"))
 
-  /** `eidir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `eidir`: enum; default `ascending`.
+    */
   def dir(value: EmbeddedInParams.Dir): EmbeddedInParams =
     withParam("eidir", ParamValue.Single(value.wire))
 
-  /** `eifilterredir`: enum; default `all`. */
+  /** How to filter for redirects.
+    *
+    * `eifilterredir`: enum; default `all`.
+    */
   def filterredir(value: EmbeddedInParams.Filterredir): EmbeddedInParams =
     withParam("eifilterredir", ParamValue.Single(value.wire))
 
-  /** `eilimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total pages to return.
+    *
+    * `eilimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): EmbeddedInParams = withParam("eilimit", ParamValue.Single(n.toString))
 
   /** `eilimit` = `max`: the highest limit the user may use. */

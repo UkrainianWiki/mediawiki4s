@@ -1,0 +1,88 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-unlinkaccount-summary",
+        "params": [
+          "",
+          "unlinkaccount",
+          "unlinkaccount"
+        ]
+      },
+      {
+        "key": "apihelp-unlinkaccount-extended-description",
+        "params": [
+          "",
+          "unlinkaccount",
+          "unlinkaccount"
+        ]
+      }
+    ],
+    "text": "Remove a linked third-party account from the current user.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-unlinkaccount-example-simple",
+            "params": [
+              "",
+              "unlinkaccount",
+              "unlinkaccount"
+            ]
+          }
+        ],
+        "text": "Attempt to remove the current user's link for the provider associated with <kbd>FooAuthenticationRequest</kbd>."
+      },
+      "query": "action=unlinkaccount&request=FooAuthenticationRequest&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Manage_authentication_data"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-request",
+            "params": [
+              "unlink",
+              "",
+              "request",
+              "unlinkaccount",
+              "unlinkaccount"
+            ]
+          }
+        ],
+        "text": "Use this authentication request, by the <samp>id</samp> returned from <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> with <kbd>amirequestsfor=unlink</kbd>."
+      },
+      "info": [],
+      "name": "request",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "unlinkaccount",
+              "unlinkaccount"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "unlinkaccount"
+}

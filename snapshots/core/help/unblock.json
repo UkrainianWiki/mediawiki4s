@@ -1,0 +1,198 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-unblock-summary",
+        "params": [
+          "",
+          "unblock",
+          "unblock"
+        ]
+      },
+      {
+        "key": "apihelp-unblock-extended-description",
+        "params": [
+          "",
+          "unblock",
+          "unblock"
+        ]
+      }
+    ],
+    "text": "Unblock a user.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-unblock-example-id",
+            "params": [
+              "",
+              "unblock",
+              "unblock"
+            ]
+          }
+        ],
+        "text": "Unblock block ID #<kbd>105</kbd>."
+      },
+      "query": "action=unblock&id=105"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-unblock-example-user",
+            "params": [
+              "",
+              "unblock",
+              "unblock"
+            ]
+          }
+        ],
+        "text": "Unblock user <kbd>Bob</kbd> with reason <kbd>Sorry Bob</kbd>."
+      },
+      "query": "action=unblock&user=Bob&reason=Sorry%20Bob"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Block"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-unblock-param-id",
+            "params": [
+              "",
+              "id",
+              "unblock",
+              "unblock"
+            ]
+          }
+        ],
+        "text": "ID of the block to unblock (obtained through <kbd>list=blocks</kbd>). Cannot be used together with <var>user</var>."
+      },
+      "info": [],
+      "name": "id",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-unblock-param-user",
+            "params": [
+              "",
+              "user",
+              "unblock",
+              "unblock"
+            ]
+          }
+        ],
+        "text": "User to unblock. Cannot be used together with <var>id</var>."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-unblock-param-userid",
+            "params": [
+              "",
+              "userid",
+              "unblock",
+              "unblock"
+            ]
+          }
+        ],
+        "text": "Specify <kbd>user=#<var>ID</var></kbd> instead."
+      },
+      "info": [],
+      "name": "userid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-unblock-param-reason",
+            "params": [
+              "",
+              "reason",
+              "unblock",
+              "unblock"
+            ]
+          }
+        ],
+        "text": "Reason for unblock."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-unblock-param-tags",
+            "params": [
+              "",
+              "tags",
+              "unblock",
+              "unblock"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the entry in the block log."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-unblock-param-watchuser",
+            "params": [
+              "",
+              "watchuser",
+              "unblock",
+              "unblock"
+            ]
+          }
+        ],
+        "text": "Watch the user's or IP address's user and talk pages."
+      },
+      "info": [],
+      "name": "watchuser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "unblock",
+              "unblock"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "unblock"
+}

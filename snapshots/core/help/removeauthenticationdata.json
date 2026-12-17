@@ -1,0 +1,88 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-removeauthenticationdata-summary",
+        "params": [
+          "",
+          "removeauthenticationdata",
+          "removeauthenticationdata"
+        ]
+      },
+      {
+        "key": "apihelp-removeauthenticationdata-extended-description",
+        "params": [
+          "",
+          "removeauthenticationdata",
+          "removeauthenticationdata"
+        ]
+      }
+    ],
+    "text": "Remove authentication data for the current user.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-removeauthenticationdata-example-simple",
+            "params": [
+              "",
+              "removeauthenticationdata",
+              "removeauthenticationdata"
+            ]
+          }
+        ],
+        "text": "Attempt to remove the current user's data for <kbd>FooAuthenticationRequest</kbd>."
+      },
+      "query": "action=removeauthenticationdata&request=FooAuthenticationRequest&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Manage_authentication_data"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-request",
+            "params": [
+              "remove",
+              "",
+              "request",
+              "removeauthenticationdata",
+              "removeauthenticationdata"
+            ]
+          }
+        ],
+        "text": "Use this authentication request, by the <samp>id</samp> returned from <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> with <kbd>amirequestsfor=remove</kbd>."
+      },
+      "info": [],
+      "name": "request",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "removeauthenticationdata",
+              "removeauthenticationdata"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "removeauthenticationdata"
+}

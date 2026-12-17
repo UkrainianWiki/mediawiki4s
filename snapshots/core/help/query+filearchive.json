@@ -1,0 +1,436 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+filearchive-summary",
+        "params": [
+          "fa",
+          "filearchive",
+          "query+filearchive"
+        ]
+      },
+      {
+        "key": "apihelp-query+filearchive-extended-description",
+        "params": [
+          "fa",
+          "filearchive",
+          "query+filearchive"
+        ]
+      }
+    ],
+    "text": "Enumerate all deleted files sequentially.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filearchive-example-simple",
+            "params": [
+              "fa",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "Show a list of all deleted files."
+      },
+      "query": "action=query&list=filearchive"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Filearchive"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filearchive-param-from",
+            "params": [
+              "fa",
+              "from",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "The image title to start enumerating from."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filearchive-param-to",
+            "params": [
+              "fa",
+              "to",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "The image title to stop enumerating at."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filearchive-param-prefix",
+            "params": [
+              "fa",
+              "prefix",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "Search for all image titles that begin with this value."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filearchive-param-dir",
+            "params": [
+              "fa",
+              "dir",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filearchive-param-sha1",
+            "params": [
+              "fa",
+              "sha1",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "SHA1 hash of image. Overrides fasha1base36."
+      },
+      "info": [],
+      "name": "sha1",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filearchive-param-sha1base36",
+            "params": [
+              "fa",
+              "sha1base36",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "SHA1 hash of image in base 36 (used in MediaWiki)."
+      },
+      "info": [],
+      "name": "sha1base36",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filearchive-param-prop",
+            "params": [
+              "fa",
+              "prop",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "Which image information to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-archivename",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "archivename"
+                ]
+              }
+            ],
+            "text": "Adds the filename of the archive version for non-latest versions."
+          },
+          "value": "archivename"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-bitdepth",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "bitdepth"
+                ]
+              }
+            ],
+            "text": "Adds the bit depth of the version."
+          },
+          "value": "bitdepth"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-description",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "description"
+                ]
+              }
+            ],
+            "text": "Adds description of the image version."
+          },
+          "value": "description"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-dimensions",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "dimensions"
+                ]
+              }
+            ],
+            "text": "Alias for size."
+          },
+          "value": "dimensions"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-mediatype",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "mediatype"
+                ]
+              }
+            ],
+            "text": "Adds the media type of the image."
+          },
+          "value": "mediatype"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-metadata",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "metadata"
+                ]
+              }
+            ],
+            "text": "Lists Exif metadata for the version of the image."
+          },
+          "value": "metadata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-mime",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "mime"
+                ]
+              }
+            ],
+            "text": "Adds MIME of the image."
+          },
+          "value": "mime"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-parseddescription",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "parseddescription"
+                ]
+              }
+            ],
+            "text": "Parse the description of the version."
+          },
+          "value": "parseddescription"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-sha1",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "sha1"
+                ]
+              }
+            ],
+            "text": "Adds SHA-1 hash for the image."
+          },
+          "value": "sha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-size",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Adds the size of the image in bytes and the height, width and page count (if applicable)."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-timestamp",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds timestamp for the uploaded version."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+filearchive-paramvalue-prop-user",
+                "params": [
+                  "fa",
+                  "prop",
+                  "filearchive",
+                  "query+filearchive",
+                  "user"
+                ]
+              }
+            ],
+            "text": "Adds user who uploaded the image version."
+          },
+          "value": "user"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+filearchive-param-limit",
+            "params": [
+              "fa",
+              "limit",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "How many images to return in total."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "fa",
+              "continue",
+              "filearchive",
+              "query+filearchive"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+filearchive"
+}

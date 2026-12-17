@@ -10,13 +10,31 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `query+prefixsearch` (prefix `ps`). */
+/** Perform a prefix search for page titles.
+  *
+  * Despite the similarity in names, this module is not intended to be equivalent to
+  * Special:PrefixIndex; for that, see
+  * `[[Special:ApiHelp/query+allpages|action=query&list=allpages]]` with the `apprefix` parameter.
+  * The purpose of this module is similar to `[[Special:ApiHelp/opensearch|action=opensearch]]`: to
+  * take user input and provide the best-matching titles. Depending on the search engine backend,
+  * this might include typo correction, redirect avoidance, or other heuristics.
+  *
+  * Parameters of `query+prefixsearch` (prefix `ps`).
+  *
+  * Examples:
+  *   - `action=query&list=prefixsearch&pssearch=meaning`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Prefixsearch]]
+  */
 final class PrefixSearchParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): PrefixSearchParams =
     new PrefixSearchParams(ParamsSupport.put(underlying, name, value))
 
-  /** `psnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Namespaces to search. Ignored if `pssearch` begins with a valid namespace prefix.
+    *
+    * `psnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `0`.
     */
   @varargs
@@ -26,13 +44,21 @@ final class PrefixSearchParams private (private val underlying: Vector[(String, 
   /** `psnamespace` = `*`: every value. */
   def namespaceAll(): PrefixSearchParams = withParam("psnamespace", ParamValue.Single("*"))
 
-  /** `pslimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** Maximum number of results to return.
+    *
+    * `pslimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): PrefixSearchParams = withParam("pslimit", ParamValue.Single(n.toString))
 
   /** `pslimit` = `max`: the highest limit the user may use. */
   def limitMax(): PrefixSearchParams = withParam("pslimit", ParamValue.Single("max"))
 
-  /** `psoffset`: integer; at least 0; default `0`. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `psoffset`: integer; at least 0; default `0`.
+    */
   def offset(value: Long): PrefixSearchParams =
     withParam("psoffset", ParamValue.Single(value.toString))
 
@@ -56,7 +82,11 @@ final class PrefixSearchParams private (private val underlying: Vector[(String, 
 
 object PrefixSearchParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param search
+    *   Search string.
+    */
   def apply(search: String): PrefixSearchParams =
     new PrefixSearchParams(
       Vector(

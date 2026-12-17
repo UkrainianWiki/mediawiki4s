@@ -9,22 +9,47 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `login` (prefix `lg`). */
+/** Log in and get authentication cookies.
+  *
+  * This action should only be used in combination with Special:BotPasswords; use for main-account
+  * login is deprecated and may fail without warning. To safely log in to the main account, use
+  * `[[Special:ApiHelp/clientlogin|action=clientlogin]]`.
+  *
+  * Parameters of `login` (prefix `lg`).
+  *
+  * Examples:
+  *   - `action=login&lgname=user&lgpassword=password&lgtoken=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Login]]
+  */
 final class LoginParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): LoginParams =
     new LoginParams(ParamsSupport.put(underlying, name, value))
 
-  /** `lgname`: string. */
+  /** Username.
+    *
+    * `lgname`: string.
+    */
   def name(value: String): LoginParams = withParam("lgname", ParamValue.Single(value))
 
-  /** `lgpassword`: password; sensitive. */
+  /** Password.
+    *
+    * `lgpassword`: password; sensitive.
+    */
   def password(value: String): LoginParams = withParam("lgpassword", ParamValue.Single(value))
 
-  /** `lgdomain`: string. */
+  /** Domain (optional).
+    *
+    * `lgdomain`: string.
+    */
   def domain(value: String): LoginParams = withParam("lgdomain", ParamValue.Single(value))
 
-  /** `lgtoken`: string; sensitive. */
+  /** A "login" token retrieved from [[TokensParams]]
+    *
+    * `lgtoken`: string; sensitive.
+    */
   def token(value: String): LoginParams = withParam("lgtoken", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

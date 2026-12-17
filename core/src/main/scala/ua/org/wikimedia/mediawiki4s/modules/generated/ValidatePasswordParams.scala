@@ -9,19 +9,41 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `validatepassword`. */
+/** Validate a password against the wiki's password policies.
+  *
+  * Validity is reported as `Good` if the password is acceptable, `Change` if the password may be
+  * used for login but must be changed, or `Invalid` if the password is not usable.
+  *
+  * Parameters of `validatepassword`.
+  *
+  * Examples:
+  *   - `action=validatepassword&password=foobar`
+  *   - `action=validatepassword&password=querty&user=Example`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Validatepassword]]
+  */
 final class ValidatePasswordParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ValidatePasswordParams =
     new ValidatePasswordParams(ParamsSupport.put(underlying, name, value))
 
-  /** `user`: user; subtypes `name`, `id`. */
+  /** Username, for use when testing account creation. The named user must not exist.
+    *
+    * `user`: user; subtypes `name`, `id`.
+    */
   def user(value: String): ValidatePasswordParams = withParam("user", ParamValue.Single(value))
 
-  /** `email`: string. */
+  /** Email address, for use when testing account creation.
+    *
+    * `email`: string.
+    */
   def email(value: String): ValidatePasswordParams = withParam("email", ParamValue.Single(value))
 
-  /** `realname`: string. */
+  /** Real name, for use when testing account creation.
+    *
+    * `realname`: string.
+    */
   def realname(value: String): ValidatePasswordParams =
     withParam("realname", ParamValue.Single(value))
 
@@ -44,7 +66,11 @@ final class ValidatePasswordParams private (private val underlying: Vector[(Stri
 
 object ValidatePasswordParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param password
+    *   Password to validate.
+    */
   def apply(password: String): ValidatePasswordParams =
     new ValidatePasswordParams(
       Vector(

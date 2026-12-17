@@ -1,0 +1,233 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+categories-summary",
+        "params": [
+          "cl",
+          "categories",
+          "query+categories"
+        ]
+      },
+      {
+        "key": "apihelp-query+categories-extended-description",
+        "params": [
+          "cl",
+          "categories",
+          "query+categories"
+        ]
+      }
+    ],
+    "text": "List all categories the pages belong to.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categories-example-simple",
+            "params": [
+              "cl",
+              "categories",
+              "query+categories"
+            ]
+          }
+        ],
+        "text": "Get a list of categories the page <kbd>Albert Einstein</kbd> belongs to."
+      },
+      "query": "action=query&prop=categories&titles=Albert%20Einstein"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categories-example-generator",
+            "params": [
+              "cl",
+              "categories",
+              "query+categories"
+            ]
+          }
+        ],
+        "text": "Get information about all categories used in the page <kbd>Albert Einstein</kbd>."
+      },
+      "query": "action=query&generator=categories&titles=Albert%20Einstein&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Categories"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categories-param-prop",
+            "params": [
+              "cl",
+              "prop",
+              "categories",
+              "query+categories"
+            ]
+          }
+        ],
+        "text": "Which additional properties to get for each category:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+categories-paramvalue-prop-hidden",
+                "params": [
+                  "cl",
+                  "prop",
+                  "categories",
+                  "query+categories",
+                  "hidden"
+                ]
+              }
+            ],
+            "text": "Tags categories that are hidden with <code>_&#95;HIDDENCAT_&#95;</code>."
+          },
+          "value": "hidden"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+categories-paramvalue-prop-sortkey",
+                "params": [
+                  "cl",
+                  "prop",
+                  "categories",
+                  "query+categories",
+                  "sortkey"
+                ]
+              }
+            ],
+            "text": "Adds the sortkey (hexadecimal string) and sortkey prefix (human-readable part) for the category."
+          },
+          "value": "sortkey"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+categories-paramvalue-prop-timestamp",
+                "params": [
+                  "cl",
+                  "prop",
+                  "categories",
+                  "query+categories",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds timestamp of when the category was added."
+          },
+          "value": "timestamp"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categories-param-show",
+            "params": [
+              "cl",
+              "show",
+              "categories",
+              "query+categories"
+            ]
+          }
+        ],
+        "text": "Which kind of categories to show."
+      },
+      "info": [],
+      "name": "show",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categories-param-limit",
+            "params": [
+              "cl",
+              "limit",
+              "categories",
+              "query+categories"
+            ]
+          }
+        ],
+        "text": "How many categories to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "cl",
+              "continue",
+              "categories",
+              "query+categories"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categories-param-categories",
+            "params": [
+              "cl",
+              "categories",
+              "categories",
+              "query+categories"
+            ]
+          }
+        ],
+        "text": "Only list these categories. Useful for checking whether a certain page is in a certain category."
+      },
+      "info": [],
+      "name": "categories",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categories-param-dir",
+            "params": [
+              "cl",
+              "dir",
+              "categories",
+              "query+categories"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+categories"
+}

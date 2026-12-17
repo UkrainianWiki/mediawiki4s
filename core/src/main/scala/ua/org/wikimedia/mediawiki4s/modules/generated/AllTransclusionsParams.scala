@@ -11,7 +11,19 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+alltransclusions` (prefix `at`). */
+/** List all transclusions (pages embedded using {{x}}), including non-existing.
+  *
+  * Parameters of `query+alltransclusions` (prefix `at`).
+  *
+  * Examples:
+  *   - `action=query&list=alltransclusions&atfrom=B&atprop=ids|title`
+  *   - `action=query&list=alltransclusions&atunique=&atfrom=B`
+  *   - `action=query&generator=alltransclusions&gatunique=&gatfrom=B`
+  *   - `action=query&generator=alltransclusions&gatfrom=B`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Alltransclusions]]
+  */
 final class AllTransclusionsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllTransclusionsParams =
@@ -20,43 +32,73 @@ final class AllTransclusionsParams private (private val underlying: Vector[(Stri
   private def without(name: String): AllTransclusionsParams =
     new AllTransclusionsParams(ParamsSupport.drop(underlying, name))
 
-  /** `atcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `atcontinue`: string.
+    */
   def continue(value: String): AllTransclusionsParams =
     withParam("atcontinue", ParamValue.Single(value))
 
-  /** `atfrom`: string. */
+  /** The title of the transclusion to start enumerating from.
+    *
+    * `atfrom`: string.
+    */
   def from(value: String): AllTransclusionsParams = withParam("atfrom", ParamValue.Single(value))
 
-  /** `atto`: string. */
+  /** The title of the transclusion to stop enumerating at.
+    *
+    * `atto`: string.
+    */
   def to(value: String): AllTransclusionsParams = withParam("atto", ParamValue.Single(value))
 
-  /** `atprefix`: string. */
+  /** Search for all transcluded titles that begin with this value.
+    *
+    * `atprefix`: string.
+    */
   def prefix(value: String): AllTransclusionsParams =
     withParam("atprefix", ParamValue.Single(value))
 
-  /** `atunique`: boolean. */
+  /** Only show distinct transcluded titles. Cannot be used with atprop=ids. When used as a
+    * generator, yields target pages instead of source pages.
+    *
+    * `atunique`: boolean.
+    */
   def unique(): AllTransclusionsParams = withParam("atunique", ParamValue.Flag)
 
   /** `atunique` when `on`, else left out. */
   def unique(on: Boolean): AllTransclusionsParams =
     if on then withParam("atunique", ParamValue.Flag) else without("atunique")
 
-  /** `atprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `title`. */
+  /** Which pieces of information to include.
+    *
+    * `atprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `title`.
+    */
   @varargs
   def prop(values: AllTransclusionsParams.Prop*): AllTransclusionsParams =
     withParam("atprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `atnamespace`: namespace; default `10`. */
+  /** The namespace to enumerate.
+    *
+    * `atnamespace`: namespace; default `10`.
+    */
   def namespace(value: Int): AllTransclusionsParams =
     withParam("atnamespace", ParamValue.Single(value.toString))
 
-  /** `atlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total items to return.
+    *
+    * `atlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): AllTransclusionsParams = withParam("atlimit", ParamValue.Single(n.toString))
 
   /** `atlimit` = `max`: the highest limit the user may use. */
   def limitMax(): AllTransclusionsParams = withParam("atlimit", ParamValue.Single("max"))
 
-  /** `atdir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `atdir`: enum; default `ascending`.
+    */
   def dir(value: AllTransclusionsParams.Dir): AllTransclusionsParams =
     withParam("atdir", ParamValue.Single(value.wire))
 
@@ -114,7 +156,10 @@ object AllTransclusionsParams:
 
   /** Values of `atprop`. */
   enum Prop extends WireValue:
+    /** Adds the page ID of the transcluding page (cannot be used with atunique). */
     case Ids
+
+    /** Adds the title of the transclusion. */
     case Title
     def wire: String = AllTransclusionsParams.Prop.wires(ordinal)
 

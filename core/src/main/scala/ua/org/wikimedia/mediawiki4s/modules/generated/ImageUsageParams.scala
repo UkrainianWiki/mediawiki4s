@@ -11,7 +11,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+imageusage` (prefix `iu`). */
+/** Find all pages that use the given image title.
+  *
+  * Parameters of `query+imageusage` (prefix `iu`).
+  *
+  * Examples:
+  *   - `action=query&list=imageusage&iutitle=File:Albert%20Einstein%20Head.jpg`
+  *   - `action=query&generator=imageusage&giutitle=File:Albert%20Einstein%20Head.jpg&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Imageusage]]
+  */
 final class ImageUsageParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ImageUsageParams =
@@ -20,17 +30,31 @@ final class ImageUsageParams private (private val underlying: Vector[(String, Pa
   private def without(name: String): ImageUsageParams =
     new ImageUsageParams(ParamsSupport.drop(underlying, name))
 
-  /** `iutitle`: string. */
+  /** Title to search. Cannot be used together with iupageid.
+    *
+    * `iutitle`: string.
+    */
   def title(value: String): ImageUsageParams = withParam("iutitle", ParamValue.Single(value))
 
-  /** `iupageid`: integer. */
+  /** Page ID to search. Cannot be used together with iutitle.
+    *
+    * `iupageid`: integer.
+    */
   def pageid(value: Long): ImageUsageParams =
     withParam("iupageid", ParamValue.Single(value.toString))
 
-  /** `iucontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `iucontinue`: string.
+    */
   def continue(value: String): ImageUsageParams = withParam("iucontinue", ParamValue.Single(value))
 
-  /** `iunamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** The namespace to enumerate.
+    *
+    * `iunamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): ImageUsageParams =
     withParam("iunamespace", ParamValue.Multi(values.map(_.toString)))
@@ -38,21 +62,36 @@ final class ImageUsageParams private (private val underlying: Vector[(String, Pa
   /** `iunamespace` = `*`: every value. */
   def namespaceAll(): ImageUsageParams = withParam("iunamespace", ParamValue.Single("*"))
 
-  /** `iudir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `iudir`: enum; default `ascending`.
+    */
   def dir(value: ImageUsageParams.Dir): ImageUsageParams =
     withParam("iudir", ParamValue.Single(value.wire))
 
-  /** `iufilterredir`: enum; default `all`. */
+  /** How to filter for redirects. If set to nonredirects when iuredirect is enabled, this is only
+    * applied to the second level.
+    *
+    * `iufilterredir`: enum; default `all`.
+    */
   def filterredir(value: ImageUsageParams.Filterredir): ImageUsageParams =
     withParam("iufilterredir", ParamValue.Single(value.wire))
 
-  /** `iulimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total pages to return. If `iuredirect` is enabled, the limit applies to each level
+    * separately (which means up to 2 &#42; `iulimit` results may be returned).
+    *
+    * `iulimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): ImageUsageParams = withParam("iulimit", ParamValue.Single(n.toString))
 
   /** `iulimit` = `max`: the highest limit the user may use. */
   def limitMax(): ImageUsageParams = withParam("iulimit", ParamValue.Single("max"))
 
-  /** `iuredirect`: boolean. */
+  /** If linking page is a redirect, find all pages that link to that redirect as well. Maximum
+    * limit is halved.
+    *
+    * `iuredirect`: boolean.
+    */
   def redirect(): ImageUsageParams = withParam("iuredirect", ParamValue.Flag)
 
   /** `iuredirect` when `on`, else left out. */

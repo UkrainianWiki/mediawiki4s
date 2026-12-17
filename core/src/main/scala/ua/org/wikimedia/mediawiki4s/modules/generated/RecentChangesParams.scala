@@ -13,7 +13,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+recentchanges` (prefix `rc`). */
+/** Enumerate recent changes.
+  *
+  * Parameters of `query+recentchanges` (prefix `rc`).
+  *
+  * Examples:
+  *   - `action=query&list=recentchanges`
+  *   - `action=query&generator=recentchanges&grcshow=!patrolled&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Recentchanges]]
+  */
 final class RecentChangesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): RecentChangesParams =
@@ -22,19 +32,31 @@ final class RecentChangesParams private (private val underlying: Vector[(String,
   private def without(name: String): RecentChangesParams =
     new RecentChangesParams(ParamsSupport.drop(underlying, name))
 
-  /** `rcstart`: timestamp. */
+  /** The timestamp to start enumerating from.
+    *
+    * `rcstart`: timestamp.
+    */
   def start(value: Instant): RecentChangesParams =
     withParam("rcstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `rcend`: timestamp. */
+  /** The timestamp to end enumerating.
+    *
+    * `rcend`: timestamp.
+    */
   def end(value: Instant): RecentChangesParams =
     withParam("rcend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `rcdir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `rcdir`: enum; default `older`.
+    */
   def dir(value: RecentChangesParams.Dir): RecentChangesParams =
     withParam("rcdir", ParamValue.Single(value.wire))
 
-  /** `rcnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Filter changes to only these namespaces.
+    *
+    * `rcnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): RecentChangesParams =
     withParam("rcnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -42,63 +64,101 @@ final class RecentChangesParams private (private val underlying: Vector[(String,
   /** `rcnamespace` = `*`: every value. */
   def namespaceAll(): RecentChangesParams = withParam("rcnamespace", ParamValue.Single("*"))
 
-  /** `rcuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Only list changes by this user.
+    *
+    * `rcuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def user(value: String): RecentChangesParams = withParam("rcuser", ParamValue.Single(value))
 
-  /** `rcexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Don't list changes by this user.
+    *
+    * `rcexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def excludeuser(value: String): RecentChangesParams =
     withParam("rcexcludeuser", ParamValue.Single(value))
 
-  /** `rctag`: string. */
+  /** Only list changes tagged with this tag.
+    *
+    * `rctag`: string.
+    */
   def tag(value: String): RecentChangesParams = withParam("rctag", ParamValue.Single(value))
 
-  /** `rcprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Include additional pieces of information.
+    *
+    * `rcprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `title|timestamp|ids`.
     */
   @varargs
   def prop(values: RecentChangesParams.Prop*): RecentChangesParams =
     withParam("rcprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `rcshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show only items that meet these criteria. For example, to see only minor edits done by
+    * logged-in users, set rcshow=minor|!anon.
+    *
+    * `rcshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: RecentChangesParams.Show*): RecentChangesParams =
     withParam("rcshow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `rclimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total changes to return.
+    *
+    * `rclimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): RecentChangesParams = withParam("rclimit", ParamValue.Single(n.toString))
 
   /** `rclimit` = `max`: the highest limit the user may use. */
   def limitMax(): RecentChangesParams = withParam("rclimit", ParamValue.Single("max"))
 
-  /** `rctype`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which types of changes to show.
+    *
+    * `rctype`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `edit|new|log|categorize`.
     */
   @varargs
   def `type`(values: RecentChangesParams.Type*): RecentChangesParams =
     withParam("rctype", ParamValue.Multi(values.map(_.wire)))
 
-  /** `rctoponly`: boolean. */
+  /** Only list changes which are the latest revision.
+    *
+    * `rctoponly`: boolean.
+    */
   def toponly(): RecentChangesParams = withParam("rctoponly", ParamValue.Flag)
 
   /** `rctoponly` when `on`, else left out. */
   def toponly(on: Boolean): RecentChangesParams =
     if on then withParam("rctoponly", ParamValue.Flag) else without("rctoponly")
 
-  /** `rctitle`: string. */
+  /** Filter entries to those related to a page.
+    *
+    * `rctitle`: string.
+    */
   def title(value: String): RecentChangesParams = withParam("rctitle", ParamValue.Single(value))
 
-  /** `rccontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `rccontinue`: string.
+    */
   def continue(value: String): RecentChangesParams =
     withParam("rccontinue", ParamValue.Single(value))
 
-  /** `rcgeneraterevisions`: boolean. */
+  /** When being used as a generator, generate revision IDs rather than titles. Recent change
+    * entries without associated revision IDs (e.g. most log entries) will generate nothing.
+    *
+    * `rcgeneraterevisions`: boolean.
+    */
   def generaterevisions(): RecentChangesParams = withParam("rcgeneraterevisions", ParamValue.Flag)
 
   /** `rcgeneraterevisions` when `on`, else left out. */
   def generaterevisions(on: Boolean): RecentChangesParams =
     if on then withParam("rcgeneraterevisions", ParamValue.Flag) else without("rcgeneraterevisions")
 
-  /** `rcslot`: enum. */
+  /** Only list changes that touch the named slot.
+    *
+    * `rcslot`: enum.
+    */
   def slot(value: String | RecentChangesParams.Slot): RecentChangesParams =
     withParam("rcslot", ParamValue.Single(ParamsSupport.wire(value)))
 
@@ -208,7 +268,10 @@ object RecentChangesParams:
 
   /** Values of `rcdir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: rcstart has to be before rcend. */
     case Newer
+
+    /** List newest first (default). Note: rcstart has to be later than rcend. */
     case Older
     def wire: String = RecentChangesParams.Dir.wires(ordinal)
 
@@ -218,19 +281,56 @@ object RecentChangesParams:
 
   /** Values of `rcprop`. */
   enum Prop extends WireValue:
+    /** Adds the comment for the edit. If the comment has been revision deleted, a `commenthidden`
+      * property will be returned.
+      */
     case Comment
+
+    /** Adds flags for the edit. */
     case Flags
+
+    /** Adds the page ID, recent changes ID and the new and old revision ID. */
     case Ids
+
+    /** Adds log information (log ID, log type, etc) to log entries. */
     case Loginfo
+
+    /** Adds the parsed comment for the edit. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** Tags patrollable edits as being patrolled or unpatrolled. */
     case Patrolled
+
+    /** Tags edit if page is a redirect. */
     case Redirect
+
+    /** Adds the content checksum for entries associated with a revision. If the content has been
+      * revision deleted, a `sha1hidden` property will be returned.
+      */
     case Sha1
+
+    /** Adds the new and old page length in bytes. */
     case Sizes
+
+    /** Lists tags for the entry. */
     case Tags
+
+    /** Adds timestamp of the edit. */
     case Timestamp
+
+    /** Adds the page title of the edit. */
     case Title
+
+    /** Adds the user responsible for the edit and tags if they are an IP. If the user has been
+      * revision deleted, a `userhidden` property will be returned.
+      */
     case User
+
+    /** Adds the user ID responsible for the edit. If the user has been revision deleted, a
+      * `userhidden` property will be returned.
+      */
     case Userid
     def wire: String = RecentChangesParams.Prop.wires(ordinal)
 

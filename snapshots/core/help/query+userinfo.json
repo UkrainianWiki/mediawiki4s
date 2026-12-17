@@ -1,0 +1,447 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+userinfo-summary",
+        "params": [
+          "ui",
+          "userinfo",
+          "query+userinfo"
+        ]
+      },
+      {
+        "key": "apihelp-query+userinfo-extended-description",
+        "params": [
+          "ui",
+          "userinfo",
+          "query+userinfo"
+        ]
+      }
+    ],
+    "text": "Get information about the current user.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+userinfo-example-simple",
+            "params": [
+              "ui",
+              "userinfo",
+              "query+userinfo"
+            ]
+          }
+        ],
+        "text": "Get information about the current user."
+      },
+      "query": "action=query&meta=userinfo"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+userinfo-example-data",
+            "params": [
+              "ui",
+              "userinfo",
+              "query+userinfo"
+            ]
+          }
+        ],
+        "text": "Get additional information about the current user."
+      },
+      "query": "action=query&meta=userinfo&uiprop=blockinfo|groups|rights|hasmsg"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Userinfo"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+userinfo-param-prop",
+            "params": [
+              "ui",
+              "prop",
+              "userinfo",
+              "query+userinfo"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-acceptlang",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "acceptlang"
+                ]
+              }
+            ],
+            "text": "Echoes the <code>Accept-Language</code> header sent by the client in a structured format."
+          },
+          "value": "acceptlang"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-blockinfo",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "blockinfo"
+                ]
+              }
+            ],
+            "text": "Tags if the current user is blocked, by whom, and for what reason."
+          },
+          "value": "blockinfo"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-cancreateaccount",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "cancreateaccount"
+                ]
+              }
+            ],
+            "text": "Indicates whether the user is allowed to create accounts. To check whether some specific account can be created, use [[Special:ApiHelp/query+users|<kbd>action=query&list=users&usprop=cancreate</kbd>]]."
+          },
+          "value": "cancreateaccount"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-centralids",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "centralids"
+                ]
+              }
+            ],
+            "text": "Adds the central IDs and attachment status for the user."
+          },
+          "value": "centralids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-changeablegroups",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "changeablegroups"
+                ]
+              }
+            ],
+            "text": "Lists the groups the current user can add to and remove from."
+          },
+          "value": "changeablegroups"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-editcount",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "editcount"
+                ]
+              }
+            ],
+            "text": "Adds the current user's edit count."
+          },
+          "value": "editcount"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-email",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "email"
+                ]
+              }
+            ],
+            "text": "Adds the user's email address and email authentication date."
+          },
+          "value": "email"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-groupmemberships",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "groupmemberships"
+                ]
+              }
+            ],
+            "text": "Lists groups that the current user has been explicitly assigned to, including the expiry date of each group membership."
+          },
+          "value": "groupmemberships"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-groups",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "groups"
+                ]
+              }
+            ],
+            "text": "Lists all the groups the current user belongs to."
+          },
+          "value": "groups"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-hasmsg",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "hasmsg"
+                ]
+              }
+            ],
+            "text": "Adds a tag <samp>messages</samp> if the current user has pending messages."
+          },
+          "value": "hasmsg"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-implicitgroups",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "implicitgroups"
+                ]
+              }
+            ],
+            "text": "Lists all the groups the current user is automatically a member of."
+          },
+          "value": "implicitgroups"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-latestcontrib",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "latestcontrib"
+                ]
+              }
+            ],
+            "text": "Adds the date of user's latest contribution."
+          },
+          "value": "latestcontrib"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-options",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "options"
+                ]
+              }
+            ],
+            "text": "Lists all preferences the current user has set."
+          },
+          "value": "options"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-ratelimits",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "ratelimits"
+                ]
+              }
+            ],
+            "text": "Lists all rate limits applying to the current user."
+          },
+          "value": "ratelimits"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-realname",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "realname"
+                ]
+              }
+            ],
+            "text": "Adds the user's real name."
+          },
+          "value": "realname"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-registrationdate",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "registrationdate"
+                ]
+              }
+            ],
+            "text": "Adds the user's registration date."
+          },
+          "value": "registrationdate"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-rights",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "rights"
+                ]
+              }
+            ],
+            "text": "Lists all the rights the current user has."
+          },
+          "value": "rights"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-theoreticalratelimits",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "theoreticalratelimits"
+                ]
+              }
+            ],
+            "text": "Lists all rate limits that would apply to the current user if they were not exempt from all ratelimits based on user rights or ip"
+          },
+          "value": "theoreticalratelimits"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-unreadcount",
+                "params": [
+                  999,
+                  "1000+",
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "unreadcount"
+                ]
+              }
+            ],
+            "text": "Adds the count of unread pages on the user's watchlist (maximum 999; returns <samp>1000+</samp> if more)."
+          },
+          "value": "unreadcount"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+userinfo-param-attachedwiki",
+            "params": [
+              "ui",
+              "attachedwiki",
+              "userinfo",
+              "query+userinfo"
+            ]
+          }
+        ],
+        "text": "With <kbd>uiprop=centralids</kbd>, indicate whether the user is attached with the wiki identified by this ID."
+      },
+      "info": [],
+      "name": "attachedwiki",
+      "values": []
+    }
+  ],
+  "path": "query+userinfo"
+}

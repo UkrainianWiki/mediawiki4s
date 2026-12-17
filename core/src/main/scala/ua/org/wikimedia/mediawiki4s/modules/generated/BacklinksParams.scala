@@ -11,7 +11,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+backlinks` (prefix `bl`). */
+/** Find all pages that link to the given page.
+  *
+  * Parameters of `query+backlinks` (prefix `bl`).
+  *
+  * Examples:
+  *   - `action=query&list=backlinks&bltitle=Main%20Page`
+  *   - `action=query&generator=backlinks&gbltitle=Main%20Page&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Backlinks]]
+  */
 final class BacklinksParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): BacklinksParams =
@@ -20,17 +30,31 @@ final class BacklinksParams private (private val underlying: Vector[(String, Par
   private def without(name: String): BacklinksParams =
     new BacklinksParams(ParamsSupport.drop(underlying, name))
 
-  /** `bltitle`: string. */
+  /** Title to search. Cannot be used together with `blpageid`.
+    *
+    * `bltitle`: string.
+    */
   def title(value: String): BacklinksParams = withParam("bltitle", ParamValue.Single(value))
 
-  /** `blpageid`: integer. */
+  /** Page ID to search. Cannot be used together with `bltitle`.
+    *
+    * `blpageid`: integer.
+    */
   def pageid(value: Long): BacklinksParams =
     withParam("blpageid", ParamValue.Single(value.toString))
 
-  /** `blcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `blcontinue`: string.
+    */
   def continue(value: String): BacklinksParams = withParam("blcontinue", ParamValue.Single(value))
 
-  /** `blnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** The namespace to enumerate.
+    *
+    * `blnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): BacklinksParams =
     withParam("blnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -38,21 +62,36 @@ final class BacklinksParams private (private val underlying: Vector[(String, Par
   /** `blnamespace` = `*`: every value. */
   def namespaceAll(): BacklinksParams = withParam("blnamespace", ParamValue.Single("*"))
 
-  /** `bldir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `bldir`: enum; default `ascending`.
+    */
   def dir(value: BacklinksParams.Dir): BacklinksParams =
     withParam("bldir", ParamValue.Single(value.wire))
 
-  /** `blfilterredir`: enum; default `all`. */
+  /** How to filter for redirects. If set to `nonredirects` when `blredirect` is enabled, this is
+    * only applied to the second level.
+    *
+    * `blfilterredir`: enum; default `all`.
+    */
   def filterredir(value: BacklinksParams.Filterredir): BacklinksParams =
     withParam("blfilterredir", ParamValue.Single(value.wire))
 
-  /** `bllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total pages to return. If `blredirect` is enabled, the limit applies to each level
+    * separately (which means up to 2 &#42; `bllimit` results may be returned).
+    *
+    * `bllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): BacklinksParams = withParam("bllimit", ParamValue.Single(n.toString))
 
   /** `bllimit` = `max`: the highest limit the user may use. */
   def limitMax(): BacklinksParams = withParam("bllimit", ParamValue.Single("max"))
 
-  /** `blredirect`: boolean. */
+  /** If linking page is a redirect, find all pages that link to that redirect as well. Maximum
+    * limit is halved.
+    *
+    * `blredirect`: boolean.
+    */
   def redirect(): BacklinksParams = withParam("blredirect", ParamValue.Flag)
 
   /** `blredirect` when `on`, else left out. */

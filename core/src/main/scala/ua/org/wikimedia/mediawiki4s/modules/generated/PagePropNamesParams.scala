@@ -8,17 +8,34 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `query+pagepropnames` (prefix `ppn`). */
+/** List all page property names in use on the wiki.
+  *
+  * Parameters of `query+pagepropnames` (prefix `ppn`).
+  *
+  * Examples:
+  *   - `action=query&list=pagepropnames`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Pagepropnames]]
+  */
 final class PagePropNamesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): PagePropNamesParams =
     new PagePropNamesParams(ParamsSupport.put(underlying, name, value))
 
-  /** `ppncontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `ppncontinue`: string.
+    */
   def continue(value: String): PagePropNamesParams =
     withParam("ppncontinue", ParamValue.Single(value))
 
-  /** `ppnlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** The maximum number of names to return.
+    *
+    * `ppnlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): PagePropNamesParams = withParam("ppnlimit", ParamValue.Single(n.toString))
 
   /** `ppnlimit` = `max`: the highest limit the user may use. */

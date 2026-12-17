@@ -1,0 +1,214 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+tags-summary",
+        "params": [
+          "tg",
+          "tags",
+          "query+tags"
+        ]
+      },
+      {
+        "key": "apihelp-query+tags-extended-description",
+        "params": [
+          "tg",
+          "tags",
+          "query+tags"
+        ]
+      }
+    ],
+    "text": "List change tags.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+tags-example-simple",
+            "params": [
+              "tg",
+              "tags",
+              "query+tags"
+            ]
+          }
+        ],
+        "text": "List available tags."
+      },
+      "query": "action=query&list=tags&tgprop=displayname|description|hitcount|defined"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Tags"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "tg",
+              "continue",
+              "tags",
+              "query+tags"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+tags-param-limit",
+            "params": [
+              "tg",
+              "limit",
+              "tags",
+              "query+tags"
+            ]
+          }
+        ],
+        "text": "The maximum number of tags to list."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+tags-param-prop",
+            "params": [
+              "tg",
+              "prop",
+              "tags",
+              "query+tags"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+tags-paramvalue-prop-active",
+                "params": [
+                  "tg",
+                  "prop",
+                  "tags",
+                  "query+tags",
+                  "active"
+                ]
+              }
+            ],
+            "text": "Whether the tag is still being applied by the software, or may still be applied by users."
+          },
+          "value": "active"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+tags-paramvalue-prop-defined",
+                "params": [
+                  "tg",
+                  "prop",
+                  "tags",
+                  "query+tags",
+                  "defined"
+                ]
+              }
+            ],
+            "text": "Indicate whether the tag is defined (see <kbd>source</kbd>)."
+          },
+          "value": "defined"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+tags-paramvalue-prop-description",
+                "params": [
+                  "tg",
+                  "prop",
+                  "tags",
+                  "query+tags",
+                  "description"
+                ]
+              }
+            ],
+            "text": "Adds the description of the tag."
+          },
+          "value": "description"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+tags-paramvalue-prop-displayname",
+                "params": [
+                  "tg",
+                  "prop",
+                  "tags",
+                  "query+tags",
+                  "displayname"
+                ]
+              }
+            ],
+            "text": "Adds the displayed name of the tag. This property will be omitted for hidden tags."
+          },
+          "value": "displayname"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+tags-paramvalue-prop-hitcount",
+                "params": [
+                  "tg",
+                  "prop",
+                  "tags",
+                  "query+tags",
+                  "hitcount"
+                ]
+              }
+            ],
+            "text": "Adds the number of revisions and log entries that have this tag."
+          },
+          "value": "hitcount"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+tags-paramvalue-prop-source",
+                "params": [
+                  "tg",
+                  "prop",
+                  "tags",
+                  "query+tags",
+                  "source"
+                ]
+              }
+            ],
+            "text": "Gets the sources of the tag definition, which may include <samp>software</samp> for software-defined tags and <samp>manual</samp> for tags that may be applied manually by users."
+          },
+          "value": "source"
+        }
+      ]
+    }
+  ],
+  "path": "query+tags"
+}

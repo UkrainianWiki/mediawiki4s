@@ -11,34 +11,67 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+iwbacklinks` (prefix `iwbl`). */
+/** Find all pages that link to the given interwiki link.
+  *
+  * Can be used to find all links with a prefix, or all links to a title (with a given prefix).
+  * Using neither parameter is effectively "all interwiki links".
+  *
+  * Parameters of `query+iwbacklinks` (prefix `iwbl`).
+  *
+  * Examples:
+  *   - `action=query&list=iwbacklinks&iwbltitle=Test&iwblprefix=wikibooks`
+  *   - `action=query&generator=iwbacklinks&giwbltitle=Test&giwblprefix=wikibooks&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Iwbacklinks]]
+  */
 final class IwBacklinksParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): IwBacklinksParams =
     new IwBacklinksParams(ParamsSupport.put(underlying, name, value))
 
-  /** `iwblprefix`: string. */
+  /** Prefix for the interwiki.
+    *
+    * `iwblprefix`: string.
+    */
   def prefix(value: String): IwBacklinksParams = withParam("iwblprefix", ParamValue.Single(value))
 
-  /** `iwbltitle`: string. */
+  /** Interwiki link to search for. Must be used with `iwblblprefix`.
+    *
+    * `iwbltitle`: string.
+    */
   def title(value: String): IwBacklinksParams = withParam("iwbltitle", ParamValue.Single(value))
 
-  /** `iwblcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `iwblcontinue`: string.
+    */
   def continue(value: String): IwBacklinksParams =
     withParam("iwblcontinue", ParamValue.Single(value))
 
-  /** `iwbllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total pages to return.
+    *
+    * `iwbllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): IwBacklinksParams = withParam("iwbllimit", ParamValue.Single(n.toString))
 
   /** `iwbllimit` = `max`: the highest limit the user may use. */
   def limitMax(): IwBacklinksParams = withParam("iwbllimit", ParamValue.Single("max"))
 
-  /** `iwblprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty. */
+  /** Which properties to get.
+    *
+    * `iwblprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty.
+    */
   @varargs
   def prop(values: IwBacklinksParams.Prop*): IwBacklinksParams =
     withParam("iwblprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `iwbldir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `iwbldir`: enum; default `ascending`.
+    */
   def dir(value: IwBacklinksParams.Dir): IwBacklinksParams =
     withParam("iwbldir", ParamValue.Single(value.wire))
 
@@ -91,7 +124,10 @@ object IwBacklinksParams:
 
   /** Values of `iwblprop`. */
   enum Prop extends WireValue:
+    /** Adds the prefix of the interwiki. */
     case Iwprefix
+
+    /** Adds the title of the interwiki. */
     case Iwtitle
     def wire: String = IwBacklinksParams.Prop.wires(ordinal)
 

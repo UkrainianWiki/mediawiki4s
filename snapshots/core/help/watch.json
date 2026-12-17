@@ -1,0 +1,292 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-watch-summary",
+        "params": [
+          "",
+          "watch",
+          "watch"
+        ]
+      },
+      {
+        "key": "apihelp-watch-extended-description",
+        "params": [
+          "",
+          "watch",
+          "watch"
+        ]
+      }
+    ],
+    "text": "Add or remove pages from the current user's watchlist.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-watch-example-watch",
+            "params": [
+              "",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "Watch the page [[Main Page]]."
+      },
+      "query": "action=watch&titles=Main%20Page&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-watch-example-unwatch",
+            "params": [
+              "",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "Unwatch the page [[Main Page]]."
+      },
+      "query": "action=watch&titles=Main%20Page&unwatch=&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-watch-example-generator",
+            "params": [
+              "",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "Watch the first few pages in the main namespace."
+      },
+      "query": "action=watch&generator=allpages&gapnamespace=0&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Watch"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-watch-param-title",
+            "params": [
+              "",
+              "title",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "The page to (un)watch. Use <var>titles</var> instead."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-watch-param-unwatch",
+            "params": [
+              "",
+              "unwatch",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "If set the page will be unwatched rather than watched."
+      },
+      "info": [],
+      "name": "unwatch",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "",
+              "continue",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-titles",
+            "params": [
+              "",
+              "titles",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "A list of titles to work on."
+      },
+      "info": [],
+      "name": "titles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-pageids",
+            "params": [
+              "",
+              "pageids",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "A list of page IDs to work on."
+      },
+      "info": [],
+      "name": "pageids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-revids",
+            "params": [
+              "",
+              "revids",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "A list of revision IDs to work on. Note that almost all query modules will convert revision IDs to the corresponding page ID and work on the latest revision instead. Only <kbd>prop=revisions</kbd> uses exact revisions for its response."
+      },
+      "info": [],
+      "name": "revids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-generator",
+            "params": [
+              "",
+              "generator",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "generator",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-redirects-generator",
+            "params": [
+              "",
+              "redirects",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "Automatically resolve redirects in <var>titles</var>, <var>pageids</var>, and <var>revids</var>, and in pages returned by <var>generator</var>."
+      },
+      "info": [],
+      "name": "redirects",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-converttitles",
+            "params": [
+              {
+                "list": [
+                  "ban",
+                  "en",
+                  "crh",
+                  "gan",
+                  "iu",
+                  "ku",
+                  "mni",
+                  "sh",
+                  "shi",
+                  "sr",
+                  "tg",
+                  "tly",
+                  "uz",
+                  "wuu",
+                  "zgh",
+                  "zh"
+                ],
+                "type": "text"
+              },
+              "",
+              "converttitles",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+      },
+      "info": [],
+      "name": "converttitles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "watch",
+              "",
+              "token",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "A \"watch\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "watch"
+}

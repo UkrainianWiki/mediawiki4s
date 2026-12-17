@@ -1,0 +1,217 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-tag-summary",
+        "params": [
+          "",
+          "tag",
+          "tag"
+        ]
+      },
+      {
+        "key": "apihelp-tag-extended-description",
+        "params": [
+          "",
+          "tag",
+          "tag"
+        ]
+      }
+    ],
+    "text": "Add or remove change tags from individual revisions or log entries.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-tag-example-rev",
+            "params": [
+              "",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "Add the <kbd>vandalism</kbd> tag to revision ID 123 without specifying a reason"
+      },
+      "query": "action=tag&revid=123&add=vandalism&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-tag-example-log",
+            "params": [
+              "",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "Remove the <kbd>spam</kbd> tag from log entry ID 123 with the reason <kbd>Wrongly applied</kbd>"
+      },
+      "query": "action=tag&logid=123&remove=spam&reason=Wrongly+applied&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Tag"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-tag-param-rcid",
+            "params": [
+              "",
+              "rcid",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "One or more recent changes IDs from which to add or remove the tag."
+      },
+      "info": [],
+      "name": "rcid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-tag-param-revid",
+            "params": [
+              "",
+              "revid",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "One or more revision IDs from which to add or remove the tag."
+      },
+      "info": [],
+      "name": "revid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-tag-param-logid",
+            "params": [
+              "",
+              "logid",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "One or more log entry IDs from which to add or remove the tag."
+      },
+      "info": [],
+      "name": "logid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-tag-param-add",
+            "params": [
+              "",
+              "add",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "Tags to add. Only manually defined tags can be added."
+      },
+      "info": [],
+      "name": "add",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-tag-param-remove",
+            "params": [
+              "",
+              "remove",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "Tags to remove. Only tags that are either manually defined or completely undefined can be removed."
+      },
+      "info": [],
+      "name": "remove",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-tag-param-reason",
+            "params": [
+              "",
+              "reason",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "Reason for the change."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-tag-param-tags",
+            "params": [
+              "",
+              "tags",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "Tags to apply to the log entry that will be created as a result of this action."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "tag",
+              "tag"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "tag"
+}

@@ -13,7 +13,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+usercontribs` (prefix `uc`). */
+/** Get all edits by a user.
+  *
+  * Parameters of `query+usercontribs` (prefix `uc`).
+  *
+  * Examples:
+  *   - `action=query&list=usercontribs&ucuser=Example`
+  *   - `action=query&list=usercontribs&ucuserprefix=192.0.2.`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Usercontribs]]
+  */
 final class UserContribsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): UserContribsParams =
@@ -22,47 +32,82 @@ final class UserContribsParams private (private val underlying: Vector[(String, 
   private def without(name: String): UserContribsParams =
     new UserContribsParams(ParamsSupport.drop(underlying, name))
 
-  /** `uclimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** The maximum number of contributions to return.
+    *
+    * `uclimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): UserContribsParams = withParam("uclimit", ParamValue.Single(n.toString))
 
   /** `uclimit` = `max`: the highest limit the user may use. */
   def limitMax(): UserContribsParams = withParam("uclimit", ParamValue.Single("max"))
 
-  /** `ucstart`: timestamp. */
+  /** The start timestamp to return from, i.e. revisions before this timestamp.
+    *
+    * `ucstart`: timestamp.
+    */
   def start(value: Instant): UserContribsParams =
     withParam("ucstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `ucend`: timestamp. */
+  /** The end timestamp to return to, i.e. revisions after this timestamp.
+    *
+    * `ucend`: timestamp.
+    */
   def end(value: Instant): UserContribsParams =
     withParam("ucend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `uccontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `uccontinue`: string.
+    */
   def continue(value: String): UserContribsParams =
     withParam("uccontinue", ParamValue.Single(value))
 
-  /** `ucuser`: user, multi-value; at most 50 values (500 with `apihighlimits`); subtypes `name`,
+  /** The users to retrieve contributions for. Cannot be used with `ucuserids`, `ucuserprefix`, or
+    * `uciprange`.
+    *
+    * `ucuser`: user, multi-value; at most 50 values (500 with `apihighlimits`); subtypes `name`,
     * `ip`, `temp`, `interwiki`.
     */
   @varargs
   def user(values: String*): UserContribsParams = withParam("ucuser", ParamValue.Multi(values))
 
-  /** `ucuserids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** The user IDs to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
+    * `uciprange`.
+    *
+    * `ucuserids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def userids(values: Long*): UserContribsParams =
     withParam("ucuserids", ParamValue.Multi(values.map(_.toString)))
 
-  /** `ucuserprefix`: string. */
+  /** Retrieve contributions for all users whose names begin with this value. Cannot be used with
+    * `ucuser`, `ucuserids`, or `uciprange`.
+    *
+    * `ucuserprefix`: string.
+    */
   def userprefix(value: String): UserContribsParams =
     withParam("ucuserprefix", ParamValue.Single(value))
 
-  /** `uciprange`: string. */
+  /** The CIDR range to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
+    * `ucuserids`.
+    *
+    * `uciprange`: string.
+    */
   def iprange(value: String): UserContribsParams = withParam("uciprange", ParamValue.Single(value))
 
-  /** `ucdir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `ucdir`: enum; default `older`.
+    */
   def dir(value: UserContribsParams.Dir): UserContribsParams =
     withParam("ucdir", ParamValue.Single(value.wire))
 
-  /** `ucnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list contributions in these namespaces.
+    *
+    * `ucnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): UserContribsParams =
     withParam("ucnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -70,22 +115,37 @@ final class UserContribsParams private (private val underlying: Vector[(String, 
   /** `ucnamespace` = `*`: every value. */
   def namespaceAll(): UserContribsParams = withParam("ucnamespace", ParamValue.Single("*"))
 
-  /** `ucprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Include additional pieces of information.
+    *
+    * `ucprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|title|timestamp|comment|size|flags`.
     */
   @varargs
   def prop(values: UserContribsParams.Prop*): UserContribsParams =
     withParam("ucprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `ucshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show only items that meet these criteria, e.g. non minor edits only: `ucshow=!minor`.
+    *
+    * If `ucshow=patrolled` or `ucshow=!patrolled` is set, revisions older than
+    * `[[mw:Special:MyLanguage/Manual:&#36;wgRCMaxAge|&#36;wgRCMaxAge]]` (7776000 seconds) won't be
+    * shown.
+    *
+    * `ucshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: UserContribsParams.Show*): UserContribsParams =
     withParam("ucshow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `uctag`: string. */
+  /** Only list revisions tagged with this tag.
+    *
+    * `uctag`: string.
+    */
   def tag(value: String): UserContribsParams = withParam("uctag", ParamValue.Single(value))
 
-  /** `uctoponly`: boolean. */
+  /** Only list changes which are the latest revision.
+    *
+    * `uctoponly`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def toponly(): UserContribsParams = withParam("uctoponly", ParamValue.Flag)
 
@@ -180,7 +240,10 @@ object UserContribsParams:
 
   /** Values of `ucdir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: ucstart has to be before ucend. */
     case Newer
+
+    /** List newest first (default). Note: ucstart has to be later than ucend. */
     case Older
     def wire: String = UserContribsParams.Dir.wires(ordinal)
 
@@ -190,15 +253,38 @@ object UserContribsParams:
 
   /** Values of `ucprop`. */
   enum Prop extends WireValue:
+    /** Adds the comment of the edit. If the comment has been revision deleted, a `commenthidden`
+      * property will be returned.
+      */
     case Comment
+
+    /** Adds flags of the edit. */
     case Flags
+
+    /** Adds the page ID and revision ID. */
     case Ids
+
+    /** Adds the parsed comment of the edit. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** Tags patrolled edits. */
     case Patrolled
+
+    /** Adds the new size of the edit. */
     case Size
+
+    /** Adds the size delta of the edit against its parent. */
     case Sizediff
+
+    /** Lists tags for the edit. */
     case Tags
+
+    /** Adds the timestamp of the edit. */
     case Timestamp
+
+    /** Adds the title and namespace ID of the page. */
     case Title
     def wire: String = UserContribsParams.Prop.wires(ordinal)
 

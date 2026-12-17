@@ -1,0 +1,496 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+categorymembers-summary",
+        "params": [
+          "cm",
+          "categorymembers",
+          "query+categorymembers"
+        ]
+      },
+      {
+        "key": "apihelp-query+categorymembers-extended-description",
+        "params": [
+          "cm",
+          "categorymembers",
+          "query+categorymembers"
+        ]
+      }
+    ],
+    "text": "List all pages in a given category.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-example-simple",
+            "params": [
+              "cm",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Get first 10 pages in <kbd>Category:Physics</kbd>."
+      },
+      "query": "action=query&list=categorymembers&cmtitle=Category:Physics"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-example-generator",
+            "params": [
+              "cm",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Get page info about first 10 pages in <kbd>Category:Physics</kbd>."
+      },
+      "query": "action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Categorymembers"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-title",
+            "params": [
+              "cm",
+              "title",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Which category to enumerate (required). Must include the <kbd>Category:</kbd> prefix. Cannot be used together with <var>cmpageid</var>."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-pageid",
+            "params": [
+              "cm",
+              "pageid",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Page ID of the category to enumerate. Cannot be used together with <var>cmtitle</var>."
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-prop",
+            "params": [
+              "cm",
+              "prop",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+categorymembers-paramvalue-prop-ids",
+                "params": [
+                  "cm",
+                  "prop",
+                  "categorymembers",
+                  "query+categorymembers",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds the page ID."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+categorymembers-paramvalue-prop-sortkey",
+                "params": [
+                  "cm",
+                  "prop",
+                  "categorymembers",
+                  "query+categorymembers",
+                  "sortkey"
+                ]
+              }
+            ],
+            "text": "Adds the sortkey used for sorting in the category (hexadecimal string)."
+          },
+          "value": "sortkey"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+categorymembers-paramvalue-prop-sortkeyprefix",
+                "params": [
+                  "cm",
+                  "prop",
+                  "categorymembers",
+                  "query+categorymembers",
+                  "sortkeyprefix"
+                ]
+              }
+            ],
+            "text": "Adds the sortkey prefix used for sorting in the category (human-readable part of the sortkey)."
+          },
+          "value": "sortkeyprefix"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+categorymembers-paramvalue-prop-timestamp",
+                "params": [
+                  "cm",
+                  "prop",
+                  "categorymembers",
+                  "query+categorymembers",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds the timestamp of when the page was included."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+categorymembers-paramvalue-prop-title",
+                "params": [
+                  "cm",
+                  "prop",
+                  "categorymembers",
+                  "query+categorymembers",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds the title and namespace ID of the page."
+          },
+          "value": "title"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+categorymembers-paramvalue-prop-type",
+                "params": [
+                  "cm",
+                  "prop",
+                  "categorymembers",
+                  "query+categorymembers",
+                  "type"
+                ]
+              }
+            ],
+            "text": "Adds the type that the page has been categorised as (<samp>page</samp>, <samp>subcat</samp> or <samp>file</samp>)."
+          },
+          "value": "type"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-namespace",
+            "params": [
+              "cm",
+              "namespace",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Only include pages in these namespaces. Note that <kbd>cmtype=subcat</kbd> or <kbd>cmtype=file</kbd> may be used instead of <kbd>cmnamespace=14</kbd> or <kbd>6</kbd>."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-type",
+            "params": [
+              "cm",
+              "type",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Which type of category members to include. Ignored when <kbd>cmsort=timestamp</kbd> is set."
+      },
+      "info": [],
+      "name": "type",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "cm",
+              "continue",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-limit",
+            "params": [
+              "cm",
+              "limit",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "The maximum number of pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-sort",
+            "params": [
+              "cm",
+              "sort",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Property to sort by."
+      },
+      "info": [],
+      "name": "sort",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-dir",
+            "params": [
+              "cm",
+              "dir",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "In which direction to sort."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-start",
+            "params": [
+              "cm",
+              "start",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Timestamp to start listing from. Can only be used with <kbd>cmsort=timestamp</kbd>."
+      },
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-end",
+            "params": [
+              "cm",
+              "end",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Timestamp to end listing at. Can only be used with <kbd>cmsort=timestamp</kbd>."
+      },
+      "info": [],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-starthexsortkey",
+            "params": [
+              "cm",
+              "starthexsortkey",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Sortkey to start listing from, as returned by <kbd>cmprop=sortkey</kbd>. Can only be used with <kbd>cmsort=sortkey</kbd>."
+      },
+      "info": [],
+      "name": "starthexsortkey",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-endhexsortkey",
+            "params": [
+              "cm",
+              "endhexsortkey",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Sortkey to end listing at, as returned by <kbd>cmprop=sortkey</kbd>. Can only be used with <kbd>cmsort=sortkey</kbd>."
+      },
+      "info": [],
+      "name": "endhexsortkey",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-startsortkeyprefix",
+            "params": [
+              "cm",
+              "startsortkeyprefix",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Sortkey prefix to start listing from. Can only be used with <kbd>cmsort=sortkey</kbd>. Overrides <var>cmstarthexsortkey</var>."
+      },
+      "info": [],
+      "name": "startsortkeyprefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-endsortkeyprefix",
+            "params": [
+              "cm",
+              "endsortkeyprefix",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Sortkey prefix to end listing <strong>before</strong> (not <strong>at</strong>; if this value occurs it will not be included!). Can only be used with cmsort=sortkey. Overrides cmendhexsortkey."
+      },
+      "info": [],
+      "name": "endsortkeyprefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-startsortkey",
+            "params": [
+              "cm",
+              "startsortkey",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Use cmstarthexsortkey instead."
+      },
+      "info": [],
+      "name": "startsortkey",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categorymembers-param-endsortkey",
+            "params": [
+              "cm",
+              "endsortkey",
+              "categorymembers",
+              "query+categorymembers"
+            ]
+          }
+        ],
+        "text": "Use cmendhexsortkey instead."
+      },
+      "info": [],
+      "name": "endsortkey",
+      "values": []
+    }
+  ],
+  "path": "query+categorymembers"
+}

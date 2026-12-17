@@ -1,0 +1,304 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+alltransclusions-summary",
+        "params": [
+          "at",
+          "alltransclusions",
+          "query+alltransclusions"
+        ]
+      },
+      {
+        "key": "apihelp-query+alltransclusions-extended-description",
+        "params": [
+          "at",
+          "alltransclusions",
+          "query+alltransclusions"
+        ]
+      }
+    ],
+    "text": "List all transclusions (pages embedded using &#123;&#123;x&#125;&#125;), including non-existing.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-example-b",
+            "params": [
+              "at",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "List transcluded titles, including missing ones, with page IDs they are from, starting at <kbd>B</kbd>."
+      },
+      "query": "action=query&list=alltransclusions&atfrom=B&atprop=ids|title"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-example-unique",
+            "params": [
+              "at",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "List unique transcluded titles."
+      },
+      "query": "action=query&list=alltransclusions&atunique=&atfrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-example-unique-generator",
+            "params": [
+              "at",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "Gets all transcluded titles, marking the missing ones."
+      },
+      "query": "action=query&generator=alltransclusions&gatunique=&gatfrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-example-generator",
+            "params": [
+              "at",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "Gets pages containing the transclusions."
+      },
+      "query": "action=query&generator=alltransclusions&gatfrom=B"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Alltransclusions"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "at",
+              "continue",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-param-from",
+            "params": [
+              "at",
+              "from",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "The title of the transclusion to start enumerating from."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-param-to",
+            "params": [
+              "at",
+              "to",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "The title of the transclusion to stop enumerating at."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-param-prefix",
+            "params": [
+              "at",
+              "prefix",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "Search for all transcluded titles that begin with this value."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-param-unique",
+            "params": [
+              "at",
+              "unique",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "Only show distinct transcluded titles. Cannot be used with atprop=ids.\nWhen used as a generator, yields target pages instead of source pages."
+      },
+      "info": [],
+      "name": "unique",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-param-prop",
+            "params": [
+              "at",
+              "prop",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alltransclusions-paramvalue-prop-ids",
+                "params": [
+                  "at",
+                  "prop",
+                  "alltransclusions",
+                  "query+alltransclusions",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds the page ID of the transcluding page (cannot be used with atunique)."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alltransclusions-paramvalue-prop-title",
+                "params": [
+                  "at",
+                  "prop",
+                  "alltransclusions",
+                  "query+alltransclusions",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds the title of the transclusion."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-param-namespace",
+            "params": [
+              "at",
+              "namespace",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "The namespace to enumerate."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-param-limit",
+            "params": [
+              "at",
+              "limit",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "How many total items to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alltransclusions-param-dir",
+            "params": [
+              "at",
+              "dir",
+              "alltransclusions",
+              "query+alltransclusions"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+alltransclusions"
+}

@@ -11,39 +11,68 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+stashimageinfo` (prefix `sii`). */
+/** Returns file information for stashed files.
+  *
+  * Parameters of `query+stashimageinfo` (prefix `sii`).
+  *
+  * Examples:
+  *   - `action=query&prop=stashimageinfo&siifilekey=124sd34rsdf567`
+  *   - `action=query&prop=stashimageinfo&siifilekey=b34edoe3|bceffd4&siiurlwidth=120&siiprop=url`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Stashimageinfo]]
+  */
 final class StashImageInfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): StashImageInfoParams =
     new StashImageInfoParams(ParamsSupport.put(underlying, name, value))
 
-  /** `siifilekey`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Key that identifies a previous upload that was stashed temporarily.
+    *
+    * `siifilekey`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def filekey(values: String*): StashImageInfoParams =
     withParam("siifilekey", ParamValue.Multi(values))
 
-  /** `siisessionkey`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Alias for siifilekey, for backward compatibility.
+    *
+    * `siisessionkey`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   @varargs
   def sessionkey(values: String*): StashImageInfoParams =
     withParam("siisessionkey", ParamValue.Multi(values))
 
-  /** `siiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which file information to get.
+    *
+    * `siiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `timestamp|url`.
     */
   @varargs
   def prop(values: StashImageInfoParams.Prop*): StashImageInfoParams =
     withParam("siiprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `siiurlwidth`: integer; default `-1`. */
+  /** If siiprop=url is set, a URL to an image scaled to this width will be returned. For
+    * performance reasons if this option is used, no more than 50 scaled images will be returned.
+    *
+    * `siiurlwidth`: integer; default `-1`.
+    */
   def urlwidth(value: Long): StashImageInfoParams =
     withParam("siiurlwidth", ParamValue.Single(value.toString))
 
-  /** `siiurlheight`: integer; default `-1`. */
+  /** Similar to siiurlwidth.
+    *
+    * `siiurlheight`: integer; default `-1`.
+    */
   def urlheight(value: Long): StashImageInfoParams =
     withParam("siiurlheight", ParamValue.Single(value.toString))
 
-  /** `siiurlparam`: string; default empty. */
+  /** A handler specific parameter string. For example, PDFs might use `page15-100px`. `siiurlwidth`
+    * must be used and be consistent with `siiurlparam`.
+    *
+    * `siiurlparam`: string; default empty.
+    */
   def urlparam(value: String): StashImageInfoParams =
     withParam("siiurlparam", ParamValue.Single(value))
 
@@ -112,19 +141,66 @@ object StashImageInfoParams:
 
   /** Values of `siiprop`. */
   enum Prop extends WireValue:
+    /** Adds whether the file is on the MediaWiki:Bad image list */
     case Badfile
+
+    /** Adds the bit depth of the version. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Bitdepth
+
+    /** Adds the canonical title of the file. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Canonicaltitle
+
+    /** Lists file format generic metadata for the version of the file. If the file has been
+      * revision deleted, a `filehidden` property will be returned.
+      */
     case Commonmetadata
+
+    /** Alias for size. */
     case Dimensions
+
+    /** Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the
+      * file has been revision deleted, a `filehidden` property will be returned.
+      */
     case Extmetadata
+
+    /** Lists Exif metadata for the version of the file. If the file has been revision deleted, a
+      * `filehidden` property will be returned.
+      */
     case Metadata
+
+    /** Adds MIME type of the file. If the file has been revision deleted, a `filehidden` property
+      * will be returned.
+      */
     case Mime
+
+    /** Adds SHA-1 hash for the file. If the file has been revision deleted, a `filehidden` property
+      * will be returned.
+      */
     case Sha1
+
+    /** Adds the size of the file in bytes and the height, width and page count (if applicable). */
     case Size
+
+    /** Adds MIME type of the image thumbnail (requires url and param siiurlwidth). If the file has
+      * been revision deleted, a `filehidden` property will be returned.
+      */
     case Thumbmime
+
+    /** Adds thumbnail URLs of the file. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Thumburls
+
+    /** Adds timestamp for the uploaded version. */
     case Timestamp
+
+    /** Gives URL to the file and the description page. If the file has been revision deleted, a
+      * `filehidden` property will be returned.
+      */
     case Url
     def wire: String = StashImageInfoParams.Prop.wires(ordinal)
 

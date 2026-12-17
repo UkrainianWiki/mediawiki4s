@@ -12,36 +12,66 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `paraminfo`. */
+/** Obtain information about API modules.
+  *
+  * Parameters of `paraminfo`.
+  *
+  * Examples:
+  *   - `action=paraminfo&modules=parse|phpfm|query%2Ballpages|query%2Bsiteinfo`
+  *   - `action=paraminfo&modules=query%2B*`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Parameter_information]]
+  */
 final class ParamInfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ParamInfoParams =
     new ParamInfoParams(ParamsSupport.put(underlying, name, value))
 
-  /** `modules`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** List of module names (values of the `action` and `format` parameters, or `main`). Can specify
+    * submodules with a `+`, or all submodules with `+*`, or all submodules recursively with `+**`.
+    *
+    * `modules`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def modules(values: String*): ParamInfoParams = withParam("modules", ParamValue.Multi(values))
 
-  /** `helpformat`: enum; default `none`. */
+  /** Format of help strings.
+    *
+    * `helpformat`: enum; default `none`.
+    */
   def helpformat(value: ParamInfoParams.Helpformat): ParamInfoParams =
     withParam("helpformat", ParamValue.Single(value.wire))
 
-  /** `querymodules`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** List of query module names (value of `prop`, `meta` or `list` parameter). Use
+    * `modules=query+foo` instead of `querymodules=foo`.
+    *
+    * `querymodules`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   @varargs
   def querymodules(values: ParamInfoParams.Querymodules*): ParamInfoParams =
     withParam("querymodules", ParamValue.Multi(values.map(_.wire)))
 
-  /** `mainmodule`: string. */
+  /** Get information about the main (top-level) module as well. Use `modules=main` instead.
+    *
+    * `mainmodule`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def mainmodule(value: String): ParamInfoParams = withParam("mainmodule", ParamValue.Single(value))
 
-  /** `pagesetmodule`: string. */
+  /** Get information about the pageset module (providing titles= and friends) as well.
+    *
+    * `pagesetmodule`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def pagesetmodule(value: String): ParamInfoParams =
     withParam("pagesetmodule", ParamValue.Single(value))
 
-  /** `formatmodules`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** List of format module names (value of `format` parameter). Use `modules` instead.
+    *
+    * `formatmodules`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   @varargs
   def formatmodules(values: ParamInfoParams.Formatmodules*): ParamInfoParams =

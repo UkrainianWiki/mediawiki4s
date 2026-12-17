@@ -1,0 +1,251 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+fileusage-summary",
+        "params": [
+          "fu",
+          "fileusage",
+          "query+fileusage"
+        ]
+      },
+      {
+        "key": "apihelp-query+fileusage-extended-description",
+        "params": [
+          "fu",
+          "fileusage",
+          "query+fileusage"
+        ]
+      }
+    ],
+    "text": "Find all pages that use the given files.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+fileusage-example-simple",
+            "params": [
+              "fu",
+              "fileusage",
+              "query+fileusage"
+            ]
+          }
+        ],
+        "text": "Get a list of pages using [[:File:Example.jpg]]."
+      },
+      "query": "action=query&prop=fileusage&titles=File%3AExample.jpg"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+fileusage-example-generator",
+            "params": [
+              "fu",
+              "fileusage",
+              "query+fileusage"
+            ]
+          }
+        ],
+        "text": "Get information about pages using [[:File:Example.jpg]]."
+      },
+      "query": "action=query&generator=fileusage&titles=File%3AExample.jpg&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Fileusage"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+fileusage-param-prop",
+            "params": [
+              "fu",
+              "prop",
+              "fileusage",
+              "query+fileusage"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+fileusage-paramvalue-prop-pageid",
+                "params": [
+                  "fu",
+                  "prop",
+                  "fileusage",
+                  "query+fileusage",
+                  "pageid"
+                ]
+              }
+            ],
+            "text": "Page ID of each page."
+          },
+          "value": "pageid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+fileusage-paramvalue-prop-redirect",
+                "params": [
+                  "fu",
+                  "prop",
+                  "fileusage",
+                  "query+fileusage",
+                  "redirect"
+                ]
+              }
+            ],
+            "text": "Flag if the page is a redirect."
+          },
+          "value": "redirect"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+fileusage-paramvalue-prop-title",
+                "params": [
+                  "fu",
+                  "prop",
+                  "fileusage",
+                  "query+fileusage",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Title of each page."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+fileusage-param-namespace",
+            "params": [
+              "fu",
+              "namespace",
+              "fileusage",
+              "query+fileusage"
+            ]
+          }
+        ],
+        "text": "Only include pages in these namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+fileusage-param-show",
+            "params": [
+              "fu",
+              "show",
+              "fileusage",
+              "query+fileusage"
+            ]
+          }
+        ],
+        "text": "Show only items that meet these criteria:"
+      },
+      "info": [],
+      "name": "show",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+fileusage-paramvalue-show-!redirect",
+                "params": [
+                  "fu",
+                  "show",
+                  "fileusage",
+                  "query+fileusage",
+                  "!redirect"
+                ]
+              }
+            ],
+            "text": "Only show non-redirects."
+          },
+          "value": "!redirect"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+fileusage-paramvalue-show-redirect",
+                "params": [
+                  "fu",
+                  "show",
+                  "fileusage",
+                  "query+fileusage",
+                  "redirect"
+                ]
+              }
+            ],
+            "text": "Only show redirects."
+          },
+          "value": "redirect"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+fileusage-param-limit",
+            "params": [
+              "fu",
+              "limit",
+              "fileusage",
+              "query+fileusage"
+            ]
+          }
+        ],
+        "text": "How many to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "fu",
+              "continue",
+              "fileusage",
+              "query+fileusage"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+fileusage"
+}

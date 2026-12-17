@@ -11,13 +11,27 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+links` (prefix `pl`). */
+/** Returns all links from the given pages.
+  *
+  * Parameters of `query+links` (prefix `pl`).
+  *
+  * Examples:
+  *   - `action=query&prop=links&titles=Main%20Page`
+  *   - `action=query&generator=links&titles=Main%20Page&prop=info`
+  *   - `action=query&prop=links&titles=Main%20Page&plnamespace=2|10`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Links]]
+  */
 final class LinksParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): LinksParams =
     new LinksParams(ParamsSupport.put(underlying, name, value))
 
-  /** `plnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show links in these namespaces only.
+    *
+    * `plnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): LinksParams =
     withParam("plnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -25,20 +39,35 @@ final class LinksParams private (private val underlying: Vector[(String, ParamVa
   /** `plnamespace` = `*`: every value. */
   def namespaceAll(): LinksParams = withParam("plnamespace", ParamValue.Single("*"))
 
-  /** `pllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many links to return.
+    *
+    * `pllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): LinksParams = withParam("pllimit", ParamValue.Single(n.toString))
 
   /** `pllimit` = `max`: the highest limit the user may use. */
   def limitMax(): LinksParams = withParam("pllimit", ParamValue.Single("max"))
 
-  /** `plcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `plcontinue`: string.
+    */
   def continue(value: String): LinksParams = withParam("plcontinue", ParamValue.Single(value))
 
-  /** `pltitles`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list links to these titles. Useful for checking whether a certain page links to a certain
+    * title.
+    *
+    * `pltitles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def titles(values: String*): LinksParams = withParam("pltitles", ParamValue.Multi(values))
 
-  /** `pldir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `pldir`: enum; default `ascending`.
+    */
   def dir(value: LinksParams.Dir): LinksParams = withParam("pldir", ParamValue.Single(value.wire))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

@@ -1,0 +1,442 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+allusers-summary",
+        "params": [
+          "au",
+          "allusers",
+          "query+allusers"
+        ]
+      },
+      {
+        "key": "apihelp-query+allusers-extended-description",
+        "params": [
+          "au",
+          "allusers",
+          "query+allusers"
+        ]
+      }
+    ],
+    "text": "Enumerate all registered users.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-example-y",
+            "params": [
+              "au",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "List users starting at <kbd>Y</kbd>."
+      },
+      "query": "action=query&list=allusers&aufrom=Y"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allusers"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-from",
+            "params": [
+              "au",
+              "from",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "The username to start enumerating from."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-to",
+            "params": [
+              "au",
+              "to",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "The username to stop enumerating at."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-prefix",
+            "params": [
+              "au",
+              "prefix",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Search for all users that begin with this value."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-dir",
+            "params": [
+              "au",
+              "dir",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Direction to sort in."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-group",
+            "params": [
+              "au",
+              "group",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Only include users in the given groups. Does not include implicit or auto-promoted groups like *, user, or autoconfirmed."
+      },
+      "info": [],
+      "name": "group",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-excludegroup",
+            "params": [
+              "au",
+              "excludegroup",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Exclude users in the given groups."
+      },
+      "info": [],
+      "name": "excludegroup",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-rights",
+            "params": [
+              "au",
+              "rights",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Only include users with the given rights. Does not include rights granted by implicit or auto-promoted groups like *, user, or autoconfirmed."
+      },
+      "info": [],
+      "name": "rights",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-prop",
+            "params": [
+              "au",
+              "prop",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allusers-paramvalue-prop-blockinfo",
+                "params": [
+                  "au",
+                  "prop",
+                  "allusers",
+                  "query+allusers",
+                  "blockinfo"
+                ]
+              }
+            ],
+            "text": "Adds the information about a current block on the user."
+          },
+          "value": "blockinfo"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allusers-paramvalue-prop-centralids",
+                "params": [
+                  "au",
+                  "prop",
+                  "allusers",
+                  "query+allusers",
+                  "centralids"
+                ]
+              }
+            ],
+            "text": "Adds the central IDs and attachment status for the user."
+          },
+          "value": "centralids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allusers-paramvalue-prop-editcount",
+                "params": [
+                  "au",
+                  "prop",
+                  "allusers",
+                  "query+allusers",
+                  "editcount"
+                ]
+              }
+            ],
+            "text": "Adds the edit count of the user."
+          },
+          "value": "editcount"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allusers-paramvalue-prop-groups",
+                "params": [
+                  "au",
+                  "prop",
+                  "allusers",
+                  "query+allusers",
+                  "groups"
+                ]
+              }
+            ],
+            "text": "Lists groups that the user is in. This uses more server resources and may return fewer results than the limit."
+          },
+          "value": "groups"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allusers-paramvalue-prop-implicitgroups",
+                "params": [
+                  "au",
+                  "prop",
+                  "allusers",
+                  "query+allusers",
+                  "implicitgroups"
+                ]
+              }
+            ],
+            "text": "Lists all the groups the user is automatically in."
+          },
+          "value": "implicitgroups"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allusers-paramvalue-prop-registration",
+                "params": [
+                  "au",
+                  "prop",
+                  "allusers",
+                  "query+allusers",
+                  "registration"
+                ]
+              }
+            ],
+            "text": "Adds the timestamp of when the user registered if available (may be blank)."
+          },
+          "value": "registration"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allusers-paramvalue-prop-rights",
+                "params": [
+                  "au",
+                  "prop",
+                  "allusers",
+                  "query+allusers",
+                  "rights"
+                ]
+              }
+            ],
+            "text": "Lists rights that the user has."
+          },
+          "value": "rights"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-limit",
+            "params": [
+              "au",
+              "limit",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "How many total usernames to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-witheditsonly",
+            "params": [
+              "au",
+              "witheditsonly",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Only list users who have made edits."
+      },
+      "info": [],
+      "name": "witheditsonly",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-activeusers",
+            "params": [
+              30,
+              "au",
+              "activeusers",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Only list users active in the last 30 days."
+      },
+      "info": [],
+      "name": "activeusers",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-attachedwiki",
+            "params": [
+              "au",
+              "attachedwiki",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "With <kbd>auprop=centralids</kbd>, also indicate whether the user is attached with the wiki identified by this ID."
+      },
+      "info": [],
+      "name": "attachedwiki",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-excludenamed",
+            "params": [
+              "au",
+              "excludenamed",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Exclude users of named accounts."
+      },
+      "info": [],
+      "name": "excludenamed",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allusers-param-excludetemp",
+            "params": [
+              "au",
+              "excludetemp",
+              "allusers",
+              "query+allusers"
+            ]
+          }
+        ],
+        "text": "Exclude users of temporary accounts."
+      },
+      "info": [],
+      "name": "excludetemp",
+      "values": []
+    }
+  ],
+  "path": "query+allusers"
+}

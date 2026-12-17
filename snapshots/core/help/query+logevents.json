@@ -1,0 +1,513 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+logevents-summary",
+        "params": [
+          "le",
+          "logevents",
+          "query+logevents"
+        ]
+      },
+      {
+        "key": "apihelp-query+logevents-extended-description",
+        "params": [
+          "le",
+          "logevents",
+          "query+logevents"
+        ]
+      }
+    ],
+    "text": "Get events from logs.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-example-simple",
+            "params": [
+              "le",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "List recent log events."
+      },
+      "query": "action=query&list=logevents"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Logevents"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-prop",
+            "params": [
+              "le",
+              "prop",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-comment",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Adds the comment of the log event. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-details",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "details"
+                ]
+              }
+            ],
+            "text": "Lists additional details about the log event. If the log event has been revision deleted, an <samp>actionhidden</samp> property will be returned."
+          },
+          "value": "details"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-ids",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds the ID of the log event."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-parsedcomment",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Adds the parsed comment of the log event. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-tags",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "tags"
+                ]
+              }
+            ],
+            "text": "Lists tags for the log event."
+          },
+          "value": "tags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-timestamp",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds the timestamp for the log event."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-title",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds the title of the page for the log event."
+          },
+          "value": "title"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-type",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "type"
+                ]
+              }
+            ],
+            "text": "Adds the type of log event."
+          },
+          "value": "type"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-user",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "user"
+                ]
+              }
+            ],
+            "text": "Adds the user responsible for the log event. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+logevents-paramvalue-prop-userid",
+                "params": [
+                  "le",
+                  "prop",
+                  "logevents",
+                  "query+logevents",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "Adds the user ID who was responsible for the log event. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "userid"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-type",
+            "params": [
+              "le",
+              "type",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "Filter log entries to only this type."
+      },
+      "info": [],
+      "name": "type",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-action",
+            "params": [
+              "le",
+              "action",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "Filter log actions to only this action. Overrides <var>letype</var>. In the list of possible values, values with the asterisk wildcard such as <kbd>action/*</kbd> can have different strings after the slash (/)."
+      },
+      "info": [],
+      "name": "action",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-start",
+            "params": [
+              "le",
+              "start",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "The timestamp to start enumerating from."
+      },
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-end",
+            "params": [
+              "le",
+              "end",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "The timestamp to end enumerating."
+      },
+      "info": [],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "le",
+              "dir",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "le",
+                  "dir",
+                  "logevents",
+                  "query+logevents",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: lestart has to be before leend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "le",
+                  "dir",
+                  "logevents",
+                  "query+logevents",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: lestart has to be later than leend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-user",
+            "params": [
+              "le",
+              "user",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "Filter entries to those made by the given user."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-title",
+            "params": [
+              "le",
+              "title",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "Filter entries to those related to a page."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-namespace",
+            "params": [
+              "le",
+              "namespace",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "Filter entries to those in the given namespace."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-prefix",
+            "params": [
+              "le",
+              "prefix",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "Filter entries that start with this prefix."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-tag",
+            "params": [
+              "le",
+              "tag",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "Only list event entries tagged with this tag."
+      },
+      "info": [],
+      "name": "tag",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+logevents-param-limit",
+            "params": [
+              "le",
+              "limit",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "How many total event entries to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "le",
+              "continue",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+logevents"
+}

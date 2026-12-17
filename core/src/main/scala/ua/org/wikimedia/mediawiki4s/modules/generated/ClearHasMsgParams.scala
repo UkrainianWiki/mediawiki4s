@@ -8,7 +8,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
 import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `clearhasmsg`. */
+/** Clears the `hasmsg` flag for the current user.
+  *
+  * Parameters of `clearhasmsg`.
+  *
+  * Examples:
+  *   - `action=clearhasmsg`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:ClearHasMsg]]
+  */
 final class ClearHasMsgParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ClearHasMsgParams =

@@ -11,30 +11,53 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+pageswithprop` (prefix `pwp`). */
+/** List all pages using a given page property.
+  *
+  * Parameters of `query+pageswithprop` (prefix `pwp`).
+  *
+  * Examples:
+  *   - `action=query&list=pageswithprop&pwppropname=displaytitle&pwpprop=ids|title|value`
+  *   - `action=query&generator=pageswithprop&gpwppropname=notoc&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Pageswithprop]]
+  */
 final class PagesWithPropParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): PagesWithPropParams =
     new PagesWithPropParams(ParamsSupport.put(underlying, name, value))
 
-  /** `pwpprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which pieces of information to include.
+    *
+    * `pwpprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|title`.
     */
   @varargs
   def prop(values: PagesWithPropParams.Prop*): PagesWithPropParams =
     withParam("pwpprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `pwpcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `pwpcontinue`: string.
+    */
   def continue(value: String): PagesWithPropParams =
     withParam("pwpcontinue", ParamValue.Single(value))
 
-  /** `pwplimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** The maximum number of pages to return.
+    *
+    * `pwplimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): PagesWithPropParams = withParam("pwplimit", ParamValue.Single(n.toString))
 
   /** `pwplimit` = `max`: the highest limit the user may use. */
   def limitMax(): PagesWithPropParams = withParam("pwplimit", ParamValue.Single("max"))
 
-  /** `pwpdir`: enum; default `ascending`. */
+  /** In which direction to sort.
+    *
+    * `pwpdir`: enum; default `ascending`.
+    */
   def dir(value: PagesWithPropParams.Dir): PagesWithPropParams =
     withParam("pwpdir", ParamValue.Single(value.wire))
 
@@ -58,7 +81,13 @@ final class PagesWithPropParams private (private val underlying: Vector[(String,
 
 object PagesWithPropParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param propname
+    *   Page property for which to enumerate pages
+    *   (`[[Special:ApiHelp/query+pagepropnames|action=query&list=pagepropnames]]` returns page
+    *   property names in use).
+    */
   def apply(propname: String): PagesWithPropParams =
     new PagesWithPropParams(
       Vector(
@@ -91,8 +120,13 @@ object PagesWithPropParams:
 
   /** Values of `pwpprop`. */
   enum Prop extends WireValue:
+    /** Adds the page ID. */
     case Ids
+
+    /** Adds the title and namespace ID of the page. */
     case Title
+
+    /** Adds the value of the page property. */
     case Value
     def wire: String = PagesWithPropParams.Prop.wires(ordinal)
 

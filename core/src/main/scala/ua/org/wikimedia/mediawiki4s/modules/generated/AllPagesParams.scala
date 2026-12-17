@@ -11,69 +11,128 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+allpages` (prefix `ap`). */
+/** Enumerate all pages sequentially in a given namespace.
+  *
+  * Parameters of `query+allpages` (prefix `ap`).
+  *
+  * Examples:
+  *   - `action=query&list=allpages&apfrom=B`
+  *   - `action=query&generator=allpages&gaplimit=4&gapfrom=T&prop=info` -
+  *     `action=query&generator=allpages&gaplimit=2&gapfilterredir=nonredirects&gapfrom=Re&prop=revisions&rvprop=content`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allpages]]
+  */
 final class AllPagesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllPagesParams =
     new AllPagesParams(ParamsSupport.put(underlying, name, value))
 
-  /** `apfrom`: string. */
+  /** The page title to start enumerating from.
+    *
+    * `apfrom`: string.
+    */
   def from(value: String): AllPagesParams = withParam("apfrom", ParamValue.Single(value))
 
-  /** `apcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `apcontinue`: string.
+    */
   def continue(value: String): AllPagesParams = withParam("apcontinue", ParamValue.Single(value))
 
-  /** `apto`: string. */
+  /** The page title to stop enumerating at.
+    *
+    * `apto`: string.
+    */
   def to(value: String): AllPagesParams = withParam("apto", ParamValue.Single(value))
 
-  /** `apprefix`: string. */
+  /** Search for all page titles that begin with this value.
+    *
+    * `apprefix`: string.
+    */
   def prefix(value: String): AllPagesParams = withParam("apprefix", ParamValue.Single(value))
 
-  /** `apnamespace`: namespace; default `0`. */
+  /** The namespace to enumerate.
+    *
+    * `apnamespace`: namespace; default `0`.
+    */
   def namespace(value: Int): AllPagesParams =
     withParam("apnamespace", ParamValue.Single(value.toString))
 
-  /** `apfilterredir`: enum; default `all`. */
+  /** Which pages to list.
+    *
+    * `apfilterredir`: enum; default `all`.
+    */
   def filterredir(value: AllPagesParams.Filterredir): AllPagesParams =
     withParam("apfilterredir", ParamValue.Single(value.wire))
 
-  /** `apfilterlanglinks`: enum; default `all`. */
+  /** Filter based on whether a page has langlinks. Note that this may not consider langlinks added
+    * by extensions.
+    *
+    * `apfilterlanglinks`: enum; default `all`.
+    */
   def filterlanglinks(value: AllPagesParams.Filterlanglinks): AllPagesParams =
     withParam("apfilterlanglinks", ParamValue.Single(value.wire))
 
-  /** `apminsize`: integer. */
+  /** Limit to pages with at least this many bytes.
+    *
+    * `apminsize`: integer.
+    */
   def minsize(value: Long): AllPagesParams =
     withParam("apminsize", ParamValue.Single(value.toString))
 
-  /** `apmaxsize`: integer. */
+  /** Limit to pages with at most this many bytes.
+    *
+    * `apmaxsize`: integer.
+    */
   def maxsize(value: Long): AllPagesParams =
     withParam("apmaxsize", ParamValue.Single(value.toString))
 
-  /** `apprtype`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Limit to protected pages only.
+    *
+    * `apprtype`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prtype(values: (String | AllPagesParams.Prtype)*): AllPagesParams =
     withParam("apprtype", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `apprlevel`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Filter protections based on protection level (must be used with apprtype= parameter).
+    *
+    * `apprlevel`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prlevel(values: (String | AllPagesParams.Prlevel)*): AllPagesParams =
     withParam("apprlevel", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `apprfiltercascade`: enum; default `all`. */
+  /** Filter protections based on cascadingness (ignored when apprtype isn't set).
+    *
+    * `apprfiltercascade`: enum; default `all`.
+    */
   def prfiltercascade(value: AllPagesParams.Prfiltercascade): AllPagesParams =
     withParam("apprfiltercascade", ParamValue.Single(value.wire))
 
-  /** `apprexpiry`: enum; default `all`. */
+  /** Which protection expiry to filter the page on.
+    *
+    * `apprexpiry`: enum; default `all`.
+    */
   def prexpiry(value: AllPagesParams.Prexpiry): AllPagesParams =
     withParam("apprexpiry", ParamValue.Single(value.wire))
 
-  /** `aplimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total pages to return.
+    *
+    * `aplimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): AllPagesParams = withParam("aplimit", ParamValue.Single(n.toString))
 
   /** `aplimit` = `max`: the highest limit the user may use. */
   def limitMax(): AllPagesParams = withParam("aplimit", ParamValue.Single("max"))
 
-  /** `apdir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `apdir`: enum; default `ascending`.
+    */
   def dir(value: AllPagesParams.Dir): AllPagesParams =
     withParam("apdir", ParamValue.Single(value.wire))
 
@@ -233,8 +292,13 @@ object AllPagesParams:
 
   /** Values of `apprexpiry`. */
   enum Prexpiry extends WireValue:
+    /** Get pages with any protections expiry. */
     case All
+
+    /** Get only pages with a definite (specific) protection expiry. */
     case Definite
+
+    /** Get only pages with indefinite protection expiry. */
     case Indefinite
     def wire: String = AllPagesParams.Prexpiry.wires(ordinal)
 

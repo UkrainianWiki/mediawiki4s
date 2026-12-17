@@ -1,0 +1,432 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+stashimageinfo-summary",
+        "params": [
+          "sii",
+          "stashimageinfo",
+          "query+stashimageinfo"
+        ]
+      },
+      {
+        "key": "apihelp-query+stashimageinfo-extended-description",
+        "params": [
+          "sii",
+          "stashimageinfo",
+          "query+stashimageinfo"
+        ]
+      }
+    ],
+    "text": "Returns file information for stashed files.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+stashimageinfo-example-simple",
+            "params": [
+              "sii",
+              "stashimageinfo",
+              "query+stashimageinfo"
+            ]
+          }
+        ],
+        "text": "Returns information for a stashed file."
+      },
+      "query": "action=query&prop=stashimageinfo&siifilekey=124sd34rsdf567"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+stashimageinfo-example-params",
+            "params": [
+              "sii",
+              "stashimageinfo",
+              "query+stashimageinfo"
+            ]
+          }
+        ],
+        "text": "Returns thumbnails for two stashed files."
+      },
+      "query": "action=query&prop=stashimageinfo&siifilekey=b34edoe3|bceffd4&siiurlwidth=120&siiprop=url"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Stashimageinfo"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+stashimageinfo-param-filekey",
+            "params": [
+              "sii",
+              "filekey",
+              "stashimageinfo",
+              "query+stashimageinfo"
+            ]
+          }
+        ],
+        "text": "Key that identifies a previous upload that was stashed temporarily."
+      },
+      "info": [],
+      "name": "filekey",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+stashimageinfo-param-sessionkey",
+            "params": [
+              "sii",
+              "sessionkey",
+              "stashimageinfo",
+              "query+stashimageinfo"
+            ]
+          }
+        ],
+        "text": "Alias for siifilekey, for backward compatibility."
+      },
+      "info": [],
+      "name": "sessionkey",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageinfo-param-prop",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo"
+            ]
+          }
+        ],
+        "text": "Which file information to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-badfile",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "badfile"
+                ]
+              }
+            ],
+            "text": "Adds whether the file is on the [[MediaWiki:Bad image list]]"
+          },
+          "value": "badfile"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-bitdepth",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "bitdepth"
+                ]
+              }
+            ],
+            "text": "Adds the bit depth of the version. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "bitdepth"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-canonicaltitle",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "canonicaltitle"
+                ]
+              }
+            ],
+            "text": "Adds the canonical title of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "canonicaltitle"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-commonmetadata",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "commonmetadata"
+                ]
+              }
+            ],
+            "text": "Lists file format generic metadata for the version of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "commonmetadata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-dimensions",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "dimensions"
+                ]
+              }
+            ],
+            "text": "Alias for size."
+          },
+          "value": "dimensions"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-extmetadata",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "extmetadata"
+                ]
+              }
+            ],
+            "text": "Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "extmetadata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-metadata",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "metadata"
+                ]
+              }
+            ],
+            "text": "Lists Exif metadata for the version of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "metadata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-mime",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "mime"
+                ]
+              }
+            ],
+            "text": "Adds MIME type of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "mime"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-sha1",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "sha1"
+                ]
+              }
+            ],
+            "text": "Adds SHA-1 hash for the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "sha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-size",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Adds the size of the file in bytes and the height, width and page count (if applicable)."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-thumbmime",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "thumbmime"
+                ]
+              }
+            ],
+            "text": "Adds MIME type of the image thumbnail (requires url and param siiurlwidth). If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "thumbmime"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-thumburls",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "thumburls"
+                ]
+              }
+            ],
+            "text": "Adds thumbnail URLs of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "thumburls"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-timestamp",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds timestamp for the uploaded version."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-url",
+                "params": [
+                  "sii",
+                  "prop",
+                  "stashimageinfo",
+                  "query+stashimageinfo",
+                  "url"
+                ]
+              }
+            ],
+            "text": "Gives URL to the file and the description page. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "url"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageinfo-param-urlwidth",
+            "params": [
+              50,
+              "sii",
+              "urlwidth",
+              "stashimageinfo",
+              "query+stashimageinfo"
+            ]
+          }
+        ],
+        "text": "If siiprop=url is set, a URL to an image scaled to this width will be returned.\nFor performance reasons if this option is used, no more than 50 scaled images will be returned."
+      },
+      "info": [],
+      "name": "urlwidth",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageinfo-param-urlheight",
+            "params": [
+              "sii",
+              "urlheight",
+              "stashimageinfo",
+              "query+stashimageinfo"
+            ]
+          }
+        ],
+        "text": "Similar to siiurlwidth."
+      },
+      "info": [],
+      "name": "urlheight",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageinfo-param-urlparam",
+            "params": [
+              "sii",
+              "urlparam",
+              "stashimageinfo",
+              "query+stashimageinfo"
+            ]
+          }
+        ],
+        "text": "A handler specific parameter string. For example, PDFs might use <kbd>page15-100px</kbd>. <var>siiurlwidth</var> must be used and be consistent with <var>siiurlparam</var>."
+      },
+      "info": [],
+      "name": "urlparam",
+      "values": []
+    }
+  ],
+  "path": "query+stashimageinfo"
+}

@@ -12,42 +12,77 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `tag`. */
+/** Add or remove change tags from individual revisions or log entries.
+  *
+  * Parameters of `tag`.
+  *
+  * Examples:
+  *   - `action=tag&revid=123&add=vandalism&token=123ABC`
+  *   - `action=tag&logid=123&remove=spam&reason=Wrongly+applied&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Tag]]
+  */
 final class TagParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): TagParams =
     new TagParams(ParamsSupport.put(underlying, name, value))
 
-  /** `rcid`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** One or more recent changes IDs from which to add or remove the tag.
+    *
+    * `rcid`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def rcid(values: Long*): TagParams = withParam("rcid", ParamValue.Multi(values.map(_.toString)))
 
-  /** `revid`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** One or more revision IDs from which to add or remove the tag.
+    *
+    * `revid`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def revid(values: Long*): TagParams = withParam("revid", ParamValue.Multi(values.map(_.toString)))
 
-  /** `logid`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** One or more log entry IDs from which to add or remove the tag.
+    *
+    * `logid`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def logid(values: Long*): TagParams = withParam("logid", ParamValue.Multi(values.map(_.toString)))
 
-  /** `add`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Tags to add. Only manually defined tags can be added.
+    *
+    * `add`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def add(values: (String | TagParams.Add)*): TagParams =
     withParam("add", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `remove`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Tags to remove. Only tags that are either manually defined or completely undefined can be
+    * removed.
+    *
+    * `remove`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def remove(values: String*): TagParams = withParam("remove", ParamValue.Multi(values))
 
-  /** `reason`: string; default empty. */
+  /** Reason for the change.
+    *
+    * `reason`: string; default empty.
+    */
   def reason(value: String): TagParams = withParam("reason", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Tags to apply to the log entry that will be created as a result of this action.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | TagParams.Tags)*): TagParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): TagParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

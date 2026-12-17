@@ -1,0 +1,778 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+allrevisions-summary",
+        "params": [
+          "arv",
+          "allrevisions",
+          "query+allrevisions"
+        ]
+      },
+      {
+        "key": "apihelp-query+allrevisions-extended-description",
+        "params": [
+          "arv",
+          "allrevisions",
+          "query+allrevisions"
+        ]
+      }
+    ],
+    "text": "List all revisions.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allrevisions-example-user",
+            "params": [
+              "arv",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "List the last 50 contributions by user <kbd>Example</kbd>."
+      },
+      "query": "action=query&list=allrevisions&arvuser=Example&arvlimit=50"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allrevisions-example-ns-any",
+            "params": [
+              "arv",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "List the first 50 revisions in any namespace."
+      },
+      "query": "action=query&list=allrevisions&arvdir=newer&arvlimit=50"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allrevisions"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-prop",
+            "params": [
+              "arv",
+              "prop",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Which properties to get for each revision:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-comment",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-content",
+                "params": [
+                  50,
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "content"
+                ]
+              }
+            ],
+            "text": "Content of each revision slot. If the content has been revision deleted, a <samp>texthidden</samp> property will be returned. For performance reasons, if this option is used, <var>arvlimit</var> is enforced to 50."
+          },
+          "value": "content"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-contentmodel",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "contentmodel"
+                ]
+              }
+            ],
+            "text": "Content model ID of each revision slot."
+          },
+          "value": "contentmodel"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-flags",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "flags"
+                ]
+              }
+            ],
+            "text": "Revision flags (minor)."
+          },
+          "value": "flags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-ids",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "The ID of the revision."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-parsedcomment",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Parsed comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-roles",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "roles"
+                ]
+              }
+            ],
+            "text": "List content slot roles that exist in the revision."
+          },
+          "value": "roles"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-sha1",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "sha1"
+                ]
+              }
+            ],
+            "text": "SHA-1 (base 16) of the revision. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned."
+          },
+          "value": "sha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-size",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Length (bytes) of the revision."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsha1",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "slotsha1"
+                ]
+              }
+            ],
+            "text": "SHA-1 (base 16) of each revision slot. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned."
+          },
+          "value": "slotsha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsize",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "slotsize"
+                ]
+              }
+            ],
+            "text": "Length (bytes) of each revision slot."
+          },
+          "value": "slotsize"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-tags",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "tags"
+                ]
+              }
+            ],
+            "text": "Tags for the revision."
+          },
+          "value": "tags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-timestamp",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "The timestamp of the revision."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-user",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "user"
+                ]
+              }
+            ],
+            "text": "User that made the revision. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-userid",
+                "params": [
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "User ID of the revision creator. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "userid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-parsetree",
+                "params": [
+                  "wikitext",
+                  50,
+                  "arv",
+                  "prop",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "parsetree"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. The XML parse tree of revision content (requires content model <code>wikitext</code>). For performance reasons, if this option is used, <var>arvlimit</var> is enforced to 50."
+          },
+          "value": "parsetree"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-slots",
+            "params": [
+              "arv",
+              "slots",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Which revision slots to return data for, when slot-related properties are included in <var>arvprops</var>. If omitted, data from the <kbd>main</kbd> slot will be returned in a backwards-compatible format."
+      },
+      "info": [],
+      "name": "slots",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-limit",
+            "params": [
+              50,
+              1,
+              "arv",
+              "limit",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Limit how many revisions will be returned. If <var>arvprop=content</var>, <var>arvprop=parsetree</var>, <var>arvdiffto</var> or <var>arvdifftotext</var> is used, the limit is 50. If <var>arvparse</var> is used, the limit is 1."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-expandtemplates",
+            "params": [
+              "arv",
+              "expandtemplates",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> instead. Expand templates in revision content (requires arvprop=content)."
+      },
+      "info": [],
+      "name": "expandtemplates",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-generatexml",
+            "params": [
+              "arv",
+              "generatexml",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Generate XML parse tree for revision content (requires arvprop=content)."
+      },
+      "info": [],
+      "name": "generatexml",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-parse",
+            "params": [
+              1,
+              "arv",
+              "parse",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Parse revision content (requires <var>arvprop=content</var>). For performance reasons, if this option is used, <var>arvlimit</var> is enforced to 1."
+      },
+      "info": [],
+      "name": "parse",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-section",
+            "params": [
+              "arv",
+              "section",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Only retrieve the content of the section with this identifier."
+      },
+      "info": [],
+      "name": "section",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-diffto",
+            "params": [
+              50,
+              "arv",
+              "diffto",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Revision ID to diff each revision to. Use <kbd>prev</kbd>, <kbd>next</kbd> and <kbd>cur</kbd> for the previous, next and current revision respectively. For performance reasons, if this option is used, <var>arvlimit</var> is enforced to 50."
+      },
+      "info": [],
+      "name": "diffto",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-difftotext",
+            "params": [
+              50,
+              "arv",
+              "difftotext",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Text to diff each revision to. Only diffs a limited number of revisions. Overrides <var>arvdiffto</var>. If <var>arvsection</var> is set, only that section will be diffed against this text. For performance reasons, if this option is used, <var>arvlimit</var> is enforced to 50."
+      },
+      "info": [],
+      "name": "difftotext",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-difftotextpst",
+            "params": [
+              "arv",
+              "difftotextpst",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Perform a pre-save transform on the text before diffing it. Only valid when used with <var>arvdifftotext</var>."
+      },
+      "info": [],
+      "name": "difftotextpst",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-contentformat",
+            "params": [
+              "arv",
+              "contentformat",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Serialization format used for <var>arvdifftotext</var> and expected for output of content."
+      },
+      "info": [],
+      "name": "contentformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allrevisions-param-user",
+            "params": [
+              "arv",
+              "user",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Only list revisions by this user."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allrevisions-param-namespace",
+            "params": [
+              "arv",
+              "namespace",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Only list pages in this namespace."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allrevisions-param-start",
+            "params": [
+              "arv",
+              "start",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "The timestamp to start enumerating from."
+      },
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allrevisions-param-end",
+            "params": [
+              "arv",
+              "end",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "The timestamp to stop enumerating at."
+      },
+      "info": [],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "arv",
+              "dir",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "arv",
+                  "dir",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: arvstart has to be before arvend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "arv",
+                  "dir",
+                  "allrevisions",
+                  "query+allrevisions",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: arvstart has to be later than arvend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allrevisions-param-excludeuser",
+            "params": [
+              "arv",
+              "excludeuser",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Don't list revisions by this user."
+      },
+      "info": [],
+      "name": "excludeuser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "arv",
+              "continue",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allrevisions-param-generatetitles",
+            "params": [
+              "arv",
+              "generatetitles",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "When being used as a generator, generate titles rather than revision IDs."
+      },
+      "info": [],
+      "name": "generatetitles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-contentformat-slot",
+            "params": [
+              "arv",
+              "contentformat-{slot}",
+              "allrevisions",
+              "query+allrevisions"
+            ]
+          }
+        ],
+        "text": "Content serialization format used for output of content."
+      },
+      "info": [],
+      "name": "contentformat-{slot}",
+      "values": []
+    }
+  ],
+  "path": "query+allrevisions"
+}

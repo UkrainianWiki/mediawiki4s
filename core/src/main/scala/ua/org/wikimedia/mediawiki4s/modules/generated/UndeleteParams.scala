@@ -14,7 +14,21 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `undelete`. */
+/** Undelete revisions of a deleted page.
+  *
+  * A list of deleted revisions (including timestamps) can be retrieved through
+  * [[DeletedRevisionsParams]], and a list of deleted file IDs can be retrieved through
+  * [[FileArchiveParams]].
+  *
+  * Parameters of `undelete`.
+  *
+  * Examples:
+  *   - `action=undelete&title=Main%20Page&token=123ABC&reason=Restoring%20Main%20Page` -
+  *     `action=undelete&title=Main%20Page&token=123ABC&timestamps=2007-07-03T22:00:45Z|2007-07-02T19:48:56Z`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Undelete]]
+  */
 final class UndeleteParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): UndeleteParams =
@@ -23,36 +37,60 @@ final class UndeleteParams private (private val underlying: Vector[(String, Para
   private def without(name: String): UndeleteParams =
     new UndeleteParams(ParamsSupport.drop(underlying, name))
 
-  /** `reason`: string; default empty. */
+  /** Reason for restoring.
+    *
+    * `reason`: string; default empty.
+    */
   def reason(value: String): UndeleteParams = withParam("reason", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the deletion log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | UndeleteParams.Tags)*): UndeleteParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `timestamps`: timestamp, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Timestamps of the revisions to undelete. If both `timestamps` and `fileids` are empty, all
+    * will be undeleted.
+    *
+    * `timestamps`: timestamp, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def timestamps(values: Instant*): UndeleteParams =
     withParam("timestamps", ParamValue.Multi(values.map(ParamsSupport.instant)))
 
-  /** `fileids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** IDs of the file revisions to restore. If both `timestamps` and `fileids` are empty, all will
+    * be restored.
+    *
+    * `fileids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def fileids(values: Long*): UndeleteParams =
     withParam("fileids", ParamValue.Multi(values.map(_.toString)))
 
-  /** `undeletetalk`: boolean. */
+  /** Undelete all revisions of the associated talk page, if any.
+    *
+    * `undeletetalk`: boolean.
+    */
   def undeletetalk(): UndeleteParams = withParam("undeletetalk", ParamValue.Flag)
 
   /** `undeletetalk` when `on`, else left out. */
   def undeletetalk(on: Boolean): UndeleteParams =
     if on then withParam("undeletetalk", ParamValue.Flag) else without("undeletetalk")
 
-  /** `watchlist`: enum; default `preferences`. */
+  /** Unconditionally add or remove the page from the current user's watchlist, use preferences
+    * (ignored for bot users) or do not change watch.
+    *
+    * `watchlist`: enum; default `preferences`.
+    */
   def watchlist(value: UndeleteParams.Watchlist): UndeleteParams =
     withParam("watchlist", ParamValue.Single(value.wire))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): UndeleteParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -73,7 +111,11 @@ final class UndeleteParams private (private val underlying: Vector[(String, Para
 
 object UndeleteParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param title
+    *   Title of the page to undelete.
+    */
   def apply(title: String): UndeleteParams =
     new UndeleteParams(
       Vector(

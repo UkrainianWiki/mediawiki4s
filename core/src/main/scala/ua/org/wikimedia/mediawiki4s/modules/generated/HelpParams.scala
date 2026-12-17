@@ -11,7 +11,24 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `help`. */
+/** Display help for the specified modules.
+  *
+  * Parameters of `help`.
+  *
+  * Examples:
+  *   - `action=help`
+  *   - `action=help&modules=query&submodules=1`
+  *   - `action=help&recursivesubmodules=1`
+  *   - `action=help&modules=help`
+  *   - `action=help&modules=query+info|query+categorymembers`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Main_page]]
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:FAQ]]
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Quick_start_guide]]
+  */
 final class HelpParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): HelpParams =
@@ -20,33 +37,48 @@ final class HelpParams private (private val underlying: Vector[(String, ParamVal
   private def without(name: String): HelpParams =
     new HelpParams(ParamsSupport.drop(underlying, name))
 
-  /** `modules`: string, multi-value; at most 50 values (500 with `apihighlimits`); default `main`.
+  /** Modules to display help for (values of the `action` and `format` parameters, or `main`). Can
+    * specify submodules with a `+`.
+    *
+    * `modules`: string, multi-value; at most 50 values (500 with `apihighlimits`); default `main`.
     */
   @varargs
   def modules(values: String*): HelpParams = withParam("modules", ParamValue.Multi(values))
 
-  /** `submodules`: boolean. */
+  /** Include help for submodules of the named module.
+    *
+    * `submodules`: boolean.
+    */
   def submodules(): HelpParams = withParam("submodules", ParamValue.Flag)
 
   /** `submodules` when `on`, else left out. */
   def submodules(on: Boolean): HelpParams =
     if on then withParam("submodules", ParamValue.Flag) else without("submodules")
 
-  /** `recursivesubmodules`: boolean. */
+  /** Include help for submodules recursively.
+    *
+    * `recursivesubmodules`: boolean.
+    */
   def recursivesubmodules(): HelpParams = withParam("recursivesubmodules", ParamValue.Flag)
 
   /** `recursivesubmodules` when `on`, else left out. */
   def recursivesubmodules(on: Boolean): HelpParams =
     if on then withParam("recursivesubmodules", ParamValue.Flag) else without("recursivesubmodules")
 
-  /** `wrap`: boolean. */
+  /** Wrap the output in a standard API response structure.
+    *
+    * `wrap`: boolean.
+    */
   def wrap(): HelpParams = withParam("wrap", ParamValue.Flag)
 
   /** `wrap` when `on`, else left out. */
   def wrap(on: Boolean): HelpParams =
     if on then withParam("wrap", ParamValue.Flag) else without("wrap")
 
-  /** `toc`: boolean. */
+  /** Include a table of contents in the HTML output.
+    *
+    * `toc`: boolean.
+    */
   def toc(): HelpParams = withParam("toc", ParamValue.Flag)
 
   /** `toc` when `on`, else left out. */

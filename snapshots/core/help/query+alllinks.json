@@ -1,0 +1,304 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+alllinks-summary",
+        "params": [
+          "al",
+          "alllinks",
+          "query+alllinks"
+        ]
+      },
+      {
+        "key": "apihelp-query+alllinks-extended-description",
+        "params": [
+          "al",
+          "alllinks",
+          "query+alllinks"
+        ]
+      }
+    ],
+    "text": "Enumerate all links that point to a given namespace.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-example-b",
+            "params": [
+              "al",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "List linked titles, including missing ones, with page IDs they are from, starting at <kbd>B</kbd>."
+      },
+      "query": "action=query&list=alllinks&alfrom=B&alprop=ids|title"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-example-unique",
+            "params": [
+              "al",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "List unique linked titles."
+      },
+      "query": "action=query&list=alllinks&alunique=&alfrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-example-unique-generator",
+            "params": [
+              "al",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "Gets all linked titles, marking the missing ones."
+      },
+      "query": "action=query&generator=alllinks&galunique=&galfrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-example-generator",
+            "params": [
+              "al",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "Gets pages containing the links."
+      },
+      "query": "action=query&generator=alllinks&galfrom=B"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Alllinks"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "al",
+              "continue",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-param-from",
+            "params": [
+              "al",
+              "from",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "The title of the link to start enumerating from."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-param-to",
+            "params": [
+              "al",
+              "to",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "The title of the link to stop enumerating at."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-param-prefix",
+            "params": [
+              "al",
+              "prefix",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "Search for all linked titles that begin with this value."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-param-unique",
+            "params": [
+              "al",
+              "unique",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "Only show distinct linked titles. Cannot be used with <kbd>alprop=ids</kbd>.\nWhen used as a generator, yields target pages instead of source pages."
+      },
+      "info": [],
+      "name": "unique",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-param-prop",
+            "params": [
+              "al",
+              "prop",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alllinks-paramvalue-prop-ids",
+                "params": [
+                  "al",
+                  "prop",
+                  "alllinks",
+                  "query+alllinks",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds the page ID of the linking page (cannot be used with <var>alunique</var>)."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+alllinks-paramvalue-prop-title",
+                "params": [
+                  "al",
+                  "prop",
+                  "alllinks",
+                  "query+alllinks",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds the title of the link."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-param-namespace",
+            "params": [
+              "al",
+              "namespace",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "The namespace to enumerate."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-param-limit",
+            "params": [
+              "al",
+              "limit",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "How many total items to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+alllinks-param-dir",
+            "params": [
+              "al",
+              "dir",
+              "alllinks",
+              "query+alllinks"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+alllinks"
+}

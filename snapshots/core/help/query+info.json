@@ -1,0 +1,750 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+info-summary",
+        "params": [
+          "in",
+          "info",
+          "query+info"
+        ]
+      },
+      {
+        "key": "apihelp-query+info-extended-description",
+        "params": [
+          "in",
+          "info",
+          "query+info"
+        ]
+      }
+    ],
+    "text": "Get basic page information.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-example-simple",
+            "params": [
+              "in",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Get information about the page [[Main Page]]."
+      },
+      "query": "action=query&prop=info&titles=Main%20Page"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-example-protection",
+            "params": [
+              "in",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Get general and protection information about the page [[Main Page]]."
+      },
+      "query": "action=query&prop=info&inprop=protection&titles=Main%20Page"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Info"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-prop",
+            "params": [
+              "in",
+              "prop",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Which additional properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-associatedpage",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "associatedpage"
+                ]
+              }
+            ],
+            "text": "The prefixed title of the [[:mw:Special:MyLanguage/Help:Associated_pages|associated subject or talk page]]."
+          },
+          "value": "associatedpage"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-displaytitle",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "displaytitle"
+                ]
+              }
+            ],
+            "text": "Gives the manner in which the page title is actually displayed."
+          },
+          "value": "displaytitle"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-editintro",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "editintro"
+                ]
+              }
+            ],
+            "text": "Gives the intro messages that should be shown to the user while editing this page or revision, as HTML."
+          },
+          "value": "editintro"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-linkclasses",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "linkclasses"
+                ]
+              }
+            ],
+            "text": "Gives the additional CSS classes (e.g. link colors) used for links to this page if they were to appear on the page named by <var>inlinkcontext</var>."
+          },
+          "value": "linkclasses"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-notificationtimestamp",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "notificationtimestamp"
+                ]
+              }
+            ],
+            "text": "The watchlist notification timestamp of each page."
+          },
+          "value": "notificationtimestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-preloadcontent",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "preloadcontent"
+                ]
+              }
+            ],
+            "text": "Gives the content to be shown in the editor when the page does not exist or while adding a new section."
+          },
+          "value": "preloadcontent"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-protection",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "protection"
+                ]
+              }
+            ],
+            "text": "List the protection level of each page."
+          },
+          "value": "protection"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-subjectid",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "subjectid"
+                ]
+              }
+            ],
+            "text": "The page ID of the parent page for each talk page."
+          },
+          "value": "subjectid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-talkid",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "talkid"
+                ]
+              }
+            ],
+            "text": "The page ID of the talk page for each non-talk page."
+          },
+          "value": "talkid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-url",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "url"
+                ]
+              }
+            ],
+            "text": "Gives a full URL, an edit URL, and the canonical URL for each page."
+          },
+          "value": "url"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-varianttitles",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "varianttitles"
+                ]
+              }
+            ],
+            "text": "Gives the display title in all variants of the site content language."
+          },
+          "value": "varianttitles"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-visitingwatchers",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "visitingwatchers"
+                ]
+              }
+            ],
+            "text": "The number of watchers of each page who have visited recent edits to that page, if allowed."
+          },
+          "value": "visitingwatchers"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-watched",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "watched"
+                ]
+              }
+            ],
+            "text": "List the watched status of each page."
+          },
+          "value": "watched"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-watchers",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "watchers"
+                ]
+              }
+            ],
+            "text": "The number of watchers, if allowed."
+          },
+          "value": "watchers"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-preload",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "preload"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Gives the text returned by EditFormPreloadText. Use <kbd>preloadcontent</kbd> instead, which supports other kinds of preloaded text too."
+          },
+          "value": "preload"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-prop-readable",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "readable"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Whether the user can read this page. Use <kbd>intestactions=read</kbd> instead."
+          },
+          "value": "readable"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-linkcontext",
+            "params": [
+              "in",
+              "linkcontext",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "The context title to use when determining extra CSS classes (e.g. link colors) when <var>inprop</var> contains <var>linkclasses</var>."
+      },
+      "info": [],
+      "name": "linkcontext",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-testactions",
+            "params": [
+              "in",
+              "testactions",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Test whether the current user can perform certain actions on the page."
+      },
+      "info": [],
+      "name": "testactions",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-testactionsdetail",
+            "params": [
+              "in",
+              "testactionsdetail",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Detail level for <var>intestactions</var>. Use the [[Special:ApiHelp/main|main module]]'s <var>errorformat</var> and <var>errorlang</var> parameters to control the format of the messages returned."
+      },
+      "info": [],
+      "name": "testactionsdetail",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-testactionsdetail-boolean",
+                "params": [
+                  "in",
+                  "testactionsdetail",
+                  "info",
+                  "query+info",
+                  "boolean"
+                ]
+              }
+            ],
+            "text": "Return a boolean value for each action."
+          },
+          "value": "boolean"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-testactionsdetail-full",
+                "params": [
+                  "in",
+                  "testactionsdetail",
+                  "info",
+                  "query+info",
+                  "full"
+                ]
+              }
+            ],
+            "text": "Return messages describing why the action is disallowed, or an empty array if it is allowed."
+          },
+          "value": "full"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paramvalue-testactionsdetail-quick",
+                "params": [
+                  "in",
+                  "testactionsdetail",
+                  "info",
+                  "query+info",
+                  "quick"
+                ]
+              }
+            ],
+            "text": "Like <kbd>full</kbd> but skipping expensive checks."
+          },
+          "value": "quick"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-testactionsautocreate",
+            "params": [
+              "in",
+              "testactionsautocreate",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Test whether performing <var>intestactions</var> would automatically create a temporary account."
+      },
+      "info": [],
+      "name": "testactionsautocreate",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-preloadcustom",
+            "params": [
+              "in",
+              "preloadcustom",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Title of a custom page to use as preloaded content."
+      },
+      "info": [
+        {
+          "name": "preloadcontentonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paraminfo-preloadcontentonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "in"
+                ]
+              }
+            ],
+            "text": "Only used when <var>inprop</var> contains <var>preloadcontent</var>."
+          }
+        }
+      ],
+      "name": "preloadcustom",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-preloadparams",
+            "params": [
+              "in",
+              "preloadparams",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Parameters for the custom page being used as preloaded content."
+      },
+      "info": [
+        {
+          "name": "preloadcontentonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paraminfo-preloadcontentonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "in"
+                ]
+              }
+            ],
+            "text": "Only used when <var>inprop</var> contains <var>preloadcontent</var>."
+          }
+        }
+      ],
+      "name": "preloadparams",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-preloadnewsection",
+            "params": [
+              "in",
+              "preloadnewsection",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Return preloaded content for a new section on the page, rather than a new page."
+      },
+      "info": [
+        {
+          "name": "preloadcontentonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paraminfo-preloadcontentonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "in"
+                ]
+              }
+            ],
+            "text": "Only used when <var>inprop</var> contains <var>preloadcontent</var>."
+          }
+        }
+      ],
+      "name": "preloadnewsection",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-editintrostyle",
+            "params": [
+              "in",
+              "editintrostyle",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Some intro messages come with optional wrapper frames. Use <kbd>moreframes</kbd> to include them or <kbd>lessframes</kbd> to omit them."
+      },
+      "info": [
+        {
+          "name": "editintroonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paraminfo-editintroonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "in"
+                ]
+              }
+            ],
+            "text": "Only used when <var>inprop</var> contains <var>editintro</var>."
+          }
+        }
+      ],
+      "name": "editintrostyle",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-editintroskip",
+            "params": [
+              "in",
+              "editintroskip",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "List of intro messages to remove from the response. Use this if a specific message is not relevant to your tool, or if the information is conveyed in a different way."
+      },
+      "info": [
+        {
+          "name": "editintroonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paraminfo-editintroonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "in"
+                ]
+              }
+            ],
+            "text": "Only used when <var>inprop</var> contains <var>editintro</var>."
+          }
+        }
+      ],
+      "name": "editintroskip",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-editintrocustom",
+            "params": [
+              "in",
+              "editintrocustom",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Title of a custom page to use as an additional intro message."
+      },
+      "info": [
+        {
+          "name": "editintroonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+info-paraminfo-editintroonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "in"
+                ]
+              }
+            ],
+            "text": "Only used when <var>inprop</var> contains <var>editintro</var>."
+          }
+        }
+      ],
+      "name": "editintrocustom",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "in",
+              "continue",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+info"
+}

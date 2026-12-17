@@ -14,7 +14,18 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `edit`. */
+/** Create and edit pages.
+  *
+  * Parameters of `edit`.
+  *
+  * Examples: -
+  * `action=edit&title=Test&summary=test%20summary&text=article%20content&baserevid=1234567&token=123ABC` -
+  * `action=edit&title=Test&summary=NOTOC&minor=&prependtext=__NOTOC__%0A&basetimestamp=2007-08-24T12:34:54Z&token=123ABC` -
+  * `action=edit&title=Test&undo=13585&undoafter=13579&basetimestamp=2007-08-24T12:34:54Z&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Edit]]
+  */
 final class EditParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): EditParams =
@@ -23,83 +34,146 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
   private def without(name: String): EditParams =
     new EditParams(ParamsSupport.drop(underlying, name))
 
-  /** `title`: string. */
+  /** Title of the page to edit. Cannot be used together with `pageid`.
+    *
+    * `title`: string.
+    */
   def title(value: String): EditParams = withParam("title", ParamValue.Single(value))
 
-  /** `pageid`: integer. */
+  /** Page ID of the page to edit. Cannot be used together with `title`.
+    *
+    * `pageid`: integer.
+    */
   def pageid(value: Long): EditParams = withParam("pageid", ParamValue.Single(value.toString))
 
-  /** `section`: string. */
+  /** Section identifier. `0` for the top section, `new` for a new section. Often a positive
+    * integer, but can also be non-numeric.
+    *
+    * `section`: string.
+    */
   def section(value: String): EditParams = withParam("section", ParamValue.Single(value))
 
-  /** `sectiontitle`: string. */
+  /** The title for a new section when using `section=new`.
+    *
+    * `sectiontitle`: string.
+    */
   def sectiontitle(value: String): EditParams = withParam("sectiontitle", ParamValue.Single(value))
 
-  /** `text`: text. */
+  /** Page content.
+    *
+    * `text`: text.
+    */
   def text(value: String): EditParams = withParam("text", ParamValue.Single(value))
 
-  /** `summary`: string. */
+  /** Edit summary.
+    *
+    * When this parameter is not provided or empty, [an edit summary may be generated
+    * automatically](https://www.mediawiki.org/wiki/Special:MyLanguage/Autosummary).
+    *
+    * When using `section=new` and `sectiontitle` is not provided, the value of this parameter is
+    * used for the section title instead, and an edit summary is generated automatically.
+    *
+    * `summary`: string.
+    */
   def summary(value: String): EditParams = withParam("summary", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the revision.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | EditParams.Tags)*): EditParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `minor`: boolean. */
+  /** Mark this edit as a minor edit.
+    *
+    * `minor`: boolean.
+    */
   def minor(): EditParams = withParam("minor", ParamValue.Flag)
 
   /** `minor` when `on`, else left out. */
   def minor(on: Boolean): EditParams =
     if on then withParam("minor", ParamValue.Flag) else without("minor")
 
-  /** `notminor`: boolean. */
+  /** Do not mark this edit as a minor edit even if the "Mark all edits minor by default" user
+    * preference is set.
+    *
+    * `notminor`: boolean.
+    */
   def notminor(): EditParams = withParam("notminor", ParamValue.Flag)
 
   /** `notminor` when `on`, else left out. */
   def notminor(on: Boolean): EditParams =
     if on then withParam("notminor", ParamValue.Flag) else without("notminor")
 
-  /** `bot`: boolean. */
+  /** Mark this edit as a bot edit.
+    *
+    * `bot`: boolean.
+    */
   def bot(): EditParams = withParam("bot", ParamValue.Flag)
 
   /** `bot` when `on`, else left out. */
   def bot(on: Boolean): EditParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `baserevid`: integer. */
+  /** ID of the base revision, used to detect edit conflicts. May be obtained through
+    * [[RevisionsParams]]. Self-conflicts cause the edit to fail unless basetimestamp is set.
+    *
+    * `baserevid`: integer.
+    */
   def baserevid(value: Long): EditParams = withParam("baserevid", ParamValue.Single(value.toString))
 
-  /** `basetimestamp`: timestamp. */
+  /** Timestamp of the base revision, used to detect edit conflicts. May be obtained through
+    * [[RevisionsParams]]. Self-conflicts are ignored.
+    *
+    * `basetimestamp`: timestamp.
+    */
   def basetimestamp(value: Instant): EditParams =
     withParam("basetimestamp", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `starttimestamp`: timestamp. */
+  /** Timestamp when the editing process began, used to detect edit conflicts. An appropriate value
+    * may be obtained using `[[Special:ApiHelp/main|curtimestamp]]` when beginning the edit process
+    * (e.g. when loading the page content to edit).
+    *
+    * `starttimestamp`: timestamp.
+    */
   def starttimestamp(value: Instant): EditParams =
     withParam("starttimestamp", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `recreate`: boolean. */
+  /** Override any errors about the page having been deleted in the meantime.
+    *
+    * `recreate`: boolean.
+    */
   def recreate(): EditParams = withParam("recreate", ParamValue.Flag)
 
   /** `recreate` when `on`, else left out. */
   def recreate(on: Boolean): EditParams =
     if on then withParam("recreate", ParamValue.Flag) else without("recreate")
 
-  /** `createonly`: boolean. */
+  /** Don't edit the page if it exists already.
+    *
+    * `createonly`: boolean.
+    */
   def createonly(): EditParams = withParam("createonly", ParamValue.Flag)
 
   /** `createonly` when `on`, else left out. */
   def createonly(on: Boolean): EditParams =
     if on then withParam("createonly", ParamValue.Flag) else without("createonly")
 
-  /** `nocreate`: boolean. */
+  /** Throw an error if the page doesn't exist.
+    *
+    * `nocreate`: boolean.
+    */
   def nocreate(): EditParams = withParam("nocreate", ParamValue.Flag)
 
   /** `nocreate` when `on`, else left out. */
   def nocreate(on: Boolean): EditParams =
     if on then withParam("nocreate", ParamValue.Flag) else without("nocreate")
 
-  /** `watch`: boolean. */
+  /** Add the page to the current user's watchlist.
+    *
+    * `watch`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def watch(): EditParams = withParam("watch", ParamValue.Flag)
 
@@ -108,7 +182,10 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
   def watch(on: Boolean): EditParams =
     if on then withParam("watch", ParamValue.Flag) else without("watch")
 
-  /** `unwatch`: boolean. */
+  /** Remove the page from the current user's watchlist.
+    *
+    * `unwatch`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def unwatch(): EditParams = withParam("unwatch", ParamValue.Flag)
 
@@ -117,51 +194,102 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
   def unwatch(on: Boolean): EditParams =
     if on then withParam("unwatch", ParamValue.Flag) else without("unwatch")
 
-  /** `watchlist`: enum; default `preferences`. */
+  /** Unconditionally add or remove the page from the current user's watchlist, use preferences
+    * (ignored for bot users) or do not change watch.
+    *
+    * `watchlist`: enum; default `preferences`.
+    */
   def watchlist(value: EditParams.Watchlist): EditParams =
     withParam("watchlist", ParamValue.Single(value.wire))
 
-  /** `md5`: string. */
+  /** The MD5 hash of the text parameter, or the prependtext and appendtext parameters concatenated.
+    * If set, the edit won't be done unless the hash is correct.
+    *
+    * `md5`: string.
+    */
   def md5(value: String): EditParams = withParam("md5", ParamValue.Single(value))
 
-  /** `prependtext`: text. */
+  /** Add this text to the beginning of the page or section. Overrides text.
+    *
+    * `prependtext`: text.
+    */
   def prependtext(value: String): EditParams = withParam("prependtext", ParamValue.Single(value))
 
-  /** `appendtext`: text. */
+  /** Add this text to the end of the page or section. Overrides text.
+    *
+    * Use section=new to append a new section, rather than this parameter.
+    *
+    * `appendtext`: text.
+    */
   def appendtext(value: String): EditParams = withParam("appendtext", ParamValue.Single(value))
 
-  /** `undo`: integer; at least 0. */
+  /** Undo this revision. Overrides text, prependtext and appendtext.
+    *
+    * `undo`: integer; at least 0.
+    */
   def undo(value: Long): EditParams = withParam("undo", ParamValue.Single(value.toString))
 
-  /** `undoafter`: integer; at least 0. */
+  /** Undo all revisions from undo to this one. If not set, just undo one revision.
+    *
+    * `undoafter`: integer; at least 0.
+    */
   def undoafter(value: Long): EditParams = withParam("undoafter", ParamValue.Single(value.toString))
 
-  /** `redirect`: boolean. */
+  /** Automatically resolve redirects.
+    *
+    * `redirect`: boolean.
+    */
   def redirect(): EditParams = withParam("redirect", ParamValue.Flag)
 
   /** `redirect` when `on`, else left out. */
   def redirect(on: Boolean): EditParams =
     if on then withParam("redirect", ParamValue.Flag) else without("redirect")
 
-  /** `contentformat`: enum. */
+  /** Content serialization format used for the input text.
+    *
+    * `contentformat`: enum.
+    */
   def contentformat(value: String | EditParams.Contentformat): EditParams =
     withParam("contentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `contentmodel`: enum. */
+  /** Content model of the new content.
+    *
+    * `contentmodel`: enum.
+    */
   def contentmodel(value: String | EditParams.Contentmodel): EditParams =
     withParam("contentmodel", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * The token should always be sent as the last parameter, or at least after the text parameter.
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): EditParams = withParam("token", ParamValue.Single(value))
 
-  /** `returnto`: title. */
+  /** Page title. If saving the edit created a temporary account, the API may respond with an URL
+    * that the client should visit to complete logging in. If this parameter is provided, the URL
+    * will redirect to the given page, instead of the page that was edited.
+    *
+    * `returnto`: title.
+    */
   def returnto(value: String): EditParams = withParam("returnto", ParamValue.Single(value))
 
-  /** `returntoquery`: string; default empty. */
+  /** URL query parameters (with leading `?`). If saving the edit created a temporary account, the
+    * API may respond with an URL that the client should visit to complete logging in. If this
+    * parameter is provided, the URL will redirect to a page with the given query parameters.
+    *
+    * `returntoquery`: string; default empty.
+    */
   def returntoquery(value: String): EditParams =
     withParam("returntoquery", ParamValue.Single(value))
 
-  /** `returntoanchor`: string; default empty. */
+  /** URL fragment (with leading `#`). If saving the edit created a temporary account, the API may
+    * respond with an URL that the client should visit to complete logging in. If this parameter is
+    * provided, the URL will redirect to a page with the given fragment.
+    *
+    * `returntoanchor`: string; default empty.
+    */
   def returntoanchor(value: String): EditParams =
     withParam("returntoanchor", ParamValue.Single(value))
 

@@ -1,0 +1,210 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-opensearch-summary",
+        "params": [
+          "",
+          "opensearch",
+          "opensearch"
+        ]
+      },
+      {
+        "key": "apihelp-opensearch-extended-description",
+        "params": [
+          "",
+          "opensearch",
+          "opensearch"
+        ]
+      }
+    ],
+    "text": "Search the wiki using the OpenSearch protocol.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-opensearch-example-te",
+            "params": [
+              "",
+              "opensearch",
+              "opensearch"
+            ]
+          }
+        ],
+        "text": "Find pages beginning with <kbd>Te</kbd>."
+      },
+      "query": "action=opensearch&search=Te"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Opensearch"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-opensearch-param-search",
+            "params": [
+              "",
+              "search",
+              "opensearch",
+              "opensearch"
+            ]
+          }
+        ],
+        "text": "Search string."
+      },
+      "info": [],
+      "name": "search",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-opensearch-param-namespace",
+            "params": [
+              "",
+              "namespace",
+              "opensearch",
+              "opensearch"
+            ]
+          }
+        ],
+        "text": "Namespaces to search. Ignored if <var>search</var> begins with a valid namespace prefix."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-opensearch-param-limit",
+            "params": [
+              "",
+              "limit",
+              "opensearch",
+              "opensearch"
+            ]
+          }
+        ],
+        "text": "Maximum number of results to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-opensearch-param-suggest",
+            "params": [
+              "",
+              "suggest",
+              "opensearch",
+              "opensearch"
+            ]
+          }
+        ],
+        "text": "No longer used."
+      },
+      "info": [],
+      "name": "suggest",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-opensearch-param-redirects",
+            "params": [
+              "",
+              "redirects",
+              "opensearch",
+              "opensearch"
+            ]
+          },
+          {
+            "key": "apihelp-opensearch-paramvalue-redirects-return",
+            "params": [
+              "",
+              "redirects",
+              "opensearch",
+              "opensearch",
+              "return"
+            ]
+          },
+          {
+            "key": "apihelp-opensearch-paramvalue-redirects-resolve",
+            "params": [
+              "",
+              "redirects",
+              "opensearch",
+              "opensearch",
+              "resolve"
+            ]
+          },
+          {
+            "key": "apihelp-opensearch-param-redirects-append",
+            "params": [
+              "",
+              "redirects",
+              "opensearch",
+              "opensearch"
+            ]
+          }
+        ],
+        "text": "How to handle redirects:\n\n;<span dir=\"ltr\" lang=\"en\">return</span>:Return the redirect itself.\n;<span dir=\"ltr\" lang=\"en\">resolve</span>:Return the target page. May return fewer than limit results.\n\nFor historical reasons, the default is \"return\" for format=json and \"resolve\" for other formats."
+      },
+      "info": [],
+      "name": "redirects",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-opensearch-param-format",
+            "params": [
+              "",
+              "format",
+              "opensearch",
+              "opensearch"
+            ]
+          }
+        ],
+        "text": "The format of the output."
+      },
+      "info": [],
+      "name": "format",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-opensearch-param-warningsaserror",
+            "params": [
+              "",
+              "warningsaserror",
+              "opensearch",
+              "opensearch"
+            ]
+          }
+        ],
+        "text": "If warnings are raised with <kbd>format=json</kbd>, return an API error instead of ignoring them."
+      },
+      "info": [],
+      "name": "warningsaserror",
+      "values": []
+    }
+  ],
+  "path": "opensearch"
+}

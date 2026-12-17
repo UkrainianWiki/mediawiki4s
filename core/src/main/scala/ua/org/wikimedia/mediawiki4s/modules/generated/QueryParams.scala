@@ -12,7 +12,26 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query`. */
+/** Fetch data from and about MediaWiki.
+  *
+  * All data modifications will first have to use query to acquire a token to prevent abuse from
+  * malicious sites.
+  *
+  * Parameters of `query`.
+  *
+  * Examples:
+  *   - `action=query&prop=revisions&meta=siteinfo&titles=Main%20Page&rvprop=user|comment&continue=`
+  *   - `action=query&generator=allpages&gapprefix=API/&prop=revisions&continue=`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Query]]
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Meta]]
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Properties]]
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Lists]]
+  */
 final class QueryParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): QueryParams =
@@ -36,58 +55,94 @@ final class QueryParams private (private val underlying: Vector[(String, ParamVa
   def meta(values: (String | QueryParams.Meta)*): QueryParams =
     withParam("meta", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `indexpageids`: boolean. */
+  /** Include an additional pageids section listing all returned page IDs.
+    *
+    * `indexpageids`: boolean.
+    */
   def indexpageids(): QueryParams = withParam("indexpageids", ParamValue.Flag)
 
   /** `indexpageids` when `on`, else left out. */
   def indexpageids(on: Boolean): QueryParams =
     if on then withParam("indexpageids", ParamValue.Flag) else without("indexpageids")
 
-  /** `export`: boolean. */
+  /** Export the current revisions of all given or generated pages.
+    *
+    * `export`: boolean.
+    */
   def `export`(): QueryParams = withParam("export", ParamValue.Flag)
 
   /** `export` when `on`, else left out. */
   def `export`(on: Boolean): QueryParams =
     if on then withParam("export", ParamValue.Flag) else without("export")
 
-  /** `exportnowrap`: boolean. */
+  /** Return the export XML without wrapping it in an XML result (same format as Special:Export).
+    * Can only be used with query+export.
+    *
+    * `exportnowrap`: boolean.
+    */
   def exportnowrap(): QueryParams = withParam("exportnowrap", ParamValue.Flag)
 
   /** `exportnowrap` when `on`, else left out. */
   def exportnowrap(on: Boolean): QueryParams =
     if on then withParam("exportnowrap", ParamValue.Flag) else without("exportnowrap")
 
-  /** `exportschema`: enum; default `0.11`. */
+  /** Target the given version of the XML dump format when exporting. Can only be used with
+    * `query+export`.
+    *
+    * `exportschema`: enum; default `0.11`.
+    */
   def exportschema(value: QueryParams.Exportschema): QueryParams =
     withParam("exportschema", ParamValue.Single(value.wire))
 
-  /** `iwurl`: boolean. */
+  /** Whether to get the full URL if the title is an interwiki link.
+    *
+    * `iwurl`: boolean.
+    */
   def iwurl(): QueryParams = withParam("iwurl", ParamValue.Flag)
 
   /** `iwurl` when `on`, else left out. */
   def iwurl(on: Boolean): QueryParams =
     if on then withParam("iwurl", ParamValue.Flag) else without("iwurl")
 
-  /** `continue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `continue`: string.
+    */
   def continue(value: String): QueryParams = withParam("continue", ParamValue.Single(value))
 
-  /** `rawcontinue`: boolean. */
+  /** Return raw `query-continue` data for continuation.
+    *
+    * `rawcontinue`: boolean.
+    */
   def rawcontinue(): QueryParams = withParam("rawcontinue", ParamValue.Flag)
 
   /** `rawcontinue` when `on`, else left out. */
   def rawcontinue(on: Boolean): QueryParams =
     if on then withParam("rawcontinue", ParamValue.Flag) else without("rawcontinue")
 
-  /** `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of titles to work on.
+    *
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def titles(values: String*): QueryParams = withParam("titles", ParamValue.Multi(values))
 
-  /** `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of page IDs to work on.
+    *
+    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def pageids(values: Long*): QueryParams =
     withParam("pageids", ParamValue.Multi(values.map(_.toString)))
 
-  /** `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of revision IDs to work on. Note that almost all query modules will convert revision
+    * IDs to the corresponding page ID and work on the latest revision instead. Only
+    * `prop=revisions` uses exact revisions for its response.
+    *
+    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def revids(values: Long*): QueryParams =
     withParam("revids", ParamValue.Multi(values.map(_.toString)))
@@ -96,14 +151,23 @@ final class QueryParams private (private val underlying: Vector[(String, ParamVa
   def generator(value: String | QueryParams.Generator): QueryParams =
     withParam("generator", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `redirects`: boolean. */
+  /** Automatically resolve redirects in `query+titles`, `query+pageids`, and `query+revids`, and in
+    * pages returned by `query+generator`.
+    *
+    * `redirects`: boolean.
+    */
   def redirects(): QueryParams = withParam("redirects", ParamValue.Flag)
 
   /** `redirects` when `on`, else left out. */
   def redirects(on: Boolean): QueryParams =
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
 
-  /** `converttitles`: boolean. */
+  /** Convert titles to other variants if necessary. Only works if the wiki's content language
+    * supports variant conversion. Languages that support variant conversion include ban, en, crh,
+    * gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh.
+    *
+    * `converttitles`: boolean.
+    */
   def converttitles(): QueryParams = withParam("converttitles", ParamValue.Flag)
 
   /** `converttitles` when `on`, else left out. */

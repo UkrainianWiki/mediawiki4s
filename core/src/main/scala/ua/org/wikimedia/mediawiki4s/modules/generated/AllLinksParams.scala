@@ -11,7 +11,19 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+alllinks` (prefix `al`). */
+/** Enumerate all links that point to a given namespace.
+  *
+  * Parameters of `query+alllinks` (prefix `al`).
+  *
+  * Examples:
+  *   - `action=query&list=alllinks&alfrom=B&alprop=ids|title`
+  *   - `action=query&list=alllinks&alunique=&alfrom=B`
+  *   - `action=query&generator=alllinks&galunique=&galfrom=B`
+  *   - `action=query&generator=alllinks&galfrom=B`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Alllinks]]
+  */
 final class AllLinksParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllLinksParams =
@@ -20,41 +32,71 @@ final class AllLinksParams private (private val underlying: Vector[(String, Para
   private def without(name: String): AllLinksParams =
     new AllLinksParams(ParamsSupport.drop(underlying, name))
 
-  /** `alcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `alcontinue`: string.
+    */
   def continue(value: String): AllLinksParams = withParam("alcontinue", ParamValue.Single(value))
 
-  /** `alfrom`: string. */
+  /** The title of the link to start enumerating from.
+    *
+    * `alfrom`: string.
+    */
   def from(value: String): AllLinksParams = withParam("alfrom", ParamValue.Single(value))
 
-  /** `alto`: string. */
+  /** The title of the link to stop enumerating at.
+    *
+    * `alto`: string.
+    */
   def to(value: String): AllLinksParams = withParam("alto", ParamValue.Single(value))
 
-  /** `alprefix`: string. */
+  /** Search for all linked titles that begin with this value.
+    *
+    * `alprefix`: string.
+    */
   def prefix(value: String): AllLinksParams = withParam("alprefix", ParamValue.Single(value))
 
-  /** `alunique`: boolean. */
+  /** Only show distinct linked titles. Cannot be used with `alprop=ids`. When used as a generator,
+    * yields target pages instead of source pages.
+    *
+    * `alunique`: boolean.
+    */
   def unique(): AllLinksParams = withParam("alunique", ParamValue.Flag)
 
   /** `alunique` when `on`, else left out. */
   def unique(on: Boolean): AllLinksParams =
     if on then withParam("alunique", ParamValue.Flag) else without("alunique")
 
-  /** `alprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `title`. */
+  /** Which pieces of information to include.
+    *
+    * `alprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `title`.
+    */
   @varargs
   def prop(values: AllLinksParams.Prop*): AllLinksParams =
     withParam("alprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `alnamespace`: namespace; default `0`. */
+  /** The namespace to enumerate.
+    *
+    * `alnamespace`: namespace; default `0`.
+    */
   def namespace(value: Int): AllLinksParams =
     withParam("alnamespace", ParamValue.Single(value.toString))
 
-  /** `allimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total items to return.
+    *
+    * `allimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): AllLinksParams = withParam("allimit", ParamValue.Single(n.toString))
 
   /** `allimit` = `max`: the highest limit the user may use. */
   def limitMax(): AllLinksParams = withParam("allimit", ParamValue.Single("max"))
 
-  /** `aldir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `aldir`: enum; default `ascending`.
+    */
   def dir(value: AllLinksParams.Dir): AllLinksParams =
     withParam("aldir", ParamValue.Single(value.wire))
 
@@ -110,7 +152,10 @@ object AllLinksParams:
 
   /** Values of `alprop`. */
   enum Prop extends WireValue:
+    /** Adds the page ID of the linking page (cannot be used with `alunique`). */
     case Ids
+
+    /** Adds the title of the link. */
     case Title
     def wire: String = AllLinksParams.Prop.wires(ordinal)
 

@@ -1,0 +1,83 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+tokens-summary",
+        "params": [
+          "",
+          "tokens",
+          "query+tokens"
+        ]
+      },
+      {
+        "key": "apihelp-query+tokens-extended-description",
+        "params": [
+          "",
+          "tokens",
+          "query+tokens"
+        ]
+      }
+    ],
+    "text": "Gets tokens for data-modifying actions.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+tokens-example-simple",
+            "params": [
+              "",
+              "tokens",
+              "query+tokens"
+            ]
+          }
+        ],
+        "text": "Retrieve a csrf token (the default)."
+      },
+      "query": "action=query&meta=tokens"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+tokens-example-types",
+            "params": [
+              "",
+              "tokens",
+              "query+tokens"
+            ]
+          }
+        ],
+        "text": "Retrieve a watch token and a patrol token."
+      },
+      "query": "action=query&meta=tokens&type=watch|patrol"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Tokens"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+tokens-param-type",
+            "params": [
+              "",
+              "type",
+              "tokens",
+              "query+tokens"
+            ]
+          }
+        ],
+        "text": "Types of token to request."
+      },
+      "info": [],
+      "name": "type",
+      "values": []
+    }
+  ],
+  "path": "query+tokens"
+}

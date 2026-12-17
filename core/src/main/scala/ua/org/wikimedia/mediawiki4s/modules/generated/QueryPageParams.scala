@@ -9,17 +9,34 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+querypage` (prefix `qp`). */
+/** Get a list provided by a QueryPage-based special page.
+  *
+  * Parameters of `query+querypage` (prefix `qp`).
+  *
+  * Examples:
+  *   - `action=query&list=querypage&qppage=Ancientpages`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Querypage]]
+  */
 final class QueryPageParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): QueryPageParams =
     new QueryPageParams(ParamsSupport.put(underlying, name, value))
 
-  /** `qpoffset`: integer; default `0`. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `qpoffset`: integer; default `0`.
+    */
   def offset(value: Long): QueryPageParams =
     withParam("qpoffset", ParamValue.Single(value.toString))
 
-  /** `qplimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** Number of results to return.
+    *
+    * `qplimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): QueryPageParams = withParam("qplimit", ParamValue.Single(n.toString))
 
   /** `qplimit` = `max`: the highest limit the user may use. */
@@ -45,7 +62,11 @@ final class QueryPageParams private (private val underlying: Vector[(String, Par
 
 object QueryPageParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param page
+    *   The name of the special page. Note, this is case-sensitive.
+    */
   def apply(page: String | QueryPageParams.Page): QueryPageParams =
     new QueryPageParams(
       Vector(
