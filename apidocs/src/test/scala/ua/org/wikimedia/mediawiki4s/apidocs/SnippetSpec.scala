@@ -284,6 +284,28 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "keep a multi-value whose typed values would not send its wire value" in {
+    // A lone U+001F splits into no values, which a setter would send as "", not as U+001F.
+    val separator = Snippet.literal("\u001f")
+    Snippet.render(ApiRequest("query", "titles" -> Single("\u001f")), docs, off) shouldBe
+      ImportParamValue + "\n" +
+      s"QueryParams().param(\"titles\", ParamValue.Single($separator)).toRequest"
+    Snippet.render(ApiRequest("query", "titles" -> Single("\u001fA")), docs, off) should include(
+      ".param(\"titles\", ParamValue.Single(" + Snippet.literal("\u001fA") + "))"
+    )
+    // The same for an argument: the module is written as its pairs.
+    Snippet.render(
+      ApiRequest("protect", "title" -> Single("A"), "protections" -> Single("\u001f")),
+      docs,
+      off
+    ) should include(s"\"protections\" -> ParamValue.Single($separator)")
+    // A value the setter sends as it is keeps the typed form.
+    Snippet.render(ApiRequest("query", "titles" -> Single("\u001fA|B")), docs, off) shouldBe
+      "QueryParams().titles(\"A|B\").toRequest"
+    Snippet.render(ApiRequest("query", "titles" -> Single("A|")), docs, off) shouldBe
+      "QueryParams().titles(\"A\", \"\").toRequest"
+  }
+
   it should "fall back to param for an internal value of an enumeration" in {
     val mixed = ApiDocs(Vector("bare", "core"))
     val code = Snippet.render(

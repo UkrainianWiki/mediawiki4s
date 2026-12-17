@@ -282,12 +282,14 @@ object Snippet:
     case _ if doc.multi => manyOf(cls, doc, wire).map(named(doc.setter, _))
     case _              => one(cls, doc, wire).map(v => named(doc.setter, Vector(v)))
 
-  /** The values of a multi-valued parameter, each of its kind; `None` when one is not, or when a
-    * value holds U+001F (which the setter's multi-value could not send).
+  /** The values of a multi-valued parameter, each of its kind; `None` when one is not, or when the
+    * values would not be sent as this wire value (a value that holds U+001F, which the setter's
+    * multi-value could not send, or a wire value MediaWiki reads as the same values but that is
+    * written otherwise, such as a lone U+001F), so the value is kept as it is.
     */
   private def manyOf(cls: String, doc: ParamDoc, wire: String): Option[Vector[Value]] =
     val values = Wire.split(wire)
-    if values.exists(_.contains(Wire.Separator)) then None
+    if !Wire.of(ParamValue.Multi(values)).contains(wire) then None
     else
       val made = values.map(one(cls, doc, _))
       Option.when(made.forall(_.isDefined))(made.flatten)
