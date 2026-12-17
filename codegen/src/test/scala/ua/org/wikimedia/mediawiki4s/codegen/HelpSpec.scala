@@ -478,7 +478,9 @@ class HelpSpec extends AnyFlatSpec with Matchers:
       "GPL-2.0-or-later WITH Classpath-exception-2.0",
       "Apache-2.0 WITH LLVM-exception OR CC-BY-SA-4.0",
       "MIT AND (Apache-2.0 OR CC-BY-NC-4.0)",
-      " ( MIT ) "
+      " ( MIT ) ",
+      "DocumentRef-spdx-doc:LicenseRef-example OR MIT",
+      "GPL-2.0+ OR MIT"
     )
     val incompatible = Vector(
       "CC-BY-SA-4.0",
@@ -493,6 +495,11 @@ class HelpSpec extends AnyFlatSpec with Matchers:
       "MIT MIT",
       "WITH MIT",
       "MIT AND AND Apache-2.0",
+      "(MIT OR CC-BY-SA-4.0) WITH LLVM-exception",
+      "MIT OR !",
+      "MIT WITH !",
+      "M!T OR MIT",
+      "MIT OR :LicenseRef-x",
       "",
       "()"
     )

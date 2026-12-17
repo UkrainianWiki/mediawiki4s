@@ -428,7 +428,8 @@ object HelpFilter:
   /** Whether the help text may be kept under a licence tag: an id of `CompatibleLicences`, or an
     * SPDX expression over ids: `A OR B` when either is compatible, `A AND B` when both are,
     * parentheses grouping (`AND` binds before `OR`), and `A WITH {exception}` read as `A`, so only
-    * when `A` is compatible. The operators are read in any case. A tag that is no well-formed
+    * when `A` is compatible (`WITH` only after an id, never after a group). The operators are read
+    * in any case, and an operand is an SPDX id (`LicenceIdPattern`). A tag that is no well-formed
     * expression is not compatible.
     */
   def compatibleLicence(tag: String): Boolean =
@@ -451,8 +452,13 @@ object HelpFilter:
   private def isOperator(token: String): Boolean =
     Vector(OrOperator, AndOperator, WithOperator).exists(_.equalsIgnoreCase(token))
 
+  /** An SPDX id: a licence or exception id of letters, digits, `-` and `.`, a licence's `+` after
+    * it, or `DocumentRef-{id}:LicenseRef-{id}`.
+    */
+  private val LicenceIdPattern = "(?:DocumentRef-[A-Za-z0-9.-]+:)?[A-Za-z0-9.-]+\\+?".r
+
   private def isLicenceId(token: String): Boolean =
-    token != Open && token != Close && !isOperator(token)
+    LicenceIdPattern.matches(token) && !isOperator(token)
 
   private def orExpression(tokens: Vector[String], at: Int): Option[Parsed] =
     chain(tokens, at, OrOperator, andExpression, _ || _)
@@ -479,6 +485,7 @@ object HelpFilter:
   private def withExpression(tokens: Vector[String], at: Int): Option[Parsed] =
     licenceAtom(tokens, at).flatMap { base =>
       if !tokens.lift(base.next).exists(_.equalsIgnoreCase(WithOperator)) then Some(base)
+      else if tokens.lift(at).contains(Open) then None
       else
         Option.when(tokens.lift(base.next + 1).exists(isLicenceId))(
           base.copy(next = base.next + WithLength)
