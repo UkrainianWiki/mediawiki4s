@@ -9,10 +9,12 @@ import scala.util.control.NonFatal
   * @param requires
   *   the paths whose removal fails the decode
   * @param absentAsNone
-  *   the leaves of `reads` (no other read path below them) whose removal never fails, changes the
-  *   result, and changes only values that stand for none (`ValueDiff.isNone`)
+  *   the leaves of `reads` (no other read path below them) that name a key (not `x[]`) whose
+  *   removal never fails, changes the result, and changes only values that stand for none
+  *   (`ValueDiff.isNone`)
   * @param zeroOrEmptyAsNone
-  *   the leaves of `reads` that 0, or an empty value, turns into `None` or `false` without failing
+  *   the leaves of `reads` that name a key and that 0, or an empty value, turns into `None` or
+  *   `false` without failing
   * @param failures
   *   the decode failures of the unaltered samples, `sample {index}: {error}`
   * @param samples
@@ -57,7 +59,8 @@ object Probe:
         .groupMap(_.path)(_.outcome)
         .collect {
           case (path, seen)
-              if leaves(path) && seen.exists(changed) && seen.forall(meansNone(_, none)) =>
+              if leaves(path) && names(path) && seen.exists(changed) &&
+                seen.forall(meansNone(_, none)) =>
             path
         }
         .toSet
@@ -73,6 +76,11 @@ object Probe:
       failures = failures,
       samples = samples.size
     )
+
+  /** Whether the path names a key: an array's elements (`x[]`) name none, and removing or emptying
+    * them leaves the key `x` there, so they never read as absent or as none.
+    */
+  private def names(path: KeyPath): Boolean = path.segments.lastOption.exists(_ != KeyPath.Elements)
 
   private final case class Decoded(index: Int, sample: ujson.Value, result: Either[Throwable, Any])
 

@@ -94,6 +94,21 @@ class ProbeSpec extends AnyFlatSpec with Matchers:
     result.failures shouldBe empty
   }
 
+  it should "not take an array's elements removed for the key read as none" in {
+    val groups = Fields.required[Vector[String]]("groups", Gate.anyOf("groups"))
+    val sample = ujson.read(
+      """{"query":{"pages":[{"revisions":[{"revid":5,"groups":["sysop","user"]}]}]}}"""
+    )
+    val single = Claims.labels(groups).head
+    val unit = ClaimUnit("query+revisions", "groups", None, request, Claims.pages(rows(single)))
+    val result = Probe(unit, Seq(sample), KeyPath.of(sample))
+    // Removing every element empties the array: the key is still there, so nothing reads absent.
+    result.reads should contain(path("query.pages[].revisions[].groups[]"))
+    result.requires should contain(path("query.pages[].revisions[].groups"))
+    result.absentAsNone shouldBe empty
+    result.zeroOrEmptyAsNone shouldBe empty
+  }
+
   it should "find the nested key a computed field reads" in {
     probe("content").reads should contain(path("query.pages[].revisions[].slots.main.content"))
   }
