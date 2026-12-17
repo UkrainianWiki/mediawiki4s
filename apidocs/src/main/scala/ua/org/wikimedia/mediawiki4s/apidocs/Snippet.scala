@@ -26,12 +26,12 @@ final case class SnippetOptions(comments: Boolean)
   *   - one module, the action alone: `{Class}({arguments}).{setter}(…)….toRequest`;
   *   - with modules the action selects (`list`, `prop`, `meta`, `generator`) or parameters of the
   *     main module (`uselang`, `maxlag`, …):
-  *     `ApiRequest("{action}", ({Class}(…)….toParams ++ {Module}(…)….toParams ++ …)*)`, the action
+  *     `{Class}.meta.request({Class}(…)….toParams ++ {Module}(…)….toParams ++ …)`, the action
   *     first, then the selected modules in the order they are selected, then `MainParams`; a module
   *     appears only with parameters of its own, the generator always. The generator writes
   *     `.toGeneratorParams`, which carries `generator={name}`, so the action's `generator` is left
-  *     out. This form keeps the parameters but not what `toRequest` adds (`post`, `write`, the
-  *     token type).
+  *     out. The action's metadata builds the request as `toRequest` does, so it is posted, a write
+  *     or given its token type just the same.
   *
   * Which module takes a parameter, and how a value is written, follow `Query`'s rules: a value of
   * its kind becomes the setter's argument (a string literal; `7L`; `0`; `20`; `limitMax()`;
@@ -40,9 +40,11 @@ final case class SnippetOptions(comments: Boolean)
   * (outside a closed enumeration, an internal value, a value that is not of its kind or that the
   * setter would not send as it is), and a parameter the module does not know (also a dynamic one),
   * is set with `.param("{wire}", ParamValue.…)`. A module that cannot be built with its class (a
-  * required argument missing or not of its kind, or an action the docs do not know) is written as
-  * its parameters, `"{wire}" -> ParamValue.…`. A parameter named `action` is left out (the action
-  * is the request's), as are the request's file parts.
+  * required argument missing or not of its kind) is written as its parameters,
+  * `Vector("{wire}" -> ParamValue.…, …)`, the action alone as `{Class}.meta.request(Vector(…))`; an
+  * action the docs do not know as `ApiRequest("{action}", "{wire}" -> ParamValue.…, …)`, which has
+  * none of the flags of `toRequest`. A parameter named `action` is left out (the action is the
+  * request's), as are the request's file parts.
   *
   * Names are written as the docs resource gives them, a Scala hard keyword in backticks (`` `type`
   * ``, `` `export` ``); arguments are passed by position, so no argument name is written.
@@ -130,7 +132,7 @@ object Snippet:
     val wires = pairs.map((name, value) => name -> Wire.of(value).getOrElse(""))
     val layout = Layout(Some(action), wires, docs)
     val plan = layout.action match
-      case None              => Plan.Single(Segment.Raw(pairs))
+      case None              => Plan.Unknown(pairs)
       case Some(actionOwner) => planned(actionOwner, layout, pairs)
     imports(plan).map(name => s"$ImportLine$name\n").mkString + code(plan, action, options)
 
@@ -155,15 +157,25 @@ object Snippet:
     case Raw(pairs: Vector[(String, ParamValue)])
 
   private enum Plan:
+    /** An action the docs do not know, as its parameters. */
+    case Unknown(pairs: Vector[(String, ParamValue)])
+
     /** The action alone. */
-    case Single(segment: Segment)
+    case Single(action: Owner, segment: Segment)
 
     /** The action, the selected modules and the main module, each as its parameters. */
-    case Combined(parts: Vector[Segment])
+    case Combined(action: Owner, parts: Vector[Segment])
 
     def segments: Vector[Segment] = this match
-      case Single(segment) => Vector(segment)
-      case Combined(parts) => parts
+      case Unknown(pairs)     => Vector(Segment.Raw(pairs))
+      case Single(_, segment) => Vector(segment)
+      case Combined(_, parts) => parts
+
+    /** The action's module, whose class the snippet names. */
+    def actionModule: Option[ModuleDoc] = this match
+      case Unknown(_)         => None
+      case Single(owner, _)   => Some(owner.module)
+      case Combined(owner, _) => Some(owner.module)
 
   private def planned(
       actionOwner: Owner,
@@ -188,9 +200,9 @@ object Snippet:
         typed
       case (_, raw @ Segment.Raw(rawPairs)) if rawPairs.nonEmpty => raw
     }
-    if shown.isEmpty then Plan.Single(actionSegment)
-    else if actionPairs.isEmpty then Plan.Combined(shown)
-    else Plan.Combined(actionSegment +: shown)
+    if shown.isEmpty then Plan.Single(actionOwner, actionSegment)
+    else if actionPairs.isEmpty then Plan.Combined(actionOwner, shown)
+    else Plan.Combined(actionOwner, actionSegment +: shown)
 
   /** A module's parameters as its class builds them, or as they are when the class cannot. */
   private def segment(owner: Owner, pairs: Vector[(String, ParamValue)]): Segment =
@@ -289,7 +301,7 @@ object Snippet:
   private def imports(plan: Plan): Vector[String] =
     val segments = plan.segments
     val typed = segments.collect { case t: Segment.Typed => t }
-    val classes = typed.map(_.owner.module).collect {
+    val classes = (plan.actionModule.toVector ++ typed.map(_.owner.module)).collect {
       case m if !PreludePackages(m.packageName) => s"${m.packageName}.${m.className}"
     }
     val instant = typed.exists(t =>
@@ -313,26 +325,31 @@ object Snippet:
   // Writing
 
   private def code(plan: Plan, action: String, options: SnippetOptions): String = plan match
-    case Plan.Single(Segment.Raw(pairs)) =>
+    case Plan.Unknown(pairs) =>
       val items = literal(action) +: pairs.map(pair)
       if options.comments && pairs.nonEmpty then
         items.map(Indent + _).mkString("ApiRequest(\n", ",\n", "\n)")
       else items.mkString("ApiRequest(", ", ", ")")
-    case Plan.Single(typed: Segment.Typed) =>
+    case Plan.Single(_, typed: Segment.Typed) =>
       lines(typed, Terminal.Request, options).mkString("\n")
-    case Plan.Combined(segments) =>
+    case Plan.Single(owner, raw: Segment.Raw) =>
+      s"${metaRequest(owner)}(${lines(raw, Terminal.Bare, options).mkString})"
+    case Plan.Combined(owner, segments) =>
       val written = segments.map(s => lines(s, terminal(s), options))
       if !options.comments then
-        s"ApiRequest(${literal(action)}, (${written.map(_.mkString).mkString(" ++ ")})*)"
+        s"${metaRequest(owner)}(${written.map(_.mkString).mkString(" ++ ")})"
       else
-        val inner = Indent + Indent
         val body = written.zipWithIndex.flatMap { (segmentLines, index) =>
           val last = index == written.size - 1
-          val shifted = segmentLines.map(inner + _)
+          val shifted = segmentLines.map(Indent + _)
           if last then shifted else shifted.init :+ (shifted.last + " ++")
         }
-        (Vector("ApiRequest(", Indent + literal(action) + ",", Indent + "(") ++ body ++
-          Vector(Indent + ")*", ")")).mkString("\n")
+        (s"${metaRequest(owner)}(" +: body :+ ")").mkString("\n")
+
+  /** `{Class}.meta.request`: the action's metadata, which builds the request as `toRequest` does.
+    */
+  private def metaRequest(action: Owner): String =
+    s"${identifier(action.module.className)}.meta.request"
 
   private enum Terminal(val text: String):
     case Request extends Terminal(".toRequest")
