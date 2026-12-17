@@ -742,8 +742,9 @@ object Snapshot:
 
   /** The help files of a set, each checked against its module file: its path is its file name and a
     * module's, and it names only that module's parameters, each once, and their values
-    * (`checkHelp`, which `write` runs on the help it writes). With `help` in the manifest every
-    * module has one; without it there is none.
+    * (`checkHelp`, which `write` runs on the help it writes), and none of its texts names an
+    * account outside the placeholders (`HelpFilter.accountLink`, refused by its place, never by the
+    * name). With `help` in the manifest every module has one; without it there is none.
     */
   private def readHelp(
       directory: Path,
@@ -766,6 +767,12 @@ object Snapshot:
       val module =
         byPath.getOrElse(help.path, throw IllegalArgumentException(s"$at: no module file"))
       checkHelp(at, help, module)
+      HelpFilter.accountLink(help).foreach { place =>
+        throw IllegalArgumentException(
+          s"$at: the text at ${printable(place)} names an account outside the placeholders; " +
+            "a help file is never edited by hand (make HelpFilter drop it and record again)"
+        )
+      }
       help.path -> help
     }.toMap
     if manifest.help then

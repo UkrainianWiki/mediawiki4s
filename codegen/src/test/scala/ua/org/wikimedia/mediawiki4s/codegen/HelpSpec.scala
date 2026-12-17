@@ -515,6 +515,45 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     dropped shouldBe Vector("options#0", "options#1")
   }
 
+  it should "find an account named through a contributions target, an alias or a template" in {
+    val named = Vector(
+      "Special:Contributions?target=SomeRealName",
+      "index.php?title=Special:Contributions&target=SomeRealName",
+      "title=Special:Contributions&limit=5&target=Some+Real+Name",
+      "[[Special:Contribs/SomeRealName]]",
+      "Special:DeletedContributions/SomeRealName",
+      "special:block/SomeRealName",
+      "Special:Block?wpTarget=SomeRealName",
+      "[[Special:CentralAuth/SomeRealName|global]]",
+      "{{user|SomeRealName}}",
+      "{{ User link | SomeRealName }}",
+      "{{u|SomeRealName}}",
+      "{{ping|SomeRealName}}",
+      "{{Template:Userlinks|1=SomeRealName}}",
+      "[[User\u00a0talk:SomeRealName]]",
+      "User\u2009talk:SomeRealName",
+      "User\u3000:SomeRealName",
+      "100% sure: User%3ASomeRealName",
+      "50%: Special%3AContribs%2FSomeRealName"
+    )
+    val placeholders = Vector(
+      "Special:Contributions?target=Example",
+      "title=Special:Contributions&target=192.0.2.7",
+      "Special:Block/198.51.100.0/24",
+      "{{user|Alice}}",
+      "{{u|1=WikiSysop}}",
+      "[[User\u00a0talk:Example]]",
+      "User:Example\u00a0",
+      "{{user}}",
+      "{{username}}",
+      "{{userbox|border=1}}",
+      "Special:ContributionsX/SomeRealName",
+      "100% sure, no account"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
   it should "give the location of another text that names an account, without the name" in {
     def withParam(text: String) = optionsHelp().copy(
       parameters = Vector(

@@ -889,6 +889,27 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     message.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
   }
 
+  it should "read every recorded set of the repository, no help file naming an account" in {
+    val sets = Vector("core", "wikibase", "wikimedia").map(name => Path.of("snapshots", name))
+    sets.foreach { dir =>
+      val set = Snapshot.read(dir)
+      set.help.values.foreach { help =>
+        withClue(s"${dir.getFileName}/help/${help.path}.json")(
+          HelpFilter.accountLink(help) shouldBe None
+        )
+      }
+    }
+  }
+
+  it should "fail when a help file names an account, giving the place and not the name" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples")(_("description")("text") = "See {{user|SomeRealName}}.")
+    val message = readFailure(dir)
+    message should (include("help/query+samples.json") and include("/description/text") and
+      include("names an account"))
+    message should not include "SomeRealName"
+  }
+
   it should "read a set without help/ as a set without text" in {
     val old = setWith(_ => ())
     val set = Snapshot.read(old)

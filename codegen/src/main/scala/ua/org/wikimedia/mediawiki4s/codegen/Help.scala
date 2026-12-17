@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets
 import java.util.Locale
 
 import scala.util.Try
+import scala.util.matching.Regex
 
 /** One message of the help as `helpformat=raw` gives it: its key and its parameters, kept as the
   * wiki sends them, so that the text of another language can be built from them later.
@@ -375,11 +376,16 @@ object Help:
   * An example is dropped when a parameter of type `user` of its own module names an account (the
   * module object as the set writes it names them, `{prefix}{name}`; parameters of another module in
   * the same query, a submodule with a prefix of its own, are not read so), or when any value of its
-  * query or its description names one through a user page: `User:{name}`, `User talk:{name}`,
-  * `Special:Contributions/{name}` or `Special:EmailUser/{name}`, the namespace in any case, a space
-  * also written `_`, `+` or percent-encoded, the name ending at `|`, `]`, `/`, `#`, `&` or the end.
-  * An account is accepted when it is a placeholder or a documentation address. Any other text of
-  * the help that names an account so is found by `accountLink`, and the recording refuses it rather
+  * query or its description names one through a user page or a link to one: `User:{name}`,
+  * `User talk:{name}`, an account's special page with the name as its subpage
+  * (`Special:Contributions/{name}`, `Contribs`, `DeletedContributions`, `EmailUser`, `Block`,
+  * `CentralAuth`) or as its `target` (`Special:Contributions?target={name}`, `&target=`,
+  * `wpTarget`), or a template that links to an account (`{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`,
+  * ...). The namespace is read in any case, a space also written `_`, `+`, a Unicode space (a
+  * non-breaking one too) or percent-encoded (each run of well-formed escapes decoded, a malformed
+  * `%` elsewhere notwithstanding), the name ending at `|`, `]`, `/`, `#`, `&` or the end. An
+  * account is accepted when it is a placeholder or a documentation address. Any other text of the
+  * help that names an account so is found by `accountLink`, and the recording refuses it rather
   * than edit it. A licence link on a loopback host (the container's own page) is not kept. A value
   * text of a parameter recorded as a string (`enumsAsString`) is dropped by
   * `Help.fromReply(reply, written)`, not here.
@@ -413,13 +419,37 @@ object HelpFilter:
   private val LoopbackIpv4 = "127."
   private val LoopbackIpv6 = Set("::1", "[::1]", "0:0:0:0:0:0:0:1", "[0:0:0:0:0:0:0:1]")
 
-  /** A user page or an account's special page, after `_` and `+` became spaces: the name is the
-    * first group, up to `|`, `]`, `/`, `#`, `&`, a line break, a character no title holds (`[`,
-    * `{`, `}`, `<`, `>`) or the end.
+  /** A space as a title reads it: white space or any Unicode space (a non-breaking one too). */
+  private val Space = "[\\s\\p{Z}]"
+
+  /** A name, up to `|`, `]`, `/`, `#`, `&`, a line break, a character no title holds (`[`, `{`,
+    * `}`, `<`, `>`) or the end.
     */
-  private val AccountLink =
-    ("(?iu)(?<![\\p{L}\\p{N}])(?:user(?:\\s+talk)?\\s*:|" +
-      "special\\s*:\\s*(?:contributions|emailuser)\\s*/)([^|\\]/#&\\n\\[{}<>]*)").r
+  private val Name = "([^|\\]/#&\\n\\[{}<>]*)"
+
+  /** The special pages that name an account as their subpage or `target`, aliases included. */
+  private val AccountPages =
+    "(?:contributions|contribs|deletedcontributions|emailuser|block|centralauth)"
+
+  /** Templates that link to an account named by their first argument (`{{user|…}}`). */
+  private val AccountTemplates =
+    s"(?:u|user[0-9]?|user$Space*links?|user$Space*tools|user-multi|ping|reply$Space*to|re)"
+
+  /** The ways a text names an account, after `_` and `+` became spaces, each with the name as its
+    * one group: a user page or its talk page, an account's special page with the name as its
+    * subpage or as its `target` (`wpTarget`) parameter, and a template of `AccountTemplates`.
+    */
+  private val AccountLinks = Vector(
+    s"(?iu)(?<![\\p{L}\\p{N}])user(?:$Space+talk)?$Space*:$Name",
+    s"(?iu)(?<![\\p{L}\\p{N}])special$Space*:$Space*$AccountPages$Space*/$Name",
+    s"(?iu)(?<![\\p{L}\\p{N}])special$Space*:$Space*$AccountPages$Space*[?&]" +
+      s"(?:[^#\\n|\\]\\[<>{}]*?&)?(?:wp)?target=$Name",
+    s"(?iu)\\{\\{$Space*(?:template$Space*:$Space*)?$AccountTemplates$Space*\\|$Space*" +
+      s"(?:1$Space*=)?$Name"
+  ).map(_.r)
+
+  /** A run of well-formed percent escapes. */
+  private val PercentEscapes = "(?:%[0-9A-Fa-f]{2})+".r
   private val MultiSeparator = "|"
   private val UnitSeparator = '\u001f'
   private val LicenceMark = "licence"
@@ -470,27 +500,34 @@ object HelpFilter:
   private def acceptable(account: String): Boolean =
     PlaceholderAccounts.contains(account) || isDocumentationAddress(account)
 
-  /** A name as MediaWiki stores it: spaces collapsed and trimmed, its first letter in upper case.
+  /** A name as MediaWiki stores it: spaces (Unicode ones too) collapsed and trimmed, its first
+    * letter in upper case.
     */
   private def canonical(name: String): String =
-    val trimmed = name.replaceAll("\\s+", " ").trim
+    val trimmed = name.replaceAll(s"$Space+", " ").trim
     if trimmed.isEmpty then trimmed
     else
       val first = trimmed.codePointAt(0)
       new String(Character.toChars(Character.toUpperCase(first))) +
         trimmed.substring(Character.charCount(first))
 
-  /** Whether a text names an account outside the placeholders through a user page. The text is read
-    * as it is and, when it can be, percent-decoded.
+  /** Whether a text names an account outside the placeholders (`AccountLinks`). The text is read as
+    * it is and with every run of well-formed percent escapes decoded, so a malformed `%` elsewhere
+    * in it does not keep the decoded form from being read.
     */
   def namesAccount(text: String): Boolean =
-    val forms = Vector(text) ++ Try(decode(text)).toOption.filter(_ != text)
-    forms.exists { form =>
-      AccountLink
-        .findAllMatchIn(form.replace('_', ' ').replace('+', ' '))
-        .map(m => canonical(m.group(1)))
-        .exists(name => name.nonEmpty && !acceptable(name))
+    Vector(text, decodeEscapes(text)).distinct.exists { form =>
+      val spaced = form.replace('_', ' ').replace('+', ' ')
+      AccountLinks.exists(
+        _.findAllMatchIn(spaced)
+          .map(m => canonical(m.group(1)))
+          .exists(name => name.nonEmpty && !acceptable(name))
+      )
     }
+
+  /** The text with each run of well-formed percent escapes decoded as UTF-8, the rest as it is. */
+  private def decodeEscapes(text: String): String =
+    PercentEscapes.replaceAllIn(text, m => Regex.quoteReplacement(decode(m.matched)))
 
   /** The strings of a JSON value with their locations (`/key/index/...`). */
   private def strings(value: ujson.Value, at: String): Vector[(String, String)] = value match
