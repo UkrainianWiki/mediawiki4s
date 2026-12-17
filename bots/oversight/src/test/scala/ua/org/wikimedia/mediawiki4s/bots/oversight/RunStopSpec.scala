@@ -64,8 +64,18 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
       "b" -> StoppingWriter(b.fake.writer, stop, count, 1)
     )
     val operator = Answering(stop, stopFirst = true)
+    // One wiki at a time (in no set order): the first block is the first write, and the other
+    // block is then never started.
     val result = run(
-      Seq("--site", s"a=${siteA.endpoint}", "--site", s"b=${siteB.endpoint}", "--stop-first"),
+      Seq(
+        "--site",
+        s"a=${siteA.endpoint}",
+        "--site",
+        s"b=${siteB.endpoint}",
+        "--stop-first",
+        "--parallelism",
+        "1"
+      ),
       operator,
       stop,
       Map("a" -> a.fake, "b" -> b.fake),
@@ -76,10 +86,7 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
       planSaved = false
     )
     val blocks = operator.told.collect { case RunEvent.StopFirstBlock(_, o, _) => o }
-    // Whichever wiki started first was blocked; at least the first write ran to its end.
-    blocks should contain(Outcome.Done)
-    blocks should have size 2
-    blocks.toSet.subsetOf(Set(Outcome.Done, Outcome.NotSent)) shouldBe true
+    blocks should contain theSameElementsAs Vector(Outcome.Done, Outcome.NotSent)
     Vector(a, b).foreach(_.fake.reads("contributions") shouldBe 0)
     operator.told.collect { case e: RunEvent.PlanShown => e } shouldBe empty
     operator.told.count(_ == RunEvent.RunStopped) shouldBe 1
@@ -101,6 +108,27 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
       Some(fakeCentral)
     )
     leftOf(result) shouldBe Map("a" -> "not searched", "xxwiki" -> "not searched")
+  }
+
+  it should "leave a stop-first block whose log entry was not hidden among the leftovers" in {
+    val stop = StopSignal()
+    val a = RunScene(siteA)
+    // The block is done, but its own log entry is not found, so it is not hidden.
+    val noEntry = new SiteWriter:
+      def site: Site = siteA
+      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
+        a.fake.writer.block(n, h, rb, r)
+      def blockEntry(n: String): Option[Long] = None
+      def suppress(s: Suppression, r: String): Vector[ItemOutcome] = a.fake.writer.suppress(s, r)
+      def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = a.fake.writer.clean(e, s, m)
+    val result = run(
+      Seq("--site", s"a=${siteA.endpoint}", "--stop-first"),
+      Answering(stop, stopFirst = true),
+      stop,
+      Map("a" -> a.fake),
+      Map("a" -> StoppingWriter(noEntry, stop, AtomicInteger(0), 1))
+    )
+    leftOf(result) shouldBe Map("a" -> "not searched; block log entry not hidden")
   }
 
   it should "skip the remaining prompts and the apply after a stop during the lock from confirm" in {

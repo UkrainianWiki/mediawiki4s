@@ -330,7 +330,9 @@ includes what covers the bot's own write: the hiding of a block's own log entry,
 clean edit, and the text of the revisions that clean edit saved on the way that still carry a
 string. Nothing more is read, asked or written: a wiki with a write not sent is `not applied`, the
 others `not verified`; a stop in the stop-first stage ends before the search, every wiki
-`not searched`. Rerun to finish.
+`not searched` (`not searched; block log entry not hidden` where the bot blocked the account but
+could not hide its block's own log entry: a rerun does not block again, so hide that entry by
+hand). Rerun to finish.
 
 Anywhere else (at a prompt, during the search), or pressed a second time, Ctrl-C quits at once with
 exit code `130` (SIGTERM with `143`).
