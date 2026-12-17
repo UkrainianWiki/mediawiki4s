@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.oracle
 
 import java.time.Instant
 
+import scala.util.Random
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.DefaultSyncBackend
@@ -41,7 +43,7 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
       loggedIn(ContainerWiki.oracleBlocked),
       loggedIn(ContainerWiki.oracleHidden)
     )
-    val run = Instant.now.getEpochSecond.toString
+    val run = Seeder.runId(Instant.now, Random())
     val seeded = seeder.seed(run)
     val reader = ContainerWiki.wiki()
 

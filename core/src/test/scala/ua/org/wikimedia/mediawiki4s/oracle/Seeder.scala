@@ -1,5 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.time.Instant
+
+import scala.util.Random
+
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.model.{
   BlockResult,
@@ -336,6 +340,19 @@ object Seeder:
     */
   val BlockLogs: Set[String] = Set("block", "suppress")
   val BlockActions: Set[String] = Set("block", "reblock")
+
+  /** The letters of a run's suffix: lower-case letters and digits, valid in any title. */
+  private val SuffixLetters = ('a' to 'z') ++ ('0' to '9')
+
+  /** How many letters a run's suffix has. */
+  val SuffixLength = 4
+
+  /** A run's id: the second it starts and a random suffix of [[SuffixLength]] letters, so that two
+    * seedings that start in the same second (sbt runs suites in parallel) never share a prefix.
+    */
+  def runId(now: Instant, random: Random): String =
+    val suffix = Vector.fill(SuffixLength)(SuffixLetters(random.nextInt(SuffixLetters.size)))
+    s"${now.getEpochSecond}-${suffix.mkString}"
 
   /** A file name cannot hold `/` (`$wgIllegalFileChars`), so a file's name starts with the prefix
     * with `-` for its slash.

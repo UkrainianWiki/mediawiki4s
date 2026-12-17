@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.oracle
 
 import java.time.Instant
 
+import scala.util.Random
+
 import sttp.client4.DefaultSyncBackend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -24,7 +26,7 @@ object OracleContainer:
     */
   private def admin(): Wiki[Identity] = loggedIn(ContainerWiki.account)
 
-  /** Seeds a run named by the current second. */
+  /** Seeds a run named by the current second and a random suffix ([[Seeder.runId]]). */
   def seed(): Seeded =
     val anonymous = Wiki(ContainerWiki.config.copy(anonymousWrites = true), DefaultSyncBackend())
     Seeder(
@@ -33,7 +35,7 @@ object OracleContainer:
       loggedIn(ContainerWiki.oracle),
       loggedIn(ContainerWiki.oracleBlocked),
       loggedIn(ContainerWiki.oracleHidden)
-    ).seed(Instant.now.getEpochSecond.toString)
+    ).seed(Seeder.runId(Instant.now, Random()))
 
   /** The three readers: a wiki that never logged in, the sysop `ExamplePatroller` (bot password)
     * and the oversighter `ExampleAdmin` ([[admin]]).
