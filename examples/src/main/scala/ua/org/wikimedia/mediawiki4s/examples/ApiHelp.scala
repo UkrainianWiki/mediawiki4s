@@ -27,4 +27,7 @@ object ApiHelp:
     val wiki = Wiki("commons.wikimedia.org")
     if Explain.refusals(request, docs).isEmpty then
       try println(wiki.request(request).body)
-      catch case error: ApiError => println(Explain(error, request, docs).causes)
+      catch
+        case error: ApiError =>
+          println(s"${error.code}: ${error.info}")
+          Explain(error, request, docs).causes.foreach(cause => println(cause.summary))
