@@ -333,7 +333,7 @@ others `not verified`; a stop in the stop-first stage ends before the search, ev
 `not searched`. Rerun to finish.
 
 Anywhere else (at a prompt, during the search), or pressed a second time, Ctrl-C quits at once with
-exit code `130`.
+exit code `130` (SIGTERM with `143`).
 
 ## Exit codes
 
@@ -343,7 +343,8 @@ exit code `130`.
   by an error, or a run stopped by Ctrl-C after its writes in flight.
 - `2`: a usage error: a bad option, no credentials, no console, no strings or an unreadable strings
   file, an override text that matches a string, or a Wikimedia host without an operator contact.
-- `130`: quit by Ctrl-C outside the writes, or by a second Ctrl-C.
+- `130`: quit by Ctrl-C outside the writes, or by a Ctrl-C once the stop was asked for.
+- `143`: the same for SIGTERM.
 
 ## Known gaps
 
