@@ -423,34 +423,48 @@ object HelpFilter:
   private val MultiSeparator = "|"
   private val UnitSeparator = '\u001f'
   private val LicenceMark = "licence"
-  private val Octets = 4
   private val OctetMax = 255
   private val NetworkOctets = 3
   private val GroupDigits = 4
   private val Hex = 16
-  private val Ipv4Pattern = "(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})(?:/\\d{1,2})?".r
-  private val Ipv6Pattern = "([0-9a-fA-F:]+)(?:/\\d{1,3})?".r
+  private val Ipv4Pattern =
+    "(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})(?:/(\\d{1,2}))?".r
+  private val Ipv6Pattern = "([0-9a-fA-F:]+)(?:/(\\d{1,3}))?".r
 
-  /** The IPv4 networks of RFC 5737: the first three octets. */
+  /** The IPv4 networks of RFC 5737, each a /24: the first three octets. */
   private val Ipv4Networks = Set(Vector(192, 0, 2), Vector(198, 51, 100), Vector(203, 0, 113))
+
+  /** The bits of an RFC 5737 network and of an IPv4 address. */
+  private val Ipv4NetworkBits = 24
+  private val Ipv4Bits = 32
 
   /** The first two groups of the IPv6 network of RFC 3849, `2001:db8::/32`. */
   private val Ipv6Network = Vector(0x2001, 0x0db8)
 
-  /** Whether a value is an address or range of RFC 5737 or RFC 3849 (`192.0.2.1`,
-    * `198.51.100.0/24`, `2001:db8::1`).
+  /** The bits of the RFC 3849 network and of an IPv6 address. */
+  private val Ipv6NetworkBits = 32
+  private val Ipv6Bits = 128
+
+  /** Whether a range's suffix (`null` when the pattern has none) keeps it inside a network of
+    * `network` bits.
+    */
+  private def inside(suffix: String, network: Int, bits: Int): Boolean =
+    Option(suffix).forall(n => n.toInt >= network && n.toInt <= bits)
+
+  /** Whether a value is an address of RFC 5737 or RFC 3849 (`192.0.2.1`, `2001:db8::1`), or a range
+    * that lies inside one of their blocks (`198.51.100.0/24` or longer, `2001:db8::/32` or longer).
     */
   def isDocumentationAddress(value: String): Boolean = value match
-    case Ipv4Pattern(a, b, c, d) =>
+    case Ipv4Pattern(a, b, c, d, suffix) =>
       val octets = Vector(a, b, c, d).map(_.toInt)
-      octets.size == Octets && octets.forall(_ <= OctetMax) && Ipv4Networks.contains(
-        octets.take(NetworkOctets)
-      )
-    case Ipv6Pattern(address) if address.contains(":") =>
+      octets.forall(_ <= OctetMax) && Ipv4Networks.contains(octets.take(NetworkOctets)) &&
+      inside(suffix, Ipv4NetworkBits, Ipv4Bits)
+    case Ipv6Pattern(address, suffix) if address.contains(":") =>
       val groups = address.split(":", -1).toVector.take(Ipv6Network.size)
       groups.size == Ipv6Network.size &&
       groups.forall(g => g.nonEmpty && g.length <= GroupDigits) &&
-      groups.map(g => Integer.parseInt(g, Hex)) == Ipv6Network
+      groups.map(g => Integer.parseInt(g, Hex)) == Ipv6Network &&
+      inside(suffix, Ipv6NetworkBits, Ipv6Bits)
     case _ => false
 
   private def acceptable(account: String): Boolean =

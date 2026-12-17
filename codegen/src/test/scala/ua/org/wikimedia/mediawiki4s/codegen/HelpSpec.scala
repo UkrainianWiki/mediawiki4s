@@ -375,7 +375,33 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     dropped shouldBe Vector("query+users#0", "query+users#1")
   }
 
-  it should "read percent encoding, plus and the unit separator of a multi value" in {
+  "isDocumentationAddress" should "take a range only when it lies inside a documentation block" in {
+    val inside = Vector(
+      "192.0.2.0/24",
+      "198.51.100.128/25",
+      "203.0.113.7/32",
+      "192.0.2.1",
+      "2001:db8::/32",
+      "2001:db8:1::/48",
+      "2001:db8::1/128",
+      "2001:db8::1"
+    )
+    val outside = Vector(
+      "192.0.2.0/8",
+      "198.51.100.0/23",
+      "192.0.2.0/0",
+      "192.0.2.0/33",
+      "2001:db8::/16",
+      "2001:db8::/31",
+      "2001:db8::/129",
+      "192.0.3.0/24",
+      "2001:db9::/32"
+    )
+    inside.foreach(a => withClue(a)(HelpFilter.isDocumentationAddress(a) shouldBe true))
+    outside.foreach(a => withClue(a)(HelpFilter.isDocumentationAddress(a) shouldBe false))
+  }
+
+  "HelpFilter" should "read percent encoding, plus and the unit separator of a multi value" in {
     val queries = Vector(
       "ususers=Example%7CSome%20Name",
       "ususers=Bob&ususers=Some+Name",
