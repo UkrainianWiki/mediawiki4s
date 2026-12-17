@@ -106,8 +106,10 @@ object Query:
         .substring(at + 1, at + EscapeLength)
         .forall(c => c < AsciiEnd && Character.digit(c, HexRadix) >= 0)
 
-/** The wire form of a parameter's value, as the pipeline sends it and as MediaWiki splits it. */
-private[apidocs] object Wire:
+/** The wire form of a parameter's value, as the pipeline sends it and as MediaWiki splits it. The
+  * artifacts of one version share it (the command line reads values with it).
+  */
+private[mediawiki4s] object Wire:
 
   val Separator: Char = '\u001f'
   private val Pipe = "|"
@@ -128,26 +130,35 @@ private[apidocs] object Wire:
 
 /** A parameter found in a module: its doc and, for a templated one, the values of its variables in
   * the order of `templateVars`.
+  *
+  * @param doc
+  *   the parameter as the docs record it
+  * @param variables
+  *   the values the wire name gives the template's variables (`main` for `slot` in
+  *   `rvcontentformat-main`); empty for a parameter that is not templated
   */
-private[apidocs] final case class Found(doc: ParamDoc, variables: Vector[String])
+final case class Found(doc: ParamDoc, variables: Vector[String])
 
 /** A module whose class takes some of a request's parameters.
   *
+  * @param module
+  *   the module's docs
   * @param prefix
   *   what the request puts before the module's own wire names: the generator's `g`, else `""`
   * @param selectedBy
   *   the action's parameter that selects the module (`list`, `generator`), `None` for the action
   *   and for the main module
   */
-private[apidocs] final case class Owner(
+final case class Owner(
     module: ModuleDoc,
     prefix: String,
     selectedBy: Option[String]
 ):
 
+  /** Whether the module is selected as the generator (its names carry `prefix`). */
   def generator: Boolean = prefix.nonEmpty
 
-  /** The wire name as the module's class knows it. */
+  /** The wire name as the module's class knows it: the name without `prefix`. */
   def local(wire: String): String = wire.stripPrefix(prefix)
 
   /** The module's parameter of this wire name: an exact name first, then a templated one. */
@@ -161,20 +172,30 @@ private[apidocs] final case class Owner(
         .map(Found(_, Vector.empty))
         .orElse(module.parameters.iterator.flatMap(Template.matching(_, name)).nextOption())
 
+  /** The wire names of the module's parameters that are not templated, as this request sends them
+    * (`prefix` before each), in the module's order.
+    */
+  def wireNames: Vector[String] =
+    module.parameters.filter(_.templateVars.isEmpty).map(prefix + _.wireName)
+
+  /** The module's templated parameters (`rvcontentformat-{slot}`), in the module's order. */
+  def templates: Vector[ParamDoc] = module.parameters.filter(_.templateVars.nonEmpty)
+
   /** Whether a name the module does not know starts with the module's own prefix. */
-  def claims(wire: String): Boolean =
+  private[apidocs] def claims(wire: String): Boolean =
     module.prefix.nonEmpty && wire.startsWith(prefix + module.prefix)
 
-  def claimLength: Int = prefix.length + module.prefix.length
+  private[apidocs] def claimLength: Int = prefix.length + module.prefix.length
 
 /** The names of a templated parameter (`rvcontentformat-{slot}`). */
-private[apidocs] object Template:
+object Template:
 
   private val Variable = Pattern.compile("\\{([^{}]+)\\}")
   private val AnyValue = "(.+?)"
 
-  /** The parameter, with its variables' values, when the wire name is one of its names. A token of
-    * the name that is not a declared variable is text.
+  /** The parameter, with its variables' values, when the wire name is one of its names; `None` for
+    * a parameter that is not templated. A token of the name that is not a declared variable is
+    * text, and a variable that appears twice must take the same value at each place.
     */
   def matching(doc: ParamDoc, wire: String): Option[Found] =
     if doc.templateVars.isEmpty then None
@@ -206,21 +227,31 @@ private[apidocs] object Template:
   * A name goes to the first of the action, the selected modules in the order they are selected and
   * the main module that has the parameter; a name none of them has goes to the selected module
   * whose prefix it starts with (the longest), else to the action.
+  *
+  * @param action
+  *   the action's module; `None` when the docs do not know the action
+  * @param selected
+  *   the modules the request's parameters select, in the order they are selected, each once
+  * @param main
+  *   the main module, unless the docs lack it or it is the action
   */
-private[apidocs] final class Layout private (
+final class Layout private (
     val action: Option[Owner],
     val selected: Vector[Owner],
     val main: Option[Owner]
 ):
 
-  private val owners: Vector[Owner] = action.toVector ++ selected ++ main.toVector
+  private val all: Vector[Owner] = action.toVector ++ selected ++ main.toVector
+
+  /** Every owner: the action, the selected modules and the main module, in that order. */
+  def owners: Vector[Owner] = all
 
   /** The owner of a wire name; `None` for `action` and when the docs do not know the action. */
   def ownerOf(wire: String): Option[Owner] =
     if wire == Layout.ActionName then None
     else
       action.flatMap { actionOwner =>
-        owners
+        all
           .find(_.lookup(wire).isDefined)
           .orElse(selected.filter(_.claims(wire)).maxByOption(_.claimLength))
           .orElse(Some(actionOwner))
@@ -229,17 +260,26 @@ private[apidocs] final class Layout private (
   /** The parameter of a wire name in its owner. */
   def lookup(wire: String): Option[Found] = ownerOf(wire).flatMap(_.lookup(wire))
 
-private[apidocs] object Layout:
+/** Builds the layout of a request. */
+object Layout:
 
+  /** The parameter that names the action; it belongs to no owner. */
   val ActionName: String = "action"
   private val ActionGroup = "action"
+
+  /** The path of the main module. */
   val MainPath: String = "main"
   private val PathSeparator = "+"
 
   /** The module whose submodules a generator selects, whatever the action. */
   private val GeneratorParent = "query"
 
-  /** The layout of a request of this action, from its parameters in wire form. */
+  /** The layout of a request of this action, from its parameters in wire form (`name` and the value
+    * as sent): a parameter of the action that selects submodules selects each module its value
+    * names (a multi-valued one split as MediaWiki splits it); a value the docs do not know selects
+    * nothing. An action the docs do not know, or a module that is not an action, gives a layout
+    * without owners.
+    */
   def apply(action: Option[String], wires: Vector[(String, String)], docs: ApiDocs): Layout =
     action.flatMap(docs.module).filter(_.group == ActionGroup) match
       case None            => new Layout(None, Vector.empty, None)
