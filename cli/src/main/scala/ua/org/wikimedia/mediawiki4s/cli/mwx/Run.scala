@@ -21,9 +21,6 @@ import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.apidocs.Explain
-import ua.org.wikimedia.mediawiki4s.apidocs.Limits
-import ua.org.wikimedia.mediawiki4s.apidocs.Severity
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
@@ -47,6 +44,9 @@ object Run:
 
   /** Said after a failure before a confirmed write went out (its token's fetch). */
   val NotSent: String = "the write was not sent"
+
+  /** Said on stderr by `whoami` without credentials, before the anonymous view. */
+  val AnonymousView: String = "no credentials: anonymous view"
 
   /** The prefix of the line a dry run prints instead of sending a write. */
   val DryRunPrefix: String = "dry run, not sent: "
@@ -152,7 +152,7 @@ object Run:
             maxLag
           )
         yield status
-      case Command.WhoAmI               => notYet(io, CommandLine.WhoAmIName)
+      case Command.WhoAmI               => run.whoami()
       case Command.CompletionInstall(_) => notYet(io, CommandLine.CompletionName)
       case Command.Complete(_, _, _)    => notYet(io, CommandLine.CompleteName)
     outcome.fold(usage(io, _), identity)
@@ -211,27 +211,73 @@ object Run:
         Right(print(io)(Snippet.render(request, facts.docs).linesIterator.toVector))
       else if options.check then Right(check(request))
       else
-        val credentials = if options.noLogin then None else Credentials.from(env)
-        val userAgent = UserAgent.from(env)
         for
-          wiki <- options.wiki.toRight(
-            UsageError(s"no wiki: give --${Options.Wiki.long} or set ${Options.WikiVariable}")
-          )
+          name <- wikiName
           resume <- pagingOf(request)
-          aliases <- Aliases.load(env, home)
-          endpoint <- Endpoints.resolve(wiki, aliases)
-          _ <- refusal(request, credentials, userAgent, endpoint)
+          endpoint <- endpointOf(name)
+          _ <- loginRefusal(endpoint)
+          _ <- writeRefusal(request, endpoint)
         yield
           val dryRun = request.write && !options.confirm
-          val base = WikiConfig(
-            endpoint,
-            userAgent = userAgent,
-            dryRun = dryRun,
-            onWarning = warning => io.err(s"warning: ${warning.code}: ${warning.text}"),
-            onDryRun = sent => io.err(DryRunPrefix + Redact.line(sent, facts, built.secrets))
-          )
-          val config = maxLag.fold(base)(seconds => base.copy(maxLag = Some(seconds)))
-          send(Wiki[Identity](config, traced), request, credentials, dryRun, resume)
+          val config = configOf(endpoint, dryRun, built.secrets, maxLag)
+          send(Wiki[Identity](config, traced), request, dryRun, resume)
+
+    /** `whoami`: logs in when credentials are set (else says so on stderr) and prints the account
+      * the session is ([[WhoAmI]]) on stdout.
+      */
+    def whoami(): Either[UsageError, ExitStatus] =
+      for
+        name <- wikiName
+        endpoint <- endpointOf(name)
+        _ <- loginRefusal(endpoint)
+      yield
+        val wiki = Wiki[Identity](
+          configOf(endpoint, dryRun = false, secrets = Set.empty, maxLag = None),
+          traced
+        )
+        if credentials.isEmpty then io.err(AnonymousView)
+        guarded(None, Diagnose.hint) {
+          credentials.foreach(c => wiki.session.login(c): Unit)
+          WhoAmI.lines(wiki.session.userInfo, io.width).foreach(io.out)
+          ExitStatus.Ok
+        }
+
+    /** The credentials of the environment, none with `--no-login`. */
+    private lazy val credentials: Option[Credentials] =
+      if options.noLogin then None else Credentials.from(env)
+
+    private lazy val userAgent: UserAgent = UserAgent.from(env)
+
+    /** The wiki of `--wiki` or `MWX_WIKI`. */
+    private def wikiName: Either[UsageError, String] =
+      options.wiki.toRight(
+        UsageError(s"no wiki: give --${Options.Wiki.long} or set ${Options.WikiVariable}")
+      )
+
+    /** The endpoint of a wiki's name: a host, an address or an alias of the aliases file. */
+    private def endpointOf(name: String): Either[UsageError, Uri] =
+      for
+        aliases <- Aliases.load(env, home)
+        endpoint <- Endpoints.resolve(name, aliases)
+      yield endpoint
+
+    /** The wiki's configuration: warnings on stderr, a write not sent under `dryRun` shown on
+      * stderr with `secrets` and the docs' sensitive values redacted.
+      */
+    private def configOf(
+        endpoint: Uri,
+        dryRun: Boolean,
+        secrets: Set[String],
+        maxLag: Option[Int]
+    ): WikiConfig =
+      val base = WikiConfig(
+        endpoint,
+        userAgent = userAgent,
+        dryRun = dryRun,
+        onWarning = warning => io.err(s"warning: ${warning.code}: ${warning.text}"),
+        onDryRun = sent => io.err(DryRunPrefix + Redact.line(sent, facts, secrets))
+      )
+      maxLag.fold(base)(seconds => base.copy(maxLag = Some(seconds)))
 
     /** The backend, wrapped in a [[TraceBackend]] writing to stderr with `--trace`, timed by the
       * runtime's clock.
@@ -242,14 +288,14 @@ object Run:
         val runtime = summon[ApiRuntime[Identity]]
         TraceBackend(backend, options.trace, facts, io.err, () => runtime.monotonic.toMillis)
 
-    /** The findings of the request against the recorded docs, on stderr; exit 1 when the wiki would
+    /** The findings of the request against the recorded docs ([[Diagnose.before]]), on stderr, with
+      * the high limits only with `--high-limits` (nothing logs in); exit 1 when the wiki would
       * refuse it.
       */
     private def check(request: ApiRequest): ExitStatus =
-      val limits = if options.highLimits then Limits.High else Limits.Low
-      val findings = Explain.check(request, facts.docs, limits)
-      findings.foreach(finding => io.err(finding.summary))
-      if findings.exists(_.severity == Severity.Refused) then ExitStatus.Failed else ExitStatus.Ok
+      val limits = Diagnose.limits(options.highLimits, None)
+      Diagnose.before(request, facts, limits).foreach(io.err)
+      if Diagnose.refused(request, facts, limits) then ExitStatus.Failed else ExitStatus.Ok
 
     /** The token of `--resume`. A write is never paged: it reads one answer, so `--resume`,
       * `--rows` and `--all` are refused with it (a continued write would be another write).
@@ -273,23 +319,23 @@ object Run:
         .filter(_.nonEmpty)
         .map(Path.of(_))
 
-    /** Why the request may not go out: a login over plain http to a host that is not loopback (the
-      * credentials would cross in clear); for a write, `--confirm` without a login, or a Wikimedia
-      * wiki asked without an operator contact.
+    /** Why a login may not go out: over plain http to a host that is not loopback, the credentials
+      * would cross in clear.
       */
-    private def refusal(
-        request: ApiRequest,
-        credentials: Option[Credentials],
-        userAgent: UserAgent,
-        endpoint: Uri
-    ): Either[UsageError, Unit] =
+    private def loginRefusal(endpoint: Uri): Either[UsageError, Unit] =
       if credentials.isDefined && !Endpoints.secure(endpoint) then
         Left(
           UsageError(
             "a login sends its credentials in clear over http: use https, or --no-login"
           )
         )
-      else if !request.write then Right(())
+      else Right(())
+
+    /** Why a write may not go out: `--confirm` without a login, or a Wikimedia wiki asked without
+      * an operator contact.
+      */
+    private def writeRefusal(request: ApiRequest, endpoint: Uri): Either[UsageError, Unit] =
+      if !request.write then Right(())
       else if options.confirm && options.noLogin then
         Left(UsageError(s"--${Options.Confirm.long} sends a write logged in: leave out --no-login"))
       else if options.confirm && credentials.isEmpty then
@@ -310,52 +356,57 @@ object Run:
         )
       else Right(())
 
-    /** Logs in, then sends the request: a dry-run write to the dry-run hook, anything else read as
-      * rows. A confirmed write goes out inside a write window, its token fetched first in a step of
-      * its own, so a failure there is known to have sent nothing; a read runs in a window of its
-      * own, which a Ctrl-C stops between two requests.
+    /** Logs in, then, with `--explain`, prints the findings of the request ([[Diagnose.before]],
+      * with the high limits of `--high-limits` or of an account that has them), then sends it: a
+      * dry-run write to the dry-run hook, anything else read as rows. A confirmed write goes out
+      * inside a write window, its token fetched first in a step of its own, so a failure there is
+      * known to have sent nothing; a read runs in a window of its own, which a Ctrl-C stops between
+      * two requests. An API error of the request is explained by [[Diagnose.after]], one of the
+      * login or the token's fetch by its hint only.
       */
     private def send(
         wiki: Wiki[Identity],
         request: ApiRequest,
-        credentials: Option[Credentials],
         dryRun: Boolean,
         resume: Option[ResumeToken]
     ): ExitStatus =
-      val loggedIn = guarded(None) {
-        credentials.foreach(c => wiki.session.login(c): Unit)
-        ExitStatus.Ok
-      }
-      if loggedIn != ExitStatus.Ok then loggedIn
-      else if request.write && dryRun then
-        guarded(None) {
-          wiki.request(request): Unit
-          ExitStatus.Ok
-        }
-      else if !request.write then stop.duringWrites(rows(wiki, request, resume, stop, None))
-      else
-        stop.duringWrites {
-          val fetched = guarded(Some(NotSent)) {
-            request.token.foreach(tokenType => wiki.session.token(tokenType): Unit)
-            ExitStatus.Ok
-          }
-          // The write is one request, which a Ctrl-C lets finish: it reads a signal of its own.
-          if fetched != ExitStatus.Ok then fetched
-          else rows(wiki, request, None, StopSignal(), Some(UnknownOutcome))
-        }
+      attempt(None, Diagnose.hint)(credentials.map(wiki.session.login)) match
+        case Left(status) => status
+        case Right(user)  =>
+          val limits = Diagnose.limits(options.highLimits, user)
+          val explained: ApiError => Vector[String] = Diagnose.after(_, request, facts, limits)
+          if options.explain then Diagnose.before(request, facts, limits).foreach(io.err)
+          if request.write && dryRun then
+            guarded(None, explained) {
+              wiki.request(request): Unit
+              ExitStatus.Ok
+            }
+          else if !request.write then
+            stop.duringWrites(rows(wiki, request, resume, stop, None, explained))
+          else
+            stop.duringWrites {
+              val fetched = guarded(Some(NotSent), Diagnose.hint) {
+                request.token.foreach(tokenType => wiki.session.token(tokenType): Unit)
+                ExitStatus.Ok
+              }
+              // The write is one request, which a Ctrl-C lets finish: it reads a signal of its own.
+              if fetched != ExitStatus.Ok then fetched
+              else rows(wiki, request, None, StopSignal(), Some(UnknownOutcome), explained)
+            }
 
     /** The rows of the request on stdout, their count on stderr, then the resume token of a read
       * that did not reach its end: the run's status that of its failure (`note` said after a
-      * transport failure), that of the signal when `signal` stopped it, else 0. A write reads its
-      * one answer and prints neither a count nor a token; a read prints no token that would start
-      * it over.
+      * transport failure, an API error explained by `explained`), that of the signal when `signal`
+      * stopped it, else 0. A write reads its one answer and prints neither a count nor a token; a
+      * read prints no token that would start it over.
       */
     private def rows(
         wiki: Wiki[Identity],
         request: ApiRequest,
         resume: Option[ResumeToken],
         signal: StopSignal,
-        note: Option[String]
+        note: Option[String],
+        explained: ApiError => Vector[String]
     ): ExitStatus =
       val extent =
         if request.write then Extent.FirstAnswer
@@ -376,7 +427,7 @@ object Run:
           told(token)
           if signal.requested then stopped(signal) else ExitStatus.Ok
         case Left((error, token)) =>
-          val status = failure(error, note)
+          val status = failure(error, note, explained)
           told(token)
           status
 
@@ -388,28 +439,50 @@ object Run:
         .flatMap(code => ExitStatus.values.find(_.code == code))
         .getOrElse(ExitStatus.Interrupted)
 
-    /** `body`'s status, or the status of its failure: an API error or a refused login 1, a
-      * transport failure or exhausted retries 3, followed by `note` (what it means for a write).
+    /** `body`'s status, or the status of its failure: an API error (followed by the lines
+      * `explained` gives for it) or a refused login 1, a transport failure or exhausted retries 3,
+      * followed by `note` (what it means for a write).
       */
-    private def guarded(note: Option[String])(body: => ExitStatus): ExitStatus =
-      try body
-      catch case NonFatal(e) => failure(e, note)
+    private def guarded(note: Option[String], explained: ApiError => Vector[String])(
+        body: => ExitStatus
+    ): ExitStatus =
+      attempt(note, explained)(body).merge
+
+    /** `body`'s value, or the status of its failure; see [[guarded]]. */
+    private def attempt[A](note: Option[String], explained: ApiError => Vector[String])(
+        body: => A
+    ): Either[ExitStatus, A] =
+      try Right(body)
+      catch case NonFatal(e) => Left(failure(e, note, explained))
 
     /** The status of `error`, said on stderr; see [[guarded]]. */
-    private def failure(error: Throwable, note: Option[String]): ExitStatus = error match
+    private def failure(
+        error: Throwable,
+        note: Option[String],
+        explained: ApiError => Vector[String]
+    ): ExitStatus = error match
       case e: ApiError =>
         io.err(s"${e.code}: ${e.info}")
+        explained(e).foreach(io.err)
         ExitStatus.Failed
       case e: LoginFailed =>
         io.err(e.getMessage)
         ExitStatus.Failed
       case e if transport(e) =>
         io.err(s"transport: ${describe(e)}")
+        retried(e).foreach(io.err)
         note.foreach(io.err)
         ExitStatus.Transport
       case e =>
         io.err(s"failed: ${name(e)}")
         ExitStatus.Failed
+
+  /** The hint of a refusal the library retried until it gave up (`maxlag`, `ratelimited`,
+    * `readonly`), which ends as `RetriesExhausted`, not as the `ApiError`.
+    */
+  private def retried(error: Throwable): Vector[String] = error match
+    case RetriesExhausted(_, last: ApiError) => Diagnose.hint(last)
+    case _                                   => Vector.empty
 
   private def transport(error: Throwable): Boolean = error match
     case _: RetriesExhausted | _: HttpError | _: DecodeError | _: SttpClientException |

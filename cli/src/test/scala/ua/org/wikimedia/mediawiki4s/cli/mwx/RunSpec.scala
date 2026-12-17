@@ -23,6 +23,7 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.cli.CtrlC
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.testkit.Reply
 import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
 import ua.org.wikimedia.mediawiki4s.testkit.Step
@@ -281,7 +282,11 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val ran = run(anonymous, backend, "query", "list=allpages")
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Failed
-    ran.io.errText shouldBe Vector("0 rows", "permissiondenied: You may not.")
+    ran.io.errText shouldBe Vector(
+      "0 rows",
+      "permissiondenied: You may not.",
+      "hint: the account lacks a right or level this needs; mwx whoami shows what it has"
+    )
     ran.io.outText shouldBe empty
   }
 
@@ -777,4 +782,242 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Run.rowCount(1) shouldBe "1 row"
     Run.rowCount(0) shouldBe "0 rows"
     Run.rowCount(2) shouldBe "2 rows"
+  }
+
+  private val userInfoStep: Step =
+    Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
+      Reply.json(
+        TestSession.userInfoJson(
+          UserInfo(0, "192.0.2.1", anonymous = true, Set("*"), Set("read"), Map.empty)
+        )
+      )
+    )
+
+  private val membersError: String => String = code =>
+    s"""{"errors":[{"code":"$code","text":"Not this.","module":"query+categorymembers"}]}"""
+
+  private def membersStep(params: (String, String)*)(reply: Reply): Step =
+    Step.api(
+      (Vector("action" -> "query", "list" -> "categorymembers", "maxlag" -> "5") ++ params)*
+    )(reply)
+
+  private val emptyMembers = """{"batchcomplete":true,"query":{"categorymembers":[]}}"""
+
+  private val fiftyOne = (1 to 51).map(n => s"Page $n").mkString("|")
+
+  it should "log in for whoami and print the account on stdout" in {
+    val backend = ScriptedBackend.sync(TestSession.login()*)
+    val ran = run(withCredentials, backend, "whoami")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe WhoAmI.lines(TestSession.user, Io.DefaultWidth)
+    ran.io.outText should contain("high limits: yes (500)")
+    ran.io.errText shouldBe empty
+    (ran.io.outText ++ ran.io.errText).mkString should not include TestSession.Password
+  }
+
+  it should "say whoami has no credentials and print the anonymous view" in {
+    val backend = ScriptedBackend.sync(userInfoStep)
+    val ran = run(anonymous, backend, "whoami")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText shouldBe Vector(Run.AnonymousView)
+    ran.io.outText should contain("anonymous: yes")
+    ran.io.outText should contain("high limits: no (50)")
+  }
+
+  it should "refuse whoami without a wiki" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous - "MWX_WIKI", backend, "whoami")
+    ran.status shouldBe ExitStatus.Usage
+    backend.sent shouldBe empty
+  }
+
+  it should "give whoami's API error its hint" in {
+    val backend = ScriptedBackend.sync(
+      userInfoStep.copy(reply =
+        Reply.json("""{"errors":[{"code":"permissiondenied","text":"No.","module":"main"}]}""")
+      )
+    )
+    val ran = run(anonymous, backend, "whoami")
+    ran.status shouldBe ExitStatus.Failed
+    backend.assertExhausted()
+    ran.io.errors shouldBe Vector(Run.AnonymousView, "permissiondenied: No.") ++
+      Hints.forCode("permissiondenied").toVector
+  }
+
+  it should "check an unknown name let through: a missing required one refused, it warned" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      anonymous - "MWX_WIKI",
+      backend,
+      "emailuser",
+      "target=ExampleUser",
+      "text=hello",
+      "subjekt=Hello",
+      "--unknown",
+      "--check"
+    )
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText should contain("Refused subject (emailuser): required, absent or empty")
+    ran.io.errText should contain("Warned subjekt (emailuser): unknown parameter; nearest: subject")
+    backend.sent shouldBe empty
+  }
+
+  it should "only warn of cmtitel let through: paraminfo marks neither cmtitle nor cmpageid required" in {
+    // MediaWiki asks for exactly one of the two at run time, which paraminfo does not record
+    // (CLAUDE.md, the known gaps of Explain), so the check finds nothing to refuse.
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      anonymous - "MWX_WIKI",
+      backend,
+      "query",
+      "list=categorymembers",
+      "cmtitel=X",
+      "--unknown",
+      "--check"
+    )
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText shouldBe Vector(
+      "Warned cmtitel (query+categorymembers): unknown parameter; nearest: cmtitle"
+    )
+    backend.sent shouldBe empty
+  }
+
+  it should "keep an unknown name a usage error without --unknown, with the nearest name" in {
+    val backend = ScriptedBackend.sync()
+    val ran =
+      run(anonymous - "MWX_WIKI", backend, "query", "list=categorymembers", "cmtitel=X", "--check")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.mkString("\n") should include("cmtitle")
+    backend.sent shouldBe empty
+  }
+
+  it should "check with the high limits only with --high-limits" in {
+    val low =
+      run(anonymous - "MWX_WIKI", ScriptedBackend.sync(), "query", s"titles=$fiftyOne", "--check")
+    low.status shouldBe ExitStatus.Failed
+    low.io.errText.exists(_.startsWith("Refused titles")) shouldBe true
+    val high = run(
+      anonymous - "MWX_WIKI",
+      ScriptedBackend.sync(),
+      "query",
+      s"titles=$fiftyOne",
+      "--check",
+      "--high-limits"
+    )
+    high.status shouldBe ExitStatus.Ok
+    high.io.errText shouldBe empty
+  }
+
+  it should "never show a secret's value in a check's findings" in {
+    val ran = run(
+      anonymous - "MWX_WIKI" + ("MWX_MAXTOKENAGE" -> "s3cret-age"),
+      ScriptedBackend.sync(),
+      "checktoken",
+      "type=csrf",
+      "--check"
+    )
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText.mkString("\n") should include("maxtokenage")
+    ran.io.errText.mkString("\n") should include("<redacted>")
+    (ran.io.errText ++ ran.io.outText).mkString should not include "s3cret-age"
+  }
+
+  it should "print nothing more with --explain of a valid read, and send it" in {
+    val backend = ScriptedBackend.sync(readStep(Reply.json(allPages)))
+    val ran = run(anonymous, backend, "query", "list=allpages", "--explain")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText shouldBe Vector("1 row")
+  }
+
+  it should "print --explain's findings before sending, and send all the same" in {
+    val backend = ScriptedBackend.sync(
+      membersStep("cmtitle" -> "Category:Example", "cmdir" -> "sideways")(Reply.json(emptyMembers))
+    )
+    val ran = run(
+      anonymous,
+      backend,
+      "query",
+      "list=categorymembers",
+      "cmtitle=Category:Example",
+      "cmdir=sideways",
+      "--explain"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText.head should startWith("Refused cmdir (query+categorymembers): ")
+    ran.io.errText.last shouldBe "0 rows"
+  }
+
+  it should "explain with the high limits of a logged-in account that has apihighlimits" in {
+    val backend = ScriptedBackend.sync(
+      (TestSession.login() :+
+        Step.user("action" -> "query", "titles" -> fiftyOne, "maxlag" -> "5")(
+          Reply.json("""{"batchcomplete":true,"query":{"pages":[]}}""")
+        ))*
+    )
+    val ran = run(withCredentials, backend, "query", s"titles=$fiftyOne", "--explain")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText.exists(_.startsWith("Refused")) shouldBe false
+  }
+
+  it should "explain a badvalue error by the refused finding after its code" in {
+    val backend = ScriptedBackend.sync(
+      membersStep("cmtitle" -> "Category:Example", "cmdir" -> "sideways")(
+        Reply.json(membersError("badvalue"))
+      )
+    )
+    val ran = run(
+      anonymous,
+      backend,
+      "query",
+      "list=categorymembers",
+      "cmtitle=Category:Example",
+      "cmdir=sideways"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Failed
+    val errors = ran.io.errors.filterNot(_ == "0 rows")
+    errors.head shouldBe "badvalue: Not this."
+    errors(1) should startWith("Refused cmdir (query+categorymembers): ")
+    errors.size shouldBe 2
+  }
+
+  it should "give the hint of a refusal retried until the library gave up" in {
+    val maxlag =
+      """{"errors":[{"code":"maxlag","text":"Waiting: 6 seconds lagged.",""" +
+        """"data":{"host":"db.example.org","lag":6,"type":"db"},"module":"main"}]}"""
+    val backend = ScriptedBackend.sync(Vector.fill(Attempts)(readStep(Reply.json(maxlag)))*)
+    val ran = run(anonymous, backend, "query", "list=allpages")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Transport
+    ran.io.errors.last shouldBe
+      "hint: the wiki refused for now and the library retried; --trace shows the waits"
+  }
+
+  it should "print no hint for a code the table lacks" in {
+    val backend = ScriptedBackend.sync(
+      membersStep("cmtitle" -> "Category:Example")(Reply.json(membersError("nosuchthing")))
+    )
+    val ran = run(anonymous, backend, "query", "list=categorymembers", "cmtitle=Category:Example")
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText shouldBe Vector("0 rows", "nosuchthing: Not this.")
+  }
+
+  it should "print the code of login with its password redacted, sending nothing" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      anonymous - "MWX_WIKI" + ("MWX_LGPASSWORD" -> "env-p4ssword"),
+      backend,
+      "login",
+      "lgname=ExampleBot",
+      "--print-code"
+    )
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText.mkString("\n") should include("<redacted>")
+    (ran.io.outText ++ ran.io.errText).mkString should not include "env-p4ssword"
+    backend.sent shouldBe empty
   }
