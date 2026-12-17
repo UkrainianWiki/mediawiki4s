@@ -311,11 +311,12 @@ final class Seeder(
     val name = wiki.session.userInfo.name
     Account(state, name, Made.target(state, name))
 
-  /** The account `wiki` is logged in as: it saves `title` unless an earlier run blocked it, then it
-    * is blocked (again) with `block`, its reason naming the run so that the reblock differs from an
-    * earlier run's block (MediaWiki refuses a reblock equal to the block in place as
-    * `alreadyblocked`, which is tolerated: the block in place stands); every revision the account
-    * ever made is in its state, and so is the newest block entry.
+  /** The account `wiki` is logged in as: it saves `title` unless an earlier run blocked it (or a
+    * run seeding at the same time blocks it between the check and the save), then it is blocked
+    * (again) with `block`, its reason naming the run so that the reblock differs from an earlier
+    * run's block (MediaWiki refuses a reblock equal to the block in place as `alreadyblocked`,
+    * which is tolerated: the block in place stands); every revision the account ever made is in its
+    * state, and so is the newest block entry.
     */
   private def blockedAccount(
       state: StateId,
@@ -329,8 +330,10 @@ final class Seeder(
     val edited =
       if isBlocked(name) then Made.empty
       else
-        val revision = save(wiki, title, "An edit before the block.")
-        Made(Map(title -> state), Map(revision -> state), Map.empty, Map.empty)
+        try
+          val revision = save(wiki, title, "An edit before the block.")
+          Made(Map(title -> state), Map(revision -> state), Map.empty, Map.empty)
+        catch case _: EditError.Blocked => Made.empty
     val reblock = block.user(name).expiry(Infinite).reblock().reason(s"$Reason $run")
     try
       admin.call(Block(reblock)) match
