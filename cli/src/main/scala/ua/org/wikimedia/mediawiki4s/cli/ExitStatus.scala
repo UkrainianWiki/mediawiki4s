@@ -5,7 +5,7 @@ enum ExitStatus(val code: Int):
   /** The command did what it was asked. */
   case Ok extends ExitStatus(0)
 
-  /** An API error, or a refused check. */
+  /** An API error, a refused check, or output that could not be written. */
   case Failed extends ExitStatus(1)
 
   /** The command line is wrong. */

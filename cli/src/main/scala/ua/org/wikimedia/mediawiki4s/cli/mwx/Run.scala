@@ -6,6 +6,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 
 import scala.util.Try
+import scala.util.control.ControlThrowable
 import scala.util.control.NonFatal
 
 import sttp.client4.Backend
@@ -58,6 +59,15 @@ private[mediawiki4s] object Run:
 
   /** The prefix of the line a dry run prints instead of sending a write. */
   val DryRunPrefix: String = "dry run, not sent: "
+
+  /** Said on stderr when stdout could not be written (a full disk, a closed pipe): what the run
+    * printed there is incomplete, and it exits 1.
+    */
+  val OutputLost: String =
+    s"${CommandLine.Program}: cannot write to stdout: the output is incomplete"
+
+  /** Thrown by a row's emission once stdout has failed: the read ends before its next request. */
+  private case object OutputBroken extends ControlThrowable
 
   /** The line on stderr after the rows of a read: how many there were. */
   def rowCount(n: Int): String = if n == 1 then "1 row" else s"$n rows"
@@ -112,7 +122,12 @@ private[mediawiki4s] object Run:
       facts: Facts,
       stop: StopSignal
   )(using ApiRuntime[Identity]): ExitStatus =
-    Notices.routed(io)(dispatch(invocation, env, io, backend, facts, stop))
+    val status = Notices.routed(io)(dispatch(invocation, env, io, backend, facts, stop))
+    if io.outFailed then io.err(OutputLost)
+    // Output that could not be written fails a run that would have succeeded (exit 1); a run that
+    // failed keeps its own status. A lost stderr line counts as stdout's would: the run's count, a
+    // resume token or an error may be what was lost.
+    if status == ExitStatus.Ok && (io.outFailed || io.errFailed) then ExitStatus.Failed else status
 
   private def dispatch(
       invocation: Invocation,
@@ -511,7 +526,14 @@ private[mediawiki4s] object Run:
           options.rows.fold(if options.all then Extent.All else Extent.FirstAnswer)(Extent.Rows(_))
       val sink = Formats.Sink(Formats.chosen(options.output, io), io)
       val mode = Rows.mode(request, options.raw)
-      val outcome = Rows.read(wiki, request, mode, extent, resume, signal, sink.emit)
+      // Once stdout fails (a closed pipe) the read ends at once: its rows would be lost, and a
+      // resume token would skip them.
+      val emit: ujson.Value => Unit = row =>
+        sink.emit(row)
+        if io.outFailed then throw OutputBroken
+      val outcome =
+        try Rows.read(wiki, request, mode, extent, resume, signal, emit)
+        catch case OutputBroken => Right(None)
       val count = sink.finish()
       // A write's answer is its one response: its count says nothing.
       if !request.write then io.err(rowCount(count))

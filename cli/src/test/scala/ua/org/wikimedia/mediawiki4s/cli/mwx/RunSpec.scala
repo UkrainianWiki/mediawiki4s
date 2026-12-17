@@ -1,6 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.OutputStream
+import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -907,6 +910,76 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     scripted.assertExhausted()
     ran.status shouldBe ExitStatus.Terminated
     ran.io.errText shouldBe Vector("2 rows", nextToken)
+  }
+
+  /** A stream whose every write fails, as a closed pipe or a full disk does. */
+  private def failing: PrintStream =
+    PrintStream(
+      new OutputStream:
+        def write(b: Int): Unit = throw IOException("closed")
+      ,
+      true,
+      StandardCharsets.UTF_8
+    )
+
+  /** The streams of a run over `out` and `err`, no stdin. */
+  private def streams(out: PrintStream, err: PrintStream): Io =
+    Io.streams(out, err, Iterator.empty, false, Io.DefaultWidth)
+
+  private def lines(bytes: ByteArrayOutputStream): Vector[String] =
+    bytes.toString(StandardCharsets.UTF_8).linesIterator.toVector
+
+  it should "exit 1 when stdout cannot be written, ending a read before its next request" in {
+    val err = ByteArrayOutputStream()
+    // One step: with --all the read would ask for P3 next.
+    val backend = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
+    val status = Run.line(
+      Vector("query", "list=allpages", "--all"),
+      anonymous,
+      streams(failing, PrintStream(err, true, StandardCharsets.UTF_8)),
+      backend,
+      Facts.default,
+      StopSignal()
+    )
+    backend.assertExhausted()
+    status shouldBe ExitStatus.Failed
+    // The emission of the first row fails, and the read ends there.
+    lines(err) shouldBe Vector("1 row", Run.OutputLost)
+  }
+
+  it should "exit 1 when stderr cannot be written, alone or with stdout" in {
+    Vector(true, false).foreach { outFails =>
+      val out = ByteArrayOutputStream()
+      val backend = ScriptedBackend.sync(readStep(Reply.json(allPages)))
+      val status = Run.line(
+        Vector("query", "list=allpages"),
+        anonymous,
+        streams(
+          if outFails then failing else PrintStream(out, true, StandardCharsets.UTF_8),
+          failing
+        ),
+        backend,
+        Facts.default,
+        StopSignal()
+      )
+      backend.assertExhausted()
+      status shouldBe ExitStatus.Failed
+      if !outFails then lines(out) shouldBe Vector("""{"pageid":1,"ns":0,"title":"A"}""")
+    }
+  }
+
+  it should "exit 1 when the help cannot be written to stdout" in {
+    val err = ByteArrayOutputStream()
+    val status = Run.line(
+      Vector("help"),
+      anonymous,
+      streams(failing, PrintStream(err, true, StandardCharsets.UTF_8)),
+      ScriptedBackend.sync(),
+      Facts.default,
+      StopSignal()
+    )
+    status shouldBe ExitStatus.Failed
+    lines(err) shouldBe Vector(Run.OutputLost)
   }
 
   it should "say 1 row for one" in {
