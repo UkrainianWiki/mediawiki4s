@@ -1,5 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
+
+import scala.util.Try
+
 /** One message of the help as `helpformat=raw` gives it: its key and its parameters, kept as the
   * wiki sends them, so that the text of another language can be built from them later.
   */
@@ -358,3 +363,131 @@ object Help:
         )
       }
     )
+
+/** What a recording leaves out of the help: examples that name an account of a person, and the text
+  * of a module under a licence the project cannot carry.
+  *
+  * An example is checked on the parameters of its own module only: the module object as the set
+  * writes it names them (`{prefix}{name}`, type `user`). Parameters of another module in the same
+  * query (a submodule with a prefix of its own) are not checked. A value text of a parameter
+  * recorded as a string (`enumsAsString`) is dropped by `Help.fromReply(reply, written)`, not here.
+  */
+object HelpFilter:
+
+  /** Accounts the help may name: made-up ones. */
+  val PlaceholderAccounts: Set[String] =
+    Set("Example", "ExampleUser", "Alice", "Bob", "FooBot", "WikiSysop")
+
+  /** The licences (SPDX ids, as the wiki gives them) under which the help text may be kept. */
+  val CompatibleLicences: Set[String] = Set(
+    "GPL-2.0-or-later",
+    "GPL-3.0-or-later",
+    "GPL-2.0+",
+    "GPL-3.0+",
+    "LGPL-2.1-or-later",
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "WTFPL",
+    "CC0-1.0",
+    "Unlicense"
+  )
+
+  private val UserType = "user"
+  private val MultiSeparator = "|"
+  private val UnitSeparator = '\u001f'
+  private val LicenceMark = "licence"
+  private val Octets = 4
+  private val OctetMax = 255
+  private val NetworkOctets = 3
+  private val GroupDigits = 4
+  private val Hex = 16
+  private val Ipv4Pattern = "(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})(?:/\\d{1,2})?".r
+  private val Ipv6Pattern = "([0-9a-fA-F:]+)(?:/\\d{1,3})?".r
+
+  /** The IPv4 networks of RFC 5737: the first three octets. */
+  private val Ipv4Networks = Set(Vector(192, 0, 2), Vector(198, 51, 100), Vector(203, 0, 113))
+
+  /** The first two groups of the IPv6 network of RFC 3849, `2001:db8::/32`. */
+  private val Ipv6Network = Vector(0x2001, 0x0db8)
+
+  /** Whether a value is an address or range of RFC 5737 or RFC 3849 (`192.0.2.1`,
+    * `198.51.100.0/24`, `2001:db8::1`).
+    */
+  def isDocumentationAddress(value: String): Boolean = value match
+    case Ipv4Pattern(a, b, c, d) =>
+      val octets = Vector(a, b, c, d).map(_.toInt)
+      octets.size == Octets && octets.forall(_ <= OctetMax) && Ipv4Networks.contains(
+        octets.take(NetworkOctets)
+      )
+    case Ipv6Pattern(address) if address.contains(":") =>
+      val groups = address.split(":", -1).toVector.take(Ipv6Network.size)
+      groups.size == Ipv6Network.size &&
+      groups.forall(g => g.nonEmpty && g.length <= GroupDigits) &&
+      groups.map(g => Integer.parseInt(g, Hex)) == Ipv6Network
+    case _ => false
+
+  private def acceptable(account: String): Boolean =
+    PlaceholderAccounts.contains(account) || isDocumentationAddress(account)
+
+  private def decode(text: String): String = URLDecoder.decode(text, StandardCharsets.UTF_8)
+
+  /** The accounts a query names in the given parameters, or `None` when it cannot be read. */
+  private def accountsOf(query: String, names: Set[String]): Option[Vector[String]] =
+    Try {
+      query
+        .split("&")
+        .toVector
+        .filter(_.nonEmpty)
+        .flatMap { pair =>
+          val at = pair.indexOf('=')
+          val (name, value) = if at < 0 then (pair, "") else (pair.take(at), pair.drop(at + 1))
+          Option.when(names.contains(decode(name)))(decode(value))
+        }
+        .flatMap { value =>
+          if value.startsWith(UnitSeparator.toString) then
+            value.split(UnitSeparator).toVector.drop(1)
+          else value.split(MultiSeparator.head).toVector
+        }
+        .filter(_.nonEmpty)
+    }.toOption
+
+  private def userParameters(module: ujson.Obj): Set[String] =
+    val prefix = module.value.get("prefix").collect { case ujson.Str(p) => p }.getOrElse("")
+    module.value
+      .get("parameters")
+      .map(_.arr.toVector)
+      .getOrElse(Vector.empty)
+      .filter(_.obj.get("type").contains(ujson.Str(UserType)))
+      .map(p => prefix + p("name").str)
+      .toSet
+
+  /** The kept help, and what was dropped: `{path}#{index}` for an example, `{path}#licence` for the
+    * text of a module under another licence. A query that cannot be read counts as naming an
+    * unknown account.
+    */
+  def apply(
+      module: ujson.Obj,
+      help: ModuleHelp,
+      config: SetConfig
+  ): (ModuleHelp, Vector[String]) =
+    if !help.licenseTag.exists(CompatibleLicences.contains) then
+      val urls = help.copy(
+        description = None,
+        examples = Vector.empty,
+        parameters = Vector.empty
+      )
+      (urls, Vector(s"${help.path}#$LicenceMark"))
+    else
+      val users = userParameters(module)
+      val checked = help.examples.zipWithIndex.map { (example, index) =>
+        val id = s"${help.path}#$index"
+        val named = accountsOf(example.query, users)
+        val keep = !config.excludedExamples.contains(id) && named.exists(_.forall(acceptable))
+        (example, id, keep)
+      }
+      val kept = checked.collect { case (example, _, true) => example }
+      val dropped = checked.collect { case (_, id, false) => id }
+      (help.copy(examples = kept), dropped)

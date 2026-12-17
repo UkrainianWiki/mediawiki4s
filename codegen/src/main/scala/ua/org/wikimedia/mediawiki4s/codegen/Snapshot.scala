@@ -21,6 +21,9 @@ import scala.util.control.NonFatal
   *   the unprefixed names of parameters whose values people define on a wiki (tag names, wiki ids,
   *   language codes, ...): `write` records an enumeration of such a name as a plain string, so the
   *   snapshot keeps none of its values (the optional key `enumsAsString`)
+  * @param excludedExamples
+  *   examples of the help the set leaves out, as `{path}#{index}` (the example's position in the
+  *   module's help; the optional key `excludedExamples`)
   */
 final case class SetConfig(
     name: String,
@@ -31,7 +34,8 @@ final case class SetConfig(
     output: String,
     testOutput: String,
     registry: String,
-    enumsAsString: Vector[String] = Vector.empty
+    enumsAsString: Vector[String] = Vector.empty,
+    excludedExamples: Vector[String] = Vector.empty
 )
 
 /** What a crawl wrote about a set, from `manifest.json`.
@@ -285,7 +289,9 @@ object Snapshot:
       testOutput = json("testOutput").str,
       registry = json("registry").str,
       enumsAsString =
-        json.obj.get("enumsAsString").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty)
+        json.obj.get("enumsAsString").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty),
+      excludedExamples =
+        json.obj.get("excludedExamples").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty)
     )
   }
 
@@ -373,12 +379,14 @@ object Snapshot:
 
   /** The help of every kept module, from its replies, and the texts that could not be paired. A
     * value keeps its text only when the module as written lists it, so a parameter recorded as a
-    * string (`enumsAsString`) keeps none and the help file agrees with the module file.
+    * string (`enumsAsString`) keeps none and the help file agrees with the module file. The help
+    * then goes through `HelpFilter`, whose drops are the third part.
     */
   private def helpOf(
       kept: Vector[ujson.Obj],
-      help: Map[String, HelpReply]
-  ): Vector[(ModuleHelp, Vector[String])] =
+      help: Map[String, HelpReply],
+      config: SetConfig
+  ): Vector[(ModuleHelp, Vector[String], Vector[String])] =
     if help.isEmpty then throw IllegalArgumentException(s"$NoHelp; the crawl gave none")
     kept.map { written =>
       val path = written("path").str
@@ -386,13 +394,13 @@ object Snapshot:
         path,
         throw IllegalArgumentException(s"$NoHelp; there is none for '${printable(path)}'")
       )
-      val paired = Help.fromReply(reply, written)
-      val (module, _) = paired
+      val (module, unpaired) = Help.fromReply(reply, written)
       if module.path != path then
         throw IllegalArgumentException(
           s"the help given for '${printable(path)}' is of '${printable(module.path)}'"
         )
-      paired
+      val (filtered, dropped) = HelpFilter(written, module, config)
+      (filtered, unpaired, dropped)
     }
 
   /** Writes modules, their help files and the manifest; returns true when a file was written or
@@ -415,11 +423,11 @@ object Snapshot:
       .sortBy(_.kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
     validatePaths(normalised.map(_.kept.value.get("path")))
     val paths = normalised.map(_.kept("path").str).toVector
-    val helps = helpOf(normalised.map(_.kept).toVector, help)
+    val helps = helpOf(normalised.map(_.kept).toVector, help, config)
     val files = paths.zip(normalised.map(n => render(n.kept)))
-    val helpFiles = paths.zip(helps.map((h, _) => render(Help.toJson(h))))
-    val unpaired = helps.flatMap((_, u) => u)
-    val droppedExamples = Vector.empty[String]
+    val helpFiles = paths.zip(helps.map((h, _, _) => render(Help.toJson(h))))
+    val unpaired = helps.flatMap((_, u, _) => u)
+    val droppedExamples = helps.flatMap((_, _, d) => d)
     val dropped = TreeSet.from(normalised.flatMap(_.reported)).toVector
 
     val modulesChanged = replaceFiles(directory.resolve("modules"), files)

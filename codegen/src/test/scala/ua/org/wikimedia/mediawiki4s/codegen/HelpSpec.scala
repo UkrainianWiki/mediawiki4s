@@ -289,3 +289,137 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     prop("description")("messages")(0)("key").str shouldBe
       "apihelp-query+categorymembers-param-prop"
   }
+
+  private val filterConfig = SetConfig(
+    name = "core",
+    source = "stock-container",
+    mediawiki = None,
+    moduleSources = Vector("MediaWiki"),
+    pkg = "example.generated",
+    output = "out/main",
+    testOutput = "out/test",
+    registry = "ModuleRegistry"
+  )
+
+  private def moduleOf(path: String, prefix: String, params: (String, String)*): ujson.Obj =
+    ujson.Obj(
+      "path" -> path,
+      "prefix" -> prefix,
+      "parameters" -> ujson.Arr.from(
+        params.map((name, kind) => ujson.Obj("name" -> name, "type" -> kind, "multi" -> true))
+      )
+    )
+
+  private val usersModule = moduleOf("query+users", "us", "users" -> "user", "prop" -> "string")
+
+  private def helpWithExamples(path: String, licence: String, queries: String*): ModuleHelp =
+    ModuleHelp(
+      path = path,
+      licenseTag = Some(licence),
+      licenseLink = Some("//example.org/License"),
+      helpUrls = Vector("https://example.org/help"),
+      description = Some(HelpEntry("Text.", Vector.empty)),
+      examples = queries.toVector.map(q => HelpExample(q, HelpEntry("Does it.", Vector.empty))),
+      parameters = Vector.empty
+    )
+
+  private def usersHelp(queries: String*): ModuleHelp =
+    helpWithExamples("query+users", "GPL-2.0-or-later", queries*)
+
+  "HelpFilter" should "drop an example that names an account outside the placeholders" in {
+    val (kept, dropped) = HelpFilter(
+      usersModule,
+      usersHelp(
+        "action=query&list=users&ususers=Example",
+        "action=query&list=users&ususers=Example|SomeRealName"
+      ),
+      filterConfig
+    )
+    kept.examples.map(_.query) shouldBe Vector("action=query&list=users&ususers=Example")
+    dropped shouldBe Vector("query+users#1")
+  }
+
+  it should "keep a documentation address and an article title" in {
+    val queries = Vector(
+      "action=query&list=users&ususers=192.0.2.1",
+      "action=query&list=users&ususers=2001:db8::1|198.51.100.0/24",
+      "action=query&titles=Albert_Einstein&list=users&ususers=Alice"
+    )
+    val (kept, dropped) = HelpFilter(usersModule, usersHelp(queries*), filterConfig)
+    kept.examples.map(_.query) shouldBe queries
+    dropped shouldBe empty
+  }
+
+  it should "drop an address outside the documentation ranges" in {
+    val queries = Vector("ususers=192.0.3.1", "ususers=2001:db9::1", "ususers=203.0.113.9")
+    val (kept, dropped) = HelpFilter(usersModule, usersHelp(queries*), filterConfig)
+    kept.examples.map(_.query) shouldBe Vector("ususers=203.0.113.9")
+    dropped shouldBe Vector("query+users#0", "query+users#1")
+  }
+
+  it should "read percent encoding, plus and the unit separator of a multi value" in {
+    val queries = Vector(
+      "ususers=Example%7CSome%20Name",
+      "ususers=Bob&ususers=Some+Name",
+      "ususers=%1FAlice%1FWikiSysop",
+      "ususers=%1FAlice%1FZed",
+      "ususers=%ZZ"
+    )
+    val (kept, dropped) = HelpFilter(usersModule, usersHelp(queries*), filterConfig)
+    kept.examples.map(_.query) shouldBe Vector("ususers=%1FAlice%1FWikiSysop")
+    dropped shouldBe Vector("query+users#0", "query+users#1", "query+users#3", "query+users#4")
+  }
+
+  it should "not check a parameter that is not a user of this module" in {
+    val (kept, dropped) =
+      HelpFilter(usersModule, usersHelp("ususers=Example&usprop=SomeRealName"), filterConfig)
+    kept.examples should have size 1
+    dropped shouldBe empty
+  }
+
+  it should "drop a listed example" in {
+    val (kept, dropped) = HelpFilter(
+      usersModule,
+      usersHelp("ususers=Example", "ususers=Alice"),
+      filterConfig.copy(excludedExamples = Vector("query+users#0", "query+other#1"))
+    )
+    kept.examples.map(_.query) shouldBe Vector("ususers=Alice")
+    dropped shouldBe Vector("query+users#0")
+  }
+
+  it should "drop value text of an enumsAsString parameter" in {
+    val reply = replyOf("query+categorymembers")
+    val written = ujson.copy(reply.raw)
+    parameter(written, "prop")("type") = "string"
+    val (help, _) = Help.fromReply(reply, written)
+    val (kept, dropped) =
+      HelpFilter(written.obj, help, filterConfig.copy(enumsAsString = Vector("prop")))
+    kept.parameters.toMap.apply("prop").values shouldBe empty
+    kept.parameters.toMap.apply("prop").description should not be empty
+    dropped shouldBe empty
+  }
+
+  it should "keep only the URLs of a module under an incompatible or missing licence" in {
+    val module = moduleOf("query+x", "x")
+    val (kept, dropped) =
+      HelpFilter(module, helpWithExamples("query+x", "CC-BY-SA-4.0", "a=b"), filterConfig)
+    kept.description shouldBe None
+    kept.examples shouldBe empty
+    kept.parameters shouldBe empty
+    kept.helpUrls shouldBe Vector("https://example.org/help")
+    kept.licenseTag shouldBe Some("CC-BY-SA-4.0")
+    kept.licenseLink shouldBe Some("//example.org/License")
+    dropped shouldBe Vector("query+x#licence")
+    val none = helpWithExamples("query+x", "x").copy(licenseTag = None)
+    val (_, droppedWithout) = HelpFilter(module, none, filterConfig)
+    droppedWithout shouldBe Vector("query+x#licence")
+  }
+
+  it should "accept every compatible licence" in {
+    HelpFilter.CompatibleLicences.foreach { tag =>
+      val (kept, dropped) =
+        HelpFilter(usersModule, helpWithExamples("query+users", tag), filterConfig)
+      kept.description should not be empty
+      dropped shouldBe empty
+    }
+  }
