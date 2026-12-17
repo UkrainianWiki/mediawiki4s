@@ -38,7 +38,7 @@ is omitted, which gates bring it, its JSON type and its nesting.
      exists);
   8. a typed core read binding that the oracle does not cover.
 - A report of everything observed and inferred under `target/`, so a failure can be read in full,
-  with the time each phase took.
+  with the time each phase took, and the observed shapes as one JSON Schema per module.
 
 ## Non-goals
 
@@ -223,6 +223,25 @@ Each run writes `target/response-oracle/{module}.json` (observations and inferen
 `target/response-oracle/summary.md` (every finding and every table entry used). Nothing under
 `target/` is committed.
 
+**The observed shapes as JSON Schema** (owner's decision): each run also writes
+`target/response-oracle/schema/{module}.schema.json`, one JSON Schema (draft 2020-12) per module
+describing what the oracle observed, rendered from the check's internal model (the comparison
+never reads the schema). Standard keywords carry what JSON Schema can say: types (a number the
+server may send as a string is `"type": ["integer", "string"]`), nesting, arrays, and `required`
+for a key seen in every observed answer of a selection that brought it, per reader. Annotations
+under an `x-` prefix carry the rest, which validators ignore and other tools keep:
+
+- the gate: the prop values a key was seen with (`x-gate`; a request's `prop` is not in its
+  answer, so a schema cannot condition on it with `if`/`then`, and a schema of one selection is
+  derived from the gates, not written out per combination);
+- a value that means none (`0`, `""`) as the binding's probe found it;
+- the evidence: the seeded states and readers in which a key was absent, and the table entry that
+  accepts a difference with its reason.
+
+The schema is a trial of the format on real observations. The generation step that follows
+reviews it and may adapt it, replace the annotations with a JSON Schema vocabulary of its own, or
+propose another format; nothing in this project depends on its exact shape.
+
 ### Where it runs
 
 Locally, for now (owner's decision): with the container up and `MEDIAWIKI4S_CONTAINER=1`, as the
@@ -251,6 +270,6 @@ the spec and its table.
 ## Left to the builder
 
 The classes and their names, the alteration set beyond the five listed, how key paths are written,
-the report's layout, how continuation and batching are arranged per module, how `search` gets its
+the report's layout, the names of the schema's `x-` annotations, how continuation and batching are arranged per module, how `search` gets its
 seeded pages into the search index before it is asked (the container's job queue), the exact
 accounts added to the container, and the test names.
