@@ -35,8 +35,13 @@ private[codegen] final case class ScalaEnum(
   import ScalaEnum.*
 
   /** The case an example uses: the first that is not deprecated, else the first. */
-  def sampleCase: Option[String] =
-    cases.find(!_.value.deprecated).orElse(cases.headOption).map(_.name)
+  def sampleCase: Option[String] = sample.map(_.name)
+
+  /** Whether the case an example uses is deprecated: only when every case is. */
+  def sampleDeprecated: Boolean = sample.exists(_.value.deprecated)
+
+  private def sample: Option[EnumCase] =
+    cases.find(!_.value.deprecated).orElse(cases.headOption)
 
   /** An outside name (a key of `Qualified`) as the enum writes it: plain, or from `_root_` when one
     * of the enum's cases (`Other` is never one of these names) has it.

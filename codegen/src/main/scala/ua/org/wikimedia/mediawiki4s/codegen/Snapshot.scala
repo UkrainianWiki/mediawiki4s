@@ -354,9 +354,10 @@ object Snapshot:
     val files = paths.zip(normalised.map(n => render(n.kept)))
     val dropped = TreeSet.from(normalised.flatMap(_.reported)).toVector
 
-    // Every file is written, then whether any changed.
+    // Every file is written, then whether any changed: counting reads the whole sequence, which
+    // `exists` or a lazy `map` would not.
     val written =
-      files.map((path, text) => writeIfChanged(modulesDirectory.resolve(s"$path.json"), text))
+      files.count((path, text) => writeIfChanged(modulesDirectory.resolve(s"$path.json"), text))
     val wanted = paths.map(path => s"$path.json").toSet
     val present =
       val stream = Files.list(modulesDirectory)
@@ -367,7 +368,7 @@ object Snapshot:
       Files.isRegularFile(file) && name.endsWith(".json") && !wanted.contains(name)
     }
     stale.foreach(Files.delete)
-    val changed = written.contains(true) || stale.nonEmpty
+    val changed = written > 0 || stale.nonEmpty
 
     val manifestFile = directory.resolve("manifest.json")
     val stored =

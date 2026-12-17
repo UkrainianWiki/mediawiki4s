@@ -143,3 +143,27 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
     g.main("SampleRegistry.scala") should include("nowarn")
     g.test("SampleRegistryExamples.scala") should include("nowarn")
   }
+
+  it should "silence the examples only for something deprecated they call" in {
+    def plain(p: SnapshotParam) = p.copy(deprecated = false, deprecatedValues = Set.empty)
+    def withValues(deprecated: Set[String])(p: SnapshotParam) =
+      if p.name == "format" then p.copy(deprecatedValues = deprecated) else plain(p)
+    def examples(deprecated: Set[String]) =
+      val set = sample.copy(modules =
+        sample.modules
+          .filterNot(_.deprecated)
+          .map(m =>
+            m.copy(
+              parameters = m.parameters.map(withValues(deprecated)),
+              templated = m.templated.map(plain)
+            )
+          )
+      )
+      Generator.generate(set, names, open).test("SampleRegistryExamples.scala")
+    // The example of `format` calls its first value that is not deprecated: `old` stays unused.
+    examples(Set("old")) should not include "nowarn"
+    // With every value deprecated the example calls a deprecated one.
+    examples(Set("", "0.10", "none", "old", "secret", "text/x-wiki", "vector")) should include(
+      "@nowarn(\"cat=deprecation\")\nobject SampleRegistryExamples"
+    )
+  }
