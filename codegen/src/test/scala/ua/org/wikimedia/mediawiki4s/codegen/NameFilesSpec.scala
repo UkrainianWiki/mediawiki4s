@@ -9,6 +9,11 @@ import scala.jdk.CollectionConverters.*
 
 class NameFilesSpec extends AnyFlatSpec with Matchers:
 
+  "TsvFile.read" should "refuse a missing resource as a failed requirement naming it" in {
+    val missing = the[IllegalArgumentException] thrownBy TsvFile.read("/no-such-file.tsv")
+    missing.getMessage shouldBe "requirement failed: resource /no-such-file.tsv is missing"
+  }
+
   "ModuleNames" should "use the file's name and fall back to the default" in {
     val names = ModuleNames.load()
     names.classNameOf("query+categorymembers", "categorymembers") shouldBe "CategoryMembers"

@@ -66,14 +66,6 @@ object Generator:
     */
   private def noWarn(used: Boolean): String = if used then s"$NoWarn\n" else ""
 
-  /** Whether the module, one of its parameters or one of their values is deprecated. */
-  private def usesDeprecated(m: ApiModule): Boolean =
-    m.deprecated || m.allParameters.exists { p =>
-      p.deprecated || (p.kind match
-        case ParamKind.Enumeration(values, _) => values.exists(_.deprecated)
-        case _                                => false)
-    }
-
   private def registryFile(
       config: SetConfig,
       classes: Vector[String],
@@ -111,7 +103,9 @@ object Generator:
           s"      () => ${output.exampleEnums},\n      $request\n    )"
       }
       .mkString(",\n")
-    val deprecated = rendered.exists(r => usesDeprecated(r.module))
+    // Only what the examples call: the class of a deprecated module, a deprecated setter, or an
+    // enum case they pass that is deprecated.
+    val deprecated = rendered.exists(_.output.exampleDeprecated)
     Vector(
       Some(header(config)),
       Option.when(rendered.exists(_.output.example.contains(ScalaParam.SampleInstant)))(

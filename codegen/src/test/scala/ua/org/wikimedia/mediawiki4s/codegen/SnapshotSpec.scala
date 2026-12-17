@@ -115,6 +115,19 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     m("droppedKeys").arr.map(_.str) shouldBe Vector("module:newmodulekey", "parameter:newparamkey")
   }
 
+  it should "write every module of a lazy sequence, not only up to the first change" in {
+    def named(name: String): ujson.Value =
+      val module = ujson.read(raw)
+      module("path") = s"query+$name"
+      module("name") = name
+      module
+    val dir = tempDir()
+    val modules = LazyList("one", "three", "two").map(named)
+    Snapshot.write(dir, config, "1.43.5", modules, LocalDate.parse("2026-11-30")) shouldBe true
+    listing(dir.resolve("modules")) shouldBe
+      Vector("query+one.json", "query+three.json", "query+two.json")
+  }
+
   it should "leave the tree untouched when nothing changed, whatever the date" in {
     val dir = tempDir()
     Snapshot.write(

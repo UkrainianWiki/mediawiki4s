@@ -12,7 +12,8 @@ object Fixtures:
     val path = s"${directory.stripPrefix("/")}/$name.json"
     val loader =
       Option(Thread.currentThread.getContextClassLoader).getOrElse(getClass.getClassLoader)
-    val stream = Option(loader.getResourceAsStream(path))
-      .getOrElse(throw IllegalArgumentException(s"Fixture not found: $path"))
+    val found = Option(loader.getResourceAsStream(path))
+    require(found.isDefined, s"Fixture not found: $path")
+    val stream = found.get
     try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
     finally stream.close()

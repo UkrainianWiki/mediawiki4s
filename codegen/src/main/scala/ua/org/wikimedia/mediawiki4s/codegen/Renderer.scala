@@ -12,7 +12,8 @@ final case class Rendered(
     source: String,
     example: String,
     warnings: Vector[String],
-    exampleEnums: String = "Vector.empty"
+    exampleEnums: String = "Vector.empty",
+    exampleDeprecated: Boolean = false
 )
 
 /** The Scala emitter: one `{Module}Params` file from the language-neutral model of one module. */
@@ -54,7 +55,8 @@ object Renderer:
       source,
       example(cls, params),
       model.warnings ++ enums.flatMap(_.warnings),
-      if enumValues.isEmpty then "Vector.empty" else enumValues.mkString("Vector(", ", ", ")")
+      if enumValues.isEmpty then "Vector.empty" else enumValues.mkString("Vector(", ", ", ")"),
+      model.deprecated || params.exists(_.sampleDeprecated)
     )
 
   /** Runs `body`; a naming failure (`IllegalArgumentException`) becomes a `GenerationError` that

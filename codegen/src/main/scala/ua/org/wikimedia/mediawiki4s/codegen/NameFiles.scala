@@ -10,8 +10,9 @@ import java.util.regex.Pattern
 private object TsvFile:
 
   def read(resource: String): String =
-    val stream = Option(getClass.getResourceAsStream(resource))
-      .getOrElse(throw IllegalArgumentException(s"resource $resource is missing"))
+    val found = Option(getClass.getResourceAsStream(resource))
+    require(found.isDefined, s"resource $resource is missing")
+    val stream = found.get
     try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
     finally stream.close()
 

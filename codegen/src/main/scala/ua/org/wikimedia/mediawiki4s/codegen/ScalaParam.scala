@@ -276,6 +276,13 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
       if api.multi then s"Seq($one)" else one
     }
 
+  /** Whether the example calls something deprecated for this parameter: its setter, or the case of
+    * its enum that it passes.
+    */
+  def sampleDeprecated: Boolean =
+    val passed = sampleCall.nonEmpty || sampleArgument.nonEmpty
+    (sampleCall.nonEmpty && api.deprecated) || (passed && enumeration.exists(_.sampleDeprecated))
+
   /** One call of the main setter; none for an argument or an open enum without a case. */
   def sampleCall: Option[String] =
     if isArgument then None

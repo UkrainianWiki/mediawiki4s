@@ -122,10 +122,10 @@ catches those.
   `set ThisBuild / scalafixCaching := false` first; CI starts without a cache.
 - `Test / scalacOptions` extends `Compile`'s: a test-only exemption is written as
   `Test / scalacOptions --= Seq(...)`, not as a second list.
-- Excluding the generated sources from Scalafix works per project
-  (`Compile / scalafix / unmanagedSources := (Compile / unmanagedSources).value.filterNot(_.getPath.contains("/generated/"))`);
-  the same setting at `ThisBuild` scope has no effect. Their warnings are silenced with
-  `-Wconf:src=.*/generated/.*:s`.
+- Leaving sources out of Scalafix works per project (`examples` sets
+  `Compile / scalafix / unmanagedSources := Seq.empty`; a filter of
+  `(Compile / unmanagedSources).value` leaves out some): the same setting at `ThisBuild` scope has
+  no effect. The generated code is not left out; it is checked as the rest is.
 - An IDE whose project is imported from sbt compiles into the same `target/` directories: an sbt
   run at the same time can read half-written class files (`value UserAgent is not a member`, `error
   while loading …tasty`). Compile again once the IDE is idle.
