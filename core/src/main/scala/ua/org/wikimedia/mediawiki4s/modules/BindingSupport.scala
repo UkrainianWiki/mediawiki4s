@@ -55,6 +55,22 @@ private[mediawiki4s] object BindingSupport:
     if hasLimit(meta, params) then params
     else params :+ (wireName(meta, "limit") -> Single("max"))
 
+  /** `{prefix}slots=main` for a revision module (`revisions`, `allrevisions`,
+    * `alldeletedrevisions`) when the selection asks for content and `params` name no slots, else
+    * nothing. Without `{prefix}slots`, `ApiQueryRevisionsBase::extractAllSlotInfo` answers in the
+    * deprecated form, the main slot's content on the revision itself with a warning, and
+    * [[Revisions.content]], `texthidden` and `slots`, which read `slots.main`, would find nothing.
+    */
+  def mainSlot(meta: ModuleMeta, fields: Fields[?, ?], params: Params): Params =
+    val slots = wireName(meta, "slots")
+    if fields.values(ContentProp) && !params.exists((name, _) => name == slots) then
+      Vector(slots -> Multi(Seq(MainSlotRole)))
+    else Vector.empty
+
+  /** The prop value that brings a revision's content, and the slot role it is read from. */
+  private val ContentProp = "content"
+  private val MainSlotRole = "main"
+
   /** The generator form of a module (`prop=links` as `generator=links`, or a list's): `generator`
     * with the module's name, then `params` with the limit `max` unless they set one ([[sized]]),
     * each name prefixed with `g`; built on every access. The limit is the generator's batch size:
@@ -260,6 +276,21 @@ private[mediawiki4s] object BindingSupport:
   def objectOf(item: ujson.Value, list: String): ujson.Obj = item match
     case obj: ujson.Obj => obj
     case other          => throw IllegalArgumentException(s"$list: not an object: ${show(other)}")
+
+  /** An action's answer object whose keys all depend on the props asked (and, for `compare`, on the
+    * sides): `compare` and `expandtemplates`, with an empty array read as an empty object; anything
+    * else that is not an object fails as in [[objectOf]], naming `action`.
+    *
+    * PHP has one array type for lists and maps, and `ApiResult` writes an empty array that no code
+    * marked as a map as `[]`. `ApiComparePages::execute` and `ApiExpandTemplates::execute` build
+    * their answer in a plain `[]` and add each key only when it applies, so `compare` with
+    * `prop=rel` alone on a pair that has no previous or next revision, or `expandtemplates` with
+    * `prop=ttl` alone on a text that keeps the default expiry, answers `[]`. [[objectOf]] stays
+    * strict: it reads the rows of a list, which always carry keys, so `[]` there is a fault.
+    */
+  def answerObjectOf(value: ujson.Value, action: String): ujson.Obj = value match
+    case ujson.Arr(items) if items.isEmpty => ujson.Obj()
+    case other                             => objectOf(other, action)
 
   /** The object `key` of an action's answer (`move` of `action=move`), or an
     * `IllegalArgumentException` naming the key when it is absent or not an object.

@@ -177,9 +177,24 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
   it should "give None, never a sentinel, for what the server leaves out" in {
     val i = first(ImageInfo.archivename ++ ImageInfo.uploadwarning, "archivename|uploadwarning")
     i.archivename shouldBe None
-    i.uploadwarning shouldBe Some("")
+    i.uploadwarning shouldBe None
     val r = ImageInfo.all.decode(ujson.Obj("timestamp" -> "2024-03-01T00:00:00Z"))
     (r.sha1, r.bitdepth, r.metadata, r.bytes) shouldBe (None, None, None, None)
+  }
+
+  it should "read the upload warning from html, which the server sends for uploadwarning" in {
+    val title = "File:Example.png"
+    val backend = ScriptedBackend.sync(
+      ii(title, "iiprop" -> "uploadwarning")(fixture("uploadwarning"))
+    )
+    val found =
+      wiki(backend).query.titles(Seq(title)).prop(ImageInfo(ImageInfo.uploadwarning)).pages
+    found.all.collectFirst { case Found(_, _, _, p, _) => p.imageinfo.head.uploadwarning } match
+      case Some(Some(html)) => html should include("A file with this name exists already")
+      case other            => fail(s"no upload warning: $other")
+    backend.assertExhausted()
+    ImageInfo.uploadwarning.decode(ujson.Obj("html" -> "")).uploadwarning shouldBe None
+    ImageInfo.uploadwarning.decode(ujson.Obj("uploadwarning" -> "x")).uploadwarning shouldBe None
   }
 
   it should "cover the eighteen props" in {

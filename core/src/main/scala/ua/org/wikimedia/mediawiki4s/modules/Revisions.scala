@@ -22,6 +22,7 @@ import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.record.Visibility
 
 import BindingSupport.SelectedRows
+import BindingSupport.mainSlot
 import BindingSupport.objectOf
 import BindingSupport.propParameter
 import BindingSupport.sized
@@ -304,7 +305,7 @@ object Revisions:
     EnumerationOnly.find(params.contains).foreach { name =>
       throw IllegalArgumentException(s"$name pages one page's history: use Revisions.history")
     }
-    wire(fields, params, params.toParams)
+    wire(fields, params.toParams)
 
   private def historyOf[N <: Tuple, V <: Tuple](
       target: (String, ParamValue),
@@ -348,7 +349,7 @@ object Revisions:
       params: RevisionsParams
   ): ApiRequest =
     val own = sized(RevisionsParams.meta, params.toParams)
-    ApiRequest("query", Vector("prop" -> Single("revisions"), target) ++ wire(fields, params, own))
+    ApiRequest("query", Vector("prop" -> Single("revisions"), target) ++ wire(fields, own))
 
   /** The page objects of an answer; an absent `query` or `pages` means none. */
   private def pagesIn(response: ApiResponse): Vector[ujson.Value] =
@@ -359,13 +360,9 @@ object Revisions:
     */
   private def wire(
       fields: Fields[?, ?],
-      params: RevisionsParams,
       own: Vector[(String, ParamValue)]
   ): Vector[(String, ParamValue)] =
-    val slots = Option.when(fields.values("content") && !params.contains("rvslots"))(
-      "rvslots" -> Multi(Seq("main"))
-    )
-    propParameter(RevisionsParams.meta, fields, own) ++ slots
+    propParameter(RevisionsParams.meta, fields, own) ++ mainSlot(RevisionsParams.meta, fields, own)
 
   /** `mainSlot` is `None` when no content was selected, `Some(None)` when no main slot was sent. */
   private def revisionRecord(

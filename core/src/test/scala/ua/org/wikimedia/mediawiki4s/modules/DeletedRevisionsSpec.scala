@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
+import ua.org.wikimedia.mediawiki4s.query.ListModule
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
@@ -80,6 +81,45 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
       .pager(AllDeletedRevisions.ofPage(2, "User:ExampleUser", Revisions.ids))
       .all should have size 1
     backend.assertExhausted()
+  }
+
+  it should "send adrslots=main with content, and read the content from slots.main" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "alldeletedrevisions",
+        "adruser" -> "ExampleUser",
+        "adrprop" -> "content|ids",
+        "adrslots" -> "main",
+        "adrlimit" -> "max"
+      )(reply("alldeletedrevisions-content"))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden
+    val rows =
+      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", fields)).all.flatMap(_.revisions)
+    rows.map(row => (row.revid, row.content, row.texthidden)) shouldBe Vector(
+      (7102L, Some("Example deleted text"), false),
+      (7101L, None, true)
+    )
+    backend.assertExhausted()
+  }
+
+  it should "send adrslots=main from every entry point whose selection needs slot data" in {
+    val main = Some(ParamValue.Multi(Seq("main")))
+    def slotsOf(module: ListModule[?]) = module.params.toMap.get("adrslots")
+    slotsOf(AllDeletedRevisions.byUser("ExampleUser", Revisions.content)) shouldBe main
+    slotsOf(AllDeletedRevisions.ofPage(2, "User:ExampleUser", Revisions.texthidden)) shouldBe main
+    slotsOf(
+      AllDeletedRevisions(Revisions.slots, AllDeletedRevisionsParams().user("ExampleUser"))
+    ) shouldBe main
+    slotsOf(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)) shouldBe None
+    slotsOf(
+      AllDeletedRevisions(
+        Revisions.content,
+        AllDeletedRevisionsParams().user("ExampleUser").slotsAll()
+      )
+    ) shouldBe Some(ParamValue.Single("*"))
   }
 
   it should "keep a title's own colon after a namespace prefix" in {
