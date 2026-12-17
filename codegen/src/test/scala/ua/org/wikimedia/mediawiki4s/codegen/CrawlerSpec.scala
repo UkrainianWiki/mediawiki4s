@@ -26,6 +26,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   private val Agent = "ExampleBot/1.0 (https://example.org/ExampleBot)"
   private val Endpoint = uri"http://localhost:8080/api.php"
   private val Today = LocalDate.parse("2026-11-30")
+  private val ProjectAgent = Main.ProjectAgent
 
   /** A module object of source `MediaWiki` whose one parameter selects the given submodules. */
   private def mod(path: String, submodules: (String, String)*): ujson.Value =
@@ -464,7 +465,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     first.requests.map(r => (r.uri.host, r.uri.port)).distinct shouldBe
       Seq((Some("localhost"), Some(8080)))
     first.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
-      Seq(Seq("mediawiki4s-codegen"))
+      Seq(Seq(ProjectAgent))
 
     val second = wiki("MediaWiki 1.43.5", twoModules)
     val (again, printedAgain) = snapshot(root, None, Enabled, second)
@@ -491,22 +492,31 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       Seq((Some("localhost"), Some(8181)))
   }
 
-  it should "require an endpoint and a User-Agent for any other source, before any request" in {
+  it should "require an endpoint for any other source, before any request" in {
     val other = ujson.read(coreSet)
     other("source") = "example-wiki"
     other.obj.remove("mediawiki")
     val root = rootWith(ujson.write(other))
     val idle = wiki("MediaWiki 1.44.0", twoModules)
     intercept[CrawlError](snapshot(root, None, Enabled, idle)).getMessage should include("endpoint")
-    intercept[CrawlError](
-      snapshot(root, Some("https://example.org/w/api.php"), Enabled, idle)
-    ).getMessage should include("MEDIAWIKI4S_USER_AGENT")
     idle.requests shouldBe empty
+  }
+
+  it should "name the project as the contact of a live crawl, unless the environment names one" in {
+    val other = ujson.read(coreSet)
+    other("source") = "example-wiki"
+    other.obj.remove("mediawiki")
+    val root = rootWith(ujson.write(other))
+    val project = wiki("MediaWiki 1.44.0", twoModules)
+    snapshot(root, Some("https://example.org/w/api.php"), Map.empty, project) match
+      case (changed, _) => changed shouldBe true
+    project.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
+      Seq(Seq(ProjectAgent))
+    ProjectAgent should include("(https://github.com/UkrainianWiki/mediawiki4s;")
 
     val fake = wiki("MediaWiki 1.44.0", twoModules)
     val env = Map("MEDIAWIKI4S_USER_AGENT" -> Agent)
-    snapshot(root, Some("https://example.org/w/api.php"), env, fake) match
-      case (changed, _) => changed shouldBe true
+    snapshot(root, Some("https://example.org/w/api.php"), env, fake)
     fake.requests.map(r => r.uri.host).distinct shouldBe Seq(Some("example.org"))
     fake.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
       Seq(Seq(Agent))
