@@ -169,12 +169,22 @@ packs and into the resource of `mediawiki4s-apidocs`.
 Package `ua.org.wikimedia.mediawiki4s.apidocs`, an sbt project `apidocs`, published, depending on
 `core` only (it needs no pack: the resource names their modules).
 
-- **Resource:** one generated JSON file per set (`apidocs/{set}.json`), written by
-  `sbt generateModules` into the project's resources (a new `docsOutput` key of `set.json`), read
-  lazily on first use per set. It holds per module: the text model of each description, the help
-  URLs, the examples, and the code names: the class name and package, each parameter's setter name
-  and form (single, variadic, flag, limit with `limitMax()`, `{name}All()`, templated with its
-  variables), and each enumeration value's case name and whether the enumeration is open.
+- **Resource:** one generated JSON file per set,
+  `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}/docs.json`, written by
+  `sbt generateModules` into the directory a new `docsOutput` key of `set.json` names, read
+  lazily on first use per set. It holds per module: the text model of each description, the
+  licence, the help URLs, the examples (an example without a text has a `null` description),
+  whether the module takes dynamic parameters, and the code names: the class name and package,
+  each parameter's setter name (for a required argument, its argument name of `apply`) and form
+  (single, variadic, flag, limit with `limitMax()`, `{name}All()`, templated with its variables),
+  and each enumeration value's case name and whether the enumeration is open. The names are
+  written bare: a consumer that writes code puts a Scala hard keyword in backticks. Per parameter
+  it also holds its facts: its kind (the type name; a text-like type keeps its own name and a type
+  the generator does not know is written as it is, which a consumer reads as unknown), its role,
+  its limits and ranges, `maxBytes` and `maxChars`, whether it selects submodules and the prefix
+  their parameters take, its notes (`info`) as named entries, and an enumeration's internal
+  values (never cases). A value of an open enumeration that the class leaves out of its cases has
+  no entry.
 - **Docs lookup:** a module, a parameter or a value of any recorded set by path and wire name.
 - **Snippet emitter:** a request's parameters (an `ApiRequest`, or a path with wire parameters)
   rendered as Scala over the generated classes: the action's class with its setters, and for a

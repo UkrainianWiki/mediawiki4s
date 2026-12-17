@@ -229,7 +229,11 @@ Changes to the plan: Task 3 (crawler) parses the value lines by the pattern abov
   - `Crawler.crawl(endpoint, userAgent, backend, limits)`: unchanged signature; after the module
     pass it asks, for every held path in sorted batches of `BatchSize`, `paraminfo` with
     `helpformat=raw&uselang=en` and then `helpformat=wikitext&uselang=en`. The module pass
-    requests are unchanged (`helpformat=none`, no `uselang`).
+    requests are unchanged (`helpformat=none`, no `uselang`). An overload
+    `Crawler.crawl(endpoint, userAgent, backend, limits, helpFor: ujson.Value => Boolean)` asks
+    help only for the held modules `helpFor` keeps; the command passes
+    `Snapshot.keeps(config.moduleSources)`, the predicate `Snapshot.write` keeps modules by, so a
+    module outside the set's sources costs no help request and cannot stop the crawl.
 
 - [ ] **Step 1: Write the failing tests** in `CrawlerSpec`:
 
@@ -309,9 +313,10 @@ final case class ModuleHelp(
 )
 object Help:
   /** One module's help from its two replies; `unpaired` gets `{path}:{param}` for each
-    * parameter whose text could not be split by position.
+    * parameter whose text could not be split by position. A value keeps its text only when
+    * `written`, the module object as the set writes it, lists it (Task 5's `enumsAsString`).
     */
-  def fromReply(reply: HelpReply): (ModuleHelp, Vector[String])
+  def fromReply(reply: HelpReply, written: ujson.Value): (ModuleHelp, Vector[String])
   def toJson(help: ModuleHelp): ujson.Obj
   def fromJson(json: ujson.Value): ModuleHelp
 ```
@@ -344,7 +349,7 @@ On-disk layout of `snapshots/{set}/help/{path}.json` (keys sorted by `Snapshot.r
 
 ```scala
 "fromReply" should "pair each value of cmprop with its own text" in {
-  val (help, unpaired) = Help.fromReply(replyOf("query+categorymembers"))
+  val (help, unpaired) = fromRaw(replyOf("query+categorymembers")) // Help.fromReply(reply, reply.raw)
   val prop = help.parameters.toMap("prop")
   prop.values.map(_._1) shouldBe Vector("ids", "title", "sortkey", "sortkeyprefix", "type", "timestamp")
   prop.values.toMap("ids").messages.map(_.key) shouldBe
@@ -355,21 +360,21 @@ On-disk layout of `snapshots/{set}/help/{path}.json` (keys sorted by `Snapshot.r
 
 it should "keep the whole text and give no value text when the parts do not pair" in {
   // a reply whose wikitext description has one more "\n\n" than its raw message list
-  val (help, unpaired) = Help.fromReply(replyWithBlankLineIn("query+samples", "prop"))
+  val (help, unpaired) = fromRaw(replyWithBlankLineIn("query+samples", "prop"))
   help.parameters.toMap("prop").values shouldBe empty
   help.parameters.toMap("prop").description.get.text should include("\n\n")
   unpaired shouldBe Vector("query+samples:prop")
 }
 
 it should "keep examples, help URLs and the licence" in {
-  val (help, _) = Help.fromReply(replyOf("edit"))
+  val (help, _) = fromRaw(replyOf("edit"))
   help.examples should not be empty
   help.examples.foreach(_.query should startWith("action=edit"))
   help.licenseTag shouldBe Some("GPL-2.0-or-later")
 }
 
 "toJson and fromJson" should "round-trip" in {
-  val (help, _) = Help.fromReply(replyOf("query+revisions"))
+  val (help, _) = fromRaw(replyOf("query+revisions"))
   Help.fromJson(Help.toJson(help)) shouldBe help
 }
 ```
@@ -394,7 +399,11 @@ Expected: FAIL (`Help` not found).
   `raw` `description` list against its `wikitext` `description` split on `"\n\n"`. Messages with
   `forvalue` become `values`, the rest the description. Do the same for the module `description`,
   `info` items and `examples[i].description`. Then implement the read and write checks in
-  `Snapshot.scala` and the manifest keys.
+  `Snapshot.scala` and the manifest keys. One check (`checkHelp`) serves both: a help file names
+  each parameter once, only the module file's parameters and only the values it records. `read`
+  runs it on every help file, and `write` runs it on the help it is about to write against the
+  module as written, so replies of the help passes that differ from the module pass (a deploy
+  between them) are refused before anything is written.
 - [ ] **Step 4: Run the codegen tests**
 
 Run: `sbt codegen/test`
@@ -434,7 +443,9 @@ Rules, in order:
 1. An example is dropped when any of its query's parameters is of type `user` in the module file
    (multi values split on `|`) and has a value that is neither in `PlaceholderAccounts` nor a
    documentation address. It is also dropped when its `{path}#{index}` is in `excludedExamples`.
-   The index is the example's position in the reply.
+   The index is the example's position in the reply. An entry of `excludedExamples` that names no
+   example (a module the set does not keep, an index out of range, no `#{index}`) fails the
+   recording, naming the entry, so an upstream reorder cannot move an exclusion silently.
 2. Per-value text of a parameter in `config.enumsAsString` is dropped. Recording that parameter as a
    string already removes its values, and the read check of Task 4 must still pass.
 3. A module whose `licensetag` is absent or not in `CompatibleLicences` keeps only `path`,
@@ -564,9 +575,12 @@ Run: `sbt codegen/test`. Expected: PASS.
 
 **Files:**
 - Modify: `codegen/src/main/scala/ua/org/wikimedia/mediawiki4s/codegen/ApiModel.scala`. Give
-  `ApiModule` the fields `description: Option[DocText]`, `helpUrls: Vector[String]` and
-  `examples: Vector[String]` (queries), and `ApiParam` the fields `description: Option[DocText]`,
-  `info: Vector[DocText]` and `valueText: Map[String, DocText]`.
+  `ApiModule` the fields `description: Option[DocText]`, `licenseTag` and `licenseLink`
+  (`Option[String]`), `helpUrls: Vector[String]` and `examples: Vector[ApiExample]` (its query and
+  its text, `description: Option[DocText]`), and `ApiParam` the fields
+  `description: Option[DocText]`, `info: Vector[ApiInfo]` (each note by its name,
+  `ApiInfo(name, text: DocText)`) and `valueText: Map[String, DocText]`; the docs resource (Task 8)
+  also reads `ApiParam`'s `internalValues` and `submoduleParamPrefix`.
   `ApiModel.module(module, open, help: Option[ModuleHelp])`: the old two-argument form stays as an
   overload with `None`.
 - Modify: `Renderer.scala` (class scaladoc), `ScalaParam.scala` (`describe` and the setters'
@@ -642,31 +656,51 @@ Run: `sbt codegen/test`. Expected: PASS.
 - Consumes: `ModuleHelp` (Task 4), `HelpText.toJson` (Task 6), the `ScalaParam` and `ScalaEnum`
   instances that `Renderer` built. Take the names from them; never derive them again.
 - Produces: `DocsResource.render(set: SnapshotSet, models: Vector[ApiModule], rendered:
-  Vector[Rendered]): String`. Its **resource contract**, also Task 11's input (keys written
-  sorted):
+  Vector[Rendered]): String`, written to `{docsOutput}/docs.json`, where `set.json`'s
+  `docsOutput` is `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}`. Its
+  **resource contract**, also Task 11's input (keys written sorted):
 
 ```json
 {"generatedBy": "sbt generateModules from snapshots/{set}/manifest.json",
  "set": "core", "mediawiki": "1.43.13", "package": "ua.org.wikimedia.mediawiki4s.modules.generated",
  "modules": [{
    "path": "query+categorymembers", "name": "categorymembers", "prefix": "cm", "group": "list",
-   "generator": true, "className": "CategoryMembersParams",
+   "generator": true, "dynamicParameters": false, "className": "CategoryMembersParams",
    "licenseTag": "GPL-2.0-or-later", "licenseLink": "…", "helpUrls": ["…"],
    "description": [DocText] | null,
-   "examples": [{"query": "…", "description": [DocText]}],
+   "examples": [{"query": "…", "description": [DocText] | null}],
    "parameters": [{
-     "name": "prop", "wireName": "cmprop", "kind": "string|text|user|title|password|raw|integer|namespace|limit|boolean|timestamp|expiry|upload|enum|unknown",
+     "name": "prop", "wireName": "cmprop", "kind": "string|text|user|title|password|raw|integer|namespace|limit|boolean|timestamp|expiry|upload|enum|{unknown type name}",
      "role": "argument|setter|session", "argumentPosition": 0 | null,
      "setter": "prop", "maxSetter": "limitMax" | null, "allSetter": "propAll" | null,
      "required": false, "multi": true, "deprecated": false, "sensitive": false,
      "templateVars": [], "allSpecifier": null, "default": "ids|title",
      "lowLimit": 50, "highLimit": 500, "min": null, "max": null, "highMax": null,
-     "enum": {"type": "Prop", "open": false,
+     "maxBytes": null, "maxChars": null, "submodules": false, "submoduleParamPrefix": null,
+     "enum": {"type": "Prop", "open": false, "internalValues": [],
               "values": [{"wire": "ids", "case": "Ids", "deprecated": false, "description": [DocText] | null}]} | null,
-     "description": [DocText] | null, "info": [[DocText]]
+     "description": [DocText] | null, "info": [{"name": "singlepageonly", "text": [DocText]}]
    }]
  }]}
 ```
+
+  - `kind` is the paraminfo type name: a text-like type keeps its own name (`string`, `text`,
+    `user`, `title`, `password`, `raw`), a list of values is `enum`, and a type the generator does
+    not know is written as its name; a consumer maps a kind it does not list to `Unknown(kind)`.
+  - `setter` is the name of the main setter, or for a required argument (`role` `argument`) the
+    name of its argument of `apply`.
+  - `dynamicParameters` is the module file's `dynamicparameters` (`clientlogin`, `createaccount`,
+    `linkaccount`, `changeauthenticationdata` in the core recording): the module takes parameters
+    its metadata does not list. `maxBytes` and `maxChars` are the module file's `maxbytes` and
+    `maxchars` (a number or `null`). `submodules` says whether the parameter selects submodules,
+    and `submoduleParamPrefix` is the prefix their parameters take (`g` for a `generator`), `null`
+    when the module file gives none.
+  - `enum.values` lists the cases of the generated enum; a value of an open enumeration that the
+    class leaves out of its cases (several values that would share one case name) has no entry.
+    `enum.internalValues` lists the internal values of the type list, which are never cases.
+  - The code names (`className`, `setter`, `maxSetter`, `allSetter`, `enum.type`, a value's
+    `case`) are written bare, never in backticks: a consumer that writes code puts a Scala hard
+    keyword (`type`, `export`) in backticks, and `using` too for an argument of `apply`.
 
   A set without help writes the same file with `description: null`, no examples and no `info`.
 
@@ -824,18 +858,22 @@ final case class DocText(blocks: Vector[DocBlock]):
 enum ParamKind:
   case Text(typeName: String); case Integer; case Namespace; case Limit; case Bool; case Timestamp
   case Expiry; case Upload; case Enumeration; case Unknown(typeName: String)
+// kind: "string", "text", "user", "title", "password" and "raw" are Text(kind); a kind not listed here is Unknown(kind)
 final case class ValueDoc(wire: String, caseName: String, deprecated: Boolean, description: Option[DocText])
-final case class EnumDoc(typeName: String, open: Boolean, values: Vector[ValueDoc])
+final case class EnumDoc(typeName: String, open: Boolean, values: Vector[ValueDoc], internalValues: Vector[String])
+final case class InfoDoc(name: String, text: DocText)
 final case class ParamDoc(
     name: String, wireName: String, kind: ParamKind, role: String, argumentPosition: Option[Int],
-    setter: String, maxSetter: Option[String], allSetter: Option[String],
+    setter: String, maxSetter: Option[String], allSetter: Option[String], // bare names: backtick a keyword
     required: Boolean, multi: Boolean, deprecated: Boolean, sensitive: Boolean,
     templateVars: Vector[String], allSpecifier: Option[String], default: Option[String],
     lowLimit: Option[Int], highLimit: Option[Int], min: Option[Long], max: Option[Long], highMax: Option[Long],
-    enumeration: Option[EnumDoc], description: Option[DocText], info: Vector[DocText])
+    maxBytes: Option[Int], maxChars: Option[Int], submodules: Boolean, submoduleParamPrefix: Option[String],
+    enumeration: Option[EnumDoc], description: Option[DocText], info: Vector[InfoDoc])
 final case class ExampleDoc(query: String, description: Option[DocText])
 final case class ModuleDoc(
     set: String, path: String, name: String, prefix: String, group: String, generator: Boolean,
+    dynamicParameters: Boolean,
     packageName: String, className: String, licenseTag: Option[String], licenseLink: Option[String],
     helpUrls: Vector[String], description: Option[DocText], examples: Vector[ExampleDoc],
     parameters: Vector[ParamDoc]):
@@ -918,7 +956,8 @@ Rules:
 - **One module (no submodule parameters):** `{Class}({arguments in argumentPosition order}).{setter}(…)….toRequest`.
 - **Submodules** (`list`, `prop`, `meta` or `generator` naming modules the docs know): wire names
   are assigned to their owner by prefix. The action owns the unprefixed names. A list or prop
-  module owns names with its prefix. The generator owns `g` + its prefix and contributes
+  module owns names with its prefix. The generator owns its selecting parameter's
+  `submoduleParamPrefix` (`g`) + its prefix and contributes
   `.toGeneratorParams`, and the action's own `.generator(…)` is not called. The result is
   `ApiRequest("{action}", ({action class}….toParams ++ {module class}….toParams ++ …)*)`.
 - **Values:**
@@ -932,8 +971,11 @@ Rules:
   - an open enumeration's unknown value becomes a string literal;
   - a templated parameter becomes `{setter}({variables from the wire name}, value)`.
 - **Fallback:** `.param("{wire}", ParamValue.Single(…) | ParamValue.Multi(Seq(…)) | ParamValue.Flag)`.
-  It is used for a closed enumeration's unknown value, an unknown parameter, a dynamic parameter,
-  and a value that does not parse as its kind.
+  It is used for a closed enumeration's unknown value, an internal value (`internalValues`, no
+  case), an unknown parameter, a dynamic parameter (a module with `dynamicParameters`), and a value
+  that does not parse as its kind.
+- **Names:** setters and argument names are written as the resource gives them, a Scala hard
+  keyword (and `using` as an argument) in backticks.
 - **Imports** are written as a header comment line `// import …`, listing what the snippet needs.
   The writer of Task 13 turns them into real imports.
 - `options.comments`: each setter on its own line, followed by `// {first sentence of plain}`.
@@ -1063,7 +1105,11 @@ object Explain:
   `toomanyvalues`, `badinteger`, `outofrange`, `badtimestamp`, `badexpiry`, `baduser`, `notmulti`
   and `maxbytes`.
 - A request's modules are the action and the submodules named by `list`, `prop`, `meta` and
-  `generator`, as in Task 12.
+  `generator`, as in Task 12 (the parameters that select them have `submodules`).
+- An internal value (`internalValues`) is one the server accepts: it is never `NotAllowed`. A
+  module with `dynamicParameters` takes parameters its docs do not list: a name it does not know
+  is not `UnknownParameter`. `maxBytes` and `maxChars` bound a value's length where the resource
+  gives them: a longer value is `OutOfRange` (`maxbytes` and `maxchars` among the codes).
 
 - [ ] **Step 1: Write the failing tests** (made-up values only):
 
