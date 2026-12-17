@@ -31,22 +31,45 @@ object Renderer:
   ): Rendered =
     render(set, pkg, ApiModel.module(module, open), names)
 
+  /** The file of a module whose help links to no class: a link to a module is a code span. */
   def render(set: String, pkg: String, model: ApiModule, names: ModuleNames): Rendered =
-    guarded(model.path, "the module")(renderModule(set, pkg, model, names))
+    render(set, pkg, model, names, _ => None)
 
-  private def renderModule(set: String, pkg: String, model: ApiModule, names: ModuleNames) =
-    val packageClause = ScalaText.packageClause(pkg)
-    val cls = guarded(model.path, s"module ${Naming.stringLiteral(model.name)}")(
+  /** The file of a module; `classOf` gives the class of a module path that the help links to,
+    * `None` for a module that has no class in the set (its link is then a code span).
+    */
+  def render(
+      set: String,
+      pkg: String,
+      model: ApiModule,
+      names: ModuleNames,
+      classOf: String => Option[String]
+  ): Rendered =
+    guarded(model.path, "the module")(renderModule(set, pkg, model, names, classOf))
+
+  /** The name of a module's class, `{Name}Params`. */
+  def className(model: ApiModule, names: ModuleNames): String =
+    guarded(model.path, s"module ${Naming.stringLiteral(model.name)}")(
       names.classNameOf(model.path, model.name)
     ) + "Params"
-    val params = model.allParameters.map(ScalaParam(model, cls, _))
+
+  private def renderModule(
+      set: String,
+      pkg: String,
+      model: ApiModule,
+      names: ModuleNames,
+      classOf: String => Option[String]
+  ) =
+    val packageClause = ScalaText.packageClause(pkg)
+    val cls = className(model, names)
+    val params = model.allParameters.map(ScalaParam(model, cls, _, classOf))
     checkClassNames(model, cls, params)
     checkCompanionNames(model, cls, params)
     val enums = params.flatMap(_.enumeration)
     val source = Vector(
       header(set, model.path) + packageClause,
       imports(model, params),
-      classDefinition(model, cls, params),
+      classDefinition(model, cls, params, classOf),
       companion(model, cls, params, enums)
     ).mkString("", "\n\n", "\n")
     val enumValues = params.flatMap(_.exampleEnum)
@@ -157,13 +180,18 @@ object Renderer:
       )
     ).flatten.mkString("\n\n")
 
-  private def classDefinition(model: ApiModule, cls: String, params: Vector[ScalaParam]): String =
+  private def classDefinition(
+      model: ApiModule,
+      cls: String,
+      params: Vector[ScalaParam],
+      classOf: String => Option[String]
+  ): String =
     val files = params.exists(_.isUpload)
     val fields = Vector("private val underlying: Vector[(String, ParamValue)]") ++
       Option.when(files)("private val fileParts: Vector[FilePart]")
     def rebuild(entries: String) =
       if files then s"new $cls($entries, fileParts)" else s"new $cls($entries)"
-    val head = Vector(s"/** Parameters of ${code(model.path)}${prefix(model)}. */") ++
+    val head = Vector(classDoc(model, classOf)) ++
       Option.when(model.deprecated)(ScalaText.Deprecated) :+
       ScalaText.arguments("", s"final class $cls private ", fields, ":")
     val helpers = Vector(
@@ -228,6 +256,25 @@ object Renderer:
     ).flatten
     val body = helpers.mkString("\n\n") +: (params.flatMap(_.setters) ++ members)
     head.mkString("\n") + "\n\n" + body.mkString("\n\n")
+
+  /** The class scaladoc: the help's description, the parameters line, the examples' queries and a
+    * `@see` for each help URL that a comment can carry; without help, the parameters line alone.
+    * The examples come before the URLs, as a scaladoc tag runs to the next tag.
+    */
+  private def classDoc(model: ApiModule, classOf: String => Option[String]): String =
+    val parameters = s"Parameters of ${code(model.path)}${prefix(model)}."
+    val description = model.description.map(HelpText.scaladoc(_, classOf))
+    val examples = Option.when(model.examples.nonEmpty)(
+      ("Examples:" +: model.examples.map(query => s"- ${code(query)}")).mkString("\n")
+    )
+    val urls = model.helpUrls.flatMap(HelpText.externalUrl).map(url => s"@see [[$url]]")
+    val see = Option.when(urls.nonEmpty)(urls.mkString("\n"))
+    if description.isEmpty && examples.isEmpty && see.isEmpty then s"/** $parameters */"
+    else
+      ScalaText.doc(
+        "",
+        (description.toVector ++ Vector(parameters) ++ examples ++ see).mkString("\n\n")
+      )
 
   private def prefix(model: ApiModule): String =
     if model.prefix.isEmpty then "" else s" (prefix ${code(model.prefix)})"

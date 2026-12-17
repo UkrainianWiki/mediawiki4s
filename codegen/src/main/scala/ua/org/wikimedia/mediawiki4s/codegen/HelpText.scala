@@ -254,19 +254,21 @@ object HelpText:
     */
   def scaladoc(text: DocText, classOf: String => Option[String]): String =
     val blocks = text.blocks
-    blocks.zipWithIndex
-      .map { (block, index) =>
-        val separator = (blocks.lift(index - 1), block) match
-          case (None, _)                                  => ""
-          case (Some(_: DocBlock.Item), _: DocBlock.Item) => "\n"
-          case _                                          => "\n\n"
-        separator + (block match
-          case DocBlock.Paragraph(parts) => render(parts, classOf)
-          case DocBlock.Item(parts)      => "- " + render(parts, classOf))
-      }
-      .mkString
-      .replace("*/", "*&#47;")
-      .replace("/*", "&#47;*")
+    val body = blocks.zipWithIndex.map { (block, index) =>
+      val separator = (blocks.lift(index - 1), block) match
+        case (None, _)                                  => ""
+        case (Some(_: DocBlock.Item), _: DocBlock.Item) => "\n"
+        case _                                          => "\n\n"
+      separator + (block match
+        case DocBlock.Paragraph(parts) => render(parts, classOf)
+        case DocBlock.Item(parts)      => "- " + render(parts, classOf))
+    }.mkString
+    guard(body)
+
+  /** A text with every comment terminator and opener broken (`*&#47;`, `&#47;*`): the last pass
+    * over a whole comment body, which pieces that are safe one by one can still form when joined.
+    */
+  def guard(text: String): String = text.replace("*/", "*&#47;").replace("/*", "&#47;*")
 
   private def render(parts: Vector[Inline], classOf: String => Option[String]): String =
     parts.map {
@@ -284,6 +286,10 @@ object HelpText:
       if target.startsWith(MediaWikiSite + ":") then
         MediaWikiPages + target.drop(MediaWikiSite.length + 1).replace(' ', '_')
       else target
+    externalUrl(address)
+
+  /** An http or https address that a comment can carry as it is: `None` for any other. */
+  def externalUrl(address: String): Option[String] =
     Option.when(SafeUrl.matcher(address).matches())(address)
 
   /** Text for a comment that Markdown also reads as plain: no link, tag or emphasis syntax. */

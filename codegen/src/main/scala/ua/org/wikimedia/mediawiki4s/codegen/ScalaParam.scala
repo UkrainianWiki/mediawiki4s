@@ -9,7 +9,12 @@ import ScalaText.define
 /** A required argument of `apply`: its declaration and its entry in the initial parameters. */
 private[codegen] final case class ApplyArgument(declaration: String, entry: String)
 
-private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api: ApiParam):
+private[codegen] final class ScalaParam(
+    module: ApiModule,
+    cls: String,
+    val api: ApiParam,
+    classOf: String => Option[String]
+):
 
   private def guarded[A](body: => A): A =
     Renderer.guarded(module.path, s"parameter ${Naming.stringLiteral(api.name)}")(body)
@@ -36,7 +41,7 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
   val enumeration: Option[ScalaEnum] = api.kind match
     case ParamKind.Enumeration(values, openness) =>
       val typeName = guarded(Naming.identifier(Naming.enumType(api.name, api.templateVars)))
-      Some(ScalaEnum(module, cls, api, typeName, values, openness.isOpen))
+      Some(ScalaEnum(module, cls, api, typeName, values, openness.isOpen, classOf))
     case _ => None
 
   /** The wire name: one literal, or for a templated parameter literals joined to its variables. */
@@ -192,8 +197,16 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
       }
       main ++ max ++ all
 
-  /** The scaladoc of the main setter: wire name, type and the constraints the snapshot keeps. */
+  /** The scaladoc of the main setter: the help's description, the type line, then each of the
+    * help's notes, each a paragraph of its own.
+    */
   private def describe: String =
+    (api.description.toVector.map(help) ++ Vector(typeLine) ++ api.info.map(help)).mkString("\n\n")
+
+  private def help(text: DocText): String = HelpText.scaladoc(text, classOf)
+
+  /** Wire name, type and the constraints the snapshot keeps. */
+  private def typeLine: String =
     val parts = Vector.newBuilder[String]
     val high = api.highMax.map(h => s" ($h with `apihighlimits`)").getOrElse("")
     (api.min, api.max) match

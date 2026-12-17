@@ -140,6 +140,11 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
       DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text("ab")))))
   }
 
+  "guard" should "break every comment terminator and opener of a whole text" in {
+    HelpText.guard("a*" + "/b/" + "*c*" + "/*" + "/d") shouldBe "a*&#47;b&#47;*c*&#47;*&#47;d"
+    HelpText.guard("plain text") shouldBe "plain text"
+  }
+
   "every recorded text" should "convert without failing and stay inert" in {
     val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
     val modules = ujson.read(Files.readString(file, StandardCharsets.UTF_8))("paraminfo")("modules")

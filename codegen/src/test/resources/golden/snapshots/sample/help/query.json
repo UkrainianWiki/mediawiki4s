@@ -1,0 +1,30 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query-summary",
+        "params": []
+      }
+    ],
+    "text": "Fetch data from the sample wiki."
+  },
+  "examples": [],
+  "helpurls": [],
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query-param-list",
+            "params": []
+          }
+        ],
+        "text": "Which lists to get."
+      },
+      "info": [],
+      "name": "list",
+      "values": []
+    }
+  ],
+  "path": "query"
+}

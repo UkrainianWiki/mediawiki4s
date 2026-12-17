@@ -12,7 +12,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `sampleedit`. */
+/** Edits a sample. A text such as &#42;&#47; &#64;x &#36;y stays text, as does &#47;&#42; this
+  * &#42;&#47;.
+  *
+  * The internal `secretaction` is never linked.
+  *
+  * Parameters of `sampleedit`.
+  *
+  * Examples:
+  * - `action=sampleedit&ids=1|2&text=Example&token=123ABC`
+  */
 final class SampleeditParams private (
     private val underlying: Vector[(String, ParamValue)],
     private val fileParts: Vector[FilePart]
@@ -28,17 +37,30 @@ final class SampleeditParams private (
       fileParts.filterNot(_.name == "file") :+ FilePart("file", fileName, contentType, bytes)
     )
 
-  /** `password`: password; sensitive. */
+  /** A password, never shown.
+    *
+    * `password`: password; sensitive.
+    */
   def password(value: String): SampleeditParams = withParam("password", ParamValue.Single(value))
 
-  /** `expiry`: expiry. */
+  /** When the change expires.
+    *
+    * `expiry`: expiry.
+    *
+    * A first note.
+    *
+    * A second note.
+    */
   def expiry(value: String): SampleeditParams = withParam("expiry", ParamValue.Single(value))
 
   /** `expiry` at a time, in whole seconds. */
   def expiry(at: Instant): SampleeditParams =
     withParam("expiry", ParamValue.Single(ParamsSupport.instant(at)))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token from `query+tokens`.
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): SampleeditParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

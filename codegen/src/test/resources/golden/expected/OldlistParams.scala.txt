@@ -8,14 +8,20 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `query+oldlist` (prefix `ol`). */
+/** Lists the samples of the old format.
+  *
+  * Parameters of `query+oldlist` (prefix `ol`).
+  */
 @deprecated("Deprecated in the MediaWiki API.", "")
 final class OldlistParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): OldlistParams =
     new OldlistParams(ParamsSupport.put(underlying, name, value))
 
-  /** `ollimit`: limit; from 1 to 500 (5000 with `apihighlimits`). */
+  /** How many samples to return.
+    *
+    * `ollimit`: limit; from 1 to 500 (5000 with `apihighlimits`).
+    */
   def limit(n: Int): OldlistParams = withParam("ollimit", ParamValue.Single(n.toString))
 
   /** `ollimit` = `max`: the highest limit the user may use. */

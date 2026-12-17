@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import TestModules.{action, flat, golden, listModule, module, param}
+import TestModules.{action, flat, golden, goldenWithoutHelp, listModule, module, param, sample}
 
 class RendererSpec extends AnyFlatSpec with Matchers:
 
@@ -13,7 +13,17 @@ class RendererSpec extends AnyFlatSpec with Matchers:
   private def render(m: SnapshotModule): Rendered =
     Renderer.render("sample", "example.generated", m, names, open)
 
-  private def out(path: String): Rendered = render(module(path))
+  /** The classes of the golden set's generated modules, by path, as the generator gives them. */
+  private val classes =
+    Generator.classNames(
+      sample.modules.filter(ApiModel.isGenerated).map(ApiModel.module(_, open)),
+      names
+    )
+
+  /** A module of the golden set rendered with its help, as the generator renders it. */
+  private def out(path: String): Rendered =
+    val model = ApiModel.module(module(path), open, sample.help.get(path))
+    Renderer.render("sample", "example.generated", model, names, classes.get)
 
   private def failure(m: SnapshotModule): String =
     (the[GenerationError] thrownBy render(m)).getMessage
@@ -38,6 +48,48 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     out("query+samples").source shouldBe golden("SamplesParams")
     out("sampleedit").source shouldBe golden("SampleeditParams")
     out("query+oldlist").source shouldBe golden("OldlistParams")
+  }
+
+  it should "render a module without help as it did before help was read" in {
+    render(module("query+samples")).source shouldBe goldenWithoutHelp("SamplesParams")
+    render(module("sampleedit")).source shouldBe goldenWithoutHelp("SampleeditParams")
+  }
+
+  it should "write the class scaladoc: description, parameters line, examples, then the URLs" in {
+    val doc = docOf(out("query+samples").source, "final class SamplesParams")
+    doc should startWith("/** Lists samples of the wiki, in the order of their titles.\n  *\n")
+    doc should include("\n  * - by its *title*,\n  * - by its `pageid`, or\n")
+    doc should include(
+      "\n  *\n  * Parameters of `query+samples` (prefix `sm`).\n  *\n  * Examples:\n" +
+        "  * - `action=query&list=samples&smlimit=10`\n" +
+        "  * - `action=query&list=samples&smnamespace=0&smtitle=Example`\n  *\n" +
+        "  * @see [[https://www.mediawiki.org/wiki/API:Samples]]\n  */\n"
+    )
+  }
+
+  it should "leave out a help URL that is not http or https" in {
+    val edit = out("sampleedit").source
+    edit should not include "ftp"
+    edit should not include "@see"
+  }
+
+  it should "write a setter's description, then its type line, then each info note" in {
+    docOf(out("query+samples").source, "@varargs\n  def prop(") shouldBe
+      "/** Which properties to get:\n    *\n" +
+      "    * `smprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default\n" +
+      "    * `ids|title`.\n    *\n    * May only be used with a single page.\n    */\n  "
+    docOf(out("sampleedit").source, "def expiry(value: String)") shouldBe
+      "/** When the change expires.\n    *\n    * `expiry`: expiry.\n    *\n" +
+      "    * A first note.\n    *\n    * A second note.\n    */\n  "
+  }
+
+  it should "write a value's text on its case, on several lines when it is long" in {
+    val samples = out("query+samples").source
+    docOf(samples, "case Ids") shouldBe "/** Only the id. */\n    "
+    val title = docOf(samples, "case Title")
+    title should startWith("/** The title and the namespace of the page,")
+    title should include("\n      * ")
+    title should endWith("\n      */\n    ")
   }
 
   it should "start with the header that names the snapshot file" in {
@@ -411,7 +463,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     )
     samples should include("ModuleGroup.List")
     samples should include("ParamMeta(\"oldkey\", \"smoldkey\", \"string\", deprecated = true)")
-    "ParamMeta\\(".r.findAllMatchIn(samples).size shouldBe 16
+    "ParamMeta\\(".r.findAllMatchIn(samples).size shouldBe 17
     flat(out("main").source) should include("ModuleGroup.Main")
     flat(render(module("query+samples").copy(group = Some("submodule"))).source) should include(
       "ModuleGroup.Other(\"submodule\")"
@@ -676,4 +728,33 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     ).foreach(s => samples should include(s))
     samples should startWith("SamplesParams().title(\"x\")")
     Seq(".tags(", "Max", "All").foreach(s => samples should not include s)
+  }
+
+  "doc" should "keep a one-line text on one line and fill a long one as before" in {
+    ScalaText.doc("  ", "Short.") shouldBe "  /** Short. */"
+    val long = ScalaText.doc("  ", ("word " * 30).trim)
+    long should startWith("  /** word word")
+    long.linesIterator.drop(1).toVector.init.foreach(_ should startWith("    * "))
+    long should endWith("\n    */")
+  }
+
+  it should "give every line of a text of several lines its asterisk" in {
+    ScalaText.doc("  ", "One.\n\nTwo.\n- three\n- four") shouldBe
+      "  /** One.\n    *\n    * Two.\n    * - three\n    * - four\n    */"
+  }
+
+  it should "indent the continuation of a long list item under its text" in {
+    val item = ScalaText.doc("", "Head.\n- " + ("word " * 30).trim)
+    item should include("\n  * - word word")
+    item should include("\n  *   word")
+    item.linesIterator.forall(_.length <= ScalaText.MaxColumn) shouldBe true
+  }
+
+  it should "break a comment terminator or opener that two safe pieces form when joined" in {
+    val joined = ScalaText.doc("  ", "ends in *" + "/ and starts with /" + "* here")
+    joined should include("*&#47;")
+    joined should include("&#47;*")
+    joined
+      .drop("  /**".length)
+      .dropRight("*/".length) should (not include "*/" and not include "/*")
   }

@@ -77,19 +77,39 @@ private[codegen] object ScalaText:
     else args.map(a => s"$indent    $a").mkString(s"$indent$head(\n", ",\n", s"\n$indent)$tail")
 
   /** A scaladoc of `text` (already safe for a comment), filled to the column as scalafmt fills it.
+    * The text goes through `HelpText.guard` first, so that pieces joined into it form no comment
+    * terminator or opener. A text of one line that fits stays on one line (`/** text */`); a line
+    * break of the text starts a new line, an empty line is a blank scaladoc line, a line that
+    * starts with `- ` (a list item) continues two columns further in.
     */
   def doc(indent: String, text: String): String =
-    val one = s"$indent/** $text */"
-    if one.length <= MaxColumn then one
+    val body = HelpText.guard(text)
+    val one = s"$indent/** $body */"
+    if one.length <= MaxColumn && !body.contains('\n') then one
     else
-      val words = text.split(" +").toVector.filter(_.nonEmpty)
-      val (full, last) =
-        words.tail.foldLeft((Vector.empty[String], s"$indent/** ${words.head}")) {
-          case ((full, line), word) =>
-            if line.length + 1 + word.length <= MaxColumn then (full, s"$line $word")
-            else (full :+ line, s"$indent  * $word")
-        }
-      (full :+ last).mkString("", "\n", s"\n$indent  */")
+      val opener = s"$indent/** "
+      val star = s"$indent  * "
+      val lines = body.split("\n", -1).toVector.zipWithIndex.flatMap { (line, index) =>
+        val lead = if index == 0 then opener else star
+        if line.trim.isEmpty then Vector(lead.stripTrailing)
+        else if line.startsWith(ListItem) then fill(lead, star + ListIndent, line)
+        else fill(lead, star, line)
+      }
+      (lines :+ s"$indent  */").mkString("\n")
+
+  private val ListItem = "- "
+  private val ListIndent = "  "
+
+  /** The words of `text` on lines of at most `MaxColumn`, the first after `first`, the others after
+    * `next`; a word longer than a line has a line of its own.
+    */
+  private def fill(first: String, next: String, text: String): Vector[String] =
+    val words = text.split(" +").toVector.filter(_.nonEmpty)
+    words.drop(1).foldLeft(Vector(first + words.headOption.getOrElse(""))) { (lines, word) =>
+      val line = lines.last
+      if line.length + 1 + word.length <= MaxColumn then lines.init :+ s"$line $word"
+      else lines :+ s"$next$word"
+    }
 
   /** The package clause; `GenerationError` unless every segment is a plain identifier. */
   def packageClause(pkg: String): String =

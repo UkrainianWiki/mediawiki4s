@@ -54,6 +54,15 @@ enum ParamRole:
     */
   case FilledBySession
 
+/** One parameter.
+  *
+  * @param description
+  *   the parameter's text from the recorded help, `None` without help or text
+  * @param info
+  *   the notes the help adds below the description, in the wiki's order
+  * @param valueText
+  *   the text of each value that has one, by wire value
+  */
 final case class ApiParam(
     index: Int,
     name: String,
@@ -77,7 +86,10 @@ final case class ApiParam(
     subtypes: Vector[String],
     allSpecifier: Option[String],
     selectsSubmodules: Boolean,
-    tokenType: Option[String]
+    tokenType: Option[String],
+    description: Option[DocText],
+    info: Vector[DocText],
+    valueText: Map[String, DocText]
 ):
 
   /** The paraminfo type name; `enum` for a list of values. */
@@ -93,6 +105,15 @@ final case class ApiParam(
     case ParamKind.Enumeration(_, _) => "enum"
     case ParamKind.Unknown(name)     => name
 
+/** One module.
+  *
+  * @param description
+  *   the module's text from the recorded help, `None` without help or text
+  * @param helpUrls
+  *   the addresses of its documentation, as the help gives them (none checked)
+  * @param examples
+  *   the query strings of its examples
+  */
 final case class ApiModule(
     path: String,
     name: String,
@@ -108,7 +129,10 @@ final case class ApiModule(
     tokenType: Option[String],
     parameters: Vector[ApiParam],
     templated: Vector[ApiParam],
-    warnings: Vector[String]
+    warnings: Vector[String],
+    description: Option[DocText],
+    helpUrls: Vector[String],
+    examples: Vector[String]
 ):
 
   /** Plain parameters, then templated ones, each by index. */
@@ -132,10 +156,16 @@ object ApiModel:
   def isGenerated(module: SnapshotModule): Boolean =
     !module.internal && !module.group.contains("format")
 
-  def module(snapshot: SnapshotModule, open: OpenEnums): ApiModule =
+  /** The model of a module without its help. */
+  def module(snapshot: SnapshotModule, open: OpenEnums): ApiModule = module(snapshot, open, None)
+
+  /** The model of a module, with the texts of its recorded help when there is one. */
+  def module(snapshot: SnapshotModule, open: OpenEnums, help: Option[ModuleHelp]): ApiModule =
     val warnings = Vector.newBuilder[String]
     val sessionAction = isSessionAction(snapshot)
+    val paramHelp = help.map(_.parameters.toMap).getOrElse(Map.empty)
     def build(p: SnapshotParam, templated: Boolean): ApiParam =
+      val text = paramHelp.get(p.name)
       val wireName = snapshot.prefix + p.name
       val kind = kindOf(snapshot.path, p, open)
       kind match
@@ -166,7 +196,12 @@ object ApiModel:
         subtypes = p.subtypes,
         allSpecifier = p.allSpecifier,
         selectsSubmodules = p.selectsSubmodules,
-        tokenType = p.tokenType
+        tokenType = p.tokenType,
+        description = text.flatMap(_.description).flatMap(docOf),
+        info = text.toVector.flatMap(_.info.flatMap((_, entry) => docOf(entry))),
+        valueText = text.toVector
+          .flatMap(_.values.flatMap((value, entry) => docOf(entry).map(value -> _)))
+          .toMap
       )
     val parameters = snapshot.parameters.map(build(_, templated = false))
     val templated = snapshot.templated.map(build(_, templated = true))
@@ -185,8 +220,15 @@ object ApiModel:
       tokenType = tokenTypeOf(parameters ++ templated),
       parameters = parameters,
       templated = templated,
-      warnings = warnings.result()
+      warnings = warnings.result(),
+      description = help.flatMap(_.description).flatMap(docOf),
+      helpUrls = help.toVector.flatMap(_.helpUrls),
+      examples = help.toVector.flatMap(_.examples.map(_.query))
     )
+
+  /** The text of a help entry, `None` when it reads as nothing. */
+  private def docOf(entry: HelpEntry): Option[DocText] =
+    Some(HelpText.parse(entry.text)).filter(_.blocks.nonEmpty)
 
   private def groupOf(group: Option[String]): ApiGroup = group match
     case None           => ApiGroup.Main

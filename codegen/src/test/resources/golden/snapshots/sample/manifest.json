@@ -1,6 +1,7 @@
 {
   "date": "2026-01-01",
   "droppedKeys": [],
+  "help": true,
   "mediawiki": "1.43.0",
   "modules": [
     "json",

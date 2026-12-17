@@ -157,6 +157,19 @@
       "name": "oldkey",
       "required": false,
       "type": "string"
+    },
+    {
+      "default": "ids|title",
+      "highlimit": 500,
+      "index": 16,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "prop",
+      "required": false,
+      "type": [
+        "ids",
+        "title"
+      ]
     }
   ],
   "path": "query+samples",
@@ -165,7 +178,7 @@
   "source": "MediaWiki",
   "templatedparameters": [
     {
-      "index": 16,
+      "index": 17,
       "multi": false,
       "name": "contentformat-{slot}",
       "required": false,

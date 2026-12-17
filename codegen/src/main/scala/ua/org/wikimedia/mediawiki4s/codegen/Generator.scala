@@ -21,11 +21,16 @@ object Generator:
   def generate(set: SnapshotSet, names: ModuleNames, open: OpenEnums): Generated =
     val config = set.config
     val models =
-      set.modules.filter(ApiModel.isGenerated).sortBy(_.path).map(ApiModel.module(_, open))
+      set.modules
+        .filter(ApiModel.isGenerated)
+        .sortBy(_.path)
+        .map(m => ApiModel.module(m, open, set.help.get(m.path)))
     if models.isEmpty then Generated(Map.empty, Map.empty, Vector.empty)
     else
-      val rendered =
-        models.map(m => RenderedModule(m, Renderer.render(config.name, config.pkg, m, names)))
+      val classes = classNames(models, names)
+      val rendered = models.map(m =>
+        RenderedModule(m, Renderer.render(config.name, config.pkg, m, names, classes.get))
+      )
       val registry = config.registry
       if !Naming.isIdentifier(registry) then
         throw GenerationError(
@@ -55,6 +60,10 @@ object Generator:
         r.output.warnings.map(w => if w.startsWith(path) then w else s"$path: $w")
       }
       Generated(main, test, warnings)
+
+  /** The class of each module, by path: what a link of the help to a module of the set becomes. */
+  def classNames(models: Vector[ApiModule], names: ModuleNames): Map[String, String] =
+    models.map(m => m.path -> Renderer.className(m, names)).toMap
 
   private def header(config: SetConfig): String =
     s"${Output.Header}snapshots/${ScalaText.comment(config.name)}/manifest.json.\n" +

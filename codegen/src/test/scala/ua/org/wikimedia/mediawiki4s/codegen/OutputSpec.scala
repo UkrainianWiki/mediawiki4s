@@ -266,6 +266,11 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     val clash = text(modules.resolve("query+samples.json"))
       .replace("\"path\": \"query+samples\"", "\"path\": \"samples\"")
     Files.writeString(modules.resolve("samples.json"), clash)
+    // the golden set has help, so the new module needs a help file of its own
+    val help = root.resolve("snapshots/zzz/help")
+    val clashHelp = text(help.resolve("query+samples.json"))
+      .replace("\"path\": \"query+samples\"", "\"path\": \"samples\"")
+    Files.writeString(help.resolve("samples.json"), clashHelp)
     val manifestFile = root.resolve("snapshots/zzz/manifest.json")
     val listed = ujson.read(text(manifestFile))
     listed("modules").arr += ujson.Str("samples")

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import TestModules.{action, listModule, module, param}
+import TestModules.{action, listModule, module, param, sample}
 
 class ApiModelSpec extends AnyFlatSpec with Matchers:
 
@@ -44,6 +44,37 @@ class ApiModelSpec extends AnyFlatSpec with Matchers:
     ApiModel.module(module("json"), open).group shouldBe ApiGroup.Other("format")
   }
 
+  it should "read the module's help into the model when it is given" in {
+    val samples = ApiModel.module(module("query+samples"), open, sample.help.get("query+samples"))
+    samples.description.map(_.blocks.size) shouldBe Some(5)
+    samples.helpUrls shouldBe Vector("https://www.mediawiki.org/wiki/API:Samples")
+    samples.examples shouldBe Vector(
+      "action=query&list=samples&smlimit=10",
+      "action=query&list=samples&smnamespace=0&smtitle=Example"
+    )
+    val prop = p(samples, "prop")
+    prop.description shouldBe Some(HelpText.parse("Which properties to get:"))
+    prop.info shouldBe Vector(HelpText.parse("May only be used with a single page."))
+    prop.valueText.keySet shouldBe Set("ids", "title")
+    prop.valueText("ids") shouldBe HelpText.parse("Only the id.")
+    p(samples, "pageid").description shouldBe None
+    val edit = ApiModel.module(module("sampleedit"), open, sample.help.get("sampleedit"))
+    p(edit, "expiry").info shouldBe Vector(
+      HelpText.parse("A first note."),
+      HelpText.parse("A second note.")
+    )
+  }
+
+  it should "give a module without help no text" in {
+    val samples = model("query+samples")
+    (samples.description, samples.helpUrls, samples.examples) shouldBe
+      (None, Vector.empty, Vector.empty)
+    samples.allParameters.foreach { param =>
+      (param.description, param.info, param.valueText) shouldBe (None, Vector.empty, Map.empty)
+    }
+    ApiModel.module(module("query+samples"), open, None) shouldBe samples
+  }
+
   it should "keep parameters in index order, plain ones apart from templated ones" in {
     val samples = model("query+samples")
     samples.parameters.map(_.name) shouldBe Vector(
@@ -61,10 +92,11 @@ class ApiModelSpec extends AnyFlatSpec with Matchers:
       "offset-dir",
       "wait",
       "user",
-      "oldkey"
+      "oldkey",
+      "prop"
     )
     samples.templated.map(_.name) shouldBe Vector("contentformat-{slot}")
-    samples.allParameters.map(_.index) shouldBe (1 to 16).toVector
+    samples.allParameters.map(_.index) shouldBe (1 to 17).toVector
   }
 
   it should "give each parameter its kind and its wire name" in {
