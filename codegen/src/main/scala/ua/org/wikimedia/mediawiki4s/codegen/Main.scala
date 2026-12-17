@@ -122,16 +122,19 @@ object Main:
           s"set $set is MediaWiki $expected, but the wiki reports ${crawl.mediawiki}"
         )
     }
-    val changed = Snapshot.write(directory, config, crawl.mediawiki, crawl.modules, today)
+    val changed =
+      Snapshot.write(directory, config, crawl.mediawiki, crawl.modules, crawl.help, today)
 
     val manifest = ujson.read(
       Files.readString(directory.resolve("manifest.json"), StandardCharsets.UTF_8)
     )
     val modules = manifest("modules").arr.size
     val dropped = manifest("droppedKeys").arr.map(_.str)
+    val unpaired = manifest("unpairedHelp").arr.size
     // The crawl's one line of output, at the command line's edge.
     println(
-      s"snapshots/$set: $modules modules of MediaWiki ${crawl.mediawiki}; dropped keys: " +
+      s"snapshots/$set: $modules modules of MediaWiki ${crawl.mediawiki}; " +
+        s"help: $modules files, $unpaired texts unpaired; dropped keys: " +
         s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
         (if changed then "changed" else "unchanged")
     ) // scalafix:ok DisableSyntax.println

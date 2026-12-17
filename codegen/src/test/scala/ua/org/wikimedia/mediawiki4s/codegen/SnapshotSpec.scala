@@ -34,6 +34,55 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     module("source") = "Example"
     module
 
+  /** The two help replies of a module as a crawl reads them: a message and a text for the module
+    * and each parameter, and one more of each for every value of an enumeration.
+    */
+  private def helpOf(module: ujson.Value): HelpReply = helpOf(module, Set.empty)
+
+  /** The replies with no value text for the parameters named in `plain` (until Task 5 drops the
+    * value text of a parameter recorded as a string, the read check refuses it).
+    */
+  private def helpOf(module: ujson.Value, plain: Set[String]): HelpReply =
+    val path = module("path").str
+    def message(key: String): ujson.Obj = ujson.Obj("key" -> key, "params" -> ujson.Arr(path))
+    val raw = ujson.copy(module)
+    val text = ujson.copy(module)
+    raw("description") = ujson.Arr(message(s"apihelp-$path-summary"))
+    text("description") = s"The module $path."
+    for key <- Vector("parameters", "templatedparameters") if module.obj.contains(key) do
+      raw(key).arr.zip(text(key).arr).foreach { (r, t) =>
+        val name = r("name").str
+        val values =
+          if plain(name) then Vector.empty
+          else r("type").arrOpt.map(_.map(_.str).toVector).getOrElse(Vector.empty)
+        val valueMessages = values.map { v =>
+          val m = message(s"apihelp-$path-paramvalue-$name-$v")
+          m("forvalue") = v
+          m
+        }
+        r("description") = ujson.Arr.from(message(s"apihelp-$path-param-$name") +: valueMessages)
+        r.obj.remove("info"): Unit
+        t.obj.remove("info"): Unit
+        val block = values.map(v => s";<span dir=\"ltr\" lang=\"en\">$v</span>:Value $v.")
+        t("description") =
+          (s"Text of $name." +: Option.when(values.nonEmpty)(block.mkString("\n")).toVector)
+            .mkString("\n\n")
+      }
+    HelpReply(raw, text)
+
+  private def helpFor(modules: Seq[ujson.Value]): Map[String, HelpReply] =
+    modules.map(m => m("path").str -> helpOf(m)).toMap
+
+  /** `Snapshot.write` of the modules with the help of each. */
+  private def written(
+      dir: Path,
+      config: SetConfig,
+      mediawiki: String,
+      modules: Seq[ujson.Value],
+      today: LocalDate
+  ): Boolean =
+    Snapshot.write(dir, config, mediawiki, modules, helpFor(modules), today)
+
   private val temp = TempDirs()
 
   private def tempDir(): Path =
@@ -98,7 +147,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   "write" should "write one file per module of a listed source, and a manifest" in {
     val dir = tempDir()
-    val changed = Snapshot.write(
+    val changed = written(
       dir,
       config,
       "1.43.5",
@@ -123,14 +172,14 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       module
     val dir = tempDir()
     val modules = LazyList("one", "three", "two").map(named)
-    Snapshot.write(dir, config, "1.43.5", modules, LocalDate.parse("2026-11-30")) shouldBe true
+    written(dir, config, "1.43.5", modules, LocalDate.parse("2026-11-30")) shouldBe true
     listing(dir.resolve("modules")) shouldBe
       Vector("query+one.json", "query+three.json", "query+two.json")
   }
 
   it should "leave the tree untouched when nothing changed, whatever the date" in {
     val dir = tempDir()
-    Snapshot.write(
+    written(
       dir,
       config,
       "1.43.5",
@@ -138,7 +187,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       LocalDate.parse("2026-11-30")
     )
     val again =
-      Snapshot.write(
+      written(
         dir,
         config,
         "1.43.5",
@@ -151,10 +200,18 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "remove the file of a module the crawl no longer has" in {
     val dir = tempDir()
-    Snapshot.write(dir, config, "1.43.5", Seq(ujson.read(raw)), LocalDate.parse("2026-11-30"))
-    val removed = Snapshot.write(dir, config, "1.43.5", Seq.empty, LocalDate.parse("2026-12-07"))
+    written(dir, config, "1.43.5", Seq(ujson.read(raw)), LocalDate.parse("2026-11-30"))
+    val removed = Snapshot.write(
+      dir,
+      config,
+      "1.43.5",
+      Seq(other),
+      helpFor(Seq(other)),
+      LocalDate.parse("2026-12-07")
+    )
     removed shouldBe true
     listing(dir.resolve("modules")) shouldBe Vector.empty
+    listing(dir.resolve("help")) shouldBe Vector.empty
     val m = manifest(dir)
     m("modules").arr shouldBe empty
     m("date").str shouldBe "2026-12-07"
@@ -164,7 +221,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val dir = tempDir()
     val unlisted = other
     unlisted("unlistedkey") = 1
-    Snapshot.write(dir, config, "1.43.5", Seq(unlisted), LocalDate.parse("2026-11-30"))
+    written(dir, config, "1.43.5", Seq(unlisted), LocalDate.parse("2026-11-30"))
     manifest(dir)("droppedKeys").arr shouldBe empty
   }
 
@@ -178,7 +235,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val parent = dir.getParent
     val before = listing(parent)
     val thrown = intercept[IllegalArgumentException] {
-      Snapshot.write(dir, config, "1.43.5", modules, LocalDate.parse("2026-11-30"))
+      written(dir, config, "1.43.5", modules, LocalDate.parse("2026-11-30"))
     }
     thrown.getMessage should include(mention)
     listing(dir) shouldBe Vector.empty
@@ -196,13 +253,13 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "leave other entries of modules/ alone" in {
     val dir = tempDir()
-    Snapshot.write(dir, config, "1.43.5", Seq(ujson.read(raw)), LocalDate.parse("2026-11-30"))
+    written(dir, config, "1.43.5", Seq(ujson.read(raw)), LocalDate.parse("2026-11-30"))
     val modules = dir.resolve("modules")
     Files.writeString(modules.resolve("keep.txt"), "keep")
     Files.createDirectories(modules.resolve("notes"))
     Files.writeString(modules.resolve("notes").resolve("a.json"), "{}")
     val again =
-      Snapshot.write(dir, config, "1.43.5", Seq(ujson.read(raw)), LocalDate.parse("2026-12-07"))
+      written(dir, config, "1.43.5", Seq(ujson.read(raw)), LocalDate.parse("2026-12-07"))
     again shouldBe false
     listing(modules) shouldBe Vector("keep.txt", "notes", "query+samples.json")
     listing(modules.resolve("notes")) shouldBe Vector("a.json")
@@ -233,7 +290,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       dir.resolve("set.json"),
       """{"moduleSources":["MediaWiki"],"output":"o","package":"p","registry":"R","source":"stock-container","testOutput":"t"}"""
     )
-    Snapshot.write(
+    written(
       dir,
       config,
       "1.43.5",
@@ -367,6 +424,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       config.copy(enumsAsString = names.toVector),
       "1.43.5",
       Seq(module),
+      Map("query+samples" -> helpOf(module, names.toSet)),
       LocalDate.parse("2026-11-30")
     )
     dir
@@ -444,7 +502,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Files.writeString(dir.resolve("set.json"), SetJson)
     val both = other
     both("source") = "MediaWiki"
-    Snapshot.write(dir, config, "1.43.5", Seq(ujson.read(raw), both), LocalDate.parse("2026-11-30"))
+    written(dir, config, "1.43.5", Seq(ujson.read(raw), both), LocalDate.parse("2026-11-30"))
     dir
 
   "read" should "accept a written set whose files and manifest agree" in {
@@ -505,4 +563,170 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Files.writeString(bad, """{"path":"x\u202e","name":"n"}""")
     val wrong = intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage
     wrong.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+  }
+
+  private def helpFile(dir: Path, path: String): Path = dir.resolve("help").resolve(s"$path.json")
+
+  private def editHelp(dir: Path, path: String)(edit: ujson.Value => Unit): Unit =
+    val file = helpFile(dir, path)
+    val json = ujson.read(Files.readString(file, StandardCharsets.UTF_8))
+    edit(json)
+    Files.writeString(file, Snapshot.render(json))
+
+  private def readFailure(dir: Path): String =
+    intercept[IllegalArgumentException](Snapshot.read(dir)).getMessage
+
+  "write" should "write a help file per module file and remove stale ones" in {
+    val dir = writtenSet()
+    listing(dir.resolve("help")) shouldBe Vector("query+other.json", "query+samples.json")
+    val m = manifest(dir)
+    m("help").bool shouldBe true
+    m("unpairedHelp").arr shouldBe empty
+    m("droppedExamples").arr shouldBe empty
+
+    Files.writeString(helpFile(dir, "query+old"), "{}")
+    Snapshot.write(
+      dir,
+      config,
+      "1.43.5",
+      Seq(ujson.read(raw), other),
+      helpFor(Seq(ujson.read(raw), other)),
+      LocalDate.parse("2026-12-07")
+    ) shouldBe true
+    listing(dir.resolve("help")) shouldBe Vector("query+samples.json")
+    listing(dir.resolve("modules")) shouldBe Vector("query+samples.json")
+
+    val set = Snapshot.read(dir)
+    set.manifest.help shouldBe true
+    val prop = set.help("query+samples").parameters.toMap.apply("prop")
+    prop.values.map((value, _) => value) shouldBe Vector("ids", "title")
+    prop.values.toMap.apply("title").text shouldBe "Value title."
+    prop.description.map(_.text) shouldBe Some("Text of prop.")
+  }
+
+  it should "leave the help files untouched when nothing changed" in {
+    val dir = writtenSet()
+    val before = Files.readString(helpFile(dir, "query+samples"), StandardCharsets.UTF_8)
+    val both = other
+    both("source") = "MediaWiki"
+    val modules = Seq(ujson.read(raw), both)
+    Snapshot
+      .write(dir, config, "1.43.5", modules, helpFor(modules), LocalDate.parse("2026-12-07"))
+      .shouldBe(false)
+    Files.readString(helpFile(dir, "query+samples"), StandardCharsets.UTF_8) shouldBe before
+  }
+
+  it should "list in the manifest the help texts it could not pair" in {
+    val dir = tempDir()
+    val reply = helpOf(ujson.read(raw))
+    val prop = reply.wikitext("parameters").arr.find(_("name").str == "prop").get
+    prop("description") = prop("description").str.replace("Text of", "Text\n\nof")
+    Snapshot.write(
+      dir,
+      config,
+      "1.43.5",
+      Seq(ujson.read(raw)),
+      Map("query+samples" -> reply),
+      LocalDate.parse("2026-11-30")
+    )
+    manifest(dir)("unpairedHelp").arr.map(_.str) shouldBe Vector("query+samples:prop")
+  }
+
+  it should "refuse an empty help map before writing anything" in {
+    val dir = tempDir()
+    val e = intercept[IllegalArgumentException] {
+      Snapshot.write(
+        dir,
+        config,
+        "1.43.5",
+        Seq(ujson.read(raw)),
+        Map.empty,
+        LocalDate.parse("2026-11-30")
+      )
+    }
+    e.getMessage should include("a recording needs help for every module")
+    listing(dir) shouldBe Vector.empty
+  }
+
+  it should "refuse a kept module without help, naming it, before writing anything" in {
+    val dir = tempDir()
+    val e = intercept[IllegalArgumentException] {
+      Snapshot.write(
+        dir,
+        config,
+        "1.43.5",
+        Seq(ujson.read(raw), other),
+        helpFor(Seq(other)),
+        LocalDate.parse("2026-11-30")
+      )
+    }
+    e.getMessage should (include("help") and include("query+samples"))
+    listing(dir) shouldBe Vector.empty
+  }
+
+  "read" should "fail when a help file has no module file" in {
+    val dir = writtenSet()
+    Files.copy(helpFile(dir, "query+samples"), helpFile(dir, "query+gone"))
+    editHelp(dir, "query+gone")(_("path") = "query+gone")
+    readFailure(dir) should include("help/query+gone.json: no module file")
+  }
+
+  it should "fail when a help file's path is not its file name" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples")(_("path") = "query+other")
+    readFailure(dir) should (include("help/query+samples.json") and include("query+other"))
+  }
+
+  it should "fail when a help file names a parameter the module file lacks" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples") { json =>
+      json("parameters").arr += ujson.Obj(
+        "info" -> ujson.Arr(),
+        "name" -> "nosuch",
+        "values" -> ujson.Arr()
+      )
+    }
+    readFailure(dir) should
+      include("parameter \"nosuch\" is not in modules/query+samples.json")
+  }
+
+  it should "fail when a help file names a value the parameter lacks" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples") { json =>
+      json("parameters").arr.find(_("name").str == "prop").get("values")(0)("value") = "nosuch"
+    }
+    readFailure(dir) should include("value \"nosuch\" of \"prop\"")
+  }
+
+  it should "fail when the manifest says help and a module has no help file" in {
+    val dir = writtenSet()
+    Files.delete(helpFile(dir, "query+other"))
+    readFailure(dir) should (include("query+other") and include("no help file"))
+  }
+
+  it should "fail when help files are there and the manifest does not say help" in {
+    val dir = writtenSet()
+    val m = manifest(dir)
+    m.obj.remove("help"): Unit
+    Files.writeString(dir.resolve("manifest.json"), Snapshot.render(m))
+    readFailure(dir) should (include("help/") and include("manifest"))
+  }
+
+  it should "escape a help file's wiki text in what it reports" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples") { json =>
+      json("parameters").arr.find(_("name").str == "prop").get("values")(0)("value") =
+        "x\u001b[0m\u202e"
+    }
+    val message = readFailure(dir)
+    message should (include("\\u001b") and include("\\u202e"))
+    message.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+  }
+
+  it should "read a set without help/ as a set without text" in {
+    val old = setWith(_ => ())
+    val set = Snapshot.read(old)
+    set.help shouldBe empty
+    (set.manifest.help, set.manifest.unpairedHelp, set.manifest.droppedExamples) shouldBe
+      (false, Vector.empty, Vector.empty)
   }
