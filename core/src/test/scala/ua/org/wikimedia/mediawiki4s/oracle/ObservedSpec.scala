@@ -269,3 +269,20 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     )
     observed.keys(path("query.pages[].revisions[].sha1")).presentWith shouldBe Set("ids", "sha1")
   }
+
+  "Observed.absencesIn" should "give the states and reader of the rows of one answer lacking a key" in {
+    val absences =
+      Observed.absencesIn(
+        answer(hiddenUser),
+        path("query.pages[].revisions[].user"),
+        Some(RevisionRows),
+        seeded
+      )
+    absences shouldBe Set(Hidden -> Reader.Anonymous)
+    Observed.absencesIn(
+      answer(hiddenUser),
+      path("query.pages[].revisions[].revid"),
+      Some(RevisionRows),
+      seeded
+    ) shouldBe empty
+  }

@@ -201,6 +201,36 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     run.verdict.failing should contain(Finding.NoSample(Module, "groups"))
   }
 
+  it should "not fail a key the decoder did without in the very rows that lacked it" in {
+    // A missing user's row carries `missing` and no `editcount`: a lookup's other variant, which
+    // the decoder reads without the key. Its unaltered answer decoded, so no plain field was
+    // omitted there; removing `editcount` from a found row still fails the decode.
+    val Gone = StateId("gone")
+    val variants = seeded.copy(users = seeded.users + ("ExampleGone" -> Gone))
+    val missingRow = ujson.Obj("name" -> ujson.Str("ExampleGone"), "missing" -> ujson.True)
+    val lookup: ujson.Value => Any = body =>
+      body("query")("users").arr.toVector.map(found =>
+        if found.obj.contains("missing") then None else Some(found("editcount").num.toLong)
+      )
+    val unit = edits.copy(decode = lookup)
+    val both = body(row(Some(3)), missingRow)
+    val run = OracleRun.judge(
+      module,
+      Vector(unit),
+      Observation(
+        Vector(
+          answer(Reader.Anonymous, Shape.Unit("editcount"), editsRequest, Set("editcount"), both),
+          answer(Reader.Anonymous, Shape.AllValues, allRequest, Set("groups", "editcount"), both)
+        ),
+        Vector.empty
+      ),
+      variants,
+      Seq.empty
+    )
+    run.probes.head.requires should contain(editsPath)
+    run.verdict.failing.collect { case omitted: Finding.PlainOmitted => omitted } shouldBe empty
+  }
+
   "OracleRun.stale" should "fail an entry no module used, beside the modules' findings" in {
     val entry = Accepted.Unread(Module, "query.users[].gone", "a reason")
     val run = OracleRun.judge(

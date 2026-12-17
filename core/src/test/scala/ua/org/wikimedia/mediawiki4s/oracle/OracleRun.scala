@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import scala.util.Try
+
 /** What the oracle made of one module: its observation, the inferred facts, each unit's probe and
   * the verdict against the table.
   */
@@ -52,7 +54,8 @@ object OracleRun:
     case _ => failure
 
   /** The module's facts from its answers, each unit probed over the module's observed paths, and
-    * the verdict against `table`.
+    * the verdict against `table`, without the goal-1 findings the decoder did without
+    * ([[tolerated]]).
     */
   def judge(
       module: OracleModule,
@@ -64,7 +67,38 @@ object OracleRun:
     val observed = Observed(module.path, module.rows, observation.answers, seeded)
     val region = observed.keys.keySet
     val probes = units.map(probe(_, observation.answers, region))
-    ModuleRun(module, observation, observed, probes, Compare(observed, probes, table))
+    val verdict = Compare(observed, probes, table)
+    val omittedInVain = tolerated(module, units, observation.answers, seeded)
+    ModuleRun(
+      module,
+      observation,
+      observed,
+      probes,
+      verdict.copy(failing = verdict.failing.filterNot(omittedInVain))
+    )
+
+  /** Whether a goal-1 finding is one the decoder already did without: a sample of a unit of its
+    * label, of its reader, decoded unaltered although a row of its state lacked the key. Such a row
+    * is another variant of the rows (a missing user's, an unblocked account's) that the decoder
+    * reads without the key; a row the decoder cannot do without fails its sample (goal 5).
+    */
+  private def tolerated(
+      module: OracleModule,
+      units: Vector[ClaimUnit],
+      answers: Seq[Answer],
+      seeded: Seeded
+  )(finding: Finding): Boolean = finding match
+    case Finding.PlainOmitted(_, label, path, state, reader) =>
+      units
+        .filter(_.label == label)
+        .exists(unit =>
+          samples(unit, answers).exists(answer =>
+            answer.reader == reader &&
+              Observed.absencesIn(answer, path, module.rows, seeded).contains(state -> reader) &&
+              Try(unit.decode(answer.serverBody)).isSuccess
+          )
+        )
+    case _ => false
 
   /** The entries of `table` that no module's verdict used, or that name what no longer exists. */
   def stale(table: Seq[Accepted], runs: Seq[ModuleRun]): Vector[Finding] =

@@ -22,6 +22,24 @@ final case class Observed(module: String, keys: Map[KeyPath, KeyFacts], own: Set
 
 object Observed:
 
+  /** The states and the reader of the answer's rows that lack the key of `path` while its parent is
+    * there, whatever the prop values the answer sent; none for a path that names no key under the
+    * rows.
+    */
+  def absencesIn(
+      answer: Answer,
+      path: KeyPath,
+      rows: Option[KeyPath],
+      seeded: Seeded
+  ): Set[(StateId, Reader)] =
+    keyUnder(path, rows).fold(Set.empty[(StateId, Reader)]) { last =>
+      parents(answer, path, rows.map(rowElements), seeded)
+        .filterNot(_.obj.value.contains(last))
+        .flatMap(_.state)
+        .map(_ -> answer.reader)
+        .toSet
+    }
+
   private final case class Seen(answer: Answer, paths: Set[KeyPath])
 
   /** Facts per key path under `rows` (the whole body when rows is None); `own` holds the paths seen
