@@ -216,7 +216,13 @@ if Explain.refusals(request, docs).isEmpty then
 
 ## mwx, the command line
 
-`mediawiki4s-cli` holds `mwx`, a raw explorer of the Action API for a terminal, built on the other artifacts. It is not a typed client: it sends the module you name with the parameters you give and prints what the wiki answers, and it uses the recorded docs to read your words, check them and write them as code. Install and run it with Coursier, `cs launch ua.org.wikimedia:mediawiki4s-cli_3:{version} -- {arguments}`; below `mwx` stands for that command. `mwx --help` lists the commands, the options and every action.
+`mediawiki4s-cli` holds `mwx`, a raw explorer of the Action API for a terminal, built on the other artifacts. It is not a typed client: it sends the module you name with the parameters you give and prints what the wiki answers, and it uses the recorded docs to read your words, check them and write them as code. Run it once with Coursier, `cs launch ua.org.wikimedia:mediawiki4s-cli_3:{version} -- {arguments}`, or install a launcher named `mwx` with Coursier's `bootstrap`, in a folder on your `PATH`:
+
+```sh
+cs bootstrap ua.org.wikimedia:mediawiki4s-cli_3:{version} -M ua.org.wikimedia.mediawiki4s.cli.mwx.Main -o ~/.local/bin/mwx
+```
+
+Below `mwx` stands for either; the shell completion needs the launcher, since its stubs call `mwx` itself. `mwx --help` lists the commands, the options and every action.
 
 Options are `--` flags (`--wiki=example.org`, `-o table`); everything else is the action followed by its parameters as `name=value` words, a flag parameter as the bare name. Words that select a module (`list=allpages`, `prop=info`) bring that module's parameters; a name the docs do not know is refused with the nearest names unless `--unknown` is given, which also lets an action the docs lack stand as the command (`mwx someaction x=1 --unknown` is posted as a write, so a dry run without `--confirm`). The wiki is `--wiki` (a host, an `api.php` address or an alias) or the variable `MWX_WIKI`.
 
@@ -255,7 +261,7 @@ mwx edit title=Sandbox text='Hello' --wiki=example.org --confirm
 
 Credentials come only from the environment, never from the command line: `MEDIAWIKI4S_BOT_USER` with `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, or `MEDIAWIKI4S_ACCOUNT_USER` with `MEDIAWIKI4S_ACCOUNT_PASSWORD`; `--no-login` ignores them, and a login over plain `http` to a host that is not loopback is refused. A secret parameter of a module (a password, for one) is given as the variable `MWX_{NAME}` of its upper-cased name, and a word that names one on the line is refused; a request that carries a secret (from `MWX_{NAME}`, or a replay's) is refused over plain `http` to a host that is not loopback, as a login is. `token`, `format`, `formatversion`, `errorformat`, `assert` and `assertuser` are the library's own and are refused as words; `maxlag=` sets the configuration's `maxlag`. `--trace=bodies` shows the bodies too, and `mwx request` is the way to reach MediaWiki's own `action=help`, whose name the tool's `help` takes.
 
-`mwx completion install {bash|zsh|fish}` writes the shell's completion stub, which asks the tool for the words (a TAB starts a JVM). The facts the tool checks against, the parameters, their kinds, limits and values, are those recorded in the docs of `mediawiki4s-apidocs`, not those of the wiki you ask; `--unknown` sends what the docs do not know. The command line may change before 1.0.
+`mwx completion install {bash|zsh|fish}` writes the shell's completion stub, which asks the tool for the words by running `mwx __complete` (a TAB starts a JVM), so the `mwx` launcher above must be on the `PATH`. The facts the tool checks against, the parameters, their kinds, limits and values, are those recorded in the docs of `mediawiki4s-apidocs`, not those of the wiki you ask; `--unknown` sends what the docs do not know. The command line may change before 1.0.
 
 ## Etiquette defaults
 

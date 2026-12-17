@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.cli.mwx.CommandLine
 import ua.org.wikimedia.mediawiki4s.cli.mwx.Facts
+import ua.org.wikimedia.mediawiki4s.cli.mwx.Main
 import ua.org.wikimedia.mediawiki4s.cli.mwx.RecordingIo
 import ua.org.wikimedia.mediawiki4s.cli.mwx.Run
 import ua.org.wikimedia.mediawiki4s.cli.mwx.TempFolders
@@ -92,4 +93,12 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         sent shouldBe 0
       }
     }
+  }
+
+  it should "install an mwx launcher of the main class before completion install" in {
+    val text = section.mkString("\n")
+    val launcher = "cs bootstrap ua.org.wikimedia:mediawiki4s-cli_3:{version} -M " +
+      Main.getClass.getName.stripSuffix("$") + " -o ~/.local/bin/mwx"
+    text should include(launcher)
+    text.indexOf(launcher) should be < text.indexOf("mwx completion install")
   }
