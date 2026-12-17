@@ -11,8 +11,8 @@ class CtrlCSpec extends AnyFlatSpec with Matchers:
     val exits: mutable.Buffer[Int] = mutable.Buffer.empty
     val told: mutable.Buffer[String] = mutable.Buffer.empty
 
-  private def press(stop: StopSignal, seen: Recorded): Unit =
-    CtrlC.handler(stop, () => seen.told += "stopping", code => seen.exits += code)()
+  private def press(stop: StopSignal, seen: Recorded, code: Int = CtrlC.QuitCode): Unit =
+    CtrlC.handler(stop, () => seen.told += "stopping", exit => seen.exits += exit, code)()
 
   "The Ctrl-C handler" should "exit with 130 outside a window" in {
     val stop = StopSignal()
@@ -44,4 +44,18 @@ class CtrlCSpec extends AnyFlatSpec with Matchers:
     }
     seen.told.toVector shouldBe Vector("stopping")
     seen.exits.toVector shouldBe Vector(130)
+  }
+
+  it should "quit with the code it was given: 143 for SIGTERM" in {
+    CtrlC.TermCode shouldBe 143
+    val stop = StopSignal()
+    val seen = Recorded()
+    press(stop, seen, CtrlC.TermCode)
+    stop.duringWrites {
+      press(stop, seen, CtrlC.TermCode)
+      press(stop, seen, CtrlC.TermCode)
+    }
+    // Outside the window it quits; inside, the first press stops as Ctrl-C does, the second quits.
+    seen.exits.toVector shouldBe Vector(143, 143)
+    seen.told.toVector shouldBe Vector("stopping")
   }

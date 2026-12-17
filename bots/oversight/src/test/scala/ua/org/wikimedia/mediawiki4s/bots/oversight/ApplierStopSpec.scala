@@ -152,3 +152,59 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val out = Applier.site(Vector(scene.fake.writer), Name, scene.plan, matcher, texts, stop)
     Report.state(scene.plan, Some(out), None) shouldBe Report.NotApplied
   }
+
+  it should "read an id as not sent when its other half failed and its text half was cut" in {
+    val scene = Scene()
+    val stop = StopSignal()
+    val plan = scene.plan.copy(
+      stop = None,
+      clean = Vector.empty,
+      suppressions = Vector(
+        Suppression(site, ItemType.Revision, None, Vector(scene.r2), Set(Part.Text, Part.Summary))
+      )
+    )
+    // The summaries' step fails as the stop is requested; the text step is then not sent.
+    val failing = new SiteWriter:
+      def site: Site = scene.fake.writer.site
+      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
+      def blockEntry(n: String): Option[Long] = None
+      def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+        stop.requestStop()
+        throw IllegalStateException("summaries' step")
+      def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = CleanResult(Outcome.Done)
+    val out = Applier.site(Vector(failing), Name, plan, matcher, texts, stop)
+    out.items.map(_.outcome) shouldBe Vector(Outcome.NotSent)
+    out.notSent shouldBe true
+    Report.state(plan, Some(out), None) shouldBe Report.NotApplied
+  }
+
+  it should "still hand off a deleted revision refused for its timestamp when its text was cut" in {
+    val scene = Scene()
+    val stop = StopSignal()
+    val archived = 9001L
+    val plan = scene.plan.copy(
+      stop = None,
+      clean = Vector.empty,
+      suppressions = Vector(
+        Suppression(site, ItemType.Archive, None, Vector(archived), Set(Part.Text, Part.Summary))
+      )
+    )
+    // The summaries' step is refused for the shared timestamp as the stop is requested; the text
+    // step is then not sent.
+    val refusing = new SiteWriter:
+      def site: Site = scene.fake.writer.site
+      def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
+      def blockEntry(n: String): Option[Long] = None
+      def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+        stop.requestStop()
+        s.ids.map(id =>
+          ItemOutcome(
+            ItemRef(site, s.itemType, id, None, s.target),
+            Outcome.Refused(WikiSiteWriter.SameTimestamp)
+          )
+        )
+      def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = CleanResult(Outcome.Done)
+    val out = Applier.site(Vector(refusing), Name, plan, matcher, texts, stop)
+    out.items.map(_.outcome) shouldBe Vector(Outcome.Refused(WikiSiteWriter.SameTimestamp))
+    out.handOffs.map(_.reason) shouldBe Vector(HandOffReason.SameTimestamp)
+  }

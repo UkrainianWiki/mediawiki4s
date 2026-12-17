@@ -21,7 +21,9 @@ enum RunResult:
   case Stopped(description: String)
 
 /** Something a run leaves to the operator: `what` is a wiki's id or `global lock`, `state` a wiki's
-  * state ([[Report.state]]), `declined` or `not searched`.
+  * state ([[Report.state]]), `declined`, `not searched`, or after a stop in the stop-first stage
+  * `not searched; block log entry not hidden` (the bot blocked the account but did not hide its
+  * block's own log entry).
   */
 final case class Leftover(what: String, state: String)
 

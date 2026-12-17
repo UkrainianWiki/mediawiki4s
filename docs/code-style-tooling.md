@@ -21,7 +21,7 @@ The rules of `.scalafix.conf`:
 | `DisableSyntax` regex `tupleAccessor` | no `._1` … `._99` | named elements |
 | `DisableSyntax` regex `println` | no `println(` outside the console's edge | printing at the edge |
 | `DisableSyntax` regex `rawRequest` | no `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`, `.copy(post` | bindings, not raw calls |
-| `DisableSyntax` regex `effectPolymorphism` | no `sttp.monad`, `MonadError` or `F[_]` | the bots in direct style (bots only: the library is effect-polymorphic, so a library project checked one day takes a configuration without this rule) |
+| `DisableSyntax` regex `effectPolymorphism` | no `sttp.monad`, `MonadError` or `F[_]` | the bots in direct style (bots only: the library is effect-polymorphic, so a library project checked one day takes a configuration without this rule). A tripwire, not a proof: a regex over the text of the main sources, it misses another name for a type constructor (`G[_]`) and the effect libraries' own types (a cats `IO`, a ZIO `Task`), and it also matches a comment |
 | `NestedFlatMap` (local) | a `flatMap` whose lambda ends in another `flatMap` | for-comprehensions |
 | `NoMagicNumber` (local) | a number other than -1, 0, 1 not named by a `val`, a constant or an enum case | named constants |
 | `RedundantSyntax` | `final` on an object, `new` on a case class, … (rewrites) | (general) |

@@ -31,8 +31,9 @@ object Run:
     * The writes are sent in write windows (`StopSignal.duringWrites`), which hold no prompt: the
     * stop-first stage's lock and blocks, the global lock sent at the confirmation, and the apply.
     * After a stop, nothing more is read, asked or written: a stop in the stop-first stage ends the
-    * run before the search, every wiki `not searched`; a stop at the confirmation's lock leaves
-    * every wiki `not applied`; a stop in the apply skips the verification.
+    * run before the search, every wiki `not searched` (`not searched; block log entry not hidden`
+    * where the block was done and its own log entry not hidden); a stop at the confirmation's lock
+    * leaves every wiki `not applied`; a stop in the apply skips the verification.
     */
   def apply(
       options: Options,
@@ -182,16 +183,22 @@ private final class RunSession(
 
   /** The end of a run stopped in the stop-first stage: no plan, so no report and no plan saved; the
     * global lock when not done, and every wiki not searched (the global account's wikis without an
-    * address too). The lock's and each block's outcome were told as they came.
+    * address too). A wiki whose block was done but whose block's own log entry was not hidden says
+    * so: a rerun finds the account blocked and plans no block, so it would not hide the entry. The
+    * lock's and each block's outcome were told as they came.
     */
   private def stoppedFirst(stopped: StopFirst, siteIds: Vector[String]): RunResult =
     val lock = stopped.lock
       .filter(_ != Outcome.Done)
       .map(o => Leftover(GlobalLock, Report.lockState(Some(o))))
-    RunResult.Unfinished(
-      lock.toVector ++ siteIds.map(Leftover(_, NotSearchedState)),
-      planSaved = false
-    )
+    def entryLeft(siteId: String): Boolean =
+      stopped.blocks.get(siteId).exists { sent =>
+        sent.block == Outcome.Done && sent.entry.exists(_ != Outcome.Done)
+      }
+    val sites = siteIds.map { id =>
+      Leftover(id, if entryLeft(id) then EntryNotHiddenState else NotSearchedState)
+    }
+    RunResult.Unfinished(lock.toVector ++ sites, planSaved = false)
 
   /** The stop alone (the global lock, the local blocks), planned from the accounts as they are now,
     * shown, and applied once the operator confirms.
@@ -525,6 +532,7 @@ private final class RunSession(
 
   private val GlobalLock = "global lock"
   private val NotSearchedState = "not searched"
+  private val EntryNotHiddenState = s"$NotSearchedState; block log entry not hidden"
 
   /** The plan as the operator reviews it. */
   private def planView(

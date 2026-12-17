@@ -106,9 +106,11 @@ object Applier:
     * in two: the other parts in the summaries' step, the text in the last one. Within a step, the
     * halves with the same type, target, page and parts are sent as one request (ids ascending, at
     * most the plan's `idsPerRequest` a request, the operator's multi-value limit). Each planned
-    * id's outcome is the first refusal or failure among its requests, else `Done`, so there is one
-    * outcome per planned id, in plan order. A deleted revision refused as sharing its timestamp
-    * with an unplanned one (`WikiSiteWriter.SameTimestamp`) is also handed off
+    * id's outcome is a refusal for a shared timestamp if one of its requests had it (the id is
+    * handed off), else `NotSent` when a request of it was not sent (a stop: the rerun sends the
+    * whole id again), else the first refusal or failure among its requests, else `Done`, so there
+    * is one outcome per planned id, in plan order. A deleted revision refused as sharing its
+    * timestamp with an unplanned one (`WikiSiteWriter.SameTimestamp`) is also handed off
     * (`HandOffReason.SameTimestamp`) with its planned parts.
     *
     * A clean edit that saved more than one revision (undos, then a redaction) names those of them
@@ -171,7 +173,7 @@ object Applier:
       .flatMap(s => s.ids.map(id => ItemKey(s.itemType, id) -> s.hide))
       .groupMapReduce((key, _) => key)((_, hide) => hide)(_ ++ _)
     val shared = items
-      .filter(_.outcome == Outcome.Refused(WikiSiteWriter.SameTimestamp))
+      .filter(_.outcome == SharedTimestamp)
       .distinctBy(_.item.key)
       .map { i =>
         val hide = parts.getOrElse(i.item.key, Set.empty[Part])
@@ -237,6 +239,9 @@ object Applier:
         suppressOne(writer, site, s, reason).headOption
           .fold(Outcome.Refused(WikiSiteWriter.NotInAnswer): Outcome)(_.outcome))
 
+  /** A deleted revision refused as sharing its timestamp with one not planned: handed off. */
+  private val SharedTimestamp: Outcome = Outcome.Refused(WikiSiteWriter.SameTimestamp)
+
   /** No block log entry of the operator's was found for the account. */
   private val NoEntry = "noentry"
 
@@ -277,7 +282,9 @@ object Applier:
   /** The suppressions in two steps, each through `send`: the summaries' step (log entries whole,
     * the other parts of the rest) and the text step, each step's halves merged by type, target,
     * page and parts, at most `limit` ids a request; then one outcome per id of each suppression, in
-    * plan order.
+    * plan order: a refusal for a shared timestamp if there is one (the id is handed off whole, and
+    * a rerun would meet the same refusal), else `NotSent` if any of its requests was not sent, else
+    * the first that is not `Done`.
     */
   private def suppressAll(
       send: Vector[Suppression] => Vector[Vector[ItemOutcome]],
@@ -331,7 +338,12 @@ object Applier:
       s.ids.map { id =>
         byId
           .get(id)
-          .fold(missing(s, id))(os => os.find(_.outcome != Outcome.Done).getOrElse(os.head))
+          .fold(missing(s, id))(os =>
+            os.find(_.outcome == SharedTimestamp)
+              .orElse(os.find(_.outcome == Outcome.NotSent))
+              .orElse(os.find(_.outcome != Outcome.Done))
+              .getOrElse(os.head)
+          )
       }
     }
 

@@ -20,7 +20,20 @@ import ua.org.wikimedia.mediawiki4s.session.Credentials
   */
 object Main:
 
-  def main(args: Array[String]): Unit = sys.exit(run(args.toVector).code)
+  def main(args: Array[String]): Unit =
+    sys.exit(guarded(run(args.toVector), System.err.println).code)
+
+  /** `body`'s exit code; anything that leaves it (a fatal error, or an error the run did not turn
+    * into a result) is printed to `err` as `stopped: {class}` ([[SafeError.describe]]) and exits
+    * with [[ExitCode.SomethingLeft]], so that nothing from the main thread reaches the JVM's
+    * default handler, which would print the message and the stack trace.
+    */
+  private[oversight] def guarded(body: => ExitCode, err: String => Unit): ExitCode =
+    try body
+    catch
+      case e: Throwable =>
+        err(s"stopped: ${SafeError.describe(e)}")
+        ExitCode.SomethingLeft
 
   /** The console's edge: what cannot start the run is printed to the standard error here, and every
     * outcome becomes an [[ExitCode]] here and nowhere else.

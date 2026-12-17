@@ -330,20 +330,23 @@ includes what covers the bot's own write: the hiding of a block's own log entry,
 clean edit, and the text of the revisions that clean edit saved on the way that still carry a
 string. Nothing more is read, asked or written: a wiki with a write not sent is `not applied`, the
 others `not verified`; a stop in the stop-first stage ends before the search, every wiki
-`not searched`. Rerun to finish.
+`not searched` (`not searched; block log entry not hidden` where the bot blocked the account but
+could not hide its block's own log entry: a rerun does not block again, so hide that entry by
+hand). Rerun to finish.
 
 Anywhere else (at a prompt, during the search), or pressed a second time, Ctrl-C quits at once with
-exit code `130`.
+exit code `130` (SIGTERM with `143`).
 
 ## Exit codes
 
 - `0`: every wiki was searched and verified clean (and the plan, if asked, was saved).
 - `1`: something is left: a wiki to rerun or check, hand-offs, a wiki not applied, not verified or
   not searched, a declined lock, a plan that could not be saved, no wiki to work on, a run stopped
-  by an error, or a run stopped by Ctrl-C after its writes in flight.
+  by an error, or a run stopped by Ctrl-C (or SIGTERM) after its writes in flight.
 - `2`: a usage error: a bad option, no credentials, no console, no strings or an unreadable strings
   file, an override text that matches a string, or a Wikimedia host without an operator contact.
-- `130`: quit by Ctrl-C outside the writes, or by a second Ctrl-C.
+- `130`: quit by Ctrl-C outside the writes, or by a Ctrl-C once the stop was asked for.
+- `143`: the same for SIGTERM.
 
 ## Known gaps
 
