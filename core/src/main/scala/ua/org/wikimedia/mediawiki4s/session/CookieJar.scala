@@ -93,7 +93,7 @@ private[mediawiki4s] object CookieJar:
   /** A cookie's value and the instant from which it is no longer sent. */
   final case class Stored(value: String, expires: Option[Instant]):
     def liveAt(now: Instant): Boolean = expires.forall(now.isBefore)
-    override def toString: String = s"Stored(***, $expires)"
+    override def toString: String = s"Stored(***, ${expires.toString})"
 
   /** The empty jar of the one URL it serves: that URL's host, path and scheme. */
   def forEndpoint(endpoint: Uri): CookieJar =

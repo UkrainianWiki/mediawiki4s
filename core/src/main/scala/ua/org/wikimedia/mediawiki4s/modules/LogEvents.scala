@@ -10,10 +10,10 @@ import ua.org.wikimedia.mediawiki4s.query.Fields.required
 import ua.org.wikimedia.mediawiki4s.query.Gate
 import ua.org.wikimedia.mediawiki4s.query.ListModule
 import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ujson.Obj
 
 import BindingSupport.selectedList
 import BindingSupport.sized
-import ujson.Obj
 
 /** The parameters of `list=logevents`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Logevents

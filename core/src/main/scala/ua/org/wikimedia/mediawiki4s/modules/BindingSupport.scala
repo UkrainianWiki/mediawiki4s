@@ -179,7 +179,7 @@ private[mediawiki4s] object BindingSupport:
       catch
         case NonFatal(e) =>
           // upickle wraps the reader's own failure in one whose message is only the path
-          val detail = Option(e.getCause).fold(e.toString)(c => s"${e.getMessage}: $c")
+          val detail = Option(e.getCause).fold(e.toString)(c => s"${e.getMessage}: ${c.toString}")
           throw IllegalArgumentException(s"$key: $detail in ${show(row)}", e)
     case other => throw IllegalArgumentException(s"$key: not an object: ${show(other)}")
 
@@ -283,7 +283,7 @@ private[mediawiki4s] object BindingSupport:
         try reader.read(value)
         catch
           case NonFatal(e) =>
-            throw IllegalArgumentException(s"$where: key $key: $e in ${show(obj)}", e)
+            throw IllegalArgumentException(s"$where: key $key: ${e.toString} in ${show(obj)}", e)
 
   /** The value of `key` in `obj`, read as an `A`; `None` for an absent or `null` key. A value the
     * reader refuses fails as in [[requiredKey]], naming `where` and the key.
@@ -304,7 +304,7 @@ private[mediawiki4s] object BindingSupport:
   ): Fields[label.type *: EmptyTuple, Option[A] *: EmptyTuple] =
     if Fields.Reserved(label) then
       throw IllegalArgumentException(
-        s"$label is a member of every named tuple; give the field another label"
+        s"${label.toString} is a member of every named tuple; give the field another label"
       )
     def cell(obj: ujson.Obj): Option[A] =
       obj.value.get(key) match
@@ -313,7 +313,10 @@ private[mediawiki4s] object BindingSupport:
           try read(value)
           catch
             case NonFatal(cause) =>
-              throw IllegalArgumentException(s"field $label: key $key: $cause", cause)
+              throw IllegalArgumentException(
+                s"field ${label.toString}: key $key: ${cause.toString}",
+                cause
+              )
     new Fields(
       Vector(
         Fields.Spec(
@@ -373,7 +376,7 @@ private[mediawiki4s] object BindingSupport:
       case RetriesExhausted(n, ApiError("readonly", _, _, _, _))    => Some(readOnly(n))
       case _                                                        => None
     mapped.fold(error) { typed =>
-      if typed.getCause == null then typed.initCause(error)
+      if Option(typed.getCause).isEmpty then typed.initCause(error): Unit
       typed
     }
 

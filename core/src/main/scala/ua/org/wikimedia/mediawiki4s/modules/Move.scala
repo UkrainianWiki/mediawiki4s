@@ -83,7 +83,7 @@ object Move:
       case Some(refused: ujson.Obj) =>
         SubpageMoves.Refused(Pipeline.messages(refused.value.get("errors")))
       case Some(other) =>
-        throw IllegalArgumentException(s"$key: neither an array nor an object: $other")
+        throw IllegalArgumentException(s"$key: neither an array nor an object: ${other.toString}")
 
   private def subpage(page: ujson.Obj, key: String): SubpageMove =
     val from = requiredKey[String](page, key, "from")

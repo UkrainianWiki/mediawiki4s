@@ -42,7 +42,7 @@ object Pager:
             monad.error(
               DecodeError(
                 "the continuation does not advance",
-                new IllegalStateException(s"continue=${batch.next.get.params}")
+                new IllegalStateException(s"continue=${batch.next.get.params.toString}")
               )
             )
           else monad.unit(batch)

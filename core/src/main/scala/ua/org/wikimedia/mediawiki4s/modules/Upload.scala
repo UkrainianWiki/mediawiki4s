@@ -150,7 +150,7 @@ object Upload:
   ): ApiCall[UploadResult] =
     new ApiCall[UploadResult]:
       def request: ApiRequest =
-        filename(params, unnamed)
+        filename(params, unnamed): Unit
         if params.contains(Stash) then
           throw IllegalArgumentException(
             s"$Stash is set: the wiki would only stash the file and answer without its name, so " +

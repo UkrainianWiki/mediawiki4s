@@ -14,14 +14,15 @@ import ua.org.wikimedia.mediawiki4s.title.TitleCodec
   */
 final class SiteOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
 
-  private val cell: Cell[F, Option[(SiteInfo, TitleCodec)]] = wiki.runtime.unsafeCell(None)
+  // Lazy, as `known`: the `Wiki` is still being built when it makes its `SiteOps`.
+  private lazy val cell: Cell[F, Option[(SiteInfo, TitleCodec)]] = wiki.runtime.unsafeCell(None)
 
   def info: F[SiteInfo] = wiki.monad.map(loaded)(_._1)
 
   /** Title normalisation for this wiki, built from [[info]]. */
   def titleCodec: F[TitleCodec] = wiki.monad.map(loaded)(_._2)
 
-  private val known: Cell[F, Map[String, Boolean]] = wiki.runtime.unsafeCell(Map.empty)
+  private lazy val known: Cell[F, Map[String, Boolean]] = wiki.runtime.unsafeCell(Map.empty)
 
   /** The modules of `modules` that the wiki lacks, in input order. The answers of `paraminfo` are
     * kept for the life of the `Wiki`; paths without an answer are asked together, at most the

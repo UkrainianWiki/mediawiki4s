@@ -66,7 +66,9 @@ object Protect:
     val protections = protect.value.get("protections") match
       case Some(ujson.Arr(items)) => items.iterator.map(applied).toVector
       case _                      =>
-        throw IllegalArgumentException(s"protect: key protections is not an array: $protect")
+        throw IllegalArgumentException(
+          s"protect: key protections is not an array: ${protect.toString}"
+        )
     ProtectResult.Protected(requiredKey[String](protect, "protect", "title"), protections)
 
   /** One element of `protections`: `expiry` and one key, the action, whose value is the level
@@ -81,7 +83,7 @@ object Protect:
         AppliedProtection(action, Option.when(level.nonEmpty)(level), expiry)
       case other =>
         throw IllegalArgumentException(
-          s"protections: expected expiry and one action, not ${other.size} actions in $entry"
+          s"protections: expected expiry and one action, not ${other.size} actions in ${entry.toString}"
         )
 
 /** What `action=protect` can fail with, beyond the errors every request has. Each case keeps the

@@ -5,6 +5,7 @@ import java.time.Instant
 
 import scala.util.control.NonFatal
 
+import sttp.monad.MonadError
 import ua.org.wikimedia.mediawiki4s.api.Batch
 import ua.org.wikimedia.mediawiki4s.api.Pacing
 import ua.org.wikimedia.mediawiki4s.api.Pager
@@ -38,7 +39,7 @@ final case class PageRevision(pageId: Long, title: String, revId: Long, timestam
   */
 final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
 
-  private val monad = wiki.monad
+  private def monad: MonadError[F] = wiki.monad
 
   /** The text of `title`'s current revision; `None` when the page has no local text. A title that
     * names no local page (invalid, special or on another wiki) fails with

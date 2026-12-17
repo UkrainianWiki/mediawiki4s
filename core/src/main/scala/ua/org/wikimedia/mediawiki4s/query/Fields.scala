@@ -192,7 +192,12 @@ object Fields:
   def computed[T](label: String & Singleton, gate: Gate)(
       read: ujson.Obj => T
   ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
-    single(label, gate, obj => reading(s"field $label")(read(obj)), (earlier, _) => earlier)
+    single(
+      label,
+      gate,
+      obj => reading(s"field ${label.toString}")(read(obj)),
+      (earlier, _) => earlier
+    )
 
   /** The definition of a field of one kind: how a value of `A` read from a key becomes a cell of
     * `T`, and how two cells are joined.
@@ -243,7 +248,7 @@ object Fields:
     try read
     catch
       case NonFatal(cause) =>
-        throw IllegalArgumentException(s"$field: $cause", cause)
+        throw IllegalArgumentException(s"$field: ${cause.toString}", cause)
 
   private def readFlag(key: String)(obj: ujson.Obj): Boolean =
     obj.value.get(key) match

@@ -30,9 +30,9 @@ final case class ApiRequest(
     */
   override def toString: String =
     val shown = params.map { (name, value) =>
-      s"($name,${if ApiRequest.isSecret(name) then ApiRequest.Redacted else value})"
+      s"($name,${if ApiRequest.isSecret(name) then ApiRequest.Redacted else value.toString})"
     }
-    s"ApiRequest($action,${shown.mkString("Vector(", ", ", ")")},$files,$post,$write,$token)"
+    s"ApiRequest($action,${shown.mkString("Vector(", ", ", ")")},${files.toString},$post,$write,${token.toString})"
 
   /** Replaces a parameter of the same name in place, else appends it. */
   def param(name: String, value: ParamValue): ApiRequest =

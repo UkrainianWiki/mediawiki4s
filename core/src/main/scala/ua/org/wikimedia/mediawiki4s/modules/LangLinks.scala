@@ -84,4 +84,4 @@ object LangLinks:
     row.value.get(key) match
       case None | Some(ujson.Null) => None
       case Some(ujson.Str(text))   => Option.when(text.nonEmpty)(text)
-      case Some(other) => throw IllegalArgumentException(s"$key is not a string: $other")
+      case Some(other) => throw IllegalArgumentException(s"$key is not a string: ${other.toString}")

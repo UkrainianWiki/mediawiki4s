@@ -37,7 +37,9 @@ object Purge:
           case Some(ujson.Arr(items)) =>
             PurgeResult.Purged(items.iterator.map(i => page(objectOf(i, "purge"))).toVector)
           case _ =>
-            throw IllegalArgumentException(s"the answer has no purge array: ${response.body}")
+            throw IllegalArgumentException(
+              s"the answer has no purge array: ${response.body.toString}"
+            )
     }
 
   /** Purges the pages `titles`: `PurgeParams().titles(titles*)`. */
@@ -69,4 +71,6 @@ object Purge:
       case Some(obj: ujson.Obj) if obj.value.get("code").exists(_.strOpt.isDefined) =>
         Pipeline.message(obj)
       case other =>
-        throw IllegalArgumentException(s"purge: key invalidreason is not a message: $other")
+        throw IllegalArgumentException(
+          s"purge: key invalidreason is not a message: ${other.toString}"
+        )
