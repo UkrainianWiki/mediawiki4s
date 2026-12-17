@@ -218,7 +218,7 @@ if Explain.refusals(request, docs).isEmpty then
 
 `mediawiki4s-cli` holds `mwx`, a raw explorer of the Action API for a terminal, built on the other artifacts. It is not a typed client: it sends the module you name with the parameters you give and prints what the wiki answers, and it uses the recorded docs to read your words, check them and write them as code. Install and run it with Coursier, `cs launch ua.org.wikimedia:mediawiki4s-cli_3:{version} -- {arguments}`; below `mwx` stands for that command. `mwx --help` lists the commands, the options and every action.
 
-Options are `--` flags (`--wiki=example.org`, `-o table`); everything else is the action followed by its parameters as `name=value` words, a flag parameter as the bare name. Words that select a module (`list=allpages`, `prop=info`) bring that module's parameters; a name the docs do not know is refused with the nearest names unless `--unknown` is given. The wiki is `--wiki` (a host, an `api.php` address or an alias) or the variable `MWX_WIKI`.
+Options are `--` flags (`--wiki=example.org`, `-o table`); everything else is the action followed by its parameters as `name=value` words, a flag parameter as the bare name. Words that select a module (`list=allpages`, `prop=info`) bring that module's parameters; a name the docs do not know is refused with the nearest names unless `--unknown` is given, which also lets an action the docs lack stand as the command (`mwx someaction x=1 --unknown` is posted as a write, so a dry run without `--confirm`). The wiki is `--wiki` (a host, an `api.php` address or an alias) or the variable `MWX_WIKI`.
 
 ```sh
 # a read: the first answer's rows, then a resume token on stderr to go on from
@@ -233,7 +233,7 @@ mwx query list=allpages aplimit=5 --trace
 mwx whoami
 
 # check a request against the recorded parameters, then send it; or only check, without a wiki
-mwx query list=allpages aplimt=5 --explain
+mwx query list=allpages aplimt=5 --unknown --explain
 mwx query list=allpages aplimit=5 --check
 
 # the request as Scala code over the generated classes, with each call's help as a comment
@@ -246,7 +246,7 @@ mwx request 'action=query&list=allpages&aplimit=5'
 
 A read prints its rows on stdout (`table` on a terminal, else `jsonl`; `json` and `csv` too) and a count on stderr. Without `--rows` or `--all` it prints the first answer and a resume token, which `--resume` takes on any later run. Ctrl-C during a read lets the request in flight end, prints the rows read and the token, and exits with 130 (SIGTERM 143). `--raw` prints one row per answer as the wiki sent it. The library's retry notices (`maxlag`, rate limits) appear as `notice:` lines on stderr.
 
-A write is a dry run: it prints the request it would send and sends nothing, until `--confirm` is given (which needs credentials). `--rows`, `--all` and `--resume` are refused with a write, which reads one answer.
+A write is a dry run: it prints the request it would send and sends nothing of the write (a login still happens when credentials are set), until `--confirm` is given (which needs credentials). `--rows`, `--all` and `--resume` are refused with a write, which reads one answer.
 
 ```sh
 mwx edit title=Sandbox text='Hello' --wiki=example.org

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
 
 import scala.jdk.CollectionConverters.*
 
@@ -34,11 +35,14 @@ class MwxContainerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     def outText: Vector[String] = outLines.asScala.toVector
     def errText: Vector[String] = errLines.asScala.toVector
 
-  private val homeFolder = Files.createTempDirectory("mwx-container-home")
+  private val homeFolderMade = AtomicBoolean(false)
 
-  override def afterAll(): Unit = TempFolders.delete(homeFolder)
+  private lazy val homeFolder =
+    homeFolderMade.set(true)
+    Files.createTempDirectory("mwx-container-home")
 
-  private val Sandbox = "MwxSandbox"
+  override def afterAll(): Unit = if homeFolderMade.get then TempFolders.delete(homeFolder)
+
   private val Text = "Written by mwx in the container spec."
 
   /** The tool's environment: the container's endpoint and bot password, an empty home. */
@@ -65,14 +69,15 @@ class MwxContainerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   "mwx" should "show the account of the session" taggedAs Container in {
     checked()
     val (status, streams) = mwx("whoami")
-    status shouldBe ExitStatus.Ok
-    streams.outText.mkString("\n") should include("ExampleAdmin")
+    withClue(streams.errText)(status shouldBe ExitStatus.Ok)
+    streams.outText.mkString("\n") should include("name: ExampleAdmin")
   }
 
   it should "read a list as rows" taggedAs Container in {
     checked()
     val (status, streams) = mwx("query", "list=allpages", "-o", "jsonl")
-    status shouldBe ExitStatus.Ok
+    withClue(streams.errText)(status shouldBe ExitStatus.Ok)
+    streams.outText should not be empty
     streams.outText.foreach(row => row should startWith("{"))
   }
 
@@ -80,14 +85,15 @@ class MwxContainerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Container in {
       checked()
       val anonymous = ContainerWiki.wiki()
-      anonymous.pages.text(Sandbox) shouldBe None
+      val sandbox = ContainerWiki.uniqueTitle("MwxSandbox")
+      anonymous.pages.text(sandbox) shouldBe None
 
-      val (dry, dryStreams) = mwx("edit", s"title=$Sandbox", s"text=$Text")
-      dry shouldBe ExitStatus.Ok
+      val (dry, dryStreams) = mwx("edit", s"title=$sandbox", s"text=$Text")
+      withClue(dryStreams.errText)(dry shouldBe ExitStatus.Ok)
       dryStreams.errText.exists(_.startsWith(Run.DryRunPrefix)) shouldBe true
-      anonymous.pages.text(Sandbox) shouldBe None
+      anonymous.pages.text(sandbox) shouldBe None
 
-      val (sent, _) = mwx("edit", s"title=$Sandbox", s"text=$Text", "--confirm")
-      sent shouldBe ExitStatus.Ok
-      anonymous.pages.text(Sandbox).map(_.content) shouldBe Some(Text)
+      val (sent, sentStreams) = mwx("edit", s"title=$sandbox", s"text=$Text", "--confirm")
+      withClue(sentStreams.errText)(sent shouldBe ExitStatus.Ok)
+      anonymous.pages.text(sandbox).map(_.content) shouldBe Some(Text)
     }

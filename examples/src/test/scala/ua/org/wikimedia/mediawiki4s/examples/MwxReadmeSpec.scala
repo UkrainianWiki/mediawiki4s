@@ -3,16 +3,26 @@ package ua.org.wikimedia.mediawiki4s.examples
 import java.nio.file.Files
 import java.nio.file.Paths
 
+import scala.collection.mutable.ArrayBuffer
 import scala.jdk.CollectionConverters.*
 
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.given
+import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.cli.mwx.CommandLine
 import ua.org.wikimedia.mediawiki4s.cli.mwx.Facts
+import ua.org.wikimedia.mediawiki4s.cli.mwx.Io
+import ua.org.wikimedia.mediawiki4s.cli.mwx.Run
+import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
 
 /** Every command of the README's `mwx` section, written as a shell would pass it, is read by the
-  * tool's own parser without an error.
+  * tool's own parser, and run offline on a backend that fails on any request: with `--check` (no
+  * wiki is asked) for an action or a replay, as it stands for `examples`. `whoami` (it refuses
+  * `--check`), the line that resumes a read from a token the README only names, and the confirmed
+  * write (it needs credentials) are checked by reading only.
   */
 class MwxReadmeSpec extends AnyFlatSpec with Matchers with EitherValues:
 
@@ -43,6 +53,25 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with EitherValues:
 
   private val commands: Vector[String] = section.map(_.trim).filter(_.startsWith(Program))
 
+  private def argsOf(command: String): Vector[String] = words(command).tail
+
+  private def readOnly(args: Vector[String]): Boolean =
+    args.headOption.contains("whoami") || args.exists(_.startsWith("--resume")) ||
+      args.contains("--confirm")
+
+  private def offline(args: Vector[String]): (ExitStatus, Vector[String], Int) =
+    val lines = ArrayBuffer.empty[String]
+    val io = new Io:
+      def out(line: String): Unit = lines += line: Unit
+      def err(line: String): Unit = lines += line: Unit
+      def stdin: Iterator[String] = Iterator.empty
+      def terminal: Boolean = false
+      def width: Int = Io.DefaultWidth
+    val backend = ScriptedBackend.sync()
+    val checked = if args.headOption.contains("examples") then args else args :+ "--check"
+    val status = Run.line(checked, env, io, backend, Facts.default, StopSignal())
+    (status, lines.toVector, backend.sent.size)
+
   "the README's mwx section" should "hold commands" in {
     commands.length should be >= 8
   }
@@ -50,7 +79,18 @@ class MwxReadmeSpec extends AnyFlatSpec with Matchers with EitherValues:
   it should "have every command read by the tool's parser" in {
     commands.foreach { command =>
       withClue(s"$command: ") {
-        CommandLine.parse(words(command).tail, env, Facts.default).isRight shouldBe true
+        val parsed = CommandLine.parse(argsOf(command), env, Facts.default)
+        withClue(parsed.left.map(_.render).left.getOrElse(""))(parsed.isRight shouldBe true)
+      }
+    }
+  }
+
+  it should "run every command that can run offline, sending nothing" in {
+    commands.filterNot(command => readOnly(argsOf(command))).foreach { command =>
+      val (status, lines, sent) = offline(argsOf(command))
+      withClue(s"$command: ${lines.mkString(" / ")}: ") {
+        status shouldBe ExitStatus.Ok
+        sent shouldBe 0
       }
     }
   }

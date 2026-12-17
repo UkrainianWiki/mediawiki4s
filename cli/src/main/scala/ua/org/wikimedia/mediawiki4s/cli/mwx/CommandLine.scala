@@ -117,7 +117,8 @@ object CommandLine:
     * word starting with `-` is a tool option until `--`; a long option the tool lacks is refused
     * with the nearest names (its value never shown), and the first remaining word picks the
     * command: `request`, `whoami`, `help`, `examples`, `completion install {shell}` or an action of
-    * `facts`. No word at all is the root help.
+    * `facts` (with `--unknown`, any word without `=` is taken as an action the docs lack). No word
+    * at all is the root help.
     */
   def parse(
       args: Seq[String],
@@ -134,7 +135,7 @@ object CommandLine:
             .left
             .map(help => UsageError(help.errors.mkString("; ")))
           options <- optionsOf(read)
-          command <- commandOf(read.words.toVector, facts)
+          command <- commandOf(read.words.toVector, facts, options.unknown)
         yield Invocation(options, command)
 
   /** `--trace=bodies` before `--` as the hidden flag, so `--trace` stays a plain flag. */
@@ -209,7 +210,11 @@ object CommandLine:
       help = read.help
     )
 
-  private def commandOf(words: Vector[String], facts: Facts): Either[UsageError, Command] =
+  private def commandOf(
+      words: Vector[String],
+      facts: Facts,
+      unknown: Boolean
+  ): Either[UsageError, Command] =
     words.headOption.fold[Either[UsageError, Command]](Right(Command.Help(Vector.empty))) { first =>
       val rest = words.tail
       first match
@@ -236,7 +241,7 @@ object CommandLine:
             case Vector(InstallName, name) => shellOf(name).map(Command.CompletionInstall(_))
             case _                         =>
               Left(UsageError(s"$CompletionName $InstallName {${shellNames.mkString("|")}}"))
-        case action if facts.action(action).isDefined =>
+        case action if facts.action(action).isDefined || (unknown && !action.contains(ValueMark)) =>
           Right(Command.Action(action, rest.map(Word.of)))
         case word if word.contains(ValueMark) =>
           Left(UsageError(s"the command comes first: $Program {action} name=value..."))

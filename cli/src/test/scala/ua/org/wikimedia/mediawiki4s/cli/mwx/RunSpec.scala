@@ -401,6 +401,22 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.io.errText shouldBe Vector("dry run, not sent: foo x=1")
   }
 
+  it should "run an action the docs lack, given with --unknown, as a dry run that sends nothing" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous, backend, "someaction", "x=1", "--unknown")
+    ran.status shouldBe ExitStatus.Ok
+    backend.sent shouldBe empty
+    ran.io.errText shouldBe Vector("dry run, not sent: someaction x=1")
+  }
+
+  it should "refuse an action the docs lack without --unknown" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous, backend, "someaction", "x=1")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.head should include("unknown command someaction")
+    backend.sent shouldBe empty
+  }
+
   it should "refuse a request without a wiki" in {
     val backend = ScriptedBackend.sync()
     val ran = run(anonymous - "MWX_WIKI", backend, "query", "list=allpages")

@@ -391,8 +391,9 @@ statuses, help layout, suggestions, completion) and `mwx` (package `cli.mwx`), a
   what is sent or printed, to `RunSpec`.
 - **A hint** after an error code is a line of `Hints.Table`; the explanation of a request's own
   mistakes is `Diagnose`, from the docs' findings, not a hint. A secret never appears in a message.
-- **A command** (like `whoami`) is a `Command` case in `Invocation.scala`, read in
-  `CommandLine.commandOf`, shown in `Help.root` and `Complete`, and run in `Run.dispatch`.
+- **A command** (like `whoami`) is a `Command` case in `Invocation.scala`, named in
+  `CommandLine.Commands` (the list `Help.root` and `Complete` show), read in
+  `CommandLine.commandOf` and run in `Run.dispatch`.
 - **What the bots share with it** (`Terminal`, `Masking`, `CtrlC`, `StopSignal`) is in the package
   `cli`; a bot depends on `cli` and never on `cli.mwx`.
 

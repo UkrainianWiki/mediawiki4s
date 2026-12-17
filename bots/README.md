@@ -103,9 +103,10 @@ tried again by the library, ten attempts over about ten minutes, and then report
 
 One of `--global` and `--site` is required. An override text that the sensitive matcher matches is
 refused before anything is sent (exit 2). A value may also follow its option after `=`
-(`--writers=2`); given twice, a single-valued option's last value counts (`--site` and `--exclude` collect every value). A usage message names the option at
-fault, with the nearest names for a mistyped one (`unknown option --acount, did you mean
---account?`), and never repeats a value given (it may be a string typed in the wrong place).
+(`--writers=2`); given twice, a single-valued option's last value counts (`--site` and `--exclude`
+collect every value). A usage message names the option at fault, with the nearest names for a
+mistyped one (`unknown option --acount, did you mean --account?`), and never repeats a value given
+(it may be a string typed in the wrong place).
 
 ## A run
 

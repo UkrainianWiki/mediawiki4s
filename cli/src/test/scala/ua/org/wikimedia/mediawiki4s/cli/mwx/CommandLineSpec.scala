@@ -130,6 +130,13 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
     error("whoamii").suggestions should contain("whoami")
   }
 
+  it should "take an action the docs lack as a command only with --unknown" in {
+    parsed("someaction", "x=1", "--unknown").command shouldBe
+      Command.Action("someaction", Vector(Word.of("x=1")))
+    error("someaction", "x=1").message shouldBe "unknown command someaction"
+    error("x=1", "--unknown").message should include("the command comes first")
+  }
+
   it should "not show a parameter given without a command" in {
     error("lgpassword=v4lue").render should not include "v4lue"
   }
