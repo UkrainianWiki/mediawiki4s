@@ -101,14 +101,15 @@ private[codegen] object ScalaText:
   private val ListIndent = "  "
 
   /** The words of `text` on lines of at most `MaxColumn`, the first after `first`, the others after
-    * `next`; a word longer than a line has a line of its own.
+    * `next`; a word longer than a line has a line of its own, and a dash that would start a wrapped
+    * line (and read as a list item) is escaped.
     */
   private def fill(first: String, next: String, text: String): Vector[String] =
     val words = text.split(" +").toVector.filter(_.nonEmpty)
     words.drop(1).foldLeft(Vector(first + words.headOption.getOrElse(""))) { (lines, word) =>
       val line = lines.last
       if line.length + 1 + word.length <= MaxColumn then lines.init :+ s"$line $word"
-      else lines :+ s"$next$word"
+      else lines :+ s"$next${HelpText.lineStart(word)}"
     }
 
   /** The package clause; `GenerationError` unless every segment is a plain identifier. */

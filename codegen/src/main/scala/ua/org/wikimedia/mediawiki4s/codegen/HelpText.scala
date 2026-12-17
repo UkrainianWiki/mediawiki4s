@@ -287,10 +287,28 @@ object HelpText:
         case (Some(_: DocBlock.Item), _: DocBlock.Item) => "\n"
         case _                                          => "\n\n"
       separator + (block match
-        case DocBlock.Paragraph(parts) => render(parts, classOf)
-        case DocBlock.Item(parts)      => "- " + render(parts, classOf))
+        case DocBlock.Paragraph(parts) => notAnItem(render(parts, classOf))
+        case DocBlock.Item(parts)      => ListItem + render(parts, classOf))
     }.mkString
     guard(body)
+
+  /** A list item's marker in a comment. */
+  private val ListItem = "- "
+  private val Dash = "-"
+  private val EscapedDash = "&#45;"
+
+  /** A paragraph that would read as a list item (`- ...`, or `-` alone) with its dash escaped. */
+  private def notAnItem(text: String): String =
+    if text == Dash || text.startsWith(ListItem) then EscapedDash + text.drop(Dash.length)
+    else text
+
+  /** A word that would start a list item at the start of a line (`-`), escaped; any other word as
+    * it is. `ScalaText.doc` puts every word that starts a wrapped line through it.
+    */
+  def lineStart(word: String): String = if word == Dash then EscapedDash else word
+
+  /** A text with its entities decoded (`&amp;` as `&`), the rest as it is. */
+  def decodeEntities(text: String): String = decode(text)
 
   /** A text with every comment terminator and opener broken (`*&#47;`, `&#47;*`): the last pass
     * over a whole comment body, which pieces that are safe one by one can still form when joined.

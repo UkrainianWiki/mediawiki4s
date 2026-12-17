@@ -71,6 +71,9 @@ object Main:
   private def oneLine(text: String): String = text.replaceAll("\\s*\\R\\s*", " ")
 
   private val SetName = "[A-Za-z0-9_-]+".r
+
+  /** The set of stock MediaWiki, whose classes the other sets' help may link to. */
+  private val CoreSet = "core"
   private val DefaultContainerEndpoint = "http://localhost:8080/api.php"
 
   /** The User-Agent of a crawl run by this project: the project page is its operator contact (the
@@ -195,16 +198,24 @@ object Main:
         finally stream.close()
     val names = ModuleNames.load()
     val open = OpenEnums.load()
-    val generated = sets.map { directory =>
+    val read = sets.map { directory =>
       val name = directory.getFileName.toString
       if !SetName.matches(name) then throw GenerationError(s"not a set name: snapshots/$name")
       val set = Snapshot.read(directory)
       if set.config.name != name then
         throw GenerationError(s"snapshots/$name/set.json names the set ${set.config.name}")
+      set
+    }
+    // A pack's help may link to a module of the core set, on which every pack depends.
+    val coreLinks =
+      read.find(_.config.name == CoreSet).map(Generator.links(_, names, open)).getOrElse(Map.empty)
+    val generated = read.map { set =>
+      val name = set.config.name
       val output = inside(root, name, "output", set.config.output)
       val testOutput = inside(root, name, "testOutput", set.config.testOutput)
       val docsOutput = set.config.docsOutput.map(inside(root, name, "docsOutput", _))
-      SetOutput(output, testOutput, docsOutput, Generator.generate(set, names, open))
+      val linked = if name == CoreSet then Map.empty[String, String] else coreLinks
+      SetOutput(output, testOutput, docsOutput, Generator.generate(set, names, open, linked))
     }
     val targets = generated.flatMap { set =>
       Vector(

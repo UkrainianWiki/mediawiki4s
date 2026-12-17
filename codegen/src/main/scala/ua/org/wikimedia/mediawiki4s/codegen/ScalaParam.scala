@@ -211,12 +211,23 @@ private[codegen] final class ScalaParam(
       )
       main ++ max ++ all
 
-  /** The scaladoc of the main setter: the help's description, the type line, then each of the
+  /** The scaladoc of the main setter: the help's description, the texts of the values an open enum
+    * leaves out of its cases (they have no case to carry them), the type line, then each of the
     * help's notes, each a paragraph of its own.
     */
   private def describe: String =
-    (description.toVector.map(help) ++ Vector(typeLine) ++ api.info.map(i => help(i.text)))
-      .mkString("\n\n")
+    (description.toVector.map(help) ++ leftOutTexts ++ Vector(typeLine) ++
+      api.info.map(i => help(i.text))).mkString("\n\n")
+
+  /** `{wire}, through Other: {text}` for each value left out of the enum's cases that has a text,
+    * in the order the enum names them.
+    */
+  private def leftOutTexts: Vector[String] =
+    for
+      out <- enumeration.toVector.flatMap(_.leftOut)
+      value <- out.values
+      text <- api.valueText.get(value.wire).toVector
+    yield s"${code(value.wire)}, through `Other`: ${help(text)}"
 
   /** The help's description; when the values' texts go to the enum's cases, a description that
     * ended by introducing them (`Which properties to get:`) ends with a full stop instead.
@@ -267,12 +278,16 @@ private[codegen] final class ScalaParam(
       else ApplyArgument(s"$a: $valueType", s"$wire -> ParamValue.Single(${single(a)})", paramDoc)
     }
 
-  /** `@param {name} {text}`: the first block of the help's description, so that it stays one tag.
-    * The name is the argument's without backticks, as scaladoc names it.
+  /** `@param {name} {text}`: the first block of the help's description, so that it stays one tag; a
+    * list item is written as a paragraph, so the tag does not read `@param x - text`. The name is
+    * the argument's without backticks, as scaladoc names it.
     */
   private def paramDoc: Option[String] =
     description.flatMap(_.blocks.headOption).map { block =>
-      s"@param ${argumentIdent.stripPrefix("`").stripSuffix("`")} ${help(DocText(Vector(block)))}"
+      val paragraph = block match
+        case DocBlock.Item(parts) => DocBlock.Paragraph(parts)
+        case other                => other
+      s"@param ${argumentIdent.stripPrefix("`").stripSuffix("`")} ${help(DocText(Vector(paragraph)))}"
     }
 
   // `meta`

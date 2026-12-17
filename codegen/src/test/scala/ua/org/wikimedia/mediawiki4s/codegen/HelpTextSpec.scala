@@ -177,6 +177,19 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     doc("[[mw:Q@$*\"`\\x|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Q%40%24%2A%22%60%5Cx)"
   }
 
+  it should "escape a paragraph that would read as a list item, and keep a parsed item one" in {
+    doc("- not a list") shouldBe "&#45; not a list"
+    doc("-") shouldBe "&#45;"
+    doc("-1 or more") shouldBe "-1 or more"
+    doc("* an item") shouldBe "- an item"
+  }
+
+  "ScalaText.doc" should "escape a dash that a wrapped line would start with" in {
+    val long = "x" * 95
+    ScalaText.doc("", s"$long - b") shouldBe s"/** $long\n  * &#45; b\n  */"
+    ScalaText.doc("", s"$long -b") shouldBe s"/** $long\n  * -b\n  */"
+  }
+
   "guard" should "break every comment terminator and opener of a whole text" in {
     HelpText.guard("a*" + "/b/" + "*c*" + "/*" + "/d") shouldBe "a*&#47;b&#47;*c*&#47;*&#47;d"
     HelpText.guard("plain text") shouldBe "plain text"
