@@ -142,7 +142,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         case (Some(_), _)                => json(paraminfo(mod("main"), mod("query+samples")))
     }
     intercept[CrawlError](Crawler.crawl(Endpoint, Agent, fake.backend)).getMessage shouldBe
-      "help (wikitext) did not return \"query+samples\""
+      "help (wikitext) did not return query+samples"
   }
 
   it should "count the help passes against maxRequests" in {

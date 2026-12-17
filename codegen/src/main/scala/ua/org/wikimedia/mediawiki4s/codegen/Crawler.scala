@@ -209,7 +209,7 @@ object Crawler:
       val missing = batch.filterNot(found.contains)
       if missing.nonEmpty then
         throw CrawlError(
-          s"help ($format) did not return ${Shown.list(missing.map(Shown.quoted))}"
+          s"help ($format) did not return ${Shown.list(missing)}"
         )
     }
     found.toMap
