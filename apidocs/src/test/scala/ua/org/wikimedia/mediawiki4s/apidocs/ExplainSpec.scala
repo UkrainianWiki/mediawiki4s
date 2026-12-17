@@ -1,0 +1,593 @@
+package ua.org.wikimedia.mediawiki4s.apidocs
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.ApiMessage
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.apidocs.generated.CoreExamples
+import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikibaseExamples
+import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikimediaExamples
+import ua.org.wikimedia.mediawiki4s.modules.generated.EditParams
+
+class ExplainSpec extends AnyFlatSpec with Matchers:
+
+  private lazy val docs = ApiDocs()
+
+  /** The bare set (no text, a dynamic module, length bounds) before core. */
+  private lazy val bare = ApiDocs(Vector("bare", "core"))
+
+  /** A hand-written module with a closed enumeration that has an internal value. */
+  private lazy val explain = ApiDocs(Vector("explain", "core"))
+
+  private val Members = "query+categorymembers"
+  private val Examples = "query+examplelist"
+
+  private def param(path: String, wire: String): ParamDoc = param(docs, path, wire)
+
+  private def param(in: ApiDocs, path: String, wire: String): ParamDoc =
+    in.module(path).flatMap(_.parameter(wire)).get
+
+  private def members(params: (String, ParamValue)*): ApiRequest =
+    ApiRequest("query", (("list" -> Single("categorymembers")) +: params)*)
+
+  private val bad =
+    members("cmtitle" -> Single("Category:X"), "cmtype" -> Multi(Seq("page", "bogus")))
+
+  private val valid = members(
+    "cmtitle" -> Single("Category:X"),
+    "cmtype" -> Multi(Seq("page", "subcat")),
+    "cmlimit" -> Single("max")
+  )
+
+  "check" should "find a value outside a closed enumeration" in {
+    Explain.check(
+      ApiRequest(
+        "query",
+        Vector(
+          "list" -> Single("categorymembers"),
+          "cmtitle" -> Single("Category:X"),
+          "cmtype" -> Multi(Seq("page", "bogus"))
+        )
+      ),
+      docs
+    ) shouldBe
+      Vector(Finding.NotAllowed("cmtype", Members, param(Members, "cmtype"), Vector("bogus")))
+  }
+
+  it should "mark a bad value of a multi-valued enumeration as warned: the server drops it" in {
+    Explain.check(bad, docs).map(_.severity) shouldBe Vector(Severity.Warned)
+    Explain.refusals(bad, docs) shouldBe empty
+  }
+
+  it should "mark a bad value of a single-valued enumeration as refused" in {
+    val request = valid.param("cmsort", Single("bogus"))
+    val finding = Finding.NotAllowed("cmsort", Members, param(Members, "cmsort"), Vector("bogus"))
+    Explain.check(request, docs) shouldBe Vector(finding)
+    finding.severity shouldBe Severity.Refused
+    Explain.refusals(request, docs) shouldBe Vector(finding)
+  }
+
+  it should "mark a number out of range as warned (clamped), one that is not whole as refused" in {
+    val limit = param(Members, "cmlimit")
+    def outOfRange(value: String, reason: RangeReason) =
+      Finding.OutOfRange("cmlimit", Members, limit, value, reason)
+    outOfRange("5000", RangeReason.Outside).severity shouldBe Severity.Warned
+    outOfRange("0", RangeReason.Outside).severity shouldBe Severity.Warned
+    outOfRange("abc", RangeReason.NotWhole).severity shouldBe Severity.Refused
+    Explain.refusals(valid.param("cmlimit", Single("5000")), docs) shouldBe empty
+    Explain.refusals(valid.param("cmlimit", Single("abc")), docs) shouldBe
+      Vector(outOfRange("abc", RangeReason.NotWhole))
+  }
+
+  it should "mark a namespace that is not a number as refused when single, warned when multi" in {
+    Finding
+      .OutOfRange("namespace", "import", param("import", "namespace"), "main", RangeReason.NotWhole)
+      .severity shouldBe Severity.Refused
+    Finding
+      .OutOfRange(
+        "cmnamespace",
+        Members,
+        param(Members, "cmnamespace"),
+        "main",
+        RangeReason.NotWhole
+      )
+      .severity shouldBe Severity.Warned
+  }
+
+  it should "mark a text too long, a missing or too many values as refused" in {
+    val title = param(bare, Members, "cmtitle")
+    Finding
+      .OutOfRange("cmtitle", Members, title, "x" * 129, RangeReason.TooLong)
+      .severity shouldBe Severity.Refused
+    Finding.MissingRequired("cmtitle", Members, title).severity shouldBe Severity.Refused
+    Finding
+      .TooManyValues("titles", "query", param("query", "titles"), 51, 50)
+      .severity shouldBe Severity.Refused
+  }
+
+  it should "mark an unknown parameter as warned: the server ignores it" in {
+    Finding.UnknownParameter("cmtitel", Members, Vector("cmtitle")).severity shouldBe
+      Severity.Warned
+    Explain.refusals(valid.param("cmtitel", Single("X")), docs) shouldBe empty
+  }
+
+  it should "leave the format module's parameters unchecked" in {
+    val formatted = valid
+      .param("formatversion", Single("2"))
+      .param("utf8", Flag)
+      .param("ascii", Flag)
+      .param("callback", Single("f"))
+    Explain.check(formatted, docs) shouldBe empty
+    Explain.check(
+      formatted.param("format", Single("xml")).param("xslt", Single("X")),
+      docs
+    ) shouldBe
+      empty
+    Explain
+      .check(formatted.param("format", Single("json")).param("cmtitel", Single("X")), docs)
+      .collect { case Finding.UnknownParameter(wire, _, _) => wire } shouldBe Vector("cmtitel")
+  }
+
+  it should "find an unknown parameter and suggest the nearest" in {
+    val findings = Explain.check(members("cmtitel" -> Single("Category:X")), docs)
+    findings should have size 1
+    findings.head match
+      case Finding.UnknownParameter(wire, path, suggestions) =>
+        wire shouldBe "cmtitel"
+        path shouldBe Members
+        suggestions should contain("cmtitle")
+        suggestions.size should be <= 3
+      case other => fail(s"not an unknown parameter: $other")
+  }
+
+  it should "suggest only names within an edit distance of 2" in {
+    Explain.check(members("zzzzzzzz" -> Single("1")), docs) shouldBe
+      Vector(Finding.UnknownParameter("zzzzzzzz", "query", Vector.empty))
+  }
+
+  it should "find a missing required parameter" in {
+    Explain.check(ApiRequest("opensearch", "limit" -> Single("5")), docs) shouldBe
+      Vector(Finding.MissingRequired("search", "opensearch", param("opensearch", "search")))
+  }
+
+  it should "find an empty value of a required text" in {
+    Explain.check(ApiRequest("opensearch", "search" -> Single("")), docs) shouldBe
+      Vector(Finding.MissingRequired("search", "opensearch", param("opensearch", "search")))
+  }
+
+  it should "find too many values" in {
+    val titles = (1 to 51).map(i => s"Example $i")
+    Explain.check(ApiRequest("query", "titles" -> Multi(titles)), docs) shouldBe
+      Vector(Finding.TooManyValues("titles", "query", param("query", "titles"), 51, 50))
+  }
+
+  it should "count a multi-value given as one string as MediaWiki splits it" in {
+    val titles = (1 to 51).map(i => s"Example $i").mkString("|")
+    Explain.check(ApiRequest("query", "titles" -> Single(titles)), docs) shouldBe
+      Vector(Finding.TooManyValues("titles", "query", param("query", "titles"), 51, 50))
+  }
+
+  it should "read an empty multi-value as no values, as MediaWiki does" in {
+    // "", a lone U+001F and Multi(Seq("")) all reach the server as an empty list.
+    for value <- Seq(Single(""), Multi(Seq("")), Single("\u001f"), Multi(Seq.empty)) do
+      withClue(value) {
+        Explain.check(ApiRequest("query", "pageids" -> value), docs) shouldBe empty
+      }
+    // A non-empty list keeps its values, a literal pipe among them.
+    Explain
+      .check(ApiRequest("query", "pageids" -> Multi(Seq("", "1"))), docs)
+      .map(_.wireName) shouldBe
+      Vector("pageids")
+    Explain.check(ApiRequest("query", "titles" -> Multi(Seq("a|b"))), docs) shouldBe empty
+  }
+
+  it should "refuse the U+001F form for a single-valued parameter" in {
+    val search = param("opensearch", "search")
+    val marked = Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a|b"))), docs)
+    marked shouldBe
+      Vector(Finding.NotMulti("search", "opensearch", search, Vector("a|b"), MultiForm.Separated))
+    marked.map(_.severity) shouldBe Vector(Severity.Refused)
+    marked.head.summary should startWith("Refused search (opensearch): ")
+    marked.head.summary should include("\"a|b\"")
+    // A value sent in that form is refused before any other check of it.
+    Explain.check(ApiRequest("opensearch", "search" -> Single("\u001fa")), docs) shouldBe
+      Vector(
+        Finding.NotMulti("search", "opensearch", search, Vector("\u001fa"), MultiForm.Separated)
+      )
+    Explain.refusals(ApiRequest("opensearch", "search" -> Single("a|b")), docs) shouldBe empty
+    Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a"))), docs) shouldBe empty
+  }
+
+  it should "warn of several values joined by | for a single-valued parameter" in {
+    val search = param("opensearch", "search")
+    val joined = Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a", "b"))), docs)
+    joined shouldBe
+      Vector(Finding.NotMulti("search", "opensearch", search, Vector("a", "b"), MultiForm.Joined))
+    joined.map(_.severity) shouldBe Vector(Severity.Warned)
+    joined.head.summary should startWith("Warned search (opensearch): ")
+    Explain.refusals(ApiRequest("opensearch", "search" -> Multi(Seq("a", "b"))), docs) shouldBe
+      empty
+    // The server reads the joined value as one value, which fails on its own finding.
+    val pageId = param(Members, "cmpageid")
+    val number = Explain.check(members("cmpageid" -> Multi(Seq("1", "2"))), docs)
+    number shouldBe Vector(
+      Finding.NotMulti("cmpageid", Members, pageId, Vector("1", "2"), MultiForm.Joined),
+      Finding.OutOfRange("cmpageid", Members, pageId, "1|2", RangeReason.NotWhole)
+    )
+    number.map(_.severity) shouldBe Vector(Severity.Warned, Severity.Refused)
+  }
+
+  it should "accept a valid request" in {
+    Explain.check(valid, docs) shouldBe empty
+  }
+
+  it should "find a limit or an integer out of its range or not a whole number" in {
+    val limit = param(Members, "cmlimit")
+    val pageid = param(Members, "cmpageid")
+    Explain.check(
+      members(
+        "cmtitle" -> Single("Category:X"),
+        "cmlimit" -> Single("501"),
+        "cmpageid" -> Single("1.5")
+      ),
+      docs
+    ) shouldBe Vector(
+      Finding.OutOfRange("cmlimit", Members, limit, "501", RangeReason.Outside),
+      Finding.OutOfRange("cmpageid", Members, pageid, "1.5", RangeReason.NotWhole)
+    )
+    Explain.check(
+      members("cmtitle" -> Single("Category:X"), "cmlimit" -> Single("0")),
+      docs
+    ) shouldBe
+      Vector(Finding.OutOfRange("cmlimit", Members, limit, "0", RangeReason.Outside))
+  }
+
+  it should "take a namespace as a whole number or the all specifier" in {
+    val namespace = param(Members, "cmnamespace")
+    Explain.check(
+      members("cmtitle" -> Single("Category:X"), "cmnamespace" -> Single("*")),
+      docs
+    ) shouldBe empty
+    Explain.check(
+      members("cmtitle" -> Single("Category:X"), "cmnamespace" -> Multi(Seq("0", "main"))),
+      docs
+    ) shouldBe
+      Vector(Finding.OutOfRange("cmnamespace", Members, namespace, "main", RangeReason.NotWhole))
+  }
+
+  it should "check a generator's parameters under its prefix" in {
+    val request = ApiRequest(
+      "query",
+      "generator" -> Single("categorymembers"),
+      "gcmtitle" -> Single("Category:X"),
+      "gcmtype" -> Single("bogus")
+    )
+    Explain.check(request, docs) shouldBe
+      Vector(Finding.NotAllowed("gcmtype", Members, param(Members, "cmtype"), Vector("bogus")))
+    val typo = request.param("gcmtype", Single("page")).param("gcmtitel", Single("X"))
+    val findings = Explain.check(typo, docs)
+    findings.collect { case Finding.UnknownParameter(wire, path, s) =>
+      (wire, path, s.contains("gcmtitle"))
+    } shouldBe
+      Vector(("gcmtitel", Members, true))
+  }
+
+  it should "check the parameters of the main module" in {
+    Explain.check(valid.param("assert", Single("nobody")), docs) shouldBe
+      Vector(Finding.NotAllowed("assert", "main", param("main", "assert"), Vector("nobody")))
+  }
+
+  it should "name a finding by the wire name sent and the module's path" in {
+    val generator = ApiRequest("query", "generator" -> Single("search"))
+    val missing = Explain.check(generator, docs)
+    missing shouldBe Vector(
+      Finding.MissingRequired("gsrsearch", "query+search", param("query+search", "srsearch"))
+    )
+    missing.map(f => (f.wireName, f.path)) shouldBe Vector(("gsrsearch", "query+search"))
+    val main = Explain.check(valid.param("maxlag", Single("soon")), docs)
+    main.map(f => (f.wireName, f.path)) shouldBe Vector(("maxlag", "main"))
+    val action = Explain.check(ApiRequest("query", "pageids" -> Single("x")), docs)
+    action.map(f => (f.wireName, f.path)) shouldBe Vector(("pageids", "query"))
+  }
+
+  it should "leave the session's token to the session" in {
+    Explain.check(EditParams().title("Example").text("Text").toRequest, docs) shouldBe empty
+    Explain.check(ApiRequest("edit", "title" -> Single("Example")), docs) shouldBe
+      Vector(Finding.MissingRequired("token", "edit", param("edit", "token")))
+  }
+
+  it should "accept an internal value of a closed enumeration" in {
+    val request =
+      ApiRequest("query", "list" -> Single("examplelist"), "exmode" -> Single("internal"))
+    Explain.check(request, explain) shouldBe empty
+    Explain.check(request.param("exmode", Single("other")), explain) shouldBe
+      Vector(
+        Finding.NotAllowed("exmode", Examples, param(explain, Examples, "exmode"), Vector("other"))
+      )
+  }
+
+  it should "use the lower bounds, those of a caller without apihighlimits" in {
+    val count = param(explain, Examples, "excount")
+    val ids = param(explain, Examples, "exids")
+    def outOfRange(doc: ParamDoc, value: String, reason: RangeReason) =
+      Finding.OutOfRange(doc.wireName, Examples, doc, value, reason)
+    val request = ApiRequest(
+      "query",
+      "list" -> Single("examplelist"),
+      "excount" -> Single("11"),
+      "exids" -> Multi(Seq("1", "2", "3"))
+    )
+    Explain.check(request, explain) shouldBe
+      Vector(
+        outOfRange(count, "11", RangeReason.Outside),
+        Finding.TooManyValues("exids", Examples, ids, 3, 2)
+      )
+    Explain.check(request.param("excount", Single("-6")), explain) should contain(
+      outOfRange(count, "-6", RangeReason.Outside)
+    )
+    Explain.check(
+      request.param("excount", Single("+10")).param("exids", Single("0")),
+      explain
+    ) shouldBe
+      Vector(outOfRange(ids, "0", RangeReason.Outside))
+    Explain.check(request, explain, Limits.Low) shouldBe Explain.check(request, explain)
+  }
+
+  it should "use the higher bounds for a caller with apihighlimits" in {
+    val count = param(explain, Examples, "excount")
+    val ids = param(explain, Examples, "exids")
+    val request = ApiRequest(
+      "query",
+      "list" -> Single("examplelist"),
+      "excount" -> Single("100"),
+      "exids" -> Multi(Seq("1", "2", "3", "4"))
+    )
+    Explain.check(request, explain, Limits.High) shouldBe empty
+    Explain.check(
+      request.param("excount", Single("101")).param("exids", Multi(Seq("1", "2", "3", "4", "5"))),
+      explain,
+      Limits.High
+    ) shouldBe Vector(
+      Finding.OutOfRange("excount", Examples, count, "101", RangeReason.Outside),
+      Finding.TooManyValues("exids", Examples, ids, 5, 4)
+    )
+  }
+
+  it should "refuse 60 titles for a caller without apihighlimits and accept them with it" in {
+    val titles = ApiRequest("query", "titles" -> Multi((1 to 60).map(i => s"Example $i")))
+    val tooMany = Finding.TooManyValues("titles", "query", param("query", "titles"), 60, 50)
+    Explain.refusals(titles, docs) shouldBe Vector(tooMany)
+    Explain.refusals(titles, docs, Limits.Low) shouldBe Vector(tooMany)
+    Explain.refusals(titles, docs, Limits.High) shouldBe empty
+    Explain.check(titles, docs, Limits.High) shouldBe empty
+    val more = ApiRequest("query", "titles" -> Multi((1 to 501).map(i => s"Example $i")))
+    Explain.refusals(more, docs, Limits.High) shouldBe
+      Vector(Finding.TooManyValues("titles", "query", param("query", "titles"), 501, 500))
+    Explain(ApiError("toomanyvalues", "…"), titles, docs) shouldBe
+      Explanation(Vector(tooMany), Vector.empty)
+    Explain(ApiError("toomanyvalues", "…"), titles, docs, Limits.High) shouldBe Explanation.Empty
+  }
+
+  it should "bound a limit by its highMax for a caller with apihighlimits" in {
+    val limit = param(Members, "cmlimit")
+    val request = valid.param("cmlimit", Single("5000"))
+    Explain.check(request, docs) shouldBe
+      Vector(Finding.OutOfRange("cmlimit", Members, limit, "5000", RangeReason.Outside))
+    Explain.check(request, docs, Limits.High) shouldBe empty
+    Explain.check(valid.param("cmlimit", Single("5001")), docs, Limits.High) shouldBe
+      Vector(Finding.OutOfRange("cmlimit", Members, limit, "5001", RangeReason.Outside))
+  }
+
+  it should "carry no value of a secret parameter" in {
+    val secret = param(explain, Examples, "exsecret")
+    val sensitive = ApiRequest(
+      "query",
+      "list" -> Single("examplelist"),
+      "exsecret" -> Single("hunter2-private")
+    )
+    val found = Explain.check(sensitive, explain)
+    found shouldBe Vector(
+      Finding.NotAllowed("exsecret", Examples, secret, Vector(Finding.Redacted))
+    )
+    found.map(_.severity) shouldBe Vector(Severity.Refused)
+    found.mkString should not include "hunter2"
+    found.map(_.summary).mkString should not include "hunter2"
+    // A name ApiRequest.isSecret catches, whatever the docs say of it.
+    val age = param("checktoken", "maxtokenage")
+    val byName = Explain.check(
+      ApiRequest(
+        "checktoken",
+        "type" -> Single("csrf"),
+        "token" -> Single("abc+\\"),
+        "maxtokenage" -> Single("hunter2-age")
+      ),
+      docs
+    )
+    byName shouldBe Vector(
+      Finding.OutOfRange("maxtokenage", "checktoken", age, Finding.Redacted, RangeReason.NotWhole)
+    )
+    byName.map(_.severity) shouldBe Vector(Severity.Refused)
+    Explain
+      .check(
+        ApiRequest("checktoken", "type" -> Single("csrf"), "token" -> Single("x"))
+          .param("maxtokenage", Single("99999999999999999999")),
+        docs
+      )
+      .map(_.severity) shouldBe empty
+  }
+
+  "summary" should "name the severity, the wire name, the module and what is wrong" in {
+    val generator = ApiRequest(
+      "query",
+      "generator" -> Single("categorymembers"),
+      "gcmtitle" -> Single("Category:X"),
+      "gcmsort" -> Single("bogus")
+    )
+    val summary = Explain.check(generator, docs).map(_.summary)
+    summary should have size 1
+    summary.head should startWith("Refused gcmsort (query+categorymembers): ")
+    summary.head should include("\"bogus\"")
+    val unknown = Explain.check(members("cmtitel" -> Single("Category:X")), docs).map(_.summary)
+    unknown.head should startWith("Warned cmtitel (query+categorymembers): ")
+    unknown.head should include("cmtitle")
+    val long = Finding.OutOfRange(
+      "cmtitle",
+      Members,
+      param(bare, Members, "cmtitle"),
+      "x" * 500,
+      RangeReason.TooLong
+    )
+    long.summary.length should be < 120
+  }
+
+  it should "not require a templated parameter" in {
+    Explain.check(ApiRequest("query", "list" -> Single("examplelist")), explain) shouldBe empty
+    Explain.check(
+      ApiRequest("query", "list" -> Single("examplelist"), "excontent-main" -> Single("x")),
+      explain
+    ) shouldBe empty
+  }
+
+  it should "check a module of a set without text" in {
+    val title = param(bare, Members, "cmtitle")
+    val request = members("cmtype" -> Multi(Seq("page", "hidden")), "cmfrobnicate" -> Flag)
+    Explain.check(request, bare) shouldBe Vector(Finding.MissingRequired("cmtitle", Members, title))
+    Explain.check(request.param("cmtitle", Single("Category:X")), bare) shouldBe empty
+  }
+
+  it should "bound a value's length where the docs give one" in {
+    val title = param(bare, Members, "cmtitle")
+    val longInChars = "x" * 129
+    val longInBytes = "\u0416" * 128
+    Explain.check(members("cmtitle" -> Single("x" * 128)), bare) shouldBe empty
+    Explain.check(members("cmtitle" -> Single(longInChars)), bare) shouldBe
+      Vector(Finding.OutOfRange("cmtitle", Members, title, longInChars, RangeReason.TooLong))
+    Explain.check(members("cmtitle" -> Single(longInBytes)), bare) shouldBe
+      Vector(Finding.OutOfRange("cmtitle", Members, title, longInBytes, RangeReason.TooLong))
+  }
+
+  it should "not name a parameter of a module the docs do not know" in {
+    Explain.check(
+      ApiRequest("query", "list" -> Single("nosuchmodule"), "nsfoo" -> Single("1")),
+      docs
+    ) shouldBe empty
+    Explain.check(
+      valid.param("format", Single("json")).param("formatversion", Single("2")),
+      docs
+    ) shouldBe
+      empty
+  }
+
+  it should "check nothing of an action the docs do not know" in {
+    Explain.check(ApiRequest("nosuchaction", "anything" -> Single("1")), docs) shouldBe empty
+  }
+
+  /** Examples of MediaWiki's help that its own server refuses, with what the check finds and why.
+    * Kept by hand.
+    */
+  private lazy val Invalid: Map[(String, Int), Vector[Finding]] = Map(
+    // REL1_43 ApiEmailUser marks `subject` PARAM_REQUIRED, and its example sends none.
+    ("emailuser", 0) ->
+      Vector(Finding.MissingRequired("subject", "emailuser", param("emailuser", "subject")))
+  )
+
+  it should "accept every compiled example of MediaWiki's help" in {
+    val all = CoreExamples.all ++ WikibaseExamples.all ++ WikimediaExamples.all
+    all.size should be >= 223
+    val refused = all.flatMap { (path, i, query, build) =>
+      val findings = Explain.check(build(), docs)
+      Option.when(findings != Invalid.getOrElse((path, i), Vector.empty)) {
+        s"$path #$i: $query: $findings"
+      }
+    }
+    refused shouldBe empty
+  }
+
+  it should "list in Invalid only examples it has" in {
+    val keys = (CoreExamples.all ++ WikibaseExamples.all ++ WikimediaExamples.all)
+      .map((path, i, _, _) => (path, i))
+      .toSet
+    Invalid.keySet.diff(keys) shouldBe empty
+  }
+
+  private val badSort = valid.param("cmsort", Single("bogus"))
+  private val badSortFinding =
+    Finding.NotAllowed("cmsort", Members, param(Members, "cmsort"), Vector("bogus"))
+
+  "apply" should "explain a badvalue error" in {
+    Explain(ApiError("badvalue", "…"), bad, docs).isEmpty shouldBe false
+    Explain(ApiError("badvalue", "…"), badSort, docs) shouldBe
+      Explanation(Vector(badSortFinding), Vector.empty)
+  }
+
+  it should "list warned findings apart from the causes" in {
+    val request = badSort.param("cmtype", Multi(Seq("page", "bogus")))
+    Explain(ApiError("badvalue", "…"), request, docs) shouldBe Explanation(
+      Vector(badSortFinding),
+      Vector(Finding.NotAllowed("cmtype", Members, param(Members, "cmtype"), Vector("bogus")))
+    )
+    Explain(ApiError("badvalue", "…"), bad, docs).causes shouldBe empty
+  }
+
+  it should "explain an error whose code starts with unknown_" in {
+    Explain(ApiError("unknown_action", "…"), badSort, docs).causes shouldBe Vector(badSortFinding)
+  }
+
+  it should "explain an unknown action as an unknown value of main's action" in {
+    val action = param("main", "action")
+    val explanation = Explain(ApiError("unknown_action", "…"), ApiRequest("qeury"), docs)
+    explanation.warnings shouldBe empty
+    explanation.causes match
+      case Vector(Finding.UnknownValue(wire, path, p, value, suggestions)) =>
+        (wire, path) shouldBe ("action", "main")
+        p shouldBe action
+        value shouldBe "qeury"
+        suggestions should contain("query")
+        suggestions.size should be <= 3
+      case other => fail(s"not one unknown value: $other")
+    explanation.causes.map(_.severity) shouldBe Vector(Severity.Refused)
+    Explain(ApiError("badvalue", "…", Some("main")), ApiRequest("qeury"), docs).causes should
+      have size 1
+  }
+
+  it should "not call an action unknown for an error that is not about it" in {
+    Explain(ApiError("badvalue", "…"), ApiRequest("qeury"), docs).isEmpty shouldBe true
+    Explain(ApiError("missingparam", "…"), ApiRequest("qeury"), docs).isEmpty shouldBe true
+  }
+
+  it should "explain an error whose other messages hold a validation code" in {
+    val others = List(ApiMessage("badvalue", "…", None, ujson.Null))
+    Explain(ApiError("internal", "…", others = others), badSort, docs).causes shouldBe
+      Vector(badSortFinding)
+  }
+
+  it should "say nothing for an error that is not about parameters" in {
+    Explain(ApiError("permissiondenied", "…"), badSort, docs) shouldBe Explanation.Empty
+  }
+
+  it should "never read the error's text" in {
+    Explain(ApiError("badvalue", "cmtitle"), valid, docs) shouldBe Explanation.Empty
+  }
+
+  "ValidationCodes" should "hold the codes of parameter validation" in {
+    Explain.ValidationCodes should contain allOf (
+      "badvalue",
+      "missingparam",
+      "paramempty",
+      "toomanyvalues",
+      "badinteger",
+      "outofrange",
+      "badtimestamp",
+      "badexpiry",
+      "baduser",
+      "notmulti",
+      "maxbytes",
+      "maxchars"
+    )
+    Explain.ValidationCodes should not contain "permissiondenied"
+  }

@@ -135,13 +135,14 @@ Tools check what they can, on the whole build;
 The request classes under `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated` and
 their examples under `core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated` are
 generated from the snapshots in `snapshots/`, and so are the docs resources under
-`apidocs/src/main/resources/`. A generated file is never edited by hand: change the
+`apidocs/src/main/resources/` and MediaWiki's examples as code under
+`apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`. A generated file is never edited by hand: change the
 snapshot or the generator, run `sbt generateModules`, and open the result as a pull request of its
 own, apart from the hand-written change ([Pull requests](#pull-requests)). A snapshot file is never edited by hand either: it is what the
 crawl recorded.
 
-`sbt generateModules` runs the `codegen` project (`codegen/run generate`), then `scalafmtAll`. For
-every `snapshots/{set}/` that has a `set.json` it writes one `{Module}Params.scala` per module that
+`sbt generateModules` runs the `codegen` project (`codegen/run generate`), then the `apidocsGen`
+project (`apidocsGen/run`), then `scalafmtAll`. For every `snapshots/{set}/` that has a `set.json` it writes one `{Module}Params.scala` per module that
 is neither internal nor a format, the set's registry (`ModuleRegistry` for `core`) and, under the
 set's `testOutput`, `{registry}Examples.scala`; when `set.json` names a `docsOutput`, it also
 writes the set's docs resource `docs.json` there. Each `.scala` file starts with a header that names
@@ -149,12 +150,24 @@ its snapshot file. The scaladoc of a generated class (the class, its setters, it
 `@param` lines of its `apply`) is the module's recorded help, beside the generated facts (wire name,
 type, limits, default); a set recorded without help has the facts only. `docs.json` holds, for each
 generated module, its code names (class, setters, enum cases), the facts of its parameters and the
-text of its help, in a form a program reads; it is the resource of the project `apidocs`
-(`mediawiki4s-apidocs`), which has no code yet and is not published. Everything is checked before
-anything is written: the generator changes only `.scala` files in its output directories and
+text of its help, in a form a program reads; it is the resource of the published project `apidocs`
+(`mediawiki4s-apidocs`), whose code (`ApiDocs`, `Snippet`, `Explain`) is hand-written. Everything
+is checked before anything is written: the generator changes only `.scala` files in its output directories and
 `docs.json` in a `docsOutput`, removes the ones it no longer generates, and stops on a `.scala`
 file there without its header, on a symbolic link and on file names that differ only in case. The
 same snapshot, name files and generator give byte-identical files.
+
+`apidocsGen` then reads the fresh `docs.json` of the built-in sets, those of `ApiDocs.Sets`
+(`core`, `wikibase` and `wikimedia`; not every set with a `docsOutput`), and writes each one's
+examples (those of its help, without the ones `droppedExamples` lists or `excludedExamples` names)
+as code: `{Set}Examples.scala` under `apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated`,
+one entry per example, its query and a function that builds it through `Snippet`. It rewrites a file
+only when its code changed, compared without layout, so a formatted file is left as it is.
+`ExamplesSpec` compiles them and checks that each builds exactly its query's parameters with its
+action's post, write and token type; an example that cannot (none today) goes in its
+`Unreproducible` table with the reason. `ExplainSpec` checks that `Explain.check` finds nothing in
+any example but those of its `Invalid` table (`emailuser#0`, whose required `subject` MediaWiki's
+own example leaves out).
 
 `snapshots/{set}/` holds `set.json` (hand-kept), `manifest.json`, one normalised
 `modules/{path}.json` per module, with sorted keys and without help texts, and one
@@ -309,6 +322,19 @@ Create `snapshots/{set}/set.json` with:
 Then run `sbt "snapshotParamInfo {set} {endpoint}"` (its User-Agent names the project page as
 the contact; `MEDIAWIKI4S_USER_AGENT` overrides it), then `sbt generateModules`. The generator and the `generated` job pick the set up without a change; the
 `Snapshot refresh` workflow records `core` only.
+
+A set with a `docsOutput` gets its `docs.json`, but `ApiDocs()` reads it, and `apidocsGen` writes
+and the specs check its examples, only once the set is registered as a built-in set, in the same
+pull request as its first `docs.json`:
+
+1. add its name to `ApiDocs.Sets` (`apidocs/src/main/scala/ua/org/wikimedia/mediawiki4s/apidocs/ApiDocs.scala`),
+   in the order `ApiDocs()` searches the sets: `WriteExamples` then writes its
+   `{Set}Examples.scala` beside the others;
+2. put its pack on `apidocs`' test classpath in `build.sbt` (`.dependsOn(core, extWikibase % Test,
+   extWikimedia % Test, …)`), so its examples, which build the pack's classes, compile;
+3. add its `{Set}Examples.all` to `all` in `ExamplesSpec` and to the two lists of every set's
+   examples in `ExplainSpec`;
+4. run `sbt generateModules` and commit the new examples file with the rest.
 
 ### Adding a field to a selection
 
