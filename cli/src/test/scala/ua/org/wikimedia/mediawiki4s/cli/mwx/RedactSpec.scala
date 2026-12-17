@@ -34,3 +34,39 @@ class RedactSpec extends AnyFlatSpec with Matchers:
     Redact.line(withToken, Facts.default) shouldBe "edit token=<redacted>"
     Redact.line(ApiRequest("query"), Facts.default) shouldBe "query"
   }
+
+  it should "cut a long value to its first 60 characters and its length" in {
+    val long = "a" * 100
+    Redact.line(
+      ApiRequest("parse", Vector("text" -> ParamValue.Single(long))),
+      Facts.default
+    ) shouldBe
+      s"parse text=${"a" * 60}…(100 chars)"
+  }
+
+  "Redact.value" should "hide a secret by name or by the docs, whatever its length" in {
+    Redact.value("lgpassword", "v4lue", Facts.default) shouldBe "<redacted>"
+    Redact.value("csrftoken", "t" * 100, Facts.default) shouldBe "<redacted>"
+    Redact.value("retype", "v4lue", Facts.default) shouldBe "<redacted>"
+  }
+
+  it should "keep a value of 80 characters whole and cut a longer one" in {
+    Redact.value("text", "b" * 80, Facts.default) shouldBe "b" * 80
+    Redact.value("text", "b" * 81, Facts.default) shouldBe s"${"b" * 60}…(81 chars)"
+  }
+
+  it should "count and cut a value by characters, never inside one" in {
+    val clef = "\uD834\uDD1E" // one character outside the BMP, two UTF-16 units
+    Redact.value("text", clef * 81, Facts.default) shouldBe s"${clef * 60}…(81 chars)"
+    Redact.value("text", clef * 80, Facts.default) shouldBe clef * 80
+  }
+
+  "Redact.hiddenIn" should "hide a name the docs mark sensitive in the request's layout" in {
+    // Every recorded sensitive parameter is also a secret by name, so a name the layout does not
+    // own shows the rule's other half: it is shown.
+    val hidden = Redact.hiddenIn(Some("login"), Vector("lgname" -> "ExampleBot"), Facts.default)
+    hidden("lgpassword") shouldBe true
+    hidden("lgname") shouldBe false
+    Redact.hiddenIn(Some("no-such-action"), Vector.empty, Facts.default)("lgtoken") shouldBe true
+    Redact.hiddenIn(None, Vector.empty, Facts.default)("title") shouldBe false
+  }

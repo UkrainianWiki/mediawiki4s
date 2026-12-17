@@ -72,3 +72,13 @@ class StopSignalSpec extends AnyFlatSpec with Matchers:
     stop.duringWrites(stop.stopIfWriting()) shouldBe true
     stop.stoppedWith shouldBe None
   }
+
+  it should "record no code for a press after a stop requested without one" in {
+    val stop = StopSignal()
+    stop.duringWrites {
+      stop.requestStop()
+      stop.stopIfWriting(CtrlC.TermCode) shouldBe false
+    }
+    stop.requested shouldBe true
+    stop.stoppedWith shouldBe None
+  }

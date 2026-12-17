@@ -10,9 +10,10 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.apidocs.Layout
 
 /** How the tool's values show a secret: the one rule behind the texts of `Built`, `Replayed`,
-  * `Word` and `Command`, and of a request the tool prints ([[line]]). A parameter is hidden when
-  * `ApiRequest.isSecret` holds for its name, or when the caller knows it as secret (a name the docs
-  * mark sensitive, a value read from the environment); its value is shown as `<redacted>`.
+  * `Word` and `Command`, of a request the tool prints ([[line]]) and of the trace's exchanges
+  * ([[value]], [[hiddenIn]]). A parameter is hidden when `ApiRequest.isSecret` holds for its name,
+  * or when the caller knows it as secret (a name the docs mark sensitive, a value read from the
+  * environment); its value is shown as `<redacted>`.
   *
   * Each text it gives avoids starting with a case class's `{prefix}(`, which ScalaTest's prettifier
   * would take for a default text and replace with the raw fields.
@@ -64,24 +65,53 @@ object Redact:
       s"$name$NameEnd${ApiRequest.Redacted}"
     case _ => text
 
+  /** The longest value shown whole, in characters. */
+  private val LongValue = 80
+
+  /** How many characters of a longer value are shown. */
+  private val ShownStart = 60
+
+  /** A value as a trace or a printed request shows it: `<redacted>` when `secret`, else whole up to
+    * 80 characters, a longer one as its first 60, `…` and its length (`({n} chars)`). Characters
+    * are code points, so a cut never splits one.
+    */
+  private[mwx] def value(value: String, secret: Boolean): String =
+    val length = value.codePointCount(0, value.length)
+    if secret then ApiRequest.Redacted
+    else if length <= LongValue then value
+    else s"${value.substring(0, value.offsetByCodePoints(0, ShownStart))}…($length chars)"
+
+  /** A value of `name` outside any request: hidden when the name is a secret by name or a parameter
+    * of that wire name is sensitive in any module of the docs; else as [[value]] shows it.
+    */
+  def value(name: String, value: String, facts: Facts): String =
+    this.value(value, ApiRequest.isSecret(name) || facts.sensitiveNames(name))
+
+  /** Which names of a request are hidden: a secret by name, or a parameter the docs mark sensitive
+    * in the request's layout (`wires` its parameters as sent, `action` excluded). When the docs do
+    * not know the action, a name sensitive in any module ([[value]]'s rule outside a request).
+    */
+  private[mwx] def hiddenIn(
+      action: Option[String],
+      wires: Vector[(String, String)],
+      facts: Facts
+  ): String => Boolean =
+    val layout = Layout(action, wires, facts.docs)
+    if layout.action.isEmpty then name => ApiRequest.isSecret(name) || facts.sensitiveNames(name)
+    else name => ParamReader.secret(name, layout.lookup(name).map(_.doc))
+
   /** The request as one line, `{action} name=value …` in the request's order, then each file part
     * as `name=({n} bytes)`, then `token=<redacted>` when the session would fill a token. The value
-    * of a secret is `<redacted>`: a secret by name, a parameter the docs mark sensitive in the
-    * request's layout, or one of `secrets`. A flag is its bare name.
+    * of a secret is `<redacted>` ([[hiddenIn]], or one of `secrets`), a long value is cut
+    * ([[value]]), and a flag is its bare name.
     */
   def line(request: ApiRequest, facts: Facts, secrets: Set[String]): String =
-    val layout =
-      Layout(
-        Some(request.action),
-        request.params.map((name, value) => name -> Replay.wire(value)),
-        facts.docs
-      )
-    def secret(name: String) =
-      secrets(name) || ParamReader.secret(name, layout.lookup(name).map(_.doc))
-    val params = request.params.map {
-      case (name, ParamValue.Flag)   => name
-      case (name, _) if secret(name) => s"$name$NameEnd${ApiRequest.Redacted}"
-      case (name, value)             => s"$name$NameEnd${Replay.wire(value)}"
+    val wires = request.params.map((name, value) => name -> Replay.wire(value))
+    val hiddenByDocs = hiddenIn(Some(request.action), wires, facts)
+    val params = request.params.zip(wires).map {
+      case ((name, ParamValue.Flag), _) => name
+      case ((name, _), (_, wire))       =>
+        s"$name$NameEnd${value(wire, secrets(name) || hiddenByDocs(name))}"
     }
     val files = request.files.map(part => s"${part.name}$NameEnd(${part.bytes.length} bytes)")
     val filled = request.token

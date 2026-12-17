@@ -231,7 +231,16 @@ object Run:
             onDryRun = sent => io.err(DryRunPrefix + Redact.line(sent, facts, built.secrets))
           )
           val config = maxLag.fold(base)(seconds => base.copy(maxLag = Some(seconds)))
-          send(Wiki[Identity](config, backend), request, credentials, dryRun, resume)
+          send(Wiki[Identity](config, traced), request, credentials, dryRun, resume)
+
+    /** The backend, wrapped in a [[TraceBackend]] writing to stderr with `--trace`, timed by the
+      * runtime's clock.
+      */
+    private def traced: Backend[Identity] =
+      if options.trace == TraceLevel.Off then backend
+      else
+        val runtime = summon[ApiRuntime[Identity]]
+        TraceBackend(backend, options.trace, facts, io.err, () => runtime.monotonic.toMillis)
 
     /** The findings of the request against the recorded docs, on stderr; exit 1 when the wiki would
       * refuse it.

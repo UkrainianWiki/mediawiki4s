@@ -20,6 +20,10 @@ final class Facts(val docs: ApiDocs, val modules: ModuleSet):
   def action(path: String): Option[ModuleDoc] =
     docs.module(path).filter(_.group == Facts.ActionGroup)
 
+  /** The wire names of the parameters any module of the docs marks sensitive, read on first use. */
+  lazy val sensitiveNames: Set[String] =
+    docs.modules.flatMap(_.parameters.filter(_.sensitive).map(_.wireName)).toSet
+
 object Facts:
 
   private val ActionGroup = "action"
