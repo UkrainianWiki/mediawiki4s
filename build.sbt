@@ -235,17 +235,18 @@ addCommandAlias("coverageReport", "codegen/run coverage")
 addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 
 // The API's own documentation of every generated module, read at run time from the docs resources
-// that sbt generateModules writes to apidocs/src/main/resources (one docs.json per set), and its
-// text as plain text or Markdown. Not published yet.
+// that sbt generateModules writes to apidocs/src/main/resources (one docs.json per set), its text as
+// plain text or Markdown, a request as code over the generated classes, and the check of a request
+// against the recorded parameters.
 lazy val apidocs = project
   .in(file("apidocs"))
   // The packs only for the tests: the generated examples of their sets build their classes.
   .dependsOn(core % "compile->compile;test->test", extWikibase % Test, extWikimedia % Test)
   .settings(
-    compatNotPublished,
+    compatSettings,
     styleChecks,
     name := "mediawiki4s-apidocs",
-    publish / skip := true,
+    description := "Help text, code names, snippets and error explanations for the MediaWiki API modules of mediawiki4s",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
@@ -269,7 +270,7 @@ lazy val apidocsGen = project
 // Unpublished: the snippets of the README and the migration guide, compiled and never run.
 lazy val examples = project
   .in(file("examples"))
-  .dependsOn(core % "compile->compile;test->test", cats, extWikibase, extWikimedia)
+  .dependsOn(core % "compile->compile;test->test", cats, extWikibase, extWikimedia, apidocs)
   .settings(
     compatNotPublished,
     styleChecks,

@@ -1,6 +1,6 @@
 # Compatibility
 
-This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase` and `-ext-wikimedia`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
+This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia` and `-apidocs`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
 
 ## Versions
 
@@ -8,7 +8,7 @@ Every artifact of a release has the same version, and a classpath holds them at 
 
 ## Scheme
 
-The versions follow `early-semver`. Before `1.0.0`, `0.y.z` to `0.y.(z+1)` is binary and TASTy compatible and `0.(y+1).0` may break. From `1.0.0`, only a new major version may break.
+The versions follow `early-semver`. Before `1.0.0`, `0.y.z` to `0.y.(z+1)` is binary and TASTy compatible and `0.(y+1).0` may break. From `1.0.0`, only a new major version may break. Before 1.0, breaking changes are expected: a `0.(y+1).0` release makes them whenever they are needed.
 
 ## What "typed" promises
 
@@ -31,7 +31,8 @@ These wait for a breaking version: a removed or renamed module, method or enum c
 - Source compatibility: a new enum case can make a `match` without a default non-exhaustive.
 - A new field of a fixed row is a breaking change and is made only in a breaking version; a selection gains new fields without breaking a caller who did not select them.
 - What a wiki answers.
-- `codegen`, `smoke`, `examples`, the bots under `bots/` and the layout of `snapshots/`.
+- `codegen`, `apidocsGen`, `smoke`, `examples`, the bots under `bots/` and the layout of `snapshots/`.
+- In `mediawiki4s-apidocs`: the layout of the docs resource (`docs.json`), the exact text a snippet is written in (a snippet, with `Snippet.Prelude` and the imports its header names, compiles against the generated classes of the same version and builds the same request; its layout and comments may change), the text of the help (it follows the wiki's messages and changes with a snapshot refresh) and the order of the findings.
 
 ## Platforms
 

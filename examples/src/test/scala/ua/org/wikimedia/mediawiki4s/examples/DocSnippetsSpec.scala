@@ -89,6 +89,7 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
       "Logging in and editing",
       "Three response tiers",
       "Extension packs",
+      "API help and request checks",
       "Etiquette defaults",
       "Compatibility",
       "Not in scope",
