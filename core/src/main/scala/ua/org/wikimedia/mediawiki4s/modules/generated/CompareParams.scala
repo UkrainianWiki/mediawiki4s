@@ -12,7 +12,19 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `compare`. */
+/** Get the difference between two pages.
+  *
+  * A revision number, a page title, a page ID, text, or a relative reference for both "from" and
+  * "to" must be passed.
+  *
+  * Parameters of `compare`.
+  *
+  * Examples:
+  *   - `action=compare&fromrev=1&torev=2`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Compare]]
+  */
 final class CompareParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): CompareParams =
@@ -21,96 +33,165 @@ final class CompareParams private (private val underlying: Vector[(String, Param
   private def without(name: String): CompareParams =
     new CompareParams(ParamsSupport.drop(underlying, name))
 
-  /** `fromtitle`: string. */
+  /** First title to compare.
+    *
+    * `fromtitle`: string.
+    */
   def fromtitle(value: String): CompareParams = withParam("fromtitle", ParamValue.Single(value))
 
-  /** `fromid`: integer. */
+  /** First page ID to compare.
+    *
+    * `fromid`: integer.
+    */
   def fromid(value: Long): CompareParams = withParam("fromid", ParamValue.Single(value.toString))
 
-  /** `fromrev`: integer. */
+  /** First revision to compare.
+    *
+    * `fromrev`: integer.
+    */
   def fromrev(value: Long): CompareParams = withParam("fromrev", ParamValue.Single(value.toString))
 
-  /** `fromslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Override content of the revision specified by `fromtitle`, `fromid` or `fromrev`.
+    *
+    * This parameter specifies the slots that are to be modified. Use `fromtext-{slot}`,
+    * `fromcontentmodel-{slot}`, and `fromcontentformat-{slot}` to specify content for each slot.
+    *
+    * `fromslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def fromslots(values: (String | CompareParams.Fromslots)*): CompareParams =
     withParam("fromslots", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `frompst`: boolean. */
+  /** Do a pre-save transform on `fromtext-{slot}`.
+    *
+    * `frompst`: boolean.
+    */
   def frompst(): CompareParams = withParam("frompst", ParamValue.Flag)
 
   /** `frompst` when `on`, else left out. */
   def frompst(on: Boolean): CompareParams =
     if on then withParam("frompst", ParamValue.Flag) else without("frompst")
 
-  /** `fromtext`: text. */
+  /** Specify `fromslots=main` and use `fromtext-main` instead.
+    *
+    * `fromtext`: text.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def fromtext(value: String): CompareParams = withParam("fromtext", ParamValue.Single(value))
 
-  /** `fromcontentformat`: enum. */
+  /** Specify `fromslots=main` and use `fromcontentformat-main` instead.
+    *
+    * `fromcontentformat`: enum.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def fromcontentformat(value: String | CompareParams.Fromcontentformat): CompareParams =
     withParam("fromcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `fromcontentmodel`: enum. */
+  /** Specify `fromslots=main` and use `fromcontentmodel-main` instead.
+    *
+    * `fromcontentmodel`: enum.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def fromcontentmodel(value: String | CompareParams.Fromcontentmodel): CompareParams =
     withParam("fromcontentmodel", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `fromsection`: string. */
+  /** Only use the specified section of the specified 'from' content.
+    *
+    * `fromsection`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def fromsection(value: String): CompareParams = withParam("fromsection", ParamValue.Single(value))
 
-  /** `totitle`: string. */
+  /** Second title to compare.
+    *
+    * `totitle`: string.
+    */
   def totitle(value: String): CompareParams = withParam("totitle", ParamValue.Single(value))
 
-  /** `toid`: integer. */
+  /** Second page ID to compare.
+    *
+    * `toid`: integer.
+    */
   def toid(value: Long): CompareParams = withParam("toid", ParamValue.Single(value.toString))
 
-  /** `torev`: integer. */
+  /** Second revision to compare.
+    *
+    * `torev`: integer.
+    */
   def torev(value: Long): CompareParams = withParam("torev", ParamValue.Single(value.toString))
 
-  /** `torelative`: enum. */
+  /** Use a revision relative to the revision determined from `fromtitle`, `fromid` or `fromrev`.
+    * All of the other 'to' options will be ignored.
+    *
+    * `torelative`: enum.
+    */
   def torelative(value: CompareParams.Torelative): CompareParams =
     withParam("torelative", ParamValue.Single(value.wire))
 
-  /** `toslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Override content of the revision specified by `totitle`, `toid` or `torev`.
+    *
+    * This parameter specifies the slots that are to be modified. Use `totext-{slot}`,
+    * `tocontentmodel-{slot}`, and `tocontentformat-{slot}` to specify content for each slot.
+    *
+    * `toslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def toslots(values: (String | CompareParams.Toslots)*): CompareParams =
     withParam("toslots", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `topst`: boolean. */
+  /** Do a pre-save transform on `totext`.
+    *
+    * `topst`: boolean.
+    */
   def topst(): CompareParams = withParam("topst", ParamValue.Flag)
 
   /** `topst` when `on`, else left out. */
   def topst(on: Boolean): CompareParams =
     if on then withParam("topst", ParamValue.Flag) else without("topst")
 
-  /** `totext`: text. */
+  /** Specify `toslots=main` and use `totext-main` instead.
+    *
+    * `totext`: text.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def totext(value: String): CompareParams = withParam("totext", ParamValue.Single(value))
 
-  /** `tocontentformat`: enum. */
+  /** Specify `toslots=main` and use `tocontentformat-main` instead.
+    *
+    * `tocontentformat`: enum.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def tocontentformat(value: String | CompareParams.Tocontentformat): CompareParams =
     withParam("tocontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `tocontentmodel`: enum. */
+  /** Specify `toslots=main` and use `tocontentmodel-main` instead.
+    *
+    * `tocontentmodel`: enum.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def tocontentmodel(value: String | CompareParams.Tocontentmodel): CompareParams =
     withParam("tocontentmodel", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `tosection`: string. */
+  /** Only use the specified section of the specified 'to' content.
+    *
+    * `tosection`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def tosection(value: String): CompareParams = withParam("tosection", ParamValue.Single(value))
 
-  /** `prop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which pieces of information to get.
+    *
+    * `prop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `diff|ids|title`.
     */
   @varargs
   def prop(values: CompareParams.Prop*): CompareParams =
     withParam("prop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `slots`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Return individual diffs for these slots, rather than one combined diff for all slots.
+    *
+    * `slots`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def slots(values: (String | CompareParams.Slots)*): CompareParams =
     withParam("slots", ParamValue.Multi(values.map(ParamsSupport.wire)))
@@ -118,48 +199,81 @@ final class CompareParams private (private val underlying: Vector[(String, Param
   /** `slots` = `*`: every value. */
   def slotsAll(): CompareParams = withParam("slots", ParamValue.Single("*"))
 
-  /** `difftype`: enum; default `table`. */
+  /** Return the comparison formatted as inline HTML.
+    *
+    * `difftype`: enum; default `table`.
+    */
   def difftype(value: CompareParams.Difftype): CompareParams =
     withParam("difftype", ParamValue.Single(value.wire))
 
-  /** `fromtext-{slot}`: text. */
+  /** Text of the specified slot. If omitted, the slot is removed from the revision.
+    *
+    * `fromtext-{slot}`: text.
+    */
   def fromtextSlot(slot: String, value: String): CompareParams =
     withParam("fromtext-" + slot, ParamValue.Single(value))
 
-  /** `fromsection-{slot}`: string. */
+  /** When `fromtext-{slot}` is the content of a single section, this is the section identifier. It
+    * will be merged into the revision specified by `fromtitle`, `fromid` or `fromrev` as if for a
+    * section edit.
+    *
+    * `fromsection-{slot}`: string.
+    */
   def fromsectionSlot(slot: String, value: String): CompareParams =
     withParam("fromsection-" + slot, ParamValue.Single(value))
 
-  /** `fromcontentformat-{slot}`: enum. */
+  /** Content serialization format of `fromtext-{slot}`.
+    *
+    * `fromcontentformat-{slot}`: enum.
+    */
   def fromcontentformatSlot(
       slot: String,
       value: String | CompareParams.FromcontentformatSlot
   ): CompareParams =
     withParam("fromcontentformat-" + slot, ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `fromcontentmodel-{slot}`: enum. */
+  /** Content model of `fromtext-{slot}`. If not supplied, it will be guessed based on the other
+    * parameters.
+    *
+    * `fromcontentmodel-{slot}`: enum.
+    */
   def fromcontentmodelSlot(
       slot: String,
       value: String | CompareParams.FromcontentmodelSlot
   ): CompareParams =
     withParam("fromcontentmodel-" + slot, ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `totext-{slot}`: text. */
+  /** Text of the specified slot. If omitted, the slot is removed from the revision.
+    *
+    * `totext-{slot}`: text.
+    */
   def totextSlot(slot: String, value: String): CompareParams =
     withParam("totext-" + slot, ParamValue.Single(value))
 
-  /** `tosection-{slot}`: string. */
+  /** When `totext-{slot}` is the content of a single section, this is the section identifier. It
+    * will be merged into the revision specified by `totitle`, `toid` or `torev` as if for a section
+    * edit.
+    *
+    * `tosection-{slot}`: string.
+    */
   def tosectionSlot(slot: String, value: String): CompareParams =
     withParam("tosection-" + slot, ParamValue.Single(value))
 
-  /** `tocontentformat-{slot}`: enum. */
+  /** Content serialization format of `totext-{slot}`.
+    *
+    * `tocontentformat-{slot}`: enum.
+    */
   def tocontentformatSlot(
       slot: String,
       value: String | CompareParams.TocontentformatSlot
   ): CompareParams =
     withParam("tocontentformat-" + slot, ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `tocontentmodel-{slot}`: enum. */
+  /** Content model of `totext-{slot}`. If not supplied, it will be guessed based on the other
+    * parameters.
+    *
+    * `tocontentmodel-{slot}`: enum.
+    */
   def tocontentmodelSlot(
       slot: String,
       value: String | CompareParams.TocontentmodelSlot
@@ -540,15 +654,40 @@ object CompareParams:
 
   /** Values of `prop`. */
   enum Prop extends WireValue:
+    /** The comment on the 'from' and 'to' revisions. If the comment has been revision deleted, a
+      * `fromcommenthidden` or `tocommenthidden` property will be returned.
+      */
     case Comment
+
+    /** The diff HTML. */
     case Diff
+
+    /** The size of the diff HTML, in bytes. */
     case Diffsize
+
+    /** The page and revision IDs of the 'from' and 'to' revisions. */
     case Ids
+
+    /** The parsed comment on the 'from' and 'to' revisions. If the comment has been revision
+      * deleted, a `fromcommenthidden` or `tocommenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** The revision IDs of the revision previous to 'from' and after 'to', if any. */
     case Rel
+
+    /** The size of the 'from' and 'to' revisions. */
     case Size
+
+    /** The timestamp of the 'from' and 'to' revisions. */
     case Timestamp
+
+    /** The page titles of the 'from' and 'to' revisions. */
     case Title
+
+    /** The username and ID of the 'from' and 'to' revisions. If the user has been revision deleted,
+      * a `fromuserhidden` or `touserhidden` property will be returned.
+      */
     case User
     def wire: String = CompareParams.Prop.wires(ordinal)
 

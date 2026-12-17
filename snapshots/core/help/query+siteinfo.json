@@ -1,0 +1,680 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+siteinfo-summary",
+        "params": [
+          "si",
+          "siteinfo",
+          "query+siteinfo"
+        ]
+      },
+      {
+        "key": "apihelp-query+siteinfo-extended-description",
+        "params": [
+          "si",
+          "siteinfo",
+          "query+siteinfo"
+        ]
+      }
+    ],
+    "text": "Return general information about the site.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+siteinfo-example-simple",
+            "params": [
+              "si",
+              "siteinfo",
+              "query+siteinfo"
+            ]
+          }
+        ],
+        "text": "Fetch site information."
+      },
+      "query": "action=query&meta=siteinfo&siprop=general|namespaces|namespacealiases|statistics"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+siteinfo-example-interwiki",
+            "params": [
+              "si",
+              "siteinfo",
+              "query+siteinfo"
+            ]
+          }
+        ],
+        "text": "Fetch a list of local interwiki prefixes."
+      },
+      "query": "action=query&meta=siteinfo&siprop=interwikimap&sifilteriw=local"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+siteinfo-example-replag",
+            "params": [
+              "si",
+              "siteinfo",
+              "query+siteinfo"
+            ]
+          }
+        ],
+        "text": "Check the current replication lag."
+      },
+      "query": "action=query&meta=siteinfo&siprop=dbrepllag&sishowalldb="
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Siteinfo"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+siteinfo-param-prop",
+            "params": [
+              "si",
+              "prop",
+              "siteinfo",
+              "query+siteinfo"
+            ]
+          }
+        ],
+        "text": "Which information to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-autocreatetempuser",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "autocreatetempuser"
+                ]
+              }
+            ],
+            "text": "Returns configuration for the automatic creation of temporary user accounts (also known as IP masking)."
+          },
+          "value": "autocreatetempuser"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-autopromote",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "autopromote"
+                ]
+              }
+            ],
+            "text": "Returns the automatic promotion configuration."
+          },
+          "value": "autopromote"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-autopromoteonce",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "autopromoteonce"
+                ]
+              }
+            ],
+            "text": "Returns the automatic promotion configuration that are only done once."
+          },
+          "value": "autopromoteonce"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-clientlibraries",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "clientlibraries"
+                ]
+              }
+            ],
+            "text": "Returns client-side libraries installed on the wiki"
+          },
+          "value": "clientlibraries"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-dbrepllag",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "dbrepllag"
+                ]
+              }
+            ],
+            "text": "Returns database server with the highest replication lag."
+          },
+          "value": "dbrepllag"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-defaultoptions",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "defaultoptions"
+                ]
+              }
+            ],
+            "text": "Returns the default values for user preferences."
+          },
+          "value": "defaultoptions"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-extensions",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "extensions"
+                ]
+              }
+            ],
+            "text": "Returns extensions installed on the wiki."
+          },
+          "value": "extensions"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-extensiontags",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "extensiontags"
+                ]
+              }
+            ],
+            "text": "Returns a list of parser extension tags."
+          },
+          "value": "extensiontags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-fileextensions",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "fileextensions"
+                ]
+              }
+            ],
+            "text": "Returns list of file extensions (file types) allowed to be uploaded."
+          },
+          "value": "fileextensions"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-functionhooks",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "functionhooks"
+                ]
+              }
+            ],
+            "text": "Returns a list of parser function hooks."
+          },
+          "value": "functionhooks"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-general",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "general"
+                ]
+              }
+            ],
+            "text": "Overall system information."
+          },
+          "value": "general"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-interwikimap",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "interwikimap"
+                ]
+              }
+            ],
+            "text": "Returns interwiki map (optionally filtered, optionally localised by using <var>siinlanguagecode</var>)."
+          },
+          "value": "interwikimap"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-languages",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "languages"
+                ]
+              }
+            ],
+            "text": "Returns a list of languages MediaWiki supports (optionally localised by using <var>siinlanguagecode</var>)."
+          },
+          "value": "languages"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-languagevariants",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "languagevariants"
+                ]
+              }
+            ],
+            "text": "Returns a list of language codes for which [[mw:Special:MyLanguage/LanguageConverter|LanguageConverter]] is enabled, and the variants supported for each."
+          },
+          "value": "languagevariants"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-libraries",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "libraries"
+                ]
+              }
+            ],
+            "text": "Returns libraries installed on the wiki."
+          },
+          "value": "libraries"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-magicwords",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "magicwords"
+                ]
+              }
+            ],
+            "text": "List of magic words and their aliases."
+          },
+          "value": "magicwords"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-namespacealiases",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "namespacealiases"
+                ]
+              }
+            ],
+            "text": "List of registered namespace aliases."
+          },
+          "value": "namespacealiases"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-namespaces",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "namespaces"
+                ]
+              }
+            ],
+            "text": "List of registered namespaces and their canonical names."
+          },
+          "value": "namespaces"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-protocols",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "protocols"
+                ]
+              }
+            ],
+            "text": "Returns a list of protocols that are allowed in external links."
+          },
+          "value": "protocols"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-restrictions",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "restrictions"
+                ]
+              }
+            ],
+            "text": "Returns information on available restriction (protection) types."
+          },
+          "value": "restrictions"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-rightsinfo",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "rightsinfo"
+                ]
+              }
+            ],
+            "text": "Returns wiki rights (license) information if available."
+          },
+          "value": "rightsinfo"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-showhooks",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "showhooks"
+                ]
+              }
+            ],
+            "text": "Returns a list of all subscribed hooks (contents of <var>[[mw:Special:MyLanguage/Manual:$wgHooks|$wgHooks]]</var>)."
+          },
+          "value": "showhooks"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-skins",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "skins"
+                ]
+              }
+            ],
+            "text": "Returns a list of all enabled skins (optionally localised by using <var>siinlanguagecode</var>, otherwise in the content language)."
+          },
+          "value": "skins"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-specialpagealiases",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "specialpagealiases"
+                ]
+              }
+            ],
+            "text": "List of special page aliases."
+          },
+          "value": "specialpagealiases"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-statistics",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "statistics"
+                ]
+              }
+            ],
+            "text": "Returns site statistics."
+          },
+          "value": "statistics"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-uploaddialog",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "uploaddialog"
+                ]
+              }
+            ],
+            "text": "Returns the upload dialog configuration."
+          },
+          "value": "uploaddialog"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-usergroups",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "usergroups"
+                ]
+              }
+            ],
+            "text": "Returns user groups and the associated permissions."
+          },
+          "value": "usergroups"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-variables",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "variables"
+                ]
+              }
+            ],
+            "text": "Returns a list of variable IDs."
+          },
+          "value": "variables"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+siteinfo-param-filteriw",
+            "params": [
+              "si",
+              "filteriw",
+              "siteinfo",
+              "query+siteinfo"
+            ]
+          }
+        ],
+        "text": "Return only local or only nonlocal entries of the interwiki map."
+      },
+      "info": [],
+      "name": "filteriw",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+siteinfo-param-showalldb",
+            "params": [
+              "si",
+              "showalldb",
+              "siteinfo",
+              "query+siteinfo"
+            ]
+          }
+        ],
+        "text": "List all database servers, not just the one lagging the most."
+      },
+      "info": [],
+      "name": "showalldb",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+siteinfo-param-numberingroup",
+            "params": [
+              "si",
+              "numberingroup",
+              "siteinfo",
+              "query+siteinfo"
+            ]
+          }
+        ],
+        "text": "Lists the number of users in user groups."
+      },
+      "info": [],
+      "name": "numberingroup",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+siteinfo-param-inlanguagecode",
+            "params": [
+              "si",
+              "inlanguagecode",
+              "siteinfo",
+              "query+siteinfo"
+            ]
+          }
+        ],
+        "text": "Language code for localised language names (best effort) and skin names."
+      },
+      "info": [],
+      "name": "inlanguagecode",
+      "values": []
+    }
+  ],
+  "path": "query+siteinfo"
+}

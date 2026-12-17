@@ -11,7 +11,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+exturlusage` (prefix `eu`). */
+/** Enumerate pages that contain a given URL.
+  *
+  * Parameters of `query+exturlusage` (prefix `eu`).
+  *
+  * Examples:
+  *   - `action=query&list=exturlusage&euquery=www.mediawiki.org`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Exturlusage]]
+  */
 final class ExtUrlUsageParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ExtUrlUsageParams =
@@ -20,24 +29,42 @@ final class ExtUrlUsageParams private (private val underlying: Vector[(String, P
   private def without(name: String): ExtUrlUsageParams =
     new ExtUrlUsageParams(ParamsSupport.drop(underlying, name))
 
-  /** `euprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which pieces of information to include.
+    *
+    * `euprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|title|url`.
     */
   @varargs
   def prop(values: ExtUrlUsageParams.Prop*): ExtUrlUsageParams =
     withParam("euprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `eucontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `eucontinue`: string.
+    */
   def continue(value: String): ExtUrlUsageParams = withParam("eucontinue", ParamValue.Single(value))
 
-  /** `euprotocol`: enum; default empty. */
+  /** Protocol of the URL. If empty and `euquery` is set, the protocol is `http` and `https`. Leave
+    * both this and `euquery` empty to list all external links.
+    *
+    * `euprotocol`: enum; default empty.
+    */
   def protocol(value: String | ExtUrlUsageParams.Protocol): ExtUrlUsageParams =
     withParam("euprotocol", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `euquery`: string. */
+  /** Search string without protocol. See Special:LinkSearch. Leave empty to list all external
+    * links.
+    *
+    * `euquery`: string.
+    */
   def query(value: String): ExtUrlUsageParams = withParam("euquery", ParamValue.Single(value))
 
-  /** `eunamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** The page namespaces to enumerate.
+    *
+    * `eunamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): ExtUrlUsageParams =
     withParam("eunamespace", ParamValue.Multi(values.map(_.toString)))
@@ -45,13 +72,19 @@ final class ExtUrlUsageParams private (private val underlying: Vector[(String, P
   /** `eunamespace` = `*`: every value. */
   def namespaceAll(): ExtUrlUsageParams = withParam("eunamespace", ParamValue.Single("*"))
 
-  /** `eulimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many pages to return.
+    *
+    * `eulimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): ExtUrlUsageParams = withParam("eulimit", ParamValue.Single(n.toString))
 
   /** `eulimit` = `max`: the highest limit the user may use. */
   def limitMax(): ExtUrlUsageParams = withParam("eulimit", ParamValue.Single("max"))
 
-  /** `euexpandurl`: boolean. */
+  /** Expand protocol-relative URLs with the canonical protocol.
+    *
+    * `euexpandurl`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def expandurl(): ExtUrlUsageParams = withParam("euexpandurl", ParamValue.Flag)
 
@@ -146,8 +179,13 @@ object ExtUrlUsageParams:
 
   /** Values of `euprop`. */
   enum Prop extends WireValue:
+    /** Adds the ID of page. */
     case Ids
+
+    /** Adds the title and namespace ID of the page. */
     case Title
+
+    /** Adds the URL used in the page. */
     case Url
     def wire: String = ExtUrlUsageParams.Prop.wires(ordinal)
 

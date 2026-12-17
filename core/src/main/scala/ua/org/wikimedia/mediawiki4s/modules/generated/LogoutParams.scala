@@ -9,7 +9,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `logout`. */
+/** Log out and clear session data.
+  *
+  * Parameters of `logout`.
+  *
+  * Examples:
+  *   - `action=logout&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Logout]]
+  */
 final class LogoutParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): LogoutParams =
@@ -33,7 +42,11 @@ final class LogoutParams private (private val underlying: Vector[(String, ParamV
 
 object LogoutParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param token
+    *   A "csrf" token retrieved from [[TokensParams]]
+    */
   def apply(token: String): LogoutParams =
     new LogoutParams(
       Vector(

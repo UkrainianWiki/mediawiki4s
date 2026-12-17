@@ -12,7 +12,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `feedwatchlist`. */
+/** Returns a watchlist feed.
+  *
+  * Parameters of `feedwatchlist`.
+  *
+  * Examples:
+  *   - `action=feedwatchlist`
+  *   - `action=feedwatchlist&allrev=&hours=6`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Watchlist_feed]]
+  */
 final class FeedWatchlistParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): FeedWatchlistParams =
@@ -21,47 +31,75 @@ final class FeedWatchlistParams private (private val underlying: Vector[(String,
   private def without(name: String): FeedWatchlistParams =
     new FeedWatchlistParams(ParamsSupport.drop(underlying, name))
 
-  /** `feedformat`: enum; default `rss`. */
+  /** The format of the feed.
+    *
+    * `feedformat`: enum; default `rss`.
+    */
   def feedformat(value: FeedWatchlistParams.Feedformat): FeedWatchlistParams =
     withParam("feedformat", ParamValue.Single(value.wire))
 
-  /** `hours`: integer; from 1 to 72; default `24`. */
+  /** List pages modified within this many hours from now.
+    *
+    * `hours`: integer; from 1 to 72; default `24`.
+    */
   def hours(value: Long): FeedWatchlistParams =
     withParam("hours", ParamValue.Single(value.toString))
 
-  /** `linktosections`: boolean. */
+  /** Link directly to changed sections if possible.
+    *
+    * `linktosections`: boolean.
+    */
   def linktosections(): FeedWatchlistParams = withParam("linktosections", ParamValue.Flag)
 
   /** `linktosections` when `on`, else left out. */
   def linktosections(on: Boolean): FeedWatchlistParams =
     if on then withParam("linktosections", ParamValue.Flag) else without("linktosections")
 
-  /** `allrev`: boolean. */
+  /** Include multiple revisions of the same page within given timeframe.
+    *
+    * `allrev`: boolean.
+    */
   def allrev(): FeedWatchlistParams = withParam("allrev", ParamValue.Flag)
 
   /** `allrev` when `on`, else left out. */
   def allrev(on: Boolean): FeedWatchlistParams =
     if on then withParam("allrev", ParamValue.Flag) else without("allrev")
 
-  /** `wlowner`: user; subtypes `name`. */
+  /** Used along with token to access a different user's watchlist.
+    *
+    * `wlowner`: user; subtypes `name`.
+    */
   def wlowner(value: String): FeedWatchlistParams = withParam("wlowner", ParamValue.Single(value))
 
-  /** `wltoken`: string; sensitive. */
+  /** A security token (available in the user's preferences) to allow access to another user's
+    * watchlist.
+    *
+    * `wltoken`: string; sensitive.
+    */
   def wltoken(value: String): FeedWatchlistParams = withParam("wltoken", ParamValue.Single(value))
 
-  /** `wlshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show only items that meet these criteria. For example, to see only minor edits done by
+    * logged-in users, set show=minor|!anon.
+    *
+    * `wlshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def wlshow(values: FeedWatchlistParams.Wlshow*): FeedWatchlistParams =
     withParam("wlshow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `wltype`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which types of changes to show.
+    *
+    * `wltype`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `edit|new|log|categorize`.
     */
   @varargs
   def wltype(values: FeedWatchlistParams.Wltype*): FeedWatchlistParams =
     withParam("wltype", ParamValue.Multi(values.map(_.wire)))
 
-  /** `wlexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Don't list changes by this user.
+    *
+    * `wlexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def wlexcludeuser(value: String): FeedWatchlistParams =
     withParam("wlexcludeuser", ParamValue.Single(value))
 
@@ -183,10 +221,19 @@ object FeedWatchlistParams:
 
   /** Values of `wltype`. */
   enum Wltype extends WireValue:
+    /** Category membership changes. */
     case Categorize
+
+    /** Regular page edits. */
     case Edit
+
+    /** External changes. */
     case External
+
+    /** Log entries. */
     case Log
+
+    /** Page creations. */
     case New
     def wire: String = FeedWatchlistParams.Wltype.wires(ordinal)
 

@@ -1,0 +1,209 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-help-summary",
+        "params": [
+          "",
+          "help",
+          "help"
+        ]
+      },
+      {
+        "key": "apihelp-help-extended-description",
+        "params": [
+          "",
+          "help",
+          "help"
+        ]
+      }
+    ],
+    "text": "Display help for the specified modules.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-example-main",
+            "params": [
+              "",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "Help for the main module."
+      },
+      "query": "action=help"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-example-submodules",
+            "params": [
+              "",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "Help for <kbd>action=query</kbd> and all its submodules."
+      },
+      "query": "action=help&modules=query&submodules=1"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-example-recursive",
+            "params": [
+              "",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "All help in one page."
+      },
+      "query": "action=help&recursivesubmodules=1"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-example-help",
+            "params": [
+              "",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "Help for the help module itself."
+      },
+      "query": "action=help&modules=help"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-example-query",
+            "params": [
+              "",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "Help for two query submodules."
+      },
+      "query": "action=help&modules=query+info|query+categorymembers"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Main_page",
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:FAQ",
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Quick_start_guide"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-param-modules",
+            "params": [
+              "",
+              "modules",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "Modules to display help for (values of the <var>action</var> and <var>format</var> parameters, or <kbd>main</kbd>). Can specify submodules with a <kbd>+</kbd>."
+      },
+      "info": [],
+      "name": "modules",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-param-submodules",
+            "params": [
+              "",
+              "submodules",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "Include help for submodules of the named module."
+      },
+      "info": [],
+      "name": "submodules",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-param-recursivesubmodules",
+            "params": [
+              "",
+              "recursivesubmodules",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "Include help for submodules recursively."
+      },
+      "info": [],
+      "name": "recursivesubmodules",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-param-wrap",
+            "params": [
+              "",
+              "wrap",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "Wrap the output in a standard API response structure."
+      },
+      "info": [],
+      "name": "wrap",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-param-toc",
+            "params": [
+              "",
+              "toc",
+              "help",
+              "help"
+            ]
+          }
+        ],
+        "text": "Include a table of contents in the HTML output."
+      },
+      "info": [],
+      "name": "toc",
+      "values": []
+    }
+  ],
+  "path": "help"
+}

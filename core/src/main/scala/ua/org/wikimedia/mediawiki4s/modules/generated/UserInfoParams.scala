@@ -11,13 +11,26 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+userinfo` (prefix `ui`). */
+/** Get information about the current user.
+  *
+  * Parameters of `query+userinfo` (prefix `ui`).
+  *
+  * Examples:
+  *   - `action=query&meta=userinfo`
+  *   - `action=query&meta=userinfo&uiprop=blockinfo|groups|rights|hasmsg`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Userinfo]]
+  */
 final class UserInfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): UserInfoParams =
     new UserInfoParams(ParamsSupport.put(underlying, name, value))
 
-  /** `uiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which pieces of information to include.
+    *
+    * `uiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: UserInfoParams.Prop*): UserInfoParams =
     withParam("uiprop", ParamValue.Multi(values.map(_.wire)))
@@ -25,7 +38,11 @@ final class UserInfoParams private (private val underlying: Vector[(String, Para
   /** `uiprop` = `*`: every value. */
   def propAll(): UserInfoParams = withParam("uiprop", ParamValue.Single("*"))
 
-  /** `uiattachedwiki`: string. */
+  /** With `uiprop=centralids`, indicate whether the user is attached with the wiki identified by
+    * this ID.
+    *
+    * `uiattachedwiki`: string.
+    */
   def attachedwiki(value: String): UserInfoParams =
     withParam("uiattachedwiki", ParamValue.Single(value))
 
@@ -95,24 +112,69 @@ object UserInfoParams:
 
   /** Values of `uiprop`. */
   enum Prop extends WireValue:
+    /** Echoes the `Accept-Language` header sent by the client in a structured format. */
     case Acceptlang
+
+    /** Tags if the current user is blocked, by whom, and for what reason. */
     case Blockinfo
+
+    /** Indicates whether the user is allowed to create accounts. To check whether some specific
+      * account can be created, use [[UsersParams]].
+      */
     case Cancreateaccount
+
+    /** Adds the central IDs and attachment status for the user. */
     case Centralids
+
+    /** Lists the groups the current user can add to and remove from. */
     case Changeablegroups
+
+    /** Adds the current user's edit count. */
     case Editcount
+
+    /** Adds the user's email address and email authentication date. */
     case Email
+
+    /** Lists groups that the current user has been explicitly assigned to, including the expiry
+      * date of each group membership.
+      */
     case Groupmemberships
+
+    /** Lists all the groups the current user belongs to. */
     case Groups
+
+    /** Adds a tag `messages` if the current user has pending messages. */
     case Hasmsg
+
+    /** Lists all the groups the current user is automatically a member of. */
     case Implicitgroups
+
+    /** Adds the date of user's latest contribution. */
     case Latestcontrib
+
+    /** Lists all preferences the current user has set. */
     case Options
+
+    /** Lists all rate limits applying to the current user. */
     case Ratelimits
+
+    /** Adds the user's real name. */
     case Realname
+
+    /** Adds the user's registration date. */
     case Registrationdate
+
+    /** Lists all the rights the current user has. */
     case Rights
+
+    /** Lists all rate limits that would apply to the current user if they were not exempt from all
+      * ratelimits based on user rights or ip
+      */
     case Theoreticalratelimits
+
+    /** Adds the count of unread pages on the user's watchlist (maximum 999; returns `1000+` if
+      * more).
+      */
     case Unreadcount
     def wire: String = UserInfoParams.Prop.wires(ordinal)
 

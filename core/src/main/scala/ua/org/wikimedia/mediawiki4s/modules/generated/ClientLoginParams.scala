@@ -12,7 +12,35 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `clientlogin` (prefix `login`). */
+/** Log in to the wiki using the interactive flow.
+  *
+  * The general procedure to use this module is:
+  *
+  *   - Fetch the fields available from
+  *     `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` with
+  *     `amirequestsfor=login`, and a `login` token from
+  *     `[[Special:ApiHelp/query+tokens|action=query&meta=tokens]]`.
+  *   - Present the fields to the user, and obtain their submission.
+  *   - Post to this module, supplying `loginreturnurl` and any relevant fields.
+  *   - Check the `status` in the response.
+  *   - If you received `PASS` or `FAIL`, you're done. The operation either succeeded or it didn't.
+  *   - If you received `UI`, present the new fields to the user and obtain their submission. Then
+  *     post to this module with `logincontinue` and the relevant fields set, and repeat step 4.
+  *   - If you received `REDIRECT`, direct the user to the `redirecttarget` and wait for the return
+  *     to `loginreturnurl`. Then post to this module with `logincontinue` and any fields passed to
+  *     the return URL, and repeat step 4.
+  *   - If you received `RESTART`, that means the authentication worked but we don't have a linked
+  *     user account. You might treat this as `UI` or as `FAIL`.
+  *
+  * Parameters of `clientlogin` (prefix `login`).
+  *
+  * Examples: -
+  * `action=clientlogin&username=Example&password=ExamplePassword&loginreturnurl=http://example.org/&logintoken=123ABC`
+  *   - `action=clientlogin&logincontinue=1&OATHToken=987654&logintoken=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Login]]
+  */
 final class ClientLoginParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ClientLoginParams =
@@ -21,16 +49,27 @@ final class ClientLoginParams private (private val underlying: Vector[(String, P
   private def without(name: String): ClientLoginParams =
     new ClientLoginParams(ParamsSupport.drop(underlying, name))
 
-  /** `loginrequests`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only use these authentication requests, by the `id` returned from
+    * `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` with
+    * `amirequestsfor=login` or from a previous response from this module.
+    *
+    * `loginrequests`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def requests(values: String*): ClientLoginParams =
     withParam("loginrequests", ParamValue.Multi(values))
 
-  /** `loginmessageformat`: enum; default `wikitext`. */
+  /** Format to use for returning messages.
+    *
+    * `loginmessageformat`: enum; default `wikitext`.
+    */
   def messageformat(value: ClientLoginParams.Messageformat): ClientLoginParams =
     withParam("loginmessageformat", ParamValue.Single(value.wire))
 
-  /** `loginmergerequestfields`: boolean. */
+  /** Merge field information for all authentication requests into one array.
+    *
+    * `loginmergerequestfields`: boolean.
+    */
   def mergerequestfields(): ClientLoginParams =
     withParam("loginmergerequestfields", ParamValue.Flag)
 
@@ -39,18 +78,34 @@ final class ClientLoginParams private (private val underlying: Vector[(String, P
     if on then withParam("loginmergerequestfields", ParamValue.Flag)
     else without("loginmergerequestfields")
 
-  /** `loginpreservestate`: boolean. */
+  /** Preserve state from a previous failed login attempt, if possible.
+    *
+    * `loginpreservestate`: boolean.
+    */
   def preservestate(): ClientLoginParams = withParam("loginpreservestate", ParamValue.Flag)
 
   /** `loginpreservestate` when `on`, else left out. */
   def preservestate(on: Boolean): ClientLoginParams =
     if on then withParam("loginpreservestate", ParamValue.Flag) else without("loginpreservestate")
 
-  /** `loginreturnurl`: string. */
+  /** Return URL for third-party authentication flows, must be absolute. Either this or
+    * `logincontinue` is required.
+    *
+    * Upon receiving a `REDIRECT` response, you will typically open a browser or web view to the
+    * specified `redirecttarget` URL for a third-party authentication flow. When that completes, the
+    * third party will send the browser or web view to this URL. You should extract any query or
+    * POST parameters from the URL and pass them as a `logincontinue` request to this API module.
+    *
+    * `loginreturnurl`: string.
+    */
   def returnurl(value: String): ClientLoginParams =
     withParam("loginreturnurl", ParamValue.Single(value))
 
-  /** `logincontinue`: boolean. */
+  /** This request is a continuation after an earlier `UI` or `REDIRECT` response. Either this or
+    * `loginreturnurl` is required.
+    *
+    * `logincontinue`: boolean.
+    */
   def continue(): ClientLoginParams = withParam("logincontinue", ParamValue.Flag)
 
   /** `logincontinue` when `on`, else left out. */
@@ -75,7 +130,11 @@ final class ClientLoginParams private (private val underlying: Vector[(String, P
 
 object ClientLoginParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param token
+    *   A "login" token retrieved from [[TokensParams]]
+    */
   def apply(token: String): ClientLoginParams =
     new ClientLoginParams(
       Vector(

@@ -11,33 +11,66 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `mergehistory`. */
+/** Merge page histories.
+  *
+  * Parameters of `mergehistory`.
+  *
+  * Examples:
+  *   - `action=mergehistory&from=Oldpage&to=Newpage&token=123ABC&reason=Reason` -
+  *     `action=mergehistory&from=Oldpage&to=Newpage&token=123ABC&reason=Reason&timestamp=2015-12-31T04%3A37%3A41Z`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Mergehistory]]
+  */
 final class MergeHistoryParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): MergeHistoryParams =
     new MergeHistoryParams(ParamsSupport.put(underlying, name, value))
 
-  /** `from`: string. */
+  /** Title of the page from which history will be merged. Cannot be used together with `fromid`.
+    *
+    * `from`: string.
+    */
   def from(value: String): MergeHistoryParams = withParam("from", ParamValue.Single(value))
 
-  /** `fromid`: integer. */
+  /** Page ID of the page from which history will be merged. Cannot be used together with `from`.
+    *
+    * `fromid`: integer.
+    */
   def fromid(value: Long): MergeHistoryParams =
     withParam("fromid", ParamValue.Single(value.toString))
 
-  /** `to`: string. */
+  /** Title of the page to which history will be merged. Cannot be used together with `toid`.
+    *
+    * `to`: string.
+    */
   def to(value: String): MergeHistoryParams = withParam("to", ParamValue.Single(value))
 
-  /** `toid`: integer. */
+  /** Page ID of the page to which history will be merged. Cannot be used together with `to`.
+    *
+    * `toid`: integer.
+    */
   def toid(value: Long): MergeHistoryParams = withParam("toid", ParamValue.Single(value.toString))
 
-  /** `timestamp`: timestamp. */
+  /** Timestamp up to which revisions will be moved from the source page's history to the
+    * destination page's history. If omitted, the entire page history of the source page will be
+    * merged into the destination page.
+    *
+    * `timestamp`: timestamp.
+    */
   def timestamp(value: Instant): MergeHistoryParams =
     withParam("timestamp", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `reason`: string; default empty. */
+  /** Reason for the history merge.
+    *
+    * `reason`: string; default empty.
+    */
   def reason(value: String): MergeHistoryParams = withParam("reason", ParamValue.Single(value))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): MergeHistoryParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

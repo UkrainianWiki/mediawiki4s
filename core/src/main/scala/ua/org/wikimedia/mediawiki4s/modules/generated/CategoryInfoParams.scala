@@ -8,13 +8,27 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `query+categoryinfo` (prefix `ci`). */
+/** Returns information about the given categories.
+  *
+  * Parameters of `query+categoryinfo` (prefix `ci`).
+  *
+  * Examples:
+  *   - `action=query&prop=categoryinfo&titles=Category:Foo|Category:Bar`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Categoryinfo]]
+  */
 final class CategoryInfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): CategoryInfoParams =
     new CategoryInfoParams(ParamsSupport.put(underlying, name, value))
 
-  /** `cicontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `cicontinue`: string.
+    */
   def continue(value: String): CategoryInfoParams =
     withParam("cicontinue", ParamValue.Single(value))
 

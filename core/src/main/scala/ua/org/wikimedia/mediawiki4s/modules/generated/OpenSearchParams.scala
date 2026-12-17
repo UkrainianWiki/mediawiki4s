@@ -12,7 +12,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `opensearch`. */
+/** Search the wiki using the OpenSearch protocol.
+  *
+  * Parameters of `opensearch`.
+  *
+  * Examples:
+  *   - `action=opensearch&search=Te`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Opensearch]]
+  */
 final class OpenSearchParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): OpenSearchParams =
@@ -21,7 +30,9 @@ final class OpenSearchParams private (private val underlying: Vector[(String, Pa
   private def without(name: String): OpenSearchParams =
     new OpenSearchParams(ParamsSupport.drop(underlying, name))
 
-  /** `namespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Namespaces to search. Ignored if `search` begins with a valid namespace prefix.
+    *
+    * `namespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `0`.
     */
   @varargs
@@ -31,13 +42,19 @@ final class OpenSearchParams private (private val underlying: Vector[(String, Pa
   /** `namespace` = `*`: every value. */
   def namespaceAll(): OpenSearchParams = withParam("namespace", ParamValue.Single("*"))
 
-  /** `limit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** Maximum number of results to return.
+    *
+    * `limit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): OpenSearchParams = withParam("limit", ParamValue.Single(n.toString))
 
   /** `limit` = `max`: the highest limit the user may use. */
   def limitMax(): OpenSearchParams = withParam("limit", ParamValue.Single("max"))
 
-  /** `suggest`: boolean. */
+  /** No longer used.
+    *
+    * `suggest`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def suggest(): OpenSearchParams = withParam("suggest", ParamValue.Flag)
 
@@ -46,15 +63,31 @@ final class OpenSearchParams private (private val underlying: Vector[(String, Pa
   def suggest(on: Boolean): OpenSearchParams =
     if on then withParam("suggest", ParamValue.Flag) else without("suggest")
 
-  /** `redirects`: enum. */
+  /** How to handle redirects:
+    *
+    * `return`: Return the redirect itself.
+    *
+    * `resolve`: Return the target page. May return fewer than limit results.
+    *
+    * For historical reasons, the default is "return" for format=json and "resolve" for other
+    * formats.
+    *
+    * `redirects`: enum.
+    */
   def redirects(value: OpenSearchParams.Redirects): OpenSearchParams =
     withParam("redirects", ParamValue.Single(value.wire))
 
-  /** `format`: enum; default `json`. */
+  /** The format of the output.
+    *
+    * `format`: enum; default `json`.
+    */
   def format(value: OpenSearchParams.Format): OpenSearchParams =
     withParam("format", ParamValue.Single(value.wire))
 
-  /** `warningsaserror`: boolean. */
+  /** If warnings are raised with `format=json`, return an API error instead of ignoring them.
+    *
+    * `warningsaserror`: boolean.
+    */
   def warningsaserror(): OpenSearchParams = withParam("warningsaserror", ParamValue.Flag)
 
   /** `warningsaserror` when `on`, else left out. */
@@ -79,7 +112,11 @@ final class OpenSearchParams private (private val underlying: Vector[(String, Pa
 
 object OpenSearchParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param search
+    *   Search string.
+    */
   def apply(search: String): OpenSearchParams =
     new OpenSearchParams(
       Vector(

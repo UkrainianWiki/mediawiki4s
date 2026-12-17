@@ -1,0 +1,47 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-rsd-summary",
+        "params": [
+          "",
+          "rsd",
+          "rsd"
+        ]
+      },
+      {
+        "key": "apihelp-rsd-extended-description",
+        "params": [
+          "",
+          "rsd",
+          "rsd"
+        ]
+      }
+    ],
+    "text": "Export an RSD (Really Simple Discovery) schema.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-rsd-example-simple",
+            "params": [
+              "",
+              "rsd",
+              "rsd"
+            ]
+          }
+        ],
+        "text": "Export the RSD schema."
+      },
+      "query": "action=rsd"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Rsd"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [],
+  "path": "rsd"
+}

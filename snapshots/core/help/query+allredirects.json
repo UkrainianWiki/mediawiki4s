@@ -1,0 +1,340 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+allredirects-summary",
+        "params": [
+          "ar",
+          "allredirects",
+          "query+allredirects"
+        ]
+      },
+      {
+        "key": "apihelp-query+allredirects-extended-description",
+        "params": [
+          "ar",
+          "allredirects",
+          "query+allredirects"
+        ]
+      }
+    ],
+    "text": "List all redirects to a namespace.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-example-b",
+            "params": [
+              "ar",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "List target pages, including missing ones, with page IDs they are from, starting at <kbd>B</kbd>."
+      },
+      "query": "action=query&list=allredirects&arfrom=B&arprop=ids|title"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-example-unique",
+            "params": [
+              "ar",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "List unique target pages."
+      },
+      "query": "action=query&list=allredirects&arunique=&arfrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-example-unique-generator",
+            "params": [
+              "ar",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "Gets all target pages, marking the missing ones."
+      },
+      "query": "action=query&generator=allredirects&garunique=&garfrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-example-generator",
+            "params": [
+              "ar",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "Gets pages containing the redirects."
+      },
+      "query": "action=query&generator=allredirects&garfrom=B"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allredirects"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "ar",
+              "continue",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-param-from",
+            "params": [
+              "ar",
+              "from",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "The title of the redirect to start enumerating from."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-param-to",
+            "params": [
+              "ar",
+              "to",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "The title of the redirect to stop enumerating at."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-param-prefix",
+            "params": [
+              "ar",
+              "prefix",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "Search for all target pages that begin with this value."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-param-unique",
+            "params": [
+              "ar",
+              "unique",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "Only show distinct target pages. Cannot be used with arprop=ids|fragment|interwiki.\nWhen used as a generator, yields target pages instead of source pages."
+      },
+      "info": [],
+      "name": "unique",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-param-prop",
+            "params": [
+              "ar",
+              "prop",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allredirects-paramvalue-prop-fragment",
+                "params": [
+                  "ar",
+                  "prop",
+                  "allredirects",
+                  "query+allredirects",
+                  "fragment"
+                ]
+              }
+            ],
+            "text": "Adds the fragment from the redirect, if any (cannot be used with <var>arunique</var>)."
+          },
+          "value": "fragment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allredirects-paramvalue-prop-ids",
+                "params": [
+                  "ar",
+                  "prop",
+                  "allredirects",
+                  "query+allredirects",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds the page ID of the redirecting page (cannot be used with <var>arunique</var>)."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allredirects-paramvalue-prop-interwiki",
+                "params": [
+                  "ar",
+                  "prop",
+                  "allredirects",
+                  "query+allredirects",
+                  "interwiki"
+                ]
+              }
+            ],
+            "text": "Adds the interwiki prefix from the redirect, if any (cannot be used with <var>arunique</var>)."
+          },
+          "value": "interwiki"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allredirects-paramvalue-prop-title",
+                "params": [
+                  "ar",
+                  "prop",
+                  "allredirects",
+                  "query+allredirects",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds the title of the redirect."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-param-namespace",
+            "params": [
+              "ar",
+              "namespace",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "The namespace to enumerate."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-param-limit",
+            "params": [
+              "ar",
+              "limit",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "How many total items to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allredirects-param-dir",
+            "params": [
+              "ar",
+              "dir",
+              "allredirects",
+              "query+allredirects"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+allredirects"
+}

@@ -1,0 +1,492 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+blocks-summary",
+        "params": [
+          "bk",
+          "blocks",
+          "query+blocks"
+        ]
+      },
+      {
+        "key": "apihelp-query+blocks-extended-description",
+        "params": [
+          "bk",
+          "blocks",
+          "query+blocks"
+        ]
+      }
+    ],
+    "text": "List all blocked users and IP addresses.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-example-simple",
+            "params": [
+              "bk",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "List blocks."
+      },
+      "query": "action=query&list=blocks"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-example-users",
+            "params": [
+              "bk",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "List blocks of users <kbd>Alice</kbd> and <kbd>Bob</kbd>."
+      },
+      "query": "action=query&list=blocks&bkusers=Alice|Bob"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Blocks"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-param-start",
+            "params": [
+              "bk",
+              "start",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "The timestamp to start enumerating from."
+      },
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-param-end",
+            "params": [
+              "bk",
+              "end",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "The timestamp to stop enumerating at."
+      },
+      "info": [],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "bk",
+              "dir",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "bk",
+                  "dir",
+                  "blocks",
+                  "query+blocks",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: bkstart has to be before bkend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "bk",
+                  "dir",
+                  "blocks",
+                  "query+blocks",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: bkstart has to be later than bkend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-param-ids",
+            "params": [
+              "bk",
+              "ids",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "List of block IDs to list (optional)."
+      },
+      "info": [],
+      "name": "ids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-param-users",
+            "params": [
+              "bk",
+              "users",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "List of users to search for (optional)."
+      },
+      "info": [],
+      "name": "users",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-param-ip",
+            "params": [
+              16,
+              19,
+              "bk",
+              "ip",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "Get all blocks applying to this IP address or CIDR range, including range blocks.\nCannot be used together with <var>bkusers</var>. CIDR ranges broader than IPv4/16 or IPv6/19 are not accepted."
+      },
+      "info": [],
+      "name": "ip",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-param-limit",
+            "params": [
+              "bk",
+              "limit",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "The maximum number of blocks to list."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-param-prop",
+            "params": [
+              "bk",
+              "prop",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-by",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "by"
+                ]
+              }
+            ],
+            "text": "Adds the username of the blocking user."
+          },
+          "value": "by"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-byid",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "byid"
+                ]
+              }
+            ],
+            "text": "Adds the user ID of the blocking user."
+          },
+          "value": "byid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-expiry",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "expiry"
+                ]
+              }
+            ],
+            "text": "Adds the timestamp of when the block expires."
+          },
+          "value": "expiry"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-flags",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "flags"
+                ]
+              }
+            ],
+            "text": "Tags the ban with (autoblock, anononly, etc.)."
+          },
+          "value": "flags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-id",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "id"
+                ]
+              }
+            ],
+            "text": "Adds the ID of the block."
+          },
+          "value": "id"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-range",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "range"
+                ]
+              }
+            ],
+            "text": "Adds the range of IP addresses affected by the block."
+          },
+          "value": "range"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-reason",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "reason"
+                ]
+              }
+            ],
+            "text": "Adds the reason given for the block."
+          },
+          "value": "reason"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-restrictions",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "restrictions"
+                ]
+              }
+            ],
+            "text": "Adds the partial block restrictions if the block is not sitewide."
+          },
+          "value": "restrictions"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-timestamp",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds the timestamp of when the block was given."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-user",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "user"
+                ]
+              }
+            ],
+            "text": "Adds the username of the blocked user."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+blocks-paramvalue-prop-userid",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "Adds the user ID of the blocked user."
+          },
+          "value": "userid"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+blocks-param-show",
+            "params": [
+              "bk",
+              "show",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "Show only items that meet these criteria.\nFor example, to see only indefinite blocks on IP addresses, set <kbd>bkshow=ip|!temp</kbd>."
+      },
+      "info": [],
+      "name": "show",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "bk",
+              "continue",
+              "blocks",
+              "query+blocks"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+blocks"
+}

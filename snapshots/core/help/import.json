@@ -1,0 +1,277 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-import-summary",
+        "params": [
+          "",
+          "import",
+          "import"
+        ]
+      },
+      {
+        "key": "apihelp-import-extended-description",
+        "params": [
+          "",
+          "import",
+          "import"
+        ]
+      }
+    ],
+    "text": "Import a page from another wiki, or from an XML file.\n\nNote that the HTTP POST must be done as a file upload (i.e. using multipart/form-data) when sending a file for the <var>xml</var> parameter."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-example-import",
+            "params": [
+              "",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "Import [[meta:Help:ParserFunctions]] to namespace 100 with full history."
+      },
+      "query": "action=import&interwikisource=meta&interwikipage=Help:ParserFunctions&namespace=100&fullhistory=&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Import"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-summary",
+            "params": [
+              "",
+              "summary",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "Log entry import summary."
+      },
+      "info": [],
+      "name": "summary",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-xml",
+            "params": [
+              "",
+              "xml",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "Uploaded XML file."
+      },
+      "info": [],
+      "name": "xml",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-interwikiprefix",
+            "params": [
+              "",
+              "interwikiprefix",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "For uploaded imports: interwiki prefix to apply to unknown usernames (and known users if <var>assignknownusers</var> is set)."
+      },
+      "info": [],
+      "name": "interwikiprefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-interwikisource",
+            "params": [
+              "",
+              "interwikisource",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "For interwiki imports: wiki to import from."
+      },
+      "info": [],
+      "name": "interwikisource",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-interwikipage",
+            "params": [
+              "",
+              "interwikipage",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "For interwiki imports: page to import."
+      },
+      "info": [],
+      "name": "interwikipage",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-fullhistory",
+            "params": [
+              "",
+              "fullhistory",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "For interwiki imports: import the full history, not just the current version."
+      },
+      "info": [],
+      "name": "fullhistory",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-templates",
+            "params": [
+              "",
+              "templates",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "For interwiki imports: import all included templates as well."
+      },
+      "info": [],
+      "name": "templates",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-namespace",
+            "params": [
+              "",
+              "namespace",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "Import to this namespace. Cannot be used together with <var>rootpage</var>."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-assignknownusers",
+            "params": [
+              "",
+              "assignknownusers",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "Assign edits to local users where the named user exists locally."
+      },
+      "info": [],
+      "name": "assignknownusers",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-rootpage",
+            "params": [
+              "",
+              "rootpage",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "Import as subpage of this page. Cannot be used together with <var>namespace</var>."
+      },
+      "info": [],
+      "name": "rootpage",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-import-param-tags",
+            "params": [
+              "",
+              "tags",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the entry in the import log and to the null revision on the imported pages."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "import",
+              "import"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "import"
+}

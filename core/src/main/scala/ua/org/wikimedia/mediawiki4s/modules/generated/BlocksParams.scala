@@ -13,56 +13,98 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+blocks` (prefix `bk`). */
+/** List all blocked users and IP addresses.
+  *
+  * Parameters of `query+blocks` (prefix `bk`).
+  *
+  * Examples:
+  *   - `action=query&list=blocks`
+  *   - `action=query&list=blocks&bkusers=Alice|Bob`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Blocks]]
+  */
 final class BlocksParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): BlocksParams =
     new BlocksParams(ParamsSupport.put(underlying, name, value))
 
-  /** `bkstart`: timestamp. */
+  /** The timestamp to start enumerating from.
+    *
+    * `bkstart`: timestamp.
+    */
   def start(value: Instant): BlocksParams =
     withParam("bkstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `bkend`: timestamp. */
+  /** The timestamp to stop enumerating at.
+    *
+    * `bkend`: timestamp.
+    */
   def end(value: Instant): BlocksParams =
     withParam("bkend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `bkdir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `bkdir`: enum; default `older`.
+    */
   def dir(value: BlocksParams.Dir): BlocksParams = withParam("bkdir", ParamValue.Single(value.wire))
 
-  /** `bkids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** List of block IDs to list (optional).
+    *
+    * `bkids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def ids(values: Long*): BlocksParams =
     withParam("bkids", ParamValue.Multi(values.map(_.toString)))
 
-  /** `bkusers`: user, multi-value; at most 50 values (500 with `apihighlimits`); subtypes `name`,
+  /** List of users to search for (optional).
+    *
+    * `bkusers`: user, multi-value; at most 50 values (500 with `apihighlimits`); subtypes `name`,
     * `ip`, `temp`, `cidr`.
     */
   @varargs
   def users(values: String*): BlocksParams = withParam("bkusers", ParamValue.Multi(values))
 
-  /** `bkip`: string. */
+  /** Get all blocks applying to this IP address or CIDR range, including range blocks. Cannot be
+    * used together with `bkusers`. CIDR ranges broader than IPv4/16 or IPv6/19 are not accepted.
+    *
+    * `bkip`: string.
+    */
   def ip(value: String): BlocksParams = withParam("bkip", ParamValue.Single(value))
 
-  /** `bklimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** The maximum number of blocks to list.
+    *
+    * `bklimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): BlocksParams = withParam("bklimit", ParamValue.Single(n.toString))
 
   /** `bklimit` = `max`: the highest limit the user may use. */
   def limitMax(): BlocksParams = withParam("bklimit", ParamValue.Single("max"))
 
-  /** `bkprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get.
+    *
+    * `bkprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `id|user|by|timestamp|expiry|reason|flags`.
     */
   @varargs
   def prop(values: BlocksParams.Prop*): BlocksParams =
     withParam("bkprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `bkshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show only items that meet these criteria. For example, to see only indefinite blocks on IP
+    * addresses, set `bkshow=ip|!temp`.
+    *
+    * `bkshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: BlocksParams.Show*): BlocksParams =
     withParam("bkshow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `bkcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `bkcontinue`: string.
+    */
   def continue(value: String): BlocksParams = withParam("bkcontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -137,7 +179,10 @@ object BlocksParams:
 
   /** Values of `bkdir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: bkstart has to be before bkend. */
     case Newer
+
+    /** List newest first (default). Note: bkstart has to be later than bkend. */
     case Older
     def wire: String = BlocksParams.Dir.wires(ordinal)
 
@@ -147,16 +192,37 @@ object BlocksParams:
 
   /** Values of `bkprop`. */
   enum Prop extends WireValue:
+    /** Adds the username of the blocking user. */
     case By
+
+    /** Adds the user ID of the blocking user. */
     case Byid
+
+    /** Adds the timestamp of when the block expires. */
     case Expiry
+
+    /** Tags the ban with (autoblock, anononly, etc.). */
     case Flags
+
+    /** Adds the ID of the block. */
     case Id
+
+    /** Adds the range of IP addresses affected by the block. */
     case Range
+
+    /** Adds the reason given for the block. */
     case Reason
+
+    /** Adds the partial block restrictions if the block is not sitewide. */
     case Restrictions
+
+    /** Adds the timestamp of when the block was given. */
     case Timestamp
+
+    /** Adds the username of the blocked user. */
     case User
+
+    /** Adds the user ID of the blocked user. */
     case Userid
     def wire: String = BlocksParams.Prop.wires(ordinal)
 

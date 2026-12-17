@@ -67,23 +67,34 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     * the modules of `others` that it asks for.
     */
   private def wiki(generator: String, wildcard: Seq[ujson.Value], others: ujson.Value*): FakeWiki =
-    val byPath = others.map(m => m("path").str -> m).toMap
+    val byPath = (wildcard ++ others).map(m => m("path").str -> m).toMap
     FakeWiki { request =>
       val params = request.uri.paramsMap
       (params.get("action"), params.get("modules")) match
         case (Some("query"), _)                        => json(siteinfo(generator))
         case (Some("paraminfo"), Some("main|main+**")) => json(paraminfo(wildcard*))
         case (Some("paraminfo"), Some(list))           =>
-          json(paraminfo(list.split('|').toSeq.flatMap(byPath.get)*))
+          val format = params.get("helpformat").filter(_ != "none")
+          json(paraminfo(list.split('|').toSeq.flatMap(byPath.get).map(marked(_, format))*))
         case _ => json(ujson.Obj(), StatusCode.BadRequest)
     }
+
+  /** The module object as a help pass of `format` answers it: marked with the format. */
+  private def marked(module: ujson.Value, format: Option[String]): ujson.Value =
+    format.fold(module)(f => ujson.Obj.from(module.obj.toSeq :+ ("help" -> ujson.Str(f))))
 
   private val twoModules = Seq(mod("main", "query" -> "query"), mod("query"))
 
   "crawl" should "read the version and every module of main+**" in {
     val fake = wiki("MediaWiki 1.43.5", twoModules)
-    Crawler.crawl(Endpoint, Agent, fake.backend) shouldBe Crawl("1.43.5", twoModules.toVector)
-    fake.recorded shouldBe Vector(
+    Crawler.crawl(Endpoint, Agent, fake.backend) shouldBe Crawl(
+      "1.43.5",
+      twoModules.toVector,
+      twoModules
+        .map(m => m("path").str -> HelpReply(marked(m, Some("raw")), marked(m, Some("wikitext"))))
+        .toMap
+    )
+    fake.recorded.take(2) shouldBe Vector(
       Map(
         "action" -> "query",
         "meta" -> "siteinfo",
@@ -99,11 +110,78 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         "formatversion" -> "2"
       )
     )
-    fake.requests.map(_.method) shouldBe Seq(Method.GET, Method.GET)
-    fake.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)) shouldBe
-      Seq(Seq(Agent), Seq(Agent))
+    fake.requests.map(_.method).distinct shouldBe Seq(Method.GET)
+    fake.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
+      Seq(Seq(Agent))
     // a module path's + reaches the server as %2B, not as a space
     fake.requests(1).uri.toString should include("modules=main%7Cmain%2B**")
+  }
+
+  it should "ask raw and wikitext help, in English, for every module it holds" in {
+    val fake = wiki("MediaWiki 1.43.5", twoModules)
+    val crawl = Crawler.crawl(Endpoint, Agent, fake.backend)
+    crawl.help.keySet shouldBe crawl.modules.map(_("path").str).toSet
+    val help = fake.recorded.filter(_.get("helpformat").exists(_ != "none"))
+    help.map(_("helpformat")).distinct shouldBe Vector("raw", "wikitext")
+    help.foreach(_("uselang") shouldBe "en")
+    crawl.help.values.map(_.raw("help").str).toSet shouldBe Set("raw")
+    crawl.help.values.map(_.wikitext("help").str).toSet shouldBe Set("wikitext")
+    help.foreach(_("modules") shouldBe "main|query")
+    fake.recorded
+      .filter(_.get("helpformat").contains("none"))
+      .foreach(_.contains("uselang") shouldBe false)
+  }
+
+  it should "ask help only for the modules the set keeps" in {
+    val ext = mod("query+ext")
+    ext("source") = "Example"
+    val fake = wiki(
+      "MediaWiki 1.43.5",
+      Seq(mod("main", "query" -> "query"), mod("query", "ext" -> "query+ext"), ext)
+    )
+    val keeps = Snapshot.keeps(Vector("MediaWiki"))
+    val crawl = Crawler.crawl(Endpoint, Agent, fake.backend, CrawlLimits.Default, keeps)
+    crawl.modules.map(_("path").str) shouldBe Vector("main", "query", "query+ext")
+    crawl.help.keySet shouldBe Set("main", "query")
+    val help = fake.recorded.filter(_.get("helpformat").exists(_ != "none"))
+    help.map(_("modules")) shouldBe Vector("main|query", "main|query")
+  }
+
+  it should "not stop on a module the set leaves out that a help pass does not return" in {
+    val ext = mod("query+ext")
+    ext("source") = "Example"
+    val fake = FakeWiki { request =>
+      val params = request.uri.paramsMap
+      (params.get("modules"), params.get("helpformat")) match
+        case (None, _)               => json(siteinfo("MediaWiki 1.43.5"))
+        case (Some(_), Some("none")) => json(paraminfo(mod("main"), ext))
+        case (Some(_), Some(format)) => json(paraminfo(marked(mod("main"), Some(format))))
+        case (Some(_), None)         => json(ujson.Obj(), StatusCode.BadRequest)
+    }
+    val keeps = Snapshot.keeps(Vector("MediaWiki"))
+    Crawler.crawl(Endpoint, Agent, fake.backend, CrawlLimits.Default, keeps).help.keySet shouldBe
+      Set("main")
+  }
+
+  it should "fail, writing nothing, when a help pass leaves out a module" in {
+    val fake = FakeWiki { request =>
+      val params = request.uri.paramsMap
+      (params.get("modules"), params.get("helpformat")) match
+        case (None, _)                   => json(siteinfo("MediaWiki 1.43.5"))
+        case (Some("main|main+**"), _)   => json(paraminfo(mod("main"), mod("query+samples")))
+        case (Some(_), Some("wikitext")) => json(paraminfo(mod("main")))
+        case (Some(_), _)                => json(paraminfo(mod("main"), mod("query+samples")))
+    }
+    intercept[CrawlError](Crawler.crawl(Endpoint, Agent, fake.backend)).getMessage shouldBe
+      "help (wikitext) did not return query+samples"
+  }
+
+  it should "count the help passes against maxRequests" in {
+    val fake = wiki("MediaWiki 1.43.5", twoModules)
+    val limits = CrawlLimits(maxRequests = 2, maxModules = 5000, maxBodyBytes = 1 << 20)
+    intercept[CrawlError](Crawler.crawl(Endpoint, Agent, fake.backend, limits)).getMessage shouldBe
+      ("the crawl needs more than 2 paraminfo requests (cap maxRequests = 2); " +
+        "the wiki keeps naming modules")
   }
 
   it should "fetch a submodule the wildcard did not return" in {
@@ -114,7 +192,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
     val crawl = Crawler.crawl(Endpoint, Agent, fake.backend)
     crawl.modules.map(_("path").str) shouldBe Vector("main", "query", "query+users")
-    fake.recorded.size shouldBe 3
+    fake.recorded.size shouldBe 5 // siteinfo, two module requests, two help passes
     fake.recorded(2)("modules") shouldBe "query+users"
     fake.recorded(2)("helpformat") shouldBe "none"
   }
@@ -128,8 +206,8 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
     val crawl = Crawler.crawl(Endpoint, Agent, fake.backend)
     crawl.modules.size shouldBe 121
-    fake.recorded.size shouldBe 5
-    val batches = fake.recorded.drop(2).map(_("modules").split('|').toVector)
+    fake.recorded.size shouldBe 11 // five module requests, then two passes of three batches
+    val batches = fake.recorded.slice(2, 5).map(_("modules").split('|').toVector)
     batches.map(_.size) shouldBe Vector(50, 50, 20)
     batches.foreach(batch => batch shouldBe batch.sorted)
     batches.flatten shouldBe names.sorted.toVector
@@ -532,4 +610,20 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       Main.snapshot(root, "../core", None, Enabled, idle.backend, Today)
     )
     idle.requests shouldBe empty
+  }
+
+  "recordedLine" should "give the counts of the manifest, the dropped examples included" in {
+    val manifest = ujson.Obj(
+      "modules" -> ujson.Arr("main", "query", "query+samples"),
+      "droppedKeys" -> ujson.Arr("module:newkey"),
+      "unpairedHelp" -> ujson.Arr("main", "query:prop"),
+      "droppedExamples" -> ujson.Arr("query#1")
+    )
+    Main.recordedLine("core", "1.43.13", manifest, changed = true) shouldBe
+      "snapshots/core: 3 modules of MediaWiki 1.43.13; help: 3 files, 2 texts unpaired, " +
+      "1 examples dropped; dropped keys: module:newkey; changed"
+    manifest("droppedKeys") = ujson.Arr()
+    Main.recordedLine("core", "1.43.13", manifest, changed = false) should endWith(
+      "dropped keys: none; unchanged"
+    )
   }

@@ -12,7 +12,34 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `createaccount` (prefix `create`). */
+/** Create a new user account.
+  *
+  * The general procedure to use this module is:
+  *
+  *   - Fetch the fields available from
+  *     `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` with
+  *     `amirequestsfor=create`, and a `createaccount` token from
+  *     `[[Special:ApiHelp/query+tokens|action=query&meta=tokens]]`.
+  *   - Present the fields to the user, and obtain their submission.
+  *   - Post to this module, supplying `createreturnurl` and any relevant fields.
+  *   - Check the `status` in the response.
+  *   - If you received `PASS` or `FAIL`, you're done. The operation either succeeded or it didn't.
+  *   - If you received `UI`, present the new fields to the user and obtain their submission. Then
+  *     post to this module with `createcontinue` and the relevant fields set, and repeat step 4.
+  *   - If you received `REDIRECT`, direct the user to the `redirecttarget` and wait for the return
+  *     to `createreturnurl`. Then post to this module with `createcontinue` and any fields passed
+  *     to the return URL, and repeat step 4.
+  *   - If you received `RESTART`, that means the authentication worked but we don't have a linked
+  *     user account. You might treat this as `UI` or as `FAIL`.
+  *
+  * Parameters of `createaccount` (prefix `create`).
+  *
+  * Examples: -
+  * `action=createaccount&username=Example&password=ExamplePassword&retype=ExamplePassword&createreturnurl=http://example.org/&createtoken=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Account_creation]]
+  */
 final class CreateAccountParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): CreateAccountParams =
@@ -21,16 +48,27 @@ final class CreateAccountParams private (private val underlying: Vector[(String,
   private def without(name: String): CreateAccountParams =
     new CreateAccountParams(ParamsSupport.drop(underlying, name))
 
-  /** `createrequests`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only use these authentication requests, by the `id` returned from
+    * `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` with
+    * `amirequestsfor=create` or from a previous response from this module.
+    *
+    * `createrequests`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def requests(values: String*): CreateAccountParams =
     withParam("createrequests", ParamValue.Multi(values))
 
-  /** `createmessageformat`: enum; default `wikitext`. */
+  /** Format to use for returning messages.
+    *
+    * `createmessageformat`: enum; default `wikitext`.
+    */
   def messageformat(value: CreateAccountParams.Messageformat): CreateAccountParams =
     withParam("createmessageformat", ParamValue.Single(value.wire))
 
-  /** `createmergerequestfields`: boolean. */
+  /** Merge field information for all authentication requests into one array.
+    *
+    * `createmergerequestfields`: boolean.
+    */
   def mergerequestfields(): CreateAccountParams =
     withParam("createmergerequestfields", ParamValue.Flag)
 
@@ -39,18 +77,39 @@ final class CreateAccountParams private (private val underlying: Vector[(String,
     if on then withParam("createmergerequestfields", ParamValue.Flag)
     else without("createmergerequestfields")
 
-  /** `createpreservestate`: boolean. */
+  /** Preserve state from a previous failed login attempt, if possible.
+    *
+    * If `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` returned true
+    * for `hasprimarypreservedstate`, requests marked as `primary-required` should be omitted. If it
+    * returned a non-empty value for `preservedusername`, that username must be used for the
+    * `username` parameter.
+    *
+    * `createpreservestate`: boolean.
+    */
   def preservestate(): CreateAccountParams = withParam("createpreservestate", ParamValue.Flag)
 
   /** `createpreservestate` when `on`, else left out. */
   def preservestate(on: Boolean): CreateAccountParams =
     if on then withParam("createpreservestate", ParamValue.Flag) else without("createpreservestate")
 
-  /** `createreturnurl`: string. */
+  /** Return URL for third-party authentication flows, must be absolute. Either this or
+    * `createcontinue` is required.
+    *
+    * Upon receiving a `REDIRECT` response, you will typically open a browser or web view to the
+    * specified `redirecttarget` URL for a third-party authentication flow. When that completes, the
+    * third party will send the browser or web view to this URL. You should extract any query or
+    * POST parameters from the URL and pass them as a `createcontinue` request to this API module.
+    *
+    * `createreturnurl`: string.
+    */
   def returnurl(value: String): CreateAccountParams =
     withParam("createreturnurl", ParamValue.Single(value))
 
-  /** `createcontinue`: boolean. */
+  /** This request is a continuation after an earlier `UI` or `REDIRECT` response. Either this or
+    * `createreturnurl` is required.
+    *
+    * `createcontinue`: boolean.
+    */
   def continue(): CreateAccountParams = withParam("createcontinue", ParamValue.Flag)
 
   /** `createcontinue` when `on`, else left out. */
@@ -75,7 +134,11 @@ final class CreateAccountParams private (private val underlying: Vector[(String,
 
 object CreateAccountParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param token
+    *   A "createaccount" token retrieved from [[TokensParams]]
+    */
   def apply(token: String): CreateAccountParams =
     new CreateAccountParams(
       Vector(

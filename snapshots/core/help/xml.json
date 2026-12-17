@@ -1,0 +1,87 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-xml-summary",
+        "params": [
+          "",
+          "xml",
+          "xml"
+        ]
+      },
+      {
+        "key": "apihelp-xml-extended-description",
+        "params": [
+          "",
+          "xml",
+          "xml"
+        ]
+      }
+    ],
+    "text": "Output data in XML format.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-format-example-generic",
+            "params": [
+              "XML",
+              "",
+              "xml",
+              "xml"
+            ]
+          }
+        ],
+        "text": "Return the query result in the XML format."
+      },
+      "query": "action=query&meta=siteinfo&siprop=namespaces&format=xml"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Data_formats"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-xml-param-xslt",
+            "params": [
+              "",
+              "xslt",
+              "xml",
+              "xml"
+            ]
+          }
+        ],
+        "text": "If specified, adds the named page as an XSL stylesheet. The value must be a title in the MediaWiki namespace ending in <code>.xsl</code>."
+      },
+      "info": [],
+      "name": "xslt",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-xml-param-includexmlnamespace",
+            "params": [
+              "",
+              "includexmlnamespace",
+              "xml",
+              "xml"
+            ]
+          }
+        ],
+        "text": "If specified, adds an XML namespace."
+      },
+      "info": [],
+      "name": "includexmlnamespace",
+      "values": []
+    }
+  ],
+  "path": "xml"
+}

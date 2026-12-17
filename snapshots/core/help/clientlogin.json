@@ -1,0 +1,209 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-clientlogin-summary",
+        "params": [
+          "login",
+          "clientlogin",
+          "clientlogin"
+        ]
+      },
+      {
+        "key": "apihelp-clientlogin-extended-description",
+        "params": [
+          "login",
+          "clientlogin",
+          "clientlogin"
+        ]
+      },
+      {
+        "key": "api-help-authmanager-general-usage",
+        "params": [
+          "login",
+          "clientlogin",
+          "clientlogin",
+          "login",
+          "login"
+        ]
+      }
+    ],
+    "text": "Log in to the wiki using the interactive flow.\n\n\n\nThe general procedure to use this module is:\n# Fetch the fields available from <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> with <kbd>amirequestsfor=login</kbd>, and a <kbd>login</kbd> token from <kbd>[[Special:ApiHelp/query+tokens|action=query&meta=tokens]]</kbd>.\n# Present the fields to the user, and obtain their submission.\n# Post to this module, supplying <var>loginreturnurl</var> and any relevant fields.\n# Check the <samp>status</samp> in the response.\n#* If you received <samp>PASS</samp> or <samp>FAIL</samp>, you're done. The operation either succeeded or it didn't.\n#* If you received <samp>UI</samp>, present the new fields to the user and obtain their submission. Then post to this module with <var>logincontinue</var> and the relevant fields set, and repeat step 4.\n#* If you received <samp>REDIRECT</samp>, direct the user to the <samp>redirecttarget</samp> and wait for the return to <var>loginreturnurl</var>. Then post to this module with <var>logincontinue</var> and any fields passed to the return URL, and repeat step 4.\n#* If you received <samp>RESTART</samp>, that means the authentication worked but we don't have a linked user account. You might treat this as <samp>UI</samp> or as <samp>FAIL</samp>."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-clientlogin-example-login",
+            "params": [
+              "login",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "Start the process of logging in to the wiki as user <kbd>Example</kbd> with password <kbd>ExamplePassword</kbd>."
+      },
+      "query": "action=clientlogin&username=Example&password=ExamplePassword&loginreturnurl=http://example.org/&logintoken=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-clientlogin-example-login2",
+            "params": [
+              "login",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "Continue logging in after a <samp>UI</samp> response for two-factor auth, supplying an <var>OATHToken</var> of <kbd>987654</kbd>."
+      },
+      "query": "action=clientlogin&logincontinue=1&OATHToken=987654&logintoken=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Login"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-requests",
+            "params": [
+              "login",
+              "login",
+              "requests",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "Only use these authentication requests, by the <samp>id</samp> returned from <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> with <kbd>amirequestsfor=login</kbd> or from a previous response from this module."
+      },
+      "info": [],
+      "name": "requests",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-messageformat",
+            "params": [
+              "login",
+              "messageformat",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "Format to use for returning messages."
+      },
+      "info": [],
+      "name": "messageformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-mergerequestfields",
+            "params": [
+              "login",
+              "mergerequestfields",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "Merge field information for all authentication requests into one array."
+      },
+      "info": [],
+      "name": "mergerequestfields",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-preservestate",
+            "params": [
+              "login",
+              "preservestate",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "Preserve state from a previous failed login attempt, if possible."
+      },
+      "info": [],
+      "name": "preservestate",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-returnurl",
+            "params": [
+              "login",
+              "returnurl",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "Return URL for third-party authentication flows, must be absolute. Either this or <var>logincontinue</var> is required.\n\nUpon receiving a <samp>REDIRECT</samp> response, you will typically open a browser or web view to the specified <samp>redirecttarget</samp> URL for a third-party authentication flow. When that completes, the third party will send the browser or web view to this URL. You should extract any query or POST parameters from the URL and pass them as a <var>logincontinue</var> request to this API module."
+      },
+      "info": [],
+      "name": "returnurl",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-continue",
+            "params": [
+              "login",
+              "continue",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "This request is a continuation after an earlier <samp>UI</samp> or <samp>REDIRECT</samp> response. Either this or <var>loginreturnurl</var> is required."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "login",
+              "login",
+              "token",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "A \"login\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "clientlogin"
+}

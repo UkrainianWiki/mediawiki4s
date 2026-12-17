@@ -11,37 +11,68 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+categories` (prefix `cl`). */
+/** List all categories the pages belong to.
+  *
+  * Parameters of `query+categories` (prefix `cl`).
+  *
+  * Examples:
+  *   - `action=query&prop=categories&titles=Albert%20Einstein`
+  *   - `action=query&generator=categories&titles=Albert%20Einstein&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Categories]]
+  */
 final class CategoriesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): CategoriesParams =
     new CategoriesParams(ParamsSupport.put(underlying, name, value))
 
-  /** `clprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which additional properties to get for each category.
+    *
+    * `clprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: CategoriesParams.Prop*): CategoriesParams =
     withParam("clprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `clshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which kind of categories to show.
+    *
+    * `clshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: CategoriesParams.Show*): CategoriesParams =
     withParam("clshow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `cllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many categories to return.
+    *
+    * `cllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): CategoriesParams = withParam("cllimit", ParamValue.Single(n.toString))
 
   /** `cllimit` = `max`: the highest limit the user may use. */
   def limitMax(): CategoriesParams = withParam("cllimit", ParamValue.Single("max"))
 
-  /** `clcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `clcontinue`: string.
+    */
   def continue(value: String): CategoriesParams = withParam("clcontinue", ParamValue.Single(value))
 
-  /** `clcategories`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list these categories. Useful for checking whether a certain page is in a certain
+    * category.
+    *
+    * `clcategories`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def categories(values: String*): CategoriesParams =
     withParam("clcategories", ParamValue.Multi(values))
 
-  /** `cldir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `cldir`: enum; default `ascending`.
+    */
   def dir(value: CategoriesParams.Dir): CategoriesParams =
     withParam("cldir", ParamValue.Single(value.wire))
 
@@ -100,8 +131,15 @@ object CategoriesParams:
 
   /** Values of `clprop`. */
   enum Prop extends WireValue:
+    /** Tags categories that are hidden with `__HIDDENCAT__`. */
     case Hidden
+
+    /** Adds the sortkey (hexadecimal string) and sortkey prefix (human-readable part) for the
+      * category.
+      */
     case Sortkey
+
+    /** Adds timestamp of when the category was added. */
     case Timestamp
     def wire: String = CategoriesParams.Prop.wires(ordinal)
 

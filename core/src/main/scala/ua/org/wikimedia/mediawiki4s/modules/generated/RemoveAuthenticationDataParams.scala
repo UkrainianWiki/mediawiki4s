@@ -9,7 +9,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `removeauthenticationdata`. */
+/** Remove authentication data for the current user.
+  *
+  * Parameters of `removeauthenticationdata`.
+  *
+  * Examples:
+  *   - `action=removeauthenticationdata&request=FooAuthenticationRequest&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Manage_authentication_data]]
+  */
 final class RemoveAuthenticationDataParams private (
     private val underlying: Vector[(String, ParamValue)]
 ):
@@ -17,7 +26,10 @@ final class RemoveAuthenticationDataParams private (
   private def withParam(name: String, value: ParamValue): RemoveAuthenticationDataParams =
     new RemoveAuthenticationDataParams(ParamsSupport.put(underlying, name, value))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): RemoveAuthenticationDataParams =
     withParam("token", ParamValue.Single(value))
 
@@ -40,7 +52,13 @@ final class RemoveAuthenticationDataParams private (
 
 object RemoveAuthenticationDataParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param request
+    *   Use this authentication request, by the `id` returned from
+    *   `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` with
+    *   `amirequestsfor=remove`.
+    */
   def apply(request: String): RemoveAuthenticationDataParams =
     new RemoveAuthenticationDataParams(
       Vector(

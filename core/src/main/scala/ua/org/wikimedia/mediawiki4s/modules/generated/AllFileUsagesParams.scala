@@ -11,7 +11,19 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+allfileusages` (prefix `af`). */
+/** List all file usages, including non-existing.
+  *
+  * Parameters of `query+allfileusages` (prefix `af`).
+  *
+  * Examples:
+  *   - `action=query&list=allfileusages&affrom=B&afprop=ids|title`
+  *   - `action=query&list=allfileusages&afunique=&affrom=B`
+  *   - `action=query&generator=allfileusages&gafunique=&gaffrom=B`
+  *   - `action=query&generator=allfileusages&gaffrom=B`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allfileusages]]
+  */
 final class AllFileUsagesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllFileUsagesParams =
@@ -20,38 +32,65 @@ final class AllFileUsagesParams private (private val underlying: Vector[(String,
   private def without(name: String): AllFileUsagesParams =
     new AllFileUsagesParams(ParamsSupport.drop(underlying, name))
 
-  /** `afcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `afcontinue`: string.
+    */
   def continue(value: String): AllFileUsagesParams =
     withParam("afcontinue", ParamValue.Single(value))
 
-  /** `affrom`: string. */
+  /** The title of the file to start enumerating from.
+    *
+    * `affrom`: string.
+    */
   def from(value: String): AllFileUsagesParams = withParam("affrom", ParamValue.Single(value))
 
-  /** `afto`: string. */
+  /** The title of the file to stop enumerating at.
+    *
+    * `afto`: string.
+    */
   def to(value: String): AllFileUsagesParams = withParam("afto", ParamValue.Single(value))
 
-  /** `afprefix`: string. */
+  /** Search for all file titles that begin with this value.
+    *
+    * `afprefix`: string.
+    */
   def prefix(value: String): AllFileUsagesParams = withParam("afprefix", ParamValue.Single(value))
 
-  /** `afunique`: boolean. */
+  /** Only show distinct file titles. Cannot be used with afprop=ids. When used as a generator,
+    * yields target pages instead of source pages.
+    *
+    * `afunique`: boolean.
+    */
   def unique(): AllFileUsagesParams = withParam("afunique", ParamValue.Flag)
 
   /** `afunique` when `on`, else left out. */
   def unique(on: Boolean): AllFileUsagesParams =
     if on then withParam("afunique", ParamValue.Flag) else without("afunique")
 
-  /** `afprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `title`. */
+  /** Which pieces of information to include.
+    *
+    * `afprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `title`.
+    */
   @varargs
   def prop(values: AllFileUsagesParams.Prop*): AllFileUsagesParams =
     withParam("afprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `aflimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total items to return.
+    *
+    * `aflimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): AllFileUsagesParams = withParam("aflimit", ParamValue.Single(n.toString))
 
   /** `aflimit` = `max`: the highest limit the user may use. */
   def limitMax(): AllFileUsagesParams = withParam("aflimit", ParamValue.Single("max"))
 
-  /** `afdir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `afdir`: enum; default `ascending`.
+    */
   def dir(value: AllFileUsagesParams.Dir): AllFileUsagesParams =
     withParam("afdir", ParamValue.Single(value.wire))
 
@@ -106,7 +145,10 @@ object AllFileUsagesParams:
 
   /** Values of `afprop`. */
   enum Prop extends WireValue:
+    /** Adds the page IDs of the using pages (cannot be used with afunique). */
     case Ids
+
+    /** Adds the title of the file. */
     case Title
     def wire: String = AllFileUsagesParams.Prop.wires(ordinal)
 

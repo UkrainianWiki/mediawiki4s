@@ -12,7 +12,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `feedcontributions`. */
+/** Returns a user's contributions feed.
+  *
+  * Parameters of `feedcontributions`.
+  *
+  * Examples:
+  *   - `action=feedcontributions&user=Example`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Feedcontributions]]
+  */
 final class FeedContributionsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): FeedContributionsParams =
@@ -21,57 +30,86 @@ final class FeedContributionsParams private (private val underlying: Vector[(Str
   private def without(name: String): FeedContributionsParams =
     new FeedContributionsParams(ParamsSupport.drop(underlying, name))
 
-  /** `feedformat`: enum; default `rss`. */
+  /** The format of the feed.
+    *
+    * `feedformat`: enum; default `rss`.
+    */
   def feedformat(value: FeedContributionsParams.Feedformat): FeedContributionsParams =
     withParam("feedformat", ParamValue.Single(value.wire))
 
-  /** `namespace`: namespace. */
+  /** Which namespace to filter the contributions by.
+    *
+    * `namespace`: namespace.
+    */
   def namespace(value: Int): FeedContributionsParams =
     withParam("namespace", ParamValue.Single(value.toString))
 
-  /** `year`: integer. */
+  /** From year (and earlier).
+    *
+    * `year`: integer.
+    */
   def year(value: Long): FeedContributionsParams =
     withParam("year", ParamValue.Single(value.toString))
 
-  /** `month`: integer. */
+  /** From month (and earlier).
+    *
+    * `month`: integer.
+    */
   def month(value: Long): FeedContributionsParams =
     withParam("month", ParamValue.Single(value.toString))
 
-  /** `tagfilter`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty.
+  /** Filter contributions that have these tags.
+    *
+    * `tagfilter`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty.
     */
   @varargs
   def tagfilter(values: (String | FeedContributionsParams.Tagfilter)*): FeedContributionsParams =
     withParam("tagfilter", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `deletedonly`: boolean. */
+  /** Show only deleted contributions.
+    *
+    * `deletedonly`: boolean.
+    */
   def deletedonly(): FeedContributionsParams = withParam("deletedonly", ParamValue.Flag)
 
   /** `deletedonly` when `on`, else left out. */
   def deletedonly(on: Boolean): FeedContributionsParams =
     if on then withParam("deletedonly", ParamValue.Flag) else without("deletedonly")
 
-  /** `toponly`: boolean. */
+  /** Only show edits that are the latest revisions.
+    *
+    * `toponly`: boolean.
+    */
   def toponly(): FeedContributionsParams = withParam("toponly", ParamValue.Flag)
 
   /** `toponly` when `on`, else left out. */
   def toponly(on: Boolean): FeedContributionsParams =
     if on then withParam("toponly", ParamValue.Flag) else without("toponly")
 
-  /** `newonly`: boolean. */
+  /** Only show edits that are page creations.
+    *
+    * `newonly`: boolean.
+    */
   def newonly(): FeedContributionsParams = withParam("newonly", ParamValue.Flag)
 
   /** `newonly` when `on`, else left out. */
   def newonly(on: Boolean): FeedContributionsParams =
     if on then withParam("newonly", ParamValue.Flag) else without("newonly")
 
-  /** `hideminor`: boolean. */
+  /** Hide minor edits.
+    *
+    * `hideminor`: boolean.
+    */
   def hideminor(): FeedContributionsParams = withParam("hideminor", ParamValue.Flag)
 
   /** `hideminor` when `on`, else left out. */
   def hideminor(on: Boolean): FeedContributionsParams =
     if on then withParam("hideminor", ParamValue.Flag) else without("hideminor")
 
-  /** `showsizediff`: boolean. */
+  /** Show the size difference between revisions.
+    *
+    * `showsizediff`: boolean.
+    */
   def showsizediff(): FeedContributionsParams = withParam("showsizediff", ParamValue.Flag)
 
   /** `showsizediff` when `on`, else left out. */
@@ -97,7 +135,11 @@ final class FeedContributionsParams private (private val underlying: Vector[(Str
 
 object FeedContributionsParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param user
+    *   What users to get the contributions for.
+    */
   def apply(user: String): FeedContributionsParams =
     new FeedContributionsParams(
       Vector(

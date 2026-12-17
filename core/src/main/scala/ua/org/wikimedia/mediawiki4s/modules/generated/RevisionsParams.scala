@@ -13,7 +13,25 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+revisions` (prefix `rv`). */
+/** Get revision information.
+  *
+  * May be used in several ways:
+  *
+  *   - Get data about a set of pages (last revision), by setting titles or pageids.
+  *   - Get revisions for one given page, by using titles or pageids with start, end, or limit.
+  *   - Get data about a set of revisions by setting their IDs with revids.
+  *
+  * Parameters of `query+revisions` (prefix `rv`).
+  *
+  * Examples: -
+  * `action=query&prop=revisions&titles=API|Main%20Page&rvslots=*&rvprop=timestamp|user|comment|content`
+  *   - `action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment` -
+  *     `action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvdir=newer` -
+  *     `action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvdir=newer&rvstart=2006-05-01T00:00:00Z`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Revisions]]
+  */
 final class RevisionsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): RevisionsParams =
@@ -22,14 +40,21 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   private def without(name: String): RevisionsParams =
     new RevisionsParams(ParamsSupport.drop(underlying, name))
 
-  /** `rvprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get for each revision.
+    *
+    * `rvprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|timestamp|flags|comment|user`.
     */
   @varargs
   def prop(values: RevisionsParams.Prop*): RevisionsParams =
     withParam("rvprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `rvslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which revision slots to return data for, when slot-related properties are included in
+    * `rvprops`. If omitted, data from the `main` slot will be returned in a backwards-compatible
+    * format.
+    *
+    * `rvslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def slots(values: (String | RevisionsParams.Slots)*): RevisionsParams =
     withParam("rvslots", ParamValue.Multi(values.map(ParamsSupport.wire)))
@@ -37,13 +62,23 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   /** `rvslots` = `*`: every value. */
   def slotsAll(): RevisionsParams = withParam("rvslots", ParamValue.Single("*"))
 
-  /** `rvlimit`: limit; from 1 to 500 (5000 with `apihighlimits`). */
+  /** Limit how many revisions will be returned. If `rvprop=content`, `rvprop=parsetree`, `rvdiffto`
+    * or `rvdifftotext` is used, the limit is 50. If `rvparse` is used, the limit is 1.
+    *
+    * `rvlimit`: limit; from 1 to 500 (5000 with `apihighlimits`).
+    *
+    * May only be used with a single page (mode #2).
+    */
   def limit(n: Int): RevisionsParams = withParam("rvlimit", ParamValue.Single(n.toString))
 
   /** `rvlimit` = `max`: the highest limit the user may use. */
   def limitMax(): RevisionsParams = withParam("rvlimit", ParamValue.Single("max"))
 
-  /** `rvexpandtemplates`: boolean. */
+  /** Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` instead. Expand templates in
+    * revision content (requires rvprop=content).
+    *
+    * `rvexpandtemplates`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def expandtemplates(): RevisionsParams = withParam("rvexpandtemplates", ParamValue.Flag)
 
@@ -52,7 +87,12 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def expandtemplates(on: Boolean): RevisionsParams =
     if on then withParam("rvexpandtemplates", ParamValue.Flag) else without("rvexpandtemplates")
 
-  /** `rvgeneratexml`: boolean. */
+  /** Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` or
+    * `[[Special:ApiHelp/parse|action=parse]]` instead. Generate XML parse tree for revision content
+    * (requires rvprop=content).
+    *
+    * `rvgeneratexml`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def generatexml(): RevisionsParams = withParam("rvgeneratexml", ParamValue.Flag)
 
@@ -61,7 +101,11 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def generatexml(on: Boolean): RevisionsParams =
     if on then withParam("rvgeneratexml", ParamValue.Flag) else without("rvgeneratexml")
 
-  /** `rvparse`: boolean. */
+  /** Use `[[Special:ApiHelp/parse|action=parse]]` instead. Parse revision content (requires
+    * `rvprop=content`). For performance reasons, if this option is used, `rvlimit` is enforced to 1.
+    *
+    * `rvparse`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def parse(): RevisionsParams = withParam("rvparse", ParamValue.Flag)
 
@@ -70,19 +114,37 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def parse(on: Boolean): RevisionsParams =
     if on then withParam("rvparse", ParamValue.Flag) else without("rvparse")
 
-  /** `rvsection`: string. */
+  /** Only retrieve the content of the section with this identifier.
+    *
+    * `rvsection`: string.
+    */
   def section(value: String): RevisionsParams = withParam("rvsection", ParamValue.Single(value))
 
-  /** `rvdiffto`: string. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `rvlimit` is enforced to 50.
+    *
+    * `rvdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: String): RevisionsParams = withParam("rvdiffto", ParamValue.Single(value))
 
-  /** `rvdifftotext`: string. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Text to diff each revision to. Only
+    * diffs a limited number of revisions. Overrides `rvdiffto`. If `rvsection` is set, only that
+    * section will be diffed against this text. For performance reasons, if this option is used,
+    * `rvlimit` is enforced to 50.
+    *
+    * `rvdifftotext`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def difftotext(value: String): RevisionsParams =
     withParam("rvdifftotext", ParamValue.Single(value))
 
-  /** `rvdifftotextpst`: boolean. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Perform a pre-save transform on the
+    * text before diffing it. Only valid when used with `rvdifftotext`.
+    *
+    * `rvdifftotextpst`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def difftotextpst(): RevisionsParams = withParam("rvdifftotextpst", ParamValue.Flag)
 
@@ -91,44 +153,95 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def difftotextpst(on: Boolean): RevisionsParams =
     if on then withParam("rvdifftotextpst", ParamValue.Flag) else without("rvdifftotextpst")
 
-  /** `rvcontentformat`: enum. */
+  /** Serialization format used for `rvdifftotext` and expected for output of content.
+    *
+    * `rvcontentformat`: enum.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def contentformat(value: String | RevisionsParams.Contentformat): RevisionsParams =
     withParam("rvcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `rvstartid`: integer. */
+  /** Start enumeration from this revision's timestamp. The revision must exist, but need not belong
+    * to this page.
+    *
+    * `rvstartid`: integer.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def startid(value: Long): RevisionsParams =
     withParam("rvstartid", ParamValue.Single(value.toString))
 
-  /** `rvendid`: integer. */
+  /** Stop enumeration at this revision's timestamp. The revision must exist, but need not belong to
+    * this page.
+    *
+    * `rvendid`: integer.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def endid(value: Long): RevisionsParams = withParam("rvendid", ParamValue.Single(value.toString))
 
-  /** `rvstart`: timestamp. */
+  /** From which revision timestamp to start enumeration.
+    *
+    * `rvstart`: timestamp.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def start(value: Instant): RevisionsParams =
     withParam("rvstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `rvend`: timestamp. */
+  /** Enumerate up to this timestamp.
+    *
+    * `rvend`: timestamp.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def end(value: Instant): RevisionsParams =
     withParam("rvend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `rvdir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `rvdir`: enum; default `older`.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def dir(value: RevisionsParams.Dir): RevisionsParams =
     withParam("rvdir", ParamValue.Single(value.wire))
 
-  /** `rvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Only include revisions made by user.
+    *
+    * `rvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def user(value: String): RevisionsParams = withParam("rvuser", ParamValue.Single(value))
 
-  /** `rvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Exclude revisions made by user.
+    *
+    * `rvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * May only be used with a single page (mode #2).
+    */
   def excludeuser(value: String): RevisionsParams =
     withParam("rvexcludeuser", ParamValue.Single(value))
 
-  /** `rvtag`: string. */
+  /** Only list revisions tagged with this tag.
+    *
+    * `rvtag`: string.
+    */
   def tag(value: String): RevisionsParams = withParam("rvtag", ParamValue.Single(value))
 
-  /** `rvcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `rvcontinue`: string.
+    */
   def continue(value: String): RevisionsParams = withParam("rvcontinue", ParamValue.Single(value))
 
-  /** `rvcontentformat-{slot}`: enum. */
+  /** Content serialization format used for output of content.
+    *
+    * `rvcontentformat-{slot}`: enum.
+    */
   def contentformatSlot(
       slot: String,
       value: String | RevisionsParams.ContentformatSlot
@@ -258,21 +371,71 @@ object RevisionsParams:
 
   /** Values of `rvprop`. */
   enum Prop extends WireValue:
+    /** Comment by the user for the revision. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Comment
+
+    /** Content of each revision slot. If the content has been revision deleted, a `texthidden`
+      * property will be returned. For performance reasons, if this option is used, `rvlimit` is
+      * enforced to 50.
+      */
     case Content
+
+    /** Content model ID of each revision slot. */
     case Contentmodel
+
+    /** Revision flags (minor). */
     case Flags
+
+    /** The ID of the revision. */
     case Ids
+
+    /** Parsed comment by the user for the revision. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** List content slot roles that exist in the revision. */
     case Roles
+
+    /** SHA-1 (base 16) of the revision. If the content has been revision deleted, a `sha1hidden`
+      * property will be returned.
+      */
     case Sha1
+
+    /** Length (bytes) of the revision. */
     case Size
+
+    /** SHA-1 (base 16) of each revision slot. If the content has been revision deleted, a
+      * `sha1hidden` property will be returned.
+      */
     case Slotsha1
+
+    /** Length (bytes) of each revision slot. */
     case Slotsize
+
+    /** Tags for the revision. */
     case Tags
+
+    /** The timestamp of the revision. */
     case Timestamp
+
+    /** User that made the revision. If the user has been revision deleted, a `userhidden` property
+      * will be returned.
+      */
     case User
+
+    /** User ID of the revision creator. If the user has been revision deleted, a `userhidden`
+      * property will be returned.
+      */
     case Userid
+
+    /** Deprecated. Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` or
+      * `[[Special:ApiHelp/parse|action=parse]]` instead. The XML parse tree of revision content
+      * (requires content model `wikitext`). For performance reasons, if this option is used,
+      * `rvlimit` is enforced to 50.
+      */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Parsetree
     def wire: String = RevisionsParams.Prop.wires(ordinal)
@@ -363,7 +526,10 @@ object RevisionsParams:
 
   /** Values of `rvdir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: rvstart has to be before rvend. */
     case Newer
+
+    /** List newest first (default). Note: rvstart has to be later than rvend. */
     case Older
     def wire: String = RevisionsParams.Dir.wires(ordinal)
 

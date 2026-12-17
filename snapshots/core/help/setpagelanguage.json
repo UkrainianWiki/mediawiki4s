@@ -1,0 +1,179 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-setpagelanguage-summary",
+        "params": [
+          "",
+          "setpagelanguage",
+          "setpagelanguage"
+        ]
+      },
+      {
+        "key": "apihelp-setpagelanguage-extended-description-disabled",
+        "params": [
+          "",
+          "setpagelanguage",
+          "setpagelanguage"
+        ]
+      }
+    ],
+    "text": "Change the language of a page.\n\nChanging the language of a page is not allowed on this wiki.\n\nEnable <var>[[mw:Special:MyLanguage/Manual:$wgPageLanguageUseDB|$wgPageLanguageUseDB]]</var> to use this action."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setpagelanguage-example-language",
+            "params": [
+              "",
+              "setpagelanguage",
+              "setpagelanguage"
+            ]
+          }
+        ],
+        "text": "Change the language of the page [[Main Page]] to Basque."
+      },
+      "query": "action=setpagelanguage&title=Main%20Page&lang=eu&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setpagelanguage-example-default",
+            "params": [
+              "",
+              "setpagelanguage",
+              "setpagelanguage"
+            ]
+          }
+        ],
+        "text": "Change the language of the page with ID 123 to the wiki's default content language."
+      },
+      "query": "action=setpagelanguage&pageid=123&lang=default&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:SetPageLanguage"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setpagelanguage-param-title",
+            "params": [
+              "",
+              "title",
+              "setpagelanguage",
+              "setpagelanguage"
+            ]
+          }
+        ],
+        "text": "Title of the page whose language you wish to change. Cannot be used together with <var>pageid</var>."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setpagelanguage-param-pageid",
+            "params": [
+              "",
+              "pageid",
+              "setpagelanguage",
+              "setpagelanguage"
+            ]
+          }
+        ],
+        "text": "Page ID of the page whose language you wish to change. Cannot be used together with <var>title</var>."
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setpagelanguage-param-lang",
+            "params": [
+              "",
+              "lang",
+              "setpagelanguage",
+              "setpagelanguage"
+            ]
+          }
+        ],
+        "text": "Language code of the language to change the page to. Use <kbd>default</kbd> to reset the page to the wiki's default content language."
+      },
+      "info": [],
+      "name": "lang",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setpagelanguage-param-reason",
+            "params": [
+              "",
+              "reason",
+              "setpagelanguage",
+              "setpagelanguage"
+            ]
+          }
+        ],
+        "text": "Reason for the change."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-setpagelanguage-param-tags",
+            "params": [
+              "",
+              "tags",
+              "setpagelanguage",
+              "setpagelanguage"
+            ]
+          }
+        ],
+        "text": "Change tags to apply to the log entry resulting from this action."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "setpagelanguage",
+              "setpagelanguage"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "setpagelanguage"
+}

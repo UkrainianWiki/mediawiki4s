@@ -1,0 +1,251 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+redirects-summary",
+        "params": [
+          "rd",
+          "redirects",
+          "query+redirects"
+        ]
+      },
+      {
+        "key": "apihelp-query+redirects-extended-description",
+        "params": [
+          "rd",
+          "redirects",
+          "query+redirects"
+        ]
+      }
+    ],
+    "text": "Returns all redirects to the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+redirects-example-simple",
+            "params": [
+              "rd",
+              "redirects",
+              "query+redirects"
+            ]
+          }
+        ],
+        "text": "Get a list of redirects to the [[Main Page]]."
+      },
+      "query": "action=query&prop=redirects&titles=Main%20Page"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+redirects-example-generator",
+            "params": [
+              "rd",
+              "redirects",
+              "query+redirects"
+            ]
+          }
+        ],
+        "text": "Get information about all redirects to the [[Main Page]]."
+      },
+      "query": "action=query&generator=redirects&titles=Main%20Page&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Redirects"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+redirects-param-prop",
+            "params": [
+              "rd",
+              "prop",
+              "redirects",
+              "query+redirects"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+redirects-paramvalue-prop-fragment",
+                "params": [
+                  "rd",
+                  "prop",
+                  "redirects",
+                  "query+redirects",
+                  "fragment"
+                ]
+              }
+            ],
+            "text": "Fragment of each redirect, if any."
+          },
+          "value": "fragment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+redirects-paramvalue-prop-pageid",
+                "params": [
+                  "rd",
+                  "prop",
+                  "redirects",
+                  "query+redirects",
+                  "pageid"
+                ]
+              }
+            ],
+            "text": "Page ID of each redirect."
+          },
+          "value": "pageid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+redirects-paramvalue-prop-title",
+                "params": [
+                  "rd",
+                  "prop",
+                  "redirects",
+                  "query+redirects",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Title of each redirect."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+redirects-param-namespace",
+            "params": [
+              "rd",
+              "namespace",
+              "redirects",
+              "query+redirects"
+            ]
+          }
+        ],
+        "text": "Only include pages in these namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+redirects-param-show",
+            "params": [
+              "rd",
+              "show",
+              "redirects",
+              "query+redirects"
+            ]
+          }
+        ],
+        "text": "Show only items that meet these criteria:"
+      },
+      "info": [],
+      "name": "show",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+redirects-paramvalue-show-!fragment",
+                "params": [
+                  "rd",
+                  "show",
+                  "redirects",
+                  "query+redirects",
+                  "!fragment"
+                ]
+              }
+            ],
+            "text": "Only show redirects without a fragment."
+          },
+          "value": "!fragment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+redirects-paramvalue-show-fragment",
+                "params": [
+                  "rd",
+                  "show",
+                  "redirects",
+                  "query+redirects",
+                  "fragment"
+                ]
+              }
+            ],
+            "text": "Only show redirects with a fragment."
+          },
+          "value": "fragment"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+redirects-param-limit",
+            "params": [
+              "rd",
+              "limit",
+              "redirects",
+              "query+redirects"
+            ]
+          }
+        ],
+        "text": "How many redirects to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "rd",
+              "continue",
+              "redirects",
+              "query+redirects"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+redirects"
+}

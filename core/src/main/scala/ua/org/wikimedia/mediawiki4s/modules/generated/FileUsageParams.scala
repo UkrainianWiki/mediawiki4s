@@ -11,20 +11,35 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+fileusage` (prefix `fu`). */
+/** Find all pages that use the given files.
+  *
+  * Parameters of `query+fileusage` (prefix `fu`).
+  *
+  * Examples:
+  *   - `action=query&prop=fileusage&titles=File%3AExample.jpg`
+  *   - `action=query&generator=fileusage&titles=File%3AExample.jpg&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Fileusage]]
+  */
 final class FileUsageParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): FileUsageParams =
     new FileUsageParams(ParamsSupport.put(underlying, name, value))
 
-  /** `fuprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get.
+    *
+    * `fuprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `pageid|title|redirect`.
     */
   @varargs
   def prop(values: FileUsageParams.Prop*): FileUsageParams =
     withParam("fuprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `funamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only include pages in these namespaces.
+    *
+    * `funamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): FileUsageParams =
     withParam("funamespace", ParamValue.Multi(values.map(_.toString)))
@@ -32,18 +47,29 @@ final class FileUsageParams private (private val underlying: Vector[(String, Par
   /** `funamespace` = `*`: every value. */
   def namespaceAll(): FileUsageParams = withParam("funamespace", ParamValue.Single("*"))
 
-  /** `fushow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show only items that meet these criteria.
+    *
+    * `fushow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: FileUsageParams.Show*): FileUsageParams =
     withParam("fushow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `fulimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many to return.
+    *
+    * `fulimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): FileUsageParams = withParam("fulimit", ParamValue.Single(n.toString))
 
   /** `fulimit` = `max`: the highest limit the user may use. */
   def limitMax(): FileUsageParams = withParam("fulimit", ParamValue.Single("max"))
 
-  /** `fucontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `fucontinue`: string.
+    */
   def continue(value: String): FileUsageParams = withParam("fucontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -100,8 +126,13 @@ object FileUsageParams:
 
   /** Values of `fuprop`. */
   enum Prop extends WireValue:
+    /** Page ID of each page. */
     case Pageid
+
+    /** Flag if the page is a redirect. */
     case Redirect
+
+    /** Title of each page. */
     case Title
     def wire: String = FileUsageParams.Prop.wires(ordinal)
 
@@ -111,7 +142,10 @@ object FileUsageParams:
 
   /** Values of `fushow`. */
   enum Show extends WireValue:
+    /** Only show non-redirects. */
     case NotRedirect
+
+    /** Only show redirects. */
     case Redirect
     def wire: String = FileUsageParams.Show.wires(ordinal)
 

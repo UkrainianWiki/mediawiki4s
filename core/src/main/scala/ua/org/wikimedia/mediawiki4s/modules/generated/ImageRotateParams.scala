@@ -12,7 +12,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `imagerotate`. */
+/** Rotate one or more images.
+  *
+  * Parameters of `imagerotate`.
+  *
+  * Examples:
+  *   - `action=imagerotate&titles=File:Example.jpg&rotation=90&token=123ABC` -
+  *     `action=imagerotate&generator=categorymembers&gcmtitle=Category:Flip&gcmtype=file&rotation=180&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Imagerotate]]
+  */
 final class ImageRotateParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ImageRotateParams =
@@ -21,24 +31,43 @@ final class ImageRotateParams private (private val underlying: Vector[(String, P
   private def without(name: String): ImageRotateParams =
     new ImageRotateParams(ParamsSupport.drop(underlying, name))
 
-  /** `continue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `continue`: string.
+    */
   def continue(value: String): ImageRotateParams = withParam("continue", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Tags to apply to the entry in the upload log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | ImageRotateParams.Tags)*): ImageRotateParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of titles to work on.
+    *
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def titles(values: String*): ImageRotateParams = withParam("titles", ParamValue.Multi(values))
 
-  /** `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of page IDs to work on.
+    *
+    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def pageids(values: Long*): ImageRotateParams =
     withParam("pageids", ParamValue.Multi(values.map(_.toString)))
 
-  /** `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of revision IDs to work on. Note that almost all query modules will convert revision
+    * IDs to the corresponding page ID and work on the latest revision instead. Only
+    * `prop=revisions` uses exact revisions for its response.
+    *
+    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def revids(values: Long*): ImageRotateParams =
     withParam("revids", ParamValue.Multi(values.map(_.toString)))
@@ -47,21 +76,33 @@ final class ImageRotateParams private (private val underlying: Vector[(String, P
   def generator(value: String | ImageRotateParams.Generator): ImageRotateParams =
     withParam("generator", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `redirects`: boolean. */
+  /** Automatically resolve redirects in `titles`, `pageids`, and `revids`, and in pages returned by
+    * `generator`.
+    *
+    * `redirects`: boolean.
+    */
   def redirects(): ImageRotateParams = withParam("redirects", ParamValue.Flag)
 
   /** `redirects` when `on`, else left out. */
   def redirects(on: Boolean): ImageRotateParams =
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
 
-  /** `converttitles`: boolean. */
+  /** Convert titles to other variants if necessary. Only works if the wiki's content language
+    * supports variant conversion. Languages that support variant conversion include ban, en, crh,
+    * gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh.
+    *
+    * `converttitles`: boolean.
+    */
   def converttitles(): ImageRotateParams = withParam("converttitles", ParamValue.Flag)
 
   /** `converttitles` when `on`, else left out. */
   def converttitles(on: Boolean): ImageRotateParams =
     if on then withParam("converttitles", ParamValue.Flag) else without("converttitles")
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): ImageRotateParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -82,7 +123,11 @@ final class ImageRotateParams private (private val underlying: Vector[(String, P
 
 object ImageRotateParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param rotation
+    *   Degrees to rotate image clockwise.
+    */
   def apply(rotation: ImageRotateParams.Rotation): ImageRotateParams =
     new ImageRotateParams(
       Vector(

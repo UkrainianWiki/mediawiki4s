@@ -233,6 +233,19 @@ addCommandAlias("coverageReport", "codegen/run coverage")
 // sbt compatCheck compares the binary and TASTy interfaces with CompatBaseline (docs/compatibility.md).
 addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 
+// The API's own documentation of every generated module, read at run time from the docs resources
+// that sbt generateModules writes to apidocs/src/main/resources (one docs.json per set). Not
+// published yet: the reader comes in a later change.
+lazy val apidocs = project
+  .in(file("apidocs"))
+  .dependsOn(core)
+  .settings(
+    compatNotPublished,
+    styleChecks,
+    name := "mediawiki4s-apidocs",
+    publish / skip := true
+  )
+
 // Unpublished: the snippets of the README and the migration guide, compiled and never run.
 lazy val examples = project
   .in(file("examples"))
@@ -342,6 +355,7 @@ lazy val root = project
     integrations,
     extWikibase,
     extWikimedia,
+    apidocs,
     codegen,
     examples,
     bots

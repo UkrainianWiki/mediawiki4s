@@ -12,24 +12,46 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `patrol`. */
+/** Patrol a page or revision.
+  *
+  * Parameters of `patrol`.
+  *
+  * Examples:
+  *   - `action=patrol&token=123ABC&rcid=230672766`
+  *   - `action=patrol&token=123ABC&revid=230672766`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Patrol]]
+  */
 final class PatrolParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): PatrolParams =
     new PatrolParams(ParamsSupport.put(underlying, name, value))
 
-  /** `rcid`: integer. */
+  /** Recentchanges ID to patrol.
+    *
+    * `rcid`: integer.
+    */
   def rcid(value: Long): PatrolParams = withParam("rcid", ParamValue.Single(value.toString))
 
-  /** `revid`: integer. */
+  /** Revision ID to patrol.
+    *
+    * `revid`: integer.
+    */
   def revid(value: Long): PatrolParams = withParam("revid", ParamValue.Single(value.toString))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the patrol log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | PatrolParams.Tags)*): PatrolParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "patrol" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): PatrolParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

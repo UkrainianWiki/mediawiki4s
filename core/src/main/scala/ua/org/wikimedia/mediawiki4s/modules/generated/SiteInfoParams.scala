@@ -11,7 +11,18 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+siteinfo` (prefix `si`). */
+/** Return general information about the site.
+  *
+  * Parameters of `query+siteinfo` (prefix `si`).
+  *
+  * Examples:
+  *   - `action=query&meta=siteinfo&siprop=general|namespaces|namespacealiases|statistics`
+  *   - `action=query&meta=siteinfo&siprop=interwikimap&sifilteriw=local`
+  *   - `action=query&meta=siteinfo&siprop=dbrepllag&sishowalldb=`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Siteinfo]]
+  */
 final class SiteInfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): SiteInfoParams =
@@ -20,31 +31,45 @@ final class SiteInfoParams private (private val underlying: Vector[(String, Para
   private def without(name: String): SiteInfoParams =
     new SiteInfoParams(ParamsSupport.drop(underlying, name))
 
-  /** `siprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `general`.
+  /** Which information to get.
+    *
+    * `siprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `general`.
     */
   @varargs
   def prop(values: SiteInfoParams.Prop*): SiteInfoParams =
     withParam("siprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `sifilteriw`: enum. */
+  /** Return only local or only nonlocal entries of the interwiki map.
+    *
+    * `sifilteriw`: enum.
+    */
   def filteriw(value: SiteInfoParams.Filteriw): SiteInfoParams =
     withParam("sifilteriw", ParamValue.Single(value.wire))
 
-  /** `sishowalldb`: boolean. */
+  /** List all database servers, not just the one lagging the most.
+    *
+    * `sishowalldb`: boolean.
+    */
   def showalldb(): SiteInfoParams = withParam("sishowalldb", ParamValue.Flag)
 
   /** `sishowalldb` when `on`, else left out. */
   def showalldb(on: Boolean): SiteInfoParams =
     if on then withParam("sishowalldb", ParamValue.Flag) else without("sishowalldb")
 
-  /** `sinumberingroup`: boolean. */
+  /** Lists the number of users in user groups.
+    *
+    * `sinumberingroup`: boolean.
+    */
   def numberingroup(): SiteInfoParams = withParam("sinumberingroup", ParamValue.Flag)
 
   /** `sinumberingroup` when `on`, else left out. */
   def numberingroup(on: Boolean): SiteInfoParams =
     if on then withParam("sinumberingroup", ParamValue.Flag) else without("sinumberingroup")
 
-  /** `siinlanguagecode`: string. */
+  /** Language code for localised language names (best effort) and skin names.
+    *
+    * `siinlanguagecode`: string.
+    */
   def inlanguagecode(value: String): SiteInfoParams =
     withParam("siinlanguagecode", ParamValue.Single(value))
 
@@ -126,33 +151,101 @@ object SiteInfoParams:
 
   /** Values of `siprop`. */
   enum Prop extends WireValue:
+    /** Returns configuration for the automatic creation of temporary user accounts (also known as
+      * IP masking).
+      */
     case Autocreatetempuser
+
+    /** Returns the automatic promotion configuration. */
     case Autopromote
+
+    /** Returns the automatic promotion configuration that are only done once. */
     case Autopromoteonce
+
+    /** Returns client-side libraries installed on the wiki */
     case Clientlibraries
+
+    /** Returns database server with the highest replication lag. */
     case Dbrepllag
+
+    /** Returns the default values for user preferences. */
     case Defaultoptions
+
+    /** Returns extensions installed on the wiki. */
     case Extensions
+
+    /** Returns a list of parser extension tags. */
     case Extensiontags
+
+    /** Returns list of file extensions (file types) allowed to be uploaded. */
     case Fileextensions
+
+    /** Returns a list of parser function hooks. */
     case Functionhooks
+
+    /** Overall system information. */
     case General
+
+    /** Returns interwiki map (optionally filtered, optionally localised by using
+      * `siinlanguagecode`).
+      */
     case Interwikimap
+
+    /** Returns a list of languages MediaWiki supports (optionally localised by using
+      * `siinlanguagecode`).
+      */
     case Languages
+
+    /** Returns a list of language codes for which
+      * [LanguageConverter](https://www.mediawiki.org/wiki/Special:MyLanguage/LanguageConverter) is
+      * enabled, and the variants supported for each.
+      */
     case Languagevariants
+
+    /** Returns libraries installed on the wiki. */
     case Libraries
+
+    /** List of magic words and their aliases. */
     case Magicwords
+
+    /** List of registered namespace aliases. */
     case Namespacealiases
+
+    /** List of registered namespaces and their canonical names. */
     case Namespaces
+
+    /** Returns a list of protocols that are allowed in external links. */
     case Protocols
+
+    /** Returns information on available restriction (protection) types. */
     case Restrictions
+
+    /** Returns wiki rights (license) information if available. */
     case Rightsinfo
+
+    /** Returns a list of all subscribed hooks (contents of
+      * `[[mw:Special:MyLanguage/Manual:&#36;wgHooks|&#36;wgHooks]]`).
+      */
     case Showhooks
+
+    /** Returns a list of all enabled skins (optionally localised by using `siinlanguagecode`,
+      * otherwise in the content language).
+      */
     case Skins
+
+    /** List of special page aliases. */
     case Specialpagealiases
+
+    /** Returns site statistics. */
     case Statistics
+
+    /** Returns the upload dialog configuration. */
     case Uploaddialog
+
+    /** Returns user groups and the associated permissions. */
     case Usergroups
+
+    /** Returns a list of variable IDs. */
     case Variables
     def wire: String = SiteInfoParams.Prop.wires(ordinal)
 

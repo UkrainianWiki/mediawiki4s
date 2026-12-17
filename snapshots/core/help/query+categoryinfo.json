@@ -1,0 +1,67 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+categoryinfo-summary",
+        "params": [
+          "ci",
+          "categoryinfo",
+          "query+categoryinfo"
+        ]
+      },
+      {
+        "key": "apihelp-query+categoryinfo-extended-description",
+        "params": [
+          "ci",
+          "categoryinfo",
+          "query+categoryinfo"
+        ]
+      }
+    ],
+    "text": "Returns information about the given categories.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+categoryinfo-example-simple",
+            "params": [
+              "ci",
+              "categoryinfo",
+              "query+categoryinfo"
+            ]
+          }
+        ],
+        "text": "Get information about <kbd>Category:Foo</kbd> and <kbd>Category:Bar</kbd>."
+      },
+      "query": "action=query&prop=categoryinfo&titles=Category:Foo|Category:Bar"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Categoryinfo"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "ci",
+              "continue",
+              "categoryinfo",
+              "query+categoryinfo"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+categoryinfo"
+}

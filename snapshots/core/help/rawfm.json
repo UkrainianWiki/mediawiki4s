@@ -1,0 +1,68 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-rawfm-summary",
+        "params": [
+          "",
+          "rawfm",
+          "rawfm"
+        ]
+      },
+      {
+        "key": "apihelp-rawfm-extended-description",
+        "params": [
+          "",
+          "rawfm",
+          "rawfm"
+        ]
+      }
+    ],
+    "text": "Output data, including debugging elements, in JSON format (pretty-print in HTML).\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-format-example-generic",
+            "params": [
+              "RAW",
+              "",
+              "rawfm",
+              "rawfm"
+            ]
+          }
+        ],
+        "text": "Return the query result in the RAW format."
+      },
+      "query": "action=query&meta=siteinfo&siprop=namespaces&format=rawfm"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Data_formats"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-format-param-wrappedhtml",
+            "params": [
+              "",
+              "wrappedhtml",
+              "rawfm",
+              "rawfm"
+            ]
+          }
+        ],
+        "text": "Return the pretty-printed HTML and associated ResourceLoader modules as a JSON object."
+      },
+      "info": [],
+      "name": "wrappedhtml",
+      "values": []
+    }
+  ],
+  "path": "rawfm"
+}

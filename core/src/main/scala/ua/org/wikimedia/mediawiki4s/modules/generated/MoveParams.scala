@@ -12,7 +12,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `move`. */
+/** Move a page.
+  *
+  * Parameters of `move`.
+  *
+  * Examples: -
+  * `action=move&from=Badtitle&to=Goodtitle&token=123ABC&reason=Misspelled%20title&movetalk=&noredirect=`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Move]]
+  */
 final class MoveParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): MoveParams =
@@ -21,53 +30,85 @@ final class MoveParams private (private val underlying: Vector[(String, ParamVal
   private def without(name: String): MoveParams =
     new MoveParams(ParamsSupport.drop(underlying, name))
 
-  /** `from`: string. */
+  /** Title of the page to rename. Cannot be used together with `fromid`.
+    *
+    * `from`: string.
+    */
   def from(value: String): MoveParams = withParam("from", ParamValue.Single(value))
 
-  /** `fromid`: integer. */
+  /** Page ID of the page to rename. Cannot be used together with `from`.
+    *
+    * `fromid`: integer.
+    */
   def fromid(value: Long): MoveParams = withParam("fromid", ParamValue.Single(value.toString))
 
-  /** `reason`: string; default empty. */
+  /** Reason for the rename.
+    *
+    * `reason`: string; default empty.
+    */
   def reason(value: String): MoveParams = withParam("reason", ParamValue.Single(value))
 
-  /** `movetalk`: boolean. */
+  /** Rename the talk page, if it exists.
+    *
+    * `movetalk`: boolean.
+    */
   def movetalk(): MoveParams = withParam("movetalk", ParamValue.Flag)
 
   /** `movetalk` when `on`, else left out. */
   def movetalk(on: Boolean): MoveParams =
     if on then withParam("movetalk", ParamValue.Flag) else without("movetalk")
 
-  /** `movesubpages`: boolean. */
+  /** Rename subpages, if applicable.
+    *
+    * `movesubpages`: boolean.
+    */
   def movesubpages(): MoveParams = withParam("movesubpages", ParamValue.Flag)
 
   /** `movesubpages` when `on`, else left out. */
   def movesubpages(on: Boolean): MoveParams =
     if on then withParam("movesubpages", ParamValue.Flag) else without("movesubpages")
 
-  /** `noredirect`: boolean. */
+  /** Don't create a redirect.
+    *
+    * `noredirect`: boolean.
+    */
   def noredirect(): MoveParams = withParam("noredirect", ParamValue.Flag)
 
   /** `noredirect` when `on`, else left out. */
   def noredirect(on: Boolean): MoveParams =
     if on then withParam("noredirect", ParamValue.Flag) else without("noredirect")
 
-  /** `watchlist`: enum; default `preferences`. */
+  /** Unconditionally add or remove the page from the current user's watchlist, use preferences
+    * (ignored for bot users) or do not change watch.
+    *
+    * `watchlist`: enum; default `preferences`.
+    */
   def watchlist(value: MoveParams.Watchlist): MoveParams =
     withParam("watchlist", ParamValue.Single(value.wire))
 
-  /** `ignorewarnings`: boolean. */
+  /** Ignore any warnings.
+    *
+    * `ignorewarnings`: boolean.
+    */
   def ignorewarnings(): MoveParams = withParam("ignorewarnings", ParamValue.Flag)
 
   /** `ignorewarnings` when `on`, else left out. */
   def ignorewarnings(on: Boolean): MoveParams =
     if on then withParam("ignorewarnings", ParamValue.Flag) else without("ignorewarnings")
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the move log and to the null revision on the destination
+    * page.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | MoveParams.Tags)*): MoveParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): MoveParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -88,7 +129,11 @@ final class MoveParams private (private val underlying: Vector[(String, ParamVal
 
 object MoveParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param to
+    *   Title to rename the page to.
+    */
   def apply(to: String): MoveParams =
     new MoveParams(
       Vector(

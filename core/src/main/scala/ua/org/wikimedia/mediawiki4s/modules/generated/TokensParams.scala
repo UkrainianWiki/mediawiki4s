@@ -11,13 +11,26 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+tokens`. */
+/** Gets tokens for data-modifying actions.
+  *
+  * Parameters of `query+tokens`.
+  *
+  * Examples:
+  *   - `action=query&meta=tokens`
+  *   - `action=query&meta=tokens&type=watch|patrol`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Tokens]]
+  */
 final class TokensParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): TokensParams =
     new TokensParams(ParamsSupport.put(underlying, name, value))
 
-  /** `type`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `csrf`. */
+  /** Types of token to request.
+    *
+    * `type`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `csrf`.
+    */
   @varargs
   def `type`(values: (String | TokensParams.Type)*): TokensParams =
     withParam("type", ParamValue.Multi(values.map(ParamsSupport.wire)))

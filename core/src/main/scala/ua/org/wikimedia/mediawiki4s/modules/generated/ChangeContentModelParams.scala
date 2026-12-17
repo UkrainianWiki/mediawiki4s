@@ -12,7 +12,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `changecontentmodel`. */
+/** Change the content model of a page
+  *
+  * Parameters of `changecontentmodel`.
+  *
+  * Examples:
+  *   - `action=changecontentmodel&title=Main Page&model=text&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/Help:ChangeContentModel]]
+  */
 final class ChangeContentModelParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ChangeContentModelParams =
@@ -21,30 +30,48 @@ final class ChangeContentModelParams private (private val underlying: Vector[(St
   private def without(name: String): ChangeContentModelParams =
     new ChangeContentModelParams(ParamsSupport.drop(underlying, name))
 
-  /** `title`: string. */
+  /** Title of the page to change the contentmodel of. Cannot be used together with `pageid`.
+    *
+    * `title`: string.
+    */
   def title(value: String): ChangeContentModelParams = withParam("title", ParamValue.Single(value))
 
-  /** `pageid`: integer. */
+  /** Page ID of the page to change the contentmodel of. Cannot be used together with `title`.
+    *
+    * `pageid`: integer.
+    */
   def pageid(value: Long): ChangeContentModelParams =
     withParam("pageid", ParamValue.Single(value.toString))
 
-  /** `summary`: string. */
+  /** Edit summary and log entry reason
+    *
+    * `summary`: string.
+    */
   def summary(value: String): ChangeContentModelParams =
     withParam("summary", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the log entry and edit.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | ChangeContentModelParams.Tags)*): ChangeContentModelParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `bot`: boolean. */
+  /** Mark the content model change with a bot flag.
+    *
+    * `bot`: boolean.
+    */
   def bot(): ChangeContentModelParams = withParam("bot", ParamValue.Flag)
 
   /** `bot` when `on`, else left out. */
   def bot(on: Boolean): ChangeContentModelParams =
     if on then withParam("bot", ParamValue.Flag) else without("bot")
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): ChangeContentModelParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -66,7 +93,11 @@ final class ChangeContentModelParams private (private val underlying: Vector[(St
 
 object ChangeContentModelParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param model
+    *   Content model of the new content.
+    */
   def apply(model: String | ChangeContentModelParams.Model): ChangeContentModelParams =
     new ChangeContentModelParams(
       Vector(

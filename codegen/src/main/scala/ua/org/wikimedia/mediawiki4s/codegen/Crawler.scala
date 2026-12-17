@@ -10,14 +10,25 @@ import scala.collection.mutable
 import sttp.client4.*
 import sttp.model.Uri
 
-/** What a crawl read: the version the wiki reports, and every module object, each path once. */
-final case class Crawl(mediawiki: String, modules: Vector[ujson.Value])
+/** The two help module objects of one path: `helpformat=raw` and `helpformat=wikitext`. */
+final case class HelpReply(raw: ujson.Value, wikitext: ujson.Value)
+
+/** What a crawl read: the version the wiki reports, every module object (each path once), and the
+  * help replies of every one of those paths that the crawl asked help for (`Crawler.crawl`'s
+  * `helpFor`).
+  */
+final case class Crawl(
+    mediawiki: String,
+    modules: Vector[ujson.Value],
+    help: Map[String, HelpReply]
+)
 
 /** The bounds of one crawl; exceeding one fails the crawl, and nothing is written.
   *
   * @param maxRequests
-  *   the `paraminfo` requests of a crawl. A Wikimedia wiki answers `main+**` in one; the container
-  *   needs a few rounds of 50 modules; 100 requests is room for 5,000 modules.
+  *   the `paraminfo` requests of a crawl, the module pass and both help passes together. A
+  *   Wikimedia wiki answers `main+**` in one; the container needs a few rounds of 50 modules; each
+  *   help pass then asks every held path the set keeps again, in batches of 50.
   * @param maxModules
   *   the modules a crawl may collect (Wikidata and Commons have a few hundred)
   * @param maxBodyBytes
@@ -55,12 +66,26 @@ object Crawler:
     if bytes.length > max then throw CrawlError(s"a response is over the cap maxBodyBytes = $max")
     new String(bytes, StandardCharsets.UTF_8)
 
-  /** The version of the wiki, then `main` and every module reachable through `submodules`. */
+  /** The version of the wiki, then `main` and every module reachable through `submodules`, with the
+    * help of every module.
+    */
   def crawl(
       endpoint: Uri,
       userAgent: String,
       backend: SyncBackend,
       limits: CrawlLimits = CrawlLimits.Default
+  ): Crawl = crawl(endpoint, userAgent, backend, limits, _ => true)
+
+  /** The same, asking help only for the modules `helpFor` keeps (`Snapshot.keeps` of the set's
+    * module sources): a module the set leaves out costs no help request, and a help pass that
+    * leaves it out does not stop the crawl.
+    */
+  def crawl(
+      endpoint: Uri,
+      userAgent: String,
+      backend: SyncBackend,
+      limits: CrawlLimits,
+      helpFor: ujson.Value => Boolean
   ): Crawl =
     def get(what: String, params: (String, String)*): ujson.Value =
       val uri = endpoint.addParams((params :+ ("format" -> "json") :+ ("formatversion" -> "2"))*)
@@ -118,8 +143,10 @@ object Crawler:
     val requests = AtomicInteger(0)
     val held = mutable.LinkedHashMap.empty[String, ujson.Value]
 
-    /** Asks for `modules`; every path of `expected` must be in the reply. */
-    def paraminfo(modules: Seq[String], expected: Seq[String]): Unit =
+    /** Asks `paraminfo` for `modules` in `format`; the module objects of the reply, with its raw
+      * body for the warnings. Counts against `maxRequests`.
+      */
+    def ask(modules: Seq[String], format: String): (ujson.Value, Vector[ujson.Value]) =
       val list = modules.mkString("|")
       val shownList = Shown(list, Shown.ListLength)
       if requests.incrementAndGet() > limits.maxRequests then
@@ -127,23 +154,28 @@ object Crawler:
           s"the crawl needs more than ${limits.maxRequests} paraminfo requests " +
             s"(cap maxRequests = ${limits.maxRequests}); the wiki keeps naming modules"
         )
-      val reply = get(
-        s"paraminfo of $shownList",
-        "action" -> "paraminfo",
-        "modules" -> list,
-        "helpformat" -> "none"
-      )
+      val query = Seq("action" -> "paraminfo", "modules" -> list, "helpformat" -> format) ++
+        (if format == NoHelp then Seq.empty else Seq("uselang" -> HelpLanguage))
+      val reply = get(s"paraminfo of $shownList", query*)
       val returned = reply.objOpt
         .flatMap(_.get("paraminfo"))
         .flatMap(_.objOpt)
         .flatMap(_.get("modules"))
         .flatMap(_.arrOpt)
         .fold(Vector.empty[ujson.Value])(_.toVector)
+      (reply, returned)
+
+    def pathOf(module: ujson.Value, shownList: String): String =
+      module.objOpt.flatMap(_.get("path")).collect { case ujson.Str(p) => p }.getOrElse {
+        throw CrawlError(s"paraminfo of $shownList: a module without a path")
+      }
+
+    /** Asks for `modules`; every path of `expected` must be in the reply. */
+    def paraminfo(modules: Seq[String], expected: Seq[String]): Unit =
+      val (reply, returned) = ask(modules, NoHelp)
+      val shownList = Shown(modules.mkString("|"), Shown.ListLength)
       val paths = returned.map { module =>
-        val path =
-          module.objOpt.flatMap(_.get("path")).collect { case ujson.Str(p) => p }.getOrElse {
-            throw CrawlError(s"paraminfo of $shownList: a module without a path")
-          }
+        val path = pathOf(module, shownList)
         if !held.contains(path) then
           if held.size >= limits.maxModules then
             throw CrawlError(
@@ -166,7 +198,39 @@ object Crawler:
       .continually(absent(held))
       .takeWhile(_.nonEmpty)
       .foreach(_.grouped(BatchSize).foreach(batch => paraminfo(batch, expected = batch)))
-    Crawl(mediawiki, held.values.toVector)
+    // Help only for the modules the set keeps: another module's help would cost requests, and a
+    // help pass that left it out would stop the crawl.
+    val paths =
+      TreeSet.from(held.collect { case (path, module) if helpFor(module) => path }).toVector
+    val raw = helpPass(paths, RawHelp, ask, pathOf)
+    val wikitext = helpPass(paths, WikitextHelp, ask, pathOf)
+    val help = paths.map(path => path -> HelpReply(raw(path), wikitext(path))).toMap
+    Crawl(mediawiki, held.values.toVector, help)
+
+  private val NoHelp = "none"
+  private val RawHelp = "raw"
+  private val WikitextHelp = "wikitext"
+  private val HelpLanguage = "en"
+
+  /** The module object of every path, asked in sorted batches in `format`. */
+  private def helpPass(
+      paths: Vector[String],
+      format: String,
+      ask: (Seq[String], String) => (ujson.Value, Vector[ujson.Value]),
+      pathOf: (ujson.Value, String) => String
+  ): Map[String, ujson.Value] =
+    val found = mutable.Map.empty[String, ujson.Value]
+    paths.grouped(BatchSize).foreach { batch =>
+      val (_, returned) = ask(batch, format)
+      val shown = Shown(batch.mkString("|"), Shown.ListLength)
+      returned.foreach(module => found(pathOf(module, shown)) = module)
+      val missing = batch.filterNot(found.contains)
+      if missing.nonEmpty then
+        throw CrawlError(
+          s"help ($format) did not return ${Shown.list(missing)}"
+        )
+    }
+    found.toMap
 
   /** The `error` code or the `errors` codes of a reply, if it has any. */
   private def errors(json: ujson.Value): Option[String] =

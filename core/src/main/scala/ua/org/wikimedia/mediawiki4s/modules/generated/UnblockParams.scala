@@ -12,7 +12,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `unblock`. */
+/** Unblock a user.
+  *
+  * Parameters of `unblock`.
+  *
+  * Examples:
+  *   - `action=unblock&id=105`
+  *   - `action=unblock&user=Bob&reason=Sorry%20Bob`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Block]]
+  */
 final class UnblockParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): UnblockParams =
@@ -21,32 +31,54 @@ final class UnblockParams private (private val underlying: Vector[(String, Param
   private def without(name: String): UnblockParams =
     new UnblockParams(ParamsSupport.drop(underlying, name))
 
-  /** `id`: integer. */
+  /** ID of the block to unblock (obtained through `list=blocks`). Cannot be used together with
+    * `user`.
+    *
+    * `id`: integer.
+    */
   def id(value: Long): UnblockParams = withParam("id", ParamValue.Single(value.toString))
 
-  /** `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`. */
+  /** User to unblock. Cannot be used together with `id`.
+    *
+    * `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`.
+    */
   def user(value: String): UnblockParams = withParam("user", ParamValue.Single(value))
 
-  /** `userid`: integer. */
+  /** Specify `user=#ID` instead.
+    *
+    * `userid`: integer.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def userid(value: Long): UnblockParams = withParam("userid", ParamValue.Single(value.toString))
 
-  /** `reason`: string; default empty. */
+  /** Reason for unblock.
+    *
+    * `reason`: string; default empty.
+    */
   def reason(value: String): UnblockParams = withParam("reason", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the block log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | UnblockParams.Tags)*): UnblockParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `watchuser`: boolean. */
+  /** Watch the user's or IP address's user and talk pages.
+    *
+    * `watchuser`: boolean.
+    */
   def watchuser(): UnblockParams = withParam("watchuser", ParamValue.Flag)
 
   /** `watchuser` when `on`, else left out. */
   def watchuser(on: Boolean): UnblockParams =
     if on then withParam("watchuser", ParamValue.Flag) else without("watchuser")
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): UnblockParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

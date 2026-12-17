@@ -11,7 +11,19 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+allredirects` (prefix `ar`). */
+/** List all redirects to a namespace.
+  *
+  * Parameters of `query+allredirects` (prefix `ar`).
+  *
+  * Examples:
+  *   - `action=query&list=allredirects&arfrom=B&arprop=ids|title`
+  *   - `action=query&list=allredirects&arunique=&arfrom=B`
+  *   - `action=query&generator=allredirects&garunique=&garfrom=B`
+  *   - `action=query&generator=allredirects&garfrom=B`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allredirects]]
+  */
 final class AllRedirectsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllRedirectsParams =
@@ -20,42 +32,72 @@ final class AllRedirectsParams private (private val underlying: Vector[(String, 
   private def without(name: String): AllRedirectsParams =
     new AllRedirectsParams(ParamsSupport.drop(underlying, name))
 
-  /** `arcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `arcontinue`: string.
+    */
   def continue(value: String): AllRedirectsParams =
     withParam("arcontinue", ParamValue.Single(value))
 
-  /** `arfrom`: string. */
+  /** The title of the redirect to start enumerating from.
+    *
+    * `arfrom`: string.
+    */
   def from(value: String): AllRedirectsParams = withParam("arfrom", ParamValue.Single(value))
 
-  /** `arto`: string. */
+  /** The title of the redirect to stop enumerating at.
+    *
+    * `arto`: string.
+    */
   def to(value: String): AllRedirectsParams = withParam("arto", ParamValue.Single(value))
 
-  /** `arprefix`: string. */
+  /** Search for all target pages that begin with this value.
+    *
+    * `arprefix`: string.
+    */
   def prefix(value: String): AllRedirectsParams = withParam("arprefix", ParamValue.Single(value))
 
-  /** `arunique`: boolean. */
+  /** Only show distinct target pages. Cannot be used with arprop=ids|fragment|interwiki. When used
+    * as a generator, yields target pages instead of source pages.
+    *
+    * `arunique`: boolean.
+    */
   def unique(): AllRedirectsParams = withParam("arunique", ParamValue.Flag)
 
   /** `arunique` when `on`, else left out. */
   def unique(on: Boolean): AllRedirectsParams =
     if on then withParam("arunique", ParamValue.Flag) else without("arunique")
 
-  /** `arprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `title`. */
+  /** Which pieces of information to include.
+    *
+    * `arprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default `title`.
+    */
   @varargs
   def prop(values: AllRedirectsParams.Prop*): AllRedirectsParams =
     withParam("arprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `arnamespace`: namespace; default `0`. */
+  /** The namespace to enumerate.
+    *
+    * `arnamespace`: namespace; default `0`.
+    */
   def namespace(value: Int): AllRedirectsParams =
     withParam("arnamespace", ParamValue.Single(value.toString))
 
-  /** `arlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total items to return.
+    *
+    * `arlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): AllRedirectsParams = withParam("arlimit", ParamValue.Single(n.toString))
 
   /** `arlimit` = `max`: the highest limit the user may use. */
   def limitMax(): AllRedirectsParams = withParam("arlimit", ParamValue.Single("max"))
 
-  /** `ardir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `ardir`: enum; default `ascending`.
+    */
   def dir(value: AllRedirectsParams.Dir): AllRedirectsParams =
     withParam("ardir", ParamValue.Single(value.wire))
 
@@ -117,9 +159,16 @@ object AllRedirectsParams:
 
   /** Values of `arprop`. */
   enum Prop extends WireValue:
+    /** Adds the fragment from the redirect, if any (cannot be used with `arunique`). */
     case Fragment
+
+    /** Adds the page ID of the redirecting page (cannot be used with `arunique`). */
     case Ids
+
+    /** Adds the interwiki prefix from the redirect, if any (cannot be used with `arunique`). */
     case Interwiki
+
+    /** Adds the title of the redirect. */
     case Title
     def wire: String = AllRedirectsParams.Prop.wires(ordinal)
 

@@ -9,7 +9,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+duplicatefiles` (prefix `df`). */
+/** List all files that are duplicates of the given files based on hash values.
+  *
+  * Parameters of `query+duplicatefiles` (prefix `df`).
+  *
+  * Examples:
+  *   - `action=query&titles=File:Albert_Einstein_Head.jpg&prop=duplicatefiles`
+  *   - `action=query&generator=allimages&prop=duplicatefiles`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Duplicatefiles]]
+  */
 final class DuplicateFilesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): DuplicateFilesParams =
@@ -18,21 +28,35 @@ final class DuplicateFilesParams private (private val underlying: Vector[(String
   private def without(name: String): DuplicateFilesParams =
     new DuplicateFilesParams(ParamsSupport.drop(underlying, name))
 
-  /** `dflimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many duplicate files to return.
+    *
+    * `dflimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): DuplicateFilesParams = withParam("dflimit", ParamValue.Single(n.toString))
 
   /** `dflimit` = `max`: the highest limit the user may use. */
   def limitMax(): DuplicateFilesParams = withParam("dflimit", ParamValue.Single("max"))
 
-  /** `dfcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `dfcontinue`: string.
+    */
   def continue(value: String): DuplicateFilesParams =
     withParam("dfcontinue", ParamValue.Single(value))
 
-  /** `dfdir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `dfdir`: enum; default `ascending`.
+    */
   def dir(value: DuplicateFilesParams.Dir): DuplicateFilesParams =
     withParam("dfdir", ParamValue.Single(value.wire))
 
-  /** `dflocalonly`: boolean. */
+  /** Look only for files in the local repository.
+    *
+    * `dflocalonly`: boolean.
+    */
   def localonly(): DuplicateFilesParams = withParam("dflocalonly", ParamValue.Flag)
 
   /** `dflocalonly` when `on`, else left out. */

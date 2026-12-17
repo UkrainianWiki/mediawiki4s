@@ -11,7 +11,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+iwlinks` (prefix `iw`). */
+/** Returns all interwiki links from the given pages.
+  *
+  * Parameters of `query+iwlinks` (prefix `iw`).
+  *
+  * Examples:
+  *   - `action=query&prop=iwlinks&titles=Main%20Page`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Iwlinks]]
+  */
 final class IwLinksParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): IwLinksParams =
@@ -20,31 +29,54 @@ final class IwLinksParams private (private val underlying: Vector[(String, Param
   private def without(name: String): IwLinksParams =
     new IwLinksParams(ParamsSupport.drop(underlying, name))
 
-  /** `iwprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which additional properties to get for each interwiki link.
+    *
+    * `iwprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: IwLinksParams.Prop*): IwLinksParams =
     withParam("iwprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `iwprefix`: string. */
+  /** Only return interwiki links with this prefix.
+    *
+    * `iwprefix`: string.
+    */
   def prefix(value: String): IwLinksParams = withParam("iwprefix", ParamValue.Single(value))
 
-  /** `iwtitle`: string. */
+  /** Interwiki link to search for. Must be used with `iwprefix`.
+    *
+    * `iwtitle`: string.
+    */
   def title(value: String): IwLinksParams = withParam("iwtitle", ParamValue.Single(value))
 
-  /** `iwdir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `iwdir`: enum; default `ascending`.
+    */
   def dir(value: IwLinksParams.Dir): IwLinksParams =
     withParam("iwdir", ParamValue.Single(value.wire))
 
-  /** `iwlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many interwiki links to return.
+    *
+    * `iwlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): IwLinksParams = withParam("iwlimit", ParamValue.Single(n.toString))
 
   /** `iwlimit` = `max`: the highest limit the user may use. */
   def limitMax(): IwLinksParams = withParam("iwlimit", ParamValue.Single("max"))
 
-  /** `iwcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `iwcontinue`: string.
+    */
   def continue(value: String): IwLinksParams = withParam("iwcontinue", ParamValue.Single(value))
 
-  /** `iwurl`: boolean. */
+  /** Whether to get the full URL (cannot be used with iwprop).
+    *
+    * `iwurl`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def url(): IwLinksParams = withParam("iwurl", ParamValue.Flag)
 
@@ -98,6 +130,7 @@ object IwLinksParams:
 
   /** Values of `iwprop`. */
   enum Prop extends WireValue:
+    /** Adds the full URL. */
     case Url
     def wire: String = IwLinksParams.Prop.wires(ordinal)
 

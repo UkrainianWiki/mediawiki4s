@@ -1,0 +1,251 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+transcludedin-summary",
+        "params": [
+          "ti",
+          "transcludedin",
+          "query+transcludedin"
+        ]
+      },
+      {
+        "key": "apihelp-query+transcludedin-extended-description",
+        "params": [
+          "ti",
+          "transcludedin",
+          "query+transcludedin"
+        ]
+      }
+    ],
+    "text": "Find all pages that transclude the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+transcludedin-example-simple",
+            "params": [
+              "ti",
+              "transcludedin",
+              "query+transcludedin"
+            ]
+          }
+        ],
+        "text": "Get a list of pages transcluding [[Main Page]]."
+      },
+      "query": "action=query&prop=transcludedin&titles=Main%20Page"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+transcludedin-example-generator",
+            "params": [
+              "ti",
+              "transcludedin",
+              "query+transcludedin"
+            ]
+          }
+        ],
+        "text": "Get information about pages transcluding [[Main Page]]."
+      },
+      "query": "action=query&generator=transcludedin&titles=Main%20Page&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Transcludedin"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+transcludedin-param-prop",
+            "params": [
+              "ti",
+              "prop",
+              "transcludedin",
+              "query+transcludedin"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+transcludedin-paramvalue-prop-pageid",
+                "params": [
+                  "ti",
+                  "prop",
+                  "transcludedin",
+                  "query+transcludedin",
+                  "pageid"
+                ]
+              }
+            ],
+            "text": "Page ID of each page."
+          },
+          "value": "pageid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+transcludedin-paramvalue-prop-redirect",
+                "params": [
+                  "ti",
+                  "prop",
+                  "transcludedin",
+                  "query+transcludedin",
+                  "redirect"
+                ]
+              }
+            ],
+            "text": "Flag if the page is a redirect."
+          },
+          "value": "redirect"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+transcludedin-paramvalue-prop-title",
+                "params": [
+                  "ti",
+                  "prop",
+                  "transcludedin",
+                  "query+transcludedin",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Title of each page."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+transcludedin-param-namespace",
+            "params": [
+              "ti",
+              "namespace",
+              "transcludedin",
+              "query+transcludedin"
+            ]
+          }
+        ],
+        "text": "Only include pages in these namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+transcludedin-param-show",
+            "params": [
+              "ti",
+              "show",
+              "transcludedin",
+              "query+transcludedin"
+            ]
+          }
+        ],
+        "text": "Show only items that meet these criteria:"
+      },
+      "info": [],
+      "name": "show",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+transcludedin-paramvalue-show-!redirect",
+                "params": [
+                  "ti",
+                  "show",
+                  "transcludedin",
+                  "query+transcludedin",
+                  "!redirect"
+                ]
+              }
+            ],
+            "text": "Only show non-redirects."
+          },
+          "value": "!redirect"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+transcludedin-paramvalue-show-redirect",
+                "params": [
+                  "ti",
+                  "show",
+                  "transcludedin",
+                  "query+transcludedin",
+                  "redirect"
+                ]
+              }
+            ],
+            "text": "Only show redirects."
+          },
+          "value": "redirect"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+transcludedin-param-limit",
+            "params": [
+              "ti",
+              "limit",
+              "transcludedin",
+              "query+transcludedin"
+            ]
+          }
+        ],
+        "text": "How many to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "ti",
+              "continue",
+              "transcludedin",
+              "query+transcludedin"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+transcludedin"
+}

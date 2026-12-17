@@ -12,7 +12,34 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `linkaccount` (prefix `link`). */
+/** Link an account from a third-party provider to the current user.
+  *
+  * The general procedure to use this module is:
+  *
+  *   - Fetch the fields available from
+  *     `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` with
+  *     `amirequestsfor=link`, and a `csrf` token from
+  *     `[[Special:ApiHelp/query+tokens|action=query&meta=tokens]]`.
+  *   - Present the fields to the user, and obtain their submission.
+  *   - Post to this module, supplying `linkreturnurl` and any relevant fields.
+  *   - Check the `status` in the response.
+  *   - If you received `PASS` or `FAIL`, you're done. The operation either succeeded or it didn't.
+  *   - If you received `UI`, present the new fields to the user and obtain their submission. Then
+  *     post to this module with `linkcontinue` and the relevant fields set, and repeat step 4.
+  *   - If you received `REDIRECT`, direct the user to the `redirecttarget` and wait for the return
+  *     to `linkreturnurl`. Then post to this module with `linkcontinue` and any fields passed to
+  *     the return URL, and repeat step 4.
+  *   - If you received `RESTART`, that means the authentication worked but we don't have a linked
+  *     user account. You might treat this as `UI` or as `FAIL`.
+  *
+  * Parameters of `linkaccount` (prefix `link`).
+  *
+  * Examples:
+  *   - `action=linkaccount&provider=Example&linkreturnurl=http://example.org/&linktoken=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Linkaccount]]
+  */
 final class LinkAccountParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): LinkAccountParams =
@@ -21,16 +48,27 @@ final class LinkAccountParams private (private val underlying: Vector[(String, P
   private def without(name: String): LinkAccountParams =
     new LinkAccountParams(ParamsSupport.drop(underlying, name))
 
-  /** `linkrequests`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only use these authentication requests, by the `id` returned from
+    * `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` with
+    * `amirequestsfor=link` or from a previous response from this module.
+    *
+    * `linkrequests`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def requests(values: String*): LinkAccountParams =
     withParam("linkrequests", ParamValue.Multi(values))
 
-  /** `linkmessageformat`: enum; default `wikitext`. */
+  /** Format to use for returning messages.
+    *
+    * `linkmessageformat`: enum; default `wikitext`.
+    */
   def messageformat(value: LinkAccountParams.Messageformat): LinkAccountParams =
     withParam("linkmessageformat", ParamValue.Single(value.wire))
 
-  /** `linkmergerequestfields`: boolean. */
+  /** Merge field information for all authentication requests into one array.
+    *
+    * `linkmergerequestfields`: boolean.
+    */
   def mergerequestfields(): LinkAccountParams = withParam("linkmergerequestfields", ParamValue.Flag)
 
   /** `linkmergerequestfields` when `on`, else left out. */
@@ -38,11 +76,24 @@ final class LinkAccountParams private (private val underlying: Vector[(String, P
     if on then withParam("linkmergerequestfields", ParamValue.Flag)
     else without("linkmergerequestfields")
 
-  /** `linkreturnurl`: string. */
+  /** Return URL for third-party authentication flows, must be absolute. Either this or
+    * `linkcontinue` is required.
+    *
+    * Upon receiving a `REDIRECT` response, you will typically open a browser or web view to the
+    * specified `redirecttarget` URL for a third-party authentication flow. When that completes, the
+    * third party will send the browser or web view to this URL. You should extract any query or
+    * POST parameters from the URL and pass them as a `linkcontinue` request to this API module.
+    *
+    * `linkreturnurl`: string.
+    */
   def returnurl(value: String): LinkAccountParams =
     withParam("linkreturnurl", ParamValue.Single(value))
 
-  /** `linkcontinue`: boolean. */
+  /** This request is a continuation after an earlier `UI` or `REDIRECT` response. Either this or
+    * `linkreturnurl` is required.
+    *
+    * `linkcontinue`: boolean.
+    */
   def continue(): LinkAccountParams = withParam("linkcontinue", ParamValue.Flag)
 
   /** `linkcontinue` when `on`, else left out. */
@@ -67,7 +118,11 @@ final class LinkAccountParams private (private val underlying: Vector[(String, P
 
 object LinkAccountParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param token
+    *   A "csrf" token retrieved from [[TokensParams]]
+    */
   def apply(token: String): LinkAccountParams =
     new LinkAccountParams(
       Vector(

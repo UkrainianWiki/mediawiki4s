@@ -9,7 +9,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `emailuser`. */
+/** Email a user.
+  *
+  * Parameters of `emailuser`.
+  *
+  * Examples:
+  *   - `action=emailuser&target=WikiSysop&text=Content&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Email]]
+  */
 final class EmailUserParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): EmailUserParams =
@@ -18,14 +27,20 @@ final class EmailUserParams private (private val underlying: Vector[(String, Par
   private def without(name: String): EmailUserParams =
     new EmailUserParams(ParamsSupport.drop(underlying, name))
 
-  /** `ccme`: boolean. */
+  /** Send a copy of this mail to me.
+    *
+    * `ccme`: boolean.
+    */
   def ccme(): EmailUserParams = withParam("ccme", ParamValue.Flag)
 
   /** `ccme` when `on`, else left out. */
   def ccme(on: Boolean): EmailUserParams =
     if on then withParam("ccme", ParamValue.Flag) else without("ccme")
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): EmailUserParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -46,7 +61,15 @@ final class EmailUserParams private (private val underlying: Vector[(String, Par
 
 object EmailUserParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param target
+    *   User to send the email to.
+    * @param subject
+    *   Subject header.
+    * @param text
+    *   Email body.
+    */
   def apply(target: String, subject: String, text: String): EmailUserParams =
     new EmailUserParams(
       Vector(

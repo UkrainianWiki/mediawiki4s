@@ -1,0 +1,159 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+random-summary",
+        "params": [
+          "rn",
+          "random",
+          "query+random"
+        ]
+      },
+      {
+        "key": "apihelp-query+random-extended-description",
+        "params": [
+          "rn",
+          "random",
+          "query+random"
+        ]
+      }
+    ],
+    "text": "Get a set of random pages.\n\nPages are listed in a fixed sequence, only the starting point is random. This means that if, for example, <samp>Main Page</samp> is the first random page in the list, <samp>List of fictional monkeys</samp> will <em>always</em> be second, <samp>List of people on stamps of Vanuatu</samp> third, etc."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-example-simple",
+            "params": [
+              "rn",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "Return two random pages from the main namespace."
+      },
+      "query": "action=query&list=random&rnnamespace=0&rnlimit=2"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-example-generator",
+            "params": [
+              "rn",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "Return page info about two random pages from the main namespace."
+      },
+      "query": "action=query&generator=random&grnnamespace=0&grnlimit=2&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Random"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-param-namespace",
+            "params": [
+              "rn",
+              "namespace",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "Return pages in these namespaces only."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-param-filterredir",
+            "params": [
+              "rn",
+              "filterredir",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "How to filter for redirects."
+      },
+      "info": [],
+      "name": "filterredir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-param-redirect",
+            "params": [
+              "rn",
+              "redirect",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "Use <kbd>rnfilterredir=redirects</kbd> instead."
+      },
+      "info": [],
+      "name": "redirect",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-param-limit",
+            "params": [
+              "rn",
+              "limit",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "Limit how many random pages will be returned."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "rn",
+              "continue",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+random"
+}

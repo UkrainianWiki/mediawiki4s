@@ -1,0 +1,197 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+embeddedin-summary",
+        "params": [
+          "ei",
+          "embeddedin",
+          "query+embeddedin"
+        ]
+      },
+      {
+        "key": "apihelp-query+embeddedin-extended-description",
+        "params": [
+          "ei",
+          "embeddedin",
+          "query+embeddedin"
+        ]
+      }
+    ],
+    "text": "Find all pages that embed (transclude) the given title.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+embeddedin-example-simple",
+            "params": [
+              "ei",
+              "embeddedin",
+              "query+embeddedin"
+            ]
+          }
+        ],
+        "text": "Show pages transcluding <kbd>Template:Stub</kbd>."
+      },
+      "query": "action=query&list=embeddedin&eititle=Template:Stub"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+embeddedin-example-generator",
+            "params": [
+              "ei",
+              "embeddedin",
+              "query+embeddedin"
+            ]
+          }
+        ],
+        "text": "Get information about pages transcluding <kbd>Template:Stub</kbd>."
+      },
+      "query": "action=query&generator=embeddedin&geititle=Template:Stub&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Embeddedin"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+embeddedin-param-title",
+            "params": [
+              "ei",
+              "title",
+              "embeddedin",
+              "query+embeddedin"
+            ]
+          }
+        ],
+        "text": "Title to search. Cannot be used together with eipageid."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+embeddedin-param-pageid",
+            "params": [
+              "ei",
+              "pageid",
+              "embeddedin",
+              "query+embeddedin"
+            ]
+          }
+        ],
+        "text": "Page ID to search. Cannot be used together with eititle."
+      },
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "ei",
+              "continue",
+              "embeddedin",
+              "query+embeddedin"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+embeddedin-param-namespace",
+            "params": [
+              "ei",
+              "namespace",
+              "embeddedin",
+              "query+embeddedin"
+            ]
+          }
+        ],
+        "text": "The namespace to enumerate."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+embeddedin-param-dir",
+            "params": [
+              "ei",
+              "dir",
+              "embeddedin",
+              "query+embeddedin"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+embeddedin-param-filterredir",
+            "params": [
+              "ei",
+              "filterredir",
+              "embeddedin",
+              "query+embeddedin"
+            ]
+          }
+        ],
+        "text": "How to filter for redirects."
+      },
+      "info": [],
+      "name": "filterredir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+embeddedin-param-limit",
+            "params": [
+              "ei",
+              "limit",
+              "embeddedin",
+              "query+embeddedin"
+            ]
+          }
+        ],
+        "text": "How many total pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    }
+  ],
+  "path": "query+embeddedin"
+}

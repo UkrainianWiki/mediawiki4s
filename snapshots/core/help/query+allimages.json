@@ -1,0 +1,744 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+allimages-summary",
+        "params": [
+          "ai",
+          "allimages",
+          "query+allimages"
+        ]
+      },
+      {
+        "key": "apihelp-query+allimages-extended-description",
+        "params": [
+          "ai",
+          "allimages",
+          "query+allimages"
+        ]
+      }
+    ],
+    "text": "Enumerate all images sequentially.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-example-b",
+            "params": [
+              "ai",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Show a list of files starting at the letter <kbd>B</kbd>."
+      },
+      "query": "action=query&list=allimages&aifrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-example-recent",
+            "params": [
+              "ai",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Show a list of recently uploaded files, similar to [[Special:NewFiles]]."
+      },
+      "query": "action=query&list=allimages&aiprop=user|timestamp|url&aisort=timestamp&aidir=older"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-example-mimetypes",
+            "params": [
+              "ai",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Show a list of files with MIME type <kbd>image/png</kbd> or <kbd>image/gif</kbd>"
+      },
+      "query": "action=query&list=allimages&aimime=image/png|image/gif"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-example-generator",
+            "params": [
+              "ai",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Show info about 4 files starting at the letter <kbd>T</kbd>."
+      },
+      "query": "action=query&generator=allimages&gailimit=4&gaifrom=T&prop=imageinfo"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allimages"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-sort",
+            "params": [
+              "ai",
+              "sort",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Property to sort by."
+      },
+      "info": [],
+      "name": "sort",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-dir",
+            "params": [
+              "ai",
+              "dir",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-from",
+            "params": [
+              "ai",
+              "from",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "The image title to start enumerating from. Can only be used with aisort=name."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-to",
+            "params": [
+              "ai",
+              "to",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "The image title to stop enumerating at. Can only be used with aisort=name."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "ai",
+              "continue",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-start",
+            "params": [
+              "ai",
+              "start",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "The timestamp to start enumerating from. Can only be used with aisort=timestamp."
+      },
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-end",
+            "params": [
+              "ai",
+              "end",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "The timestamp to end enumerating. Can only be used with aisort=timestamp."
+      },
+      "info": [],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+imageinfo-param-prop",
+            "params": [
+              "ai",
+              "prop",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Which file information to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-badfile",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "badfile"
+                ]
+              }
+            ],
+            "text": "Adds whether the file is on the [[MediaWiki:Bad image list]]"
+          },
+          "value": "badfile"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-bitdepth",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "bitdepth"
+                ]
+              }
+            ],
+            "text": "Adds the bit depth of the version. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "bitdepth"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-canonicaltitle",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "canonicaltitle"
+                ]
+              }
+            ],
+            "text": "Adds the canonical title of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "canonicaltitle"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-comment",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Comment on the version. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-commonmetadata",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "commonmetadata"
+                ]
+              }
+            ],
+            "text": "Lists file format generic metadata for the version of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "commonmetadata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-dimensions",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "dimensions"
+                ]
+              }
+            ],
+            "text": "Alias for size."
+          },
+          "value": "dimensions"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-extmetadata",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "extmetadata"
+                ]
+              }
+            ],
+            "text": "Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "extmetadata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-mediatype",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "mediatype"
+                ]
+              }
+            ],
+            "text": "Adds the media type of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "mediatype"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-metadata",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "metadata"
+                ]
+              }
+            ],
+            "text": "Lists Exif metadata for the version of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "metadata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-mime",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "mime"
+                ]
+              }
+            ],
+            "text": "Adds MIME type of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "mime"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-parsedcomment",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Parse the comment on the version. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-sha1",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "sha1"
+                ]
+              }
+            ],
+            "text": "Adds SHA-1 hash for the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "sha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-size",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Adds the size of the file in bytes and the height, width and page count (if applicable)."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-thumburls",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "thumburls"
+                ]
+              }
+            ],
+            "text": "Adds thumbnail URLs of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "thumburls"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-timestamp",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds timestamp for the uploaded version."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-url",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "url"
+                ]
+              }
+            ],
+            "text": "Gives URL to the file and the description page. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
+          },
+          "value": "url"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-user",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "user"
+                ]
+              }
+            ],
+            "text": "Adds the user who uploaded each file version. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+imageinfo-paramvalue-prop-userid",
+                "params": [
+                  "ai",
+                  "prop",
+                  "allimages",
+                  "query+allimages",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "Add the ID of the user that uploaded each file version. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "userid"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-prefix",
+            "params": [
+              "ai",
+              "prefix",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Search for all image titles that begin with this value. Can only be used with aisort=name."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-minsize",
+            "params": [
+              "ai",
+              "minsize",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Limit to images with at least this many bytes."
+      },
+      "info": [],
+      "name": "minsize",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-maxsize",
+            "params": [
+              "ai",
+              "maxsize",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Limit to images with at most this many bytes."
+      },
+      "info": [],
+      "name": "maxsize",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-sha1",
+            "params": [
+              "ai",
+              "sha1",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "SHA1 hash of image. Overrides aisha1base36."
+      },
+      "info": [],
+      "name": "sha1",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-sha1base36",
+            "params": [
+              "ai",
+              "sha1base36",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "SHA1 hash of image in base 36 (used in MediaWiki)."
+      },
+      "info": [],
+      "name": "sha1base36",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-user",
+            "params": [
+              "ai",
+              "user",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "Only return files where the last version was uploaded by this user. Can only be used with aisort=timestamp. Cannot be used together with aifilterbots."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-filterbots",
+            "params": [
+              "ai",
+              "filterbots",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "How to filter files uploaded by bots. Can only be used with aisort=timestamp. Cannot be used together with aiuser."
+      },
+      "info": [],
+      "name": "filterbots",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-mime",
+            "params": [
+              "ai",
+              "mime",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "What MIME types to search for, e.g. <kbd>image/jpeg</kbd>."
+      },
+      "info": [],
+      "name": "mime",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allimages-param-limit",
+            "params": [
+              "ai",
+              "limit",
+              "allimages",
+              "query+allimages"
+            ]
+          }
+        ],
+        "text": "How many images in total to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    }
+  ],
+  "path": "query+allimages"
+}

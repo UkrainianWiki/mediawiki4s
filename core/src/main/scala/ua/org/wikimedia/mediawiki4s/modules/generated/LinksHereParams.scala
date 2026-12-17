@@ -11,20 +11,35 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+linkshere` (prefix `lh`). */
+/** Find all pages that link to the given pages.
+  *
+  * Parameters of `query+linkshere` (prefix `lh`).
+  *
+  * Examples:
+  *   - `action=query&prop=linkshere&titles=Main%20Page`
+  *   - `action=query&generator=linkshere&titles=Main%20Page&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Linkshere]]
+  */
 final class LinksHereParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): LinksHereParams =
     new LinksHereParams(ParamsSupport.put(underlying, name, value))
 
-  /** `lhprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get.
+    *
+    * `lhprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `pageid|title|redirect`.
     */
   @varargs
   def prop(values: LinksHereParams.Prop*): LinksHereParams =
     withParam("lhprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `lhnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only include pages in these namespaces.
+    *
+    * `lhnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): LinksHereParams =
     withParam("lhnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -32,18 +47,29 @@ final class LinksHereParams private (private val underlying: Vector[(String, Par
   /** `lhnamespace` = `*`: every value. */
   def namespaceAll(): LinksHereParams = withParam("lhnamespace", ParamValue.Single("*"))
 
-  /** `lhshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Show only items that meet these criteria.
+    *
+    * `lhshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: LinksHereParams.Show*): LinksHereParams =
     withParam("lhshow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `lhlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many to return.
+    *
+    * `lhlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): LinksHereParams = withParam("lhlimit", ParamValue.Single(n.toString))
 
   /** `lhlimit` = `max`: the highest limit the user may use. */
   def limitMax(): LinksHereParams = withParam("lhlimit", ParamValue.Single("max"))
 
-  /** `lhcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `lhcontinue`: string.
+    */
   def continue(value: String): LinksHereParams = withParam("lhcontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -100,8 +126,13 @@ object LinksHereParams:
 
   /** Values of `lhprop`. */
   enum Prop extends WireValue:
+    /** Page ID of each page. */
     case Pageid
+
+    /** Flag if the page is a redirect. */
     case Redirect
+
+    /** Title of each page. */
     case Title
     def wire: String = LinksHereParams.Prop.wires(ordinal)
 
@@ -111,7 +142,10 @@ object LinksHereParams:
 
   /** Values of `lhshow`. */
   enum Show extends WireValue:
+    /** Only show non-redirects. */
     case NotRedirect
+
+    /** Only show redirects. */
     case Redirect
     def wire: String = LinksHereParams.Show.wires(ordinal)
 

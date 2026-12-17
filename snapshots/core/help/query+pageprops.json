@@ -1,0 +1,86 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+pageprops-summary",
+        "params": [
+          "pp",
+          "pageprops",
+          "query+pageprops"
+        ]
+      },
+      {
+        "key": "apihelp-query+pageprops-extended-description",
+        "params": [
+          "pp",
+          "pageprops",
+          "query+pageprops"
+        ]
+      }
+    ],
+    "text": "Get various page properties defined in the page content.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageprops-example-simple",
+            "params": [
+              "pp",
+              "pageprops",
+              "query+pageprops"
+            ]
+          }
+        ],
+        "text": "Get properties for the pages <kbd>Main Page</kbd> and <kbd>MediaWiki</kbd>."
+      },
+      "query": "action=query&prop=pageprops&titles=Main%20Page|MediaWiki"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Pageprops"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "pp",
+              "continue",
+              "pageprops",
+              "query+pageprops"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+pageprops-param-prop",
+            "params": [
+              "pp",
+              "prop",
+              "pageprops",
+              "query+pageprops"
+            ]
+          }
+        ],
+        "text": "Only list these page properties (<kbd>[[Special:ApiHelp/query+pagepropnames|action=query&list=pagepropnames]]</kbd> returns page property names in use). Useful for checking whether pages use a certain page property."
+      },
+      "info": [],
+      "name": "prop",
+      "values": []
+    }
+  ],
+  "path": "query+pageprops"
+}

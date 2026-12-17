@@ -1,0 +1,222 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-stashedit-summary",
+        "params": [
+          "",
+          "stashedit",
+          "stashedit"
+        ]
+      },
+      {
+        "key": "apihelp-stashedit-extended-description",
+        "params": [
+          "",
+          "stashedit",
+          "stashedit"
+        ]
+      }
+    ],
+    "text": "Prepare an edit in shared cache.\n\nThis is intended to be used via AJAX from the edit form to improve the performance of the page save."
+  },
+  "examples": [],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Stashedit"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-stashedit-param-title",
+            "params": [
+              "",
+              "title",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "Title of the page being edited."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-stashedit-param-section",
+            "params": [
+              "",
+              "section",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "Section identifier. <kbd>0</kbd> for the top section, <kbd>new</kbd> for a new section."
+      },
+      "info": [],
+      "name": "section",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-stashedit-param-sectiontitle",
+            "params": [
+              "",
+              "sectiontitle",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "The title for a new section."
+      },
+      "info": [],
+      "name": "sectiontitle",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-stashedit-param-text",
+            "params": [
+              "",
+              "text",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "Page content."
+      },
+      "info": [],
+      "name": "text",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-stashedit-param-stashedtexthash",
+            "params": [
+              "",
+              "stashedtexthash",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "Page content hash from a prior stash to use instead."
+      },
+      "info": [],
+      "name": "stashedtexthash",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-stashedit-param-summary",
+            "params": [
+              "",
+              "summary",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "Change summary."
+      },
+      "info": [],
+      "name": "summary",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-stashedit-param-contentmodel",
+            "params": [
+              "",
+              "contentmodel",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "Content model of the new content."
+      },
+      "info": [],
+      "name": "contentmodel",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-stashedit-param-contentformat",
+            "params": [
+              "",
+              "contentformat",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "Content serialization format used for the input text."
+      },
+      "info": [],
+      "name": "contentformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-stashedit-param-baserevid",
+            "params": [
+              "",
+              "baserevid",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "Revision ID of the base revision."
+      },
+      "info": [],
+      "name": "baserevid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "stashedit",
+              "stashedit"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "stashedit"
+}

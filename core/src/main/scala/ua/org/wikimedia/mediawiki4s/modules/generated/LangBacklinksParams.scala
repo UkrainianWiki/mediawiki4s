@@ -11,34 +11,69 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+langbacklinks` (prefix `lbl`). */
+/** Find all pages that link to the given language link.
+  *
+  * Can be used to find all links with a language code, or all links to a title (with a given
+  * language). Using neither parameter is effectively "all language links".
+  *
+  * Note that this may not consider language links added by extensions.
+  *
+  * Parameters of `query+langbacklinks` (prefix `lbl`).
+  *
+  * Examples:
+  *   - `action=query&list=langbacklinks&lbltitle=Test&lbllang=fr`
+  *   - `action=query&generator=langbacklinks&glbltitle=Test&glbllang=fr&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Langbacklinks]]
+  */
 final class LangBacklinksParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): LangBacklinksParams =
     new LangBacklinksParams(ParamsSupport.put(underlying, name, value))
 
-  /** `lbllang`: string. */
+  /** Language for the language link.
+    *
+    * `lbllang`: string.
+    */
   def lang(value: String): LangBacklinksParams = withParam("lbllang", ParamValue.Single(value))
 
-  /** `lbltitle`: string. */
+  /** Language link to search for. Must be used with lbllang.
+    *
+    * `lbltitle`: string.
+    */
   def title(value: String): LangBacklinksParams = withParam("lbltitle", ParamValue.Single(value))
 
-  /** `lblcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `lblcontinue`: string.
+    */
   def continue(value: String): LangBacklinksParams =
     withParam("lblcontinue", ParamValue.Single(value))
 
-  /** `lbllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total pages to return.
+    *
+    * `lbllimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): LangBacklinksParams = withParam("lbllimit", ParamValue.Single(n.toString))
 
   /** `lbllimit` = `max`: the highest limit the user may use. */
   def limitMax(): LangBacklinksParams = withParam("lbllimit", ParamValue.Single("max"))
 
-  /** `lblprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty. */
+  /** Which properties to get.
+    *
+    * `lblprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty.
+    */
   @varargs
   def prop(values: LangBacklinksParams.Prop*): LangBacklinksParams =
     withParam("lblprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `lbldir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `lbldir`: enum; default `ascending`.
+    */
   def dir(value: LangBacklinksParams.Dir): LangBacklinksParams =
     withParam("lbldir", ParamValue.Single(value.wire))
 
@@ -91,7 +126,10 @@ object LangBacklinksParams:
 
   /** Values of `lblprop`. */
   enum Prop extends WireValue:
+    /** Adds the language code of the language link. */
     case Lllang
+
+    /** Adds the title of the language link. */
     case Lltitle
     def wire: String = LangBacklinksParams.Prop.wires(ordinal)
 

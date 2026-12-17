@@ -1,0 +1,981 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+revisions-summary",
+        "params": [
+          "rv",
+          "revisions",
+          "query+revisions"
+        ]
+      },
+      {
+        "key": "apihelp-query+revisions-extended-description",
+        "params": [
+          "rv",
+          "revisions",
+          "query+revisions"
+        ]
+      }
+    ],
+    "text": "Get revision information.\n\nMay be used in several ways:\n# Get data about a set of pages (last revision), by setting titles or pageids.\n# Get revisions for one given page, by using titles or pageids with start, end, or limit.\n# Get data about a set of revisions by setting their IDs with revids."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-example-content",
+            "params": [
+              "rv",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Get data with content for the last revision of titles <kbd>API</kbd> and [[Main Page]]."
+      },
+      "query": "action=query&prop=revisions&titles=API|Main%20Page&rvslots=*&rvprop=timestamp|user|comment|content"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-example-last5",
+            "params": [
+              "rv",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Get last 5 revisions of the [[Main Page]]."
+      },
+      "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-example-first5",
+            "params": [
+              "rv",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Get first 5 revisions of the [[Main Page]]."
+      },
+      "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvdir=newer"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-example-first5-after",
+            "params": [
+              "rv",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Get first 5 revisions of the [[Main Page]] made after 2006-05-01."
+      },
+      "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvdir=newer&rvstart=2006-05-01T00:00:00Z"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Revisions"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-prop",
+            "params": [
+              "rv",
+              "prop",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Which properties to get for each revision:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-comment",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-content",
+                "params": [
+                  50,
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "content"
+                ]
+              }
+            ],
+            "text": "Content of each revision slot. If the content has been revision deleted, a <samp>texthidden</samp> property will be returned. For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 50."
+          },
+          "value": "content"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-contentmodel",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "contentmodel"
+                ]
+              }
+            ],
+            "text": "Content model ID of each revision slot."
+          },
+          "value": "contentmodel"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-flags",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "flags"
+                ]
+              }
+            ],
+            "text": "Revision flags (minor)."
+          },
+          "value": "flags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-ids",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "The ID of the revision."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-parsedcomment",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Parsed comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-roles",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "roles"
+                ]
+              }
+            ],
+            "text": "List content slot roles that exist in the revision."
+          },
+          "value": "roles"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-sha1",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "sha1"
+                ]
+              }
+            ],
+            "text": "SHA-1 (base 16) of the revision. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned."
+          },
+          "value": "sha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-size",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Length (bytes) of the revision."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsha1",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "slotsha1"
+                ]
+              }
+            ],
+            "text": "SHA-1 (base 16) of each revision slot. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned."
+          },
+          "value": "slotsha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsize",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "slotsize"
+                ]
+              }
+            ],
+            "text": "Length (bytes) of each revision slot."
+          },
+          "value": "slotsize"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-tags",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "tags"
+                ]
+              }
+            ],
+            "text": "Tags for the revision."
+          },
+          "value": "tags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-timestamp",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "The timestamp of the revision."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-user",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "user"
+                ]
+              }
+            ],
+            "text": "User that made the revision. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-userid",
+                "params": [
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "User ID of the revision creator. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned."
+          },
+          "value": "userid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions+base-paramvalue-prop-parsetree",
+                "params": [
+                  "wikitext",
+                  50,
+                  "rv",
+                  "prop",
+                  "revisions",
+                  "query+revisions",
+                  "parsetree"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. The XML parse tree of revision content (requires content model <code>wikitext</code>). For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 50."
+          },
+          "value": "parsetree"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-slots",
+            "params": [
+              "rv",
+              "slots",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Which revision slots to return data for, when slot-related properties are included in <var>rvprops</var>. If omitted, data from the <kbd>main</kbd> slot will be returned in a backwards-compatible format."
+      },
+      "info": [],
+      "name": "slots",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-limit",
+            "params": [
+              50,
+              1,
+              "rv",
+              "limit",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Limit how many revisions will be returned. If <var>rvprop=content</var>, <var>rvprop=parsetree</var>, <var>rvdiffto</var> or <var>rvdifftotext</var> is used, the limit is 50. If <var>rvparse</var> is used, the limit is 1."
+      },
+      "info": [
+        {
+          "name": "singlepageonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "rv"
+                ]
+              }
+            ],
+            "text": "May only be used with a single page (mode #2)."
+          }
+        }
+      ],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-expandtemplates",
+            "params": [
+              "rv",
+              "expandtemplates",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> instead. Expand templates in revision content (requires rvprop=content)."
+      },
+      "info": [],
+      "name": "expandtemplates",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-generatexml",
+            "params": [
+              "rv",
+              "generatexml",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Generate XML parse tree for revision content (requires rvprop=content)."
+      },
+      "info": [],
+      "name": "generatexml",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-parse",
+            "params": [
+              1,
+              "rv",
+              "parse",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Parse revision content (requires <var>rvprop=content</var>). For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 1."
+      },
+      "info": [],
+      "name": "parse",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-section",
+            "params": [
+              "rv",
+              "section",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Only retrieve the content of the section with this identifier."
+      },
+      "info": [],
+      "name": "section",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-diffto",
+            "params": [
+              50,
+              "rv",
+              "diffto",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Revision ID to diff each revision to. Use <kbd>prev</kbd>, <kbd>next</kbd> and <kbd>cur</kbd> for the previous, next and current revision respectively. For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 50."
+      },
+      "info": [],
+      "name": "diffto",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-difftotext",
+            "params": [
+              50,
+              "rv",
+              "difftotext",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Text to diff each revision to. Only diffs a limited number of revisions. Overrides <var>rvdiffto</var>. If <var>rvsection</var> is set, only that section will be diffed against this text. For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 50."
+      },
+      "info": [],
+      "name": "difftotext",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-difftotextpst",
+            "params": [
+              "rv",
+              "difftotextpst",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Perform a pre-save transform on the text before diffing it. Only valid when used with <var>rvdifftotext</var>."
+      },
+      "info": [],
+      "name": "difftotextpst",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-contentformat",
+            "params": [
+              "rv",
+              "contentformat",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Serialization format used for <var>rvdifftotext</var> and expected for output of content."
+      },
+      "info": [],
+      "name": "contentformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-param-startid",
+            "params": [
+              "rv",
+              "startid",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Start enumeration from this revision's timestamp. The revision must exist, but need not belong to this page."
+      },
+      "info": [
+        {
+          "name": "singlepageonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "rv"
+                ]
+              }
+            ],
+            "text": "May only be used with a single page (mode #2)."
+          }
+        }
+      ],
+      "name": "startid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-param-endid",
+            "params": [
+              "rv",
+              "endid",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Stop enumeration at this revision's timestamp. The revision must exist, but need not belong to this page."
+      },
+      "info": [
+        {
+          "name": "singlepageonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "rv"
+                ]
+              }
+            ],
+            "text": "May only be used with a single page (mode #2)."
+          }
+        }
+      ],
+      "name": "endid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-param-start",
+            "params": [
+              "rv",
+              "start",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "From which revision timestamp to start enumeration."
+      },
+      "info": [
+        {
+          "name": "singlepageonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "rv"
+                ]
+              }
+            ],
+            "text": "May only be used with a single page (mode #2)."
+          }
+        }
+      ],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-param-end",
+            "params": [
+              "rv",
+              "end",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Enumerate up to this timestamp."
+      },
+      "info": [
+        {
+          "name": "singlepageonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "rv"
+                ]
+              }
+            ],
+            "text": "May only be used with a single page (mode #2)."
+          }
+        }
+      ],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "rv",
+              "dir",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [
+        {
+          "name": "singlepageonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "rv"
+                ]
+              }
+            ],
+            "text": "May only be used with a single page (mode #2)."
+          }
+        }
+      ],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "rv",
+                  "dir",
+                  "revisions",
+                  "query+revisions",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: rvstart has to be before rvend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "rv",
+                  "dir",
+                  "revisions",
+                  "query+revisions",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: rvstart has to be later than rvend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-param-user",
+            "params": [
+              "rv",
+              "user",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Only include revisions made by user."
+      },
+      "info": [
+        {
+          "name": "singlepageonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "rv"
+                ]
+              }
+            ],
+            "text": "May only be used with a single page (mode #2)."
+          }
+        }
+      ],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-param-excludeuser",
+            "params": [
+              "rv",
+              "excludeuser",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Exclude revisions made by user."
+      },
+      "info": [
+        {
+          "name": "singlepageonly",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                "params": [
+                  {
+                    "num": 0
+                  },
+                  "",
+                  "rv"
+                ]
+              }
+            ],
+            "text": "May only be used with a single page (mode #2)."
+          }
+        }
+      ],
+      "name": "excludeuser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions-param-tag",
+            "params": [
+              "rv",
+              "tag",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Only list revisions tagged with this tag."
+      },
+      "info": [],
+      "name": "tag",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "rv",
+              "continue",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+revisions+base-param-contentformat-slot",
+            "params": [
+              "rv",
+              "contentformat-{slot}",
+              "revisions",
+              "query+revisions"
+            ]
+          }
+        ],
+        "text": "Content serialization format used for output of content."
+      },
+      "info": [],
+      "name": "contentformat-{slot}",
+      "values": []
+    }
+  ],
+  "path": "query+revisions"
+}

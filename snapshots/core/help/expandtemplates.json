@@ -1,0 +1,271 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-expandtemplates-summary",
+        "params": [
+          "",
+          "expandtemplates",
+          "expandtemplates"
+        ]
+      },
+      {
+        "key": "apihelp-expandtemplates-extended-description",
+        "params": [
+          "",
+          "expandtemplates",
+          "expandtemplates"
+        ]
+      }
+    ],
+    "text": "Expands all templates within wikitext.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-expandtemplates-example-simple",
+            "params": [
+              "",
+              "expandtemplates",
+              "expandtemplates"
+            ]
+          }
+        ],
+        "text": "Expand the wikitext <kbd><nowiki>{{Project:Sandbox}}</nowiki></kbd>."
+      },
+      "query": "action=expandtemplates&text={{Project:Sandbox}}"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Expandtemplates"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-expandtemplates-param-title",
+            "params": [
+              "",
+              "title",
+              "expandtemplates",
+              "expandtemplates"
+            ]
+          }
+        ],
+        "text": "Title of the page."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-expandtemplates-param-text",
+            "params": [
+              "",
+              "text",
+              "expandtemplates",
+              "expandtemplates"
+            ]
+          }
+        ],
+        "text": "Wikitext to convert."
+      },
+      "info": [],
+      "name": "text",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-expandtemplates-param-revid",
+            "params": [
+              "",
+              "revid",
+              "expandtemplates",
+              "expandtemplates"
+            ]
+          }
+        ],
+        "text": "Revision ID, for <code><nowiki>{{REVISIONID}}</nowiki></code> and similar variables."
+      },
+      "info": [],
+      "name": "revid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-expandtemplates-param-prop",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates"
+            ]
+          },
+          {
+            "key": "apihelp-expandtemplates-paramvalue-prop-wikitext",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates",
+              "wikitext"
+            ]
+          },
+          {
+            "key": "apihelp-expandtemplates-paramvalue-prop-categories",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates",
+              "categories"
+            ]
+          },
+          {
+            "key": "apihelp-expandtemplates-paramvalue-prop-properties",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates",
+              "properties"
+            ]
+          },
+          {
+            "key": "apihelp-expandtemplates-paramvalue-prop-volatile",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates",
+              "volatile"
+            ]
+          },
+          {
+            "key": "apihelp-expandtemplates-paramvalue-prop-ttl",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates",
+              "ttl"
+            ]
+          },
+          {
+            "key": "apihelp-expandtemplates-paramvalue-prop-modules",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates",
+              "modules"
+            ]
+          },
+          {
+            "key": "apihelp-expandtemplates-paramvalue-prop-jsconfigvars",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates",
+              "jsconfigvars"
+            ]
+          },
+          {
+            "key": "apihelp-expandtemplates-paramvalue-prop-encodedjsconfigvars",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates",
+              "encodedjsconfigvars"
+            ]
+          },
+          {
+            "key": "apihelp-expandtemplates-paramvalue-prop-parsetree",
+            "params": [
+              "",
+              "prop",
+              "expandtemplates",
+              "expandtemplates",
+              "parsetree"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to get.\n\nNote that if no values are selected, the result will contain the wikitext, but the output will be in a deprecated format.\n\n;<span dir=\"ltr\" lang=\"en\">wikitext</span>:The expanded wikitext.\n;<span dir=\"ltr\" lang=\"en\">categories</span>:Any categories present in the input that are not represented in the wikitext output.\n;<span dir=\"ltr\" lang=\"en\">properties</span>:Page properties defined by expanded magic words in the wikitext.\n;<span dir=\"ltr\" lang=\"en\">volatile</span>:Whether the output is volatile and should not be reused elsewhere within the page.\n;<span dir=\"ltr\" lang=\"en\">ttl</span>:The maximum time after which caches of the result should be invalidated.\n;<span dir=\"ltr\" lang=\"en\">modules</span>:Any ResourceLoader modules that parser functions have requested be added to the output. Either <kbd>jsconfigvars</kbd> or <kbd>encodedjsconfigvars</kbd> must be requested jointly with <kbd>modules</kbd>.\n;<span dir=\"ltr\" lang=\"en\">jsconfigvars</span>:Gives the JavaScript configuration variables specific to the page.\n;<span dir=\"ltr\" lang=\"en\">encodedjsconfigvars</span>:Gives the JavaScript configuration variables specific to the page as a JSON string.\n;<span dir=\"ltr\" lang=\"en\">parsetree</span>:The XML parse tree of the input."
+      },
+      "info": [],
+      "name": "prop",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-expandtemplates-param-includecomments",
+            "params": [
+              "",
+              "includecomments",
+              "expandtemplates",
+              "expandtemplates"
+            ]
+          }
+        ],
+        "text": "Whether to include HTML comments in the output."
+      },
+      "info": [],
+      "name": "includecomments",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-expandtemplates-param-showstrategykeys",
+            "params": [
+              "",
+              "showstrategykeys",
+              "expandtemplates",
+              "expandtemplates"
+            ]
+          }
+        ],
+        "text": "Whether to include internal merge strategy information in jsconfigvars."
+      },
+      "info": [],
+      "name": "showstrategykeys",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-expandtemplates-param-generatexml",
+            "params": [
+              "",
+              "generatexml",
+              "expandtemplates",
+              "expandtemplates"
+            ]
+          }
+        ],
+        "text": "Generate XML parse tree (replaced by prop=parsetree)."
+      },
+      "info": [],
+      "name": "generatexml",
+      "values": []
+    }
+  ],
+  "path": "expandtemplates"
+}

@@ -13,7 +13,24 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+deletedrevisions` (prefix `drv`). */
+/** Get deleted revision information.
+  *
+  * May be used in several ways:
+  *
+  *   - Get deleted revisions for a set of pages, by setting titles or pageids. Ordered by title and
+  *     timestamp.
+  *   - Get data about a set of deleted revisions by setting their IDs with revids. Ordered by
+  *     revision ID.
+  *
+  * Parameters of `query+deletedrevisions` (prefix `drv`).
+  *
+  * Examples:
+  *   - `action=query&prop=deletedrevisions&revids=123456` -
+  *     `action=query&prop=deletedrevisions&titles=Main%20Page|Talk%3AMain%20Page&drvslots=*&drvprop=user|comment|content`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Deletedrevisions]]
+  */
 final class DeletedRevisionsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): DeletedRevisionsParams =
@@ -22,14 +39,21 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   private def without(name: String): DeletedRevisionsParams =
     new DeletedRevisionsParams(ParamsSupport.drop(underlying, name))
 
-  /** `drvprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get for each revision.
+    *
+    * `drvprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|timestamp|flags|comment|user`.
     */
   @varargs
   def prop(values: DeletedRevisionsParams.Prop*): DeletedRevisionsParams =
     withParam("drvprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `drvslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which revision slots to return data for, when slot-related properties are included in
+    * `drvprops`. If omitted, data from the `main` slot will be returned in a backwards-compatible
+    * format.
+    *
+    * `drvslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def slots(values: (String | DeletedRevisionsParams.Slots)*): DeletedRevisionsParams =
     withParam("drvslots", ParamValue.Multi(values.map(ParamsSupport.wire)))
@@ -37,13 +61,21 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   /** `drvslots` = `*`: every value. */
   def slotsAll(): DeletedRevisionsParams = withParam("drvslots", ParamValue.Single("*"))
 
-  /** `drvlimit`: limit; from 1 to 500 (5000 with `apihighlimits`). */
+  /** Limit how many revisions will be returned. If `drvprop=content`, `drvprop=parsetree`,
+    * `drvdiffto` or `drvdifftotext` is used, the limit is 50. If `drvparse` is used, the limit is 1.
+    *
+    * `drvlimit`: limit; from 1 to 500 (5000 with `apihighlimits`).
+    */
   def limit(n: Int): DeletedRevisionsParams = withParam("drvlimit", ParamValue.Single(n.toString))
 
   /** `drvlimit` = `max`: the highest limit the user may use. */
   def limitMax(): DeletedRevisionsParams = withParam("drvlimit", ParamValue.Single("max"))
 
-  /** `drvexpandtemplates`: boolean. */
+  /** Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` instead. Expand templates in
+    * revision content (requires drvprop=content).
+    *
+    * `drvexpandtemplates`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def expandtemplates(): DeletedRevisionsParams = withParam("drvexpandtemplates", ParamValue.Flag)
 
@@ -52,7 +84,12 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   def expandtemplates(on: Boolean): DeletedRevisionsParams =
     if on then withParam("drvexpandtemplates", ParamValue.Flag) else without("drvexpandtemplates")
 
-  /** `drvgeneratexml`: boolean. */
+  /** Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` or
+    * `[[Special:ApiHelp/parse|action=parse]]` instead. Generate XML parse tree for revision content
+    * (requires drvprop=content).
+    *
+    * `drvgeneratexml`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def generatexml(): DeletedRevisionsParams = withParam("drvgeneratexml", ParamValue.Flag)
 
@@ -61,7 +98,11 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   def generatexml(on: Boolean): DeletedRevisionsParams =
     if on then withParam("drvgeneratexml", ParamValue.Flag) else without("drvgeneratexml")
 
-  /** `drvparse`: boolean. */
+  /** Use `[[Special:ApiHelp/parse|action=parse]]` instead. Parse revision content (requires
+    * `drvprop=content`). For performance reasons, if this option is used, `drvlimit` is enforced to 1.
+    *
+    * `drvparse`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def parse(): DeletedRevisionsParams = withParam("drvparse", ParamValue.Flag)
 
@@ -70,21 +111,39 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   def parse(on: Boolean): DeletedRevisionsParams =
     if on then withParam("drvparse", ParamValue.Flag) else without("drvparse")
 
-  /** `drvsection`: string. */
+  /** Only retrieve the content of the section with this identifier.
+    *
+    * `drvsection`: string.
+    */
   def section(value: String): DeletedRevisionsParams =
     withParam("drvsection", ParamValue.Single(value))
 
-  /** `drvdiffto`: string. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `drvlimit` is enforced to 50.
+    *
+    * `drvdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: String): DeletedRevisionsParams =
     withParam("drvdiffto", ParamValue.Single(value))
 
-  /** `drvdifftotext`: string. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Text to diff each revision to. Only
+    * diffs a limited number of revisions. Overrides `drvdiffto`. If `drvsection` is set, only that
+    * section will be diffed against this text. For performance reasons, if this option is used,
+    * `drvlimit` is enforced to 50.
+    *
+    * `drvdifftotext`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def difftotext(value: String): DeletedRevisionsParams =
     withParam("drvdifftotext", ParamValue.Single(value))
 
-  /** `drvdifftotextpst`: boolean. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Perform a pre-save transform on the
+    * text before diffing it. Only valid when used with `drvdifftotext`.
+    *
+    * `drvdifftotextpst`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def difftotextpst(): DeletedRevisionsParams = withParam("drvdifftotextpst", ParamValue.Flag)
 
@@ -93,38 +152,67 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   def difftotextpst(on: Boolean): DeletedRevisionsParams =
     if on then withParam("drvdifftotextpst", ParamValue.Flag) else without("drvdifftotextpst")
 
-  /** `drvcontentformat`: enum. */
+  /** Serialization format used for `drvdifftotext` and expected for output of content.
+    *
+    * `drvcontentformat`: enum.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def contentformat(value: String | DeletedRevisionsParams.Contentformat): DeletedRevisionsParams =
     withParam("drvcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `drvstart`: timestamp. */
+  /** The timestamp to start enumerating from. Ignored when processing a list of revision IDs.
+    *
+    * `drvstart`: timestamp.
+    */
   def start(value: Instant): DeletedRevisionsParams =
     withParam("drvstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `drvend`: timestamp. */
+  /** The timestamp to stop enumerating at. Ignored when processing a list of revision IDs.
+    *
+    * `drvend`: timestamp.
+    */
   def end(value: Instant): DeletedRevisionsParams =
     withParam("drvend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `drvdir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `drvdir`: enum; default `older`.
+    */
   def dir(value: DeletedRevisionsParams.Dir): DeletedRevisionsParams =
     withParam("drvdir", ParamValue.Single(value.wire))
 
-  /** `drvtag`: string. */
+  /** Only list revisions tagged with this tag.
+    *
+    * `drvtag`: string.
+    */
   def tag(value: String): DeletedRevisionsParams = withParam("drvtag", ParamValue.Single(value))
 
-  /** `drvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Only list revisions by this user.
+    *
+    * `drvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def user(value: String): DeletedRevisionsParams = withParam("drvuser", ParamValue.Single(value))
 
-  /** `drvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Don't list revisions by this user.
+    *
+    * `drvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def excludeuser(value: String): DeletedRevisionsParams =
     withParam("drvexcludeuser", ParamValue.Single(value))
 
-  /** `drvcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `drvcontinue`: string.
+    */
   def continue(value: String): DeletedRevisionsParams =
     withParam("drvcontinue", ParamValue.Single(value))
 
-  /** `drvcontentformat-{slot}`: enum. */
+  /** Content serialization format used for output of content.
+    *
+    * `drvcontentformat-{slot}`: enum.
+    */
   def contentformatSlot(
       slot: String,
       value: String | DeletedRevisionsParams.ContentformatSlot
@@ -254,21 +342,71 @@ object DeletedRevisionsParams:
 
   /** Values of `drvprop`. */
   enum Prop extends WireValue:
+    /** Comment by the user for the revision. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Comment
+
+    /** Content of each revision slot. If the content has been revision deleted, a `texthidden`
+      * property will be returned. For performance reasons, if this option is used, `drvlimit` is
+      * enforced to 50.
+      */
     case Content
+
+    /** Content model ID of each revision slot. */
     case Contentmodel
+
+    /** Revision flags (minor). */
     case Flags
+
+    /** The ID of the revision. */
     case Ids
+
+    /** Parsed comment by the user for the revision. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** List content slot roles that exist in the revision. */
     case Roles
+
+    /** SHA-1 (base 16) of the revision. If the content has been revision deleted, a `sha1hidden`
+      * property will be returned.
+      */
     case Sha1
+
+    /** Length (bytes) of the revision. */
     case Size
+
+    /** SHA-1 (base 16) of each revision slot. If the content has been revision deleted, a
+      * `sha1hidden` property will be returned.
+      */
     case Slotsha1
+
+    /** Length (bytes) of each revision slot. */
     case Slotsize
+
+    /** Tags for the revision. */
     case Tags
+
+    /** The timestamp of the revision. */
     case Timestamp
+
+    /** User that made the revision. If the user has been revision deleted, a `userhidden` property
+      * will be returned.
+      */
     case User
+
+    /** User ID of the revision creator. If the user has been revision deleted, a `userhidden`
+      * property will be returned.
+      */
     case Userid
+
+    /** Deprecated. Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` or
+      * `[[Special:ApiHelp/parse|action=parse]]` instead. The XML parse tree of revision content
+      * (requires content model `wikitext`). For performance reasons, if this option is used,
+      * `drvlimit` is enforced to 50.
+      */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Parsetree
     def wire: String = DeletedRevisionsParams.Prop.wires(ordinal)
@@ -359,7 +497,10 @@ object DeletedRevisionsParams:
 
   /** Values of `drvdir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: drvstart has to be before drvend. */
     case Newer
+
+    /** List newest first (default). Note: drvstart has to be later than drvend. */
     case Older
     def wire: String = DeletedRevisionsParams.Dir.wires(ordinal)
 

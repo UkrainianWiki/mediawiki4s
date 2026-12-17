@@ -10,13 +10,25 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `checktoken`. */
+/** Check the validity of a token from `[[Special:ApiHelp/query+tokens|action=query&meta=tokens]]`.
+  *
+  * Parameters of `checktoken`.
+  *
+  * Examples:
+  *   - `action=checktoken&type=csrf&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Checktoken]]
+  */
 final class CheckTokenParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): CheckTokenParams =
     new CheckTokenParams(ParamsSupport.put(underlying, name, value))
 
-  /** `maxtokenage`: integer. */
+  /** Maximum allowed age of the token, in seconds.
+    *
+    * `maxtokenage`: integer.
+    */
   def maxtokenage(value: Long): CheckTokenParams =
     withParam("maxtokenage", ParamValue.Single(value.toString))
 
@@ -38,7 +50,13 @@ final class CheckTokenParams private (private val underlying: Vector[(String, Pa
 
 object CheckTokenParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param type
+    *   Type of token being tested.
+    * @param token
+    *   Token to test.
+    */
   def apply(`type`: String | CheckTokenParams.Type, token: String): CheckTokenParams =
     new CheckTokenParams(
       Vector(

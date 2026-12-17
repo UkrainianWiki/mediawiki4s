@@ -13,7 +13,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+alldeletedrevisions` (prefix `adr`). */
+/** List all deleted revisions by a user or in a namespace.
+  *
+  * Parameters of `query+alldeletedrevisions` (prefix `adr`).
+  *
+  * Examples:
+  *   - `action=query&list=alldeletedrevisions&adruser=Example&adrlimit=50`
+  *   - `action=query&list=alldeletedrevisions&adrdir=newer&adrnamespace=0&adrlimit=50`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Alldeletedrevisions]]
+  */
 final class AllDeletedRevisionsParams private (
     private val underlying: Vector[(String, ParamValue)]
 ):
@@ -24,14 +34,21 @@ final class AllDeletedRevisionsParams private (
   private def without(name: String): AllDeletedRevisionsParams =
     new AllDeletedRevisionsParams(ParamsSupport.drop(underlying, name))
 
-  /** `adrprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get for each revision.
+    *
+    * `adrprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|timestamp|flags|comment|user`.
     */
   @varargs
   def prop(values: AllDeletedRevisionsParams.Prop*): AllDeletedRevisionsParams =
     withParam("adrprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `adrslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which revision slots to return data for, when slot-related properties are included in
+    * `adrprops`. If omitted, data from the `main` slot will be returned in a backwards-compatible
+    * format.
+    *
+    * `adrslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def slots(values: (String | AllDeletedRevisionsParams.Slots)*): AllDeletedRevisionsParams =
     withParam("adrslots", ParamValue.Multi(values.map(ParamsSupport.wire)))
@@ -39,14 +56,22 @@ final class AllDeletedRevisionsParams private (
   /** `adrslots` = `*`: every value. */
   def slotsAll(): AllDeletedRevisionsParams = withParam("adrslots", ParamValue.Single("*"))
 
-  /** `adrlimit`: limit; from 1 to 500 (5000 with `apihighlimits`). */
+  /** Limit how many revisions will be returned. If `adrprop=content`, `adrprop=parsetree`,
+    * `adrdiffto` or `adrdifftotext` is used, the limit is 50. If `adrparse` is used, the limit is 1.
+    *
+    * `adrlimit`: limit; from 1 to 500 (5000 with `apihighlimits`).
+    */
   def limit(n: Int): AllDeletedRevisionsParams =
     withParam("adrlimit", ParamValue.Single(n.toString))
 
   /** `adrlimit` = `max`: the highest limit the user may use. */
   def limitMax(): AllDeletedRevisionsParams = withParam("adrlimit", ParamValue.Single("max"))
 
-  /** `adrexpandtemplates`: boolean. */
+  /** Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` instead. Expand templates in
+    * revision content (requires adrprop=content).
+    *
+    * `adrexpandtemplates`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def expandtemplates(): AllDeletedRevisionsParams =
     withParam("adrexpandtemplates", ParamValue.Flag)
@@ -56,7 +81,12 @@ final class AllDeletedRevisionsParams private (
   def expandtemplates(on: Boolean): AllDeletedRevisionsParams =
     if on then withParam("adrexpandtemplates", ParamValue.Flag) else without("adrexpandtemplates")
 
-  /** `adrgeneratexml`: boolean. */
+  /** Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` or
+    * `[[Special:ApiHelp/parse|action=parse]]` instead. Generate XML parse tree for revision content
+    * (requires adrprop=content).
+    *
+    * `adrgeneratexml`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def generatexml(): AllDeletedRevisionsParams = withParam("adrgeneratexml", ParamValue.Flag)
 
@@ -65,7 +95,11 @@ final class AllDeletedRevisionsParams private (
   def generatexml(on: Boolean): AllDeletedRevisionsParams =
     if on then withParam("adrgeneratexml", ParamValue.Flag) else without("adrgeneratexml")
 
-  /** `adrparse`: boolean. */
+  /** Use `[[Special:ApiHelp/parse|action=parse]]` instead. Parse revision content (requires
+    * `adrprop=content`). For performance reasons, if this option is used, `adrlimit` is enforced to 1.
+    *
+    * `adrparse`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def parse(): AllDeletedRevisionsParams = withParam("adrparse", ParamValue.Flag)
 
@@ -74,21 +108,39 @@ final class AllDeletedRevisionsParams private (
   def parse(on: Boolean): AllDeletedRevisionsParams =
     if on then withParam("adrparse", ParamValue.Flag) else without("adrparse")
 
-  /** `adrsection`: string. */
+  /** Only retrieve the content of the section with this identifier.
+    *
+    * `adrsection`: string.
+    */
   def section(value: String): AllDeletedRevisionsParams =
     withParam("adrsection", ParamValue.Single(value))
 
-  /** `adrdiffto`: string. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `adrlimit` is enforced to 50.
+    *
+    * `adrdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: String): AllDeletedRevisionsParams =
     withParam("adrdiffto", ParamValue.Single(value))
 
-  /** `adrdifftotext`: string. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Text to diff each revision to. Only
+    * diffs a limited number of revisions. Overrides `adrdiffto`. If `adrsection` is set, only that
+    * section will be diffed against this text. For performance reasons, if this option is used,
+    * `adrlimit` is enforced to 50.
+    *
+    * `adrdifftotext`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def difftotext(value: String): AllDeletedRevisionsParams =
     withParam("adrdifftotext", ParamValue.Single(value))
 
-  /** `adrdifftotextpst`: boolean. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Perform a pre-save transform on the
+    * text before diffing it. Only valid when used with `adrdifftotext`.
+    *
+    * `adrdifftotextpst`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def difftotextpst(): AllDeletedRevisionsParams = withParam("adrdifftotextpst", ParamValue.Flag)
 
@@ -97,18 +149,27 @@ final class AllDeletedRevisionsParams private (
   def difftotextpst(on: Boolean): AllDeletedRevisionsParams =
     if on then withParam("adrdifftotextpst", ParamValue.Flag) else without("adrdifftotextpst")
 
-  /** `adrcontentformat`: enum. */
+  /** Serialization format used for `adrdifftotext` and expected for output of content.
+    *
+    * `adrcontentformat`: enum.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def contentformat(
       value: String | AllDeletedRevisionsParams.Contentformat
   ): AllDeletedRevisionsParams =
     withParam("adrcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `adruser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Only list revisions by this user.
+    *
+    * `adruser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def user(value: String): AllDeletedRevisionsParams =
     withParam("adruser", ParamValue.Single(value))
 
-  /** `adrnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list pages in this namespace.
+    *
+    * `adrnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): AllDeletedRevisionsParams =
     withParam("adrnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -116,48 +177,95 @@ final class AllDeletedRevisionsParams private (
   /** `adrnamespace` = `*`: every value. */
   def namespaceAll(): AllDeletedRevisionsParams = withParam("adrnamespace", ParamValue.Single("*"))
 
-  /** `adrstart`: timestamp. */
+  /** The timestamp to start enumerating from.
+    *
+    * `adrstart`: timestamp.
+    *
+    * May only be used with `adruser`.
+    */
   def start(value: Instant): AllDeletedRevisionsParams =
     withParam("adrstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `adrend`: timestamp. */
+  /** The timestamp to stop enumerating at.
+    *
+    * `adrend`: timestamp.
+    *
+    * May only be used with `adruser`.
+    */
   def end(value: Instant): AllDeletedRevisionsParams =
     withParam("adrend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `adrdir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `adrdir`: enum; default `older`.
+    */
   def dir(value: AllDeletedRevisionsParams.Dir): AllDeletedRevisionsParams =
     withParam("adrdir", ParamValue.Single(value.wire))
 
-  /** `adrfrom`: string. */
+  /** Start listing at this title.
+    *
+    * `adrfrom`: string.
+    *
+    * Cannot be used with `adruser`.
+    */
   def from(value: String): AllDeletedRevisionsParams =
     withParam("adrfrom", ParamValue.Single(value))
 
-  /** `adrto`: string. */
+  /** Stop listing at this title.
+    *
+    * `adrto`: string.
+    *
+    * Cannot be used with `adruser`.
+    */
   def to(value: String): AllDeletedRevisionsParams = withParam("adrto", ParamValue.Single(value))
 
-  /** `adrprefix`: string. */
+  /** Search for all page titles that begin with this value.
+    *
+    * `adrprefix`: string.
+    *
+    * Cannot be used with `adruser`.
+    */
   def prefix(value: String): AllDeletedRevisionsParams =
     withParam("adrprefix", ParamValue.Single(value))
 
-  /** `adrexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Don't list revisions by this user.
+    *
+    * `adrexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    *
+    * Cannot be used with `adruser`.
+    */
   def excludeuser(value: String): AllDeletedRevisionsParams =
     withParam("adrexcludeuser", ParamValue.Single(value))
 
-  /** `adrtag`: string. */
+  /** Only list revisions tagged with this tag.
+    *
+    * `adrtag`: string.
+    */
   def tag(value: String): AllDeletedRevisionsParams = withParam("adrtag", ParamValue.Single(value))
 
-  /** `adrcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `adrcontinue`: string.
+    */
   def continue(value: String): AllDeletedRevisionsParams =
     withParam("adrcontinue", ParamValue.Single(value))
 
-  /** `adrgeneratetitles`: boolean. */
+  /** When being used as a generator, generate titles rather than revision IDs.
+    *
+    * `adrgeneratetitles`: boolean.
+    */
   def generatetitles(): AllDeletedRevisionsParams = withParam("adrgeneratetitles", ParamValue.Flag)
 
   /** `adrgeneratetitles` when `on`, else left out. */
   def generatetitles(on: Boolean): AllDeletedRevisionsParams =
     if on then withParam("adrgeneratetitles", ParamValue.Flag) else without("adrgeneratetitles")
 
-  /** `adrcontentformat-{slot}`: enum. */
+  /** Content serialization format used for output of content.
+    *
+    * `adrcontentformat-{slot}`: enum.
+    */
   def contentformatSlot(
       slot: String,
       value: String | AllDeletedRevisionsParams.ContentformatSlot
@@ -293,21 +401,71 @@ object AllDeletedRevisionsParams:
 
   /** Values of `adrprop`. */
   enum Prop extends WireValue:
+    /** Comment by the user for the revision. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Comment
+
+    /** Content of each revision slot. If the content has been revision deleted, a `texthidden`
+      * property will be returned. For performance reasons, if this option is used, `adrlimit` is
+      * enforced to 50.
+      */
     case Content
+
+    /** Content model ID of each revision slot. */
     case Contentmodel
+
+    /** Revision flags (minor). */
     case Flags
+
+    /** The ID of the revision. */
     case Ids
+
+    /** Parsed comment by the user for the revision. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** List content slot roles that exist in the revision. */
     case Roles
+
+    /** SHA-1 (base 16) of the revision. If the content has been revision deleted, a `sha1hidden`
+      * property will be returned.
+      */
     case Sha1
+
+    /** Length (bytes) of the revision. */
     case Size
+
+    /** SHA-1 (base 16) of each revision slot. If the content has been revision deleted, a
+      * `sha1hidden` property will be returned.
+      */
     case Slotsha1
+
+    /** Length (bytes) of each revision slot. */
     case Slotsize
+
+    /** Tags for the revision. */
     case Tags
+
+    /** The timestamp of the revision. */
     case Timestamp
+
+    /** User that made the revision. If the user has been revision deleted, a `userhidden` property
+      * will be returned.
+      */
     case User
+
+    /** User ID of the revision creator. If the user has been revision deleted, a `userhidden`
+      * property will be returned.
+      */
     case Userid
+
+    /** Deprecated. Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` or
+      * `[[Special:ApiHelp/parse|action=parse]]` instead. The XML parse tree of revision content
+      * (requires content model `wikitext`). For performance reasons, if this option is used,
+      * `adrlimit` is enforced to 50.
+      */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Parsetree
     def wire: String = AllDeletedRevisionsParams.Prop.wires(ordinal)
@@ -398,7 +556,10 @@ object AllDeletedRevisionsParams:
 
   /** Values of `adrdir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: adrstart has to be before adrend. */
     case Newer
+
+    /** List newest first (default). Note: adrstart has to be later than adrend. */
     case Older
     def wire: String = AllDeletedRevisionsParams.Dir.wires(ordinal)
 

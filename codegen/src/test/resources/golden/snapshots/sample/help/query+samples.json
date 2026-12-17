@@ -1,0 +1,171 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+samples-summary",
+        "params": []
+      },
+      {
+        "key": "apihelp-query+samples-extended-description",
+        "params": []
+      }
+    ],
+    "text": "Lists samples of the wiki, in the order of their titles.\n\nTo change one, see [[Special:ApiHelp/sampleedit|the edit action]]; the old format is [[Special:ApiHelp/query+oldlist|its own list]]. A sample can be read:\n* by its ''title'',\n* by its <var>pageid</var>, or\n* through [https://www.mediawiki.org/wiki/API:Samples the samples page]."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+samples-example-simple",
+            "params": []
+          }
+        ],
+        "text": "List ten samples."
+      },
+      "query": "action=query&list=samples&smlimit=10"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+samples-example-from",
+            "params": []
+          }
+        ],
+        "text": "List the samples of the main namespace from a title."
+      },
+      "query": "action=query&list=samples&smnamespace=0&smtitle=Example"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/API:Samples"
+  ],
+  "licenselink": "https://www.mediawiki.org/wiki/Special:Version/License/MediaWiki",
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+samples-param-title",
+            "params": []
+          }
+        ],
+        "text": "The title to start from."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+samples-param-namespace",
+            "params": []
+          }
+        ],
+        "text": "Only list samples in these namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+samples-param-limit",
+            "params": []
+          }
+        ],
+        "text": "How many samples to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+samples-param-export",
+            "params": []
+          }
+        ],
+        "text": "Export the listed samples as well."
+      },
+      "info": [],
+      "name": "export",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+samples-param-prop",
+            "params": []
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [
+        {
+          "name": "singlepageonly",
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-param-singlepageonly",
+                "params": []
+              }
+            ],
+            "text": "May only be used with a single page."
+          }
+        }
+      ],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+samples-paramvalue-prop-ids",
+                "params": []
+              }
+            ],
+            "text": "Only the id."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+samples-paramvalue-prop-title",
+                "params": []
+              }
+            ],
+            "text": "The title and the namespace of the page, as the wiki shows them in its lists, with every prefix of the namespace kept as it is written."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+samples-param-contentformat-{slot}",
+            "params": []
+          }
+        ],
+        "text": "The format of the content of the slot."
+      },
+      "info": [],
+      "name": "contentformat-{slot}",
+      "values": []
+    }
+  ],
+  "path": "query+samples"
+}

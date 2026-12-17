@@ -1,0 +1,142 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+mystashedfiles-summary",
+        "params": [
+          "msf",
+          "mystashedfiles",
+          "query+mystashedfiles"
+        ]
+      },
+      {
+        "key": "apihelp-query+mystashedfiles-extended-description",
+        "params": [
+          "msf",
+          "mystashedfiles",
+          "query+mystashedfiles"
+        ]
+      }
+    ],
+    "text": "Get a list of files in the current user's upload stash.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+mystashedfiles-example-simple",
+            "params": [
+              "msf",
+              "mystashedfiles",
+              "query+mystashedfiles"
+            ]
+          }
+        ],
+        "text": "Get the filekey, file size, and pixel size of files in the current user's upload stash."
+      },
+      "query": "action=query&list=mystashedfiles&msfprop=size"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:mystashedfiles"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+mystashedfiles-param-prop",
+            "params": [
+              "msf",
+              "prop",
+              "mystashedfiles",
+              "query+mystashedfiles"
+            ]
+          }
+        ],
+        "text": "Which properties to fetch for the files."
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+mystashedfiles-paramvalue-prop-size",
+                "params": [
+                  "msf",
+                  "prop",
+                  "mystashedfiles",
+                  "query+mystashedfiles",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Fetch the file size and image dimensions."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+mystashedfiles-paramvalue-prop-type",
+                "params": [
+                  "msf",
+                  "prop",
+                  "mystashedfiles",
+                  "query+mystashedfiles",
+                  "type"
+                ]
+              }
+            ],
+            "text": "Fetch the file's MIME type and media type."
+          },
+          "value": "type"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+mystashedfiles-param-limit",
+            "params": [
+              "msf",
+              "limit",
+              "mystashedfiles",
+              "query+mystashedfiles"
+            ]
+          }
+        ],
+        "text": "How many files to get."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "msf",
+              "continue",
+              "mystashedfiles",
+              "query+mystashedfiles"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+mystashedfiles"
+}

@@ -13,7 +13,19 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `import`. */
+/** Import a page from another wiki, or from an XML file.
+  *
+  * Note that the HTTP POST must be done as a file upload (i.e. using multipart/form-data) when
+  * sending a file for the `xml` parameter.
+  *
+  * Parameters of `import`.
+  *
+  * Examples: -
+  * `action=import&interwikisource=meta&interwikipage=Help:ParserFunctions&namespace=100&fullhistory=&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Import]]
+  */
 final class ImportParams private (
     private val underlying: Vector[(String, ParamValue)],
     private val fileParts: Vector[FilePart]
@@ -25,62 +37,100 @@ final class ImportParams private (
   private def without(name: String): ImportParams =
     new ImportParams(ParamsSupport.drop(underlying, name), fileParts)
 
-  /** `summary`: string. */
+  /** Log entry import summary.
+    *
+    * `summary`: string.
+    */
   def summary(value: String): ImportParams = withParam("summary", ParamValue.Single(value))
 
-  /** `xml`: upload. */
+  /** Uploaded XML file.
+    *
+    * `xml`: upload.
+    */
   def xml(fileName: String, contentType: String, bytes: Array[Byte]): ImportParams =
     new ImportParams(
       underlying,
       fileParts.filterNot(_.name == "xml") :+ FilePart("xml", fileName, contentType, bytes)
     )
 
-  /** `interwikiprefix`: string. */
+  /** For uploaded imports: interwiki prefix to apply to unknown usernames (and known users if
+    * `assignknownusers` is set).
+    *
+    * `interwikiprefix`: string.
+    */
   def interwikiprefix(value: String): ImportParams =
     withParam("interwikiprefix", ParamValue.Single(value))
 
-  /** `interwikisource`: enum. */
+  /** For interwiki imports: wiki to import from.
+    *
+    * `interwikisource`: enum.
+    */
   def interwikisource(value: String | ImportParams.Interwikisource): ImportParams =
     withParam("interwikisource", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `interwikipage`: string. */
+  /** For interwiki imports: page to import.
+    *
+    * `interwikipage`: string.
+    */
   def interwikipage(value: String): ImportParams =
     withParam("interwikipage", ParamValue.Single(value))
 
-  /** `fullhistory`: boolean. */
+  /** For interwiki imports: import the full history, not just the current version.
+    *
+    * `fullhistory`: boolean.
+    */
   def fullhistory(): ImportParams = withParam("fullhistory", ParamValue.Flag)
 
   /** `fullhistory` when `on`, else left out. */
   def fullhistory(on: Boolean): ImportParams =
     if on then withParam("fullhistory", ParamValue.Flag) else without("fullhistory")
 
-  /** `templates`: boolean. */
+  /** For interwiki imports: import all included templates as well.
+    *
+    * `templates`: boolean.
+    */
   def templates(): ImportParams = withParam("templates", ParamValue.Flag)
 
   /** `templates` when `on`, else left out. */
   def templates(on: Boolean): ImportParams =
     if on then withParam("templates", ParamValue.Flag) else without("templates")
 
-  /** `namespace`: namespace. */
+  /** Import to this namespace. Cannot be used together with `rootpage`.
+    *
+    * `namespace`: namespace.
+    */
   def namespace(value: Int): ImportParams =
     withParam("namespace", ParamValue.Single(value.toString))
 
-  /** `assignknownusers`: boolean. */
+  /** Assign edits to local users where the named user exists locally.
+    *
+    * `assignknownusers`: boolean.
+    */
   def assignknownusers(): ImportParams = withParam("assignknownusers", ParamValue.Flag)
 
   /** `assignknownusers` when `on`, else left out. */
   def assignknownusers(on: Boolean): ImportParams =
     if on then withParam("assignknownusers", ParamValue.Flag) else without("assignknownusers")
 
-  /** `rootpage`: string. */
+  /** Import as subpage of this page. Cannot be used together with `namespace`.
+    *
+    * `rootpage`: string.
+    */
   def rootpage(value: String): ImportParams = withParam("rootpage", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the import log and to the null revision on the imported
+    * pages.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | ImportParams.Tags)*): ImportParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): ImportParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

@@ -1,0 +1,47 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-clearhasmsg-summary",
+        "params": [
+          "",
+          "clearhasmsg",
+          "clearhasmsg"
+        ]
+      },
+      {
+        "key": "apihelp-clearhasmsg-extended-description",
+        "params": [
+          "",
+          "clearhasmsg",
+          "clearhasmsg"
+        ]
+      }
+    ],
+    "text": "Clears the <code>hasmsg</code> flag for the current user.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-clearhasmsg-example-1",
+            "params": [
+              "",
+              "clearhasmsg",
+              "clearhasmsg"
+            ]
+          }
+        ],
+        "text": "Clear the <code>hasmsg</code> flag for the current user."
+      },
+      "query": "action=clearhasmsg"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:ClearHasMsg"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [],
+  "path": "clearhasmsg"
+}

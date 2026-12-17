@@ -1,0 +1,105 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+querypage-summary",
+        "params": [
+          "qp",
+          "querypage",
+          "query+querypage"
+        ]
+      },
+      {
+        "key": "apihelp-query+querypage-extended-description",
+        "params": [
+          "qp",
+          "querypage",
+          "query+querypage"
+        ]
+      }
+    ],
+    "text": "Get a list provided by a QueryPage-based special page.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+querypage-example-ancientpages",
+            "params": [
+              "qp",
+              "querypage",
+              "query+querypage"
+            ]
+          }
+        ],
+        "text": "Return results from [[Special:Ancientpages]]."
+      },
+      "query": "action=query&list=querypage&qppage=Ancientpages"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Querypage"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+querypage-param-page",
+            "params": [
+              "qp",
+              "page",
+              "querypage",
+              "query+querypage"
+            ]
+          }
+        ],
+        "text": "The name of the special page. Note, this is case-sensitive."
+      },
+      "info": [],
+      "name": "page",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "qp",
+              "offset",
+              "querypage",
+              "query+querypage"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "offset",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+querypage-param-limit",
+            "params": [
+              "qp",
+              "limit",
+              "querypage",
+              "query+querypage"
+            ]
+          }
+        ],
+        "text": "Number of results to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    }
+  ],
+  "path": "query+querypage"
+}

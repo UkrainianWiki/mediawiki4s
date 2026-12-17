@@ -1,0 +1,321 @@
+package ua.org.wikimedia.mediawiki4s.codegen
+
+import java.util.Locale
+import java.util.regex.Matcher
+import java.util.regex.Pattern
+
+import scala.annotation.tailrec
+import scala.util.Try
+
+/** A piece of running text of a help string. */
+enum Inline:
+  case Text(text: String)
+  case Code(text: String)
+  case ModuleLink(path: String, label: String)
+
+  /** An external URL, or a wiki page as `{site}:{page}`. */
+  case Link(target: String, label: String)
+  case Emphasis(parts: Vector[Inline])
+
+/** A block of a help string. */
+enum DocBlock:
+  case Paragraph(parts: Vector[Inline])
+
+  /** One item of a list. */
+  case Item(parts: Vector[Inline])
+
+final case class DocText(blocks: Vector[DocBlock])
+
+/** The one reader of the recorded wikitext of a help string: a small scanner (no parser library)
+  * into `DocText`, which has a JSON form and a scaladoc form.
+  */
+object HelpText:
+
+  private val CodeTags = Set("var", "kbd", "code", "samp", "tt")
+  private val ApiHelpPrefix = "Special:ApiHelp/"
+  private val MediaWikiSite = "mw"
+  private val MediaWikiPages = "https://www.mediawiki.org/wiki/"
+  private val TagPattern =
+    Pattern.compile("<(?<slash>/?)(?<name>[A-Za-z][A-Za-z0-9]*)[^<>]*>")
+  private val Definition = Pattern.compile("(?<term>(?:<[^<>]*>|[^:<]|<)*+):(?<rest>.*)")
+  private val Colon = ":"
+  private val FullStop = "."
+  private val Slash = "slash"
+  private val Name = "name"
+  private val Body = 1
+  private val HexPrefix = 2
+  private val DecimalRadix = 10
+  private val Brackets = 2
+  private val AnyTag = Pattern.compile("</?[A-Za-z][A-Za-z0-9]*[^<>]*>")
+  private val EntityPattern = Pattern.compile("&(#[0-9]+|#[xX][0-9A-Fa-f]+|[A-Za-z]+);")
+  private val ListMarker = Pattern.compile("^[*#]+\\s*")
+  private val SafeUrl = Pattern.compile("https?://[^\\s\\[\\]()<>\"`\\\\$@*|]+")
+  private val Named =
+    Map(
+      "lt" -> "<",
+      "gt" -> ">",
+      "amp" -> "&",
+      "quot" -> "\"",
+      "apos" -> "'",
+      "nbsp" -> " ",
+      "ndash" -> "\u2013",
+      "mdash" -> "\u2014",
+      "hellip" -> "\u2026",
+      "laquo" -> "\u00ab",
+      "raquo" -> "\u00bb",
+      "lsquo" -> "\u2018",
+      "rsquo" -> "\u2019",
+      "ldquo" -> "\u201c",
+      "rdquo" -> "\u201d",
+      "bull" -> "\u2022",
+      "middot" -> "\u00b7",
+      "times" -> "\u00d7",
+      "copy" -> "\u00a9",
+      "reg" -> "\u00ae",
+      "trade" -> "\u2122",
+      "rarr" -> "\u2192",
+      "larr" -> "\u2190",
+      "harr" -> "\u2194",
+      "deg" -> "\u00b0",
+      "euro" -> "\u20ac",
+      "shy" -> "\u00ad",
+      "zwj" -> "\u200d",
+      "zwnj" -> "\u200c",
+      "lrm" -> "\u200e",
+      "rlm" -> "\u200f"
+    )
+  private val MediaWikiSites = Set("mw", "mediawikiwiki")
+  private val Comment = "<!--"
+  private val CommentEnd = "-->"
+  private val LineBreak = "br"
+  private val HexRadix = 16
+  private val EmphasisRun = 2
+  private val StrongRun = 3
+  private val BothRun = 5
+
+  def parse(wikitext: String): DocText =
+    val blocks = Vector.newBuilder[DocBlock]
+    val lines = Vector.newBuilder[String]
+    def flush(): Unit =
+      val joined = lines.result().map(_.trim).mkString(" ")
+      lines.clear()
+      val parts = readInline(joined)
+      if parts.nonEmpty then blocks += DocBlock.Paragraph(parts)
+    wikitext.split("\\R", -1).foreach { line =>
+      val trimmed = line.trim
+      if trimmed.isEmpty then flush()
+      else if ListMarker.matcher(trimmed).find() then
+        flush()
+        val parts = readInline(ListMarker.matcher(trimmed).replaceFirst(""))
+        if parts.nonEmpty then blocks += DocBlock.Item(parts)
+      else if trimmed.startsWith(";") then
+        flush()
+        blocks += definition(trimmed.drop(1))
+      else lines += trimmed
+    }
+    flush()
+    DocText(blocks.result())
+
+  /** `term:definition`, the colon being the first outside a tag. */
+  private def definition(text: String): DocBlock =
+    val m = Definition.matcher(text)
+    val (term, rest) = if m.matches() then (m.group("term"), m.group("rest")) else (text, "")
+    val name = plain(term).trim
+    val head =
+      (if name.isEmpty then Vector.empty else Vector(Inline.Code(name))) :+ Inline.Text(": ")
+    DocBlock.Paragraph(merge(head ++ readInline(rest.trim)))
+
+  /** Text with its tags dropped and its entities decoded. */
+  private def plain(text: String): String = decode(AnyTag.matcher(text).replaceAll(""))
+
+  private def decode(text: String): String =
+    EntityPattern
+      .matcher(text)
+      .replaceAll(m => Matcher.quoteReplacement(entity(m.group(Body)).getOrElse(m.group())))
+
+  private def entity(body: String): Option[String] =
+    if body.startsWith("#x") || body.startsWith("#X") then codePoint(body.drop(HexPrefix), HexRadix)
+    else if body.startsWith("#") then codePoint(body.drop(1), DecimalRadix)
+    else Named.get(body)
+
+  private def codePoint(digits: String, radix: Int): Option[String] =
+    Try(Integer.parseInt(digits, radix)).toOption
+      .filter(Character.isValidCodePoint)
+      .map(Character.toString)
+
+  /** How far a construct at one position reads, and what it gives. */
+  private final case class Step(next: Int, pieces: Vector[Inline])
+
+  private def readInline(text: String): Vector[Inline] =
+    def withText(acc: Vector[Inline], raw: StringBuilder): Vector[Inline] =
+      val done = if raw.isEmpty then acc else acc :+ Inline.Text(decode(raw.toString))
+      raw.clear()
+      done
+    @tailrec def scan(i: Int, raw: StringBuilder, acc: Vector[Inline]): Vector[Inline] =
+      if i >= text.length then withText(acc, raw)
+      else
+        step(text, i) match
+          case Some(Step(next, pieces)) => scan(next, raw, withText(acc, raw) ++ pieces)
+          case None                     => scan(i + 1, raw.append(text.charAt(i)), acc)
+    merge(scan(0, new StringBuilder, Vector.empty))
+
+  /** The construct that starts at `i`, `None` when the character is plain text. */
+  private def step(text: String, i: Int): Option[Step] =
+    val c = text.charAt(i)
+    val tag = TagPattern.matcher(text).region(i, text.length)
+    if text.startsWith(Comment, i) && text.indexOf(CommentEnd, i) >= 0 then
+      Some(Step(text.indexOf(CommentEnd, i) + CommentEnd.length, Vector.empty))
+    else if c == '<' && tag.lookingAt() then
+      Some(tagStep(text, tag.group(Slash), tag.group(Name), tag.end()))
+    else if text.startsWith("[[", i) && text.indexOf("]]", i + Brackets) >= 0 then
+      val end = text.indexOf("]]", i + Brackets)
+      Some(Step(end + Brackets, Vector(wikiLink(text.substring(i + Brackets, end)))))
+    else if c == '[' && (text.startsWith("[http://", i) || text.startsWith("[https://", i))
+      && text.indexOf(']', i) >= 0
+    then
+      val end = text.indexOf(']', i)
+      Some(Step(end + 1, Vector(externalLink(text.substring(i + 1, end)))))
+    else if c == '\'' then Some(quoteStep(text, i))
+    else None
+
+  private def tagStep(text: String, slash: String, name: String, end: Int): Step =
+    val lower = name.toLowerCase(Locale.ROOT)
+    val closing = if slash.isEmpty && CodeTags(lower) then closeOf(text, lower, end) else -1
+    if lower == LineBreak then Step(end, Vector(Inline.Text(" ")))
+    else if closing < 0 then Step(end, Vector.empty)
+    else
+      val code = plain(text.substring(end, closing)).trim
+      Step(
+        text.indexOf('>', closing) + 1,
+        if code.isEmpty then Vector.empty else Vector(Inline.Code(code))
+      )
+
+  /** A run of apostrophes: emphasis when the same run closes it later, else the apostrophes. */
+  private def quoteStep(text: String, i: Int): Step =
+    val run = text.drop(i).takeWhile(_ == '\'').length
+    val width = if run >= BothRun then BothRun else if run > StrongRun then StrongRun else run
+    val start = i + run - width
+    val m = Pattern.compile(s"(?<!')'{$width}(?!')").matcher(text)
+    if width >= EmphasisRun && m.find(start + width) then
+      val inner = Inline.Emphasis(readInline(text.substring(start + width, m.start())))
+      val emphasis = if width == BothRun then Inline.Emphasis(Vector(inner)) else inner
+      Step(m.start() + width, Vector(Inline.Text("'" * (run - width)), emphasis))
+    else Step(i + run, Vector(Inline.Text("'" * run)))
+
+  private def closeOf(text: String, name: String, from: Int): Int =
+    val m = Pattern.compile(s"</$name\\s*>", Pattern.CASE_INSENSITIVE).matcher(text)
+    if m.find(from) then m.start() else -1
+
+  private def merge(parts: Vector[Inline]): Vector[Inline] =
+    parts.foldLeft(Vector.empty[Inline]) {
+      case (done :+ Inline.Text(a), Inline.Text(b)) => done :+ Inline.Text(a + b)
+      case (done :+ Inline.Code(a), Inline.Code(b)) => done :+ Inline.Code(a + b)
+      case (done, Inline.Text(""))                  => done
+      case (done, part)                             => done :+ part
+    }
+
+  /** A module link, a link to a mediawiki.org page (`mw:X`) or, for any other page, its text. */
+  private def wikiLink(content: String): Inline =
+    val bar = content.indexOf('|')
+    val target = (if bar < 0 then content else content.take(bar)).trim.stripPrefix(":")
+    val label = if bar < 0 then None else Some(plain(content.drop(bar + 1)).trim)
+    val shown = label.filter(_.nonEmpty)
+    val colon = target.indexOf(':')
+    if target.regionMatches(true, 0, ApiHelpPrefix, 0, ApiHelpPrefix.length) then
+      val path = target.drop(ApiHelpPrefix.length)
+      Inline.ModuleLink(path, shown.getOrElse(path))
+    else if colon > 0 && MediaWikiSites(target.take(colon).toLowerCase(Locale.ROOT)) then
+      val page = target.drop(colon + 1)
+      Inline.Link(MediaWikiSite + ":" + page, shown.getOrElse(page))
+    else Inline.Text(shown.getOrElse(target))
+
+  private def externalLink(content: String): Inline =
+    val parts = content.trim.split("\\s+", Brackets)
+    val url = parts.head
+    Inline.Link(url, parts.drop(1).headOption.map(plain(_).trim).filter(_.nonEmpty).getOrElse(url))
+
+  /** The JSON contract read by mediawiki4s-apidocs. */
+  def toJson(text: DocText): ujson.Arr =
+    ujson.Arr.from(text.blocks.map {
+      case DocBlock.Paragraph(parts) => ujson.Obj("p" -> inlines(parts))
+      case DocBlock.Item(parts)      => ujson.Obj("li" -> inlines(parts))
+    })
+
+  private def inlines(parts: Vector[Inline]): ujson.Arr = ujson.Arr.from(parts.map {
+    case Inline.Text(t)             => ujson.Obj("t" -> t)
+    case Inline.Code(t)             => ujson.Obj("c" -> t)
+    case Inline.ModuleLink(p, l)    => ujson.Obj("m" -> p, "l" -> l)
+    case Inline.Link(target, label) => ujson.Obj("u" -> target, "l" -> label)
+    case Inline.Emphasis(inner)     => ujson.Obj("e" -> inlines(inner))
+  })
+
+  /** The text with a colon that ends it (the last piece of text of its last block, spaces after it
+    * ignored) made a full stop: a description that introduced a list of values its own text no
+    * longer holds. Any other text is returned as it is.
+    */
+  def endingWithFullStop(text: DocText): DocText =
+    def ended(parts: Vector[Inline]): Vector[Inline] = parts.lastOption match
+      case Some(Inline.Text(t)) if t.stripTrailing.endsWith(Colon) =>
+        parts.init :+ Inline.Text(t.stripTrailing.stripSuffix(Colon) + FullStop)
+      case _ => parts
+    text.blocks.lastOption match
+      case Some(DocBlock.Paragraph(parts)) =>
+        DocText(text.blocks.init :+ DocBlock.Paragraph(ended(parts)))
+      case Some(DocBlock.Item(parts)) => DocText(text.blocks.init :+ DocBlock.Item(ended(parts)))
+      case None                       => text
+
+  /** Scaladoc body text, safe for a comment: every piece through `ScalaText.comment` or `code`, and
+    * a last pass over the whole text that breaks every comment opener and terminator the pieces
+    * could form together. The build reads comments as Scala 3 Markdown: a module link is
+    * `[[Class]]`, an external link `[label](url)`, emphasis `*...*`.
+    */
+  def scaladoc(text: DocText, classOf: String => Option[String]): String =
+    val blocks = text.blocks
+    val body = blocks.zipWithIndex.map { (block, index) =>
+      val separator = (blocks.lift(index - 1), block) match
+        case (None, _)                                  => ""
+        case (Some(_: DocBlock.Item), _: DocBlock.Item) => "\n"
+        case _                                          => "\n\n"
+      separator + (block match
+        case DocBlock.Paragraph(parts) => render(parts, classOf)
+        case DocBlock.Item(parts)      => "- " + render(parts, classOf))
+    }.mkString
+    guard(body)
+
+  /** A text with every comment terminator and opener broken (`*&#47;`, `&#47;*`): the last pass
+    * over a whole comment body, which pieces that are safe one by one can still form when joined.
+    */
+  def guard(text: String): String = text.replace("*/", "*&#47;").replace("/*", "&#47;*")
+
+  private def render(parts: Vector[Inline], classOf: String => Option[String]): String =
+    parts.map {
+      case Inline.Text(t)          => safe(t)
+      case Inline.Code(t)          => ScalaText.code(t)
+      case Inline.ModuleLink(p, _) =>
+        classOf(p).map(c => s"[[${ScalaText.comment(c)}]]").getOrElse(ScalaText.code(p))
+      case Inline.Link(target, label) =>
+        url(target).fold(safe(label))(u => s"[${safe(label)}]($u)")
+      case Inline.Emphasis(inner) => "*" + render(inner, classOf) + "*"
+    }.mkString
+
+  private def url(target: String): Option[String] =
+    val address =
+      if target.startsWith(MediaWikiSite + ":") then
+        MediaWikiPages + target.drop(MediaWikiSite.length + 1).replace(' ', '_')
+      else target
+    externalUrl(address)
+
+  /** An http or https address that a comment can carry as it is: `None` for any other. */
+  def externalUrl(address: String): Option[String] =
+    Option.when(SafeUrl.matcher(address).matches())(address)
+
+  /** Text for a comment that Markdown also reads as plain: no link, tag or emphasis syntax. */
+  private def safe(text: String): String =
+    ScalaText
+      .comment(text)
+      .replace("[", "&#91;")
+      .replace("]", "&#93;")
+      .replace("<", "&lt;")
+      .replace(">", "&gt;")
+      .replace("*", "&#42;")
+      .replace("__", "_&#95;")

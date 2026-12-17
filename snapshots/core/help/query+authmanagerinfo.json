@@ -1,0 +1,156 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+authmanagerinfo-summary",
+        "params": [
+          "ami",
+          "authmanagerinfo",
+          "query+authmanagerinfo"
+        ]
+      },
+      {
+        "key": "apihelp-query+authmanagerinfo-extended-description",
+        "params": [
+          "ami",
+          "authmanagerinfo",
+          "query+authmanagerinfo"
+        ]
+      }
+    ],
+    "text": "Retrieve information about the current authentication status.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+authmanagerinfo-example-login",
+            "params": [
+              "ami",
+              "authmanagerinfo",
+              "query+authmanagerinfo"
+            ]
+          }
+        ],
+        "text": "Fetch the requests that may be used when beginning a login."
+      },
+      "query": "action=query&meta=authmanagerinfo&amirequestsfor=login"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+authmanagerinfo-example-login-merged",
+            "params": [
+              "ami",
+              "authmanagerinfo",
+              "query+authmanagerinfo"
+            ]
+          }
+        ],
+        "text": "Fetch the requests that may be used when beginning a login, with form fields merged."
+      },
+      "query": "action=query&meta=authmanagerinfo&amirequestsfor=login&amimergerequestfields=1"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+authmanagerinfo-example-securitysensitiveoperation",
+            "params": [
+              "ami",
+              "authmanagerinfo",
+              "query+authmanagerinfo"
+            ]
+          }
+        ],
+        "text": "Test whether authentication is sufficient for action <kbd>foo</kbd>."
+      },
+      "query": "action=query&meta=authmanagerinfo&amisecuritysensitiveoperation=foo"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Authmanagerinfo"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+authmanagerinfo-param-securitysensitiveoperation",
+            "params": [
+              "ami",
+              "securitysensitiveoperation",
+              "authmanagerinfo",
+              "query+authmanagerinfo"
+            ]
+          }
+        ],
+        "text": "Test whether the user's current authentication status is sufficient for the specified security-sensitive operation."
+      },
+      "info": [],
+      "name": "securitysensitiveoperation",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+authmanagerinfo-param-requestsfor",
+            "params": [
+              "ami",
+              "requestsfor",
+              "authmanagerinfo",
+              "query+authmanagerinfo"
+            ]
+          }
+        ],
+        "text": "Fetch information about the authentication requests needed for the specified authentication action."
+      },
+      "info": [],
+      "name": "requestsfor",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-mergerequestfields",
+            "params": [
+              "ami",
+              "mergerequestfields",
+              "authmanagerinfo",
+              "query+authmanagerinfo"
+            ]
+          }
+        ],
+        "text": "Merge field information for all authentication requests into one array."
+      },
+      "info": [],
+      "name": "mergerequestfields",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-messageformat",
+            "params": [
+              "ami",
+              "messageformat",
+              "authmanagerinfo",
+              "query+authmanagerinfo"
+            ]
+          }
+        ],
+        "text": "Format to use for returning messages."
+      },
+      "info": [],
+      "name": "messageformat",
+      "values": []
+    }
+  ],
+  "path": "query+authmanagerinfo"
+}

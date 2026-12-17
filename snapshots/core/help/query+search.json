@@ -1,0 +1,523 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+search-summary",
+        "params": [
+          "sr",
+          "search",
+          "query+search"
+        ]
+      },
+      {
+        "key": "apihelp-query+search-extended-description",
+        "params": [
+          "sr",
+          "search",
+          "query+search"
+        ]
+      }
+    ],
+    "text": "Perform a full text search.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-example-simple",
+            "params": [
+              "sr",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Search for <kbd>meaning</kbd>."
+      },
+      "query": "action=query&list=search&srsearch=meaning"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-example-text",
+            "params": [
+              "sr",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Search texts for <kbd>meaning</kbd>."
+      },
+      "query": "action=query&list=search&srwhat=text&srsearch=meaning"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-example-generator",
+            "params": [
+              "sr",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Get page info about the pages returned for a search for <kbd>meaning</kbd>."
+      },
+      "query": "action=query&generator=search&gsrsearch=meaning&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Search"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-param-search",
+            "params": [
+              "sr",
+              "search",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Search for page titles or content matching this value. You can use the search string to invoke special search features, depending on what the wiki's search backend implements."
+      },
+      "info": [],
+      "name": "search",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-param-namespace",
+            "params": [
+              "sr",
+              "namespace",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Search only within these namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-param-limit",
+            "params": [
+              "sr",
+              "limit",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "How many total pages to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "sr",
+              "offset",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "offset",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-param-what",
+            "params": [
+              "sr",
+              "what",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Which type of search to perform."
+      },
+      "info": [],
+      "name": "what",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-param-info",
+            "params": [
+              "sr",
+              "info",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Which metadata to return."
+      },
+      "info": [],
+      "name": "info",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-param-prop",
+            "params": [
+              "sr",
+              "prop",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Which properties to return:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-categorysnippet",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "categorysnippet"
+                ]
+              }
+            ],
+            "text": "Adds the matching category name, with query term highlighting markup."
+          },
+          "value": "categorysnippet"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-extensiondata",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "extensiondata"
+                ]
+              }
+            ],
+            "text": "Adds extra data generated by extensions."
+          },
+          "value": "extensiondata"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-isfilematch",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "isfilematch"
+                ]
+              }
+            ],
+            "text": "Adds a boolean indicating if the search matched file content."
+          },
+          "value": "isfilematch"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-redirectsnippet",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "redirectsnippet"
+                ]
+              }
+            ],
+            "text": "Adds the title of the matching redirect, with query term highlighting markup."
+          },
+          "value": "redirectsnippet"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-redirecttitle",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "redirecttitle"
+                ]
+              }
+            ],
+            "text": "Adds the title of the matching redirect."
+          },
+          "value": "redirecttitle"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-sectionsnippet",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "sectionsnippet"
+                ]
+              }
+            ],
+            "text": "Adds the title of the matching section, with query term highlighting markup."
+          },
+          "value": "sectionsnippet"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-sectiontitle",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "sectiontitle"
+                ]
+              }
+            ],
+            "text": "Adds the title of the matching section."
+          },
+          "value": "sectiontitle"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-size",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Adds the size of the page in bytes."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-snippet",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "snippet"
+                ]
+              }
+            ],
+            "text": "Adds a snippet of the page, with query term highlighting markup."
+          },
+          "value": "snippet"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-timestamp",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds the timestamp of when the page was last edited."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-titlesnippet",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "titlesnippet"
+                ]
+              }
+            ],
+            "text": "Adds the page title, with query term highlighting markup."
+          },
+          "value": "titlesnippet"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-wordcount",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "wordcount"
+                ]
+              }
+            ],
+            "text": "Adds the word count of the page."
+          },
+          "value": "wordcount"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-hasrelated",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "hasrelated"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Ignored."
+          },
+          "value": "hasrelated"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+search-paramvalue-prop-score",
+                "params": [
+                  "sr",
+                  "prop",
+                  "search",
+                  "query+search",
+                  "score"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Ignored."
+          },
+          "value": "score"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-param-interwiki",
+            "params": [
+              "sr",
+              "interwiki",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Include interwiki results in the search, if available."
+      },
+      "info": [],
+      "name": "interwiki",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-param-enablerewrites",
+            "params": [
+              "sr",
+              "enablerewrites",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Enable internal query rewriting. Some search backends can rewrite the query into another which is thought to provide better results, for instance by correcting spelling errors."
+      },
+      "info": [],
+      "name": "enablerewrites",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+search-param-sort",
+            "params": [
+              "sr",
+              "sort",
+              "search",
+              "query+search"
+            ]
+          }
+        ],
+        "text": "Set the sort order of returned results."
+      },
+      "info": [],
+      "name": "sort",
+      "values": []
+    }
+  ],
+  "path": "query+search"
+}

@@ -11,26 +11,48 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+users` (prefix `us`). */
+/** Get information about a list of users.
+  *
+  * Parameters of `query+users` (prefix `us`).
+  *
+  * Examples:
+  *   - `action=query&list=users&ususers=Example&usprop=groups|editcount|gender`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Users]]
+  */
 final class UsersParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): UsersParams =
     new UsersParams(ParamsSupport.put(underlying, name, value))
 
-  /** `usprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which pieces of information to include.
+    *
+    * `usprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: UsersParams.Prop*): UsersParams =
     withParam("usprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `usattachedwiki`: string. */
+  /** With `usprop=centralids`, indicate whether the user is attached with the wiki identified by
+    * this ID.
+    *
+    * `usattachedwiki`: string.
+    */
   def attachedwiki(value: String): UsersParams =
     withParam("usattachedwiki", ParamValue.Single(value))
 
-  /** `ususers`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of users to obtain information for.
+    *
+    * `ususers`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def users(values: String*): UsersParams = withParam("ususers", ParamValue.Multi(values))
 
-  /** `ususerids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of user IDs to obtain information for.
+    *
+    * `ususerids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def userids(values: Long*): UsersParams =
     withParam("ususerids", ParamValue.Multi(values.map(_.toString)))
@@ -95,16 +117,41 @@ object UsersParams:
 
   /** Values of `usprop`. */
   enum Prop extends WireValue:
+    /** Tags if the user is blocked, by whom, and for what reason. */
     case Blockinfo
+
+    /** Indicates whether an account for valid but unregistered usernames can be created. To check
+      * whether the current user can perform the account creation, use [[UserInfoParams]].
+      */
     case Cancreate
+
+    /** Adds the central IDs and attachment status for the user. */
     case Centralids
+
+    /** Adds the user's edit count. */
     case Editcount
+
+    /** Tags if the user can and wants to receive email through Special:Emailuser. */
     case Emailable
+
+    /** Tags the gender of the user. Returns "male", "female", or "unknown". */
     case Gender
+
+    /** Lists groups that each user has been explicitly assigned to, including the expiry date of
+      * each group membership.
+      */
     case Groupmemberships
+
+    /** Lists all the groups each user belongs to. */
     case Groups
+
+    /** Lists all the groups a user is automatically a member of. */
     case Implicitgroups
+
+    /** Adds the user's registration timestamp. */
     case Registration
+
+    /** Lists all the rights each user has. */
     case Rights
     def wire: String = UsersParams.Prop.wires(ordinal)
 

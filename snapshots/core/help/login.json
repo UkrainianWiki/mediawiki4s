@@ -1,0 +1,125 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-login-summary",
+        "params": [
+          "lg",
+          "login",
+          "login"
+        ]
+      },
+      {
+        "key": "apihelp-login-extended-description",
+        "params": [
+          "lg",
+          "login",
+          "login"
+        ]
+      }
+    ],
+    "text": "Log in and get authentication cookies.\n\nThis action should only be used in combination with [[Special:BotPasswords]]; use for main-account login is deprecated and may fail without warning. To safely log in to the main account, use <kbd>[[Special:ApiHelp/clientlogin|action=clientlogin]]</kbd>."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-login-example-login",
+            "params": [
+              "lg",
+              "login",
+              "login"
+            ]
+          }
+        ],
+        "text": "Log in."
+      },
+      "query": "action=login&lgname=user&lgpassword=password&lgtoken=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Login"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-login-param-name",
+            "params": [
+              "lg",
+              "name",
+              "login",
+              "login"
+            ]
+          }
+        ],
+        "text": "Username."
+      },
+      "info": [],
+      "name": "name",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-login-param-password",
+            "params": [
+              "lg",
+              "password",
+              "login",
+              "login"
+            ]
+          }
+        ],
+        "text": "Password."
+      },
+      "info": [],
+      "name": "password",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-login-param-domain",
+            "params": [
+              "lg",
+              "domain",
+              "login",
+              "login"
+            ]
+          }
+        ],
+        "text": "Domain (optional)."
+      },
+      "info": [],
+      "name": "domain",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "login",
+              "lg",
+              "token",
+              "login",
+              "login"
+            ]
+          }
+        ],
+        "text": "A \"login\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "login"
+}

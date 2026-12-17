@@ -11,17 +11,35 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+watchlistraw` (prefix `wr`). */
+/** Get all pages on the current user's watchlist.
+  *
+  * Parameters of `query+watchlistraw` (prefix `wr`).
+  *
+  * Examples:
+  *   - `action=query&list=watchlistraw`
+  *   - `action=query&generator=watchlistraw&gwrshow=changed&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Watchlistraw]]
+  */
 final class WatchlistRawParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): WatchlistRawParams =
     new WatchlistRawParams(ParamsSupport.put(underlying, name, value))
 
-  /** `wrcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `wrcontinue`: string.
+    */
   def continue(value: String): WatchlistRawParams =
     withParam("wrcontinue", ParamValue.Single(value))
 
-  /** `wrnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list pages in the given namespaces.
+    *
+    * `wrnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): WatchlistRawParams =
     withParam("wrnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -29,37 +47,62 @@ final class WatchlistRawParams private (private val underlying: Vector[(String, 
   /** `wrnamespace` = `*`: every value. */
   def namespaceAll(): WatchlistRawParams = withParam("wrnamespace", ParamValue.Single("*"))
 
-  /** `wrlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total results to return per request.
+    *
+    * `wrlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): WatchlistRawParams = withParam("wrlimit", ParamValue.Single(n.toString))
 
   /** `wrlimit` = `max`: the highest limit the user may use. */
   def limitMax(): WatchlistRawParams = withParam("wrlimit", ParamValue.Single("max"))
 
-  /** `wrprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which additional properties to get.
+    *
+    * `wrprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: WatchlistRawParams.Prop*): WatchlistRawParams =
     withParam("wrprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `wrshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list items that meet these criteria.
+    *
+    * `wrshow`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def show(values: WatchlistRawParams.Show*): WatchlistRawParams =
     withParam("wrshow", ParamValue.Multi(values.map(_.wire)))
 
-  /** `wrowner`: user; subtypes `name`. */
+  /** Used along with wrtoken to access a different user's watchlist.
+    *
+    * `wrowner`: user; subtypes `name`.
+    */
   def owner(value: String): WatchlistRawParams = withParam("wrowner", ParamValue.Single(value))
 
-  /** `wrtoken`: string; sensitive. */
+  /** A security token (available in the user's preferences) to allow access to another user's
+    * watchlist.
+    *
+    * `wrtoken`: string; sensitive.
+    */
   def token(value: String): WatchlistRawParams = withParam("wrtoken", ParamValue.Single(value))
 
-  /** `wrdir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `wrdir`: enum; default `ascending`.
+    */
   def dir(value: WatchlistRawParams.Dir): WatchlistRawParams =
     withParam("wrdir", ParamValue.Single(value.wire))
 
-  /** `wrfromtitle`: string. */
+  /** Title (with namespace prefix) to begin enumerating from.
+    *
+    * `wrfromtitle`: string.
+    */
   def fromtitle(value: String): WatchlistRawParams =
     withParam("wrfromtitle", ParamValue.Single(value))
 
-  /** `wrtotitle`: string. */
+  /** Title (with namespace prefix) to stop enumerating at.
+    *
+    * `wrtotitle`: string.
+    */
   def totitle(value: String): WatchlistRawParams = withParam("wrtotitle", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -115,6 +158,7 @@ object WatchlistRawParams:
 
   /** Values of `wrprop`. */
   enum Prop extends WireValue:
+    /** Adds timestamp of when the user was last notified about the edit. */
     case Changed
     def wire: String = WatchlistRawParams.Prop.wires(ordinal)
 

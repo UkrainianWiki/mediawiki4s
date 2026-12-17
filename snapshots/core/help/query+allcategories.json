@@ -1,0 +1,272 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+allcategories-summary",
+        "params": [
+          "ac",
+          "allcategories",
+          "query+allcategories"
+        ]
+      },
+      {
+        "key": "apihelp-query+allcategories-extended-description",
+        "params": [
+          "ac",
+          "allcategories",
+          "query+allcategories"
+        ]
+      }
+    ],
+    "text": "Enumerate all categories.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-example-size",
+            "params": [
+              "ac",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "List categories with information on the number of pages in each."
+      },
+      "query": "action=query&list=allcategories&acprop=size"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-example-generator",
+            "params": [
+              "ac",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "Retrieve info about the category page itself for categories beginning <kbd>List</kbd>."
+      },
+      "query": "action=query&generator=allcategories&gacprefix=List&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allcategories"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-param-from",
+            "params": [
+              "ac",
+              "from",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "The category to start enumerating from."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "ac",
+              "continue",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-param-to",
+            "params": [
+              "ac",
+              "to",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "The category to stop enumerating at."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-param-prefix",
+            "params": [
+              "ac",
+              "prefix",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "Search for all category titles that begin with this value."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-param-dir",
+            "params": [
+              "ac",
+              "dir",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "Direction to sort in."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-param-min",
+            "params": [
+              "ac",
+              "min",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "Only return categories with at least this many members."
+      },
+      "info": [],
+      "name": "min",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-param-max",
+            "params": [
+              "ac",
+              "max",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "Only return categories with at most this many members."
+      },
+      "info": [],
+      "name": "max",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-param-limit",
+            "params": [
+              "ac",
+              "limit",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "How many categories to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allcategories-param-prop",
+            "params": [
+              "ac",
+              "prop",
+              "allcategories",
+              "query+allcategories"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allcategories-paramvalue-prop-hidden",
+                "params": [
+                  "ac",
+                  "prop",
+                  "allcategories",
+                  "query+allcategories",
+                  "hidden"
+                ]
+              }
+            ],
+            "text": "Tags categories that are hidden with <code>_&#95;HIDDENCAT_&#95;</code>."
+          },
+          "value": "hidden"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allcategories-paramvalue-prop-size",
+                "params": [
+                  "ac",
+                  "prop",
+                  "allcategories",
+                  "query+allcategories",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Adds number of pages in the category."
+          },
+          "value": "size"
+        }
+      ]
+    }
+  ],
+  "path": "query+allcategories"
+}

@@ -13,13 +13,26 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+protectedtitles` (prefix `pt`). */
+/** List all titles protected from creation.
+  *
+  * Parameters of `query+protectedtitles` (prefix `pt`).
+  *
+  * Examples:
+  *   - `action=query&list=protectedtitles`
+  *   - `action=query&generator=protectedtitles&gptnamespace=0&prop=linkshere`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Protectedtitles]]
+  */
 final class ProtectedTitlesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ProtectedTitlesParams =
     new ProtectedTitlesParams(ParamsSupport.put(underlying, name, value))
 
-  /** `ptnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list titles in these namespaces.
+    *
+    * `ptnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): ProtectedTitlesParams =
     withParam("ptnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -27,37 +40,59 @@ final class ProtectedTitlesParams private (private val underlying: Vector[(Strin
   /** `ptnamespace` = `*`: every value. */
   def namespaceAll(): ProtectedTitlesParams = withParam("ptnamespace", ParamValue.Single("*"))
 
-  /** `ptlevel`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list titles with these protection levels.
+    *
+    * `ptlevel`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def level(values: (String | ProtectedTitlesParams.Level)*): ProtectedTitlesParams =
     withParam("ptlevel", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `ptlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total pages to return.
+    *
+    * `ptlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): ProtectedTitlesParams = withParam("ptlimit", ParamValue.Single(n.toString))
 
   /** `ptlimit` = `max`: the highest limit the user may use. */
   def limitMax(): ProtectedTitlesParams = withParam("ptlimit", ParamValue.Single("max"))
 
-  /** `ptdir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `ptdir`: enum; default `older`.
+    */
   def dir(value: ProtectedTitlesParams.Dir): ProtectedTitlesParams =
     withParam("ptdir", ParamValue.Single(value.wire))
 
-  /** `ptstart`: timestamp. */
+  /** Start listing at this protection timestamp.
+    *
+    * `ptstart`: timestamp.
+    */
   def start(value: Instant): ProtectedTitlesParams =
     withParam("ptstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `ptend`: timestamp. */
+  /** Stop listing at this protection timestamp.
+    *
+    * `ptend`: timestamp.
+    */
   def end(value: Instant): ProtectedTitlesParams =
     withParam("ptend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `ptprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get.
+    *
+    * `ptprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `timestamp|level`.
     */
   @varargs
   def prop(values: ProtectedTitlesParams.Prop*): ProtectedTitlesParams =
     withParam("ptprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `ptcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `ptcontinue`: string.
+    */
   def continue(value: String): ProtectedTitlesParams =
     withParam("ptcontinue", ParamValue.Single(value))
 
@@ -144,7 +179,10 @@ object ProtectedTitlesParams:
 
   /** Values of `ptdir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: ptstart has to be before ptend. */
     case Newer
+
+    /** List newest first (default). Note: ptstart has to be later than ptend. */
     case Older
     def wire: String = ProtectedTitlesParams.Dir.wires(ordinal)
 
@@ -154,12 +192,25 @@ object ProtectedTitlesParams:
 
   /** Values of `ptprop`. */
   enum Prop extends WireValue:
+    /** Adds the comment for the protection. */
     case Comment
+
+    /** Adds the timestamp of when the protection will be lifted. */
     case Expiry
+
+    /** Adds the protection level. */
     case Level
+
+    /** Adds the parsed comment for the protection. */
     case Parsedcomment
+
+    /** Adds the timestamp of when protection was added. */
     case Timestamp
+
+    /** Adds the user that added the protection. */
     case User
+
+    /** Adds the user ID that added the protection. */
     case Userid
     def wire: String = ProtectedTitlesParams.Prop.wires(ordinal)
 

@@ -11,7 +11,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+allmessages` (prefix `am`). */
+/** Return messages from this site.
+  *
+  * Parameters of `query+allmessages` (prefix `am`).
+  *
+  * Examples:
+  *   - `action=query&meta=allmessages&amprefix=ipb-`
+  *   - `action=query&meta=allmessages&ammessages=august|mainpage&amlang=de`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allmessages]]
+  */
 final class AllMessagesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllMessagesParams =
@@ -20,62 +30,103 @@ final class AllMessagesParams private (private val underlying: Vector[(String, P
   private def without(name: String): AllMessagesParams =
     new AllMessagesParams(ParamsSupport.drop(underlying, name))
 
-  /** `ammessages`: string, multi-value; at most 50 values (500 with `apihighlimits`); default `*`.
+  /** Which messages to output. `*` (default) means all messages.
+    *
+    * `ammessages`: string, multi-value; at most 50 values (500 with `apihighlimits`); default `*`.
     */
   @varargs
   def messages(values: String*): AllMessagesParams =
     withParam("ammessages", ParamValue.Multi(values))
 
-  /** `amprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which properties to get.
+    *
+    * `amprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def prop(values: AllMessagesParams.Prop*): AllMessagesParams =
     withParam("amprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `amenableparser`: boolean. */
+  /** Set to enable parser, will preprocess the wikitext of message (substitute magic words, handle
+    * templates, etc.).
+    *
+    * `amenableparser`: boolean.
+    */
   def enableparser(): AllMessagesParams = withParam("amenableparser", ParamValue.Flag)
 
   /** `amenableparser` when `on`, else left out. */
   def enableparser(on: Boolean): AllMessagesParams =
     if on then withParam("amenableparser", ParamValue.Flag) else without("amenableparser")
 
-  /** `amnocontent`: boolean. */
+  /** If set, do not include the content of the messages in the output.
+    *
+    * `amnocontent`: boolean.
+    */
   def nocontent(): AllMessagesParams = withParam("amnocontent", ParamValue.Flag)
 
   /** `amnocontent` when `on`, else left out. */
   def nocontent(on: Boolean): AllMessagesParams =
     if on then withParam("amnocontent", ParamValue.Flag) else without("amnocontent")
 
-  /** `amincludelocal`: boolean. */
+  /** Also include local messages, i.e. messages that don't exist in the software but do exist as in
+    * the MediaWiki namespace. This lists all MediaWiki-namespace pages, so it will also list those
+    * that aren't really messages such as Common.js.
+    *
+    * `amincludelocal`: boolean.
+    */
   def includelocal(): AllMessagesParams = withParam("amincludelocal", ParamValue.Flag)
 
   /** `amincludelocal` when `on`, else left out. */
   def includelocal(on: Boolean): AllMessagesParams =
     if on then withParam("amincludelocal", ParamValue.Flag) else without("amincludelocal")
 
-  /** `amargs`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Arguments to be substituted into message.
+    *
+    * `amargs`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def args(values: String*): AllMessagesParams = withParam("amargs", ParamValue.Multi(values))
 
-  /** `amfilter`: string. */
+  /** Return only messages with names that contain this string.
+    *
+    * `amfilter`: string.
+    */
   def filter(value: String): AllMessagesParams = withParam("amfilter", ParamValue.Single(value))
 
-  /** `amcustomised`: enum; default `all`. */
+  /** Return only messages in this customisation state.
+    *
+    * `amcustomised`: enum; default `all`.
+    */
   def customised(value: AllMessagesParams.Customised): AllMessagesParams =
     withParam("amcustomised", ParamValue.Single(value.wire))
 
-  /** `amlang`: string. */
+  /** Return messages in this language.
+    *
+    * `amlang`: string.
+    */
   def lang(value: String): AllMessagesParams = withParam("amlang", ParamValue.Single(value))
 
-  /** `amfrom`: string. */
+  /** Return messages starting at this message.
+    *
+    * `amfrom`: string.
+    */
   def from(value: String): AllMessagesParams = withParam("amfrom", ParamValue.Single(value))
 
-  /** `amto`: string. */
+  /** Return messages ending at this message.
+    *
+    * `amto`: string.
+    */
   def to(value: String): AllMessagesParams = withParam("amto", ParamValue.Single(value))
 
-  /** `amtitle`: string. */
+  /** Page name to use as context when parsing message (for amenableparser option).
+    *
+    * `amtitle`: string.
+    */
   def title(value: String): AllMessagesParams = withParam("amtitle", ParamValue.Single(value))
 
-  /** `amprefix`: string. */
+  /** Return messages with this prefix.
+    *
+    * `amprefix`: string.
+    */
   def prefix(value: String): AllMessagesParams = withParam("amprefix", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

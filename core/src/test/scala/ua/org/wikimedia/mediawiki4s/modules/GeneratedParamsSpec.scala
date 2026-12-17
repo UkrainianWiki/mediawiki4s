@@ -21,6 +21,10 @@ class GeneratedParamsSpec
     ModuleRegistryExamples.all.count(_.request().isDefined) should be > 30
   }
 
+  "the core snapshot" should "be recorded with its help" in {
+    CoreSnapshot.hasHelp shouldBe true
+  }
+
   "a session action" should "take its token as the caller gives it, never from the session" in {
     val logout = generated.LogoutParams("x")
     logout.toParams shouldBe Vector("token" -> Single("x"))

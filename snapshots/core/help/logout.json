@@ -1,0 +1,68 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-logout-summary",
+        "params": [
+          "",
+          "logout",
+          "logout"
+        ]
+      },
+      {
+        "key": "apihelp-logout-extended-description",
+        "params": [
+          "",
+          "logout",
+          "logout"
+        ]
+      }
+    ],
+    "text": "Log out and clear session data.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-logout-example-logout",
+            "params": [
+              "",
+              "logout",
+              "logout"
+            ]
+          }
+        ],
+        "text": "Log the current user out."
+      },
+      "query": "action=logout&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Logout"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "logout",
+              "logout"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "logout"
+}

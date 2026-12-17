@@ -21,6 +21,12 @@ import scala.util.control.NonFatal
   *   the unprefixed names of parameters whose values people define on a wiki (tag names, wiki ids,
   *   language codes, ...): `write` records an enumeration of such a name as a plain string, so the
   *   snapshot keeps none of its values (the optional key `enumsAsString`)
+  * @param excludedExamples
+  *   examples of the help the set leaves out, as `{path}#{index}` (the example's position in the
+  *   module's help; the optional key `excludedExamples`)
+  * @param docsOutput
+  *   the directory, inside the repository, of the set's docs resource `docs.json`; `None` writes
+  *   none (the optional key `docsOutput`)
   */
 final case class SetConfig(
     name: String,
@@ -31,17 +37,32 @@ final case class SetConfig(
     output: String,
     testOutput: String,
     registry: String,
-    enumsAsString: Vector[String] = Vector.empty
+    enumsAsString: Vector[String] = Vector.empty,
+    excludedExamples: Vector[String] = Vector.empty,
+    docsOutput: Option[String] = None
 )
 
-/** What a crawl wrote about a set, from `manifest.json`. */
+/** What a crawl wrote about a set, from `manifest.json`.
+  *
+  * @param help
+  *   whether every module file has a help file beside it in `help/` (`false` when the key is
+  *   missing: a set recorded before the help was kept)
+  * @param unpairedHelp
+  *   the help texts kept whole because their parts could not be told apart: `{path}` for a module's
+  *   description or examples, `{path}:{param}` for a parameter's texts
+  * @param droppedExamples
+  *   the examples left out of the help files
+  */
 final case class Manifest(
     set: String,
     mediawiki: String,
     source: String,
     date: LocalDate,
     modules: Vector[String],
-    droppedKeys: Vector[String]
+    droppedKeys: Vector[String],
+    help: Boolean,
+    unpairedHelp: Vector[String],
+    droppedExamples: Vector[String]
 )
 
 final case class SnapshotParam(
@@ -67,6 +88,7 @@ final case class SnapshotParam(
     subtypes: Vector[String],
     tokenType: Option[String],
     selectsSubmodules: Boolean,
+    submoduleParamPrefix: Option[String],
     templateVars: Vector[String]
 )
 
@@ -87,10 +109,12 @@ final case class SnapshotModule(
     templated: Vector[SnapshotParam]
 )
 
+/** A set as `snapshots/{name}/` stores it; `help` by module path, empty for a set without help. */
 final case class SnapshotSet(
     config: SetConfig,
     manifest: Manifest,
-    modules: Vector[SnapshotModule]
+    modules: Vector[SnapshotModule],
+    help: Map[String, ModuleHelp]
 )
 
 /** The normalised, stable form of `paraminfo` module objects, on disk and in memory. */
@@ -270,7 +294,10 @@ object Snapshot:
       testOutput = json("testOutput").str,
       registry = json("registry").str,
       enumsAsString =
-        json.obj.get("enumsAsString").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty)
+        json.obj.get("enumsAsString").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty),
+      excludedExamples =
+        json.obj.get("excludedExamples").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty),
+      docsOutput = json.obj.get("docsOutput").map(_.str)
     )
   }
 
@@ -286,6 +313,11 @@ object Snapshot:
   private val PathPattern = "[A-Za-z0-9_-]+(\\+[A-Za-z0-9_-]+)*".r
 
   private def printable(text: String): String = Shown(text)
+
+  /** Whether a set of these module sources keeps a module object: its `source` is one of them. */
+  def keeps(moduleSources: Vector[String]): ujson.Value => Boolean =
+    module =>
+      module.objOpt.flatMap(_.get("source")).exists(s => s.strOpt.exists(moduleSources.contains))
 
   /** Every kept module has a path that is one safe file name, and no two share one. */
   private def validatePaths(paths: Seq[Option[ujson.Value]]): Unit =
@@ -334,33 +366,17 @@ object Snapshot:
         s"not a whole number in range: ${printable(ujson.write(value))}"
     )
 
-  /** Writes modules and manifest; returns true when a file was written or removed. */
-  def write(
-      directory: Path,
-      config: SetConfig,
-      mediawiki: String,
-      modules: Seq[ujson.Value],
-      today: LocalDate
-  ): Boolean =
-    val modulesDirectory = directory.resolve("modules")
-    val normalised = modules
-      .filter(_.obj.get("source").exists(s => config.moduleSources.contains(s.str)))
-      .map(normalise)
-      .map(n => n.copy(kept = enumsAsString(n.kept, config.enumsAsString.toSet)))
-      .sortBy(_.kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
-    validatePaths(normalised.map(_.kept.value.get("path")))
-    Files.createDirectories(modulesDirectory)
-    val paths = normalised.map(_.kept("path").str).toVector
-    val files = paths.zip(normalised.map(n => render(n.kept)))
-    val dropped = TreeSet.from(normalised.flatMap(_.reported)).toVector
-
+  /** Writes the files of a folder, `{name}.json` each, and removes its other `.json` files (not
+    * those in a folder of it, nor files of another kind); true when a file was written or removed.
+    */
+  private def replaceFiles(folder: Path, files: Vector[(String, String)]): Boolean =
+    Files.createDirectories(folder)
     // Every file is written, then whether any changed: counting reads the whole sequence, which
     // `exists` or a lazy `map` would not.
-    val written =
-      files.count((path, text) => writeIfChanged(modulesDirectory.resolve(s"$path.json"), text))
-    val wanted = paths.map(path => s"$path.json").toSet
+    val written = files.count((name, text) => writeIfChanged(folder.resolve(s"$name.json"), text))
+    val wanted = files.map((name, _) => s"$name.json").toSet
     val present =
-      val stream = Files.list(modulesDirectory)
+      val stream = Files.list(folder)
       try stream.iterator().asScala.toList
       finally stream.close()
     val stale = present.filter { file =>
@@ -368,7 +384,127 @@ object Snapshot:
       Files.isRegularFile(file) && name.endsWith(".json") && !wanted.contains(name)
     }
     stale.foreach(Files.delete)
-    val changed = written > 0 || stale.nonEmpty
+    written > 0 || stale.nonEmpty
+
+  private val NoHelp = "a recording needs help for every module"
+
+  /** The help of every kept module, from its replies, and the texts that could not be paired. A
+    * value keeps its text only when the module as written lists it, so a parameter recorded as a
+    * string (`enumsAsString`) keeps none and the help file agrees with the module file. The help
+    * then goes through `HelpFilter`, whose drops are the third part; a kept text that still names
+    * an account through a user page (`HelpFilter.accountLink`) is refused, by its file and place.
+    * The kept help is checked against the module as written (`checkHelp`, as `read` checks it), so
+    * replies of the help passes that differ from the module pass (a deploy between them) are
+    * refused, and so is an entry of `excludedExamples` that names no example of the replies.
+    */
+  private def helpOf(
+      kept: Vector[ujson.Obj],
+      help: Map[String, HelpReply],
+      config: SetConfig
+  ): Vector[(ModuleHelp, Vector[String], Vector[String])] =
+    if help.isEmpty then throw IllegalArgumentException(s"$NoHelp; the crawl gave none")
+    val helps = kept.map { written =>
+      val path = written("path").str
+      val reply = help.getOrElse(
+        path,
+        throw IllegalArgumentException(s"$NoHelp; there is none for '${printable(path)}'")
+      )
+      val (module, unpaired) = Help.fromReply(reply, written)
+      if module.path != path then
+        throw IllegalArgumentException(
+          s"the help given for '${printable(path)}' is of '${printable(module.path)}'"
+        )
+      val (filtered, dropped) = HelpFilter(written, module, config)
+      val file = s"help/${printable(path)}.json"
+      HelpFilter.accountLink(filtered).foreach { at =>
+        throw IllegalArgumentException(
+          s"$file: the text at ${printable(at)} names an account " +
+            "outside the placeholders through a user page; nothing is written (make HelpFilter " +
+            "drop it, or list the example in excludedExamples, and record again)"
+        )
+      }
+      checkHelp(file, filtered, readModule(written))
+      (path, module.examples.size, (filtered, unpaired, dropped))
+    }
+    val examples = helps.map((path, count, _) => path -> count).toMap
+    config.excludedExamples.foreach { entry =>
+      val matches = entry match
+        case ExampleId(path, index) => examples.get(path).exists(count => index.toInt < count)
+        case _                      => false
+      if !matches then
+        throw IllegalArgumentException(
+          s"set.json: excludedExamples lists ${Shown.quoted(entry)}, which names no example of " +
+            "the modules the set keeps; nothing is written (an example's index is its place in " +
+            "the module's help, from 0)"
+        )
+    }
+    helps.map((_, _, result) => result)
+
+  /** An entry of `excludedExamples`: `{path}#{index}`. */
+  private val ExampleId = "(.+)#(0|[1-9][0-9]{0,8})".r
+
+  /** A help file agrees with its module file: it names each parameter once, only the module's
+    * parameters (plain or templated), and of each only the values the module file records. `at`
+    * names the help file in a message.
+    */
+  private def checkHelp(at: String, help: ModuleHelp, module: SnapshotModule): Unit =
+    val moduleFile = s"modules/${printable(module.path)}.json"
+    val parameters = (module.parameters ++ module.templated).map(p => p.name -> p).toMap
+    help.parameters
+      .map((name, _) => name)
+      .groupBy(identity)
+      .collect { case (name, list) if list.size > 1 => name }
+      .toVector
+      .sorted
+      .headOption
+      .foreach { name =>
+        throw IllegalArgumentException(s"$at: names parameter ${Shown.quoted(name)} more than once")
+      }
+    help.parameters.foreach { (pname, text) =>
+      val parameter = parameters.getOrElse(
+        pname,
+        throw IllegalArgumentException(
+          s"$at: parameter ${Shown.quoted(pname)} is not in $moduleFile"
+        )
+      )
+      text.values.foreach { (value, _) =>
+        if !parameter.values.contains(value) then
+          throw IllegalArgumentException(
+            s"$at: value ${Shown.quoted(value)} of ${Shown.quoted(pname)} is not in $moduleFile"
+          )
+      }
+    }
+
+  /** Writes modules, their help files and the manifest; returns true when a file was written or
+    * removed. `help` holds the replies of every module the set keeps (it may hold others, of
+    * modules the set leaves out); an empty map, or a kept module without help, is refused before
+    * anything is written.
+    */
+  def write(
+      directory: Path,
+      config: SetConfig,
+      mediawiki: String,
+      modules: Seq[ujson.Value],
+      help: Map[String, HelpReply],
+      today: LocalDate
+  ): Boolean =
+    val normalised = modules
+      .filter(keeps(config.moduleSources))
+      .map(normalise)
+      .map(n => n.copy(kept = enumsAsString(n.kept, config.enumsAsString.toSet)))
+      .sortBy(_.kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
+    validatePaths(normalised.map(_.kept.value.get("path")))
+    val paths = normalised.map(_.kept("path").str).toVector
+    val helps = helpOf(normalised.map(_.kept).toVector, help, config)
+    val files = paths.zip(normalised.map(n => render(n.kept)))
+    val helpFiles = paths.zip(helps.map((h, _, _) => render(Help.toJson(h))))
+    val unpaired = helps.flatMap((_, u, _) => u)
+    val droppedExamples = helps.flatMap((_, _, d) => d)
+    val dropped = TreeSet.from(normalised.flatMap(_.reported)).toVector
+
+    val modulesChanged = replaceFiles(directory.resolve("modules"), files)
+    val helpChanged = replaceFiles(directory.resolve("help"), helpFiles)
+    val changed = modulesChanged || helpChanged
 
     val manifestFile = directory.resolve("manifest.json")
     val stored =
@@ -383,18 +519,26 @@ object Snapshot:
               )
         )
       else None
+    def strings(m: ujson.Value, key: String) =
+      m.obj.get(key).map(_.arr.map(_.str).toVector)
     val unchanged = stored.exists { m =>
-      m("mediawiki").str == mediawiki && m("droppedKeys").arr.map(_.str).toVector == dropped
+      m("mediawiki").str == mediawiki && m("droppedKeys").arr.map(_.str).toVector == dropped &&
+      m.obj.get("help").contains(ujson.True) &&
+      strings(m, "unpairedHelp").contains(unpaired) &&
+      strings(m, "droppedExamples").contains(droppedExamples)
     }
     if changed || !unchanged then
       val date = stored.filter(_ => !changed && unchanged).map(m => m("date").str)
       val manifest = ujson.Obj(
         "date" -> date.getOrElse(today.toString),
+        "droppedExamples" -> ujson.Arr.from(droppedExamples.map(ujson.Str(_))),
         "droppedKeys" -> ujson.Arr.from(dropped.map(ujson.Str(_))),
+        "help" -> ujson.True,
         "mediawiki" -> mediawiki,
         "modules" -> ujson.Arr.from(paths.map(ujson.Str(_))),
         "set" -> config.name,
-        "source" -> config.source
+        "source" -> config.source,
+        "unpairedHelp" -> ujson.Arr.from(unpaired.map(ujson.Str(_)))
       )
       writeIfChanged(manifestFile, render(manifest)): Unit
     changed || !unchanged
@@ -481,6 +625,7 @@ object Snapshot:
       subtypes = opt("subtypes").map(names).getOrElse(Vector.empty),
       tokenType = opt("tokentype").map(_.str),
       selectsSubmodules = p.value.contains("submodules"),
+      submoduleParamPrefix = opt("submoduleparamprefix").map(_.str),
       templateVars = templateVariables(module, p("name").str, p, templated)
     )
 
@@ -526,19 +671,13 @@ object Snapshot:
         source = m("source").str,
         date = LocalDate.parse(m("date").str),
         modules = m("modules").arr.map(_.str).toVector,
-        droppedKeys = m("droppedKeys").arr.map(_.str).toVector
+        droppedKeys = m("droppedKeys").arr.map(_.str).toVector,
+        help = m.obj.get("help").exists(_.bool),
+        unpairedHelp = optionalStrings(m, "unpairedHelp"),
+        droppedExamples = optionalStrings(m, "droppedExamples")
       )
     }
-    val files =
-      try
-        val stream = Files.list(directory.resolve("modules"))
-        try stream.iterator().asScala.toVector.filter(_.getFileName.toString.endsWith(".json"))
-        finally stream.close()
-      catch
-        case _: IOException | _: UncheckedIOException =>
-          throw IllegalArgumentException(
-            s"snapshots/${Shown(directory.getFileName.toString)}/modules: cannot be read"
-          )
+    val files = jsonFiles(directory, "modules")
     val modules = files
       .map { file =>
         val name = file.getFileName.toString
@@ -574,4 +713,60 @@ object Snapshot:
           else s"$where/modules/${printable(entry)}.json: the manifest does not list this module"
         )
       }
-    SnapshotSet(config, manifest, modules)
+    SnapshotSet(config, manifest, modules, readHelp(directory, manifest, modules))
+
+  private def optionalStrings(m: ujson.Value, key: String): Vector[String] =
+    m.obj.get(key).map(_.arr.map(_.str).toVector).getOrElse(Vector.empty)
+
+  /** The `.json` files of a folder of the set. */
+  private def jsonFiles(directory: Path, folder: String): Vector[Path] =
+    try
+      val stream = Files.list(directory.resolve(folder))
+      try stream.iterator().asScala.toVector.filter(_.getFileName.toString.endsWith(".json"))
+      finally stream.close()
+    catch
+      case _: IOException | _: UncheckedIOException =>
+        throw IllegalArgumentException(
+          s"snapshots/${Shown(directory.getFileName.toString)}/$folder: cannot be read"
+        )
+
+  /** The help files of a set, each checked against its module file: its path is its file name and a
+    * module's, and it names only that module's parameters, each once, and their values
+    * (`checkHelp`, which `write` runs on the help it writes). With `help` in the manifest every
+    * module has one; without it there is none.
+    */
+  private def readHelp(
+      directory: Path,
+      manifest: Manifest,
+      modules: Vector[SnapshotModule]
+  ): Map[String, ModuleHelp] =
+    val where = s"snapshots/${Shown(directory.getFileName.toString)}"
+    val byPath = modules.map(m => m.path -> m).toMap
+    val files =
+      if Files.isDirectory(directory.resolve("help")) then jsonFiles(directory, "help")
+      else Vector.empty
+    val help = files.map { file =>
+      val name = file.getFileName.toString
+      val help = readFile(directory, s"help/$name")(Help.fromJson)
+      val at = s"$where/help/${printable(name)}"
+      if s"${help.path}.json" != name then
+        throw IllegalArgumentException(
+          s"$at: the help's path is '${printable(help.path)}', not the file name"
+        )
+      val module =
+        byPath.getOrElse(help.path, throw IllegalArgumentException(s"$at: no module file"))
+      checkHelp(at, help, module)
+      help.path -> help
+    }.toMap
+    if manifest.help then
+      modules.find(m => !help.contains(m.path)).foreach { m =>
+        throw IllegalArgumentException(
+          s"$where/modules/${printable(m.path)}.json: no help file in help/, " +
+            "and the manifest says the set has help"
+        )
+      }
+    else if help.nonEmpty then
+      throw IllegalArgumentException(
+        s"$where/help/: holds help files, but the manifest does not say the set has help"
+      )
+    help

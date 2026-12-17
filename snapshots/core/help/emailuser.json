@@ -1,0 +1,144 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-emailuser-summary",
+        "params": [
+          "",
+          "emailuser",
+          "emailuser"
+        ]
+      },
+      {
+        "key": "apihelp-emailuser-extended-description",
+        "params": [
+          "",
+          "emailuser",
+          "emailuser"
+        ]
+      }
+    ],
+    "text": "Email a user.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-emailuser-example-email",
+            "params": [
+              "",
+              "emailuser",
+              "emailuser"
+            ]
+          }
+        ],
+        "text": "Send an email to the user <kbd>WikiSysop</kbd> with the text <kbd>Content</kbd>."
+      },
+      "query": "action=emailuser&target=WikiSysop&text=Content&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Email"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-emailuser-param-target",
+            "params": [
+              "",
+              "target",
+              "emailuser",
+              "emailuser"
+            ]
+          }
+        ],
+        "text": "User to send the email to."
+      },
+      "info": [],
+      "name": "target",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-emailuser-param-subject",
+            "params": [
+              "",
+              "subject",
+              "emailuser",
+              "emailuser"
+            ]
+          }
+        ],
+        "text": "Subject header."
+      },
+      "info": [],
+      "name": "subject",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-emailuser-param-text",
+            "params": [
+              "",
+              "text",
+              "emailuser",
+              "emailuser"
+            ]
+          }
+        ],
+        "text": "Email body."
+      },
+      "info": [],
+      "name": "text",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-emailuser-param-ccme",
+            "params": [
+              "",
+              "ccme",
+              "emailuser",
+              "emailuser"
+            ]
+          }
+        ],
+        "text": "Send a copy of this mail to me."
+      },
+      "info": [],
+      "name": "ccme",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "emailuser",
+              "emailuser"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "emailuser"
+}

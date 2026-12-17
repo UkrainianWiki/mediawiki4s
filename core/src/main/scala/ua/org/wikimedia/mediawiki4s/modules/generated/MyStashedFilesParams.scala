@@ -11,24 +11,44 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+mystashedfiles` (prefix `msf`). */
+/** Get a list of files in the current user's upload stash.
+  *
+  * Parameters of `query+mystashedfiles` (prefix `msf`).
+  *
+  * Examples:
+  *   - `action=query&list=mystashedfiles&msfprop=size`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:mystashedfiles]]
+  */
 final class MyStashedFilesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): MyStashedFilesParams =
     new MyStashedFilesParams(ParamsSupport.put(underlying, name, value))
 
-  /** `msfprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty. */
+  /** Which properties to fetch for the files.
+    *
+    * `msfprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty.
+    */
   @varargs
   def prop(values: MyStashedFilesParams.Prop*): MyStashedFilesParams =
     withParam("msfprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `msflimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many files to get.
+    *
+    * `msflimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): MyStashedFilesParams = withParam("msflimit", ParamValue.Single(n.toString))
 
   /** `msflimit` = `max`: the highest limit the user may use. */
   def limitMax(): MyStashedFilesParams = withParam("msflimit", ParamValue.Single("max"))
 
-  /** `msfcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `msfcontinue`: string.
+    */
   def continue(value: String): MyStashedFilesParams =
     withParam("msfcontinue", ParamValue.Single(value))
 
@@ -73,7 +93,10 @@ object MyStashedFilesParams:
 
   /** Values of `msfprop`. */
   enum Prop extends WireValue:
+    /** Fetch the file size and image dimensions. */
     case Size
+
+    /** Fetch the file's MIME type and media type. */
     case Type
     def wire: String = MyStashedFilesParams.Prop.wires(ordinal)
 

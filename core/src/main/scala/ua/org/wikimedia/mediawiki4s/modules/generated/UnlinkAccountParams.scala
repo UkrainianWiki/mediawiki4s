@@ -9,13 +9,25 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `unlinkaccount`. */
+/** Remove a linked third-party account from the current user.
+  *
+  * Parameters of `unlinkaccount`.
+  *
+  * Examples:
+  *   - `action=unlinkaccount&request=FooAuthenticationRequest&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Manage_authentication_data]]
+  */
 final class UnlinkAccountParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): UnlinkAccountParams =
     new UnlinkAccountParams(ParamsSupport.put(underlying, name, value))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): UnlinkAccountParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -36,7 +48,13 @@ final class UnlinkAccountParams private (private val underlying: Vector[(String,
 
 object UnlinkAccountParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param request
+    *   Use this authentication request, by the `id` returned from
+    *   `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` with
+    *   `amirequestsfor=unlink`.
+    */
   def apply(request: String): UnlinkAccountParams =
     new UnlinkAccountParams(
       Vector(

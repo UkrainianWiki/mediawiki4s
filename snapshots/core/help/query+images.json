@@ -1,0 +1,140 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+images-summary",
+        "params": [
+          "im",
+          "images",
+          "query+images"
+        ]
+      },
+      {
+        "key": "apihelp-query+images-extended-description",
+        "params": [
+          "im",
+          "images",
+          "query+images"
+        ]
+      }
+    ],
+    "text": "Returns all files contained on the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+images-example-simple",
+            "params": [
+              "im",
+              "images",
+              "query+images"
+            ]
+          }
+        ],
+        "text": "Get a list of files used on the page [[Main Page]]."
+      },
+      "query": "action=query&prop=images&titles=Main%20Page"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+images-example-generator",
+            "params": [
+              "im",
+              "images",
+              "query+images"
+            ]
+          }
+        ],
+        "text": "Get information about all files used on the page [[Main Page]]."
+      },
+      "query": "action=query&generator=images&titles=Main%20Page&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Images"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+images-param-limit",
+            "params": [
+              "im",
+              "limit",
+              "images",
+              "query+images"
+            ]
+          }
+        ],
+        "text": "How many files to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "im",
+              "continue",
+              "images",
+              "query+images"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+images-param-images",
+            "params": [
+              "im",
+              "images",
+              "images",
+              "query+images"
+            ]
+          }
+        ],
+        "text": "Only list these files. Useful for checking whether a certain page has a certain file."
+      },
+      "info": [],
+      "name": "images",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+images-param-dir",
+            "params": [
+              "im",
+              "dir",
+              "images",
+              "query+images"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+images"
+}

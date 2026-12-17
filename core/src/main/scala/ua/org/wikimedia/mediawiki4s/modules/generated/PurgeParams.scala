@@ -12,7 +12,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `purge`. */
+/** Purge the cache for the given titles.
+  *
+  * Parameters of `purge`.
+  *
+  * Examples:
+  *   - `action=purge&titles=Main%20Page|API`
+  *   - `action=purge&generator=allpages&gapnamespace=0&gaplimit=10`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Purge]]
+  */
 final class PurgeParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): PurgeParams =
@@ -21,14 +31,21 @@ final class PurgeParams private (private val underlying: Vector[(String, ParamVa
   private def without(name: String): PurgeParams =
     new PurgeParams(ParamsSupport.drop(underlying, name))
 
-  /** `forcelinkupdate`: boolean. */
+  /** Update the links tables and do other secondary data updates.
+    *
+    * `forcelinkupdate`: boolean.
+    */
   def forcelinkupdate(): PurgeParams = withParam("forcelinkupdate", ParamValue.Flag)
 
   /** `forcelinkupdate` when `on`, else left out. */
   def forcelinkupdate(on: Boolean): PurgeParams =
     if on then withParam("forcelinkupdate", ParamValue.Flag) else without("forcelinkupdate")
 
-  /** `forcerecursivelinkupdate`: boolean. */
+  /** Same as `forcelinkupdate`, and update the links tables for any page that uses this page as a
+    * template.
+    *
+    * `forcerecursivelinkupdate`: boolean.
+    */
   def forcerecursivelinkupdate(): PurgeParams =
     withParam("forcerecursivelinkupdate", ParamValue.Flag)
 
@@ -37,19 +54,35 @@ final class PurgeParams private (private val underlying: Vector[(String, ParamVa
     if on then withParam("forcerecursivelinkupdate", ParamValue.Flag)
     else without("forcerecursivelinkupdate")
 
-  /** `continue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `continue`: string.
+    */
   def continue(value: String): PurgeParams = withParam("continue", ParamValue.Single(value))
 
-  /** `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of titles to work on.
+    *
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def titles(values: String*): PurgeParams = withParam("titles", ParamValue.Multi(values))
 
-  /** `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of page IDs to work on.
+    *
+    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def pageids(values: Long*): PurgeParams =
     withParam("pageids", ParamValue.Multi(values.map(_.toString)))
 
-  /** `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of revision IDs to work on. Note that almost all query modules will convert revision
+    * IDs to the corresponding page ID and work on the latest revision instead. Only
+    * `prop=revisions` uses exact revisions for its response.
+    *
+    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def revids(values: Long*): PurgeParams =
     withParam("revids", ParamValue.Multi(values.map(_.toString)))
@@ -58,14 +91,23 @@ final class PurgeParams private (private val underlying: Vector[(String, ParamVa
   def generator(value: String | PurgeParams.Generator): PurgeParams =
     withParam("generator", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `redirects`: boolean. */
+  /** Automatically resolve redirects in `titles`, `pageids`, and `revids`, and in pages returned by
+    * `generator`.
+    *
+    * `redirects`: boolean.
+    */
   def redirects(): PurgeParams = withParam("redirects", ParamValue.Flag)
 
   /** `redirects` when `on`, else left out. */
   def redirects(on: Boolean): PurgeParams =
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
 
-  /** `converttitles`: boolean. */
+  /** Convert titles to other variants if necessary. Only works if the wiki's content language
+    * supports variant conversion. Languages that support variant conversion include ban, en, crh,
+    * gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh.
+    *
+    * `converttitles`: boolean.
+    */
   def converttitles(): PurgeParams = withParam("converttitles", ParamValue.Flag)
 
   /** `converttitles` when `on`, else left out. */

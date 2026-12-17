@@ -1,0 +1,255 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+langlinks-summary",
+        "params": [
+          "ll",
+          "langlinks",
+          "query+langlinks"
+        ]
+      },
+      {
+        "key": "apihelp-query+langlinks-extended-description",
+        "params": [
+          "ll",
+          "langlinks",
+          "query+langlinks"
+        ]
+      }
+    ],
+    "text": "Returns all interlanguage links from the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langlinks-example-simple",
+            "params": [
+              "ll",
+              "langlinks",
+              "query+langlinks"
+            ]
+          }
+        ],
+        "text": "Get interlanguage links from the page [[Main Page]]."
+      },
+      "query": "action=query&prop=langlinks&titles=Main%20Page&redirects="
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Langlinks"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langlinks-param-prop",
+            "params": [
+              "ll",
+              "prop",
+              "langlinks",
+              "query+langlinks"
+            ]
+          }
+        ],
+        "text": "Which additional properties to get for each interlanguage link:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+langlinks-paramvalue-prop-autonym",
+                "params": [
+                  "ll",
+                  "prop",
+                  "langlinks",
+                  "query+langlinks",
+                  "autonym"
+                ]
+              }
+            ],
+            "text": "Adds the native language name."
+          },
+          "value": "autonym"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+langlinks-paramvalue-prop-langname",
+                "params": [
+                  "ll",
+                  "prop",
+                  "langlinks",
+                  "query+langlinks",
+                  "langname"
+                ]
+              }
+            ],
+            "text": "Adds the localised language name (best effort). Use <var>llinlanguagecode</var> to control the language."
+          },
+          "value": "langname"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+langlinks-paramvalue-prop-url",
+                "params": [
+                  "ll",
+                  "prop",
+                  "langlinks",
+                  "query+langlinks",
+                  "url"
+                ]
+              }
+            ],
+            "text": "Adds the full URL."
+          },
+          "value": "url"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langlinks-param-lang",
+            "params": [
+              "ll",
+              "lang",
+              "langlinks",
+              "query+langlinks"
+            ]
+          }
+        ],
+        "text": "Only return language links with this language code."
+      },
+      "info": [],
+      "name": "lang",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langlinks-param-title",
+            "params": [
+              "ll",
+              "title",
+              "langlinks",
+              "query+langlinks"
+            ]
+          }
+        ],
+        "text": "Link to search for. Must be used with <var>lllang</var>."
+      },
+      "info": [],
+      "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langlinks-param-dir",
+            "params": [
+              "ll",
+              "dir",
+              "langlinks",
+              "query+langlinks"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langlinks-param-inlanguagecode",
+            "params": [
+              "ll",
+              "inlanguagecode",
+              "langlinks",
+              "query+langlinks"
+            ]
+          }
+        ],
+        "text": "Language code for localised language names."
+      },
+      "info": [],
+      "name": "inlanguagecode",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langlinks-param-limit",
+            "params": [
+              "ll",
+              "limit",
+              "langlinks",
+              "query+langlinks"
+            ]
+          }
+        ],
+        "text": "How many langlinks to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "ll",
+              "continue",
+              "langlinks",
+              "query+langlinks"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+langlinks-param-url",
+            "params": [
+              "ll",
+              "url",
+              "langlinks",
+              "query+langlinks"
+            ]
+          }
+        ],
+        "text": "Whether to get the full URL (cannot be used with <var>llprop</var>)."
+      },
+      "info": [],
+      "name": "url",
+      "values": []
+    }
+  ],
+  "path": "query+langlinks"
+}

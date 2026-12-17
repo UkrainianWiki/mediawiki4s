@@ -13,7 +13,28 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+deletedrevs` (prefix `dr`). */
+/** List deleted revisions.
+  *
+  * Operates in three modes:
+  *
+  *   - List deleted revisions for the given titles, sorted by timestamp.
+  *   - List deleted contributions for the given user, sorted by timestamp (no titles specified).
+  *   - List all deleted revisions in the given namespace, sorted by title and timestamp (no titles
+  *     specified, druser not set).
+  *
+  * Certain parameters only apply to some modes and are ignored in others.
+  *
+  * Parameters of `query+deletedrevs` (prefix `dr`).
+  *
+  * Examples: -
+  * `action=query&list=deletedrevs&titles=Main%20Page|Talk%3AMain%20Page&drprop=user|comment|content`
+  *   - `action=query&list=deletedrevs&druser=Bob&drlimit=50`
+  *   - `action=query&list=deletedrevs&drdir=newer&drlimit=50`
+  *   - `action=query&list=deletedrevs&drdir=newer&drlimit=50&drnamespace=1&drunique=`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Deletedrevs]]
+  */
 @deprecated("Deprecated in the MediaWiki API.", "")
 final class DeletedRevsParams private (private val underlying: Vector[(String, ParamValue)]):
 
@@ -23,62 +44,121 @@ final class DeletedRevsParams private (private val underlying: Vector[(String, P
   private def without(name: String): DeletedRevsParams =
     new DeletedRevsParams(ParamsSupport.drop(underlying, name))
 
-  /** `drstart`: timestamp. */
+  /** The timestamp to start enumerating from.
+    *
+    * `drstart`: timestamp.
+    *
+    * Modes: 1, 2
+    */
   def start(value: Instant): DeletedRevsParams =
     withParam("drstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `drend`: timestamp. */
+  /** The timestamp to stop enumerating at.
+    *
+    * `drend`: timestamp.
+    *
+    * Modes: 1, 2
+    */
   def end(value: Instant): DeletedRevsParams =
     withParam("drend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `drdir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `drdir`: enum; default `older`.
+    *
+    * Modes: 1, 3
+    */
   def dir(value: DeletedRevsParams.Dir): DeletedRevsParams =
     withParam("drdir", ParamValue.Single(value.wire))
 
-  /** `drfrom`: string. */
+  /** Start listing at this title.
+    *
+    * `drfrom`: string.
+    *
+    * Mode: 3
+    */
   def from(value: String): DeletedRevsParams = withParam("drfrom", ParamValue.Single(value))
 
-  /** `drto`: string. */
+  /** Stop listing at this title.
+    *
+    * `drto`: string.
+    *
+    * Mode: 3
+    */
   def to(value: String): DeletedRevsParams = withParam("drto", ParamValue.Single(value))
 
-  /** `drprefix`: string. */
+  /** Search for all page titles that begin with this value.
+    *
+    * `drprefix`: string.
+    *
+    * Mode: 3
+    */
   def prefix(value: String): DeletedRevsParams = withParam("drprefix", ParamValue.Single(value))
 
-  /** `drunique`: boolean. */
+  /** List only one revision for each page.
+    *
+    * `drunique`: boolean.
+    *
+    * Mode: 3
+    */
   def unique(): DeletedRevsParams = withParam("drunique", ParamValue.Flag)
 
   /** `drunique` when `on`, else left out. */
   def unique(on: Boolean): DeletedRevsParams =
     if on then withParam("drunique", ParamValue.Flag) else without("drunique")
 
-  /** `drnamespace`: namespace; default `0`. */
+  /** Only list pages in this namespace.
+    *
+    * `drnamespace`: namespace; default `0`.
+    *
+    * Mode: 3
+    */
   def namespace(value: Int): DeletedRevsParams =
     withParam("drnamespace", ParamValue.Single(value.toString))
 
-  /** `drtag`: string. */
+  /** Only list revisions tagged with this tag.
+    *
+    * `drtag`: string.
+    */
   def tag(value: String): DeletedRevsParams = withParam("drtag", ParamValue.Single(value))
 
-  /** `druser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Only list revisions by this user.
+    *
+    * `druser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def user(value: String): DeletedRevsParams = withParam("druser", ParamValue.Single(value))
 
-  /** `drexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Don't list revisions by this user.
+    *
+    * `drexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def excludeuser(value: String): DeletedRevsParams =
     withParam("drexcludeuser", ParamValue.Single(value))
 
-  /** `drprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get.
+    *
+    * `drprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `user|comment`.
     */
   @varargs
   def prop(values: DeletedRevsParams.Prop*): DeletedRevsParams =
     withParam("drprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `drlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** The maximum amount of revisions to list. If `drprop=content` is used, the limit is 50.
+    *
+    * `drlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): DeletedRevsParams = withParam("drlimit", ParamValue.Single(n.toString))
 
   /** `drlimit` = `max`: the highest limit the user may use. */
   def limitMax(): DeletedRevsParams = withParam("drlimit", ParamValue.Single("max"))
 
-  /** `drcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `drcontinue`: string.
+    */
   def continue(value: String): DeletedRevsParams = withParam("drcontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -153,7 +233,10 @@ object DeletedRevsParams:
 
   /** Values of `drdir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: drstart has to be before drend. */
     case Newer
+
+    /** List newest first (default). Note: drstart has to be later than drend. */
     case Older
     def wire: String = DeletedRevsParams.Dir.wires(ordinal)
 
@@ -163,17 +246,42 @@ object DeletedRevsParams:
 
   /** Values of `drprop`. */
   enum Prop extends WireValue:
+    /** Adds the comment of the revision. */
     case Comment
+
+    /** Adds the content of the revision. For performance reasons, if this option is used, `drlimit`
+      * is enforced to 50.
+      */
     case Content
+
+    /** Adds the length (bytes) of the revision. */
     case Len
+
+    /** Tags if the revision is minor. */
     case Minor
+
+    /** Adds the revision ID of the previous revision to the page. */
     case Parentid
+
+    /** Adds the parsed comment of the revision. */
     case Parsedcomment
+
+    /** Adds the revision ID of the deleted revision. */
     case Revid
+
+    /** Adds the SHA-1 (base 16) of the revision. */
     case Sha1
+
+    /** Tags for the revision. */
     case Tags
+
+    /** Adds the user who made the revision. */
     case User
+
+    /** Adds the ID of the user who made the revision. */
     case Userid
+
+    /** Deprecated. Gives the edit token. */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Token
     def wire: String = DeletedRevsParams.Prop.wires(ordinal)

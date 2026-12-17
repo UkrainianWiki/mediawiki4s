@@ -1,0 +1,236 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-revisiondelete-summary",
+        "params": [
+          "",
+          "revisiondelete",
+          "revisiondelete"
+        ]
+      },
+      {
+        "key": "apihelp-revisiondelete-extended-description",
+        "params": [
+          "",
+          "revisiondelete",
+          "revisiondelete"
+        ]
+      }
+    ],
+    "text": "Delete and undelete revisions.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-example-revision",
+            "params": [
+              "",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "Hide content for revision <kbd>12345</kbd> on the page [[Main Page]]."
+      },
+      "query": "action=revisiondelete&target=Main%20Page&type=revision&ids=12345&hide=content&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-example-log",
+            "params": [
+              "",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "Hide all data on log entry <kbd>67890</kbd> with the reason <kbd>BLP violation</kbd>."
+      },
+      "query": "action=revisiondelete&type=logging&ids=67890&hide=content|comment|user&reason=BLP%20violation&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Revisiondelete"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-param-type",
+            "params": [
+              "",
+              "type",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "Type of revision deletion being performed."
+      },
+      "info": [],
+      "name": "type",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-param-target",
+            "params": [
+              "",
+              "target",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "Page title for the revision deletion, if required for the type."
+      },
+      "info": [],
+      "name": "target",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-param-ids",
+            "params": [
+              "",
+              "ids",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "Identifiers for the revisions to be deleted."
+      },
+      "info": [],
+      "name": "ids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-param-hide",
+            "params": [
+              "",
+              "hide",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "What to hide for each revision."
+      },
+      "info": [],
+      "name": "hide",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-param-show",
+            "params": [
+              "",
+              "show",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "What to unhide for each revision."
+      },
+      "info": [],
+      "name": "show",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-param-suppress",
+            "params": [
+              "",
+              "suppress",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "Whether to suppress data from administrators as well as others."
+      },
+      "info": [],
+      "name": "suppress",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-param-reason",
+            "params": [
+              "",
+              "reason",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "Reason for the deletion or undeletion."
+      },
+      "info": [],
+      "name": "reason",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-revisiondelete-param-tags",
+            "params": [
+              "",
+              "tags",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "Tags to apply to the entry in the deletion log."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "revisiondelete",
+              "revisiondelete"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "revisiondelete"
+}

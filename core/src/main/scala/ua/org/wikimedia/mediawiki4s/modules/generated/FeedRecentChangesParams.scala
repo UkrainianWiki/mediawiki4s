@@ -12,7 +12,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `feedrecentchanges`. */
+/** Returns a recent changes feed.
+  *
+  * Parameters of `feedrecentchanges`.
+  *
+  * Examples:
+  *   - `action=feedrecentchanges`
+  *   - `action=feedrecentchanges&days=30`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Feedrecentchanges]]
+  */
 final class FeedRecentChangesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): FeedRecentChangesParams =
@@ -21,83 +31,125 @@ final class FeedRecentChangesParams private (private val underlying: Vector[(Str
   private def without(name: String): FeedRecentChangesParams =
     new FeedRecentChangesParams(ParamsSupport.drop(underlying, name))
 
-  /** `feedformat`: enum; default `rss`. */
+  /** The format of the feed.
+    *
+    * `feedformat`: enum; default `rss`.
+    */
   def feedformat(value: FeedRecentChangesParams.Feedformat): FeedRecentChangesParams =
     withParam("feedformat", ParamValue.Single(value.wire))
 
-  /** `namespace`: namespace. */
+  /** Namespace to limit the results to.
+    *
+    * `namespace`: namespace.
+    */
   def namespace(value: Int): FeedRecentChangesParams =
     withParam("namespace", ParamValue.Single(value.toString))
 
-  /** `invert`: boolean. */
+  /** All namespaces but the selected one.
+    *
+    * `invert`: boolean.
+    */
   def invert(): FeedRecentChangesParams = withParam("invert", ParamValue.Flag)
 
   /** `invert` when `on`, else left out. */
   def invert(on: Boolean): FeedRecentChangesParams =
     if on then withParam("invert", ParamValue.Flag) else without("invert")
 
-  /** `associated`: boolean. */
+  /** Include associated (talk or main) namespace.
+    *
+    * `associated`: boolean.
+    */
   def associated(): FeedRecentChangesParams = withParam("associated", ParamValue.Flag)
 
   /** `associated` when `on`, else left out. */
   def associated(on: Boolean): FeedRecentChangesParams =
     if on then withParam("associated", ParamValue.Flag) else without("associated")
 
-  /** `days`: integer; at least 1; default `7`. */
+  /** Days to limit the results to.
+    *
+    * `days`: integer; at least 1; default `7`.
+    */
   def days(value: Long): FeedRecentChangesParams =
     withParam("days", ParamValue.Single(value.toString))
 
-  /** `limit`: integer; from 1 to 50; default `50`. */
+  /** Maximum number of results to return.
+    *
+    * `limit`: integer; from 1 to 50; default `50`.
+    */
   def limit(value: Long): FeedRecentChangesParams =
     withParam("limit", ParamValue.Single(value.toString))
 
-  /** `from`: timestamp. */
+  /** Show changes since then.
+    *
+    * `from`: timestamp.
+    */
   def from(value: Instant): FeedRecentChangesParams =
     withParam("from", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `hideminor`: boolean. */
+  /** Hide minor changes.
+    *
+    * `hideminor`: boolean.
+    */
   def hideminor(): FeedRecentChangesParams = withParam("hideminor", ParamValue.Flag)
 
   /** `hideminor` when `on`, else left out. */
   def hideminor(on: Boolean): FeedRecentChangesParams =
     if on then withParam("hideminor", ParamValue.Flag) else without("hideminor")
 
-  /** `hidebots`: boolean. */
+  /** Hide changes made by bots.
+    *
+    * `hidebots`: boolean.
+    */
   def hidebots(): FeedRecentChangesParams = withParam("hidebots", ParamValue.Flag)
 
   /** `hidebots` when `on`, else left out. */
   def hidebots(on: Boolean): FeedRecentChangesParams =
     if on then withParam("hidebots", ParamValue.Flag) else without("hidebots")
 
-  /** `hideanons`: boolean. */
+  /** Hide changes made by anonymous users.
+    *
+    * `hideanons`: boolean.
+    */
   def hideanons(): FeedRecentChangesParams = withParam("hideanons", ParamValue.Flag)
 
   /** `hideanons` when `on`, else left out. */
   def hideanons(on: Boolean): FeedRecentChangesParams =
     if on then withParam("hideanons", ParamValue.Flag) else without("hideanons")
 
-  /** `hideliu`: boolean. */
+  /** Hide changes made by registered users.
+    *
+    * `hideliu`: boolean.
+    */
   def hideliu(): FeedRecentChangesParams = withParam("hideliu", ParamValue.Flag)
 
   /** `hideliu` when `on`, else left out. */
   def hideliu(on: Boolean): FeedRecentChangesParams =
     if on then withParam("hideliu", ParamValue.Flag) else without("hideliu")
 
-  /** `hidepatrolled`: boolean. */
+  /** Hide patrolled changes.
+    *
+    * `hidepatrolled`: boolean.
+    */
   def hidepatrolled(): FeedRecentChangesParams = withParam("hidepatrolled", ParamValue.Flag)
 
   /** `hidepatrolled` when `on`, else left out. */
   def hidepatrolled(on: Boolean): FeedRecentChangesParams =
     if on then withParam("hidepatrolled", ParamValue.Flag) else without("hidepatrolled")
 
-  /** `hidemyself`: boolean. */
+  /** Hide changes made by the current user.
+    *
+    * `hidemyself`: boolean.
+    */
   def hidemyself(): FeedRecentChangesParams = withParam("hidemyself", ParamValue.Flag)
 
   /** `hidemyself` when `on`, else left out. */
   def hidemyself(on: Boolean): FeedRecentChangesParams =
     if on then withParam("hidemyself", ParamValue.Flag) else without("hidemyself")
 
-  /** `hidecategorization`: boolean. */
+  /** Hide category membership changes.
+    *
+    * `hidecategorization`: boolean.
+    */
   def hidecategorization(): FeedRecentChangesParams =
     withParam("hidecategorization", ParamValue.Flag)
 
@@ -105,21 +157,33 @@ final class FeedRecentChangesParams private (private val underlying: Vector[(Str
   def hidecategorization(on: Boolean): FeedRecentChangesParams =
     if on then withParam("hidecategorization", ParamValue.Flag) else without("hidecategorization")
 
-  /** `tagfilter`: string. */
+  /** Filter by tag.
+    *
+    * `tagfilter`: string.
+    */
   def tagfilter(value: String): FeedRecentChangesParams =
     withParam("tagfilter", ParamValue.Single(value))
 
-  /** `inverttags`: boolean. */
+  /** All edits except ones tagged with the selected ones.
+    *
+    * `inverttags`: boolean.
+    */
   def inverttags(): FeedRecentChangesParams = withParam("inverttags", ParamValue.Flag)
 
   /** `inverttags` when `on`, else left out. */
   def inverttags(on: Boolean): FeedRecentChangesParams =
     if on then withParam("inverttags", ParamValue.Flag) else without("inverttags")
 
-  /** `target`: string. */
+  /** Show only changes on pages linked from this page.
+    *
+    * `target`: string.
+    */
   def target(value: String): FeedRecentChangesParams = withParam("target", ParamValue.Single(value))
 
-  /** `showlinkedto`: boolean. */
+  /** Show changes on pages linked to the selected page instead.
+    *
+    * `showlinkedto`: boolean.
+    */
   def showlinkedto(): FeedRecentChangesParams = withParam("showlinkedto", ParamValue.Flag)
 
   /** `showlinkedto` when `on`, else left out. */

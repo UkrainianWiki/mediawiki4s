@@ -9,7 +9,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `changeauthenticationdata` (prefix `changeauth`). */
+/** Change authentication data for the current user.
+  *
+  * Parameters of `changeauthenticationdata` (prefix `changeauth`).
+  *
+  * Examples: -
+  * `action=changeauthenticationdata&changeauthrequest=MediaWiki%5CAuth%5CPasswordAuthenticationRequest&password=ExamplePassword&retype=ExamplePassword&changeauthtoken=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Manage_authentication_data]]
+  */
 final class ChangeAuthenticationDataParams private (
     private val underlying: Vector[(String, ParamValue)]
 ):
@@ -36,7 +45,15 @@ final class ChangeAuthenticationDataParams private (
 
 object ChangeAuthenticationDataParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param request
+    *   Use this authentication request, by the `id` returned from
+    *   `[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]` with
+    *   `amirequestsfor=change`.
+    * @param token
+    *   A "csrf" token retrieved from [[TokensParams]]
+    */
   def apply(request: String, token: String): ChangeAuthenticationDataParams =
     new ChangeAuthenticationDataParams(
       Vector(

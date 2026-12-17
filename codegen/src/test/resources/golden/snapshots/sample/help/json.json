@@ -1,0 +1,30 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-json-summary",
+        "params": []
+      }
+    ],
+    "text": "Output data in JSON format."
+  },
+  "examples": [],
+  "helpurls": [],
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-json-param-utf8",
+            "params": []
+          }
+        ],
+        "text": "Encode most characters as they are."
+      },
+      "info": [],
+      "name": "utf8",
+      "values": []
+    }
+  ],
+  "path": "json"
+}

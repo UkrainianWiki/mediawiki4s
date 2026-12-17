@@ -1,0 +1,549 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+usercontribs-summary",
+        "params": [
+          "uc",
+          "usercontribs",
+          "query+usercontribs"
+        ]
+      },
+      {
+        "key": "apihelp-query+usercontribs-extended-description",
+        "params": [
+          "uc",
+          "usercontribs",
+          "query+usercontribs"
+        ]
+      }
+    ],
+    "text": "Get all edits by a user.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-example-user",
+            "params": [
+              "uc",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "Show contributions of user <kbd>Example</kbd>."
+      },
+      "query": "action=query&list=usercontribs&ucuser=Example"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-example-ipprefix",
+            "params": [
+              "uc",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "Show contributions from all IP addresses with prefix <kbd>192.0.2.</kbd>."
+      },
+      "query": "action=query&list=usercontribs&ucuserprefix=192.0.2."
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Usercontribs"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-limit",
+            "params": [
+              "uc",
+              "limit",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "The maximum number of contributions to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-start",
+            "params": [
+              "uc",
+              "start",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "The start timestamp to return from, i.e. revisions before this timestamp."
+      },
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-end",
+            "params": [
+              "uc",
+              "end",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "The end timestamp to return to, i.e. revisions after this timestamp."
+      },
+      "info": [],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "uc",
+              "continue",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-user",
+            "params": [
+              "uc",
+              "user",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "The users to retrieve contributions for. Cannot be used with <var>ucuserids</var>, <var>ucuserprefix</var>, or <var>uciprange</var>."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-userids",
+            "params": [
+              "uc",
+              "userids",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "The user IDs to retrieve contributions for. Cannot be used with <var>ucuser</var>, <var>ucuserprefix</var>, or <var>uciprange</var>."
+      },
+      "info": [],
+      "name": "userids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-userprefix",
+            "params": [
+              "uc",
+              "userprefix",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "Retrieve contributions for all users whose names begin with this value. Cannot be used with <var>ucuser</var>, <var>ucuserids</var>, or <var>uciprange</var>."
+      },
+      "info": [],
+      "name": "userprefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-iprange",
+            "params": [
+              "uc",
+              "iprange",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "The CIDR range to retrieve contributions for. Cannot be used with <var>ucuser</var>, <var>ucuserprefix</var>, or <var>ucuserids</var>."
+      },
+      "info": [],
+      "name": "iprange",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "uc",
+              "dir",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "uc",
+                  "dir",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: ucstart has to be before ucend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "uc",
+                  "dir",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: ucstart has to be later than ucend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-namespace",
+            "params": [
+              "uc",
+              "namespace",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "Only list contributions in these namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-prop",
+            "params": [
+              "uc",
+              "prop",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "Include additional pieces of information:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-comment",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Adds the comment of the edit. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-flags",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "flags"
+                ]
+              }
+            ],
+            "text": "Adds flags of the edit."
+          },
+          "value": "flags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-ids",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds the page ID and revision ID."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-parsedcomment",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Adds the parsed comment of the edit. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-patrolled",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "patrolled"
+                ]
+              }
+            ],
+            "text": "Tags patrolled edits."
+          },
+          "value": "patrolled"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-size",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Adds the new size of the edit."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-sizediff",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "sizediff"
+                ]
+              }
+            ],
+            "text": "Adds the size delta of the edit against its parent."
+          },
+          "value": "sizediff"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-tags",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "tags"
+                ]
+              }
+            ],
+            "text": "Lists tags for the edit."
+          },
+          "value": "tags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-timestamp",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "Adds the timestamp of the edit."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+usercontribs-paramvalue-prop-title",
+                "params": [
+                  "uc",
+                  "prop",
+                  "usercontribs",
+                  "query+usercontribs",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds the title and namespace ID of the page."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-show",
+            "params": [
+              7776000,
+              "uc",
+              "show",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "Show only items that meet these criteria, e.g. non minor edits only: <kbd>ucshow=!minor</kbd>.\n\nIf <kbd>ucshow=patrolled</kbd> or <kbd>ucshow=!patrolled</kbd> is set, revisions older than <var>[[mw:Special:MyLanguage/Manual:$wgRCMaxAge|$wgRCMaxAge]]</var> (7776000 seconds) won't be shown."
+      },
+      "info": [],
+      "name": "show",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-tag",
+            "params": [
+              "uc",
+              "tag",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "Only list revisions tagged with this tag."
+      },
+      "info": [],
+      "name": "tag",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+usercontribs-param-toponly",
+            "params": [
+              "uc",
+              "toponly",
+              "usercontribs",
+              "query+usercontribs"
+            ]
+          }
+        ],
+        "text": "Only list changes which are the latest revision."
+      },
+      "info": [],
+      "name": "toponly",
+      "values": []
+    }
+  ],
+  "path": "query+usercontribs"
+}

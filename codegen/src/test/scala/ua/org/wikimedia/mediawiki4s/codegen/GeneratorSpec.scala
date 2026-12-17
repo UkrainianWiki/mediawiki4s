@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import TestModules.{action, flat, golden, module, param, sample}
+import TestModules.{action, commentProblems, flat, golden, goldenWithoutHelp, module, param, sample}
 
 class GeneratorSpec extends AnyFlatSpec with Matchers:
 
@@ -40,6 +40,60 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
     registry should include(
       "MainParams.meta, QueryParams.meta, OldlistParams.meta, SamplesParams.meta, SampleeditParams.meta"
     )
+  }
+
+  it should "put the module's description, URLs and examples in the class scaladoc" in {
+    g.main("SamplesParams.scala") should include("/** Lists samples")
+    g.main("SamplesParams.scala") should include(
+      "@see [[https://www.mediawiki.org/wiki/API:Samples]]"
+    )
+  }
+
+  it should "put a value's text on its enum case" in {
+    g.main("SamplesParams.scala") should include regex "/\\*\\* Only the id\\. \\*/\\n\\s+case Ids"
+  }
+
+  it should "render a set without help exactly as before" in {
+    val bare = Generator.generate(sample.copy(help = Map.empty), names, open)
+    Vector("SamplesParams", "SampleeditParams", "OldlistParams").foreach { name =>
+      withClue(name)(bare.main(s"$name.scala") shouldBe goldenWithoutHelp(name))
+    }
+    bare.main("SampleRegistry.scala") shouldBe golden("SampleRegistry")
+    bare.test("SampleRegistryExamples.scala") shouldBe golden("SampleRegistryExamples")
+    bare.main.keySet shouldBe g.main.keySet
+  }
+
+  it should "describe each required argument the help describes as a @param of apply" in {
+    flat(g.main("SampleeditParams.scala")) should include(
+      "/** The required parameters; the others are set by the methods of the class. * * " +
+        "@param text The new text. * @param ids The ids of the samples to edit. */ " +
+        "def apply(text: String, ids: Seq[Long]): SampleeditParams"
+    )
+    g.main("SampleeditParams.scala") should not include "Each must exist."
+  }
+
+  it should "keep dangerous text inert" in {
+    val edit = g.main("SampleeditParams.scala")
+    edit should include("&#47;")
+    edit should include("&#64;x &#36;y")
+    edit should not include "@x"
+  }
+
+  it should "close every comment of every file once, with no opener or terminator inside" in {
+    val bare = Generator.generate(sample.copy(help = Map.empty), names, open)
+    (g.main ++ g.test ++ bare.main.map((name, text) => s"bare $name" -> text)).foreach {
+      (name, text) => withClue(name)(commentProblems(text) shouldBe empty)
+    }
+  }
+
+  it should "link a module of the set to its class and write any other module as code" in {
+    val samples = g.main("SamplesParams.scala")
+    samples should include("[[SampleeditParams]]")
+    samples should include("[[OldlistParams]]")
+    val edit = g.main("SampleeditParams.scala")
+    edit should include("`secretaction`")
+    edit should include("`query+tokens`")
+    edit should not include "[[Secret"
   }
 
   it should "list the modules only: the lookup comes from ModuleSet" in {
@@ -117,7 +171,8 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
 
   it should "write nothing for a set with no generated module" in {
     val none = sample.copy(modules = sample.modules.filterNot(ApiModel.isGenerated))
-    Generator.generate(none, names, open) shouldBe Generated(Map.empty, Map.empty, Vector.empty)
+    Generator.generate(none, names, open) shouldBe
+      Generated(Map.empty, Map.empty, Vector.empty, None)
   }
 
   it should "collect the warnings of the modules, each with its module path" in {

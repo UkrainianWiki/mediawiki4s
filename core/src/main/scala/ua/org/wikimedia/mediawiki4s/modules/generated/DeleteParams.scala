@@ -12,7 +12,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `delete`. */
+/** Delete a page.
+  *
+  * Parameters of `delete`.
+  *
+  * Examples:
+  *   - `action=delete&title=Main%20Page&token=123ABC`
+  *   - `action=delete&title=Main%20Page&token=123ABC&reason=Preparing%20for%20move`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Delete]]
+  */
 final class DeleteParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): DeleteParams =
@@ -21,28 +31,46 @@ final class DeleteParams private (private val underlying: Vector[(String, ParamV
   private def without(name: String): DeleteParams =
     new DeleteParams(ParamsSupport.drop(underlying, name))
 
-  /** `title`: string. */
+  /** Title of the page to delete. Cannot be used together with `pageid`.
+    *
+    * `title`: string.
+    */
   def title(value: String): DeleteParams = withParam("title", ParamValue.Single(value))
 
-  /** `pageid`: integer. */
+  /** Page ID of the page to delete. Cannot be used together with `title`.
+    *
+    * `pageid`: integer.
+    */
   def pageid(value: Long): DeleteParams = withParam("pageid", ParamValue.Single(value.toString))
 
-  /** `reason`: string. */
+  /** Reason for the deletion. If not set, an automatically generated reason will be used.
+    *
+    * `reason`: string.
+    */
   def reason(value: String): DeleteParams = withParam("reason", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the deletion log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | DeleteParams.Tags)*): DeleteParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `deletetalk`: boolean. */
+  /** Delete the talk page, if it exists.
+    *
+    * `deletetalk`: boolean.
+    */
   def deletetalk(): DeleteParams = withParam("deletetalk", ParamValue.Flag)
 
   /** `deletetalk` when `on`, else left out. */
   def deletetalk(on: Boolean): DeleteParams =
     if on then withParam("deletetalk", ParamValue.Flag) else without("deletetalk")
 
-  /** `watch`: boolean. */
+  /** Add the page to the current user's watchlist.
+    *
+    * `watch`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def watch(): DeleteParams = withParam("watch", ParamValue.Flag)
 
@@ -51,11 +79,18 @@ final class DeleteParams private (private val underlying: Vector[(String, ParamV
   def watch(on: Boolean): DeleteParams =
     if on then withParam("watch", ParamValue.Flag) else without("watch")
 
-  /** `watchlist`: enum; default `preferences`. */
+  /** Unconditionally add or remove the page from the current user's watchlist, use preferences
+    * (ignored for bot users) or do not change watch.
+    *
+    * `watchlist`: enum; default `preferences`.
+    */
   def watchlist(value: DeleteParams.Watchlist): DeleteParams =
     withParam("watchlist", ParamValue.Single(value.wire))
 
-  /** `unwatch`: boolean. */
+  /** Remove the page from the current user's watchlist.
+    *
+    * `unwatch`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def unwatch(): DeleteParams = withParam("unwatch", ParamValue.Flag)
 
@@ -64,10 +99,16 @@ final class DeleteParams private (private val underlying: Vector[(String, ParamV
   def unwatch(on: Boolean): DeleteParams =
     if on then withParam("unwatch", ParamValue.Flag) else without("unwatch")
 
-  /** `oldimage`: string. */
+  /** The name of the old image to delete as provided by [[ImageInfoParams]].
+    *
+    * `oldimage`: string.
+    */
   def oldimage(value: String): DeleteParams = withParam("oldimage", ParamValue.Single(value))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): DeleteParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

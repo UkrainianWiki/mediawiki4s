@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 
+import scala.annotation.tailrec
+
 /** The golden snapshot set and small hand-built modules, shared by the generator's specs. */
 object TestModules:
 
@@ -46,6 +48,7 @@ object TestModules:
       subtypes = Vector.empty,
       tokenType = None,
       selectsSubmodules = false,
+      submoduleParamPrefix = None,
       templateVars = Variable.findAllMatchIn(name).map(_.group(1)).toVector
     )
 
@@ -77,6 +80,38 @@ object TestModules:
 
   /** The reviewed text of one generated file of the golden set. */
   def golden(name: String): String = resource(s"/golden/expected/$name.scala.txt")
+
+  /** The reviewed text of one module file of the golden set read without its help: the text the
+    * generator wrote before it read help.
+    */
+  def goldenWithoutHelp(name: String): String =
+    resource(s"/golden/expected-without-help/$name.scala.txt")
+
+  /** Every comment of a Scala source closes once and holds no comment opener or terminator: the
+    * problems, empty when there are none. String literals and line comments are skipped.
+    */
+  def commentProblems(source: String): Vector[String] =
+    def at(i: Int, token: String) = source.startsWith(token, i)
+    @tailrec def stringEnd(i: Int): Int =
+      if i >= source.length || source.charAt(i) == '"' then i + 1
+      else stringEnd(i + (if source.charAt(i) == '\\' then 2 else 1))
+    @tailrec def scan(i: Int, opened: Option[Int], problems: Vector[String]): Vector[String] =
+      if i >= source.length then problems ++ opened.map(o => s"the comment at $o is not closed")
+      else
+        opened match
+          case Some(_) if at(i, "*/") => scan(i + 2, None, problems)
+          case Some(o) if at(i, "/*") =>
+            scan(i + 2, opened, problems :+ s"a comment opener inside the comment at $o")
+          case Some(_)             => scan(i + 1, opened, problems)
+          case None if at(i, "/*") => scan(i + 2, Some(i), problems)
+          case None if at(i, "*/") =>
+            scan(i + 2, None, problems :+ s"a comment terminator outside a comment at $i")
+          case None if at(i, "//") =>
+            val end = source.indexOf('\n', i)
+            scan(if end < 0 then source.length else end, None, problems)
+          case None if source.charAt(i) == '"' => scan(stringEnd(i + 1), None, problems)
+          case None                            => scan(i + 1, None, problems)
+    scan(0, None, Vector.empty)
 
   def resource(name: String): String =
     val found = Option(getClass.getResourceAsStream(name))

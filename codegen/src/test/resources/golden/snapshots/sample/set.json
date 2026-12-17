@@ -1,4 +1,5 @@
 {
+  "docsOutput": "out-docs",
   "moduleSources": [
     "MediaWiki"
   ],

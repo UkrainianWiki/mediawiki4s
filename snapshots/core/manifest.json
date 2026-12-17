@@ -1,6 +1,15 @@
 {
-  "date": "2026-12-01",
+  "date": "2026-12-17",
+  "droppedExamples": [
+    "block#1",
+    "options#2",
+    "query+revisions#4",
+    "query+revisions#5",
+    "resetpassword#1",
+    "userrights#2"
+  ],
   "droppedKeys": [],
+  "help": true,
   "mediawiki": "1.43.13",
   "modules": [
     "acquiretempusername",
@@ -127,5 +136,37 @@
     "xmlfm"
   ],
   "set": "core",
-  "source": "stock-container"
+  "source": "stock-container",
+  "unpairedHelp": [
+    "clientlogin:returnurl",
+    "compare:fromslots",
+    "compare:toslots",
+    "createaccount:returnurl",
+    "edit:summary",
+    "edit:appendtext",
+    "expandtemplates:prop",
+    "imagerotate:generator",
+    "linkaccount:returnurl",
+    "main",
+    "main:action",
+    "main:format",
+    "main:origin",
+    "opensearch:redirects",
+    "options:global",
+    "parse",
+    "parse:section",
+    "parse:sectiontitle",
+    "protect:protections",
+    "purge:generator",
+    "query:prop",
+    "query:list",
+    "query:meta",
+    "query:generator",
+    "query+deletedrevs",
+    "query+langbacklinks",
+    "query+usercontribs:show",
+    "setnotificationtimestamp:generator",
+    "setpagelanguage",
+    "watch:generator"
+  ]
 }

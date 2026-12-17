@@ -1,0 +1,30 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+oldlist-summary",
+        "params": []
+      }
+    ],
+    "text": "Lists the samples of the old format."
+  },
+  "examples": [],
+  "helpurls": [],
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+oldlist-param-limit",
+            "params": []
+          }
+        ],
+        "text": "How many samples to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    }
+  ],
+  "path": "query+oldlist"
+}

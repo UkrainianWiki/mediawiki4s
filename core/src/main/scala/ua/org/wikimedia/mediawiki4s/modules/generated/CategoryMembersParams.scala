@@ -13,27 +13,50 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+categorymembers` (prefix `cm`). */
+/** List all pages in a given category.
+  *
+  * Parameters of `query+categorymembers` (prefix `cm`).
+  *
+  * Examples:
+  *   - `action=query&list=categorymembers&cmtitle=Category:Physics`
+  *   - `action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Categorymembers]]
+  */
 final class CategoryMembersParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): CategoryMembersParams =
     new CategoryMembersParams(ParamsSupport.put(underlying, name, value))
 
-  /** `cmtitle`: string. */
+  /** Which category to enumerate (required). Must include the `Category:` prefix. Cannot be used
+    * together with `cmpageid`.
+    *
+    * `cmtitle`: string.
+    */
   def title(value: String): CategoryMembersParams = withParam("cmtitle", ParamValue.Single(value))
 
-  /** `cmpageid`: integer. */
+  /** Page ID of the category to enumerate. Cannot be used together with `cmtitle`.
+    *
+    * `cmpageid`: integer.
+    */
   def pageid(value: Long): CategoryMembersParams =
     withParam("cmpageid", ParamValue.Single(value.toString))
 
-  /** `cmprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which pieces of information to include.
+    *
+    * `cmprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|title`.
     */
   @varargs
   def prop(values: CategoryMembersParams.Prop*): CategoryMembersParams =
     withParam("cmprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `cmnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only include pages in these namespaces. Note that `cmtype=subcat` or `cmtype=file` may be used
+    * instead of `cmnamespace=14` or `6`.
+    *
+    * `cmnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): CategoryMembersParams =
     withParam("cmnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -41,61 +64,105 @@ final class CategoryMembersParams private (private val underlying: Vector[(Strin
   /** `cmnamespace` = `*`: every value. */
   def namespaceAll(): CategoryMembersParams = withParam("cmnamespace", ParamValue.Single("*"))
 
-  /** `cmtype`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which type of category members to include. Ignored when `cmsort=timestamp` is set.
+    *
+    * `cmtype`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `page|subcat|file`.
     */
   @varargs
   def `type`(values: CategoryMembersParams.Type*): CategoryMembersParams =
     withParam("cmtype", ParamValue.Multi(values.map(_.wire)))
 
-  /** `cmcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `cmcontinue`: string.
+    */
   def continue(value: String): CategoryMembersParams =
     withParam("cmcontinue", ParamValue.Single(value))
 
-  /** `cmlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** The maximum number of pages to return.
+    *
+    * `cmlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): CategoryMembersParams = withParam("cmlimit", ParamValue.Single(n.toString))
 
   /** `cmlimit` = `max`: the highest limit the user may use. */
   def limitMax(): CategoryMembersParams = withParam("cmlimit", ParamValue.Single("max"))
 
-  /** `cmsort`: enum; default `sortkey`. */
+  /** Property to sort by.
+    *
+    * `cmsort`: enum; default `sortkey`.
+    */
   def sort(value: CategoryMembersParams.Sort): CategoryMembersParams =
     withParam("cmsort", ParamValue.Single(value.wire))
 
-  /** `cmdir`: enum; default `ascending`. */
+  /** In which direction to sort.
+    *
+    * `cmdir`: enum; default `ascending`.
+    */
   def dir(value: CategoryMembersParams.Dir): CategoryMembersParams =
     withParam("cmdir", ParamValue.Single(value.wire))
 
-  /** `cmstart`: timestamp. */
+  /** Timestamp to start listing from. Can only be used with `cmsort=timestamp`.
+    *
+    * `cmstart`: timestamp.
+    */
   def start(value: Instant): CategoryMembersParams =
     withParam("cmstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `cmend`: timestamp. */
+  /** Timestamp to end listing at. Can only be used with `cmsort=timestamp`.
+    *
+    * `cmend`: timestamp.
+    */
   def end(value: Instant): CategoryMembersParams =
     withParam("cmend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `cmstarthexsortkey`: string. */
+  /** Sortkey to start listing from, as returned by `cmprop=sortkey`. Can only be used with
+    * `cmsort=sortkey`.
+    *
+    * `cmstarthexsortkey`: string.
+    */
   def starthexsortkey(value: String): CategoryMembersParams =
     withParam("cmstarthexsortkey", ParamValue.Single(value))
 
-  /** `cmendhexsortkey`: string. */
+  /** Sortkey to end listing at, as returned by `cmprop=sortkey`. Can only be used with
+    * `cmsort=sortkey`.
+    *
+    * `cmendhexsortkey`: string.
+    */
   def endhexsortkey(value: String): CategoryMembersParams =
     withParam("cmendhexsortkey", ParamValue.Single(value))
 
-  /** `cmstartsortkeyprefix`: string. */
+  /** Sortkey prefix to start listing from. Can only be used with `cmsort=sortkey`. Overrides
+    * `cmstarthexsortkey`.
+    *
+    * `cmstartsortkeyprefix`: string.
+    */
   def startsortkeyprefix(value: String): CategoryMembersParams =
     withParam("cmstartsortkeyprefix", ParamValue.Single(value))
 
-  /** `cmendsortkeyprefix`: string. */
+  /** Sortkey prefix to end listing before (not at; if this value occurs it will not be included!).
+    * Can only be used with cmsort=sortkey. Overrides cmendhexsortkey.
+    *
+    * `cmendsortkeyprefix`: string.
+    */
   def endsortkeyprefix(value: String): CategoryMembersParams =
     withParam("cmendsortkeyprefix", ParamValue.Single(value))
 
-  /** `cmstartsortkey`: string. */
+  /** Use cmstarthexsortkey instead.
+    *
+    * `cmstartsortkey`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def startsortkey(value: String): CategoryMembersParams =
     withParam("cmstartsortkey", ParamValue.Single(value))
 
-  /** `cmendsortkey`: string. */
+  /** Use cmendhexsortkey instead.
+    *
+    * `cmendsortkey`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def endsortkey(value: String): CategoryMembersParams =
     withParam("cmendsortkey", ParamValue.Single(value))
@@ -172,11 +239,24 @@ object CategoryMembersParams:
 
   /** Values of `cmprop`. */
   enum Prop extends WireValue:
+    /** Adds the page ID. */
     case Ids
+
+    /** Adds the sortkey used for sorting in the category (hexadecimal string). */
     case Sortkey
+
+    /** Adds the sortkey prefix used for sorting in the category (human-readable part of the
+      * sortkey).
+      */
     case Sortkeyprefix
+
+    /** Adds the timestamp of when the page was included. */
     case Timestamp
+
+    /** Adds the title and namespace ID of the page. */
     case Title
+
+    /** Adds the type that the page has been categorised as (`page`, `subcat` or `file`). */
     case Type
     def wire: String = CategoryMembersParams.Prop.wires(ordinal)
 

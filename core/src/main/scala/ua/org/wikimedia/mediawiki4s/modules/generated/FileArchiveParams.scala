@@ -11,46 +11,83 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+filearchive` (prefix `fa`). */
+/** Enumerate all deleted files sequentially.
+  *
+  * Parameters of `query+filearchive` (prefix `fa`).
+  *
+  * Examples:
+  *   - `action=query&list=filearchive`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Filearchive]]
+  */
 final class FileArchiveParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): FileArchiveParams =
     new FileArchiveParams(ParamsSupport.put(underlying, name, value))
 
-  /** `fafrom`: string. */
+  /** The image title to start enumerating from.
+    *
+    * `fafrom`: string.
+    */
   def from(value: String): FileArchiveParams = withParam("fafrom", ParamValue.Single(value))
 
-  /** `fato`: string. */
+  /** The image title to stop enumerating at.
+    *
+    * `fato`: string.
+    */
   def to(value: String): FileArchiveParams = withParam("fato", ParamValue.Single(value))
 
-  /** `faprefix`: string. */
+  /** Search for all image titles that begin with this value.
+    *
+    * `faprefix`: string.
+    */
   def prefix(value: String): FileArchiveParams = withParam("faprefix", ParamValue.Single(value))
 
-  /** `fadir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `fadir`: enum; default `ascending`.
+    */
   def dir(value: FileArchiveParams.Dir): FileArchiveParams =
     withParam("fadir", ParamValue.Single(value.wire))
 
-  /** `fasha1`: string. */
+  /** SHA1 hash of image. Overrides fasha1base36.
+    *
+    * `fasha1`: string.
+    */
   def sha1(value: String): FileArchiveParams = withParam("fasha1", ParamValue.Single(value))
 
-  /** `fasha1base36`: string. */
+  /** SHA1 hash of image in base 36 (used in MediaWiki).
+    *
+    * `fasha1base36`: string.
+    */
   def sha1base36(value: String): FileArchiveParams =
     withParam("fasha1base36", ParamValue.Single(value))
 
-  /** `faprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which image information to get.
+    *
+    * `faprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `timestamp`.
     */
   @varargs
   def prop(values: FileArchiveParams.Prop*): FileArchiveParams =
     withParam("faprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `falimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many images to return in total.
+    *
+    * `falimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): FileArchiveParams = withParam("falimit", ParamValue.Single(n.toString))
 
   /** `falimit` = `max`: the highest limit the user may use. */
   def limitMax(): FileArchiveParams = withParam("falimit", ParamValue.Single("max"))
 
-  /** `facontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `facontinue`: string.
+    */
   def continue(value: String): FileArchiveParams = withParam("facontinue", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -129,17 +166,40 @@ object FileArchiveParams:
 
   /** Values of `faprop`. */
   enum Prop extends WireValue:
+    /** Adds the filename of the archive version for non-latest versions. */
     case Archivename
+
+    /** Adds the bit depth of the version. */
     case Bitdepth
+
+    /** Adds description of the image version. */
     case Description
+
+    /** Alias for size. */
     case Dimensions
+
+    /** Adds the media type of the image. */
     case Mediatype
+
+    /** Lists Exif metadata for the version of the image. */
     case Metadata
+
+    /** Adds MIME of the image. */
     case Mime
+
+    /** Parse the description of the version. */
     case Parseddescription
+
+    /** Adds SHA-1 hash for the image. */
     case Sha1
+
+    /** Adds the size of the image in bytes and the height, width and page count (if applicable). */
     case Size
+
+    /** Adds timestamp for the uploaded version. */
     case Timestamp
+
+    /** Adds user who uploaded the image version. */
     case User
     def wire: String = FileArchiveParams.Prop.wires(ordinal)
 

@@ -9,7 +9,18 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+authmanagerinfo` (prefix `ami`). */
+/** Retrieve information about the current authentication status.
+  *
+  * Parameters of `query+authmanagerinfo` (prefix `ami`).
+  *
+  * Examples:
+  *   - `action=query&meta=authmanagerinfo&amirequestsfor=login`
+  *   - `action=query&meta=authmanagerinfo&amirequestsfor=login&amimergerequestfields=1`
+  *   - `action=query&meta=authmanagerinfo&amisecuritysensitiveoperation=foo`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Authmanagerinfo]]
+  */
 final class AuthManagerInfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AuthManagerInfoParams =
@@ -18,15 +29,26 @@ final class AuthManagerInfoParams private (private val underlying: Vector[(Strin
   private def without(name: String): AuthManagerInfoParams =
     new AuthManagerInfoParams(ParamsSupport.drop(underlying, name))
 
-  /** `amisecuritysensitiveoperation`: string. */
+  /** Test whether the user's current authentication status is sufficient for the specified
+    * security-sensitive operation.
+    *
+    * `amisecuritysensitiveoperation`: string.
+    */
   def securitysensitiveoperation(value: String): AuthManagerInfoParams =
     withParam("amisecuritysensitiveoperation", ParamValue.Single(value))
 
-  /** `amirequestsfor`: enum. */
+  /** Fetch information about the authentication requests needed for the specified authentication
+    * action.
+    *
+    * `amirequestsfor`: enum.
+    */
   def requestsfor(value: AuthManagerInfoParams.Requestsfor): AuthManagerInfoParams =
     withParam("amirequestsfor", ParamValue.Single(value.wire))
 
-  /** `amimergerequestfields`: boolean. */
+  /** Merge field information for all authentication requests into one array.
+    *
+    * `amimergerequestfields`: boolean.
+    */
   def mergerequestfields(): AuthManagerInfoParams =
     withParam("amimergerequestfields", ParamValue.Flag)
 
@@ -35,7 +57,10 @@ final class AuthManagerInfoParams private (private val underlying: Vector[(Strin
     if on then withParam("amimergerequestfields", ParamValue.Flag)
     else without("amimergerequestfields")
 
-  /** `amimessageformat`: enum; default `wikitext`. */
+  /** Format to use for returning messages.
+    *
+    * `amimessageformat`: enum; default `wikitext`.
+    */
   def messageformat(value: AuthManagerInfoParams.Messageformat): AuthManagerInfoParams =
     withParam("amimessageformat", ParamValue.Single(value.wire))
 

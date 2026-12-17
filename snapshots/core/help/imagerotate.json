@@ -1,0 +1,276 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-imagerotate-summary",
+        "params": [
+          "",
+          "imagerotate",
+          "imagerotate"
+        ]
+      },
+      {
+        "key": "apihelp-imagerotate-extended-description",
+        "params": [
+          "",
+          "imagerotate",
+          "imagerotate"
+        ]
+      }
+    ],
+    "text": "Rotate one or more images.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-imagerotate-example-simple",
+            "params": [
+              "",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "Rotate <kbd>File:Example.png</kbd> by <kbd>90</kbd> degrees."
+      },
+      "query": "action=imagerotate&titles=File:Example.jpg&rotation=90&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-imagerotate-example-generator",
+            "params": [
+              "",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "Rotate all images in <kbd>Category:Flip</kbd> by <kbd>180</kbd> degrees."
+      },
+      "query": "action=imagerotate&generator=categorymembers&gcmtitle=Category:Flip&gcmtype=file&rotation=180&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Imagerotate"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-imagerotate-param-rotation",
+            "params": [
+              "",
+              "rotation",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "Degrees to rotate image clockwise."
+      },
+      "info": [],
+      "name": "rotation",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "",
+              "continue",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-imagerotate-param-tags",
+            "params": [
+              "",
+              "tags",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "Tags to apply to the entry in the upload log."
+      },
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-titles",
+            "params": [
+              "",
+              "titles",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "A list of titles to work on."
+      },
+      "info": [],
+      "name": "titles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-pageids",
+            "params": [
+              "",
+              "pageids",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "A list of page IDs to work on."
+      },
+      "info": [],
+      "name": "pageids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-revids",
+            "params": [
+              "",
+              "revids",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "A list of revision IDs to work on. Note that almost all query modules will convert revision IDs to the corresponding page ID and work on the latest revision instead. Only <kbd>prop=revisions</kbd> uses exact revisions for its response."
+      },
+      "info": [],
+      "name": "revids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-generator",
+            "params": [
+              "",
+              "generator",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "generator",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-redirects-generator",
+            "params": [
+              "",
+              "redirects",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "Automatically resolve redirects in <var>titles</var>, <var>pageids</var>, and <var>revids</var>, and in pages returned by <var>generator</var>."
+      },
+      "info": [],
+      "name": "redirects",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-pageset-param-converttitles",
+            "params": [
+              {
+                "list": [
+                  "ban",
+                  "en",
+                  "crh",
+                  "gan",
+                  "iu",
+                  "ku",
+                  "mni",
+                  "sh",
+                  "shi",
+                  "sr",
+                  "tg",
+                  "tly",
+                  "uz",
+                  "wuu",
+                  "zgh",
+                  "zh"
+                ],
+                "type": "text"
+              },
+              "",
+              "converttitles",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+      },
+      "info": [],
+      "name": "converttitles",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "csrf",
+              "",
+              "token",
+              "imagerotate",
+              "imagerotate"
+            ]
+          }
+        ],
+        "text": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "imagerotate"
+}

@@ -1,0 +1,251 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+linkshere-summary",
+        "params": [
+          "lh",
+          "linkshere",
+          "query+linkshere"
+        ]
+      },
+      {
+        "key": "apihelp-query+linkshere-extended-description",
+        "params": [
+          "lh",
+          "linkshere",
+          "query+linkshere"
+        ]
+      }
+    ],
+    "text": "Find all pages that link to the given pages.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+linkshere-example-simple",
+            "params": [
+              "lh",
+              "linkshere",
+              "query+linkshere"
+            ]
+          }
+        ],
+        "text": "Get a list of pages linking to the [[Main Page]]."
+      },
+      "query": "action=query&prop=linkshere&titles=Main%20Page"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+linkshere-example-generator",
+            "params": [
+              "lh",
+              "linkshere",
+              "query+linkshere"
+            ]
+          }
+        ],
+        "text": "Get information about pages linking to the [[Main Page]]."
+      },
+      "query": "action=query&generator=linkshere&titles=Main%20Page&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Linkshere"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+linkshere-param-prop",
+            "params": [
+              "lh",
+              "prop",
+              "linkshere",
+              "query+linkshere"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+linkshere-paramvalue-prop-pageid",
+                "params": [
+                  "lh",
+                  "prop",
+                  "linkshere",
+                  "query+linkshere",
+                  "pageid"
+                ]
+              }
+            ],
+            "text": "Page ID of each page."
+          },
+          "value": "pageid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+linkshere-paramvalue-prop-redirect",
+                "params": [
+                  "lh",
+                  "prop",
+                  "linkshere",
+                  "query+linkshere",
+                  "redirect"
+                ]
+              }
+            ],
+            "text": "Flag if the page is a redirect."
+          },
+          "value": "redirect"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+linkshere-paramvalue-prop-title",
+                "params": [
+                  "lh",
+                  "prop",
+                  "linkshere",
+                  "query+linkshere",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Title of each page."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+linkshere-param-namespace",
+            "params": [
+              "lh",
+              "namespace",
+              "linkshere",
+              "query+linkshere"
+            ]
+          }
+        ],
+        "text": "Only include pages in these namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+linkshere-param-show",
+            "params": [
+              "lh",
+              "show",
+              "linkshere",
+              "query+linkshere"
+            ]
+          }
+        ],
+        "text": "Show only items that meet these criteria:"
+      },
+      "info": [],
+      "name": "show",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+linkshere-paramvalue-show-!redirect",
+                "params": [
+                  "lh",
+                  "show",
+                  "linkshere",
+                  "query+linkshere",
+                  "!redirect"
+                ]
+              }
+            ],
+            "text": "Only show non-redirects."
+          },
+          "value": "!redirect"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+linkshere-paramvalue-show-redirect",
+                "params": [
+                  "lh",
+                  "show",
+                  "linkshere",
+                  "query+linkshere",
+                  "redirect"
+                ]
+              }
+            ],
+            "text": "Only show redirects."
+          },
+          "value": "redirect"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+linkshere-param-limit",
+            "params": [
+              "lh",
+              "limit",
+              "linkshere",
+              "query+linkshere"
+            ]
+          }
+        ],
+        "text": "How many to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "lh",
+              "continue",
+              "linkshere",
+              "query+linkshere"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+linkshere"
+}

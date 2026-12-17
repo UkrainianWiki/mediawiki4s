@@ -1,0 +1,770 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+deletedrevs-summary",
+        "params": [
+          "dr",
+          "deletedrevs",
+          "query+deletedrevs"
+        ]
+      },
+      {
+        "key": "apihelp-query+deletedrevs-extended-description",
+        "params": [
+          "dr",
+          "deletedrevs",
+          "query+deletedrevs"
+        ]
+      }
+    ],
+    "text": "List deleted revisions.\n\nOperates in three modes:\n# List deleted revisions for the given titles, sorted by timestamp.\n# List deleted contributions for the given user, sorted by timestamp (no titles specified).\n# List all deleted revisions in the given namespace, sorted by title and timestamp (no titles specified, druser not set).\n\nCertain parameters only apply to some modes and are ignored in others."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-example-mode1",
+            "params": [
+              "dr",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "List the last deleted revisions of the pages [[Main Page]] and <kbd>Talk:Main Page</kbd>, with content (mode 1)."
+      },
+      "query": "action=query&list=deletedrevs&titles=Main%20Page|Talk%3AMain%20Page&drprop=user|comment|content"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-example-mode2",
+            "params": [
+              "dr",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "List the last 50 deleted contributions by <kbd>Bob</kbd> (mode 2)."
+      },
+      "query": "action=query&list=deletedrevs&druser=Bob&drlimit=50"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-example-mode3-main",
+            "params": [
+              "dr",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "List the first 50 deleted revisions in the main namespace (mode 3)."
+      },
+      "query": "action=query&list=deletedrevs&drdir=newer&drlimit=50"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-example-mode3-talk",
+            "params": [
+              "dr",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "List the first 50 deleted pages in the Talk namespace (mode 3)."
+      },
+      "query": "action=query&list=deletedrevs&drdir=newer&drlimit=50&drnamespace=1&drunique="
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Deletedrevs"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-start",
+            "params": [
+              "dr",
+              "start",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "The timestamp to start enumerating from."
+      },
+      "info": [
+        {
+          "name": "modes",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paraminfo-modes",
+                "params": [
+                  {
+                    "num": 2
+                  },
+                  "1, 2",
+                  "dr"
+                ]
+              }
+            ],
+            "text": "Modes: 1, 2"
+          }
+        }
+      ],
+      "name": "start",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-end",
+            "params": [
+              "dr",
+              "end",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "The timestamp to stop enumerating at."
+      },
+      "info": [
+        {
+          "name": "modes",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paraminfo-modes",
+                "params": [
+                  {
+                    "num": 2
+                  },
+                  "1, 2",
+                  "dr"
+                ]
+              }
+            ],
+            "text": "Modes: 1, 2"
+          }
+        }
+      ],
+      "name": "end",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-direction",
+            "params": [
+              "dr",
+              "dir",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "In which direction to enumerate:"
+      },
+      "info": [
+        {
+          "name": "modes",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paraminfo-modes",
+                "params": [
+                  {
+                    "num": 2
+                  },
+                  "1, 3",
+                  "dr"
+                ]
+              }
+            ],
+            "text": "Modes: 1, 3"
+          }
+        }
+      ],
+      "name": "dir",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-newer",
+                "params": [
+                  "dr",
+                  "dir",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "newer"
+                ]
+              }
+            ],
+            "text": "List oldest first. Note: drstart has to be before drend."
+          },
+          "value": "newer"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "api-help-paramvalue-direction-older",
+                "params": [
+                  "dr",
+                  "dir",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "older"
+                ]
+              }
+            ],
+            "text": "List newest first (default). Note: drstart has to be later than drend."
+          },
+          "value": "older"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-from",
+            "params": [
+              "dr",
+              "from",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "Start listing at this title."
+      },
+      "info": [
+        {
+          "name": "modes",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paraminfo-modes",
+                "params": [
+                  {
+                    "num": 1
+                  },
+                  "3",
+                  "dr"
+                ]
+              }
+            ],
+            "text": "Mode: 3"
+          }
+        }
+      ],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-to",
+            "params": [
+              "dr",
+              "to",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "Stop listing at this title."
+      },
+      "info": [
+        {
+          "name": "modes",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paraminfo-modes",
+                "params": [
+                  {
+                    "num": 1
+                  },
+                  "3",
+                  "dr"
+                ]
+              }
+            ],
+            "text": "Mode: 3"
+          }
+        }
+      ],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-prefix",
+            "params": [
+              "dr",
+              "prefix",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "Search for all page titles that begin with this value."
+      },
+      "info": [
+        {
+          "name": "modes",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paraminfo-modes",
+                "params": [
+                  {
+                    "num": 1
+                  },
+                  "3",
+                  "dr"
+                ]
+              }
+            ],
+            "text": "Mode: 3"
+          }
+        }
+      ],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-unique",
+            "params": [
+              "dr",
+              "unique",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "List only one revision for each page."
+      },
+      "info": [
+        {
+          "name": "modes",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paraminfo-modes",
+                "params": [
+                  {
+                    "num": 1
+                  },
+                  "3",
+                  "dr"
+                ]
+              }
+            ],
+            "text": "Mode: 3"
+          }
+        }
+      ],
+      "name": "unique",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-namespace",
+            "params": [
+              "dr",
+              "namespace",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "Only list pages in this namespace."
+      },
+      "info": [
+        {
+          "name": "modes",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paraminfo-modes",
+                "params": [
+                  {
+                    "num": 1
+                  },
+                  "3",
+                  "dr"
+                ]
+              }
+            ],
+            "text": "Mode: 3"
+          }
+        }
+      ],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-tag",
+            "params": [
+              "dr",
+              "tag",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "Only list revisions tagged with this tag."
+      },
+      "info": [],
+      "name": "tag",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-user",
+            "params": [
+              "dr",
+              "user",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "Only list revisions by this user."
+      },
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-excludeuser",
+            "params": [
+              "dr",
+              "excludeuser",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "Don't list revisions by this user."
+      },
+      "info": [],
+      "name": "excludeuser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-prop",
+            "params": [
+              "dr",
+              "prop",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-comment",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "Adds the comment of the revision."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-content",
+                "params": [
+                  50,
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "content"
+                ]
+              }
+            ],
+            "text": "Adds the content of the revision. For performance reasons, if this option is used, <var>drlimit</var> is enforced to 50."
+          },
+          "value": "content"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-len",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "len"
+                ]
+              }
+            ],
+            "text": "Adds the length (bytes) of the revision."
+          },
+          "value": "len"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-minor",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "minor"
+                ]
+              }
+            ],
+            "text": "Tags if the revision is minor."
+          },
+          "value": "minor"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-parentid",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "parentid"
+                ]
+              }
+            ],
+            "text": "Adds the revision ID of the previous revision to the page."
+          },
+          "value": "parentid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-parsedcomment",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "Adds the parsed comment of the revision."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-revid",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "revid"
+                ]
+              }
+            ],
+            "text": "Adds the revision ID of the deleted revision."
+          },
+          "value": "revid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-sha1",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "sha1"
+                ]
+              }
+            ],
+            "text": "Adds the SHA-1 (base 16) of the revision."
+          },
+          "value": "sha1"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-tags",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "tags"
+                ]
+              }
+            ],
+            "text": "Tags for the revision."
+          },
+          "value": "tags"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-user",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "user"
+                ]
+              }
+            ],
+            "text": "Adds the user who made the revision."
+          },
+          "value": "user"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-userid",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "userid"
+                ]
+              }
+            ],
+            "text": "Adds the ID of the user who made the revision."
+          },
+          "value": "userid"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+deletedrevs-paramvalue-prop-token",
+                "params": [
+                  "dr",
+                  "prop",
+                  "deletedrevs",
+                  "query+deletedrevs",
+                  "token"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Gives the edit token."
+          },
+          "value": "token"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+deletedrevs-param-limit",
+            "params": [
+              50,
+              "dr",
+              "limit",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "The maximum amount of revisions to list. If <var>drprop=content</var> is used, the limit is 50."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "dr",
+              "continue",
+              "deletedrevs",
+              "query+deletedrevs"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+deletedrevs"
+}

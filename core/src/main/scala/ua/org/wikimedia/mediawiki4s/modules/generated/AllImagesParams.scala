@@ -13,74 +13,140 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+allimages` (prefix `ai`). */
+/** Enumerate all images sequentially.
+  *
+  * Parameters of `query+allimages` (prefix `ai`).
+  *
+  * Examples:
+  *   - `action=query&list=allimages&aifrom=B`
+  *   - `action=query&list=allimages&aiprop=user|timestamp|url&aisort=timestamp&aidir=older`
+  *   - `action=query&list=allimages&aimime=image/png|image/gif`
+  *   - `action=query&generator=allimages&gailimit=4&gaifrom=T&prop=imageinfo`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allimages]]
+  */
 final class AllImagesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllImagesParams =
     new AllImagesParams(ParamsSupport.put(underlying, name, value))
 
-  /** `aisort`: enum; default `name`. */
+  /** Property to sort by.
+    *
+    * `aisort`: enum; default `name`.
+    */
   def sort(value: AllImagesParams.Sort): AllImagesParams =
     withParam("aisort", ParamValue.Single(value.wire))
 
-  /** `aidir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `aidir`: enum; default `ascending`.
+    */
   def dir(value: AllImagesParams.Dir): AllImagesParams =
     withParam("aidir", ParamValue.Single(value.wire))
 
-  /** `aifrom`: string. */
+  /** The image title to start enumerating from. Can only be used with aisort=name.
+    *
+    * `aifrom`: string.
+    */
   def from(value: String): AllImagesParams = withParam("aifrom", ParamValue.Single(value))
 
-  /** `aito`: string. */
+  /** The image title to stop enumerating at. Can only be used with aisort=name.
+    *
+    * `aito`: string.
+    */
   def to(value: String): AllImagesParams = withParam("aito", ParamValue.Single(value))
 
-  /** `aicontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `aicontinue`: string.
+    */
   def continue(value: String): AllImagesParams = withParam("aicontinue", ParamValue.Single(value))
 
-  /** `aistart`: timestamp. */
+  /** The timestamp to start enumerating from. Can only be used with aisort=timestamp.
+    *
+    * `aistart`: timestamp.
+    */
   def start(value: Instant): AllImagesParams =
     withParam("aistart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `aiend`: timestamp. */
+  /** The timestamp to end enumerating. Can only be used with aisort=timestamp.
+    *
+    * `aiend`: timestamp.
+    */
   def end(value: Instant): AllImagesParams =
     withParam("aiend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `aiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which file information to get.
+    *
+    * `aiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `timestamp|url`.
     */
   @varargs
   def prop(values: AllImagesParams.Prop*): AllImagesParams =
     withParam("aiprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `aiprefix`: string. */
+  /** Search for all image titles that begin with this value. Can only be used with aisort=name.
+    *
+    * `aiprefix`: string.
+    */
   def prefix(value: String): AllImagesParams = withParam("aiprefix", ParamValue.Single(value))
 
-  /** `aiminsize`: integer. */
+  /** Limit to images with at least this many bytes.
+    *
+    * `aiminsize`: integer.
+    */
   def minsize(value: Long): AllImagesParams =
     withParam("aiminsize", ParamValue.Single(value.toString))
 
-  /** `aimaxsize`: integer. */
+  /** Limit to images with at most this many bytes.
+    *
+    * `aimaxsize`: integer.
+    */
   def maxsize(value: Long): AllImagesParams =
     withParam("aimaxsize", ParamValue.Single(value.toString))
 
-  /** `aisha1`: string. */
+  /** SHA1 hash of image. Overrides aisha1base36.
+    *
+    * `aisha1`: string.
+    */
   def sha1(value: String): AllImagesParams = withParam("aisha1", ParamValue.Single(value))
 
-  /** `aisha1base36`: string. */
+  /** SHA1 hash of image in base 36 (used in MediaWiki).
+    *
+    * `aisha1base36`: string.
+    */
   def sha1base36(value: String): AllImagesParams =
     withParam("aisha1base36", ParamValue.Single(value))
 
-  /** `aiuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Only return files where the last version was uploaded by this user. Can only be used with
+    * aisort=timestamp. Cannot be used together with aifilterbots.
+    *
+    * `aiuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def user(value: String): AllImagesParams = withParam("aiuser", ParamValue.Single(value))
 
-  /** `aifilterbots`: enum; default `all`. */
+  /** How to filter files uploaded by bots. Can only be used with aisort=timestamp. Cannot be used
+    * together with aiuser.
+    *
+    * `aifilterbots`: enum; default `all`.
+    */
   def filterbots(value: AllImagesParams.Filterbots): AllImagesParams =
     withParam("aifilterbots", ParamValue.Single(value.wire))
 
-  /** `aimime`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** What MIME types to search for, e.g. `image/jpeg`.
+    *
+    * `aimime`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def mime(values: String*): AllImagesParams = withParam("aimime", ParamValue.Multi(values))
 
-  /** `ailimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many images in total to return.
+    *
+    * `ailimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): AllImagesParams = withParam("ailimit", ParamValue.Single(n.toString))
 
   /** `ailimit` = `max`: the highest limit the user may use. */
@@ -198,23 +264,86 @@ object AllImagesParams:
 
   /** Values of `aiprop`. */
   enum Prop extends WireValue:
+    /** Adds whether the file is on the MediaWiki:Bad image list */
     case Badfile
+
+    /** Adds the bit depth of the version. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Bitdepth
+
+    /** Adds the canonical title of the file. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Canonicaltitle
+
+    /** Comment on the version. If the comment has been revision deleted, a `commenthidden` property
+      * will be returned.
+      */
     case Comment
+
+    /** Lists file format generic metadata for the version of the file. If the file has been
+      * revision deleted, a `filehidden` property will be returned.
+      */
     case Commonmetadata
+
+    /** Alias for size. */
     case Dimensions
+
+    /** Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the
+      * file has been revision deleted, a `filehidden` property will be returned.
+      */
     case Extmetadata
+
+    /** Adds the media type of the file. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Mediatype
+
+    /** Lists Exif metadata for the version of the file. If the file has been revision deleted, a
+      * `filehidden` property will be returned.
+      */
     case Metadata
+
+    /** Adds MIME type of the file. If the file has been revision deleted, a `filehidden` property
+      * will be returned.
+      */
     case Mime
+
+    /** Parse the comment on the version. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** Adds SHA-1 hash for the file. If the file has been revision deleted, a `filehidden` property
+      * will be returned.
+      */
     case Sha1
+
+    /** Adds the size of the file in bytes and the height, width and page count (if applicable). */
     case Size
+
+    /** Adds thumbnail URLs of the file. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Thumburls
+
+    /** Adds timestamp for the uploaded version. */
     case Timestamp
+
+    /** Gives URL to the file and the description page. If the file has been revision deleted, a
+      * `filehidden` property will be returned.
+      */
     case Url
+
+    /** Adds the user who uploaded each file version. If the user has been revision deleted, a
+      * `userhidden` property will be returned.
+      */
     case User
+
+    /** Add the ID of the user that uploaded each file version. If the user has been revision
+      * deleted, a `userhidden` property will be returned.
+      */
     case Userid
     def wire: String = AllImagesParams.Prop.wires(ordinal)
 

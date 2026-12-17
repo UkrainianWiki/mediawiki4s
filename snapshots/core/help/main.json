@@ -1,0 +1,494 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-main-summary",
+        "params": [
+          "",
+          "main",
+          "main"
+        ]
+      },
+      {
+        "key": "apihelp-main-extended-description",
+        "params": [
+          "",
+          "main",
+          "main"
+        ]
+      }
+    ],
+    "text": "\n\n<div class=\"hlist plainlinks api-main-links\">\n* [[mw:Special:MyLanguage/API:Main_page|Documentation]]\n* [[mw:Special:MyLanguage/API:Etiquette|Etiquette & usage guidelines]]\n* [[mw:Special:MyLanguage/API:FAQ|FAQ]]\n* [https://lists.wikimedia.org/postorius/lists/mediawiki-api.lists.wikimedia.org/ Mailing list]\n* [https://lists.wikimedia.org/postorius/lists/mediawiki-api-announce.lists.wikimedia.org/ API Announcements]\n* [https://phabricator.wikimedia.org/maniphest/query/GebfyV4uCaLd/#R Bugs & requests]\n</div>\n<strong>Status:</strong> The MediaWiki API is a mature and stable interface that is actively supported and improved. While we try to avoid it, we may occasionally need to make breaking changes; subscribe to [https://lists.wikimedia.org/hyperkitty/list/mediawiki-api-announce@lists.wikimedia.org/ the mediawiki-api-announce mailing list] for notice of updates.\n\n<strong>Erroneous requests:</strong> When erroneous requests are sent to the API, an HTTP header will be sent with the key \"MediaWiki-API-Error\" and then both the value of the header and the error code sent back will be set to the same value. For more information see [[mw:Special:MyLanguage/API:Errors_and_warnings|API: Errors and warnings]].\n\n<p class=\"mw-apisandbox-link\"><strong>Testing:</strong> For ease of testing API requests, see [[Special:ApiSandbox]].</p>"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-example-main",
+            "params": [
+              "",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Help for the main module."
+      },
+      "query": "action=help"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-help-example-recursive",
+            "params": [
+              "",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "All help in one page."
+      },
+      "query": "action=help&recursivesubmodules=1"
+    }
+  ],
+  "helpurls": [],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-action",
+            "params": [
+              "",
+              "action",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "action",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-format",
+            "params": [
+              "",
+              "format",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": ""
+      },
+      "info": [],
+      "name": "format",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-maxlag",
+            "params": [
+              "",
+              "maxlag",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Maximum lag can be used when MediaWiki is installed on a database replicated cluster. To save actions causing any more site replication lag, this parameter can make the client wait until the replication lag is less than the specified value. In case of excessive lag, error code <samp>maxlag</samp> is returned with a message like <samp>Waiting for $host: $lag seconds lagged</samp>.<br />See [[mw:Special:MyLanguage/Manual:Maxlag_parameter|Manual: Maxlag parameter]] for more information."
+      },
+      "info": [],
+      "name": "maxlag",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-smaxage",
+            "params": [
+              "",
+              "smaxage",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Set the <code>s-maxage</code> HTTP cache control header to this many seconds. Errors are never cached."
+      },
+      "info": [],
+      "name": "smaxage",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-maxage",
+            "params": [
+              "",
+              "maxage",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Set the <code>max-age</code> HTTP cache control header to this many seconds. Errors are never cached."
+      },
+      "info": [],
+      "name": "maxage",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-assert",
+            "params": [
+              "",
+              "assert",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Verify that the user is logged in (including possibly as a temporary user) if set to <kbd>user</kbd>, <em>not</em> logged in if set to <kbd>anon</kbd>, or has the bot user right if <kbd>bot</kbd>."
+      },
+      "info": [],
+      "name": "assert",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-assertuser",
+            "params": [
+              "",
+              "assertuser",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Verify the current user is the named user."
+      },
+      "info": [],
+      "name": "assertuser",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-requestid",
+            "params": [
+              "",
+              "requestid",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Any value given here will be included in the response. May be used to distinguish requests."
+      },
+      "info": [],
+      "name": "requestid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-servedby",
+            "params": [
+              "",
+              "servedby",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Include the hostname that served the request in the results."
+      },
+      "info": [],
+      "name": "servedby",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-curtimestamp",
+            "params": [
+              "",
+              "curtimestamp",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Include the current timestamp in the result."
+      },
+      "info": [],
+      "name": "curtimestamp",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-responselanginfo",
+            "params": [
+              "",
+              "responselanginfo",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Include the languages used for <var>uselang</var> and <var>errorlang</var> in the result."
+      },
+      "info": [],
+      "name": "responselanginfo",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-origin",
+            "params": [
+              "",
+              "origin",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "When accessing the API using a cross-domain AJAX request (CORS), set this to the originating domain. This must be included in any pre-flight request, and therefore must be part of the request URI (not the POST body).\n\nFor authenticated requests, this must match one of the origins in the <code>Origin</code> header exactly, so it has to be set to something like <kbd>https://en.wikipedia.org</kbd> or <kbd>https://meta.wikimedia.org</kbd>. If this parameter does not match the <code>Origin</code> header, a 403 response will be returned. If this parameter matches the <code>Origin</code> header and the origin is allowed, the <code>Access-Control-Allow-Origin</code> and <code>Access-Control-Allow-Credentials</code> headers will be set.\n\nFor non-authenticated requests, specify the value <kbd>*</kbd>. This will cause the <code>Access-Control-Allow-Origin</code> header to be set, but <code>Access-Control-Allow-Credentials</code> will be <code>false</code> and all user-specific data will be restricted."
+      },
+      "info": [],
+      "name": "origin",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-uselang",
+            "params": [
+              "",
+              "uselang",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Language to use for message translations. <kbd>[[Special:ApiHelp/query+siteinfo|action=query&meta=siteinfo&siprop=languages]]</kbd> returns a list of language codes. You can specify <kbd>user</kbd> to use the current user's language preference or <kbd>content</kbd> to use this wiki's content language."
+      },
+      "info": [],
+      "name": "uselang",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-variant",
+            "params": [
+              "",
+              "variant",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Variant of the language. Only works if the base language supports variant conversion."
+      },
+      "info": [],
+      "name": "variant",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-errorformat",
+            "params": [
+              "",
+              "errorformat",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Format to use for warning and error text output"
+      },
+      "info": [],
+      "name": "errorformat",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-main-paramvalue-errorformat-bc",
+                "params": [
+                  "",
+                  "errorformat",
+                  "main",
+                  "main",
+                  "bc"
+                ]
+              }
+            ],
+            "text": "Format used prior to MediaWiki 1.29. <var>errorlang</var> and <var>errorsuselocal</var> are ignored."
+          },
+          "value": "bc"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-main-paramvalue-errorformat-html",
+                "params": [
+                  "",
+                  "errorformat",
+                  "main",
+                  "main",
+                  "html"
+                ]
+              }
+            ],
+            "text": "HTML"
+          },
+          "value": "html"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-main-paramvalue-errorformat-none",
+                "params": [
+                  "",
+                  "errorformat",
+                  "main",
+                  "main",
+                  "none"
+                ]
+              }
+            ],
+            "text": "No text output, only the error codes."
+          },
+          "value": "none"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-main-paramvalue-errorformat-plaintext",
+                "params": [
+                  "",
+                  "errorformat",
+                  "main",
+                  "main",
+                  "plaintext"
+                ]
+              }
+            ],
+            "text": "Wikitext with HTML tags removed and entities replaced."
+          },
+          "value": "plaintext"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-main-paramvalue-errorformat-raw",
+                "params": [
+                  "",
+                  "errorformat",
+                  "main",
+                  "main",
+                  "raw"
+                ]
+              }
+            ],
+            "text": "Message key and parameters."
+          },
+          "value": "raw"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-main-paramvalue-errorformat-wikitext",
+                "params": [
+                  "",
+                  "errorformat",
+                  "main",
+                  "main",
+                  "wikitext"
+                ]
+              }
+            ],
+            "text": "Unparsed wikitext."
+          },
+          "value": "wikitext"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-errorlang",
+            "params": [
+              "",
+              "errorlang",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "Language to use for warnings and errors. <kbd>[[Special:ApiHelp/query+siteinfo|action=query&meta=siteinfo&siprop=languages]]</kbd> returns a list of language codes. Specify <kbd>content</kbd> to use this wiki's content language or <kbd>uselang</kbd> to use the same value as the <var>uselang</var> parameter."
+      },
+      "info": [],
+      "name": "errorlang",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-errorsuselocal",
+            "params": [
+              "",
+              "errorsuselocal",
+              "main",
+              "main"
+            ]
+          }
+        ],
+        "text": "If given, error texts will use locally-customized messages from the MediaWiki namespace."
+      },
+      "info": [],
+      "name": "errorsuselocal",
+      "values": []
+    }
+  ],
+  "path": "main"
+}

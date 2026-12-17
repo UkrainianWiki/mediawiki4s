@@ -313,6 +313,11 @@ abstract class GeneratedSetBehaviours(
     }
   }
 
+  it should "have a help file for every module of the set when the set has help" in {
+    if snapshot.hasHelp then
+      snapshot.paths.foreach(p => withClue(p)(snapshot.help(p)("path").str shouldBe p))
+  }
+
 object GeneratedSetBehaviours:
 
   private[modules] def parametersOf(i: ModuleInfo): List[ParameterInfo] =

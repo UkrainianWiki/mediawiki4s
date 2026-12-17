@@ -13,7 +13,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+allrevisions` (prefix `arv`). */
+/** List all revisions.
+  *
+  * Parameters of `query+allrevisions` (prefix `arv`).
+  *
+  * Examples:
+  *   - `action=query&list=allrevisions&arvuser=Example&arvlimit=50`
+  *   - `action=query&list=allrevisions&arvdir=newer&arvlimit=50`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allrevisions]]
+  */
 final class AllRevisionsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): AllRevisionsParams =
@@ -22,14 +32,21 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   private def without(name: String): AllRevisionsParams =
     new AllRevisionsParams(ParamsSupport.drop(underlying, name))
 
-  /** `arvprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to get for each revision.
+    *
+    * `arvprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|timestamp|flags|comment|user`.
     */
   @varargs
   def prop(values: AllRevisionsParams.Prop*): AllRevisionsParams =
     withParam("arvprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `arvslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Which revision slots to return data for, when slot-related properties are included in
+    * `arvprops`. If omitted, data from the `main` slot will be returned in a backwards-compatible
+    * format.
+    *
+    * `arvslots`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def slots(values: (String | AllRevisionsParams.Slots)*): AllRevisionsParams =
     withParam("arvslots", ParamValue.Multi(values.map(ParamsSupport.wire)))
@@ -37,13 +54,21 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   /** `arvslots` = `*`: every value. */
   def slotsAll(): AllRevisionsParams = withParam("arvslots", ParamValue.Single("*"))
 
-  /** `arvlimit`: limit; from 1 to 500 (5000 with `apihighlimits`). */
+  /** Limit how many revisions will be returned. If `arvprop=content`, `arvprop=parsetree`,
+    * `arvdiffto` or `arvdifftotext` is used, the limit is 50. If `arvparse` is used, the limit is 1.
+    *
+    * `arvlimit`: limit; from 1 to 500 (5000 with `apihighlimits`).
+    */
   def limit(n: Int): AllRevisionsParams = withParam("arvlimit", ParamValue.Single(n.toString))
 
   /** `arvlimit` = `max`: the highest limit the user may use. */
   def limitMax(): AllRevisionsParams = withParam("arvlimit", ParamValue.Single("max"))
 
-  /** `arvexpandtemplates`: boolean. */
+  /** Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` instead. Expand templates in
+    * revision content (requires arvprop=content).
+    *
+    * `arvexpandtemplates`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def expandtemplates(): AllRevisionsParams = withParam("arvexpandtemplates", ParamValue.Flag)
 
@@ -52,7 +77,12 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   def expandtemplates(on: Boolean): AllRevisionsParams =
     if on then withParam("arvexpandtemplates", ParamValue.Flag) else without("arvexpandtemplates")
 
-  /** `arvgeneratexml`: boolean. */
+  /** Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` or
+    * `[[Special:ApiHelp/parse|action=parse]]` instead. Generate XML parse tree for revision content
+    * (requires arvprop=content).
+    *
+    * `arvgeneratexml`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def generatexml(): AllRevisionsParams = withParam("arvgeneratexml", ParamValue.Flag)
 
@@ -61,7 +91,11 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   def generatexml(on: Boolean): AllRevisionsParams =
     if on then withParam("arvgeneratexml", ParamValue.Flag) else without("arvgeneratexml")
 
-  /** `arvparse`: boolean. */
+  /** Use `[[Special:ApiHelp/parse|action=parse]]` instead. Parse revision content (requires
+    * `arvprop=content`). For performance reasons, if this option is used, `arvlimit` is enforced to 1.
+    *
+    * `arvparse`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def parse(): AllRevisionsParams = withParam("arvparse", ParamValue.Flag)
 
@@ -70,19 +104,37 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   def parse(on: Boolean): AllRevisionsParams =
     if on then withParam("arvparse", ParamValue.Flag) else without("arvparse")
 
-  /** `arvsection`: string. */
+  /** Only retrieve the content of the section with this identifier.
+    *
+    * `arvsection`: string.
+    */
   def section(value: String): AllRevisionsParams = withParam("arvsection", ParamValue.Single(value))
 
-  /** `arvdiffto`: string. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Revision ID to diff each revision
+    * to. Use `prev`, `next` and `cur` for the previous, next and current revision respectively. For
+    * performance reasons, if this option is used, `arvlimit` is enforced to 50.
+    *
+    * `arvdiffto`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def diffto(value: String): AllRevisionsParams = withParam("arvdiffto", ParamValue.Single(value))
 
-  /** `arvdifftotext`: string. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Text to diff each revision to. Only
+    * diffs a limited number of revisions. Overrides `arvdiffto`. If `arvsection` is set, only that
+    * section will be diffed against this text. For performance reasons, if this option is used,
+    * `arvlimit` is enforced to 50.
+    *
+    * `arvdifftotext`: string.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def difftotext(value: String): AllRevisionsParams =
     withParam("arvdifftotext", ParamValue.Single(value))
 
-  /** `arvdifftotextpst`: boolean. */
+  /** Use `[[Special:ApiHelp/compare|action=compare]]` instead. Perform a pre-save transform on the
+    * text before diffing it. Only valid when used with `arvdifftotext`.
+    *
+    * `arvdifftotextpst`: boolean.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def difftotextpst(): AllRevisionsParams = withParam("arvdifftotextpst", ParamValue.Flag)
 
@@ -91,15 +143,24 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   def difftotextpst(on: Boolean): AllRevisionsParams =
     if on then withParam("arvdifftotextpst", ParamValue.Flag) else without("arvdifftotextpst")
 
-  /** `arvcontentformat`: enum. */
+  /** Serialization format used for `arvdifftotext` and expected for output of content.
+    *
+    * `arvcontentformat`: enum.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def contentformat(value: String | AllRevisionsParams.Contentformat): AllRevisionsParams =
     withParam("arvcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `arvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Only list revisions by this user.
+    *
+    * `arvuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def user(value: String): AllRevisionsParams = withParam("arvuser", ParamValue.Single(value))
 
-  /** `arvnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list pages in this namespace.
+    *
+    * `arvnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): AllRevisionsParams =
     withParam("arvnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -107,34 +168,57 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   /** `arvnamespace` = `*`: every value. */
   def namespaceAll(): AllRevisionsParams = withParam("arvnamespace", ParamValue.Single("*"))
 
-  /** `arvstart`: timestamp. */
+  /** The timestamp to start enumerating from.
+    *
+    * `arvstart`: timestamp.
+    */
   def start(value: Instant): AllRevisionsParams =
     withParam("arvstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `arvend`: timestamp. */
+  /** The timestamp to stop enumerating at.
+    *
+    * `arvend`: timestamp.
+    */
   def end(value: Instant): AllRevisionsParams =
     withParam("arvend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `arvdir`: enum; default `older`. */
+  /** In which direction to enumerate.
+    *
+    * `arvdir`: enum; default `older`.
+    */
   def dir(value: AllRevisionsParams.Dir): AllRevisionsParams =
     withParam("arvdir", ParamValue.Single(value.wire))
 
-  /** `arvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`. */
+  /** Don't list revisions by this user.
+    *
+    * `arvexcludeuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
+    */
   def excludeuser(value: String): AllRevisionsParams =
     withParam("arvexcludeuser", ParamValue.Single(value))
 
-  /** `arvcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `arvcontinue`: string.
+    */
   def continue(value: String): AllRevisionsParams =
     withParam("arvcontinue", ParamValue.Single(value))
 
-  /** `arvgeneratetitles`: boolean. */
+  /** When being used as a generator, generate titles rather than revision IDs.
+    *
+    * `arvgeneratetitles`: boolean.
+    */
   def generatetitles(): AllRevisionsParams = withParam("arvgeneratetitles", ParamValue.Flag)
 
   /** `arvgeneratetitles` when `on`, else left out. */
   def generatetitles(on: Boolean): AllRevisionsParams =
     if on then withParam("arvgeneratetitles", ParamValue.Flag) else without("arvgeneratetitles")
 
-  /** `arvcontentformat-{slot}`: enum. */
+  /** Content serialization format used for output of content.
+    *
+    * `arvcontentformat-{slot}`: enum.
+    */
   def contentformatSlot(
       slot: String,
       value: String | AllRevisionsParams.ContentformatSlot
@@ -263,21 +347,71 @@ object AllRevisionsParams:
 
   /** Values of `arvprop`. */
   enum Prop extends WireValue:
+    /** Comment by the user for the revision. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Comment
+
+    /** Content of each revision slot. If the content has been revision deleted, a `texthidden`
+      * property will be returned. For performance reasons, if this option is used, `arvlimit` is
+      * enforced to 50.
+      */
     case Content
+
+    /** Content model ID of each revision slot. */
     case Contentmodel
+
+    /** Revision flags (minor). */
     case Flags
+
+    /** The ID of the revision. */
     case Ids
+
+    /** Parsed comment by the user for the revision. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** List content slot roles that exist in the revision. */
     case Roles
+
+    /** SHA-1 (base 16) of the revision. If the content has been revision deleted, a `sha1hidden`
+      * property will be returned.
+      */
     case Sha1
+
+    /** Length (bytes) of the revision. */
     case Size
+
+    /** SHA-1 (base 16) of each revision slot. If the content has been revision deleted, a
+      * `sha1hidden` property will be returned.
+      */
     case Slotsha1
+
+    /** Length (bytes) of each revision slot. */
     case Slotsize
+
+    /** Tags for the revision. */
     case Tags
+
+    /** The timestamp of the revision. */
     case Timestamp
+
+    /** User that made the revision. If the user has been revision deleted, a `userhidden` property
+      * will be returned.
+      */
     case User
+
+    /** User ID of the revision creator. If the user has been revision deleted, a `userhidden`
+      * property will be returned.
+      */
     case Userid
+
+    /** Deprecated. Use `[[Special:ApiHelp/expandtemplates|action=expandtemplates]]` or
+      * `[[Special:ApiHelp/parse|action=parse]]` instead. The XML parse tree of revision content
+      * (requires content model `wikitext`). For performance reasons, if this option is used,
+      * `arvlimit` is enforced to 50.
+      */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Parsetree
     def wire: String = AllRevisionsParams.Prop.wires(ordinal)
@@ -368,7 +502,10 @@ object AllRevisionsParams:
 
   /** Values of `arvdir`. */
   enum Dir extends WireValue:
+    /** List oldest first. Note: arvstart has to be before arvend. */
     case Newer
+
+    /** List newest first (default). Note: arvstart has to be later than arvend. */
     case Older
     def wire: String = AllRevisionsParams.Dir.wires(ordinal)
 

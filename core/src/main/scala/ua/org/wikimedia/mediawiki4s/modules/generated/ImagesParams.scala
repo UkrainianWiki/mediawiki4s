@@ -11,26 +11,50 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+images` (prefix `im`). */
+/** Returns all files contained on the given pages.
+  *
+  * Parameters of `query+images` (prefix `im`).
+  *
+  * Examples:
+  *   - `action=query&prop=images&titles=Main%20Page`
+  *   - `action=query&generator=images&titles=Main%20Page&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Images]]
+  */
 final class ImagesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ImagesParams =
     new ImagesParams(ParamsSupport.put(underlying, name, value))
 
-  /** `imlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many files to return.
+    *
+    * `imlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): ImagesParams = withParam("imlimit", ParamValue.Single(n.toString))
 
   /** `imlimit` = `max`: the highest limit the user may use. */
   def limitMax(): ImagesParams = withParam("imlimit", ParamValue.Single("max"))
 
-  /** `imcontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `imcontinue`: string.
+    */
   def continue(value: String): ImagesParams = withParam("imcontinue", ParamValue.Single(value))
 
-  /** `imimages`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list these files. Useful for checking whether a certain page has a certain file.
+    *
+    * `imimages`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def images(values: String*): ImagesParams = withParam("imimages", ParamValue.Multi(values))
 
-  /** `imdir`: enum; default `ascending`. */
+  /** The direction in which to list.
+    *
+    * `imdir`: enum; default `ascending`.
+    */
   def dir(value: ImagesParams.Dir): ImagesParams = withParam("imdir", ParamValue.Single(value.wire))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

@@ -9,16 +9,31 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 
-/** Parameters of `filerevert`. */
+/** Revert a file to an old version.
+  *
+  * Parameters of `filerevert`.
+  *
+  * Examples: -
+  * `action=filerevert&filename=Wiki.png&comment=Revert&archivename=20110305152740!Wiki.png&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Filerevert]]
+  */
 final class FileRevertParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): FileRevertParams =
     new FileRevertParams(ParamsSupport.put(underlying, name, value))
 
-  /** `comment`: string; default empty. */
+  /** Upload comment.
+    *
+    * `comment`: string; default empty.
+    */
   def comment(value: String): FileRevertParams = withParam("comment", ParamValue.Single(value))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): FileRevertParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -39,7 +54,13 @@ final class FileRevertParams private (private val underlying: Vector[(String, Pa
 
 object FileRevertParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param filename
+    *   Target filename, without the File: prefix.
+    * @param archivename
+    *   Archive name of the revision to revert to.
+    */
   def apply(filename: String, archivename: String): FileRevertParams =
     new FileRevertParams(
       Vector(

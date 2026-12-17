@@ -13,7 +13,23 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+samples` (prefix `sm`). */
+/** Lists samples of the wiki, in the order of their titles.
+  *
+  * To change one, see [[SampleeditParams]]; the old format is [[OldlistParams]]. A sample can be
+  * read:
+  *
+  * - by its *title*,
+  * - by its `pageid`, or
+  * - through [the samples page](https://www.mediawiki.org/wiki/API:Samples).
+  *
+  * Parameters of `query+samples` (prefix `sm`).
+  *
+  * Examples:
+  * - `action=query&list=samples&smlimit=10`
+  * - `action=query&list=samples&smnamespace=0&smtitle=Example`
+  *
+  * @see [[https://www.mediawiki.org/wiki/API:Samples]]
+  */
 final class SamplesParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): SamplesParams =
@@ -22,13 +38,19 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   private def without(name: String): SamplesParams =
     new SamplesParams(ParamsSupport.drop(underlying, name))
 
-  /** `smtitle`: string; at most 255 bytes. */
+  /** The title to start from.
+    *
+    * `smtitle`: string; at most 255 bytes.
+    */
   def title(value: String): SamplesParams = withParam("smtitle", ParamValue.Single(value))
 
   /** `smpageid`: integer; at least 1. */
   def pageid(value: Long): SamplesParams = withParam("smpageid", ParamValue.Single(value.toString))
 
-  /** `smnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list samples in these namespaces.
+    *
+    * `smnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): SamplesParams =
     withParam("smnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -43,7 +65,10 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   def `type`(values: SamplesParams.Type*): SamplesParams =
     withParam("smtype", ParamValue.Multi(values.map(_.wire)))
 
-  /** `smlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many samples to return.
+    *
+    * `smlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): SamplesParams = withParam("smlimit", ParamValue.Single(n.toString))
 
   /** `smlimit` = `max`: the highest limit the user may use. */
@@ -53,7 +78,10 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   def start(value: Instant): SamplesParams =
     withParam("smstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `smexport`: boolean. */
+  /** Export the listed samples as well.
+    *
+    * `smexport`: boolean.
+    */
   def `export`(): SamplesParams = withParam("smexport", ParamValue.Flag)
 
   /** `smexport` when `on`, else left out. */
@@ -95,7 +123,21 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   @deprecated("Deprecated in the MediaWiki API.", "")
   def oldkey(value: String): SamplesParams = withParam("smoldkey", ParamValue.Single(value))
 
-  /** `smcontentformat-{slot}`: enum. */
+  /** Which properties to get.
+    *
+    * `smprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+    * `ids|title`.
+    *
+    * May only be used with a single page.
+    */
+  @varargs
+  def prop(values: SamplesParams.Prop*): SamplesParams =
+    withParam("smprop", ParamValue.Multi(values.map(_.wire)))
+
+  /** The format of the content of the slot.
+    *
+    * `smcontentformat-{slot}`: enum.
+    */
   def contentformatSlot(slot: String, value: String | SamplesParams.ContentformatSlot): SamplesParams =
     withParam("smcontentformat-" + slot, ParamValue.Single(ParamsSupport.wire(value)))
 
@@ -152,6 +194,7 @@ object SamplesParams:
       ParamMeta("wait", "smwait", "string"),
       ParamMeta("user", "smuser", "user", multi = true),
       ParamMeta("oldkey", "smoldkey", "string", deprecated = true),
+      ParamMeta("prop", "smprop", "enum", multi = true, values = Vector("ids", "title")),
       ParamMeta("contentformat-{slot}", "smcontentformat-{slot}", "enum", templated = true, values = Vector("text/x-wiki"), open = true)
     )
   )
@@ -229,6 +272,20 @@ object SamplesParams:
   object OffsetDir:
     private val wires: Array[String] =
       Array("fwd", "rev")
+
+  /** Values of `smprop`. */
+  enum Prop extends WireValue:
+    /** Only the id. */
+    case Ids
+    /** The title and the namespace of the page, as the wiki shows them in its lists, with every
+      * prefix of the namespace kept as it is written.
+      */
+    case Title
+    def wire: String = SamplesParams.Prop.wires(ordinal)
+
+  object Prop:
+    private val wires: Array[String] =
+      Array("ids", "title")
 
   /** Values of `smcontentformat-{slot}`; any other value through `Other`. */
   enum ContentformatSlot extends WireValue:

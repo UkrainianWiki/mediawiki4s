@@ -194,12 +194,68 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     listing(dir) shouldBe Set("aparams.scala")
   }
 
+  private val Resource = DocsResource.Mark + "\"x\"}\n"
+
+  private def refusedResource(file: Path, content: String, mentions: String*): Unit =
+    val before = state(file.getParent.getParent)
+    val e = the[GenerationError] thrownBy Output.apply(Output.planResource(file, content))
+    mentions.foreach(m => e.getMessage should include(m))
+    state(file.getParent.getParent) shouldBe before
+
+  "planResource" should "write the file, creating its directory, and not rewrite the same bytes" in {
+    val file = temp().resolve("a").resolve("docs.json")
+    Output.apply(Output.planResource(file, Resource))
+    text(file) shouldBe Resource
+    Files.setLastModifiedTime(file, FileTime.fromMillis(1000))
+    Output.apply(Output.planResource(file, Resource))
+    Files.getLastModifiedTime(file).toMillis shouldBe 1000
+    Output.apply(Output.planResource(file, DocsResource.Mark + "\"y\"}\n"))
+    text(file) shouldBe DocsResource.Mark + "\"y\"}\n"
+  }
+
+  it should "refuse content without the generator's mark" in {
+    val file = temp().resolve("docs.json")
+    refusedResource(file, "{\"x\": 1}\n", "docs.json")
+    refusedResource(file, " " + Resource, "docs.json")
+  }
+
+  it should "refuse a file it did not write" in {
+    val file = Files.writeString(temp().resolve("docs.json"), "{\"mine\": true}\n")
+    refusedResource(file, Resource, "docs.json")
+    text(file) shouldBe "{\"mine\": true}\n"
+  }
+
+  it should "refuse a symbolic link in the place of the file, or as its directory" in {
+    val dir = temp()
+    val target = Files.writeString(temp().resolve("t.json"), Resource)
+    linkTo(dir.resolve("docs.json"), target)
+    refusedResource(dir.resolve("docs.json"), Resource, "docs.json")
+    val parent = temp().getParent
+    val outside = Files.createDirectory(parent.resolve("outside"))
+    linkTo(parent.resolve("link"), outside)
+    val e =
+      the[GenerationError] thrownBy Output.planResource(parent.resolve("link/docs.json"), Resource)
+    e.getMessage should include("link")
+    listing(outside) shouldBe empty
+  }
+
+  it should "refuse a directory in the place of the file, and a file in the place of its directory" in {
+    val dir = temp()
+    Files.createDirectories(dir.resolve("docs.json"))
+    refusedResource(dir.resolve("docs.json"), Resource, "docs.json")
+    val file = Files.writeString(temp().resolve("f"), "x")
+    the[GenerationError] thrownBy Output.planResource(file.resolve("docs.json"), Resource)
+    the[GenerationError] thrownBy Output.planResource(file.resolve("d/docs.json"), Resource)
+    text(file) shouldBe "x"
+  }
+
   "Main.generate" should "write each set to its output and its test output" in {
     val root = sampleRoot()
     val warnings = Main.generate(root)
     warnings shouldBe empty
     Files.isRegularFile(root.resolve("out-main/SamplesParams.scala")) shouldBe true
     Files.isRegularFile(root.resolve("out-test/SampleRegistryExamples.scala")) shouldBe true
+    text(root.resolve("out-docs/docs.json")) should startWith(DocsResource.Mark)
     listing(root.resolve("out-main")) should contain("SampleRegistry.scala")
     val before = state(root)
     Main.generate(root)
@@ -259,13 +315,21 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     val config = root.resolve("snapshots/zzz/set.json")
     Files.writeString(
       config,
-      text(config).replace("out-main", "z-main").replace("out-test", "z-test")
+      text(config)
+        .replace("out-main", "z-main")
+        .replace("out-test", "z-test")
+        .replace("out-docs", "z-docs")
     )
     // a second module whose class name clashes with another one of the same set
     val modules = root.resolve("snapshots/zzz/modules")
     val clash = text(modules.resolve("query+samples.json"))
       .replace("\"path\": \"query+samples\"", "\"path\": \"samples\"")
     Files.writeString(modules.resolve("samples.json"), clash)
+    // the golden set has help, so the new module needs a help file of its own
+    val help = root.resolve("snapshots/zzz/help")
+    val clashHelp = text(help.resolve("query+samples.json"))
+      .replace("\"path\": \"query+samples\"", "\"path\": \"samples\"")
+    Files.writeString(help.resolve("samples.json"), clashHelp)
     val manifestFile = root.resolve("snapshots/zzz/manifest.json")
     val listed = ujson.read(text(manifestFile))
     listed("modules").arr += ujson.Str("samples")
@@ -282,7 +346,10 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     val config = root.resolve("snapshots/zzz/set.json")
     Files.writeString(
       config,
-      text(config).replace("out-main", "z-main").replace("out-test", "z-test")
+      text(config)
+        .replace("out-main", "z-main")
+        .replace("out-test", "z-test")
+        .replace("out-docs", "z-docs")
     )
     Files.createDirectories(root.resolve("z-main"))
     Files.writeString(root.resolve("z-main/Mine.scala"), "class Mine\n")
@@ -307,6 +374,56 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     linkTo(root.resolve("out-main"), outside)
     the[GenerationError] thrownBy Main.generate(root)
     listing(outside) shouldBe empty
+  }
+
+  it should "refuse a docsOutput outside the repository or through a link, writing nothing" in {
+    for out <- Seq("../outside", "/abs/out", "a/../../outside", "", ".") do
+      val root = sampleRoot(docsOutput = out)
+      val before = state(root.getParent)
+      val e = the[GenerationError] thrownBy Main.generate(root)
+      e.getMessage should include("docsOutput")
+      state(root.getParent) shouldBe before
+    val root = sampleRoot(docsOutput = "link/docs")
+    val outside = Files.createDirectory(root.getParent.resolve("outside"))
+    linkTo(root.resolve("link"), outside)
+    val e = the[GenerationError] thrownBy Main.generate(root)
+    e.getMessage should (include("docsOutput") and include("link"))
+    listing(outside) shouldBe empty
+    Files.exists(root.resolve("out-main")) shouldBe false
+  }
+
+  it should "leave every file as it was when the resource cannot be written" in {
+    val root = sampleRoot()
+    Main.generate(root)
+    val samples = root.resolve("out-main/SamplesParams.scala")
+    Files.writeString(samples, Output.Header + "class Edited\n")
+    Files.writeString(root.resolve("out-docs/docs.json"), "{\"mine\": true}\n")
+    val before = state(root)
+    val e = the[GenerationError] thrownBy Main.generate(root)
+    e.getMessage should include("docs.json")
+    state(root) shouldBe before
+    val fresh = sampleRoot()
+    Files.writeString(fresh.resolve("out-docs"), "a file\n")
+    the[GenerationError] thrownBy Main.generate(fresh)
+    Files.exists(fresh.resolve("out-main")) shouldBe false
+    Files.exists(fresh.resolve("out-test")) shouldBe false
+  }
+
+  it should "refuse a docsOutput that is the output of another set or kind of file" in {
+    val root = sampleRoot(docsOutput = "out-main")
+    the[GenerationError] thrownBy Main.generate(root)
+    Files.exists(root.resolve("out-main")) shouldBe false
+  }
+
+  it should "write no resource for a set without docsOutput" in {
+    val root = sampleRoot()
+    val config = root.resolve("snapshots/sample/set.json")
+    val json = ujson.read(text(config))
+    json.obj.remove("docsOutput")
+    Files.writeString(config, Snapshot.render(json))
+    Main.generate(root)
+    Files.exists(root.resolve("out-docs")) shouldBe false
+    Files.isRegularFile(root.resolve("out-main/SamplesParams.scala")) shouldBe true
   }
 
   it should "work when the root itself is reached through a symbolic link" in {
@@ -418,7 +535,11 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     }
 
   /** A temporary root holding a copy of the golden set, as `snapshots/sample`. */
-  private def sampleRoot(output: String = "out-main", testOutput: String = "out-test"): Path =
+  private def sampleRoot(
+      output: String = "out-main",
+      testOutput: String = "out-test",
+      docsOutput: String = "out-docs"
+  ): Path =
     val parent = temp()
     val root = Files.createDirectories(parent.resolve("root"))
     val golden =
@@ -428,6 +549,9 @@ class OutputSpec extends AnyFlatSpec with Matchers:
     val config = target.resolve("set.json")
     Files.writeString(
       config,
-      text(config).replace("out-main", output).replace("out-test", testOutput)
+      text(config)
+        .replace("out-main", output)
+        .replace("out-test", testOutput)
+        .replace("out-docs", docsOutput)
     )
     root

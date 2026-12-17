@@ -1,0 +1,326 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-feedwatchlist-summary",
+        "params": [
+          "",
+          "feedwatchlist",
+          "feedwatchlist"
+        ]
+      },
+      {
+        "key": "apihelp-feedwatchlist-extended-description",
+        "params": [
+          "",
+          "feedwatchlist",
+          "feedwatchlist"
+        ]
+      }
+    ],
+    "text": "Returns a watchlist feed.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedwatchlist-example-default",
+            "params": [
+              "",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "Show the watchlist feed."
+      },
+      "query": "action=feedwatchlist"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedwatchlist-example-all6hrs",
+            "params": [
+              "",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "Show all changes to watched pages in the past 6 hours."
+      },
+      "query": "action=feedwatchlist&allrev=&hours=6"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Watchlist_feed"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedwatchlist-param-feedformat",
+            "params": [
+              "",
+              "feedformat",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "The format of the feed."
+      },
+      "info": [],
+      "name": "feedformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedwatchlist-param-hours",
+            "params": [
+              "",
+              "hours",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "List pages modified within this many hours from now."
+      },
+      "info": [],
+      "name": "hours",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-feedwatchlist-param-linktosections",
+            "params": [
+              "",
+              "linktosections",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "Link directly to changed sections if possible."
+      },
+      "info": [],
+      "name": "linktosections",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-allrev",
+            "params": [
+              "",
+              "allrev",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "Include multiple revisions of the same page within given timeframe."
+      },
+      "info": [],
+      "name": "allrev",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-owner",
+            "params": [
+              "",
+              "wlowner",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "Used along with token to access a different user's watchlist."
+      },
+      "info": [],
+      "name": "wlowner",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-token",
+            "params": [
+              "",
+              "wltoken",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "A security token (available in the user's [[Special:Preferences#mw-prefsection-watchlist|preferences]]) to allow access to another user's watchlist."
+      },
+      "info": [],
+      "name": "wltoken",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-show",
+            "params": [
+              "",
+              "wlshow",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "Show only items that meet these criteria. For example, to see only minor edits done by logged-in users, set show=minor|!anon."
+      },
+      "info": [],
+      "name": "wlshow",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-type",
+            "params": [
+              "",
+              "wltype",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "Which types of changes to show:"
+      },
+      "info": [],
+      "name": "wltype",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-categorize",
+                "params": [
+                  "",
+                  "wltype",
+                  "feedwatchlist",
+                  "feedwatchlist",
+                  "categorize"
+                ]
+              }
+            ],
+            "text": "Category membership changes."
+          },
+          "value": "categorize"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-edit",
+                "params": [
+                  "",
+                  "wltype",
+                  "feedwatchlist",
+                  "feedwatchlist",
+                  "edit"
+                ]
+              }
+            ],
+            "text": "Regular page edits."
+          },
+          "value": "edit"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-external",
+                "params": [
+                  "",
+                  "wltype",
+                  "feedwatchlist",
+                  "feedwatchlist",
+                  "external"
+                ]
+              }
+            ],
+            "text": "External changes."
+          },
+          "value": "external"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-log",
+                "params": [
+                  "",
+                  "wltype",
+                  "feedwatchlist",
+                  "feedwatchlist",
+                  "log"
+                ]
+              }
+            ],
+            "text": "Log entries."
+          },
+          "value": "log"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+watchlist-paramvalue-type-new",
+                "params": [
+                  "",
+                  "wltype",
+                  "feedwatchlist",
+                  "feedwatchlist",
+                  "new"
+                ]
+              }
+            ],
+            "text": "Page creations."
+          },
+          "value": "new"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-excludeuser",
+            "params": [
+              "",
+              "wlexcludeuser",
+              "feedwatchlist",
+              "feedwatchlist"
+            ]
+          }
+        ],
+        "text": "Don't list changes by this user."
+      },
+      "info": [],
+      "name": "wlexcludeuser",
+      "values": []
+    }
+  ],
+  "path": "feedwatchlist"
+}

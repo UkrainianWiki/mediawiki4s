@@ -1,0 +1,32 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-main-summary",
+        "params": []
+      }
+    ],
+    "text": "The main module of the sample API."
+  },
+  "examples": [],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/API:Main_page"
+  ],
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-main-param-action",
+            "params": []
+          }
+        ],
+        "text": "Which action to perform."
+      },
+      "info": [],
+      "name": "action",
+      "values": []
+    }
+  ],
+  "path": "main"
+}

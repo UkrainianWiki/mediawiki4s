@@ -11,39 +11,72 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+contributors` (prefix `pc`). */
+/** Get the list of logged-in contributors and the count of logged-out contributors to a page.
+  *
+  * Parameters of `query+contributors` (prefix `pc`).
+  *
+  * Examples:
+  *   - `action=query&prop=contributors&titles=Main%20Page`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Contributors]]
+  */
 final class ContributorsParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ContributorsParams =
     new ContributorsParams(ParamsSupport.put(underlying, name, value))
 
-  /** `pcgroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only include users in the given groups. Does not include implicit or auto-promoted groups like
+    * &#42;, user, or autoconfirmed.
+    *
+    * `pcgroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def group(values: (String | ContributorsParams.Group)*): ContributorsParams =
     withParam("pcgroup", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `pcexcludegroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Exclude users in the given groups. Does not include implicit or auto-promoted groups like
+    * &#42;, user, or autoconfirmed.
+    *
+    * `pcexcludegroup`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def excludegroup(values: (String | ContributorsParams.Excludegroup)*): ContributorsParams =
     withParam("pcexcludegroup", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `pcrights`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only include users having the given rights. Does not include rights granted by implicit or
+    * auto-promoted groups like &#42;, user, or autoconfirmed.
+    *
+    * `pcrights`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def rights(values: (String | ContributorsParams.Rights)*): ContributorsParams =
     withParam("pcrights", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `pcexcluderights`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Exclude users having the given rights. Does not include rights granted by implicit or
+    * auto-promoted groups like &#42;, user, or autoconfirmed.
+    *
+    * `pcexcluderights`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def excluderights(values: (String | ContributorsParams.Excluderights)*): ContributorsParams =
     withParam("pcexcluderights", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `pclimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many contributors to return.
+    *
+    * `pclimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): ContributorsParams = withParam("pclimit", ParamValue.Single(n.toString))
 
   /** `pclimit` = `max`: the highest limit the user may use. */
   def limitMax(): ContributorsParams = withParam("pclimit", ParamValue.Single("max"))
 
-  /** `pccontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `pccontinue`: string.
+    */
   def continue(value: String): ContributorsParams =
     withParam("pccontinue", ParamValue.Single(value))
 

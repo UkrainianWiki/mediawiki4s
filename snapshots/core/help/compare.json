@@ -1,0 +1,799 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-compare-summary",
+        "params": [
+          "",
+          "compare",
+          "compare"
+        ]
+      },
+      {
+        "key": "apihelp-compare-extended-description",
+        "params": [
+          "",
+          "compare",
+          "compare"
+        ]
+      }
+    ],
+    "text": "Get the difference between two pages.\n\nA revision number, a page title, a page ID, text, or a relative reference for both \"from\" and \"to\" must be passed."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-example-1",
+            "params": [
+              "",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Create a diff between revision 1 and 2."
+      },
+      "query": "action=compare&fromrev=1&torev=2"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Compare"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromtitle",
+            "params": [
+              "",
+              "fromtitle",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "First title to compare."
+      },
+      "info": [],
+      "name": "fromtitle",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromid",
+            "params": [
+              "",
+              "fromid",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "First page ID to compare."
+      },
+      "info": [],
+      "name": "fromid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromrev",
+            "params": [
+              "",
+              "fromrev",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "First revision to compare."
+      },
+      "info": [],
+      "name": "fromrev",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromslots",
+            "params": [
+              "",
+              "fromslots",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Override content of the revision specified by <var>fromtitle</var>, <var>fromid</var> or <var>fromrev</var>.\n\nThis parameter specifies the slots that are to be modified. Use <var>fromtext-&#x7B;slot}</var>, <var>fromcontentmodel-&#x7B;slot}</var>, and <var>fromcontentformat-&#x7B;slot}</var> to specify content for each slot."
+      },
+      "info": [],
+      "name": "fromslots",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-frompst",
+            "params": [
+              "",
+              "frompst",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Do a pre-save transform on <var>fromtext-&#x7B;slot}</var>."
+      },
+      "info": [],
+      "name": "frompst",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromtext",
+            "params": [
+              "",
+              "fromtext",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Specify <kbd>fromslots=main</kbd> and use <var>fromtext-main</var> instead."
+      },
+      "info": [],
+      "name": "fromtext",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromcontentformat",
+            "params": [
+              "",
+              "fromcontentformat",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Specify <kbd>fromslots=main</kbd> and use <var>fromcontentformat-main</var> instead."
+      },
+      "info": [],
+      "name": "fromcontentformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromcontentmodel",
+            "params": [
+              "",
+              "fromcontentmodel",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Specify <kbd>fromslots=main</kbd> and use <var>fromcontentmodel-main</var> instead."
+      },
+      "info": [],
+      "name": "fromcontentmodel",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromsection",
+            "params": [
+              "",
+              "fromsection",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Only use the specified section of the specified 'from' content."
+      },
+      "info": [],
+      "name": "fromsection",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-totitle",
+            "params": [
+              "",
+              "totitle",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Second title to compare."
+      },
+      "info": [],
+      "name": "totitle",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-toid",
+            "params": [
+              "",
+              "toid",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Second page ID to compare."
+      },
+      "info": [],
+      "name": "toid",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-torev",
+            "params": [
+              "",
+              "torev",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Second revision to compare."
+      },
+      "info": [],
+      "name": "torev",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-torelative",
+            "params": [
+              "",
+              "torelative",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Use a revision relative to the revision determined from <var>fromtitle</var>, <var>fromid</var> or <var>fromrev</var>. All of the other 'to' options will be ignored."
+      },
+      "info": [],
+      "name": "torelative",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-toslots",
+            "params": [
+              "",
+              "toslots",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Override content of the revision specified by <var>totitle</var>, <var>toid</var> or <var>torev</var>.\n\nThis parameter specifies the slots that are to be modified. Use <var>totext-&#x7B;slot}</var>, <var>tocontentmodel-&#x7B;slot}</var>, and <var>tocontentformat-&#x7B;slot}</var> to specify content for each slot."
+      },
+      "info": [],
+      "name": "toslots",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-topst",
+            "params": [
+              "",
+              "topst",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Do a pre-save transform on <var>totext</var>."
+      },
+      "info": [],
+      "name": "topst",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-totext",
+            "params": [
+              "",
+              "totext",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Specify <kbd>toslots=main</kbd> and use <var>totext-main</var> instead."
+      },
+      "info": [],
+      "name": "totext",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-tocontentformat",
+            "params": [
+              "",
+              "tocontentformat",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Specify <kbd>toslots=main</kbd> and use <var>tocontentformat-main</var> instead."
+      },
+      "info": [],
+      "name": "tocontentformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-tocontentmodel",
+            "params": [
+              "",
+              "tocontentmodel",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Specify <kbd>toslots=main</kbd> and use <var>tocontentmodel-main</var> instead."
+      },
+      "info": [],
+      "name": "tocontentmodel",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-tosection",
+            "params": [
+              "",
+              "tosection",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Only use the specified section of the specified 'to' content."
+      },
+      "info": [],
+      "name": "tosection",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-prop",
+            "params": [
+              "",
+              "prop",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to get."
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-comment",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "comment"
+                ]
+              }
+            ],
+            "text": "The comment on the 'from' and 'to' revisions. If the comment has been revision deleted, a <samp>fromcommenthidden</samp> or <samp>tocommenthidden</samp> property will be returned."
+          },
+          "value": "comment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-diff",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "diff"
+                ]
+              }
+            ],
+            "text": "The diff HTML."
+          },
+          "value": "diff"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-diffsize",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "diffsize"
+                ]
+              }
+            ],
+            "text": "The size of the diff HTML, in bytes."
+          },
+          "value": "diffsize"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-ids",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "The page and revision IDs of the 'from' and 'to' revisions."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-parsedcomment",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "parsedcomment"
+                ]
+              }
+            ],
+            "text": "The parsed comment on the 'from' and 'to' revisions. If the comment has been revision deleted, a <samp>fromcommenthidden</samp> or <samp>tocommenthidden</samp> property will be returned."
+          },
+          "value": "parsedcomment"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-rel",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "rel"
+                ]
+              }
+            ],
+            "text": "The revision IDs of the revision previous to 'from' and after 'to', if any."
+          },
+          "value": "rel"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-size",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "size"
+                ]
+              }
+            ],
+            "text": "The size of the 'from' and 'to' revisions."
+          },
+          "value": "size"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-timestamp",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "timestamp"
+                ]
+              }
+            ],
+            "text": "The timestamp of the 'from' and 'to' revisions."
+          },
+          "value": "timestamp"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-title",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "title"
+                ]
+              }
+            ],
+            "text": "The page titles of the 'from' and 'to' revisions."
+          },
+          "value": "title"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-compare-paramvalue-prop-user",
+                "params": [
+                  "",
+                  "prop",
+                  "compare",
+                  "compare",
+                  "user"
+                ]
+              }
+            ],
+            "text": "The username and ID of the 'from' and 'to' revisions. If the user has been revision deleted, a <samp>fromuserhidden</samp> or <samp>touserhidden</samp> property will be returned."
+          },
+          "value": "user"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-slots",
+            "params": [
+              "",
+              "slots",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Return individual diffs for these slots, rather than one combined diff for all slots."
+      },
+      "info": [],
+      "name": "slots",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-difftype",
+            "params": [
+              "",
+              "difftype",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Return the comparison formatted as inline HTML."
+      },
+      "info": [],
+      "name": "difftype",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromtext-{slot}",
+            "params": [
+              "",
+              "fromtext-{slot}",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Text of the specified slot. If omitted, the slot is removed from the revision."
+      },
+      "info": [],
+      "name": "fromtext-{slot}",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromsection-{slot}",
+            "params": [
+              "",
+              "fromsection-{slot}",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "When <var>fromtext-&#x7B;slot}</var> is the content of a single section, this is the section identifier. It will be merged into the revision specified by <var>fromtitle</var>, <var>fromid</var> or <var>fromrev</var> as if for a section edit."
+      },
+      "info": [],
+      "name": "fromsection-{slot}",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromcontentformat-{slot}",
+            "params": [
+              "",
+              "fromcontentformat-{slot}",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Content serialization format of <var>fromtext-&#x7B;slot}</var>."
+      },
+      "info": [],
+      "name": "fromcontentformat-{slot}",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-fromcontentmodel-{slot}",
+            "params": [
+              "",
+              "fromcontentmodel-{slot}",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Content model of <var>fromtext-&#x7B;slot}</var>. If not supplied, it will be guessed based on the other parameters."
+      },
+      "info": [],
+      "name": "fromcontentmodel-{slot}",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-totext-{slot}",
+            "params": [
+              "",
+              "totext-{slot}",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Text of the specified slot. If omitted, the slot is removed from the revision."
+      },
+      "info": [],
+      "name": "totext-{slot}",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-tosection-{slot}",
+            "params": [
+              "",
+              "tosection-{slot}",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "When <var>totext-&#x7B;slot}</var> is the content of a single section, this is the section identifier. It will be merged into the revision specified by <var>totitle</var>, <var>toid</var> or <var>torev</var> as if for a section edit."
+      },
+      "info": [],
+      "name": "tosection-{slot}",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-tocontentformat-{slot}",
+            "params": [
+              "",
+              "tocontentformat-{slot}",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Content serialization format of <var>totext-&#x7B;slot}</var>."
+      },
+      "info": [],
+      "name": "tocontentformat-{slot}",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-compare-param-tocontentmodel-{slot}",
+            "params": [
+              "",
+              "tocontentmodel-{slot}",
+              "compare",
+              "compare"
+            ]
+          }
+        ],
+        "text": "Content model of <var>totext-&#x7B;slot}</var>. If not supplied, it will be guessed based on the other parameters."
+      },
+      "info": [],
+      "name": "tocontentmodel-{slot}",
+      "values": []
+    }
+  ],
+  "path": "compare"
+}

@@ -1,0 +1,296 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+languageinfo-summary",
+        "params": [
+          "li",
+          "languageinfo",
+          "query+languageinfo"
+        ]
+      },
+      {
+        "key": "apihelp-query+languageinfo-extended-description",
+        "params": [
+          "li",
+          "languageinfo",
+          "query+languageinfo"
+        ]
+      }
+    ],
+    "text": "Return information about available languages.\n\n[[mw:Special:MyLanguage/API:Continue|Continuation]] may be applied if retrieving the information takes too long for one request."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+languageinfo-example-simple",
+            "params": [
+              "li",
+              "languageinfo",
+              "query+languageinfo"
+            ]
+          }
+        ],
+        "text": "Get the language codes of all supported languages."
+      },
+      "query": "action=query&meta=languageinfo"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+languageinfo-example-autonym-name-de",
+            "params": [
+              "li",
+              "languageinfo",
+              "query+languageinfo"
+            ]
+          }
+        ],
+        "text": "Get the autonyms and German names of all supported languages."
+      },
+      "query": "action=query&meta=languageinfo&liprop=autonym|name&uselang=de"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+languageinfo-example-fallbacks-variants-oc",
+            "params": [
+              "li",
+              "languageinfo",
+              "query+languageinfo"
+            ]
+          }
+        ],
+        "text": "Get the fallback languages and variants of Occitan."
+      },
+      "query": "action=query&meta=languageinfo&liprop=fallbacks|variants&licode=oc"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+languageinfo-example-bcp47-dir",
+            "params": [
+              "li",
+              "languageinfo",
+              "query+languageinfo"
+            ]
+          }
+        ],
+        "text": "Get the BCP-47 language code and direction of all supported languages."
+      },
+      "query": "action=query&meta=languageinfo&liprop=bcp47|dir"
+    }
+  ],
+  "helpurls": [],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+languageinfo-param-prop",
+            "params": [
+              "li",
+              "prop",
+              "languageinfo",
+              "query+languageinfo"
+            ]
+          }
+        ],
+        "text": "Which information to get for each language."
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-autonym",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "autonym"
+                ]
+              }
+            ],
+            "text": "The autonym of the language, that is, the name in that language."
+          },
+          "value": "autonym"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-bcp47",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "bcp47"
+                ]
+              }
+            ],
+            "text": "The BCP-47 language code."
+          },
+          "value": "bcp47"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-code",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "code"
+                ]
+              }
+            ],
+            "text": "The language code. (This code is MediaWiki-specific, though there are overlaps with other standards.)"
+          },
+          "value": "code"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-dir",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "dir"
+                ]
+              }
+            ],
+            "text": "The writing direction of the language (either <code>ltr</code> or <code>rtl</code>)."
+          },
+          "value": "dir"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-fallbacks",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "fallbacks"
+                ]
+              }
+            ],
+            "text": "The language codes of the fallback languages configured for this language. The implicit final fallback to 'en' is not included (but some languages may fall back to 'en' explicitly)."
+          },
+          "value": "fallbacks"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-name",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "name"
+                ]
+              }
+            ],
+            "text": "The name of the language in the language specified by the <var>uselang</var> parameter, with language fallbacks applied if necessary."
+          },
+          "value": "name"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-variantnames",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "variantnames"
+                ]
+              }
+            ],
+            "text": "The short names for language variants used for language conversion links."
+          },
+          "value": "variantnames"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-variants",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "variants"
+                ]
+              }
+            ],
+            "text": "The language codes of the variants supported by this language."
+          },
+          "value": "variants"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+languageinfo-param-code",
+            "params": [
+              "li",
+              "code",
+              "languageinfo",
+              "query+languageinfo"
+            ]
+          }
+        ],
+        "text": "Language codes of the languages that should be returned, or <code>*</code> for all languages."
+      },
+      "info": [],
+      "name": "code",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "li",
+              "continue",
+              "languageinfo",
+              "query+languageinfo"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    }
+  ],
+  "path": "query+languageinfo"
+}

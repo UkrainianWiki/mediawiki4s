@@ -12,28 +12,58 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `setpagelanguage`. */
+/** Change the language of a page.
+  *
+  * Changing the language of a page is not allowed on this wiki.
+  *
+  * Enable `[[mw:Special:MyLanguage/Manual:&#36;wgPageLanguageUseDB|&#36;wgPageLanguageUseDB]]` to
+  * use this action.
+  *
+  * Parameters of `setpagelanguage`.
+  *
+  * Examples:
+  *   - `action=setpagelanguage&title=Main%20Page&lang=eu&token=123ABC`
+  *   - `action=setpagelanguage&pageid=123&lang=default&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:SetPageLanguage]]
+  */
 final class SetPageLanguageParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): SetPageLanguageParams =
     new SetPageLanguageParams(ParamsSupport.put(underlying, name, value))
 
-  /** `title`: string. */
+  /** Title of the page whose language you wish to change. Cannot be used together with `pageid`.
+    *
+    * `title`: string.
+    */
   def title(value: String): SetPageLanguageParams = withParam("title", ParamValue.Single(value))
 
-  /** `pageid`: integer. */
+  /** Page ID of the page whose language you wish to change. Cannot be used together with `title`.
+    *
+    * `pageid`: integer.
+    */
   def pageid(value: Long): SetPageLanguageParams =
     withParam("pageid", ParamValue.Single(value.toString))
 
-  /** `reason`: string. */
+  /** Reason for the change.
+    *
+    * `reason`: string.
+    */
   def reason(value: String): SetPageLanguageParams = withParam("reason", ParamValue.Single(value))
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the log entry resulting from this action.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | SetPageLanguageParams.Tags)*): SetPageLanguageParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): SetPageLanguageParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
@@ -54,7 +84,12 @@ final class SetPageLanguageParams private (private val underlying: Vector[(Strin
 
 object SetPageLanguageParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param lang
+    *   Language code of the language to change the page to. Use `default` to reset the page to the
+    *   wiki's default content language.
+    */
   def apply(lang: String | SetPageLanguageParams.Lang): SetPageLanguageParams =
     new SetPageLanguageParams(
       Vector(

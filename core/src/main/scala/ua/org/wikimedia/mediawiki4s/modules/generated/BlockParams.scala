@@ -12,7 +12,16 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `block`. */
+/** Block a user.
+  *
+  * Parameters of `block`.
+  *
+  * Examples:
+  *   - `action=block&user=192.0.2.5&expiry=3%20days&reason=First%20strike&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Block]]
+  */
 final class BlockParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): BlockParams =
@@ -21,93 +30,146 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
   private def without(name: String): BlockParams =
     new BlockParams(ParamsSupport.drop(underlying, name))
 
-  /** `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`. */
+  /** User to block.
+    *
+    * `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`.
+    */
   def user(value: String): BlockParams = withParam("user", ParamValue.Single(value))
 
-  /** `userid`: integer. */
+  /** Specify `user=#ID` instead.
+    *
+    * `userid`: integer.
+    */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def userid(value: Long): BlockParams = withParam("userid", ParamValue.Single(value.toString))
 
-  /** `expiry`: string; default `never`. */
+  /** Expiry time. May be relative (e.g. `5 months` or `2 weeks`) or absolute (e.g.
+    * `2014-09-18T12:34:56Z`). If set to `infinite`, `indefinite`, or `never`, the block will never
+    * expire.
+    *
+    * `expiry`: string; default `never`.
+    */
   def expiry(value: String): BlockParams = withParam("expiry", ParamValue.Single(value))
 
-  /** `reason`: string; default empty. */
+  /** Reason for block.
+    *
+    * `reason`: string; default empty.
+    */
   def reason(value: String): BlockParams = withParam("reason", ParamValue.Single(value))
 
-  /** `anononly`: boolean. */
+  /** Block anonymous users only (i.e. disable anonymous edits for this IP address, including
+    * temporary account edits).
+    *
+    * `anononly`: boolean.
+    */
   def anononly(): BlockParams = withParam("anononly", ParamValue.Flag)
 
   /** `anononly` when `on`, else left out. */
   def anononly(on: Boolean): BlockParams =
     if on then withParam("anononly", ParamValue.Flag) else without("anononly")
 
-  /** `nocreate`: boolean. */
+  /** Prevent account creation.
+    *
+    * `nocreate`: boolean.
+    */
   def nocreate(): BlockParams = withParam("nocreate", ParamValue.Flag)
 
   /** `nocreate` when `on`, else left out. */
   def nocreate(on: Boolean): BlockParams =
     if on then withParam("nocreate", ParamValue.Flag) else without("nocreate")
 
-  /** `autoblock`: boolean. */
+  /** Automatically block the last used IP address, and any subsequent IP addresses they try to
+    * login from.
+    *
+    * `autoblock`: boolean.
+    */
   def autoblock(): BlockParams = withParam("autoblock", ParamValue.Flag)
 
   /** `autoblock` when `on`, else left out. */
   def autoblock(on: Boolean): BlockParams =
     if on then withParam("autoblock", ParamValue.Flag) else without("autoblock")
 
-  /** `noemail`: boolean. */
+  /** Prevent user from sending email through the wiki. (Requires the `blockemail` right).
+    *
+    * `noemail`: boolean.
+    */
   def noemail(): BlockParams = withParam("noemail", ParamValue.Flag)
 
   /** `noemail` when `on`, else left out. */
   def noemail(on: Boolean): BlockParams =
     if on then withParam("noemail", ParamValue.Flag) else without("noemail")
 
-  /** `hidename`: boolean. */
+  /** Hide the username from the block log. (Requires the `hideuser` right).
+    *
+    * `hidename`: boolean.
+    */
   def hidename(): BlockParams = withParam("hidename", ParamValue.Flag)
 
   /** `hidename` when `on`, else left out. */
   def hidename(on: Boolean): BlockParams =
     if on then withParam("hidename", ParamValue.Flag) else without("hidename")
 
-  /** `allowusertalk`: boolean. */
+  /** Allow the user to edit their own talk page (depends on
+    * `[[mw:Special:MyLanguage/Manual:&#36;wgBlockAllowsUTEdit|&#36;wgBlockAllowsUTEdit]]`).
+    *
+    * `allowusertalk`: boolean.
+    */
   def allowusertalk(): BlockParams = withParam("allowusertalk", ParamValue.Flag)
 
   /** `allowusertalk` when `on`, else left out. */
   def allowusertalk(on: Boolean): BlockParams =
     if on then withParam("allowusertalk", ParamValue.Flag) else without("allowusertalk")
 
-  /** `reblock`: boolean. */
+  /** If the user is already blocked, overwrite the existing block.
+    *
+    * `reblock`: boolean.
+    */
   def reblock(): BlockParams = withParam("reblock", ParamValue.Flag)
 
   /** `reblock` when `on`, else left out. */
   def reblock(on: Boolean): BlockParams =
     if on then withParam("reblock", ParamValue.Flag) else without("reblock")
 
-  /** `watchuser`: boolean. */
+  /** Watch the user's or IP address's user and talk pages.
+    *
+    * `watchuser`: boolean.
+    */
   def watchuser(): BlockParams = withParam("watchuser", ParamValue.Flag)
 
   /** `watchuser` when `on`, else left out. */
   def watchuser(on: Boolean): BlockParams =
     if on then withParam("watchuser", ParamValue.Flag) else without("watchuser")
 
-  /** `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Change tags to apply to the entry in the block log.
+    *
+    * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def tags(values: (String | BlockParams.Tags)*): BlockParams =
     withParam("tags", ParamValue.Multi(values.map(ParamsSupport.wire)))
 
-  /** `partial`: boolean. */
+  /** Block user from specific pages or namespaces rather than the entire site.
+    *
+    * `partial`: boolean.
+    */
   def partial(): BlockParams = withParam("partial", ParamValue.Flag)
 
   /** `partial` when `on`, else left out. */
   def partial(on: Boolean): BlockParams =
     if on then withParam("partial", ParamValue.Flag) else without("partial")
 
-  /** `pagerestrictions`: title, multi-value; at most 10 values (10 with `apihighlimits`). */
+  /** List of titles to block the user from editing. Only applies when `partial` is set to true.
+    *
+    * `pagerestrictions`: title, multi-value; at most 10 values (10 with `apihighlimits`).
+    */
   @varargs
   def pagerestrictions(values: String*): BlockParams =
     withParam("pagerestrictions", ParamValue.Multi(values))
 
-  /** `namespacerestrictions`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+  /** List of namespace IDs to block the user from editing. Only applies when `partial` is set to
+    * true.
+    *
+    * `namespacerestrictions`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
   def namespacerestrictions(values: Int*): BlockParams =
@@ -117,7 +179,10 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
   def namespacerestrictionsAll(): BlockParams =
     withParam("namespacerestrictions", ParamValue.Single("*"))
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): BlockParams = withParam("token", ParamValue.Single(value))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */

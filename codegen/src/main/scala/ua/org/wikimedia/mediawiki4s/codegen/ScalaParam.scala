@@ -3,13 +3,24 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import ScalaText.code
 import ScalaText.define
 
+/** A required argument of `apply`: its declaration, its entry in the initial parameters, and its
+  * `@param` line for the scaladoc of `apply` when the help describes it.
+  */
+private[codegen] final case class ApplyArgument(
+    declaration: String,
+    entry: String,
+    doc: Option[String]
+)
+
 /** The Scala form of one parameter of a generated class `cls`: its setters (or its argument of
   * `apply`), its line in `meta`, its enum and its sample call. "Types of setters" in the plan.
   */
-/** A required argument of `apply`: its declaration and its entry in the initial parameters. */
-private[codegen] final case class ApplyArgument(declaration: String, entry: String)
-
-private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api: ApiParam):
+private[codegen] final class ScalaParam(
+    module: ApiModule,
+    cls: String,
+    val api: ApiParam,
+    classOf: String => Option[String]
+):
 
   private def guarded[A](body: => A): A =
     Renderer.guarded(module.path, s"parameter ${Naming.stringLiteral(api.name)}")(body)
@@ -36,7 +47,7 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
   val enumeration: Option[ScalaEnum] = api.kind match
     case ParamKind.Enumeration(values, openness) =>
       val typeName = guarded(Naming.identifier(Naming.enumType(api.name, api.templateVars)))
-      Some(ScalaEnum(module, cls, api, typeName, values, openness.isOpen))
+      Some(ScalaEnum(module, cls, api, typeName, values, openness.isOpen, classOf))
     case _ => None
 
   /** The wire name: one literal, or for a templated parameter literals joined to its variables. */
@@ -44,7 +55,8 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
     if !api.templated then Naming.stringLiteral(api.wireName)
     else guarded(ScalaText.templatedWire(module.prefix, api.name, api.templateVars, variables))
 
-  private val isArgument = api.role == ParamRole.RequiredArgument
+  /** Whether the parameter is a required argument of `apply`, which has no setter. */
+  val isArgument: Boolean = api.role == ParamRole.RequiredArgument
 
   ScalaParam.bodyNames(cls).intersect(variableNames.toSet).headOption.foreach { v =>
     throw GenerationError(
@@ -95,9 +107,15 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
 
   private def hasMax: Boolean = !isArgument && api.kind == ParamKind.Limit
 
+  /** The name of the setter `{name}Max()` of a limit, before backticks. */
+  def maxSetter: Option[String] = Option.when(hasMax)(name + "Max")
+
+  /** The name of the setter `{name}All()` of a parameter with an all specifier, before backticks.
+    */
+  def allSetter: Option[String] = Option.when(hasAll)(name + "All")
+
   /** The names this parameter gives to members of the class (an argument's name included). */
-  def memberNames: Vector[String] =
-    Vector(name) ++ Option.when(hasMax)(name + "Max") ++ Option.when(hasAll)(name + "All")
+  def memberNames: Vector[String] = Vector(name) ++ maxSetter ++ allSetter
 
   // Setters
 
@@ -174,26 +192,43 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
               put(s"ParamValue.Single(${single("value")})")
             )
           )
-      val max = Option.when(hasMax)(
+      val max = maxSetter.map { setter =>
         member(
           s"${code(api.wireName)} = `max`: the highest limit the user may use.",
-          Naming.identifier(name + "Max"),
+          Naming.identifier(setter),
           Nil,
           put("ParamValue.Single(\"max\")")
         )
-      )
-      val all = api.allSpecifier.filter(_ => hasAll).map { spec =>
-        member(
-          s"${code(api.wireName)} = ${code(spec)}: every value.",
-          Naming.identifier(name + "All"),
-          Nil,
-          put(s"ParamValue.Single(${Naming.stringLiteral(spec)})")
-        )
       }
+      val all = for
+        setter <- allSetter
+        spec <- api.allSpecifier
+      yield member(
+        s"${code(api.wireName)} = ${code(spec)}: every value.",
+        Naming.identifier(setter),
+        Nil,
+        put(s"ParamValue.Single(${Naming.stringLiteral(spec)})")
+      )
       main ++ max ++ all
 
-  /** The scaladoc of the main setter: wire name, type and the constraints the snapshot keeps. */
+  /** The scaladoc of the main setter: the help's description, the type line, then each of the
+    * help's notes, each a paragraph of its own.
+    */
   private def describe: String =
+    (description.toVector.map(help) ++ Vector(typeLine) ++ api.info.map(i => help(i.text)))
+      .mkString("\n\n")
+
+  /** The help's description; when the values' texts go to the enum's cases, a description that
+    * ended by introducing them (`Which properties to get:`) ends with a full stop instead.
+    */
+  private def description: Option[DocText] =
+    if api.valueText.isEmpty then api.description
+    else api.description.map(HelpText.endingWithFullStop)
+
+  private def help(text: DocText): String = HelpText.scaladoc(text, classOf)
+
+  /** Wire name, type and the constraints the snapshot keeps. */
+  private def typeLine: String =
     val parts = Vector.newBuilder[String]
     val high = api.highMax.map(h => s" ($h with `apihighlimits`)").getOrElse("")
     (api.min, api.max) match
@@ -228,8 +263,16 @@ private[codegen] final class ScalaParam(module: ApiModule, cls: String, val api:
     Option.when(isArgument) {
       val a = argumentIdent
       if api.multi then
-        ApplyArgument(s"$a: Seq[$valueType]", s"$wire -> ParamValue.Multi(${multi(a)})")
-      else ApplyArgument(s"$a: $valueType", s"$wire -> ParamValue.Single(${single(a)})")
+        ApplyArgument(s"$a: Seq[$valueType]", s"$wire -> ParamValue.Multi(${multi(a)})", paramDoc)
+      else ApplyArgument(s"$a: $valueType", s"$wire -> ParamValue.Single(${single(a)})", paramDoc)
+    }
+
+  /** `@param {name} {text}`: the first block of the help's description, so that it stays one tag.
+    * The name is the argument's without backticks, as scaladoc names it.
+    */
+  private def paramDoc: Option[String] =
+    description.flatMap(_.blocks.headOption).map { block =>
+      s"@param ${argumentIdent.stripPrefix("`").stripSuffix("`")} ${help(DocText(Vector(block)))}"
     }
 
   // `meta`

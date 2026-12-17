@@ -14,7 +14,23 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `setnotificationtimestamp`. */
+/** Update the notification timestamp for watched pages.
+  *
+  * This affects the highlighting of changed pages in the watchlist and history, and the sending of
+  * email when the "Email me when a page or a file on my watchlist is changed" preference is
+  * enabled.
+  *
+  * Parameters of `setnotificationtimestamp`.
+  *
+  * Examples:
+  *   - `action=setnotificationtimestamp&entirewatchlist=&token=123ABC`
+  *   - `action=setnotificationtimestamp&titles=Main%20Page&token=123ABC` -
+  *     `action=setnotificationtimestamp&titles=Main%20Page&timestamp=2012-01-01T00:00:00Z&token=123ABC`
+  *   - `action=setnotificationtimestamp&generator=allpages&gapnamespace=2&token=123ABC`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:SetNotificationTimestamp]]
+  */
 final class SetNotificationTimestampParams private (
     private val underlying: Vector[(String, ParamValue)]
 ):
@@ -25,7 +41,10 @@ final class SetNotificationTimestampParams private (
   private def without(name: String): SetNotificationTimestampParams =
     new SetNotificationTimestampParams(ParamsSupport.drop(underlying, name))
 
-  /** `entirewatchlist`: boolean. */
+  /** Work on all watched pages.
+    *
+    * `entirewatchlist`: boolean.
+    */
   def entirewatchlist(): SetNotificationTimestampParams =
     withParam("entirewatchlist", ParamValue.Flag)
 
@@ -33,33 +52,58 @@ final class SetNotificationTimestampParams private (
   def entirewatchlist(on: Boolean): SetNotificationTimestampParams =
     if on then withParam("entirewatchlist", ParamValue.Flag) else without("entirewatchlist")
 
-  /** `timestamp`: timestamp. */
+  /** Timestamp to which to set the notification timestamp.
+    *
+    * `timestamp`: timestamp.
+    */
   def timestamp(value: Instant): SetNotificationTimestampParams =
     withParam("timestamp", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `torevid`: integer. */
+  /** Revision to set the notification timestamp to (one page only).
+    *
+    * `torevid`: integer.
+    */
   def torevid(value: Long): SetNotificationTimestampParams =
     withParam("torevid", ParamValue.Single(value.toString))
 
-  /** `newerthanrevid`: integer. */
+  /** Revision to set the notification timestamp newer than (one page only).
+    *
+    * `newerthanrevid`: integer.
+    */
   def newerthanrevid(value: Long): SetNotificationTimestampParams =
     withParam("newerthanrevid", ParamValue.Single(value.toString))
 
-  /** `continue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `continue`: string.
+    */
   def continue(value: String): SetNotificationTimestampParams =
     withParam("continue", ParamValue.Single(value))
 
-  /** `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of titles to work on.
+    *
+    * `titles`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def titles(values: String*): SetNotificationTimestampParams =
     withParam("titles", ParamValue.Multi(values))
 
-  /** `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of page IDs to work on.
+    *
+    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def pageids(values: Long*): SetNotificationTimestampParams =
     withParam("pageids", ParamValue.Multi(values.map(_.toString)))
 
-  /** `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** A list of revision IDs to work on. Note that almost all query modules will convert revision
+    * IDs to the corresponding page ID and work on the latest revision instead. Only
+    * `prop=revisions` uses exact revisions for its response.
+    *
+    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def revids(values: Long*): SetNotificationTimestampParams =
     withParam("revids", ParamValue.Multi(values.map(_.toString)))
@@ -70,21 +114,33 @@ final class SetNotificationTimestampParams private (
   ): SetNotificationTimestampParams =
     withParam("generator", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** `redirects`: boolean. */
+  /** Automatically resolve redirects in `titles`, `pageids`, and `revids`, and in pages returned by
+    * `generator`.
+    *
+    * `redirects`: boolean.
+    */
   def redirects(): SetNotificationTimestampParams = withParam("redirects", ParamValue.Flag)
 
   /** `redirects` when `on`, else left out. */
   def redirects(on: Boolean): SetNotificationTimestampParams =
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
 
-  /** `converttitles`: boolean. */
+  /** Convert titles to other variants if necessary. Only works if the wiki's content language
+    * supports variant conversion. Languages that support variant conversion include ban, en, crh,
+    * gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh.
+    *
+    * `converttitles`: boolean.
+    */
   def converttitles(): SetNotificationTimestampParams = withParam("converttitles", ParamValue.Flag)
 
   /** `converttitles` when `on`, else left out. */
   def converttitles(on: Boolean): SetNotificationTimestampParams =
     if on then withParam("converttitles", ParamValue.Flag) else without("converttitles")
 
-  /** `token`: string; sensitive; the session supplies it when it is not set. */
+  /** A "csrf" token retrieved from [[TokensParams]]
+    *
+    * `token`: string; sensitive; the session supplies it when it is not set.
+    */
   def token(value: String): SetNotificationTimestampParams =
     withParam("token", ParamValue.Single(value))
 

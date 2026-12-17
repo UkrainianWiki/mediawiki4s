@@ -11,7 +11,18 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+search` (prefix `sr`). */
+/** Perform a full text search.
+  *
+  * Parameters of `query+search` (prefix `sr`).
+  *
+  * Examples:
+  *   - `action=query&list=search&srsearch=meaning`
+  *   - `action=query&list=search&srwhat=text&srsearch=meaning`
+  *   - `action=query&generator=search&gsrsearch=meaning&prop=info`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Search]]
+  */
 final class SearchParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): SearchParams =
@@ -20,7 +31,9 @@ final class SearchParams private (private val underlying: Vector[(String, ParamV
   private def without(name: String): SearchParams =
     new SearchParams(ParamsSupport.drop(underlying, name))
 
-  /** `srnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Search only within these namespaces.
+    *
+    * `srnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `0`.
     */
   @varargs
@@ -30,48 +43,73 @@ final class SearchParams private (private val underlying: Vector[(String, ParamV
   /** `srnamespace` = `*`: every value. */
   def namespaceAll(): SearchParams = withParam("srnamespace", ParamValue.Single("*"))
 
-  /** `srlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`. */
+  /** How many total pages to return.
+    *
+    * `srlimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `10`.
+    */
   def limit(n: Int): SearchParams = withParam("srlimit", ParamValue.Single(n.toString))
 
   /** `srlimit` = `max`: the highest limit the user may use. */
   def limitMax(): SearchParams = withParam("srlimit", ParamValue.Single("max"))
 
-  /** `sroffset`: integer; at least 0; default `0`. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `sroffset`: integer; at least 0; default `0`.
+    */
   def offset(value: Long): SearchParams = withParam("sroffset", ParamValue.Single(value.toString))
 
-  /** `srwhat`: enum. */
+  /** Which type of search to perform.
+    *
+    * `srwhat`: enum.
+    */
   def what(value: SearchParams.What): SearchParams =
     withParam("srwhat", ParamValue.Single(value.wire))
 
-  /** `srinfo`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which metadata to return.
+    *
+    * `srinfo`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `totalhits|suggestion|rewrittenquery`.
     */
   @varargs
   def info(values: SearchParams.Info*): SearchParams =
     withParam("srinfo", ParamValue.Multi(values.map(_.wire)))
 
-  /** `srprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which properties to return.
+    *
+    * `srprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `size|wordcount|timestamp|snippet`.
     */
   @varargs
   def prop(values: SearchParams.Prop*): SearchParams =
     withParam("srprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `srinterwiki`: boolean. */
+  /** Include interwiki results in the search, if available.
+    *
+    * `srinterwiki`: boolean.
+    */
   def interwiki(): SearchParams = withParam("srinterwiki", ParamValue.Flag)
 
   /** `srinterwiki` when `on`, else left out. */
   def interwiki(on: Boolean): SearchParams =
     if on then withParam("srinterwiki", ParamValue.Flag) else without("srinterwiki")
 
-  /** `srenablerewrites`: boolean. */
+  /** Enable internal query rewriting. Some search backends can rewrite the query into another which
+    * is thought to provide better results, for instance by correcting spelling errors.
+    *
+    * `srenablerewrites`: boolean.
+    */
   def enablerewrites(): SearchParams = withParam("srenablerewrites", ParamValue.Flag)
 
   /** `srenablerewrites` when `on`, else left out. */
   def enablerewrites(on: Boolean): SearchParams =
     if on then withParam("srenablerewrites", ParamValue.Flag) else without("srenablerewrites")
 
-  /** `srsort`: enum; default `relevance`. */
+  /** Set the sort order of returned results.
+    *
+    * `srsort`: enum; default `relevance`.
+    */
   def sort(value: String | SearchParams.Sort): SearchParams =
     withParam("srsort", ParamValue.Single(ParamsSupport.wire(value)))
 
@@ -95,7 +133,12 @@ final class SearchParams private (private val underlying: Vector[(String, ParamV
 
 object SearchParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param search
+    *   Search for page titles or content matching this value. You can use the search string to
+    *   invoke special search features, depending on what the wiki's search backend implements.
+    */
   def apply(search: String): SearchParams =
     new SearchParams(
       Vector(
@@ -182,20 +225,47 @@ object SearchParams:
 
   /** Values of `srprop`. */
   enum Prop extends WireValue:
+    /** Adds the matching category name, with query term highlighting markup. */
     case Categorysnippet
+
+    /** Adds extra data generated by extensions. */
     case Extensiondata
+
+    /** Adds a boolean indicating if the search matched file content. */
     case Isfilematch
+
+    /** Adds the title of the matching redirect, with query term highlighting markup. */
     case Redirectsnippet
+
+    /** Adds the title of the matching redirect. */
     case Redirecttitle
+
+    /** Adds the title of the matching section, with query term highlighting markup. */
     case Sectionsnippet
+
+    /** Adds the title of the matching section. */
     case Sectiontitle
+
+    /** Adds the size of the page in bytes. */
     case Size
+
+    /** Adds a snippet of the page, with query term highlighting markup. */
     case Snippet
+
+    /** Adds the timestamp of when the page was last edited. */
     case Timestamp
+
+    /** Adds the page title, with query term highlighting markup. */
     case Titlesnippet
+
+    /** Adds the word count of the page. */
     case Wordcount
+
+    /** Deprecated. Ignored. */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Hasrelated
+
+    /** Deprecated. Ignored. */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Score
     def wire: String = SearchParams.Prop.wires(ordinal)

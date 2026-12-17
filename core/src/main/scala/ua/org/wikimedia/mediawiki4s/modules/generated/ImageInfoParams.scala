@@ -13,7 +13,17 @@ import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.WireValue
 
-/** Parameters of `query+imageinfo` (prefix `ii`). */
+/** Returns file information and upload history.
+  *
+  * Parameters of `query+imageinfo` (prefix `ii`).
+  *
+  * Examples:
+  *   - `action=query&titles=File:Albert%20Einstein%20Head.jpg&prop=imageinfo` -
+  *     `action=query&titles=File:Test.jpg&prop=imageinfo&iilimit=50&iiend=2007-12-31T23:59:59Z&iiprop=timestamp|user|url`
+  *
+  * @see
+  *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Imageinfo]]
+  */
 final class ImageInfoParams private (private val underlying: Vector[(String, ParamValue)]):
 
   private def withParam(name: String, value: ParamValue): ImageInfoParams =
@@ -22,44 +32,73 @@ final class ImageInfoParams private (private val underlying: Vector[(String, Par
   private def without(name: String): ImageInfoParams =
     new ImageInfoParams(ParamsSupport.drop(underlying, name))
 
-  /** `iiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
+  /** Which file information to get.
+    *
+    * `iiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `timestamp|user`.
     */
   @varargs
   def prop(values: ImageInfoParams.Prop*): ImageInfoParams =
     withParam("iiprop", ParamValue.Multi(values.map(_.wire)))
 
-  /** `iilimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `1`. */
+  /** How many file revisions to return per file.
+    *
+    * `iilimit`: limit; from 1 to 500 (5000 with `apihighlimits`); default `1`.
+    */
   def limit(n: Int): ImageInfoParams = withParam("iilimit", ParamValue.Single(n.toString))
 
   /** `iilimit` = `max`: the highest limit the user may use. */
   def limitMax(): ImageInfoParams = withParam("iilimit", ParamValue.Single("max"))
 
-  /** `iistart`: timestamp. */
+  /** Timestamp to start listing from.
+    *
+    * `iistart`: timestamp.
+    */
   def start(value: Instant): ImageInfoParams =
     withParam("iistart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `iiend`: timestamp. */
+  /** Timestamp to stop listing at.
+    *
+    * `iiend`: timestamp.
+    */
   def end(value: Instant): ImageInfoParams =
     withParam("iiend", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `iiurlwidth`: integer; default `-1`. */
+  /** If iiprop=url is set, a URL to an image scaled to this width will be returned. For performance
+    * reasons if this option is used, no more than 50 scaled images will be returned.
+    *
+    * `iiurlwidth`: integer; default `-1`.
+    */
   def urlwidth(value: Long): ImageInfoParams =
     withParam("iiurlwidth", ParamValue.Single(value.toString))
 
-  /** `iiurlheight`: integer; default `-1`. */
+  /** Similar to iiurlwidth.
+    *
+    * `iiurlheight`: integer; default `-1`.
+    */
   def urlheight(value: Long): ImageInfoParams =
     withParam("iiurlheight", ParamValue.Single(value.toString))
 
-  /** `iimetadataversion`: string; default `1`. */
+  /** Version of metadata to use. If `latest` is specified, use latest version. Defaults to `1` for
+    * backwards compatibility.
+    *
+    * `iimetadataversion`: string; default `1`.
+    */
   def metadataversion(value: String): ImageInfoParams =
     withParam("iimetadataversion", ParamValue.Single(value))
 
-  /** `iiextmetadatalanguage`: string; default `en`. */
+  /** What language to fetch extmetadata in. This affects both which translation to fetch, if
+    * multiple are available, as well as how things like numbers and various values are formatted.
+    *
+    * `iiextmetadatalanguage`: string; default `en`.
+    */
   def extmetadatalanguage(value: String): ImageInfoParams =
     withParam("iiextmetadatalanguage", ParamValue.Single(value))
 
-  /** `iiextmetadatamultilang`: boolean. */
+  /** If translations for extmetadata property are available, fetch all of them.
+    *
+    * `iiextmetadatamultilang`: boolean.
+    */
   def extmetadatamultilang(): ImageInfoParams = withParam("iiextmetadatamultilang", ParamValue.Flag)
 
   /** `iiextmetadatamultilang` when `on`, else left out. */
@@ -67,22 +106,41 @@ final class ImageInfoParams private (private val underlying: Vector[(String, Par
     if on then withParam("iiextmetadatamultilang", ParamValue.Flag)
     else without("iiextmetadatamultilang")
 
-  /** `iiextmetadatafilter`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** If specified and non-empty, only these keys will be returned for iiprop=extmetadata.
+    *
+    * `iiextmetadatafilter`: string, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def extmetadatafilter(values: String*): ImageInfoParams =
     withParam("iiextmetadatafilter", ParamValue.Multi(values))
 
-  /** `iiurlparam`: string; default empty. */
+  /** A handler specific parameter string. For example, PDFs might use `page15-100px`. `iiurlwidth`
+    * must be used and be consistent with `iiurlparam`.
+    *
+    * `iiurlparam`: string; default empty.
+    */
   def urlparam(value: String): ImageInfoParams = withParam("iiurlparam", ParamValue.Single(value))
 
-  /** `iibadfilecontexttitle`: string. */
+  /** If `badfilecontexttitleprop=badfile` is set, this is the page title used when evaluating the
+    * MediaWiki:Bad image list
+    *
+    * `iibadfilecontexttitle`: string.
+    */
   def badfilecontexttitle(value: String): ImageInfoParams =
     withParam("iibadfilecontexttitle", ParamValue.Single(value))
 
-  /** `iicontinue`: string. */
+  /** When more results are available, use this to continue. More detailed information on how to
+    * continue queries [can be found on
+    * mediawiki.org](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Continue).
+    *
+    * `iicontinue`: string.
+    */
   def continue(value: String): ImageInfoParams = withParam("iicontinue", ParamValue.Single(value))
 
-  /** `iilocalonly`: boolean. */
+  /** Look only for files in the local repository.
+    *
+    * `iilocalonly`: boolean.
+    */
   def localonly(): ImageInfoParams = withParam("iilocalonly", ParamValue.Flag)
 
   /** `iilocalonly` when `on`, else left out. */
@@ -169,26 +227,101 @@ object ImageInfoParams:
 
   /** Values of `iiprop`. */
   enum Prop extends WireValue:
+    /** Adds the filename of the archive version for non-latest versions. If the file has been
+      * revision deleted, a `filehidden` property will be returned.
+      */
     case Archivename
+
+    /** Adds whether the file is on the MediaWiki:Bad image list */
     case Badfile
+
+    /** Adds the bit depth of the version. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Bitdepth
+
+    /** Adds the canonical title of the file. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Canonicaltitle
+
+    /** Comment on the version. If the comment has been revision deleted, a `commenthidden` property
+      * will be returned.
+      */
     case Comment
+
+    /** Lists file format generic metadata for the version of the file. If the file has been
+      * revision deleted, a `filehidden` property will be returned.
+      */
     case Commonmetadata
+
+    /** Alias for size. */
     case Dimensions
+
+    /** Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the
+      * file has been revision deleted, a `filehidden` property will be returned.
+      */
     case Extmetadata
+
+    /** Adds the media type of the file. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Mediatype
+
+    /** Lists Exif metadata for the version of the file. If the file has been revision deleted, a
+      * `filehidden` property will be returned.
+      */
     case Metadata
+
+    /** Adds MIME type of the file. If the file has been revision deleted, a `filehidden` property
+      * will be returned.
+      */
     case Mime
+
+    /** Parse the comment on the version. If the comment has been revision deleted, a
+      * `commenthidden` property will be returned.
+      */
     case Parsedcomment
+
+    /** Adds SHA-1 hash for the file. If the file has been revision deleted, a `filehidden` property
+      * will be returned.
+      */
     case Sha1
+
+    /** Adds the size of the file in bytes and the height, width and page count (if applicable). */
     case Size
+
+    /** Adds MIME type of the image thumbnail (requires url and param iiurlwidth). If the file has
+      * been revision deleted, a `filehidden` property will be returned.
+      */
     case Thumbmime
+
+    /** Adds thumbnail URLs of the file. If the file has been revision deleted, a `filehidden`
+      * property will be returned.
+      */
     case Thumburls
+
+    /** Adds timestamp for the uploaded version. */
     case Timestamp
+
+    /** Used by the Special:Upload page to get information about an existing file. Not intended for
+      * use outside MediaWiki core.
+      */
     case Uploadwarning
+
+    /** Gives URL to the file and the description page. If the file has been revision deleted, a
+      * `filehidden` property will be returned.
+      */
     case Url
+
+    /** Adds the user who uploaded each file version. If the user has been revision deleted, a
+      * `userhidden` property will be returned.
+      */
     case User
+
+    /** Add the ID of the user that uploaded each file version. If the user has been revision
+      * deleted, a `userhidden` property will be returned.
+      */
     case Userid
     def wire: String = ImageInfoParams.Prop.wires(ordinal)
 

@@ -1,0 +1,202 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-createaccount-summary",
+        "params": [
+          "create",
+          "createaccount",
+          "createaccount"
+        ]
+      },
+      {
+        "key": "apihelp-createaccount-extended-description",
+        "params": [
+          "create",
+          "createaccount",
+          "createaccount"
+        ]
+      },
+      {
+        "key": "api-help-authmanager-general-usage",
+        "params": [
+          "create",
+          "createaccount",
+          "createaccount",
+          "create",
+          "createaccount"
+        ]
+      }
+    ],
+    "text": "Create a new user account.\n\n\n\nThe general procedure to use this module is:\n# Fetch the fields available from <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> with <kbd>amirequestsfor=create</kbd>, and a <kbd>createaccount</kbd> token from <kbd>[[Special:ApiHelp/query+tokens|action=query&meta=tokens]]</kbd>.\n# Present the fields to the user, and obtain their submission.\n# Post to this module, supplying <var>createreturnurl</var> and any relevant fields.\n# Check the <samp>status</samp> in the response.\n#* If you received <samp>PASS</samp> or <samp>FAIL</samp>, you're done. The operation either succeeded or it didn't.\n#* If you received <samp>UI</samp>, present the new fields to the user and obtain their submission. Then post to this module with <var>createcontinue</var> and the relevant fields set, and repeat step 4.\n#* If you received <samp>REDIRECT</samp>, direct the user to the <samp>redirecttarget</samp> and wait for the return to <var>createreturnurl</var>. Then post to this module with <var>createcontinue</var> and any fields passed to the return URL, and repeat step 4.\n#* If you received <samp>RESTART</samp>, that means the authentication worked but we don't have a linked user account. You might treat this as <samp>UI</samp> or as <samp>FAIL</samp>."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-createaccount-example-create",
+            "params": [
+              "create",
+              "createaccount",
+              "createaccount"
+            ]
+          }
+        ],
+        "text": "Start the process of creating the user <kbd>Example</kbd> with the password <kbd>ExamplePassword</kbd>."
+      },
+      "query": "action=createaccount&username=Example&password=ExamplePassword&retype=ExamplePassword&createreturnurl=http://example.org/&createtoken=123ABC"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Account_creation"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-requests",
+            "params": [
+              "create",
+              "create",
+              "requests",
+              "createaccount",
+              "createaccount"
+            ]
+          }
+        ],
+        "text": "Only use these authentication requests, by the <samp>id</samp> returned from <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> with <kbd>amirequestsfor=create</kbd> or from a previous response from this module."
+      },
+      "info": [],
+      "name": "requests",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-messageformat",
+            "params": [
+              "create",
+              "messageformat",
+              "createaccount",
+              "createaccount"
+            ]
+          }
+        ],
+        "text": "Format to use for returning messages."
+      },
+      "info": [],
+      "name": "messageformat",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-mergerequestfields",
+            "params": [
+              "create",
+              "mergerequestfields",
+              "createaccount",
+              "createaccount"
+            ]
+          }
+        ],
+        "text": "Merge field information for all authentication requests into one array."
+      },
+      "info": [],
+      "name": "mergerequestfields",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-preservestate",
+            "params": [
+              "create",
+              "preservestate",
+              "createaccount",
+              "createaccount"
+            ]
+          },
+          {
+            "key": "apihelp-createaccount-param-preservestate",
+            "params": [
+              "create",
+              "preservestate",
+              "createaccount",
+              "createaccount"
+            ]
+          }
+        ],
+        "text": "Preserve state from a previous failed login attempt, if possible.\n\nIf <kbd>[[Special:ApiHelp/query+authmanagerinfo|action=query&meta=authmanagerinfo]]</kbd> returned true for <samp>hasprimarypreservedstate</samp>, requests marked as <samp>primary-required</samp> should be omitted. If it returned a non-empty value for <samp>preservedusername</samp>, that username must be used for the <var>username</var> parameter."
+      },
+      "info": [],
+      "name": "preservestate",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-returnurl",
+            "params": [
+              "create",
+              "returnurl",
+              "createaccount",
+              "createaccount"
+            ]
+          }
+        ],
+        "text": "Return URL for third-party authentication flows, must be absolute. Either this or <var>createcontinue</var> is required.\n\nUpon receiving a <samp>REDIRECT</samp> response, you will typically open a browser or web view to the specified <samp>redirecttarget</samp> URL for a third-party authentication flow. When that completes, the third party will send the browser or web view to this URL. You should extract any query or POST parameters from the URL and pass them as a <var>createcontinue</var> request to this API module."
+      },
+      "info": [],
+      "name": "returnurl",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-authmanagerhelper-continue",
+            "params": [
+              "create",
+              "continue",
+              "createaccount",
+              "createaccount"
+            ]
+          }
+        ],
+        "text": "This request is a continuation after an earlier <samp>UI</samp> or <samp>REDIRECT</samp> response. Either this or <var>createreturnurl</var> is required."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": [
+              "createaccount",
+              "create",
+              "token",
+              "createaccount",
+              "createaccount"
+            ]
+          }
+        ],
+        "text": "A \"createaccount\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]"
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "createaccount"
+}

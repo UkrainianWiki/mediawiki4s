@@ -2,6 +2,12 @@ package ua.org.wikimedia.mediawiki4s.codegen
 
 import ScalaText.code
 
+/** One case of an enum: its Scala name and the value it stands for. */
+private[codegen] final case class EnumCase(name: String, value: ApiValue)
+
+/** Values of an open enumeration that would all be the case `name`, so none is a case. */
+private[codegen] final case class LeftOut(name: String, values: Vector[ApiValue])
+
 /** The Scala enum of one enumeration parameter, nested in the companion of its class: simple cases
   * with a wire-value array, and for an open enumeration a last case `Other(value)`, `known` and
   * `of`. Scala imports the cases into the enum's own body and defines them in its companion, so in
@@ -16,13 +22,9 @@ import ScalaText.code
   *   case identifiers with their values, in the server's order
   * @param leftOut
   *   for an open enumeration, the values that would share one case name, by that name
+  * @param caseDocs
+  *   the scaladoc text of each value that has a text in the help, by wire value
   */
-/** One case of an enum: its Scala name and the value it stands for. */
-private[codegen] final case class EnumCase(name: String, value: ApiValue)
-
-/** Values of an open enumeration that would all be the case `name`, so none is a case. */
-private[codegen] final case class LeftOut(name: String, values: Vector[ApiValue])
-
 private[codegen] final case class ScalaEnum(
     cls: String,
     typeName: String,
@@ -30,7 +32,8 @@ private[codegen] final case class ScalaEnum(
     open: Boolean,
     cases: Vector[EnumCase],
     leftOut: Vector[LeftOut],
-    warnings: Vector[String]
+    warnings: Vector[String],
+    caseDocs: Map[String, String]
 ):
   import ScalaEnum.*
 
@@ -62,6 +65,7 @@ private[codegen] final case class ScalaEnum(
         s"`${out.name}`: left out, they go through `Other`."
     }
     cases.foreach { c =>
+      caseDocs.get(c.value.wire).foreach(text => lines += ScalaText.doc("    ", text))
       if c.value.deprecated then lines += s"    ${ScalaText.Deprecated}"
       lines += s"    case ${c.name}"
     }
@@ -118,7 +122,8 @@ private[codegen] object ScalaEnum:
       param: ApiParam,
       typeName: String,
       values: Vector[ApiValue],
-      open: Boolean
+      open: Boolean,
+      classOf: String => Option[String]
   ): ScalaEnum =
     val named = values.map { v =>
       val name = Renderer.guarded(
@@ -155,5 +160,6 @@ private[codegen] object ScalaEnum:
       open = open,
       cases = named.filterNot(c => clashing.contains(c.name)),
       leftOut = ordered,
-      warnings = ordered.map(out => describe(out) + "; they are left out")
+      warnings = ordered.map(out => describe(out) + "; they are left out"),
+      caseDocs = param.valueText.map((wire, text) => wire -> HelpText.scaladoc(text, classOf))
     )

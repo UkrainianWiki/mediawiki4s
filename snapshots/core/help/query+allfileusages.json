@@ -1,0 +1,285 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+allfileusages-summary",
+        "params": [
+          "af",
+          "allfileusages",
+          "query+allfileusages"
+        ]
+      },
+      {
+        "key": "apihelp-query+allfileusages-extended-description",
+        "params": [
+          "af",
+          "allfileusages",
+          "query+allfileusages"
+        ]
+      }
+    ],
+    "text": "List all file usages, including non-existing.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-example-b",
+            "params": [
+              "af",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "List file titles, including missing ones, with page IDs they are from, starting at <kbd>B</kbd>."
+      },
+      "query": "action=query&list=allfileusages&affrom=B&afprop=ids|title"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-example-unique",
+            "params": [
+              "af",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "List unique file titles."
+      },
+      "query": "action=query&list=allfileusages&afunique=&affrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-example-unique-generator",
+            "params": [
+              "af",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "Gets all file titles, marking the missing ones."
+      },
+      "query": "action=query&generator=allfileusages&gafunique=&gaffrom=B"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-example-generator",
+            "params": [
+              "af",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "Gets pages containing the files."
+      },
+      "query": "action=query&generator=allfileusages&gaffrom=B"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Allfileusages"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "af",
+              "continue",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-param-from",
+            "params": [
+              "af",
+              "from",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "The title of the file to start enumerating from."
+      },
+      "info": [],
+      "name": "from",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-param-to",
+            "params": [
+              "af",
+              "to",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "The title of the file to stop enumerating at."
+      },
+      "info": [],
+      "name": "to",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-param-prefix",
+            "params": [
+              "af",
+              "prefix",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "Search for all file titles that begin with this value."
+      },
+      "info": [],
+      "name": "prefix",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-param-unique",
+            "params": [
+              "af",
+              "unique",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "Only show distinct file titles. Cannot be used with afprop=ids.\nWhen used as a generator, yields target pages instead of source pages."
+      },
+      "info": [],
+      "name": "unique",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-param-prop",
+            "params": [
+              "af",
+              "prop",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "Which pieces of information to include:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allfileusages-paramvalue-prop-ids",
+                "params": [
+                  "af",
+                  "prop",
+                  "allfileusages",
+                  "query+allfileusages",
+                  "ids"
+                ]
+              }
+            ],
+            "text": "Adds the page IDs of the using pages (cannot be used with afunique)."
+          },
+          "value": "ids"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allfileusages-paramvalue-prop-title",
+                "params": [
+                  "af",
+                  "prop",
+                  "allfileusages",
+                  "query+allfileusages",
+                  "title"
+                ]
+              }
+            ],
+            "text": "Adds the title of the file."
+          },
+          "value": "title"
+        }
+      ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-param-limit",
+            "params": [
+              "af",
+              "limit",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "How many total items to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+allfileusages-param-dir",
+            "params": [
+              "af",
+              "dir",
+              "allfileusages",
+              "query+allfileusages"
+            ]
+          }
+        ],
+        "text": "The direction in which to list."
+      },
+      "info": [],
+      "name": "dir",
+      "values": []
+    }
+  ],
+  "path": "query+allfileusages"
+}

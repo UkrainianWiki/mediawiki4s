@@ -1,0 +1,126 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-sampleedit-summary",
+        "params": []
+      }
+    ],
+    "text": "Edits a sample. A text such as */ @x $y stays text, as does /* this */.\n\nThe internal [[Special:ApiHelp/secretaction]] is never linked."
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-sampleedit-example",
+            "params": []
+          }
+        ],
+        "text": "Edit the samples 1 and 2."
+      },
+      "query": "action=sampleedit&ids=1|2&text=Example&token=123ABC"
+    }
+  ],
+  "helpurls": [
+    "ftp://example.org/sampleedit"
+  ],
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-sampleedit-param-text",
+            "params": []
+          }
+        ],
+        "text": "The new text."
+      },
+      "info": [],
+      "name": "text",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-sampleedit-param-ids",
+            "params": []
+          }
+        ],
+        "text": "The ids of the samples to edit.\n\nEach must exist."
+      },
+      "info": [],
+      "name": "ids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-sampleedit-param-password",
+            "params": []
+          }
+        ],
+        "text": "A password, never shown."
+      },
+      "info": [],
+      "name": "password",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-sampleedit-param-expiry",
+            "params": []
+          }
+        ],
+        "text": "When the change expires."
+      },
+      "info": [
+        {
+          "name": "first",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-sampleedit-info-first",
+                "params": []
+              }
+            ],
+            "text": "A first note."
+          }
+        },
+        {
+          "name": "second",
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-sampleedit-info-second",
+                "params": []
+              }
+            ],
+            "text": "A second note."
+          }
+        }
+      ],
+      "name": "expiry",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-token",
+            "params": []
+          }
+        ],
+        "text": "A \"csrf\" token from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]."
+      },
+      "info": [],
+      "name": "token",
+      "values": []
+    }
+  ],
+  "path": "sampleedit"
+}
