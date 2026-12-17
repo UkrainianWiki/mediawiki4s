@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.model.EditResult
 import ua.org.wikimedia.mediawiki4s.session.SessionEffectBehaviours
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.zio.syntax.{*, given}
+import ua.org.wikimedia.mediawiki4s.zio.syntax.given
 
 class ZioSessionSpec extends SessionEffectBehaviours[Task] with ZioEffectTestHelpers:
 

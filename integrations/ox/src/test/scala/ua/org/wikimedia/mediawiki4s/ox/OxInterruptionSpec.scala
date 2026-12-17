@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.ox
 
 import _root_.ox.{CancellableFork, Ox, fork, forkCancellable, forkDiscard, supervised, timeout}
 import com.sun.net.httpserver.HttpServer
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
@@ -195,7 +196,7 @@ class OxInterruptionSpec extends AnyFlatSpec with Matchers:
           exchange.getResponseHeaders.add("Content-Type", "application/json; charset=utf-8")
           exchange.sendResponseHeaders(200, body.length.toLong)
           exchange.getResponseBody.write(body)
-        catch case _: java.io.IOException => () // the cancelled client has gone
+        catch case _: IOException => () // the cancelled client has gone
         finally exchange.close()
     )
     server.start()
