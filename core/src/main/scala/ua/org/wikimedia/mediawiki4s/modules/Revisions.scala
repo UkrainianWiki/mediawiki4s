@@ -101,7 +101,8 @@ object Revisions:
   /** The size in bytes. The server sends `size` for every revision when `size` is requested, a
     * revision whose text is hidden or deleted included (the size is not a hidden part), and 0 when
     * the size cannot be read (`ApiQueryRevisionsBase::extractRevisionInfo` catches the
-    * `RevisionAccessException`), so a revision without it fails to decode.
+    * `RevisionAccessException`), so a revision without it fails to decode. That 0 cannot be told
+    * apart from the size of an empty revision, so [[toRecord]] gives `Some(0)` for both.
     */
   val size: Fields["bytes" *: EmptyTuple, Long *: EmptyTuple] =
     required[Long]("bytes", Gate.anyOf("size"), "size")

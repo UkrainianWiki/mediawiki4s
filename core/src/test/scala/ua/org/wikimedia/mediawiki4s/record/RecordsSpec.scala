@@ -52,6 +52,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
       None,
       Visibility()
     )
+    Revisions.toRecord(row).bytes shouldBe Some(42L)
     Revisions.toRecord(row, pageId = Some(7L)).pageId shouldBe Some(7L)
   }
 
@@ -99,6 +100,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     )
     record.content shouldBe Some("Hello")
     record.contentModel shouldBe Some("wikitext")
+    record.bytes shouldBe Some(42L)
 
     val hidden = Revisions.toRecordWithContent(
       withContent(metadata + ""","slots":{"main":{"contentmodel":"wikitext","texthidden":true}}}""")

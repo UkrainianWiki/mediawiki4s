@@ -89,6 +89,13 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
     site.extensions.map(_.`type`) shouldBe Vector("media", "media", "media", "media", "skin")
   }
 
+  it should "name the extension whose type is not a string" in {
+    val q = query()
+    q("extensions").arr(0)("type") = 7
+    (the[IllegalArgumentException] thrownBy SiteInfo.fromJson(q)).getMessage should
+      (include("extensions") and include("PagedTiffHandler") and include("type"))
+  }
+
   it should "name the extension whose type is missing" in {
     val q = query()
     q("extensions").arr(0).obj.remove("type")

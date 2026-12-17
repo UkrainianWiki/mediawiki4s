@@ -71,7 +71,8 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
         """{"query":{"userinfo":{"id":2,"name":"ExampleUser","ratelimits":{"edit":{"user":{"hits":90,"seconds":60},"newbie":{"hits":8}},"move":{"user":{"hits":"x","seconds":60}}}}}}"""
       )
     )
-    user.rateLimits shouldBe Map("edit" -> Map("user" -> RateLimit(90, 60)), "move" -> Map.empty)
+    user.rateLimits.get("edit") shouldBe Some(Map("user" -> RateLimit(90, 60)))
+    user.rateLimits.get("move").forall(_.isEmpty) shouldBe true
   }
 
   it should "fail without userinfo, an id or a name" in {

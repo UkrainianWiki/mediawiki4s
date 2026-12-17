@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.query.RowOf
 
 import BindingSupport.objectOf
 import BindingSupport.propParameter
+import BindingSupport.requiredKey
 import BindingSupport.sized
 
 /** The parameters of `list=alldeletedrevisions`, generated from the snapshot.
@@ -43,8 +44,8 @@ object AllDeletedRevisions:
       val page = objectOf(item, meta.name)
       DeletedPage(
         pageId = page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L),
-        ns = BindingSupport.requiredKey[Int](page, meta.name, "ns"),
-        title = BindingSupport.requiredKey[String](page, meta.name, "title"),
+        ns = requiredKey[Int](page, meta.name, "ns"),
+        title = requiredKey[String](page, meta.name, "title"),
         revisions = fields.decodeArray(page, "revisions")
       )
     }
