@@ -336,13 +336,17 @@ are language links through two prefixes the setup adds.
 the block an earlier run left (through the generated `UnblockParams` and `wiki.request`: there is
 no typed `unblock`), edits once as each, and blocks them again, the hidden one with `hidename`, so
 each run has a revision of both inside its own window; an account found unblocked is fine. Only
-that revision is in the account's state.
+that revision is in the account's state. Two seedings at once would see each other's unblocking
+(which un-hides the hidden name for a moment), so the three container specs of one JVM share one
+seeding (`OracleContainer.shared`, its failure kept and never seeded again). The hidden account
+grows by one edit per seeding, and MediaWiki refuses `hidename` above `$wgHideUserContribLimit`
+(1000) edits, so a container takes about 1000 seedings; past that the reblock fails
+(`HideTooManyEdits`) and the container is taken `down` and `up` again.
 
 **IP edits.** A run makes two anonymous edits (the IP-edit page and the deleted IP edit). MediaWiki
 1.43 counts each anonymous edit twice against stock MediaWiki's limit for an IP address (8 per
 60 s, which the container keeps), so a run takes 4 of the 8: two seedings fit in a minute, and a
-third waits out `ratelimited` retries. The specs of one JVM that only read a seeding
-(`ObserverContainerSpec`, `ResponseOracleSpec`) share one (`OracleContainer.shared`).
+third waits out `ratelimited` retries; the specs of one JVM share one seeding, as above.
 
 **Forms.** A unit names the form of its module it is asked in (`main`, or another form's name), and
 its answers' and refusals' shape carries it, so an expected refusal names its form and the same

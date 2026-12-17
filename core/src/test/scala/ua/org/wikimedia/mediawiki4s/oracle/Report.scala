@@ -130,16 +130,16 @@ object Report:
   private def waitLines(waits: Seq[Waited]): Vector[String] =
     waits.map(_.kind).distinct.toVector.map { kind =>
       val took = waits.filter(_.kind == kind).map(_.took.toMillis)
-      s"- $kind: ${took.size} waits, ${millis(took.sum)} in all, the longest ${millis(took.max)}"
+      s"- $kind: ${took.size} waits, ${secondsOfMillis(took.sum)} in all, the longest ${secondsOfMillis(took.max)}"
     }
 
-  private def millis(count: Long): String =
-    "%.1f s".formatLocal(Locale.ROOT, count / MillisPerSecond)
+  private def secondsOfMillis(millis: Long): String =
+    "%.1f s".formatLocal(Locale.ROOT, millis / MillisPerSecond)
 
   private val MillisPerSecond = 1000.0
 
   private def seconds(duration: FiniteDuration): String =
-    millis(duration.toMillis)
+    secondsOfMillis(duration.toMillis)
 
   private def sortKey(finding: Finding): String = describe(finding)
 

@@ -2,11 +2,8 @@ package ua.org.wikimedia.mediawiki4s.oracle
 
 import java.time.Instant
 
-import scala.util.Random
-
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import sttp.client4.DefaultSyncBackend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
@@ -20,6 +17,7 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
 
   private def loggedIn(credentials: Credentials): Wiki[Identity] =
     val wiki = ContainerWiki.wiki()
+    ContainerWiki.requireExampleWiki(wiki)
     wiki.session.login(credentials)
     wiki
 
@@ -30,25 +28,15 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
     value.arr.toVector.flatMap(_.obj.get(key)).map(_.str)
 
   "Seeder" should "make every state of the catalogue under the run's prefix" taggedAs Container in {
-    val admin = ContainerWiki.wiki()
-    ContainerWiki.requireExampleWiki(admin)
-    // The account's own password: a bot password cannot carry `hideuser`, which `hidename` needs.
-    admin.session.login(ContainerWiki.account)
-    val anonymous =
-      Wiki(ContainerWiki.config.copy(anonymousWrites = true), DefaultSyncBackend())
-    val seeder = Seeder(
-      admin,
-      anonymous,
-      loggedIn(ContainerWiki.oracle),
-      loggedIn(ContainerWiki.oracleBlocked),
-      loggedIn(ContainerWiki.oracleHidden)
-    )
-    val run = Seeder.runId(Instant.now, Random())
-    val seeded = seeder.seed(run)
+    // The JVM's one seeding, shared with the other container specs of the oracle.
+    val seeded = OracleContainer.shared.seeded
+    // The account's own password: a bot password cannot carry `hideuser`, which reading the hidden
+    // account's revision needs.
+    val admin = loggedIn(ContainerWiki.account)
     val reader = ContainerWiki.wiki()
 
-    seeded.run shouldBe run
-    seeded.prefix shouldBe s"Oracle $run/"
+    seeded.run should fullyMatch regex "[0-9]+-[a-z0-9]{4}"
+    seeded.prefix shouldBe s"Oracle ${seeded.run}/"
     seeded.titles.keys.filterNot(Seeder.namesRun(seeded.prefix, _)) shouldBe empty
     Catalogue.all.filterNot(seeded.targets.contains) shouldBe empty
 

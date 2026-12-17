@@ -71,8 +71,9 @@ final case class Waited(kind: String, took: Duration)
   *
   * @param started
   *   when the seeding started: the lists that hold every run's rows (`logevents`, `recentchanges`,
-  *   `allrevisions`) are read back to this, less [[Seeder.ClockMargin]] for the wiki's clock, so
-  *   that a container seeded many times answers them no longer
+  *   `allrevisions`) and the editor's (`usercontribs`, `alldeletedrevisions`) are read back to
+  *   this, less [[Seeder.ClockMargin]] for the wiki's clock, so that a container seeded many times
+  *   answers them no longer
   * @param waits
   *   the seeding's waits for the wiki, in order, which the report sums by kind
   */

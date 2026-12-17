@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.oracle
 
 import java.time.Instant
 
-import scala.util.Random
+import scala.concurrent.duration.*
+import scala.util.{Random, Try}
 
 import sttp.client4.DefaultSyncBackend
 import sttp.shared.Identity
@@ -26,16 +27,30 @@ object OracleContainer:
     */
   private def admin(): Wiki[Identity] = loggedIn(ContainerWiki.account)
 
-  /** One seeding for the specs of one JVM that only read it (`ObserverContainerSpec`,
-    * `ResponseOracleSpec`), made by the first that asks: sbt runs the suites side by side, and each
-    * seeding makes two anonymous edits, which MediaWiki 1.43 counts twice against an IP address's
-    * limit (8 per 60 s), so three seedings at once (with `SeedContainerSpec`'s) would wait out
-    * `ratelimited` retries for over a minute.
+  /** A seeding and how long it took, measured inside [[shared]], not by the spec that waited for
+    * it.
     */
-  lazy val shared: Seeded = seed()
+  final case class Seeding(seeded: Seeded, took: FiniteDuration)
+
+  /** The one seeding of a JVM, for every container spec of the oracle (`SeedContainerSpec`,
+    * `ObserverContainerSpec`, `ResponseOracleSpec`), made by the first that asks; its failure is
+    * kept and given to every later spec, never seeded again. sbt runs the suites side by side, and
+    * two seedings at once would interfere: each unblocks the persistent blocked and hidden accounts
+    * for its edit (un-hiding the hidden name), which the other's reads could see, and each makes
+    * two anonymous edits, which MediaWiki 1.43 counts twice against an IP address's limit (8 per 60
+    * s).
+    */
+  private lazy val once: Try[Seeding] = Try {
+    val started = System.nanoTime
+    val seeded = seed()
+    Seeding(seeded, (System.nanoTime - started).nanos)
+  }
+
+  /** The JVM's seeding ([[once]]), or its failure thrown again. */
+  def shared: Seeding = once.get
 
   /** Seeds a run named by the current second and a random suffix ([[Seeder.runId]]). */
-  def seed(): Seeded =
+  private def seed(): Seeded =
     val anonymous = Wiki(ContainerWiki.config.copy(anonymousWrites = true), DefaultSyncBackend())
     Seeder(
       admin(),

@@ -449,6 +449,11 @@ final class Seeder(
     * did. Only this run's revision and the newest block entry are in its state; the earlier runs'
     * revisions are rows the run did not seed. A block in place equal to the new one
     * (`alreadyblocked`, a run seeding at the same time) is tolerated: it stands.
+    *
+    * The hidden account grows by one edit per seeding, and MediaWiki refuses `hidename` for an
+    * account with more edits than `$wgHideUserContribLimit` (1000, which the container keeps), so a
+    * container takes about 1000 seedings; past that the block fails (`BlockError.HideTooManyEdits`)
+    * and the container is taken `down` and `up` again.
     */
   private def blockedAccount(
       state: StateId,
