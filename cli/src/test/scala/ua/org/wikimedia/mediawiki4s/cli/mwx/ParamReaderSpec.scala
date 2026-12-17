@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 
+import org.scalactic.Prettifier
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -157,6 +158,14 @@ class ParamReaderSpec extends AnyFlatSpec with Matchers with EitherValues:
     built.toString should not include "v4lue"
     built.toString should include("(lgpassword,<redacted>)")
     built.toString should include("(lgname,Single(ExampleBot))")
+  }
+
+  it should "never show a secret from the environment in a test failure's text" in {
+    val built =
+      read("login", Seq("lgname=ExampleBot"), env = Map("MWX_LGPASSWORD" -> "v4lue-from-env")).value
+    Prettifier.default(built) should not include "v4lue"
+    Prettifier.default(Right(built)) should not include "v4lue"
+    Prettifier.default(Vector(built)) should not include "v4lue"
   }
 
   it should "show a file without its bytes" in {

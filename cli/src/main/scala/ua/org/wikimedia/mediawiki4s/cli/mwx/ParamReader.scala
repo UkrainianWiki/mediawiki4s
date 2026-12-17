@@ -36,15 +36,16 @@ final case class Built(
     secrets: Set[String]
 ):
 
-  /** Like a case class's text, with the value of a secret shown as `<redacted>` and the files
-    * without their bytes.
+  /** The fields, with the value of a secret shown as `<redacted>` and the files without their
+    * bytes. The text does not start with `Built(`, so ScalaTest's prettifier, which prints a case
+    * class's raw fields when its text starts so, prints this text instead.
     */
   override def toString: String =
     val shown = params.map { (name, value) =>
       val hidden = ApiRequest.isSecret(name) || secrets(name)
       s"($name,${if hidden then ApiRequest.Redacted else value})"
     }
-    s"Built(${shown.mkString("Vector(", ", ", ")")},$files,$unknown,$secrets)"
+    s"Built{${shown.mkString("Vector(", ", ", ")")},$files,$unknown,$secrets}"
 
 /** Reads `name=value` words into a request's parameters, by the recorded docs of the action and of
   * the modules the words select.
