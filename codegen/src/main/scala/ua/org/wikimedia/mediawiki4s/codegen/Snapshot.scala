@@ -314,10 +314,21 @@ object Snapshot:
 
   private def printable(text: String): String = Shown(text)
 
-  /** Whether a set of these module sources keeps a module object: its `source` is one of them. */
+  /** Whether a set of these module sources keeps a module object: its `source` is one of them. A
+    * module without a `source` is not kept; one whose `source` is not a string is refused, naming
+    * its file.
+    */
   def keeps(moduleSources: Vector[String]): ujson.Value => Boolean =
     module =>
-      module.objOpt.flatMap(_.get("source")).exists(s => s.strOpt.exists(moduleSources.contains))
+      module.objOpt.flatMap(_.get("source")) match
+        case None                    => false
+        case Some(ujson.Str(source)) => moduleSources.contains(source)
+        case Some(_)                 =>
+          val file = module.objOpt
+            .flatMap(_.get("path"))
+            .collect { case ujson.Str(path) => s"modules/${printable(path)}.json" }
+            .getOrElse("a module without a path")
+          throw IllegalArgumentException(s"$file: the module's source is not a string")
 
   /** Every kept module has a path that is one safe file name, and no two share one. */
   private def validatePaths(paths: Seq[Option[ujson.Value]]): Unit =

@@ -21,6 +21,31 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
   private def paramOf(module: ujson.Value, name: String): ujson.Value =
     module("parameters").arr.find(_("name").str == name).getOrElse(fail(s"no parameter $name"))
 
+  /** The sample set with the `min` of `query+samples`' `limit` set to `min`. */
+  private def withMin(min: Long): SnapshotSet =
+    sample.copy(modules = sample.modules.map { m =>
+      if m.path != "query+samples" then m
+      else
+        m.copy(parameters =
+          m.parameters.map(p => if p.name == "limit" then p.copy(min = Some(min)) else p)
+        )
+    })
+
+  "render" should "refuse a number a JSON reader cannot hold exactly, Long.MinValue included" in {
+    val exact = 1L << 53
+    Vector(Long.MinValue, -exact - 1, exact + 1, Long.MaxValue).foreach { n =>
+      val e = the[GenerationError] thrownBy Generator.generate(withMin(n), names, open)
+      withClue(n)(e.getMessage should (include("\"limit\"") and include(s"min $n")))
+    }
+    Vector(-exact, exact).foreach { n =>
+      val limit = paramOf(
+        moduleOf(docs(Generator.generate(withMin(n), names, open)), "query+samples"),
+        "limit"
+      )
+      limit("min").num shouldBe n.toDouble
+    }
+  }
+
   private val CaseLine = "    case ([A-Za-z0-9_`]+)".r
 
   /** The simple cases of the enum `enumType` in the golden file of `cls`, in their order. */
