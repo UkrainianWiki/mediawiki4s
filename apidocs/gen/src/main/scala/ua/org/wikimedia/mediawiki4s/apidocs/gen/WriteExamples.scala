@@ -11,7 +11,6 @@ import scala.annotation.nowarn
 import scala.annotation.tailrec
 
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.apidocs.ApiDocs
 import ua.org.wikimedia.mediawiki4s.apidocs.ModuleDoc
 import ua.org.wikimedia.mediawiki4s.apidocs.Query
@@ -45,14 +44,16 @@ object WriteExamples:
 
   private def packagePath(pkg: String): String = pkg.replace('.', '/')
 
-  private val NoComments = SnippetOptions(comments = false)
+  /** Without comments, the values kept: MediaWiki's examples carry placeholders only (their
+    * passwords and tokens too), and `ExamplesSpec` compares each with its query exactly.
+    */
+  private val NoComments = SnippetOptions(comments = false, redactSecrets = false)
   private val Wildcard = ".*"
 
   /** The prelude's imports of whole packages (the core classes'), and of single names. */
   private val PreludePackages = Snippet.Prelude.filter(_.endsWith(Wildcard))
   private val PreludeNames = Snippet.Prelude.filterNot(_.endsWith(Wildcard))
   private val ImportLine = "// import "
-  private val ActionName = "action"
   private val Suffix = "Examples"
   private val Extension = ".scala"
   private val ObjectIndent = "  "
@@ -88,15 +89,14 @@ object WriteExamples:
   )
 
   private def written(module: ModuleDoc, index: Int, query: String, docs: ApiDocs): Written =
-    val params = Query.parse(query, docs)
-    val action = params
-      .collectFirst { case (ActionName, ParamValue.Single(value)) => value }
+    val request = Query
+      .request(query, docs)
       .getOrElse(
         throw IllegalArgumentException(s"${module.path} #$index: the query names no action")
       )
     val (header, code) =
       Snippet
-        .render(action, params, docs, NoComments)
+        .render(request, docs, NoComments)
         .linesIterator
         .toVector
         .span(_.startsWith(ImportLine))

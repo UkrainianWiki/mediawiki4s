@@ -8,6 +8,7 @@ import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.Pipeline
 
@@ -23,6 +24,9 @@ object Query:
   private val Space = ' '
   private val EscapeLength = 3
   private val HexRadix = 16
+
+  /** The first code point past ASCII. */
+  private val AsciiEnd = 128
 
   /** The wire values a boolean parameter takes as on, which become `ParamValue.Flag`. */
   private val FlagValues = Set("", "1")
@@ -55,6 +59,19 @@ object Query:
         .fold[ParamValue](ParamValue.Single(value))(found => read(found.doc, value))
     }
 
+  /** A query string as a request: its first `action` (a value that is not empty) as the request's
+    * action, and its other parameters as `parse` reads them, without any `action`; `None` for a
+    * query without an action. The request is a plain `ApiRequest`, neither posted nor a write and
+    * without a token type: the snippet of it (`Snippet.render`) builds it as the action's class
+    * does.
+    */
+  def request(query: String, docs: ApiDocs): Option[ApiRequest] =
+    val params = parse(query, docs)
+    params
+      .collectFirst { case (Layout.ActionName, ParamValue.Single(action)) => action }
+      .filter(_.nonEmpty)
+      .map(action => ApiRequest(action, params.filterNot((name, _) => name == Layout.ActionName)))
+
   private def read(doc: ParamDoc, value: String): ParamValue =
     if doc.kind == ParamKind.Bool && FlagValues(value) then ParamValue.Flag
     else if doc.multi then ParamValue.Multi(Wire.split(value))
@@ -82,9 +99,12 @@ object Query:
     loop(0)
     String(out.toByteArray, StandardCharsets.UTF_8)
 
+  /** Whether two ASCII hex digits follow the `%` at `at` (as PHP's `urldecode` reads them). */
   private def escapeAt(text: String, at: Int): Boolean =
     at + EscapeLength <= text.length &&
-      text.substring(at + 1, at + EscapeLength).forall(c => Character.digit(c, HexRadix) >= 0)
+      text
+        .substring(at + 1, at + EscapeLength)
+        .forall(c => c < AsciiEnd && Character.digit(c, HexRadix) >= 0)
 
 /** The wire form of a parameter's value, as the pipeline sends it and as MediaWiki splits it. */
 private[apidocs] object Wire:

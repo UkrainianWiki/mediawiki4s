@@ -36,6 +36,30 @@ object ParamKind:
     case "upload"                => Upload
     case other                   => Unknown(other)
 
+/** How the generated class sets a parameter. */
+enum ParamRole:
+
+  /** A required argument of the class's `apply`, at `ParamDoc.argumentPosition`. */
+  case Argument
+
+  /** A setter of the class (`ParamDoc.setter`). */
+  case Setter
+
+  /** The token the session fills, which the class also has a setter for. */
+  case Session
+
+object ParamRole:
+
+  /** The role of a name as the docs resource writes it (`argument`, `setter`, `session`); throws
+    * `IllegalArgumentException` for another.
+    */
+  private[apidocs] def of(name: String): ParamRole = name match
+    case "argument" => Argument
+    case "setter"   => Setter
+    case "session"  => Session
+    case other      =>
+      throw IllegalArgumentException(s"a role of unknown name: ${Snippet.literal(other)}")
+
 /** One value of an enumeration: its wire form, the name of its case in the generated enum, and its
   * help text, `None` when the help gives none.
   */
@@ -72,8 +96,8 @@ final case class InfoDoc(name: String, text: DocText)
   * @param wireName
   *   the name sent, with the module's prefix
   * @param role
-  *   `argument` (a required argument of the class's `apply`), `setter` or `session` (a token the
-  *   session fills)
+  *   how the generated class sets it: a required argument of its `apply`, a setter, or the token
+  *   the session fills
   * @param argumentPosition
   *   the place among the arguments of `apply`, from 0; `None` for another role
   * @param setter
@@ -93,7 +117,7 @@ final case class ParamDoc(
     name: String,
     wireName: String,
     kind: ParamKind,
-    role: String,
+    role: ParamRole,
     argumentPosition: Option[Int],
     setter: String,
     maxSetter: Option[String],

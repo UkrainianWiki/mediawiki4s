@@ -16,14 +16,14 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
 
   private lazy val docs = ApiDocs()
   private val off = SnippetOptions(comments = false)
+
+  /** As `WriteExamples` writes MediaWiki's examples: the values kept, placeholders included. */
+  private val keep = SnippetOptions(comments = false, redactSecrets = false)
   private val on = SnippetOptions(comments = true)
   private val ImportParamValue = "// import ua.org.wikimedia.mediawiki4s.api.ParamValue"
   private val ImportInstant = "// import java.time.Instant"
 
-  private def query(q: String): String =
-    val params = Query.parse(q, docs)
-    val action = params.collectFirst { case ("action", Single(a)) => a }.get
-    Snippet.render(action, params, docs, off)
+  private def query(q: String): String = Snippet.render(Query.request(q, docs).get, docs, keep)
 
   /** What `toRequest` adds beside the parameters: post, write and the token type. */
   private def flags(request: ApiRequest): (Boolean, Boolean, Option[String]) =
@@ -33,7 +33,66 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
   private def wire(params: Vector[(String, ParamValue)]): Map[String, String] =
     params.map((name, value) => name -> Pipeline.encodeValue(value)).toMap
 
-  "render" should "write a one-module action" in {
+  "SnippetOptions" should "redact secrets unless told to keep them" in {
+    SnippetOptions(comments = true).redactSecrets shouldBe true
+    SnippetOptions(comments = false).redactSecrets shouldBe true
+    SnippetOptions.Default shouldBe SnippetOptions(comments = false, redactSecrets = true)
+  }
+
+  private val login = ApiRequest(
+    "login",
+    "lgname" -> Single("ExampleBot@bot"),
+    "lgpassword" -> Single("hunter2-secret"),
+    "lgtoken" -> Single("abc123-token+\\")
+  )
+
+  "render" should "write a secret's value as <redacted>, in the same setter, by default" in {
+    val redacted: ApiRequest =
+      LoginParams().name("ExampleBot@bot").password("<redacted>").token("<redacted>").toRequest
+    val code =
+      "LoginParams().name(\"ExampleBot@bot\").password(\"<redacted>\").token(\"<redacted>\")" +
+        ".toRequest"
+    Snippet.render(login, docs) shouldBe code
+    Snippet.render(login, docs, off) shouldBe code
+    redacted.params.map((name, _) => name) shouldBe login.params.map((name, _) => name)
+    val commented = Snippet.render(login, docs, SnippetOptions(comments = true))
+    commented should not include "hunter2"
+    commented should not include "abc123"
+    commented should include(".password(\"<redacted>\")")
+    Snippet.render(login, docs, keep) should include(".password(\"hunter2-secret\")")
+  }
+
+  it should "redact an argument, a name the docs mark sensitive and a raw request's secret" in {
+    val account = ApiRequest(
+      "createaccount",
+      "createtoken" -> Single("abc123-token"),
+      "username" -> Single("ExampleUser"),
+      "password" -> Single("hunter2-secret"),
+      "retype" -> Single("hunter2-secret")
+    )
+    val code = Snippet.render(account, docs)
+    code should not include "hunter2"
+    code should not include "abc123"
+    code should startWith("// import ua.org.wikimedia.mediawiki4s.api.ParamValue\n")
+    code should include("CreateAccountParams(\"<redacted>\")")
+    code should include(".param(\"password\", ParamValue.Single(\"<redacted>\"))")
+    code should include(".param(\"retype\", ParamValue.Single(\"<redacted>\"))")
+    code should include(".param(\"username\", ParamValue.Single(\"ExampleUser\"))")
+    val explain = ApiDocs(Vector("explain", "core"))
+    val sensitive =
+      ApiRequest("query", "list" -> Single("examplelist"), "exsecret" -> Single("hunter2-known"))
+    val listed = Snippet.render(sensitive, explain)
+    listed should not include "hunter2"
+    listed should include(".param(\"exsecret\", ParamValue.Single(\"<redacted>\"))")
+    val unknown = Snippet.render(
+      ApiRequest("nosuchaction", "secretpassword" -> Multi(Seq("hunter2-a", "hunter2-b"))),
+      docs
+    )
+    unknown should not include "hunter2"
+    unknown should include("ParamValue.Multi(Seq(\"<redacted>\"))")
+  }
+
+  it should "write a one-module action" in {
     Snippet.render(
       "opensearch",
       Vector("search" -> Single("Example"), "limit" -> Single("5")),
@@ -390,7 +449,25 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     ))
   }
 
-  it should "split only a parameter the docs know as multi" in {
+  it should "decode an escape only of two ASCII hex digits" in {
+    Query.decode("a%41b") shouldBe "aAb"
+    Query.decode("a%\uFF11\uFF11b") shouldBe "a%\uFF11\uFF11b"
+    Query.decode("a%\u0661\u0662b") shouldBe "a%\u0661\u0662b"
+  }
+
+  "Query.request" should "build a query's request, its action apart" in {
+    Query.request("action=query&list=categorymembers&cmtitle=A&action=x", docs) shouldBe Some(
+      ApiRequest(
+        "query",
+        "list" -> Multi(Seq("categorymembers")),
+        "cmtitle" -> Single("A")
+      )
+    )
+    Query.request("list=categorymembers&cmtitle=A", docs) shouldBe None
+    Query.request("action=&list=categorymembers", docs) shouldBe None
+  }
+
+  "Query.parse" should "split only a parameter the docs know as multi" in {
     Query.parse("action=query&list=categorymembers&cmtitle=A|B&cmtype=page|subcat", docs) shouldBe
       Vector(
         "action" -> Single("query"),

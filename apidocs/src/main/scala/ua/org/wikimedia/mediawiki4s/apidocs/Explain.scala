@@ -17,59 +17,147 @@ enum Severity:
     */
   case Warned
 
-/** What the recorded parameters say is wrong with one parameter of a request. Each carries the
+/** The bounds a caller has: MediaWiki gives a caller with the right `apihighlimits` (bots,
+  * administrators) the higher ones.
+  */
+enum Limits:
+
+  /** A caller without `apihighlimits`: a parameter's `lowLimit` values and its `max`. */
+  case Low
+
+  /** A caller with `apihighlimits`: a parameter's `highLimit` values and its `highMax`, where the
+    * docs give them (else the lower bound).
+    */
+  case High
+
+/** Why a value is out of its range (`Finding.OutOfRange`). */
+enum RangeReason:
+
+  /** A value of an integer, a limit or a namespace that is not a whole number. */
+  case NotWhole
+
+  /** A whole number below `min` or above the caller's maximum. */
+  case Outside
+
+  /** A text longer than `maxBytes` (UTF-8) or `maxChars` (code points). */
+  case TooLong
+
+/** What the recorded parameters say is wrong with one parameter of a request. Each names the
+  * parameter as the request sends it (`wireName`: `gsrsearch` for a generator's `srsearch`) and the
+  * module whose parameter it is (`path`: `query+search`, `main`, the action's), carries the
   * parameter's `ParamDoc` (its description, its allowed values, its limits) where the docs know it,
-  * and has a `severity`.
+  * and has a `severity`. A value of a secret parameter (one `ApiRequest` redacts by its name, or
+  * that the docs mark sensitive) is given as `Finding.Redacted`.
   */
 enum Finding:
 
-  /** A name that none of the request's modules has; `suggestions` are the nearest wire names of
-    * those modules (at most 3, each within an edit distance of 2), the nearest first. Warned: the
-    * server ignores it (`unrecognizedparams`).
+  /** The name of the parameter as the request sends it, with any generator prefix. */
+  def wireName: String
+
+  /** The path of the module that has the parameter, or that the request's name is taken to belong
+    * to.
     */
-  case UnknownParameter(wireName: String, suggestions: Vector[String])
+  def path: String
+
+  /** A name that none of the request's modules has; `path` is the module the name is taken to
+    * belong to (the selected module whose prefix it carries, else the action); `suggestions` are
+    * the nearest wire names of those modules (at most 3, each within an edit distance of 2), the
+    * nearest first. Warned: the server ignores it (`unrecognizedparams`).
+    */
+  case UnknownParameter(wireName: String, path: String, suggestions: Vector[String])
 
   /** A value the server did not recognise for a parameter that selects modules (`main`'s `action`),
     * as an error confirms it; `suggestions` are the nearest of the parameter's values (at most 3,
     * each within an edit distance of 2). Refused.
     */
-  case UnknownValue(param: ParamDoc, value: String, suggestions: Vector[String])
+  case UnknownValue(
+      wireName: String,
+      path: String,
+      param: ParamDoc,
+      value: String,
+      suggestions: Vector[String]
+  )
 
   /** Values outside a closed enumeration, in the request's order. Refused for a single-valued
     * parameter (`badvalue`); warned for a multi-valued one, from which the server drops them
     * (`unrecognizedvalues`, ApiParamValidator's `PARAM_IGNORE_UNRECOGNIZED_VALUES`).
     */
-  case NotAllowed(param: ParamDoc, values: Vector[String])
+  case NotAllowed(wireName: String, path: String, param: ParamDoc, values: Vector[String])
 
   /** A required parameter that is absent, or a required text that is empty. Refused: the server's
     * code is `missingparam`, or for an empty `user` or `title` parameter `baduser` or `badtitle`.
     */
-  case MissingRequired(param: ParamDoc)
+  case MissingRequired(wireName: String, path: String, param: ParamDoc)
 
-  /** More values (`count`) than the parameter takes; `limit` is `lowLimit` (`highLimit` is for a
-    * caller with `apihighlimits`). Refused (`toomanyvalues`).
+  /** More values (`count`) than the parameter takes from the caller (`limit`: `lowLimit`, or
+    * `highLimit` for `Limits.High`). Refused (`toomanyvalues`).
     */
-  case TooManyValues(param: ParamDoc, count: Int, limit: Int)
+  case TooManyValues(wireName: String, path: String, param: ParamDoc, count: Int, limit: Int)
 
-  /** A value of an integer, limit or namespace that is not a whole number, a number below `min` or
-    * above `max` (`highMax` is for a caller with `apihighlimits`), or a text longer than `maxBytes`
-    * or `maxChars`.
+  /** A value of an integer, limit or namespace that is not a whole number or is outside `min` and
+    * the caller's maximum (`max`, or `highMax` for `Limits.High`), or a text longer than `maxBytes`
+    * or `maxChars`; `reason` says which.
     *
     * A whole number out of range is warned: the server clamps it (`outofrange` as a warning), since
     * the snapshots keep no `enforcerange` and are read as never enforcing it. A value that is not a
-    * whole number is refused (`badinteger`), except in a multi-valued namespace, from which the
-    * server drops it; a text too long is refused (`maxbytes`, `maxchars`).
+    * whole number is refused (`badinteger`); a text too long is refused (`maxbytes`, `maxchars`). A
+    * namespace is one of a list: refused when single, dropped (warned) from a multi-value.
     */
-  case OutOfRange(param: ParamDoc, value: String)
+  case OutOfRange(
+      wireName: String,
+      path: String,
+      param: ParamDoc,
+      value: String,
+      reason: RangeReason
+  )
 
   /** What the server does with the request because of this finding. */
   def severity: Severity = this match
-    case UnknownParameter(_, _)   => Severity.Warned
-    case NotAllowed(param, _)     => Explain.unrecognized(param)
-    case OutOfRange(param, value) => Explain.outOfRange(param, value)
-    case UnknownValue(_, _, _)    => Severity.Refused
-    case MissingRequired(_)       => Severity.Refused
-    case TooManyValues(_, _, _)   => Severity.Refused
+    case UnknownParameter(_, _, _)          => Severity.Warned
+    case NotAllowed(_, _, param, _)         => Explain.unrecognized(param)
+    case OutOfRange(_, _, param, _, reason) => Explain.outOfRange(param, reason)
+    case UnknownValue(_, _, _, _, _)        => Severity.Refused
+    case MissingRequired(_, _, _)           => Severity.Refused
+    case TooManyValues(_, _, _, _, _)       => Severity.Refused
+
+  /** One line for a person: the severity, the wire name, the module's path and what is wrong, with
+    * the values quoted as Scala literals (control characters escaped) and each cut to a few dozen
+    * characters (`Severity wireName (path): …`). Its wording is not promised.
+    */
+  def summary: String = s"$severity $wireName ($path): ${Finding.problem(this)}"
+
+object Finding:
+
+  /** The value a finding gives for a value of a secret parameter, as `ApiRequest` shows it. */
+  val Redacted: String = "<redacted>"
+
+  /** The most code points of a value a summary shows. */
+  private val ShownLength = 40
+  private val Cut = "…"
+
+  private def problem(finding: Finding): String = finding match
+    case UnknownParameter(_, _, suggestions)       => s"unknown parameter${nearest(suggestions)}"
+    case UnknownValue(_, _, _, value, suggestions) =>
+      s"unknown value ${shown(value)}${nearest(suggestions)}"
+    case NotAllowed(_, _, _, values) =>
+      s"not among the allowed values: ${values.map(shown).mkString(", ")}"
+    case MissingRequired(_, _, _)             => "required, absent or empty"
+    case TooManyValues(_, _, _, count, limit) => s"$count values, at most $limit"
+    case OutOfRange(_, _, _, value, reason)   =>
+      val what = reason match
+        case RangeReason.NotWhole => "not a whole number"
+        case RangeReason.Outside  => "out of range"
+        case RangeReason.TooLong  => "too long"
+      s"$what: ${shown(value)}"
+
+  private def nearest(suggestions: Vector[String]): String =
+    if suggestions.isEmpty then "" else s"; nearest: ${suggestions.mkString(", ")}"
+
+  /** A value as a Scala literal, cut to `ShownLength` code points. */
+  private def shown(value: String): String =
+    val points = value.codePointCount(0, value.length)
+    if points <= ShownLength then Snippet.literal(value)
+    else Snippet.literal(value.substring(0, value.offsetByCodePoints(0, ShownLength)) + Cut)
 
 /** What explains an error: the findings the server refuses (`causes`) and, apart, those it only
   * warns about (`warnings`), which do not fail a request.
@@ -102,18 +190,21 @@ object Explanation:
   *   - a required parameter absent, or a required text empty (`MissingRequired`); a templated
   *     parameter is never required here (its names are not known), nor is the token the session
   *     fills when the request names a token type (`ApiRequest.token`);
-  *   - more values than `lowLimit` (`TooManyValues`), unless the one value is the all specifier;
+  *   - more values than the caller's limit (`TooManyValues`), unless the one value is the all
+  *     specifier;
   *   - a value of an integer, a limit (`max` is accepted) or a namespace that is not a whole number
-  *     or is outside `min` and `max`, and a text longer than `maxBytes` or `maxChars` where the
-  *     docs give them (`OutOfRange`).
+  *     or is outside `min` and the caller's maximum, and a text longer than `maxBytes` or
+  *     `maxChars` where the docs give them (`OutOfRange`).
   *
   * Each finding has a `Severity`: what MediaWiki 1.43's `ApiParamValidator` does with it. The
   * server refuses a request only for a `Refused` finding; the others it answers with a warning (an
   * unknown name ignored, a bad value of a multi-valued parameter dropped, a number out of range
   * clamped). `refusals` is the check before sending: the findings that would fail the request.
   *
-  * The bounds are those of a caller without `apihighlimits`. Timestamps, expiries, users, titles
-  * and tags are not checked. A request whose action the docs do not know is not checked at all.
+  * The bounds are the caller's `Limits`: the forms without them are those of a caller without
+  * `apihighlimits` (`Limits.Low`). Timestamps, expiries, users, titles and tags are not checked. A
+  * request whose action the docs do not know is not checked at all. A finding never carries the
+  * value of a secret parameter (`Finding.Redacted`).
   */
 object Explain:
 
@@ -179,9 +270,6 @@ object Explain:
   /** IntegerDef's whole number (`/^[+-]?\d+$/D`, ASCII digits). */
   private val WholeNumber = "[+-]?[0-9]+".r
 
-  /** The role of the token parameter the session fills. */
-  private val SessionRole = "session"
-
   /** The parameters of MediaWiki 1.43's format modules, which no snapshot records (a format module
     * is never generated): `ApiFormatJson`'s `callback`, `utf8`, `ascii` and `formatversion`
     * (`ApiFormatPhp` has `formatversion` too), `ApiFormatXml`'s `xslt` and `includexmlnamespace`,
@@ -198,7 +286,14 @@ object Explain:
     * See `Explain`.
     */
   def check(request: ApiRequest, docs: ApiDocs): Vector[Finding] =
-    val pairs = lastValues(request.params.filterNot((name, _) => name == Layout.ActionName))
+    check(request, docs, Limits.Low)
+
+  /** What the recorded parameters say is wrong with the request for a caller with these limits;
+    * empty for a request they accept. See `Explain`.
+    */
+  def check(request: ApiRequest, docs: ApiDocs, limits: Limits): Vector[Finding] =
+    val pairs =
+      RequestParams.lastValues(request.params.filterNot((name, _) => name == Layout.ActionName))
     val layout = Layout(Some(request.action), pairs.map((n, v) => n -> wire(v)), docs)
     layout.action.fold(Vector.empty[Finding]) { actionOwner =>
       val owners = (actionOwner +: layout.selected) ++ layout.main.toVector
@@ -207,23 +302,31 @@ object Explain:
         (name, value) <- pairs
         owner <- layout.ownerOf(name).toVector
         finding <- owner.lookup(name) match
-          case Some(found)                                       => valueFindings(found.doc, value)
+          case Some(found) => valueFindings(Named(name, owner, found.doc), value, limits)
           case None if unchecked(owner, name) || unknownSelected => Vector.empty
-          case None => Vector(Finding.UnknownParameter(name, suggestions(name, owners)))
+          case None                                              =>
+            Vector(
+              Finding.UnknownParameter(name, owner.module.path, suggestions(name, owners))
+            )
       yield finding
       val present = pairs.map((name, _) => name).toSet
       val missing = for
         owner <- owners
         doc <- owner.module.parameters
-        if doc.required && doc.templateVars.isEmpty && !present(owner.prefix + doc.wireName)
-        if !(doc.role == SessionRole && request.token.isDefined)
-      yield Finding.MissingRequired(doc)
+        wireName = owner.prefix + doc.wireName
+        if doc.required && doc.templateVars.isEmpty && !present(wireName)
+        if !(doc.role == ParamRole.Session && request.token.isDefined)
+      yield Finding.MissingRequired(wireName, owner.module.path, doc)
       byName ++ missing
     }
 
   /** The check before sending: the findings for which the server would refuse the request. */
   def refusals(request: ApiRequest, docs: ApiDocs): Vector[Finding] =
-    check(request, docs).filter(_.severity == Severity.Refused)
+    refusals(request, docs, Limits.Low)
+
+  /** The check before sending for a caller with these limits. */
+  def refusals(request: ApiRequest, docs: ApiDocs, limits: Limits): Vector[Finding] =
+    check(request, docs, limits).filter(_.severity == Severity.Refused)
 
   /** The findings of the request when the error is one of parameter validation: its code, or the
     * code of one of its other messages, is in `ValidationCodes` or starts with `unknown_`; else
@@ -234,6 +337,12 @@ object Explain:
     * text is never read.
     */
   def apply(error: ApiError, request: ApiRequest, docs: ApiDocs): Explanation =
+    apply(error, request, docs, Limits.Low)
+
+  /** The findings of the request for a caller with these limits when the error is one of parameter
+    * validation; see the form without limits.
+    */
+  def apply(error: ApiError, request: ApiRequest, docs: ApiDocs, limits: Limits): Explanation =
     val messages = (error.code -> error.module) +: error.others.map(m => m.code -> m.module)
     val codes = messages.map((code, _) => code)
     if !codes.exists(code => ValidationCodes(code) || code.startsWith(UnknownPrefix)) then
@@ -245,7 +354,7 @@ object Explain:
       val unknownAction = Option
         .when(aboutAction && Layout(Some(request.action), Vector.empty, docs).action.isEmpty)(())
         .flatMap(_ => unknownValue(Layout.MainPath, Layout.ActionName, request.action, docs))
-      unknownAction.fold(Explanation.of(check(request, docs))) { finding =>
+      unknownAction.fold(Explanation.of(check(request, docs, limits))) { finding =>
         Explanation(Vector(finding), Vector.empty)
       }
 
@@ -263,28 +372,24 @@ object Explain:
       param <- module.parameter(wireName)
     yield
       val known = param.enumeration.toVector.flatMap(e => e.values.map(_.wire) ++ e.internalValues)
-      Finding.UnknownValue(param, value, nearest(value, known))
+      Finding.UnknownValue(wireName, path, param, value, nearest(value, known))
 
   /** Severity of a value outside a closed enumeration: dropped from a multi-value, else refused. */
   private[apidocs] def unrecognized(param: ParamDoc): Severity =
     if param.multi then Severity.Warned else Severity.Refused
 
   /** Severity of an `OutOfRange`; see `Finding.OutOfRange`. */
-  private[apidocs] def outOfRange(param: ParamDoc, value: String): Severity = param.kind match
-    case ParamKind.Namespace                                 => unrecognized(param)
-    case ParamKind.Integer | ParamKind.Limit if whole(value) => Severity.Warned
-    case _                                                   => Severity.Refused
+  private[apidocs] def outOfRange(param: ParamDoc, reason: RangeReason): Severity =
+    (param.kind, reason) match
+      case (ParamKind.Namespace, _)                                   => unrecognized(param)
+      case (ParamKind.Integer | ParamKind.Limit, RangeReason.Outside) => Severity.Warned
+      case _                                                          => Severity.Refused
 
   /** A name no module of the request has that is still not reported: a dynamic module's or a format
     * module's.
     */
   private def unchecked(owner: Owner, name: String): Boolean =
     owner.module.dynamicParameters || FormatParameters(name)
-
-  /** Each name once, at its first place, with its last value (as `ApiRequest.param` sets it). */
-  private def lastValues(params: Vector[(String, ParamValue)]): Vector[(String, ParamValue)] =
-    val last = params.toMap
-    params.map((name, _) => name).distinct.map(name => name -> last(name))
 
   private def wire(value: ParamValue): String = Wire.of(value).getOrElse("")
 
@@ -312,39 +417,63 @@ object Explain:
     case other if doc.multi                    => Wire.split(wire(other))
     case other                                 => Vector(wire(other))
 
-  private def valueFindings(doc: ParamDoc, value: ParamValue): Vector[Finding] =
+  /** A parameter of a request: its name as sent, the module that has it and its doc. */
+  private final case class Named(wireName: String, owner: Owner, doc: ParamDoc):
+
+    def path: String = owner.module.path
+
+    /** A value as a finding gives it: `Finding.Redacted` for a secret parameter. */
+    def shown(value: String): String =
+      if RequestParams.secret(wireName, Some(doc)) then Finding.Redacted else value
+
+  private def valueFindings(named: Named, value: ParamValue, limits: Limits): Vector[Finding] =
+    val doc = named.doc
     val values = valuesOf(doc, value)
     val all = doc.allSpecifier.exists(all => values == Vector(all))
     if all then Vector.empty
     else
-      val count = doc.lowLimit.filter(limit => doc.multi && values.size > limit).toVector.map {
-        limit => Finding.TooManyValues(doc, values.size, limit)
+      val limit = limits match
+        case Limits.Low  => doc.lowLimit
+        case Limits.High => doc.highLimit.orElse(doc.lowLimit)
+      val count = limit.filter(limit => doc.multi && values.size > limit).toVector.map { limit =>
+        Finding.TooManyValues(named.wireName, named.path, doc, values.size, limit)
       }
-      count ++ kindFindings(doc, values)
+      count ++ kindFindings(named, values, limits)
 
-  private def kindFindings(doc: ParamDoc, values: Vector[String]): Vector[Finding] =
+  private def kindFindings(named: Named, values: Vector[String], limits: Limits): Vector[Finding] =
+    val doc = named.doc
+    def outOfRange(value: String, reason: RangeReason) =
+      Finding.OutOfRange(named.wireName, named.path, doc, named.shown(value), reason)
+    def numbers(accepted: String => Boolean) = values.flatMap { value =>
+      if accepted(value) then None
+      else if !whole(value) then Some(outOfRange(value, RangeReason.NotWhole))
+      else Option.when(!inRange(doc, value, limits))(outOfRange(value, RangeReason.Outside))
+    }
     doc.kind match
       case ParamKind.Enumeration =>
         val notAllowed = doc.enumeration.filterNot(_.open).toVector.flatMap { e =>
           val allowed = e.values.map(_.wire).toSet ++ e.internalValues
           Option(values.filterNot(allowed)).filter(_.nonEmpty)
         }
-        notAllowed.map(Finding.NotAllowed(doc, _))
-      case ParamKind.Integer | ParamKind.Namespace =>
-        values.filterNot(inRange(doc, _)).map(Finding.OutOfRange(doc, _))
-      case ParamKind.Limit =>
-        values.filterNot(v => v == LimitMax || inRange(doc, v)).map(Finding.OutOfRange(doc, _))
+        notAllowed.map(bad =>
+          Finding.NotAllowed(named.wireName, named.path, doc, bad.map(named.shown))
+        )
+      case ParamKind.Integer | ParamKind.Namespace => numbers(_ => false)
+      case ParamKind.Limit                         => numbers(_ == LimitMax)
       case ParamKind.Text(_) if doc.required && !doc.multi && values.forall(_.isEmpty) =>
-        Vector(Finding.MissingRequired(doc))
+        Vector(Finding.MissingRequired(named.wireName, named.path, doc))
       case ParamKind.Text(_) =>
-        values.filterNot(fits(doc, _)).map(Finding.OutOfRange(doc, _))
+        values.filterNot(fits(doc, _)).map(outOfRange(_, RangeReason.TooLong))
       case _ => Vector.empty
 
-  /** A whole number within `min` and `max`, where the docs give them. */
-  private def inRange(doc: ParamDoc, value: String): Boolean =
+  /** A whole number within `min` and the caller's maximum, where the docs give them. */
+  private def inRange(doc: ParamDoc, value: String, limits: Limits): Boolean =
+    val max = limits match
+      case Limits.Low  => doc.max
+      case Limits.High => doc.highMax.orElse(doc.max)
     whole(value) && {
       val n = BigInt(value.stripPrefix("+"))
-      doc.min.forall(n >= _) && doc.max.forall(n <= _)
+      doc.min.forall(n >= _) && max.forall(n <= _)
     }
 
   /** IntegerDef's whole number. */

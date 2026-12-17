@@ -31,9 +31,10 @@ class ExamplesSpec extends AnyFlatSpec with Matchers:
     (("action" -> action) +: params.map((name, value) => name -> Pipeline.encodeValue(value))).toMap
 
   private def parsed(query: String): (String, Vector[(String, ParamValue)]) =
-    val params = Query.parse(query, docs)
-    val action = params.collectFirst { case ("action", ParamValue.Single(a)) => a }.getOrElse("")
-    action -> params.filterNot((name, _) => name == "action")
+    Query.request(query, docs).fold("" -> Vector.empty)(r => r.action -> r.params)
+
+  private def names(params: Vector[(String, ParamValue)]): Vector[String] =
+    params.map((name, _) => name)
 
   private def meta(action: String): Option[ModuleMeta] =
     registries.iterator.map(_.get(action)).collectFirst { case Some(m) => m }
@@ -66,6 +67,8 @@ class ExamplesSpec extends AnyFlatSpec with Matchers:
           val request = build()
           val (action, params) = parsed(query)
           request.action shouldBe action
+          names(request.params) shouldBe names(request.params).distinct
+          names(request.params) should not contain "action"
           wire(request.action, request.params) shouldBe wire(action, params)
         }
     }

@@ -15,8 +15,21 @@ import ua.org.wikimedia.mediawiki4s.modules.generated.QueryParams
   *
   * @param comments
   *   each call on a line of its own, followed by `// ` and the first sentence of its help
+  * @param redactSecrets
+  *   the value of a secret parameter (a name `ApiRequest` redacts, such as `lgpassword` or `token`,
+  *   or one the docs mark sensitive) written as the literal `"<redacted>"`, in the same setter or
+  *   `param` form; `SnippetOptions(comments)` sets it, and only code that must keep the values
+  *   (placeholders of MediaWiki's examples) clears it
   */
-final case class SnippetOptions(comments: Boolean)
+final case class SnippetOptions(comments: Boolean, redactSecrets: Boolean)
+
+object SnippetOptions:
+
+  /** Options that redact secrets. */
+  def apply(comments: Boolean): SnippetOptions = SnippetOptions(comments, redactSecrets = true)
+
+  /** What `Snippet.render` without options uses: no comments, secrets redacted. */
+  val Default: SnippetOptions = SnippetOptions(comments = false)
 
 /** A request as Scala source over the generated classes (`{Module}Params`), for the help of a
   * module or an example of it.
@@ -46,6 +59,10 @@ final case class SnippetOptions(comments: Boolean)
   * none of the flags of `toRequest`. A parameter named `action` is left out (the action is the
   * request's), as are the request's file parts.
   *
+  * With `SnippetOptions.redactSecrets` (the default), a secret parameter's value is written as
+  * `"<redacted>"`, so a request that carries a password or a token can be shown; such a snippet
+  * still compiles but no longer sends the secret.
+  *
   * Names are written as the docs resource gives them, a Scala hard keyword in backticks (`` `type`
   * ``, `` `export` ``); arguments are passed by position, so no argument name is written.
   */
@@ -64,7 +81,6 @@ object Snippet:
   private val CommentStart = " // "
   private val Indent = "  "
   private val Max = "max"
-  private val ArgumentRole = "argument"
 
   /** The words the Scala 3 scanner reads as keywords wherever they stand
     * (`dotty.tools.dotc.parsing.Tokens.alphaKeywords`, `if` to `macro`); `end`, the last of that
@@ -117,6 +133,10 @@ object Snippet:
     "yield"
   )
 
+  /** Scala source that builds this request, with `SnippetOptions.Default`; see `Snippet`. */
+  def render(request: ApiRequest, docs: ApiDocs): String =
+    render(request, docs, SnippetOptions.Default)
+
   /** Scala source that builds this request; see `Snippet`. */
   def render(request: ApiRequest, docs: ApiDocs, options: SnippetOptions): String =
     render(request.action, request.params, docs, options)
@@ -128,20 +148,20 @@ object Snippet:
       docs: ApiDocs,
       options: SnippetOptions
   ): String =
-    val pairs = deduplicated(params.filterNot((name, _) => name == Layout.ActionName))
-    val wires = pairs.map((name, value) => name -> Wire.of(value).getOrElse(""))
-    val layout = Layout(Some(action), wires, docs)
+    val stated =
+      RequestParams.lastValues(params.filterNot((name, _) => name == Layout.ActionName))
+    val pairs =
+      if options.redactSecrets then
+        RequestParams.redacted(stated, Layout(Some(action), wires(stated), docs))
+      else stated
+    val layout = Layout(Some(action), wires(pairs), docs)
     val plan = layout.action match
       case None              => Plan.Unknown(pairs)
       case Some(actionOwner) => planned(actionOwner, layout, pairs)
     imports(plan).map(name => s"$ImportLine$name\n").mkString + code(plan, action, options)
 
-  /** Each name once, at its first place, with its last value (as `ApiRequest.param` sets it). */
-  private def deduplicated(params: Vector[(String, ParamValue)]): Vector[(String, ParamValue)] =
-    params.foldLeft(Vector.empty[(String, ParamValue)]) { case (done, (name, value)) =>
-      val at = done.indexWhere((seen, _) => seen == name)
-      if at >= 0 then done.updated(at, name -> value) else done :+ (name -> value)
-    }
+  private def wires(pairs: Vector[(String, ParamValue)]): Vector[(String, String)] =
+    pairs.map((name, value) => name -> Wire.of(value).getOrElse(""))
 
   // The plan of a snippet
 
@@ -209,7 +229,7 @@ object Snippet:
     val cls = identifier(owner.module.className)
     val byLocal = pairs.map((name, value) => owner.local(name) -> value).toMap
     val arguments = owner.module.parameters
-      .filter(_.role == ArgumentRole)
+      .filter(_.role == ParamRole.Argument)
       .sortBy(_.argumentPosition)
     val args = arguments.map(p => byLocal.get(p.wireName).flatMap(argument(cls, p, _)))
     if args.exists(_.isEmpty) then Segment.Raw(pairs)

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
+import java.io.InputStream
+
 import scala.util.Using
 import scala.util.control.NonFatal
 
@@ -48,13 +50,19 @@ object ApiDocs:
     lazy val byPath: Map[String, ModuleDoc] = modules.map(doc => doc.path -> doc).toMap
 
   private def read(set: String): Vector[ModuleDoc] =
+    read(set, location => Option(classOf[ApiDocs].getResourceAsStream(location)))
+
+  /** A set's modules from the stream `open` gives for the resource's location, `None` when there is
+    * none; a failure to read the stream or its content fails with an `IllegalArgumentException`
+    * naming the set.
+    */
+  private[apidocs] def read(set: String, open: String => Option[InputStream]): Vector[ModuleDoc] =
     if !SetName.matches(set) then
       throw IllegalArgumentException(s"apidocs: '$set' is not the name of a set")
     val location = s"/${classOf[ApiDocs].getPackageName.replace('.', '/')}/$set/$FileName"
-    val bytes = Option(classOf[ApiDocs].getResourceAsStream(location))
-      .map(stream => Using.resource(stream)(_.readAllBytes()))
+    val stream = open(location)
       .getOrElse(throw IllegalArgumentException(s"apidocs: no docs resource for the set '$set'"))
-    try DocsReader.resource(set, ujson.read(bytes))
+    try DocsReader.resource(set, ujson.read(Using.resource(stream)(_.readAllBytes())))
     catch
       case NonFatal(e) =>
         throw IllegalArgumentException(
@@ -110,7 +118,7 @@ private[apidocs] object DocsReader:
         name = string(p, "name"),
         wireName = wireName,
         kind = ParamKind.of(string(p, "kind")),
-        role = string(p, "role"),
+        role = ParamRole.of(string(p, "role")),
         argumentPosition = optional(p, "argumentPosition")(wholeInt),
         setter = string(p, "setter"),
         maxSetter = optional(p, "maxSetter")(_.str),

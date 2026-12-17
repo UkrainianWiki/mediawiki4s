@@ -1,5 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
+import java.io.IOException
+import java.io.InputStream
+
+import scala.io.Source
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
@@ -8,6 +13,7 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
   private lazy val docs = ApiDocs()
   private val Bare = "bare"
   private val CategoryMembers = "query+categorymembers"
+  private val Package = "ua/org/wikimedia/mediawiki4s/apidocs"
 
   "ApiDocs" should "find a core module, its parameter and a value's case" in {
     val m = docs.module(CategoryMembers).get
@@ -53,7 +59,7 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     limit.kind shouldBe ParamKind.Limit
     limit.name shouldBe "limit"
     limit.setter shouldBe "limit"
-    limit.role shouldBe "setter"
+    limit.role shouldBe ParamRole.Setter
     limit.argumentPosition shouldBe None
     limit.default shouldBe Some("10")
     limit.min shouldBe Some(1L)
@@ -79,9 +85,9 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
 
   it should "read an argument's position" in {
     val m = docs.module("edit").get
-    m.parameters.filter(_.role == "argument").map(_.argumentPosition) shouldBe
-      m.parameters.filter(_.role == "argument").indices.map(Some(_)).toVector
-    m.parameters.filter(_.role != "argument").flatMap(_.argumentPosition) shouldBe empty
+    m.parameters.filter(_.role == ParamRole.Argument).map(_.argumentPosition) shouldBe
+      m.parameters.filter(_.role == ParamRole.Argument).indices.map(Some(_)).toVector
+    m.parameters.filter(_.role != ParamRole.Argument).flatMap(_.argumentPosition) shouldBe empty
   }
 
   it should "read every module of the three sets, with a known kind for every parameter" in {
@@ -130,7 +136,7 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
   it should "read the facts a test set gives" in {
     val m = ApiDocs(Vector(Bare)).module(CategoryMembers).get
     val title = m.parameter("cmtitle").get
-    title.role shouldBe "argument"
+    title.role shouldBe ParamRole.Argument
     title.argumentPosition shouldBe Some(0)
     title.required shouldBe true
     title.maxBytes shouldBe Some(255)
@@ -173,6 +179,29 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
   it should "refuse a resource that names another set" in {
     val error = the[IllegalArgumentException] thrownBy ApiDocs(Vector("mislabelled")).modules
     error.getMessage should include("mislabelled")
+  }
+
+  it should "read the session's role" in {
+    docs.module("edit").flatMap(_.parameter("token")).map(_.role) shouldBe Some(ParamRole.Session)
+  }
+
+  it should "refuse a role of unknown name, naming it, the parameter and the module" in {
+    val text = Source.fromResource(s"$Package/$Bare/docs.json", getClass.getClassLoader).mkString
+    val json = ujson.read(text)
+    val module = json("modules").arr.find(_("path").str == CategoryMembers).get
+    module("parameters").arr.find(_("wireName").str == "cmtype").get("role") = "builder"
+    val error = the[IllegalArgumentException] thrownBy DocsReader.resource(Bare, json)
+    error.getMessage should include("builder")
+    error.getMessage should include("cmtype")
+    error.getMessage should include(CategoryMembers)
+  }
+
+  it should "refuse a resource whose stream fails, naming the set" in {
+    val failing = new InputStream:
+      override def read(): Int = throw IOException("the disk is gone")
+    val error = the[IllegalArgumentException] thrownBy ApiDocs.read("broken", _ => Some(failing))
+    error.getMessage should include("broken")
+    error.getCause shouldBe an[IOException]
   }
 
   it should "answer None for a module no set has" in {

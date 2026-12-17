@@ -150,6 +150,47 @@
       "slot"
      ],
      "wireName": "excontent-{slot}"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": null,
+     "enum": {
+      "internalValues": [],
+      "open": false,
+      "type": "Secret",
+      "values": [
+       {
+        "case": "Known",
+        "deprecated": false,
+        "description": null,
+        "wire": "known"
+       }
+      ]
+     },
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "secret",
+     "required": false,
+     "role": "setter",
+     "sensitive": true,
+     "setter": "secret",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "exsecret"
     }
    ],
    "path": "query+examplelist",
