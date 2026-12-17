@@ -6,6 +6,10 @@ object StateId:
   /** The state of a module without seeded rows (siteinfo). */
   val Unconditional: StateId = StateId("unconditional")
 
+object Seeded:
+  /** The id MediaWiki sends for none. */
+  val NoId = 0L
+
 /** What a run seeded: its prefix and how to tell a row's state. */
 final case class Seeded(
     run: String,
@@ -18,15 +22,18 @@ final case class Seeded(
 ):
 
   /** By revid, then logid, then title, then user or name: the first of these keys the row has
-    * decides. None for a row the run did not seed.
+    * decides. A `revid` or `logid` of 0 stands for none (a log row of recentchanges has `revid` 0
+    * beside its `logid`) and is passed over. None for a row the run did not seed.
     */
   def stateOf(row: ujson.Obj): Option[StateId] =
     val fields = row.value
     def number(key: String): Option[Long] =
       fields.get(key).collect { case ujson.Num(n) => n.toLong }
     def text(key: String): Option[String] = fields.get(key).collect { case ujson.Str(s) => s }
-    if fields.contains("revid") then number("revid").flatMap(revisions.get)
-    else if fields.contains("logid") then number("logid").flatMap(logs.get)
+    def identifies(key: String): Boolean =
+      fields.contains(key) && !number(key).contains(Seeded.NoId)
+    if identifies("revid") then number("revid").flatMap(revisions.get)
+    else if identifies("logid") then number("logid").flatMap(logs.get)
     else if fields.contains("title") then text("title").flatMap(titles.get)
     else if fields.contains("user") then text("user").flatMap(users.get)
     else if fields.contains("name") then text("name").flatMap(users.get)

@@ -74,6 +74,33 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
       seeded.revisions.get(current) shouldBe Some(Catalogue.OrdinaryPage)
       seeded.revisions.collect { case (id, `state`) => id }.toVector should have size 1
     }
+    // Only the entry whose performer the seeding hid is in PerformerHidden; every other entry of
+    // the five pages where something is hidden (creations, the hidings' own entries) is ordinary.
+    seeded.logs.values.count(_ == Catalogue.PerformerHidden) shouldBe 1
+    seeded.logs.values.filter(hiddenStates.contains) shouldBe empty
+    (hiddenStates :+ Catalogue.PerformerHidden).foreach { state =>
+      val entries = query(
+        reader,
+        "list" -> Multi(Seq("logevents")),
+        "letitle" -> Single(only(state)),
+        "leprop" -> Multi(Seq("ids", "user"))
+      )("logevents").arr.toVector
+      entries should not be empty
+      entries.foreach { entry =>
+        val expected =
+          if entry.obj.contains("userhidden") then Catalogue.PerformerHidden
+          else Catalogue.OrdinaryPage
+        seeded.logs.get(entry("logid").num.toLong) shouldBe Some(expected)
+      }
+    }
+    val performerHidden = query(
+      reader,
+      "list" -> Multi(Seq("logevents")),
+      "letitle" -> Single(only(Catalogue.PerformerHidden)),
+      "leprop" -> Multi(Seq("ids", "user"))
+    )("logevents").arr.count(_.obj.contains("userhidden"))
+    performerHidden shouldBe 1
+
     val hiddenUser =
       seeded.revisions.collect { case (id, Catalogue.UserHidden) => id }.toVector match
         case Vector(id) => id

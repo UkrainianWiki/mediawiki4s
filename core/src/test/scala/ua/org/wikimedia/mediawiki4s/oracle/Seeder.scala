@@ -225,9 +225,16 @@ final class Seeder(
       case PurgeResult.Purged(_) => ()
       case other                 => throw IllegalStateException(s"not purged: $other")
 
-  /** Every log entry of `title`, as the admin sees them, in the title's state. */
+  /** Every log entry of `title`, as the admin sees them, in the title's state, or in
+    * [[Catalogue.OrdinaryPage]] for a page of [[HidingStates]].
+    */
   private def logsOf(titles: Map[String, StateId])(title: String): Made =
-    val state = titles(title)
+    // An entry of a page whose state hides something hides nothing itself (a creation, the revision
+    // deletion's own entry): it is an ordinary entry. The one entry that hides its performer is
+    // the one the deletion reported, which wins over this read.
+    val state = titles(title) match
+      case hiding if HidingStates(hiding) => OrdinaryPage
+      case other                          => other
     val ids = admin.pager(LogEvents(LogEvents.ids, LogEventsParams().title(title))).all
     Made(Map.empty, Map.empty, ids.map(_.logid -> state).toMap, Map.empty)
 
@@ -308,6 +315,16 @@ object Seeder:
   val FilePrefix = "File:"
   val SpecialPrefix = "Special:"
   val UserPrefix = "User:"
+
+  /** The states of pages where something is hidden; their log entries read by title hide nothing.
+    */
+  val HidingStates: Set[StateId] = Set(
+    Catalogue.UserHidden,
+    Catalogue.CommentHidden,
+    Catalogue.TextHidden,
+    Catalogue.Suppressed,
+    Catalogue.PerformerHidden
+  )
 
   /** The logs a block entry is written to: `block`, or `suppress` for a block that hides the name.
     */

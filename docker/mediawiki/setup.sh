@@ -70,7 +70,8 @@ php maintenance/run.php sql --query "INSERT INTO interwiki
   ('de', 'https://de.example.org/wiki/\$1', '', '', 0, 0),
   ('fr', 'https://fr.example.org/wiki/\$1', '', '', 0, 0)" > /dev/null
 php maintenance/run.php sql --json --query "SELECT COUNT(*) AS n FROM interwiki
-  WHERE iw_prefix IN ('de', 'fr') AND iw_local = 0 AND iw_trans = 0" | grep -q '"n": "2"'
+  WHERE iw_prefix IN ('de', 'fr') AND iw_local = 0 AND iw_trans = 0" | grep -q '"n": "2"' ||
+  { echo "setup: the interwiki rows de and fr are missing" >&2; exit 1; }
 chown -R www-data:www-data /var/www/data images cache
 umask 077
 cat > "$ENV_FILE" <<EOF

@@ -216,3 +216,17 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     seeded.stateOf(ujson.Obj("name" -> "ExampleOracle")) shouldBe Some(Visible)
     seeded.stateOf(ujson.Obj("x" -> 1)) shouldBe None
   }
+
+  it should "pass over a revid or logid of 0, which stands for none" in {
+    // A log row of recentchanges: revid 0 beside its seeded logid.
+    seeded.stateOf(ujson.Obj("revid" -> 0, "logid" -> 9, "title" -> "Other")) shouldBe Some(Hidden)
+    seeded.stateOf(ujson.Obj("revid" -> 0, "logid" -> 0, "title" -> "Oracle 1/A")) shouldBe
+      Some(Visible)
+    seeded.stateOf(ujson.Obj("revid" -> 77, "logid" -> 9)) shouldBe None
+  }
+
+  "Seeded.keep" should "keep a log row whose revid is 0" in {
+    val body = ujson.read("""{"query":{"recentchanges":[{"revid":0,"logid":9},{"revid":0}]}}""")
+    seeded.keep(body, KeyPath.parse("query.recentchanges[]")) shouldBe
+      ujson.read("""{"query":{"recentchanges":[{"revid":0,"logid":9}]}}""")
+  }
