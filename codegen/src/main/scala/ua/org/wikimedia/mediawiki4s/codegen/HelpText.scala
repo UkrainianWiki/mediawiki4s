@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.regex.Matcher
 import java.util.regex.Pattern
@@ -100,6 +101,11 @@ object HelpText:
     * mediawiki.org page name.
     */
   private val UnsafeInUrl = Pattern.compile("[\\[\\]()<>\"`\\\\$@*|]")
+
+  /** The space, encoded with the control characters below it, and the delete, U+007F. */
+  private val AsciiControl = 0x20
+  private val AsciiDelete = 0x7f
+  private val ByteMask = 0xff
 
   def parse(wikitext: String): DocText =
     val blocks = Vector.newBuilder[DocBlock]
@@ -294,18 +300,27 @@ object HelpText:
 
   /** A list item's marker in a comment. */
   private val ListItem = "- "
-  private val Dash = "-"
-  private val EscapedDash = "&#45;"
 
-  /** A paragraph that would read as a list item (`- ...`, or `-` alone) with its dash escaped. */
-  private def notAnItem(text: String): String =
-    if text == Dash || text.startsWith(ListItem) then EscapedDash + text.drop(Dash.length)
-    else text
-
-  /** A word that would start a list item at the start of a line (`-`), escaped; any other word as
-    * it is. `ScalaText.doc` puts every word that starts a wrapped line through it.
+  /** A word that starts a list item at the start of a comment line: a bullet (`-`, `+`, `*`), a
+    * Markdown ordered marker (`1.`, `2)`) or a Scaladoc one (`a.`, `A.`, `i.`, `I.`).
     */
-  def lineStart(word: String): String = if word == Dash then EscapedDash else word
+  private val ListMarkerWord = Pattern.compile("[-+*]|[0-9]{1,9}[.)]|[aAiI]\\.")
+
+  /** A paragraph whose first word would read as a list marker (`- ...`, `1. ...`, or the marker
+    * alone) with that word escaped.
+    */
+  private def notAnItem(text: String): String =
+    val space = text.indexOf(' ')
+    val first = if space < 0 then text else text.substring(0, space)
+    lineStart(first) + text.drop(first.length)
+
+  /** A word that would start a list item at the start of a line (`ListMarkerWord`) with its first
+    * character written as a character reference (`&#45;`, `&#49;.`); any other word as it is.
+    * `ScalaText.doc` puts every word that starts a wrapped line through it.
+    */
+  def lineStart(word: String): String =
+    if ListMarkerWord.matcher(word).matches() then s"&#${word.charAt(0).toInt};${word.drop(1)}"
+    else word
 
   /** A text with its entities decoded (`&amp;` as `&`), the rest as it is. */
   def decodeEntities(text: String): String = decode(text)
@@ -333,11 +348,20 @@ object HelpText:
       else target
     externalUrl(address)
 
-  /** A page name with each character `SafeUrl` refuses percent-encoded (`(` as `%28`). */
+  /** A page name with each character `SafeUrl` refuses (`(` as `%28`), a `%`, a control character
+    * and every character outside ASCII percent-encoded as its UTF-8 bytes.
+    */
   private def percentEncoded(page: String): String =
-    UnsafeInUrl
-      .matcher(page)
-      .replaceAll(m => "%%%02X".formatLocal(Locale.ROOT, m.group().charAt(0).toInt))
+    page.codePoints.toArray.toVector.map { cp =>
+      val char = Character.toString(cp)
+      if cp > AsciiControl && cp < AsciiDelete && cp != '%' && !UnsafeInUrl.matcher(char).matches()
+      then char
+      else
+        char
+          .getBytes(StandardCharsets.UTF_8)
+          .map(b => "%%%02X".formatLocal(Locale.ROOT, b & ByteMask))
+          .mkString
+    }.mkString
 
   /** An http or https address that a comment can carry as it is: `None` for any other. */
   def externalUrl(address: String): Option[String] =

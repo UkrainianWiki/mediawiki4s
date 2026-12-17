@@ -175,6 +175,10 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     doc("[[mw:Manual:Foo (bar)|foo]]") shouldBe
       "[foo](https://www.mediawiki.org/wiki/Manual:Foo_%28bar%29)"
     doc("[[mw:Q@$*\"`\\x|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Q%40%24%2A%22%60%5Cx)"
+    doc("[[mw:API:100%|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/API:100%25)"
+    doc("[[mw:Manual:Caf\u00e9 \u0410|y]]") shouldBe
+      "[y](https://www.mediawiki.org/wiki/Manual:Caf%C3%A9_%D0%90)"
+    doc("[[mw:Q\ud83d\ude00|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Q%F0%9F%98%80)"
   }
 
   it should "escape a paragraph that would read as a list item, and keep a parsed item one" in {
@@ -182,12 +186,30 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     doc("-") shouldBe "&#45;"
     doc("-1 or more") shouldBe "-1 or more"
     doc("* an item") shouldBe "- an item"
+    doc("1. not a list") shouldBe "&#49;. not a list"
+    doc("12) not a list") shouldBe "&#49;2) not a list"
+    doc("a. not a list") shouldBe "&#97;. not a list"
+    doc("I. not a list") shouldBe "&#73;. not a list"
+    doc("+ not a list") shouldBe "&#43; not a list"
+    doc("1.5 or more") shouldBe "1.5 or more"
+    doc("e.g. this") shouldBe "e.g. this"
   }
 
   "ScalaText.doc" should "escape a dash that a wrapped line would start with" in {
     val long = "x" * 95
     ScalaText.doc("", s"$long - b") shouldBe s"/** $long\n  * &#45; b\n  */"
     ScalaText.doc("", s"$long -b") shouldBe s"/** $long\n  * -b\n  */"
+  }
+
+  it should "escape an ordered-list marker that a wrapped line would start with" in {
+    val long = "x" * 95
+    ScalaText.doc("", s"$long 1. b") shouldBe s"/** $long\n  * &#49;. b\n  */"
+    ScalaText.doc("", s"$long 2) b") shouldBe s"/** $long\n  * &#50;) b\n  */"
+    ScalaText.doc("", s"$long a. b") shouldBe s"/** $long\n  * &#97;. b\n  */"
+    ScalaText.doc("", s"$long i. b") shouldBe s"/** $long\n  * &#105;. b\n  */"
+    ScalaText.doc("", s"$long + b") shouldBe s"/** $long\n  * &#43; b\n  */"
+    ScalaText.doc("", s"$long 1.5 b") shouldBe s"/** $long\n  * 1.5 b\n  */"
+    ScalaText.doc("", s"$long b. c") shouldBe s"/** $long\n  * b. c\n  */"
   }
 
   "guard" should "break every comment terminator and opener of a whole text" in {

@@ -102,7 +102,8 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
     if on then withParam("rvgeneratexml", ParamValue.Flag) else without("rvgeneratexml")
 
   /** Use `[[Special:ApiHelp/parse|action=parse]]` instead. Parse revision content (requires
-    * `rvprop=content`). For performance reasons, if this option is used, `rvlimit` is enforced to 1.
+    * `rvprop=content`). For performance reasons, if this option is used, `rvlimit` is enforced to
+    * &#49;.
     *
     * `rvparse`: boolean.
     */
