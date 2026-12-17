@@ -105,7 +105,7 @@ class CoverageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
             .findFirstIn(text)
             .isDefined
         )
-        .map((f, text) => "(?m)^export generated\\.\\w+".r.findAllIn(text).size)
+        .map((_, text) => "(?m)^export generated\\.\\w+".r.findAllIn(text).size)
         .sum
       result.typed.size shouldBe expected
       result.typed.map(_.file).foreach { f =>

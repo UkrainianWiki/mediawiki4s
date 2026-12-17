@@ -40,29 +40,36 @@ object Output:
     files.toVector.sortBy(_._1).foreach { (name, content) =>
       if name.length > MaxNameLength || !FileName.matches(name) then
         throw GenerationError(
-          s"$directory: not a generated file name: ${Naming.stringLiteral(name)} " +
+          s"${directory.toString}: not a generated file name: ${Naming.stringLiteral(name)} " +
             s"(letters, digits and _ before $Extension, at most $MaxNameLength characters)"
         )
       if !content.startsWith(Header) then
-        throw GenerationError(s"$directory/$name: the content does not start with the header")
+        throw GenerationError(
+          s"${directory.toString}/$name: the content does not start with the header"
+        )
     }
     files.keys.toVector.groupBy(_.toLowerCase(Locale.ROOT)).toVector.sortBy(_._1).foreach {
       (_, same) =>
         if same.size > 1 then
           throw GenerationError(
-            s"$directory: file names that differ only in case: ${same.sorted.mkString(", ")}"
+            s"${directory.toString}: file names that differ only in case: ${same.sorted.mkString(", ")}"
           )
     }
     if Files.isSymbolicLink(directory) then
-      throw GenerationError(s"$directory is a symbolic link; the generator will not follow it")
+      throw GenerationError(
+        s"${directory.toString} is a symbolic link; the generator will not follow it"
+      )
     if Files.exists(directory, LinkOption.NOFOLLOW_LINKS) then
-      if !Files.isDirectory(directory) then throw GenerationError(s"$directory is not a directory")
+      if !Files.isDirectory(directory) then
+        throw GenerationError(s"${directory.toString} is not a directory")
     else
       var ancestor = directory.toAbsolutePath.normalize.getParent
       while ancestor != null && !Files.exists(ancestor, LinkOption.NOFOLLOW_LINKS) do
         ancestor = ancestor.getParent
       if ancestor != null && !Files.isDirectory(ancestor) then
-        throw GenerationError(s"$ancestor is not a directory: cannot create $directory")
+        throw GenerationError(
+          s"${ancestor.toString} is not a directory: cannot create ${directory.toString}"
+        )
 
     val existing =
       if Files.isDirectory(directory) then
@@ -75,18 +82,20 @@ object Output:
     for (name, path) <- present.toVector.sortBy(_._1) do
       val scala = name.endsWith(Extension)
       if scala && Files.isSymbolicLink(path) then
-        throw GenerationError(s"$path is a symbolic link; the generator will not follow it")
+        throw GenerationError(
+          s"${path.toString} is a symbolic link; the generator will not follow it"
+        )
       if files.contains(name) && !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) then
-        throw GenerationError(s"$path is not a regular file")
+        throw GenerationError(s"${path.toString} is not a regular file")
       if scala && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) then
         if !startsWithHeader(path) then
           throw GenerationError(
-            s"$path was not written by the generator: it does not start " +
+            s"${path.toString} was not written by the generator: it does not start " +
               "with the generated-file header; move or delete it"
           )
         files.keys.find(r => r != name && r.equalsIgnoreCase(name)).foreach { requested =>
           throw GenerationError(
-            s"$path differs from the requested $requested only in case: delete it, then generate again"
+            s"${path.toString} differs from the requested ${requested.toString} only in case: delete it, then generate again"
           )
         }
         if !files.contains(name) then deletes += path

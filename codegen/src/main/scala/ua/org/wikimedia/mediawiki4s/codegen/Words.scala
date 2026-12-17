@@ -36,7 +36,9 @@ object Words:
         words += current.toString
         current.setLength(0)
     text.codePoints().forEach { cp =>
-      if Character.isLetterOrDigit(cp) then current.appendCodePoint(cp) else flush()
+      if Character.isLetterOrDigit(cp) then
+        val _ = current.appendCodePoint(cp)
+      else flush()
     }
     flush()
     words.result()
@@ -106,7 +108,8 @@ object Words:
         out += current.toString
         current.setLength(0)
     wire.codePoints().forEach { cp =>
-      if Character.isLetterOrDigit(cp) then current.appendCodePoint(cp)
+      if Character.isLetterOrDigit(cp) then
+        val _ = current.appendCodePoint(cp)
       else
         flush()
         if cp == '*' then out += "all"

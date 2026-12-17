@@ -76,7 +76,9 @@ object Crawler:
             val reason = Option(e.cause).fold(e.getClass.getSimpleName)(c =>
               s"${c.getClass.getSimpleName}: ${c.getMessage}"
             )
-            throw CrawlError(s"$what: cannot reach $endpoint: ${Shown(reason, Shown.ListLength)}")
+            throw CrawlError(
+              s"$what: cannot reach ${endpoint.toString}: ${Shown(reason, Shown.ListLength)}"
+            )
       if response.code.isRedirect then
         // only the host: a redirect's path or query may carry anything
         val target = response.header("Location").flatMap(Uri.parse(_).toOption).flatMap(_.host)

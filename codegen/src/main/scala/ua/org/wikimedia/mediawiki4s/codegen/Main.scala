@@ -39,7 +39,8 @@ object Main:
           1
     def crawl(set: String, endpoint: Option[String]) = failing {
       val backend = DefaultSyncBackend()
-      try snapshot(root, set, endpoint, sys.env, backend, LocalDate.now())
+      try
+        val _ = snapshot(root, set, endpoint, sys.env, backend, LocalDate.now())
       finally backend.close()
     }
     args match
@@ -86,7 +87,7 @@ object Main:
         )
         if !target.host.exists(loopback) then
           throw CrawlError(
-            s"set $set reads the local container, but $target is not on a loopback host"
+            s"set $set reads the local container, but ${target.toString} is not on a loopback host"
           )
         (target, env.getOrElse("MEDIAWIKI4S_USER_AGENT", DefaultContainerAgent))
       else
@@ -163,7 +164,7 @@ object Main:
     targets.groupBy(_._2).toVector.sortBy(_._2.toString).foreach { (directory, group) =>
       if group.size > 1 then
         throw GenerationError(
-          s"${root.relativize(directory)} is the output of more than one set or kind of file"
+          s"${root.relativize(directory).toString} is the output of more than one set or kind of file"
         )
     }
     val plans = targets.map((_, directory, files) => Output.plan(directory, files))
@@ -186,7 +187,7 @@ object Main:
     val parts = base.relativize(resolved)
     (1 to parts.getNameCount).map(n => base.resolve(parts.subpath(0, n))).foreach { prefix =>
       if Files.isSymbolicLink(prefix) then
-        throw bad(s"goes through the symbolic link ${base.relativize(prefix)}")
+        throw bad(s"goes through the symbolic link ${base.relativize(prefix).toString}")
     }
     resolved
 

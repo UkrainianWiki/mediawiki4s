@@ -260,7 +260,7 @@ object Renderer:
 
   private def group(group: ApiGroup): String = group match
     case ApiGroup.Other(name) => s"ModuleGroup.Other(${Naming.stringLiteral(name)})"
-    case known                => s"ModuleGroup.$known"
+    case known                => s"ModuleGroup.${known.toString}"
 
   private def example(cls: String, params: Vector[ScalaParam]): String =
     s"$cls(${params.flatMap(_.sampleArgument).mkString(", ")})" + params

@@ -376,7 +376,7 @@ object Snapshot:
         "set" -> config.name,
         "source" -> config.source
       )
-      writeIfChanged(manifestFile, render(manifest))
+      val _ = writeIfChanged(manifestFile, render(manifest))
       changed = true
     changed
 

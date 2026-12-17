@@ -37,7 +37,7 @@ private[codegen] object Shown:
     while it.hasNext do
       val p = piece(it.nextInt())
       if out.length + p.length > max then return out.append(Marker).toString
-      out.append(p)
+      val _ = out.append(p)
     out.toString
 
   /** The items joined by `, `, escaped and cut as one text. */
@@ -47,5 +47,7 @@ private[codegen] object Shown:
   /** The text in double quotes, escaped as `apply` does and `"` as `\"`; never cut. */
   def quoted(text: String): String =
     val out = new java.lang.StringBuilder("\"")
-    text.codePoints().forEach(cp => out.append(if cp == '"' then "\\\"" else piece(cp)))
+    text.codePoints().forEach { cp =>
+      val _ = out.append(if cp == '"' then "\\\"" else piece(cp))
+    }
     out.append('"').toString

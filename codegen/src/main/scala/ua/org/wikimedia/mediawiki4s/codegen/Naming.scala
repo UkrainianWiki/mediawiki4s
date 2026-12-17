@@ -201,7 +201,7 @@ object Naming:
     * identifier.
     */
   def identifier(name: String): String =
-    checked("identifier", name, name)
+    val _ = checked("identifier", name, name)
     if HardKeywords(name) then s"`$name`" else name
 
   /** Soft keywords that are no argument name as they are: `using` opens a using clause where it
@@ -266,12 +266,16 @@ object Naming:
   def stringLiteral(text: String): String =
     val out = new java.lang.StringBuilder("\"")
     text.codePoints().forEach { cp =>
-      if cp == '\\' then out.append("\\\\")
-      else if cp == '"' then out.append("\\\"")
-      else if invisible(cp) then
-        Character
-          .toChars(cp)
-          .foreach(c => out.append("\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt)))
-      else out.appendCodePoint(cp)
+      val _ =
+        if cp == '\\' then out.append("\\\\")
+        else if cp == '"' then out.append("\\\"")
+        else if invisible(cp) then
+          out.append(
+            Character
+              .toChars(cp)
+              .map(c => "\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt))
+              .mkString
+          )
+        else out.appendCodePoint(cp)
     }
     out.append('"').toString
