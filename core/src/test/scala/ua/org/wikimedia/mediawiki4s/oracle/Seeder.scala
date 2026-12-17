@@ -94,7 +94,8 @@ final class Seeder(
         Suppress.Yes
       ),
       deletedPage(page("Deleted")),
-      deletedTextHidden(page("Deleted text hidden")),
+      deletedText(DeletedTextHidden, page("Deleted text hidden"), Suppress.No),
+      deletedText(DeletedTextSuppressed, page("Deleted text suppressed"), Suppress.Yes),
       hiddenLogEntry(PerformerHidden, page("Performer hidden"), Seq(Hide.User), Suppress.No),
       hiddenLogEntry(ActionHidden, page("Action hidden"), Seq(Hide.Content), Suppress.No),
       hiddenLogEntry(LogCommentHidden, page("Log comment hidden"), Seq(Hide.Comment), Suppress.No),
@@ -186,19 +187,22 @@ final class Seeder(
     val log = deleted(title)
     made(DeletedPage, title, revisions) ++ Made.log(log, DeletedPage)
 
-  /** A page of two revisions whose first revision's text is hidden, then deleted: only the hidden
-    * revision is in [[Catalogue.DeletedTextHidden]], the other one in [[Catalogue.DeletedPage]].
+  /** A page of two revisions whose first revision's text is hidden (and suppressed with
+    * `suppress`), then deleted: only the hidden revision is in `state`
+    * ([[Catalogue.DeletedTextHidden]] or [[Catalogue.DeletedTextSuppressed]]), the other one in
+    * [[Catalogue.DeletedPage]].
     */
-  private def deletedTextHidden(title: String): Made =
+  private def deletedText(state: StateId, title: String, suppress: Suppress): Made =
     val first = save(editor, title, "The revision whose text is hidden before the deletion.")
     val current = save(editor, title, "The current revision.")
     val params = RevisionDeleteParams(Type.Revision, Seq(first.toString))
       .target(title)
       .hide(Hide.Content)
+      .suppress(suppress)
       .reason(Reason)
     done(title, admin.call(RevisionDelete(params)))
     deleted(title)
-    made(DeletedTextHidden, title, Vector(first)) ++
+    made(state, title, Vector(first)) ++
       Made(Map.empty, Map(current -> DeletedPage), Map.empty, Map.empty)
 
   /** A deleted page whose deletion entry has `hide` hidden (and suppressed with `suppress`): the
@@ -394,6 +398,7 @@ object Seeder:
     Catalogue.Suppressed,
     Catalogue.PerformerHidden,
     Catalogue.DeletedTextHidden,
+    Catalogue.DeletedTextSuppressed,
     Catalogue.ActionHidden,
     Catalogue.LogCommentHidden,
     Catalogue.LogSuppressed

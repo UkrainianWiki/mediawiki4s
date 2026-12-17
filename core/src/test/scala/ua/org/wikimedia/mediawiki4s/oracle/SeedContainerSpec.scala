@@ -142,31 +142,39 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
     seeded.stateOf(ujson.Obj.from(hiddenChange.toVector.flatten)) shouldBe
       Some(Catalogue.ActionHidden)
 
-    // The deleted page whose earlier revision's text was hidden before the deletion: only that
-    // revision is in DeletedTextHidden, and it keeps its hidden bit in the archive.
-    val deletedTextHidden =
-      seeded.revisions.collect { case (id, Catalogue.DeletedTextHidden) => id }.toVector match
-        case Vector(id) => id
-        case other      => fail(s"not one revision of ${Catalogue.DeletedTextHidden}: $other")
-    val archived = admin
-      .request(
-        ApiRequest(
-          "query",
-          "prop" -> Multi(Seq("deletedrevisions")),
-          "titles" -> Multi(Seq(only(Catalogue.DeletedTextHidden))),
-          "drvprop" -> Multi(Seq("ids", "content")),
-          "drvslots" -> Multi(Seq("main"))
-        )
+    // The deleted pages whose earlier revision's text was hidden (or suppressed) before the
+    // deletion: only that revision is in the state, and it keeps its bits in the archive.
+    for (state, suppressed) <- Vector(
+        Catalogue.DeletedTextHidden -> false,
+        Catalogue.DeletedTextSuppressed -> true
       )
-      .body("query")("pages")(0)("deletedrevisions")
-      .arr
-      .toVector
-    archived should have size 2
-    archived.map(revision => revision("revid").num.toLong) should contain(deletedTextHidden)
-    archived.foreach { revision =>
-      val hidden = revision("slots")("main").obj.get("texthidden").contains(ujson.True)
-      hidden shouldBe (revision("revid").num.toLong == deletedTextHidden)
-    }
+    do
+      withClue(state) {
+        val hiddenRevision =
+          seeded.revisions.collect { case (id, `state`) => id }.toVector match
+            case Vector(id) => id
+            case other      => fail(s"not one revision of $state: $other")
+        val archived = admin
+          .request(
+            ApiRequest(
+              "query",
+              "prop" -> Multi(Seq("deletedrevisions")),
+              "titles" -> Multi(Seq(only(state))),
+              "drvprop" -> Multi(Seq("ids", "content")),
+              "drvslots" -> Multi(Seq("main"))
+            )
+          )
+          .body("query")("pages")(0)("deletedrevisions")
+          .arr
+          .toVector
+        archived should have size 2
+        archived.map(revision => revision("revid").num.toLong) should contain(hiddenRevision)
+        archived.foreach { revision =>
+          val isHidden = revision("revid").num.toLong == hiddenRevision
+          revision("slots")("main").obj.get("texthidden").contains(ujson.True) shouldBe isHidden
+          revision.obj.get("suppressed").contains(ujson.True) shouldBe (isHidden && suppressed)
+        }
+      }
 
     val hiddenUser =
       seeded.revisions.collect { case (id, Catalogue.UserHidden) => id }.toVector match

@@ -52,6 +52,11 @@ object Catalogue:
     */
   val DeletedTextHidden: StateId = StateId("deleted text hidden")
 
+  /** The same as [[DeletedTextHidden]] with the text suppressed: a reader with `deletedtext` but
+    * without `viewsuppressed` cannot see it.
+    */
+  val DeletedTextSuppressed: StateId = StateId("deleted text suppressed")
+
   /** A file with two versions. */
   val FileTwoVersions: StateId = StateId("file with two versions")
 
@@ -108,6 +113,7 @@ object Catalogue:
     Creation,
     DeletedPage,
     DeletedTextHidden,
+    DeletedTextSuppressed,
     FileTwoVersions,
     OldVersionDeleted,
     PerformerHidden,
