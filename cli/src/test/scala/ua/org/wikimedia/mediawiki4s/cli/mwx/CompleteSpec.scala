@@ -17,6 +17,7 @@ import ua.org.wikimedia.mediawiki4s.cli.Completion
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.Shell
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
 import ua.org.wikimedia.mediawiki4s.testkit.VirtualTime
 
@@ -69,6 +70,18 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     candidates(Vector("query", "prop=revisions"), "rvprop=ids|") should contain(
       "rvprop=ids|content"
     )
+  }
+
+  it should "read a quoted word without its quotes" in {
+    candidates(Vector("query", "prop=revisions"), "'rvprop=ids|con") should contain(
+      "rvprop=ids|content"
+    )
+    candidates(Vector("query", "prop=revisions"), "\"rvprop=ids|con\"") should contain(
+      "rvprop=ids|content"
+    )
+    candidates(Vector("query", "'list=categorymembers'"), "cmtype=pa") shouldBe
+      Vector("cmtype=page")
+    candidates(Vector("query", "list=categorymembers"), "'cmti") shouldBe Vector("cmtitle=")
   }
 
   it should "offer max for a limit and nothing for a free value or an unknown name" in {
@@ -193,50 +206,83 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "refuse without a home folder, writing nothing" in {
-    val (status, io, _) = run(Map("HOME" -> ""), "completion", "install", "bash")
-    // The JVM's own home may stand in for an empty HOME; only the refusal's shape is pinned when
-    // there is none.
-    if status == ExitStatus.Usage then
-      io.errText shouldBe Vector("mwx: no home folder: set HOME")
-      io.outText shouldBe empty
+    val io = FakeIo()
+    Run.install(Shell.Bash, Map.empty, None, io) shouldBe Left(
+      UsageError("no home folder: set HOME")
+    )
+    io.outText shouldBe empty
+    io.errText shouldBe empty
   }
 
-  "The bash stub" should "pass the line to __complete and trim what bash keeps" in {
-    assume(Try(Seq("bash", "--version").!!).isSuccess, "bash is not on the PATH")
-    // `mwx` is a function that prints how it was called and one candidate; the stub runs as bash
-    // runs it, with COMP_LINE and COMP_POINT set.
+  /** Runs the bash stub as bash runs it for `line` (the cursor at its end), with a fake `mwx` that
+    * prints `candidates` and says how it was called; gives that call and the replies.
+    */
+  private final case class BashRun(call: String, replies: Vector[String])
+
+  private def bashRun(line: String, candidates: String*): BashRun =
     val script =
-      s"""mwx() { local IFS=' '; echo "call:$$*" >&2; printf 'cmtype=page\\ncmtype=subcat\\n'; }
+      s"""mwx() { local IFS=' '; echo "call:$$*" >&2; printf '%s\\n' ${candidates
+          .map(c => "'" + c + "'")
+          .mkString(" ")}; }
          |source <(cat <<'STUB'
          |${Completion.stub(Shell.Bash, "mwx")}
          |STUB
          |)
-         |COMP_LINE='mwx query cmtype=p'; COMP_POINT=$${#COMP_LINE}
+         |COMP_LINE='${line.replace("'", "'\\''")}'; COMP_POINT=$${#COMP_LINE}
          |_mwx_complete
          |printf 'reply:%s\\n' "$${COMPREPLY[@]}"
          |""".stripMargin
     val err = new StringBuilder
     val out =
       Seq("bash", "-c", script).!!(ProcessLogger(_ => (), line => err.append(line).append('\n')))
-    err.toString shouldBe "call:__complete bash 2 mwx query cmtype=p\n"
-    out.linesIterator.toVector shouldBe Vector("reply:page", "reply:subcat")
+    BashRun(err.toString, out.linesIterator.toVector.map(_.stripPrefix("reply:")))
+
+  private def needBash(): Unit =
+    assume(Try(Seq("bash", "--version").!!).isSuccess, "bash is not on the PATH")
+
+  "The bash stub" should "pass the line to __complete and trim what bash keeps" in {
+    needBash()
+    bashRun("mwx query cmtype=p", "cmtype=page", "cmtype=subcat") shouldBe
+      BashRun("call:__complete bash 2 mwx query cmtype=p\n", Vector("page", "subcat"))
   }
 
   it should "give an empty current word after a space" in {
-    assume(Try(Seq("bash", "--version").!!).isSuccess, "bash is not on the PATH")
-    val script =
-      s"""mwx() { local IFS=' '; echo "call:$$*" >&2; printf 'query\\n'; }
-         |source <(cat <<'STUB'
-         |${Completion.stub(Shell.Bash, "mwx")}
-         |STUB
-         |)
-         |COMP_LINE='mwx '; COMP_POINT=$${#COMP_LINE}
-         |_mwx_complete
-         |printf 'reply:%s\\n' "$${COMPREPLY[@]}"
-         |""".stripMargin
-    val err = new StringBuilder
-    val out =
-      Seq("bash", "-c", script).!!(ProcessLogger(_ => (), line => err.append(line).append('\n')))
-    err.toString shouldBe "call:__complete bash 1 mwx \n"
-    out.linesIterator.toVector shouldBe Vector("reply:query")
+    needBash()
+    bashRun("mwx ", "query") shouldBe BashRun("call:__complete bash 1 mwx \n", Vector("query"))
+  }
+
+  it should "trim an unquoted multi-value at the last pipe, which bash breaks the word at" in {
+    needBash()
+    bashRun("mwx query prop=revisions rvprop=ids|con", "rvprop=ids|content") shouldBe
+      BashRun("call:__complete bash 3 mwx query prop=revisions rvprop=ids|con\n", Vector("content"))
+  }
+
+  it should "keep the quote and trim nothing in a quoted word" in {
+    needBash()
+    bashRun("mwx query prop=revisions 'rvprop=ids|con", "rvprop=ids|content") shouldBe
+      BashRun(
+        "call:__complete bash 3 mwx query prop=revisions 'rvprop=ids|con\n",
+        Vector("'rvprop=ids|content")
+      )
+    bashRun("mwx query \"cmtitle=a:b", "cmtitle=a:bc").replies shouldBe Vector("\"cmtitle=a:bc")
+  }
+
+  it should "trim at a colon" in {
+    needBash()
+    bashRun("mwx query cmtitle=Category:Ex", "cmtitle=Category:Example").replies shouldBe
+      Vector("Example")
+  }
+
+  it should "start at the program's word after a command separator" in {
+    needBash()
+    bashRun("cd x && mwx qu", "query").call shouldBe "call:__complete bash 1 mwx qu\n"
+    bashRun("foo | mwx qu", "query").call shouldBe "call:__complete bash 1 mwx qu\n"
+    bashRun("cd x; mwx qu", "query").call shouldBe "call:__complete bash 1 mwx qu\n"
+    bashRun("mwx query title=mwx qu", "x").call shouldBe
+      "call:__complete bash 3 mwx query title=mwx qu\n"
+  }
+
+  it should "not expand a candidate as a pattern" in {
+    needBash()
+    bashRun("mwx ", "*").replies shouldBe Vector("*")
   }

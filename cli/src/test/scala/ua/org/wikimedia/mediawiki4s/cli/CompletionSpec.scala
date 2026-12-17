@@ -70,11 +70,21 @@ class CompletionSpec extends AnyFlatSpec with Matchers:
     stub should not include "() {"
   }
 
+  private val data = Path.of("data").toAbsolutePath
+  private val conf = Path.of("conf").toAbsolutePath
+
   "Completion.installPath" should "honour the XDG folders" in {
+    Completion.installPath(Shell.Bash, Map("XDG_DATA_HOME" -> data.toString), home) shouldBe
+      data.resolve("bash-completion/completions")
+    Completion.installPath(Shell.Fish, Map("XDG_CONFIG_HOME" -> conf.toString), home) shouldBe
+      conf.resolve("fish/completions")
+  }
+
+  it should "ignore a relative XDG folder, as the XDG specification says" in {
     Completion.installPath(Shell.Bash, Map("XDG_DATA_HOME" -> "data"), home) shouldBe
-      Path.of("data/bash-completion/completions")
+      Path.of("user-home/.local/share/bash-completion/completions")
     Completion.installPath(Shell.Fish, Map("XDG_CONFIG_HOME" -> "conf"), home) shouldBe
-      Path.of("conf/fish/completions")
+      Path.of("user-home/.config/fish/completions")
   }
 
   it should "fall back to the home folder" in {

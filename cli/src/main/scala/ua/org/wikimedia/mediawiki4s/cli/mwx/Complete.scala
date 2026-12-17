@@ -17,6 +17,7 @@ object Complete:
   private val MultiMark = '|'
   private val LimitMax = "max"
   private val ShortOutput = "-o"
+  private val Quotes = Set('\'', '"')
   private val OptionMark = "-"
   private val WikiFlag = Options.Wiki.flag
   private val OutputFlag = Options.OutputFormat.flag
@@ -37,17 +38,30 @@ object Complete:
     */
   def candidates(
       words: Vector[String],
-      current: String,
+      typedCurrent: String,
       facts: Facts,
       aliases: Map[String, String]
   ): Vector[String] =
-    val typed = words.drop(1)
+    val typed = words.drop(1).map(unquote)
+    val current = unquote(typedCurrent)
     val found = typed.lastOption match
       case Some(WikiFlag)                 => aliases.keys.toVector.sorted
       case Some(ShortOutput | OutputFlag) => Output.values.toVector.map(_.name)
       case _ if current.startsWith(OptionMark) && !onlyParameters(typed) => optionNames
       case _ => byCommand(typed, current, facts)
     found.filter(_.startsWith(current)).distinct
+
+  /** A word as the shell leaves it quoted: without its opening quote (a `'` or `"`) and its closing
+    * one when there is one. A multi-valued parameter's `|` is a pipe to every shell, so the user
+    * quotes it, and the candidates are the unquoted values: each stub puts back what its shell
+    * needs to replace the word.
+    */
+  private def unquote(word: String): String =
+    word.headOption.filter(Quotes.contains) match
+      case Some(quote) =>
+        val inner = word.drop(1)
+        if inner.endsWith(quote.toString) then inner.dropRight(1) else inner
+      case None => word
 
   private def optionNames: Vector[String] =
     Options.Tool.map(_.flag) :+ BodiesFlag

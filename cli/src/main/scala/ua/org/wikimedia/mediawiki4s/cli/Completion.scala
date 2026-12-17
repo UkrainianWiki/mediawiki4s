@@ -29,22 +29,43 @@ object Completion:
       case Shell.Zsh  => zsh(program)
       case Shell.Fish => fish(fn, program)
 
-  /** Bash splits the line at `=`, `|` and `:`, so the stub reads the words again from the line up
-    * to the cursor and takes from each candidate what precedes the last of those marks in the word
-    * (what bash replaces is only the part after it).
+  /** Bash splits the line at `=`, `|` and `:` (but not inside quotes), so the stub reads the words
+    * again from the line up to the cursor, from the program's own word on (after a `;`, `&&`, `||`,
+    * `|` or `&`), and takes from each candidate what precedes the last of those marks in the word:
+    * what bash replaces is only the part after it. A word that starts with a quote is one word to
+    * bash, so its candidates keep the quote and nothing is trimmed. No candidate is expanded as a
+    * pattern.
     */
   private def bash(fn: String, program: String): String =
     s"""$fn() {
-       |  local line="$${COMP_LINE:0:COMP_POINT}" words cur trim candidate
-       |  IFS=' ' read -ra words <<< "$$line"
-       |  [[ "$$line" == *[[:space:]] ]] && words+=("")
+       |  local line="$${COMP_LINE:0:COMP_POINT}" all words cur trim quote candidate prev i
+       |  local start=0 noglob=
+       |  IFS=' ' read -ra all <<< "$$line"
+       |  [[ "$$line" == *[[:space:]] ]] && all+=("")
+       |  for ((i = 1; i < $${#all[@]}; i++)); do
+       |    prev="$${all[i-1]}"
+       |    if [[ "$${all[i]}" == "$program" ]] && [[ "$$prev" == "&&" || "$$prev" == "||" ||
+       |      "$$prev" == "|" || "$$prev" == "&" || "$$prev" == *";" ]]; then
+       |      start=$$i
+       |    fi
+       |  done
+       |  words=("$${all[@]:start}")
        |  cur="$${words[$${#words[@]} - 1]}"
-       |  trim="$${cur%"$${cur##*[=|:]}"}"
+       |  quote="$${cur:0:1}"
+       |  if [[ "$$quote" != "'" && "$$quote" != '"' ]]; then
+       |    quote=""
+       |    trim="$${cur%"$${cur##*[=|:]}"}"
+       |  else
+       |    trim=""
+       |  fi
        |  local IFS=$$'\\n'
+       |  [[ $$- == *f* ]] || noglob=1
+       |  set -f
        |  COMPREPLY=()
        |  for candidate in $$($program __complete bash "$$(($${#words[@]} - 1))" "$${words[@]}"); do
-       |    COMPREPLY+=("$${candidate#"$$trim"}")
+       |    COMPREPLY+=("$$quote$${candidate#"$$trim"}")
        |  done
+       |  [[ -z "$$noglob" ]] || set +f
        |  if (( $${#COMPREPLY[@]} == 1 )) && [[ "$${COMPREPLY[0]}" == *= ]]; then
        |    compopt -o nospace 2>/dev/null || true
        |  fi
@@ -77,10 +98,17 @@ object Completion:
        |complete -c $program -f -a '($fn)'
        |""".stripMargin
 
-  /** The folder `shell` loads completions from, under the XDG folders of `env` or else `home`. */
+  /** The folder `shell` loads completions from, under the XDG folders of `env` (a relative one is
+    * ignored, as the XDG specification says) or else `home`.
+    */
   def installPath(shell: Shell, env: Map[String, String], home: Path): Path =
     def folder(variable: String, fallback: String): Path =
-      env.get(variable).filter(_.nonEmpty).map(Path.of(_)).getOrElse(home.resolve(fallback))
+      env
+        .get(variable)
+        .filter(_.nonEmpty)
+        .map(Path.of(_))
+        .filter(_.isAbsolute)
+        .getOrElse(home.resolve(fallback))
     shell match
       case Shell.Bash =>
         folder("XDG_DATA_HOME", ".local/share").resolve("bash-completion/completions")

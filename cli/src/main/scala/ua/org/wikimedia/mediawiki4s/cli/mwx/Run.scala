@@ -160,7 +160,7 @@ object Run:
           )
         yield status
       case Command.WhoAmI                    => run.whoami()
-      case Command.CompletionInstall(shell)  => install(shell, env, io)
+      case Command.CompletionInstall(shell)  => install(shell, env, homeOf(env), io)
       case Command.Complete(_, index, words) =>
         complete(index, words, env, io, facts)
         Right(ExitStatus.Ok)
@@ -193,13 +193,14 @@ object Run:
   /** Writes the shell's stub to its folder under the home folder (made when missing), the path on
     * stdout and, for zsh, what the user adds to `fpath` on stderr.
     */
-  private def install(
+  private[mwx] def install(
       shell: Shell,
       env: Map[String, String],
+      homeFolder: Option[Path],
       io: Io
   ): Either[UsageError, ExitStatus] =
     for
-      home <- homeOf(env).toRight(UsageError("no home folder: set HOME"))
+      home <- homeFolder.toRight(UsageError("no home folder: set HOME"))
       file = Completion.installPath(shell, env, home).resolve(Completion.fileName(shell, Program))
       _ <- Try {
         Files.createDirectories(file.getParent)
