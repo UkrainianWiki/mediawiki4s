@@ -126,4 +126,4 @@ object Coverage:
     val file = root.resolve("docs").resolve("coverage.md")
     if !(Files.isRegularFile(file) && java.util.Arrays.equals(Files.readAllBytes(file), bytes)) then
       Files.createDirectories(file.getParent)
-      val _ = Files.write(file, bytes)
+      Files.write(file, bytes): Unit

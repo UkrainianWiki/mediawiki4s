@@ -32,14 +32,13 @@ object Words:
 
   def split(text: String): Vector[String] =
     val words = Vector.newBuilder[String]
-    val current = new java.lang.StringBuilder
+    val current = new StringBuilder
     def flush(): Unit =
       if current.length > 0 then
         words += current.toString
-        current.setLength(0)
+        current.clear()
     text.codePoints().forEach { cp =>
-      if Character.isLetterOrDigit(cp) then
-        val _ = current.appendCodePoint(cp)
+      if Character.isLetterOrDigit(cp) then current ++= Character.toString(cp)
       else flush()
     }
     flush()
@@ -101,14 +100,13 @@ object Words:
   /** The words of a value, with each `*` as the word `all`. */
   private def starredWords(wire: String): Vector[String] =
     val out = Vector.newBuilder[String]
-    val current = new java.lang.StringBuilder
+    val current = new StringBuilder
     def flush(): Unit =
       if current.length > 0 then
         out += current.toString
-        current.setLength(0)
+        current.clear()
     wire.codePoints().forEach { cp =>
-      if Character.isLetterOrDigit(cp) then
-        val _ = current.appendCodePoint(cp)
+      if Character.isLetterOrDigit(cp) then current ++= Character.toString(cp)
       else
         flush()
         if cp == '*' then out += "all"

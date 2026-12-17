@@ -504,7 +504,7 @@ private final class RunSession(
       // Only the write decides whether the plan was saved; the events come after it.
       val failure =
         try
-          val _ = Files.writeString(
+          Files.writeString(
             path,
             Report.planFile(plan, notSearched.map(_.siteId), declined),
             UTF_8

@@ -15,24 +15,27 @@ private object TsvFile:
     try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
     finally stream.close()
 
-  /** The fields of each entry with its line number; entries must be strictly sorted. */
-  def entries(text: String, fields: Int): Vector[(Int, Vector[String])] =
+  /** An entry of a file: its line number, its text and its tab-separated fields. */
+  final case class Entry(number: Int, line: String, fields: Vector[String])
+
+  /** The entries of a file, each with `fields` fields; entries must be strictly sorted. */
+  def entries(text: String, fields: Int): Vector[Entry] =
     val kept = text.split("\r?\n", -1).toVector.zipWithIndex.collect {
       case (line, index) if line.nonEmpty && !line.startsWith("#") && !line.isBlank =>
-        (index + 1, line, line.split("\t", -1).toVector)
+        Entry(index + 1, line, line.split("\t", -1).toVector)
     }
     // Checked line by line, so the first bad line is the one reported.
-    val _ = kept.foldLeft(Option.empty[String]) { case (previous, (number, line, parts)) =>
-      if parts.size != fields then
-        throw bad(number, s"expected $fields tab-separated fields, found ${parts.size}: $line")
-      if parts.exists(_.isBlank) then throw bad(number, s"an empty field: $line")
-      previous.foreach { p =>
-        if p == line then throw bad(number, s"duplicate entry: $line")
-        if p > line then throw bad(number, s"entries are not sorted: $line")
-      }
-      Some(line)
+    kept.zip(None +: kept.map(e => Some(e.line))).foreach {
+      case (Entry(number, line, parts), previous) =>
+        if parts.size != fields then
+          throw bad(number, s"expected $fields tab-separated fields, found ${parts.size}: $line")
+        if parts.exists(_.isBlank) then throw bad(number, s"an empty field: $line")
+        previous.foreach { p =>
+          if p == line then throw bad(number, s"duplicate entry: $line")
+          if p > line then throw bad(number, s"entries are not sorted: $line")
+        }
     }
-    kept.map((number, _, parts) => number -> parts)
+    kept
 
   def bad(number: Int, message: String): IllegalArgumentException =
     IllegalArgumentException(s"line $number: $message")
@@ -51,10 +54,10 @@ object ModuleNames:
   def parse(text: String): ModuleNames =
     val entries = TsvFile.entries(text, Fields)
     val pairs = entries.map {
-      case (number, Vector(path, name)) => entry(number, path, name)
+      case TsvFile.Entry(number, _, Vector(path, name)) => entry(number, path, name)
       // entries has checked the count; never reached.
-      case (number, fields) =>
-        throw TsvFile.bad(number, s"expected $Fields fields: ${fields.mkString("\t")}")
+      case TsvFile.Entry(number, line, _) =>
+        throw TsvFile.bad(number, s"expected $Fields fields: $line")
     }
     ModuleNames(pairs.toMap)
 
@@ -78,10 +81,10 @@ object ModuleNames:
 /** The parameters whose enumerations stay open strings, by glob on module path and name. */
 final class OpenEnums(rules: Vector[OpenEnums.Rule]):
 
-  private val compiled = rules.map(r => (r, OpenEnums.glob(r.module), OpenEnums.glob(r.parameter)))
+  private val compiled = rules.map(OpenEnums.Compiled(_))
 
   def matches(modulePath: String, parameterName: String): Boolean =
-    compiled.exists((_, m, p) => m.matcher(modulePath).matches && p.matcher(parameterName).matches)
+    compiled.exists(_.matches(modulePath, parameterName))
 
   /** The rules that match no parameter, templated ones included, of any module of the sets. */
   def unmatched(sets: Seq[SnapshotSet]): Vector[OpenEnums.Rule] =
@@ -90,11 +93,7 @@ final class OpenEnums(rules: Vector[OpenEnums.Rule]):
       module <- set.modules
       param <- module.parameters ++ module.templated
     yield (module.path, param.name)
-    compiled.collect {
-      case (rule, m, p)
-          if !seen.exists((path, name) => m.matcher(path).matches && p.matcher(name).matches) =>
-        rule
-    }
+    compiled.filterNot(c => seen.exists((path, name) => c.matches(path, name))).map(_.rule)
 
 object OpenEnums:
 
@@ -102,6 +101,14 @@ object OpenEnums:
   private val Fields = 3
 
   final case class Rule(family: String, module: String, parameter: String)
+
+  /** A rule with its globs compiled. */
+  private final case class Compiled(rule: Rule):
+    private val module = glob(rule.module)
+    private val parameter = glob(rule.parameter)
+
+    def matches(modulePath: String, parameterName: String): Boolean =
+      module.matcher(modulePath).matches && parameter.matcher(parameterName).matches
 
   private[codegen] def glob(text: String): Pattern =
     val regex = new java.lang.StringBuilder
@@ -114,10 +121,10 @@ object OpenEnums:
 
   def parse(text: String): OpenEnums =
     OpenEnums(TsvFile.entries(text, Fields).map {
-      case (_, Vector(f, m, p)) => Rule(f, m, p)
+      case TsvFile.Entry(_, _, Vector(f, m, p)) => Rule(f, m, p)
       // entries has checked the count; never reached.
-      case (number, fields) =>
-        throw TsvFile.bad(number, s"expected $Fields fields: ${fields.mkString("\t")}")
+      case TsvFile.Entry(number, line, _) =>
+        throw TsvFile.bad(number, s"expected $Fields fields: $line")
     })
 
   def load(): OpenEnums = parse(TsvFile.read("/open-enums.tsv"))

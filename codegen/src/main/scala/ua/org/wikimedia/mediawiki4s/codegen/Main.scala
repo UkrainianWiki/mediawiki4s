@@ -43,7 +43,7 @@ object Main:
     def crawl(set: String, endpoint: Option[String]) = failing {
       val backend = DefaultSyncBackend()
       try
-        val _ = snapshot(root, set, endpoint, sys.env, backend, LocalDate.now())
+        snapshot(root, set, endpoint, sys.env, backend, LocalDate.now()): Unit
       finally backend.close()
     }
     args match
@@ -180,13 +180,12 @@ object Main:
     }
     targets
       .groupBy(_.directory)
-      .toVector
-      .sortBy((directory, _) => directory.toString)
-      .foreach { (directory, group) =>
-        if group.size > 1 then
-          throw GenerationError(
-            s"${root.relativize(directory).toString} is the output of more than one set or kind of file"
-          )
+      .collect { case (directory, group) if group.size > 1 => directory }
+      .minByOption(_.toString)
+      .foreach { directory =>
+        throw GenerationError(
+          s"${root.relativize(directory).toString} is the output of more than one set or kind of file"
+        )
       }
     val plans = targets.map(target => Output.plan(target.directory, target.files))
     plans.foreach(Output.apply)

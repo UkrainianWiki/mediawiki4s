@@ -201,8 +201,8 @@ object Naming:
     * identifier.
     */
   def identifier(name: String): String =
-    val _ = checked("identifier", name, name)
-    if HardKeywords(name) then s"`$name`" else name
+    val id = checked("identifier", name, name)
+    if HardKeywords(id) then s"`$id`" else id
 
   /** Soft keywords that are no argument name as they are: `using` opens a using clause where it
     * starts a parameter list, and also in an argument list (`f(using)`).
@@ -264,18 +264,14 @@ object Naming:
     * its text as it is and cannot reorder or hide the code around it.
     */
   def stringLiteral(text: String): String =
-    val out = new java.lang.StringBuilder("\"")
-    text.codePoints().forEach { cp =>
-      val _ =
-        if cp == '\\' then out.append("\\\\")
-        else if cp == '"' then out.append("\\\"")
-        else if invisible(cp) then
-          out.append(
-            Character
-              .toChars(cp)
-              .map(c => "\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt))
-              .mkString
-          )
-        else out.appendCodePoint(cp)
+    val pieces = text.codePoints().toArray.map { cp =>
+      if cp == '\\' then "\\\\"
+      else if cp == '"' then "\\\""
+      else if invisible(cp) then
+        Character
+          .toChars(cp)
+          .map(c => "\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt))
+          .mkString
+      else Character.toString(cp)
     }
-    out.append('"').toString
+    pieces.mkString("\"", "", "\"")

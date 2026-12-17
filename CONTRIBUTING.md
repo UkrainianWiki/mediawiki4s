@@ -68,8 +68,10 @@ follows these rules:
   `flatMap` to any `F` with a `MonadError[F]` in scope; a lone `m.map` or a fold over a collection
   may stay as it is.
 - **Named elements, not tuple accessors.** No `_1`, `_2`, `._1`, `._2`: destructure in the lambda
-  (`(id, outcome) => …`, `{ case (page, edits) => … }`) or in a `val (a, b) = …`; a tuple that
-  travels between methods or lives in a field becomes a small case class.
+  (`(id, outcome) => …`, `{ case (page, edits) => … }`); a tuple that travels between methods or
+  lives in a field becomes a small case class. A lambda that keeps one element and drops the rest
+  (`(name, _) => name`) is the same sign: name the pair (`cases.map(_.name)`), or use what needs
+  no pair (`SortedMap.from(map)` to sort by key, `groupMap`, `keys`).
 - **Named constants, not magic literals.** A number or a code with a meaning has a name: namespace
   ids from `title.Namespace` (`Namespace.User`, `Namespace.UserTalk`), the multi-value limit from
   `session.UserInfo.multiValueLimit` (never a literal 50 or 500), a protocol word (a log type, a
@@ -117,8 +119,11 @@ what remains before the library can be checked too:
   `-Wnonunit-statement`, `-Wimplausible-patterns`, `-Wsafe-init`, `-Wshadow:all`,
   `-Wtostring-interpolated` and `-Wrecurse-with-default` with `-Werror`; tests leave out the four
   that ScalaTest's matchers and DSL, or interpolated test values, trip (`-Wvalue-discard`,
-  `-Wnonunit-statement`, `-Wsafe-init`, `-Wtostring-interpolated`). Discard a value on purpose with
-  `val _ = …`, and interpolate a value without its own `toString` as `${value.toString}`.
+  `-Wnonunit-statement`, `-Wsafe-init`, `-Wtostring-interpolated`). Rather than discard a value, use
+  the value or what returns none (Scala's builders: `out ++= text` returns `this.type`, which
+  passes); a value dropped on purpose is ascribed, `Files.write(file, bytes): Unit` (the
+  compiler's own hint), never `val _ = …`. Interpolate a value without its own `toString` as
+  `${value.toString}`.
 
 ## Generated code
 
