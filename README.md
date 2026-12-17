@@ -200,3 +200,7 @@ The artifacts follow `early-semver`, and CI compares each release's binary and T
 - A bot framework in the published packages. The bots under `bots/` are unpublished applications built on the library.
 - `{{bots}}` exclusion compliance (the caller's responsibility).
 - Anything but the JVM.
+
+## Licence
+
+GPL-3.0-or-later; see [LICENSE](LICENSE). A program that includes the library and is distributed must be under a GPL-compatible licence; a program that is only run is not affected.

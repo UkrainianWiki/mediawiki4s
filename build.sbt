@@ -5,7 +5,7 @@ inThisBuild(
   List(
     organization := "ua.org.wikimedia",
     homepage := Some(url(ProjectUrl)),
-    licenses := List(License.Apache2),
+    licenses := List(License.GPL3_or_later),
     developers := List(
       Developer(OrgAccount, OrgAccount, "", url(s"https://github.com/$OrgAccount"))
     ),
