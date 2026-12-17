@@ -149,6 +149,28 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     Compare(seen, probes, Seq(entry)).failing shouldBe empty
   }
 
+  it should "accept a collection never seen absent whose none is empty as NoneByValue" in {
+    // userinfo's groups: always sent, `[]` for none, a missing key read as empty too.
+    val groups = Rows / "groups"
+    val seen = observed(
+      facts(groups, Set("groups"), types = Set(JsonType.List)),
+      facts(groups.elements, Set("groups"))
+    )
+    val probes = Seq(
+      probe(
+        "groups",
+        Set(groups, groups.elements),
+        Some(Gate.anyOf("groups")),
+        absentAsNone = Set(groups)
+      )
+    )
+    Compare(seen, probes, Nil).failing shouldBe
+      Vector(Finding.OptionNeverAbsent(m, "groups", groups))
+    val entry =
+      Accepted.NoneByValue(m, "groups", groups.show, "ApiQueryUserInfo::getCurrentUserInfo")
+    Compare(seen, probes, Seq(entry)).failing shouldBe empty
+  }
+
   it should "accept nothing but an Option never seen absent with NoneByValue" in {
     val probes = Seq(probe("sha1", Set.empty, Some(Gate.anyOf("sha1"))))
     val entry = Accepted.NoneByValue(m, "sha1", Rows.show, "ApiQueryRevisionsBase")
