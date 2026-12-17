@@ -3,7 +3,9 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.apidocs.Explain
+import ua.org.wikimedia.mediawiki4s.apidocs.Finding
 import ua.org.wikimedia.mediawiki4s.apidocs.Limits
+import ua.org.wikimedia.mediawiki4s.apidocs.Severity
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** What the tool says of a request against the recorded parameters: before sending (`--explain`,
@@ -23,19 +25,28 @@ object Diagnose:
     * accept.
     */
   def before(request: ApiRequest, facts: Facts, limits: Limits): Vector[String] =
-    Explain.check(request, facts.docs, limits).map(_.summary)
+    findings(request, facts, limits).map(_.summary)
+
+  /** The findings of the request against the recorded parameters, as [[before]] shows them. */
+  def findings(request: ApiRequest, facts: Facts, limits: Limits): Vector[Finding] =
+    Explain.check(request, facts.docs, limits)
 
   /** Whether the wiki would refuse the request: a finding of it is `Refused`. */
   def refused(request: ApiRequest, facts: Facts, limits: Limits): Boolean =
-    Explain.refusals(request, facts.docs, limits).nonEmpty
+    refused(findings(request, facts, limits))
+
+  /** Whether one of the findings is `Refused`. */
+  def refused(findings: Vector[Finding]): Boolean = findings.exists(_.severity == Severity.Refused)
 
   /** Why the wiki refused the request with `error`: the refused findings when it is a validation
-    * error they explain, else the hint of its first code that has one (the main code, then the
-    * others'), else nothing.
+    * error they explain; else the findings it only warns of (a module that enforces a range the
+    * docs read as clamped refuses what they call a warning), then the hint of its first code that
+    * has one (the main code, then the others').
     */
   def after(error: ApiError, request: ApiRequest, facts: Facts, limits: Limits): Vector[String] =
-    val causes = Explain(error, request, facts.docs, limits).causes
-    if causes.nonEmpty then causes.map(_.summary) else hint(error)
+    val explanation = Explain(error, request, facts.docs, limits)
+    if explanation.causes.nonEmpty then explanation.causes.map(_.summary)
+    else explanation.warnings.map(_.summary) ++ hint(error)
 
   /** The hint of the first code of `error` that has one, the main code first; for an error of a
     * request the tool did not build (a login, the token's fetch), which no finding can explain.

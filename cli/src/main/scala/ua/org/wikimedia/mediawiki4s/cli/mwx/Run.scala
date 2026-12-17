@@ -48,6 +48,9 @@ object Run:
   /** Said on stderr by `whoami` without credentials, before the anonymous view. */
   val AnonymousView: String = "no credentials: anonymous view"
 
+  /** Said on stderr by `whoami` with credentials and `--no-login`, before the anonymous view. */
+  val NoLoginView: String = "not logged in (--no-login): anonymous view"
+
   /** The prefix of the line a dry run prints instead of sending a write. */
   val DryRunPrefix: String = "dry run, not sent: "
 
@@ -208,7 +211,9 @@ object Run:
     def request(action: String, built: Built, maxLag: Option[Int]): Either[UsageError, ExitStatus] =
       val request = Requests.build(action, built, facts)
       if options.printCode then
-        Right(print(io)(Snippet.render(request, facts.docs).linesIterator.toVector))
+        Right(
+          print(io)(Snippet.render(request, facts.docs, Help.CodeOptions).linesIterator.toVector)
+        )
       else if options.check then Right(check(request))
       else
         for
@@ -223,10 +228,19 @@ object Run:
           send(Wiki[Identity](config, traced), request, dryRun, resume)
 
     /** `whoami`: logs in when credentials are set (else says so on stderr) and prints the account
-      * the session is ([[WhoAmI]]) on stdout.
+      * the session is ([[WhoAmI]]) on stdout. It always asks a wiki, so `--check` and
+      * `--print-code`, which promise not to, are refused.
       */
     def whoami(): Either[UsageError, ExitStatus] =
       for
+        _ <- Either.cond(
+          !options.check && !options.printCode,
+          (),
+          UsageError(
+            s"${CommandLine.WhoAmIName} does not take --${Options.Check.long} or " +
+              s"--${Options.PrintCode.long}"
+          )
+        )
         name <- wikiName
         endpoint <- endpointOf(name)
         _ <- loginRefusal(endpoint)
@@ -235,7 +249,9 @@ object Run:
           configOf(endpoint, dryRun = false, secrets = Set.empty, maxLag = None),
           traced
         )
-        if credentials.isEmpty then io.err(AnonymousView)
+        if credentials.isEmpty then
+          io.err(if options.noLogin && Credentials.from(env).isDefined then NoLoginView
+          else AnonymousView)
         guarded(None, Diagnose.hint) {
           credentials.foreach(c => wiki.session.login(c): Unit)
           WhoAmI.lines(wiki.session.userInfo, io.width).foreach(io.out)
@@ -293,9 +309,9 @@ object Run:
       * refuse it.
       */
     private def check(request: ApiRequest): ExitStatus =
-      val limits = Diagnose.limits(options.highLimits, None)
-      Diagnose.before(request, facts, limits).foreach(io.err)
-      if Diagnose.refused(request, facts, limits) then ExitStatus.Failed else ExitStatus.Ok
+      val findings = Diagnose.findings(request, facts, Diagnose.limits(options.highLimits, None))
+      findings.foreach(finding => io.err(finding.summary))
+      if Diagnose.refused(findings) then ExitStatus.Failed else ExitStatus.Ok
 
     /** The token of `--resume`. A write is never paged: it reads one answer, so `--resume`,
       * `--rows` and `--all` are refused with it (a continued write would be another write).
@@ -374,6 +390,8 @@ object Run:
         case Left(status) => status
         case Right(user)  =>
           val limits = Diagnose.limits(options.highLimits, user)
+          // A later page's error is explained against this first request: its continuation keys,
+          // which the recorded parameters do not check, make no difference to the findings.
           val explained: ApiError => Vector[String] = Diagnose.after(_, request, facts, limits)
           if options.explain then Diagnose.before(request, facts, limits).foreach(io.err)
           if request.write && dryRun then

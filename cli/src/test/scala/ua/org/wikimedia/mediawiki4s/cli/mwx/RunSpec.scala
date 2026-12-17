@@ -1003,6 +1003,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       membersStep("cmtitle" -> "Category:Example")(Reply.json(membersError("nosuchthing")))
     )
     val ran = run(anonymous, backend, "query", "list=categorymembers", "cmtitle=Category:Example")
+    backend.assertExhausted()
     ran.status shouldBe ExitStatus.Failed
     ran.io.errText shouldBe Vector("0 rows", "nosuchthing: Not this.")
   }
@@ -1017,7 +1018,28 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "--print-code"
     )
     ran.status shouldBe ExitStatus.Ok
-    ran.io.outText.mkString("\n") should include("<redacted>")
+    ran.io.outText.head shouldBe "LoginParams() // Log in and get authentication cookies."
+    ran.io.outText should contain("""  .password("<redacted>") // Password.""")
     (ran.io.outText ++ ran.io.errText).mkString should not include "env-p4ssword"
     backend.sent shouldBe empty
+  }
+
+  it should "refuse whoami with --check or --print-code, sending nothing" in {
+    for option <- Vector("--check", "--print-code") do
+      val backend = ScriptedBackend.sync()
+      val ran = run(withCredentials, backend, "whoami", option)
+      ran.status shouldBe ExitStatus.Usage
+      ran.io.errText shouldBe Vector("mwx: whoami does not take --check or --print-code")
+      ran.io.outText shouldBe empty
+      backend.sent shouldBe empty
+  }
+
+  it should "say whoami did not log in with --no-login though credentials are set" in {
+    val backend = ScriptedBackend.sync(userInfoStep)
+    val ran = run(withCredentials, backend, "whoami", "--no-login")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText shouldBe Vector(Run.NoLoginView)
+    ran.io.outText should contain("anonymous: yes")
+    (ran.io.outText ++ ran.io.errText).mkString should not include TestSession.Password
   }

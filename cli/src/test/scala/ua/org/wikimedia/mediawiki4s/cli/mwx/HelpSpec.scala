@@ -149,6 +149,7 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
   it should "show the code of each example with --print-code" in {
     val lines = Help.examples("query+allpages", facts, printCode = true, width).value
     lines.mkString("\n") should include("AllPagesParams")
+    lines should contain("      .from(\"B\") // The page title to start enumerating from.")
   }
 
   it should "refuse an unknown module with the nearest paths" in {

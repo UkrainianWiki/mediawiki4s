@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.apidocs.ParamKind
 import ua.org.wikimedia.mediawiki4s.apidocs.ParamRole
 import ua.org.wikimedia.mediawiki4s.apidocs.Query
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet
+import ua.org.wikimedia.mediawiki4s.apidocs.SnippetOptions
 import ua.org.wikimedia.mediawiki4s.cli.HelpLayout
 import ua.org.wikimedia.mediawiki4s.cli.Suggest
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
@@ -24,6 +25,11 @@ object Help:
   private val CommentMark = "# "
   private val FactSeparator = "; "
   private val SentenceEnd = ". "
+
+  /** How `--print-code` writes a request, here and in `Run`: each call on its own line with its
+    * help's first sentence, secrets redacted.
+    */
+  val CodeOptions: SnippetOptions = SnippetOptions(comments = true)
   private val LineEnd = '\n'
   private val UploadMark = "@"
 
@@ -253,7 +259,10 @@ object Help:
             secrets.map((name, _) => s"$Indent$CommentMark$name: set ${ParamReader.variable(name)}")
         val code =
           if printCode then
-            Snippet.render(ApiRequest(action, kept), facts.docs).linesIterator.map(Indent + _)
+            Snippet
+              .render(ApiRequest(action, kept), facts.docs, CodeOptions)
+              .linesIterator
+              .map(Indent + _)
           else Iterator.empty
         (command +: about) ++ notes ++ code
 

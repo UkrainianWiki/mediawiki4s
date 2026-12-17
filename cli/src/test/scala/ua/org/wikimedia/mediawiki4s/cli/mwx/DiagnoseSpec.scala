@@ -91,8 +91,24 @@ class DiagnoseSpec extends AnyFlatSpec with Matchers:
       Hints.forCode("editconflict").toVector
   }
 
+  it should "give the warned findings of a validation error with no refused one, then a hint" in {
+    // A module that enforces its range refuses what the docs, reading every range as clamped, warn.
+    val huge = query("list" -> "allpages", "aplimit" -> "999999")
+    val warned = Diagnose.before(huge, facts, Limits.Low)
+    warned.head should startWith("Warned aplimit (query+allpages): out of range")
+    Diagnose.after(ApiError("outofrange", "Too big."), huge, facts, Limits.Low) shouldBe warned
+    val misspelt = query("list" -> "allpages", "apfrm" -> "B")
+    Diagnose.after(ApiError("missingtitle", "Gone."), misspelt, facts, Limits.Low) shouldBe
+      Diagnose.before(misspelt, facts, Limits.Low) ++ Hints.forCode("missingtitle").toVector
+  }
+
   it should "say nothing for a code it does not know" in {
     Diagnose.after(ApiError("nosuchthing", "?"), members, facts, Limits.Low) shouldBe empty
+  }
+
+  "Diagnose.refused" should "read the severity of findings already made" in {
+    Diagnose.refused(Diagnose.findings(sideways, facts, Limits.Low)) shouldBe true
+    Diagnose.refused(Diagnose.findings(members, facts, Limits.Low)) shouldBe false
   }
 
   "Diagnose.limits" should "be high with --high-limits or a logged-in user with apihighlimits" in {
