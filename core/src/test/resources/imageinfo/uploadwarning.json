@@ -1,0 +1,18 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "pageid": 101,
+        "ns": 6,
+        "title": "File:Example.png",
+        "imagerepository": "local",
+        "imageinfo": [
+          {
+            "html": "<p>A file with this name exists already, please check <strong><a class=\"mw-selflink selflink\">File:Example.png</a></strong> if you are not sure if you want to overwrite it.\n</p>\n<figure class=\"mw-default-size\" typeof=\"mw:File/Thumb\"><a href=\"/index.php/File:Example.png\" class=\"mw-file-description\"><img src=\"/images/1/1a/Example.png\" decoding=\"async\" width=\"64\" height=\"64\" class=\"mw-file-element\" /></a><figcaption></figcaption></figure>"
+          }
+        ]
+      }
+    ]
+  }
+}
