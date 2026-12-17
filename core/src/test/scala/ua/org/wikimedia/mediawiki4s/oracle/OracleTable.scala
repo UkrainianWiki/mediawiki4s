@@ -409,7 +409,8 @@ object OracleTable:
         module,
         "sizediff",
         s"$rows.sizediff",
-        "a revision without a recorded length, or whose parent's length is not known",
+        "a revision without a recorded length, or without a recorded parent (rev_len or " +
+          "rev_parent_id null; a parent of unknown length counts as 0 and the key is sent)",
         ContribRow
       ),
       NoneByValue(module, "userid", s"$rows.userid", ContribRow),

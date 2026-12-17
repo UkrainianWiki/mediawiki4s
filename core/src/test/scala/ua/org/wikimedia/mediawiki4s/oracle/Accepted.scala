@@ -23,7 +23,11 @@ enum Accepted:
     */
   case Lenient(module: String, label: String, path: String, reason: String)
 
-  /** Accepts a `NeverSent`: the key is sent only in a state the run did not seed. */
+  /** Accepts a `NeverSent`: the key is sent only in a state the run did not seed. `path` is the
+    * finding's: the key the decoder looked up and no answer held, such as `query.logevents[].temp`;
+    * for a decoder that walks its objects (a model read through upickle), whose lookups cannot be
+    * recorded, the deepest path it read, its rows.
+    */
   case PresenceNotSeeded(module: String, label: String, path: String, state: String)
 
   /** Accepts an `Unread` at or under `path`: a key, or a subtree the binding reads nothing under.

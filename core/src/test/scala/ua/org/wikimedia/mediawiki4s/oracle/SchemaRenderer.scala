@@ -15,16 +15,26 @@ object SchemaRenderer:
 
   /** One schema of the module's observed shapes: "$schema", "title" (the module path), nested
     * "properties", "items" and "additionalProperties" (the values of a map), "type" from the facts
-    * (a sorted array when several were seen), "required" for keys no reader's row lacked, and the
+    * (a sorted array when several were seen), "required" for keys no reader's row lacked and no
+    * entry accepts as omitted in a state the run did not seed (`OmissionNotSeeded`), and the
     * annotations "x-gate" (presentWith), "x-none" ("absent", "0-or-empty" as the probes found),
-    * "x-absent-in" ([{"state", "reader"}]), "x-accepted" (an array of {"kind", "reason"}) and
-    * "x-examples-only".
+    * "x-absent-in" ([{"state", "reader"}]), "x-accepted" (an array of {"kind", "reason"}, with
+    * "state" for an entry that names the state it was not seeded in) and "x-examples-only".
+    *
+    * "required" is one list for all readers, not one per reader: the facts keep the readers of an
+    * absence ("x-absent-in"), not those of a presence, so a reader that never saw the key's parent
+    * cannot be told from one that saw the key each time. A key one reader's rows lack is not
+    * required, and "x-absent-in" names that reader.
     */
   def apply(observed: Observed, probes: Seq[ProbeResult], accepted: Seq[Acceptance]): ujson.Obj =
     val absent = probes.flatMap(_.absentAsNone).toSet
     val zero = probes.flatMap(_.zeroOrEmptyAsNone).toSet
     def accepting(path: KeyPath): Seq[Acceptance] =
       accepted.filter(a => pathOf(a.finding, observed.module).contains(path))
+    def omittable(path: KeyPath): Boolean =
+      accepting(path).exists(_.entry match
+        case _: Accepted.OmissionNotSeeded => true
+        case _                             => false)
 
     def node(path: KeyPath): ujson.Obj =
       val out = ujson.Obj()
@@ -43,7 +53,8 @@ object SchemaRenderer:
         val props = ujson.Obj()
         named.foreach(child => props(child.segments.last) = node(child))
         out(Properties) = props
-        val required = named.filter(child => observed.keys(child).absentIn.isEmpty)
+        val required =
+          named.filter(child => observed.keys(child).absentIn.isEmpty && !omittable(child))
         if required.nonEmpty then out("required") = ujson.Arr.from(required.map(_.segments.last))
       out
 
@@ -79,13 +90,15 @@ object SchemaRenderer:
     if facts.fromExamplesOnly then out("x-examples-only") = true
 
   private def note(acceptance: Acceptance): ujson.Obj =
-    val reason = acceptance.entry match
-      case Accepted.OmissionNotSeeded(_, _, _, _, php) => php
-      case Accepted.NoneByValue(_, _, _, php)          => php
-      case Accepted.Lenient(_, _, _, why)              => why
-      case Accepted.PresenceNotSeeded(_, _, _, state)  => state
-      case Accepted.Unread(_, _, why)                  => why
-    ujson.Obj("kind" -> acceptance.entry.productPrefix, "reason" -> reason)
+    val (reason, state) = acceptance.entry match
+      case Accepted.OmissionNotSeeded(_, _, _, state, php) => (php, Some(state))
+      case Accepted.NoneByValue(_, _, _, php)              => (php, None)
+      case Accepted.Lenient(_, _, _, why)                  => (why, None)
+      case Accepted.PresenceNotSeeded(_, _, _, state)      => (state, Some(state))
+      case Accepted.Unread(_, _, why)                      => (why, None)
+    val out = ujson.Obj("kind" -> acceptance.entry.productPrefix, "reason" -> reason)
+    state.foreach(name => out("state") = name)
+    out
 
   private def pathOf(finding: Finding, module: String): Option[KeyPath] = finding match
     case f: Finding.OptionNeverAbsent if f.module == module => Some(f.path)

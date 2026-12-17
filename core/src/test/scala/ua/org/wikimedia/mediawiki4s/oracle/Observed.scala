@@ -54,7 +54,8 @@ object Observed:
   private final case class Seen(answer: Answer, paths: Set[KeyPath])
 
   /** Facts per key path under `rows` (the whole body when rows is None); `own` holds the paths seen
-    * in AllValues or Unit answers and never in Baseline answers, outside the [[Envelope]]. A path
+    * in AllValues, PropValue or Unit answers and never in Baseline answers, outside the
+    * [[Envelope]] (a key that one value brings only when it is asked alone is still own). A path
     * through [[Seeded.StateKey]] is the observer's, not the server's: no key, no `own`, no absence.
     * Example answers add presence and types only. An absence of K is recorded in a row of a
     * non-example, non-baseline answer that requested one of K's prop values, when K's parent is
@@ -98,8 +99,8 @@ object Observed:
     val own = seen
       .filter(s =>
         s.answer.shape match
-          case Shape.AllValues | Shape.Unit(_) => true
-          case _                               => false
+          case Shape.AllValues | Shape.Unit(_) | Shape.PropValue(_) => true
+          case _                                                    => false
       )
       .flatMap(_.paths)
       .toSet

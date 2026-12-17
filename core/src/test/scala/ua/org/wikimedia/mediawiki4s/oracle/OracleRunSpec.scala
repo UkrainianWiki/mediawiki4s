@@ -109,6 +109,11 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
       .samples(edits, answers) shouldBe Vector(anonymousAll, anonymousUnit, sysopUnit, sysopAll)
   }
 
+  it should "take only its own answers for a unit of another entry point" in {
+    OracleRun.samples(edits.copy(withAllValues = false), answers) shouldBe
+      Vector(anonymousUnit, sysopUnit)
+  }
+
   it should "tell units of one label apart by their request" in {
     OracleRun.samples(editsElsewhere, answers) shouldBe
       Vector(anonymousAll, sameLabelOtherRequest, sysopAll)
@@ -166,6 +171,31 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
   )
 
   private val editsPath = KeyPath.parse("query.users[].editcount")
+
+  "OracleRun.rowsPerState" should "count the kept rows of each state, not an example's" in {
+    val other = StateId("other")
+    val run = OracleRun.judge(
+      module,
+      Vector(edits),
+      Observation(Vector(anonymousUnit, alone, example, baseline), Vector.empty),
+      seeded,
+      Seq.empty,
+      Seq.empty
+    )
+    OracleRun.rowsPerState(Vector(run), seeded, Seq(other, Visible)) shouldBe
+      Vector(other -> 0, Visible -> 2)
+  }
+
+  "OracleRun.stateGaps" should "name a state without rows, and an unobserved one with rows" in {
+    val counts = Seq(Visible -> 2, StateId("lost") -> 0, StateId("excused") -> 0)
+    OracleRun.stateGaps(counts, Map(StateId("excused") -> "a fixed row")) shouldBe
+      Vector("no kept row of 'lost'")
+    OracleRun.stateGaps(counts, Map(Visible -> "never in rows")) shouldBe Vector(
+      "'visible' labels 2 kept rows but is listed as unobserved",
+      "no kept row of 'lost'",
+      "no kept row of 'excused'"
+    )
+  }
 
   "OracleRun.judge" should "probe each unit over the module's observed paths" in {
     val unitAnswers = Vector(anonymousUnit, anonymousAll)

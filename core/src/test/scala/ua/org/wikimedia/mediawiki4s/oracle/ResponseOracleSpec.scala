@@ -11,7 +11,8 @@ import ua.org.wikimedia.mediawiki4s.Container
   * observed as the three readers, each unit's decoder probed on its answers and judged against
   * [[OracleTable]], its refusals against [[OracleRefusals]]. The report goes to
   * [[Report.directory]]; each module's failing findings (an unexpected refusal among them) fail its
-  * own test, and the stale entries of both tables the last one.
+  * own test, a state of the catalogue that labels no kept row of any module one more (unless
+  * [[Catalogue.Unobserved]] names it), and the stale entries of both tables the last one.
   */
 class ResponseOracleSpec extends AnyFlatSpec with Matchers:
 
@@ -22,7 +23,11 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
     val value = work
     Timed(value, FiniteDuration(System.nanoTime - started, NANOSECONDS))
 
-  private final case class Outcome(runs: Vector[ModuleRun], stale: Vector[Finding])
+  private final case class Outcome(
+      runs: Vector[ModuleRun],
+      stale: Vector[Finding],
+      states: Vector[(StateId, Int)]
+  )
 
   private lazy val outcome: Outcome =
     val seeding = timed(OracleContainer.seed())
@@ -44,7 +49,8 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
       Outcome(
         runs,
         OracleRun.stale(OracleTable.entries, runs) ++
-          OracleRun.staleRefusals(OracleRefusals.entries, runs)
+          OracleRun.staleRefusals(OracleRefusals.entries, runs),
+        OracleRun.rowsPerState(runs, seeded, Catalogue.all)
       )
     }
     val runs = probing.value.runs
@@ -54,7 +60,8 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
       runs.flatMap(_.probes),
       OracleRun.verdict(runs, probing.value.stale),
       Timings(seeding.took, observing.took, probing.took),
-      runs.flatMap(_.observation.refusals)
+      runs.flatMap(_.observation.refusals),
+      probing.value.states
     )
     info(
       s"seeding ${seeding.took.toMillis} ms, observing ${observing.took.toMillis} ms, " +
@@ -72,6 +79,12 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
       withClue(s"$path: ${failing.size} failing findings, see $summary: ") {
         failing shouldBe empty
       }
+    }
+  }
+
+  it should "keep a row of every state of the catalogue" taggedAs Container in {
+    withClue(s"see $summary: ") {
+      OracleRun.stateGaps(outcome.states, Catalogue.Unobserved) shouldBe empty
     }
   }
 

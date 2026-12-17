@@ -23,7 +23,10 @@ object Catalogue:
     */
   val FullCategory: StateId = StateId("full category")
 
-  /** A page that links, transcludes, shows a file, is in a category and has language links. */
+  /** A page that links (to [[OrdinaryPage]], and to [[Redirect]], so that a backlink through the
+    * redirect has a page behind it), transcludes, shows a file, is in a category and has language
+    * links.
+    */
   val Linking: StateId = StateId("linking")
 
   /** A page made by an IP address's edit. */
@@ -97,6 +100,20 @@ object Catalogue:
   /** The oracle's account blocked with its name hidden (`ExampleOracleHidden`). */
   val HiddenUser: StateId = StateId("hidden user")
 
+  /** A user name that is valid and has no account. */
+  val MissingUser: StateId = StateId("missing user")
+
+  /** A user name MediaWiki refuses. */
+  val InvalidUser: StateId = StateId("invalid user")
+
+  /** The states that label no kept row of a module with rows, each with the reason: their absences
+    * are observed in a fixed row (`parse`, `compare`, `siteinfo`) or nowhere.
+    */
+  val Unobserved: Map[StateId, String] = Map.empty
+
+  /** The states of the oracle's own accounts. */
+  val Accounts: Set[StateId] = Set(Editor, Blocked, HiddenUser)
+
   val all: Vector[StateId] = Vector(
     OrdinaryPage,
     OtherNamespace,
@@ -126,5 +143,7 @@ object Catalogue:
     Interwiki,
     Editor,
     Blocked,
-    HiddenUser
+    HiddenUser,
+    MissingUser,
+    InvalidUser
   )

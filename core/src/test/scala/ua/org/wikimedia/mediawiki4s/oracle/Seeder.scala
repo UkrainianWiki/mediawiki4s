@@ -81,7 +81,8 @@ final class Seeder(
       created(
         Linking,
         page("Linking"),
-        s"[[$ordinary]] {{${page("Template")}}} [[$FilePrefix$twoVersions]] $inFull " +
+        s"[[$ordinary]] [[${page("Redirect")}]] {{${page("Template")}}} " +
+          s"[[$FilePrefix$twoVersions]] $inFull " +
           LanguagePrefixes.map(language => s"[[$language:${page("Linking")}]]").mkString(" ")
       ),
       ipEdit(page("IP edit")),
@@ -129,9 +130,15 @@ final class Seeder(
       titled(Interwiki, s"$InterwikiPrefix:${page("Interwiki")}")
     )
     // The entries a write reported win over those read by title (the same state either way).
-    val all = (logs +: written +: withoutPages).reduce(_ ++ _)
-    val users = accounts.map(account => account.name -> account.state).toMap
+    // Names without an account, which `list=users` answers as missing or invalid.
+    val names = Vector(
+      named(MissingUser, s"Oracle $run nobody"),
+      named(InvalidUser, s"Oracle $run <invalid>")
+    )
+    val all = (Vector(logs, written) ++ withoutPages ++ names.map(_.made)).reduce(_ ++ _)
+    val users = (accounts ++ names).map(account => account.name -> account.state).toMap
     awaitPurge(pageTitles, started)
+    awaitIndex(prefix)
     val changes = changesOf(all.revisions, all.logs, started)
     Seeded(run, prefix, all.titles, all.revisions, all.logs, changes, users, all.targets, started)
 
@@ -298,6 +305,25 @@ final class Seeder(
       left
     )
 
+  /** Waits until the search finds every page under `prefix` in the main namespace (the index is
+    * updated after an edit's answer is sent, `SearchUpdate`), so that `list=search` answers the
+    * same rows in every run; fails naming the pages not found after [[SearchTimeout]].
+    */
+  private def awaitIndex(prefix: String): Unit =
+    val pages = admin.pager(AllPages(AllPagesParams().prefix(prefix))).all.map(_.title)
+    def left(): Vector[String] =
+      val found = admin.pager(Search(prefix, Search.page)).all.map(_.title).toSet
+      pages.filterNot(found)
+    awaitNone(
+      "pages of the run the search does not find",
+      SearchTimeout,
+      PurgeInterval,
+      Clock,
+      Sleep
+    )(
+      left
+    )
+
   /** Purges the pages with a links update, so the link tables hold every seeded link before the
     * oracle reads them (an edit updates them after its answer is sent).
     */
@@ -414,6 +440,9 @@ object Seeder:
     */
   val PurgeTimeout: Duration = Duration.ofSeconds(30)
   val PurgeInterval: Duration = Duration.ofMillis(200)
+
+  /** How long the seeding waits for the search index to hold the run's pages. */
+  val SearchTimeout: Duration = Duration.ofSeconds(30)
 
   private val Clock: () => Instant = () => Instant.now
   private val Sleep: Duration => Unit = pause => Thread.sleep(pause)
@@ -543,3 +572,7 @@ object Seeder:
 
   /** An account's state and name, and what the seeding made with it. */
   private final case class Account(state: StateId, name: String, made: Made)
+
+  /** A user name of `state` that names no account: its only target. */
+  private def named(state: StateId, name: String): Account =
+    Account(state, name, Made.target(state, name))

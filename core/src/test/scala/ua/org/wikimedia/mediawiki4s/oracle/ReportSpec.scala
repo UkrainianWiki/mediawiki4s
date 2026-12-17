@@ -108,6 +108,20 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       )("properties")("user")("x-accepted")
     note.arr.head("kind").str shouldBe "OmissionNotSeeded"
     note.arr.head("reason").str shouldBe "the php says so"
+    note.arr.head("state").str shouldBe "x"
+  }
+
+  it should "not require a key accepted as omitted in a state the run did not seed" in {
+    val revid = KeyPath.parse("query.pages[].revisions[].revid")
+    val entry =
+      Accepted.OmissionNotSeeded("query+revisions", "ids", revid.show, "a state", "a method")
+    val finding = Finding.OptionNeverAbsent("query+revisions", "ids", revid)
+    val out = SchemaRenderer(observed, Seq(probe), Seq(Acceptance(finding, entry)))
+    val revision =
+      out("properties")("query")("properties")("pages")("items")("properties")("revisions")(
+        "items"
+      )
+    revision("required").arr.map(_.str) should not contain "revid"
   }
 
   it should "annotate a key accepted as none by value with the method that always sends it" in {
@@ -243,7 +257,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       ),
       Vector.empty
     )
-    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty)
+    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty, Seq.empty)
     val summary = Files.readString(dir.resolve("summary.md"))
     summary should startWith("# Response oracle")
     summary should include("seeding: 1.5 s")
@@ -261,6 +275,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       Seq(probe),
       Verdict(Vector.empty, Vector(acceptance)),
       timings,
+      Seq.empty,
       Seq.empty
     )
     val summary = Files.readString(dir.resolve("summary.md"))
@@ -281,6 +296,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       Seq(probe),
       Verdict(Vector.empty, Vector(byValue)),
       timings,
+      Seq.empty,
       Seq.empty
     )
     val summary = Files.readString(dir.resolve("summary.md"))
@@ -300,6 +316,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       Seq(probe),
       Verdict(Vector.empty, Vector(lenient)),
       timings,
+      Seq.empty,
       Seq.empty
     )
     val summary = Files.readString(dir.resolve("summary.md"))
@@ -316,7 +333,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       ),
       Vector.empty
     )
-    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty)
+    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty, Seq.empty)
     val summary = Files.readString(dir.resolve("summary.md"))
     summary should include("sends with [a, b] but was seen with [c]")
     summary should include("table entry accepts nothing")
@@ -328,9 +345,10 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       Refusal("query+info", Reader.Anonymous, Shape.AllValues, request, "permissiondenied")
     )
     val verdict = Verdict(Vector(Finding.NeverSent("query+users", "b", userPath)), Vector.empty)
-    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, refusals)
+    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, refusals, Seq.empty)
     val summary = Files.readString(dir.resolve(Report.Summary))
-    val section = summary.substring(summary.indexOf("## Refusals (2)"))
+    val section =
+      summary.substring(summary.indexOf("## Refusals (2)"), summary.indexOf("## Rows per state"))
     section.linesIterator.filter(_.startsWith("- ")).toVector shouldBe Vector(
       "- query+info: Anonymous, AllValues: permissiondenied",
       "- query+info: Sysop, PropValue(editintro): invalidparammix"
@@ -352,7 +370,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
           Note.GateWithoutSingleValue("query+revisions", "user", userPath, Set("user", "ids"))
         )
       )
-      Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty)
+      Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty, Seq.empty)
       val summary = Files.readString(dir.resolve(Report.Summary))
       def section(title: String): Vector[String] =
         summary
@@ -383,7 +401,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       ),
       Vector.empty
     )
-    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty)
+    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty, Seq.empty)
     val summary = Files.readString(dir.resolve(Report.Summary))
     summary should include("query+info: Anonymous, AllValues: refused (unaligned)")
     summary should include("expected refusal never came")
@@ -396,6 +414,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       Seq(probe),
       Verdict(Vector.empty, Vector.empty),
       timings,
+      Seq.empty,
       Seq.empty
     )
     val json = ujson.read(Files.readString(dir.resolve("query+revisions.json")))
@@ -418,6 +437,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       Seq(probe),
       Verdict(Vector.empty, Vector.empty),
       timings,
+      Seq.empty,
       Seq.empty
     )
     Files.exists(dir.resolve("old.json")) shouldBe false
@@ -435,6 +455,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
           Seq(probe),
           Verdict(Vector.empty, Vector.empty),
           timings,
+          Seq.empty,
           Seq.empty
         )
       Files.exists(keep) shouldBe true
@@ -456,6 +477,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
           Seq.empty,
           Verdict(Vector.empty, Vector.empty),
           timings,
+          Seq.empty,
           Seq.empty
         )
     }
@@ -466,4 +488,23 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     val dir = Report.directory
     dir.endsWith(Paths.get("target", "response-oracle")) shouldBe true
     Files.exists(dir.getParent.getParent.resolve("build.sbt")) shouldBe true
+  }
+
+  it should "end with the kept rows of each state" in withDir { dir =>
+    val states = Seq(StateId("ordinary page") -> 12, StateId("missing user") -> 0)
+    Report.write(
+      dir,
+      Seq(observed),
+      Seq(probe),
+      Verdict(Vector.empty, Vector.empty),
+      timings,
+      Seq.empty,
+      states
+    )
+    val summary = Files.readString(dir.resolve(Report.Summary))
+    summary
+      .substring(summary.indexOf("## Rows per state (2)"))
+      .linesIterator
+      .filter(_.startsWith("- "))
+      .toVector shouldBe Vector("- ordinary page: 12", "- missing user: 0")
   }

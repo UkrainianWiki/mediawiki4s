@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.modules.generated.LoginParams
 import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.PropModule
 
@@ -299,6 +300,40 @@ object OracleModules:
 
   private def callForm(call: ApiCall[?]): Form = Form(call.request, Claims.call(call))
 
+  /** Another entry point of a binding as a unit of its own (`label`, no gate), which takes only its
+    * own answers: its decoder is not the main form's.
+    */
+  private def entryPoint(meta: ModuleMeta, label: String)(
+      form: Seeded => Form
+  ): Seeded => Vector[ClaimUnit] = seeded =>
+    val built = form(seeded)
+    Vector(ClaimUnit(meta.path, label, None, built.request, built.decode, withAllValues = false))
+
+  /** The binding's selections once more for each of `forms`, each unit under its selection's label
+    * and gate: the same decoder over answers of other requests (another state, a side given as a
+    * text).
+    */
+  private def moreForms(meta: ModuleMeta, binding: AnyRef)(
+      forms: ((Seeded, Selection) => Form)*
+  ): Seeded => Vector[ClaimUnit] = seeded =>
+    for
+      form <- forms.toVector
+      single <- selectionsOf(binding)
+      built = form(seeded, single)
+    yield ClaimUnit(
+      meta.path,
+      Claims.label(single),
+      Some(Claims.gate(single)),
+      built.request,
+      built.decode
+    )
+
+  extension (entry: Entry)
+    /** The entry with `more` units after its own. */
+    private def plus(more: Seeded => Vector[ClaimUnit]): Entry =
+      val module = entry.module
+      entry.copy(module = module.copy(units = seeded => module.units(seeded) ++ more(seeded)))
+
   // The seeded targets.
 
   private def titlesOf(seeded: Seeded): Vector[String] = seeded.titles.keys.toVector.sorted
@@ -318,9 +353,13 @@ object OracleModules:
 
   private def userNames(seeded: Seeded): Vector[String] = seeded.users.keys.toVector.sorted
 
+  /** The names of the oracle's accounts: the users but the names without an account. */
+  private def accountNames(seeded: Seeded): Vector[String] =
+    seeded.users.collect { case (name, state) if Catalogue.Accounts(state) => name }.toVector.sorted
+
   /** The longest prefix of every seeded account's name (the editor's name). */
   private def accountPrefix(seeded: Seeded): String =
-    userNames(seeded)
+    accountNames(seeded)
       .reduceOption((one, other) => one.take(one.zip(other).takeWhile((a, b) => a == b).size))
       .getOrElse(editor(seeded))
 
@@ -391,6 +430,48 @@ object OracleModules:
       propForm(titleSet(seeded), module)
     )
 
+  /** The labels of the units of other entry points: `AllUsers.active`, `Search.answers` and
+    * `Backlinks.throughRedirects`.
+    */
+  val Active = "active"
+  val Answers = "answers"
+  val ThroughRedirects = "throughRedirects"
+
+  /** The modules `paraminfo` describes: the main module (no `group`), a generator
+    * (`query+revisions`), a prop module that is none (`query+info`, no `generator`) and a module
+    * that needs no read rights (`login`, no `readrights`).
+    */
+  val ParamInfoModules: Vector[String] =
+    Vector("main", RevisionsParams.meta.path, InfoParams.meta.path, LoginParams.meta.path)
+
+  private val MainSlot = "main"
+  private val Wikitext = "wikitext"
+
+  /** The text a side of `compare` is given as. */
+  private val ComparedText = "A text given as a side."
+
+  /** Which side of `compare` a text is given as. */
+  private enum Side:
+    case From, To
+  import Side.*
+
+  /** `params` with the main slot's text and model of `side` given as [[ComparedText]]. */
+  private def textSide(params: CompareParams, side: Side): CompareParams = side match
+    case From =>
+      params.fromtextSlot(MainSlot, ComparedText).fromcontentmodelSlot(MainSlot, Wikitext)
+    case To => params.totextSlot(MainSlot, ComparedText).tocontentmodelSlot(MainSlot, Wikitext)
+
+  /** The revision of `state` (hidden in part) against its page's current revision. */
+  private def hiddenSide(state: StateId): (Seeded, Selection) => Form = (seeded, fields) =>
+    val hidden = seeded.revisions.collect { case (id, `state`) => id }.toVector match
+      case Vector(id) => id
+      case other      => throw IllegalStateException(s"not one revision of ${state.name}: $other")
+    callForm(Compare(fields, CompareParams().fromrev(hidden).totitle(target(seeded, state))))
+
+  /** The wikitext `parse` is given: a link and a transclusion of seeded pages. */
+  private def parsedText(seeded: Seeded): String =
+    s"[[${target(seeded, Catalogue.OrdinaryPage)}]] ${transclusion(seeded)}"
+
   private lazy val entries: Vector[Entry] = Vector(
     // prop modules
     selected(
@@ -430,6 +511,10 @@ object OracleModules:
       wires(AllUsersParams.meta, "from", "to", "prefix")
     )((seeded, fields) =>
       listForm(AllUsers(fields, AllUsersParams().prefix(accountPrefix(seeded))))
+    ).plus(
+      entryPoint(AllUsersParams.meta, Active)(seeded =>
+        listForm(AllUsers.active(AllUsers.identity, AllUsersParams().prefix(accountPrefix(seeded))))
+      )
     ),
     selected(
       LogEventsParams.meta,
@@ -480,7 +565,12 @@ object OracleModules:
       NoBaseline,
       single(SearchParams.meta, "search")(_.prefix),
       wires(SearchParams.meta, "search")
-    )((seeded, fields) => listForm(Search(seeded.prefix, fields))),
+    )((seeded, fields) => listForm(Search(seeded.prefix, fields)))
+      .plus(
+        entryPoint(SearchParams.meta, Answers)(seeded =>
+          listForm(Search.answers(seeded.prefix, Search.page))
+        )
+      ),
     // list modules of a fixed row
     fixed(
       CategoryMembersParams.meta,
@@ -502,7 +592,12 @@ object OracleModules:
       NoBaseline,
       single(BacklinksParams.meta, "title")(target(_, Catalogue.OrdinaryPage)),
       wires(BacklinksParams.meta, "title", "pageid")
-    )(seeded => listForm(Backlinks(target(seeded, Catalogue.OrdinaryPage)))),
+    )(seeded => listForm(Backlinks(target(seeded, Catalogue.OrdinaryPage))))
+      .plus(
+        entryPoint(BacklinksParams.meta, ThroughRedirects)(seeded =>
+          listForm(Backlinks.throughRedirects(target(seeded, Catalogue.OrdinaryPage)))
+        )
+      ),
     fixed(
       AllPagesParams.meta,
       listRows("allpages"),
@@ -518,7 +613,14 @@ object OracleModules:
       NoBaseline,
       single(ParseParams.meta, "page")(target(_, Catalogue.Linking)),
       wires(ParseParams.meta, "page", "pageid", "oldid")
-    )((seeded, fields) => callForm(Parse.page(target(seeded, Catalogue.Linking), fields))),
+    )((seeded, fields) => callForm(Parse.page(target(seeded, Catalogue.Linking), fields)))
+      .plus(
+        moreForms(ParseParams.meta, Parse)((seeded, fields) =>
+          callForm(
+            Parse.fromWikitext(parsedText(seeded), target(seeded, Catalogue.Missing), fields)
+          )
+        )
+      ),
     selected(
       ExpandTemplatesParams.meta,
       ExpandTemplates,
@@ -543,11 +645,34 @@ object OracleModules:
     )((seeded, fields) =>
       val sides = ordinaryRevisions(seeded)
       callForm(Compare.revisions(sides.from, sides.to, fields))
+    ).plus(
+      moreForms(CompareParams.meta, Compare)(
+        hiddenSide(Catalogue.UserHidden),
+        hiddenSide(Catalogue.CommentHidden),
+        (seeded, fields) =>
+          callForm(
+            Compare(
+              fields,
+              textSide(CompareParams().fromslots(MainSlot), From).torev(
+                ordinaryRevisions(seeded).to
+              )
+            )
+          ),
+        (seeded, fields) =>
+          callForm(
+            Compare(
+              fields,
+              textSide(CompareParams().toslots(MainSlot), To).fromrev(
+                ordinaryRevisions(seeded).from
+              )
+            )
+          )
+      )
     ),
     // calls of a fixed row
     fixed(SiteInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ => callForm(SiteInfo())),
     fixed(UserInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ => callForm(UserInfo())),
     fixed(ParamInfoParams.meta, None, NoBaseline, NoTargets, Set.empty)(_ =>
-      callForm(ParamInfo(RevisionsParams.meta.path))
+      callForm(ParamInfo(ParamInfoModules*))
     )
   )

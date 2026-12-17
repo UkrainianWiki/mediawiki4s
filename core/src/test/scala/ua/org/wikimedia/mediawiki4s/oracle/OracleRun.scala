@@ -23,15 +23,15 @@ object OracleRun:
     answer.module == unit.module && answer.shape == Shape.Unit(unit.label) &&
       answer.request == unit.request
 
-  /** The answers a unit's probe takes, reader by reader: the unit's own Unit answers and its
-    * module's AllValues answers of the same reader, whose real answers read a gated field's key
-    * even when the unit's own answer lacks it.
+  /** The answers a unit's probe takes, reader by reader: the unit's own Unit answers and, for a
+    * unit of the binding's main form (`withAllValues`), its module's AllValues answers of the same
+    * reader, whose real answers read a gated field's key even when the unit's own answer lacks it.
     */
   def samples(unit: ClaimUnit, answers: Seq[Answer]): Vector[Answer] =
     Reader.values.toVector.flatMap { reader =>
       answers.toVector.filter(answer =>
         answer.reader == reader && answer.module == unit.module &&
-          (isUnitAnswer(unit, answer) || answer.shape == Shape.AllValues)
+          (isUnitAnswer(unit, answer) || unit.withAllValues && answer.shape == Shape.AllValues)
       )
     }
 
@@ -135,6 +135,44 @@ object OracleRun:
       yield answer
       decoded.nextOption()
     case _ => None
+
+  /** How many kept rows of the modules' counted answers (neither examples nor baselines) each of
+    * `states` labels, each row by its own state ([[Seeded.stateOf]], the observer's label first),
+    * in the order of `states`, 0 for a state no row has. A module whose answer is one row (`parse`,
+    * `siteinfo`) has no rows to count.
+    */
+  def rowsPerState(
+      runs: Seq[ModuleRun],
+      seeded: Seeded,
+      states: Seq[StateId]
+  ): Vector[(StateId, Int)] =
+    val labels = for
+      run <- runs.toVector
+      rows <- run.module.rows.toVector
+      answer <- run.observation.answers if !answer.isExample && !answer.isBaseline
+      row <- KeyPath.at(answer.body, rows)
+      state <- stateOfRow(seeded, row)
+    yield state
+    val counts = labels.groupMapReduce(identity)(_ => 1)(_ + _)
+    states.toVector.map(state => state -> counts.getOrElse(state, 0))
+
+  private def stateOfRow(seeded: Seeded, row: ujson.Value): Option[StateId] = row match
+    case obj: ujson.Obj => seeded.stateOf(obj)
+    case _              => None
+
+  /** The states that label no kept row and are not in `unobserved` (each with its reason), then
+    * those of `unobserved` that do label one: a state lost on the way (a seeding, labelling or
+    * keeping bug) would remove its absences, and its goal-1 findings would pass.
+    */
+  def stateGaps(
+      counts: Seq[(StateId, Int)],
+      unobserved: Map[StateId, String]
+  ): Vector[String] =
+    counts.toVector.collect {
+      case (state, 0) if !unobserved.contains(state) => s"no kept row of '${state.name}'"
+      case (state, count) if count > 0 && unobserved.contains(state) =>
+        s"'${state.name}' labels $count kept rows but is listed as unobserved"
+    }
 
   /** The entries of `table` that no module's verdict used, or that name what no longer exists. */
   def stale(table: Seq[Accepted], runs: Seq[ModuleRun]): Vector[Finding] =

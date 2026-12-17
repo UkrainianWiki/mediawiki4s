@@ -41,7 +41,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
         )
         val values = OracleModules.propValues(module)
         values should not be empty
-        for unit <- units do
+        for unit <- units if unit.withAllValues do
           unit.gate match
             case Some(Gate.AnyOf(props)) => values should contain allElementsOf props
             case Some(Gate.Always)       => ()
@@ -52,8 +52,9 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
   it should "give a fixed row one unit labelled row and no prop parameter" in {
     for module <- OracleModules.all if !selectedPaths(module.path) do
       withClue(module.path) {
-        module.units(seeded).map(_.label) shouldBe Vector(Claims.Row)
-        module.units(seeded).map(_.gate) shouldBe Vector(None)
+        val main = module.units(seeded).filter(_.withAllValues)
+        main.map(_.label) shouldBe Vector(Claims.Row)
+        main.map(_.gate) shouldBe Vector(None)
         module.propParameter shouldBe None
         OracleModules.propValues(module) shouldBe empty
       }
@@ -73,13 +74,71 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
   it should "claim every field of every selection of a selection module" in {
     for typed <- bindings if selectedPaths(typed.path) do
       val module = byPath(typed.path)
-      val claimed = module.units(seeded).map(unit => unit.label -> unit.gate).toSet
+      val claimed =
+        module.units(seeded).filter(_.withAllValues).map(unit => unit.label -> unit.gate).toSet
       val fields =
         Claims.selections(SharedSelections.getOrElse(typed.path, typed.binding), Set.empty)
       withClue(typed.path) {
         fields.map(single => Claims.label(single) -> Some(Claims.gate(single))).toSet shouldBe
           claimed
       }
+  }
+
+  it should "probe the other entry points each through a unit of its own" in {
+    val entryPoints = for
+      module <- OracleModules.all
+      unit <- module.units(seeded) if !unit.withAllValues
+    yield (module.path, unit.label, unit.gate)
+    entryPoints shouldBe Vector(
+      ("query+allusers", OracleModules.Active, None),
+      ("query+backlinks", OracleModules.ThroughRedirects, None),
+      ("query+search", OracleModules.Answers, None)
+    )
+    def sent(path: String, label: String, name: String) =
+      byPath(path).units(seeded).find(_.label == label).flatMap(_.request.params.toMap.get(name))
+    sent("query+allusers", OracleModules.Active, "auactiveusers") shouldBe defined
+    sent("query+backlinks", OracleModules.ThroughRedirects, "blredirect") shouldBe defined
+    sent("query+search", OracleModules.Answers, "srsearch").map(BindingValues.of) shouldBe
+      Some(Seq(Prefix))
+  }
+
+  it should "compare the ordinary page, the hidden revisions and a side given as a text" in {
+    val compare = byPath("compare").units(seeded)
+    val forms = compare.map(unit => unit.request.params.map { case (name, _) => name }.toSet)
+    val sides = Vector(
+      Set("fromrev", "torev"),
+      Set("fromrev", "totitle"),
+      Set("fromslots", "fromtext-main", "fromcontentmodel-main", "torev"),
+      Set("toslots", "totext-main", "tocontentmodel-main", "fromrev")
+    )
+    for side <- sides do withClue(side)(forms.exists(side.subsetOf) shouldBe true)
+    val hidden = compare.flatMap(_.request.params.toMap.get("fromrev")).map(BindingValues.of)
+    hidden should contain allOf (Seq("21"), Seq("23"))
+    compare.map(_.label).distinct.size * ComparedForms shouldBe compare.size
+  }
+
+  it should "parse a page and a text" in {
+    val parse = byPath("parse").units(seeded)
+    parse.exists(_.request.params.toMap.contains("page")) shouldBe true
+    parse.flatMap(_.request.params.toMap.get("title")).map(BindingValues.of).distinct shouldBe
+      Vector(Seq(s"${Prefix}Missing"))
+  }
+
+  it should "describe the main module, a generator, a prop module and a module without read rights" in {
+    byPath("paraminfo")
+      .units(seeded)
+      .flatMap(_.request.params.toMap.get("modules"))
+      .map(
+        BindingValues.of
+      ) shouldBe Vector(Seq("main", "query+revisions", "query+info", "login"))
+  }
+
+  it should "look up the accounts and the names without one, but list the accounts only" in {
+    def sent(path: String, name: String) =
+      byPath(path).units(seeded).head.request.params.toMap.get(name).map(BindingValues.of)
+    sent("query+users", "ususers") shouldBe Some(SeededUsers.sorted)
+    SeededUsers should contain allOf (MissingUser, InvalidUser)
+    sent("query+allusers", "auprefix") shouldBe Some(Seq(Editor))
   }
 
   it should "give an AllValues request exactly to the selection modules" in {
@@ -368,6 +427,9 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
 object OracleCoverageSpec:
 
   val ReadModules = 27
+
+  /** The forms of `compare`: the ordinary page, the two hidden revisions, a text on either side. */
+  val ComparedForms = 5
   val RevisionsExamples = 4
 
   private val ModulesPackage = "ua.org.wikimedia.mediawiki4s.modules"
@@ -382,17 +444,20 @@ object OracleCoverageSpec:
   /** A typed core binding: its module's path, its object and its stated tier. */
   final case class TypedBinding(path: String, binding: AnyRef, tier: String)
 
-  /** Every binding file of `core`'s modules, each with its module and a typed tier: goal 8 stands
-    * on its own only if none is skipped.
+  /** Every binding file of `core`'s modules with a typed tier (`fixed` or `selected`), each with
+    * its module: a binding of the legal tier `raw` is no typed binding and is left out, as
+    * `Coverage` leaves it out; a binding without a tier line fails (`BindingStyleSpec` pins the
+    * lines).
     */
   private lazy val typed: Vector[TypedBinding] =
-    BindingStyle.bindingObjects(files, ModulesPackage).map { cls =>
+    BindingStyle.bindingObjects(files, ModulesPackage).flatMap { cls =>
       val name = BindingStyle.simpleName(cls)
-      val tier = tiers.getOrElse(name, "")
-      require(Typed(tier), s"$name states no typed tier: '$tier'")
-      val meta =
-        BindingStyle.metaOf(cls).getOrElse(throw IllegalStateException(s"$name has no module"))
-      TypedBinding(meta.path, cls.getField("MODULE$").get(cls), tier)
+      val tier = tiers.getOrElse(name, throw IllegalStateException(s"$name states no tier"))
+      Option.when(Typed(tier)) {
+        val meta =
+          BindingStyle.metaOf(cls).getOrElse(throw IllegalStateException(s"$name has no module"))
+        TypedBinding(meta.path, cls.getField("MODULE$").get(cls), tier)
+      }
     }
 
   lazy val typedCorePaths: Set[String] = typed.map(_.path).toSet
@@ -469,18 +534,25 @@ object OracleCoverageSpec:
     Linking -> Catalogue.Linking,
     FileTwoVersions -> Catalogue.FileTwoVersions,
     s"${Prefix}User hidden" -> Catalogue.UserHidden,
+    s"${Prefix}Comment hidden" -> Catalogue.CommentHidden,
     s"${Prefix}Missing" -> Catalogue.Missing
   )
   private val revisions: Vector[(Long, StateId)] = Vector(
     11L -> Catalogue.OrdinaryPage,
     12L -> Catalogue.OrdinaryPage,
     21L -> Catalogue.UserHidden,
-    22L -> Catalogue.OrdinaryPage
+    22L -> Catalogue.OrdinaryPage,
+    23L -> Catalogue.CommentHidden,
+    24L -> Catalogue.OrdinaryPage
   )
+  val MissingUser = s"Oracle $Run nobody"
+  val InvalidUser = s"Oracle $Run <invalid>"
   private val users: Vector[(String, StateId)] = Vector(
     Editor -> Catalogue.Editor,
     s"${Editor}Blocked" -> Catalogue.Blocked,
-    s"${Editor}Hidden" -> Catalogue.HiddenUser
+    s"${Editor}Hidden" -> Catalogue.HiddenUser,
+    MissingUser -> Catalogue.MissingUser,
+    InvalidUser -> Catalogue.InvalidUser
   )
 
   val SeededTitles: Vector[String] = pages.map { case (title, _) => title }

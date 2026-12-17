@@ -175,6 +175,12 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     observed.own should contain(path("query.pages[].touched"))
   }
 
+  it should "count a key that one value brings when asked alone as own" in {
+    val alone = revisionsBody("""{"revid":5,"parsetree":"<root/>"}""")
+    val observed = facts(answer(alone, Shape.PropValue("parsetree"), props = Set("parsetree")))
+    observed.own should contain(path("query.pages[].revisions[].parsetree"))
+  }
+
   it should "see a zero or an empty value in a seeded row, but not in a baseline or an example" in {
     val creation = revisionsBody("""{"revid":5,"parentid":0,"comment":""}""")
     val baseline = answer(

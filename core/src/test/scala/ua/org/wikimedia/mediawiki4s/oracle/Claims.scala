@@ -13,14 +13,31 @@ import ua.org.wikimedia.mediawiki4s.query.PropModule
 
 /** One claim of a binding: one field (or a fixed row's whole model), the request that selects it,
   * and the binding's own decoder applied to a whole answer body.
+  *
+  * @param withAllValues
+  *   whether the module's AllValues answers are samples of the unit beside its own: true for a unit
+  *   of the binding's main form, whose decoder reads them; false for another entry point of the
+  *   binding (`AllUsers.active`, `Search.answers`), whose decoder expects its own request's answer
   */
 final case class ClaimUnit(
     module: String,
     label: String,
     gate: Option[Gate],
     request: ApiRequest,
-    decode: ujson.Value => Any
+    decode: ujson.Value => Any,
+    withAllValues: Boolean
 )
+
+object ClaimUnit:
+
+  /** A unit of the binding's main form, which also takes the AllValues answers. */
+  def apply(
+      module: String,
+      label: String,
+      gate: Option[Gate],
+      request: ApiRequest,
+      decode: ujson.Value => Any
+  ): ClaimUnit = ClaimUnit(module, label, gate, request, decode, withAllValues = true)
 
 object Claims:
 

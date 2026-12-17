@@ -40,7 +40,8 @@ object Report:
     * findings, then accepted ones with their entries, then the notes that fail nothing: the goal-1
     * findings the decoder did without, each with its sample, and the gates checked without
     * single-value evidence; then every request the server refused, an unexpected one also among the
-    * failing findings), replacing an earlier run's files.
+    * failing findings; then how many kept rows each state of the catalogue labels), replacing an
+    * earlier run's files.
     */
   def write(
       dir: Path,
@@ -48,7 +49,8 @@ object Report:
       probes: Seq[ProbeResult],
       verdict: Verdict,
       timings: Timings,
-      refusals: Seq[Refusal]
+      refusals: Seq[Refusal],
+      states: Seq[(StateId, Int)]
   ): Unit =
     require(
       Option(dir.getFileName).map(_.toString).contains(FolderName),
@@ -71,7 +73,7 @@ object Report:
         ujson.write(schema, 2)
       )
     }
-    Files.writeString(dir.resolve(Summary), summary(verdict, timings, refusals))
+    Files.writeString(dir.resolve(Summary), summary(verdict, timings, refusals, states))
 
   private def clear(dir: Path): Unit =
     if Files.isDirectory(dir) then
@@ -166,7 +168,12 @@ object Report:
   private def refusalLine(refusal: Refusal): String =
     s"- ${refusal.module}: ${refusal.reader}, ${refusal.shape}: ${refusal.code}"
 
-  private def summary(verdict: Verdict, timings: Timings, refusals: Seq[Refusal]): String =
+  private def summary(
+      verdict: Verdict,
+      timings: Timings,
+      refusals: Seq[Refusal],
+      states: Seq[(StateId, Int)]
+  ): String =
     val failing = ordered(verdict.failing)(identity).map(f => s"- ${describe(f)}")
     val accepted = ordered(verdict.accepted)(_.finding).map(a =>
       s"- ${describe(a.finding)} (accepted: ${a.entry})"
@@ -208,5 +215,7 @@ object Report:
           s"## Gates checked without single-value evidence (${unevidenced.size})",
           ""
         ) ++ unevidenced ++
-        Vector("", s"## Refusals (${refused.size})", "") ++ refused
+        Vector("", s"## Refusals (${refused.size})", "") ++ refused ++
+        Vector("", s"## Rows per state (${states.size})", "") ++
+        states.map((state, count) => s"- ${state.name}: $count")
     (lines ++ tail).mkString("", "\n", "\n")
