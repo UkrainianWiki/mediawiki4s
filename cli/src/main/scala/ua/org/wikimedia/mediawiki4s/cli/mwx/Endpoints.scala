@@ -28,7 +28,9 @@ object Endpoints:
 
   private val Http = "http"
   private val Localhost = "localhost"
-  private val LoopbackV4 = "127."
+
+  /** An IPv4 address of the loopback network 127.0.0.0/8, written as four decimal octets. */
+  private val LoopbackV4 = "127(?:\\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}".r
   private val LoopbackV6 = Set("::1", "[::1]")
 
   private val Forms = "give a host (example.org), an api.php address or an alias"
@@ -80,10 +82,13 @@ object Endpoints:
   private def parse(text: String): Either[UsageError, Uri] =
     Uri.parse(text).left.map(_ => UsageError(s"cannot read the wiki: $Forms"))
 
-  /** Whether a login may go to `endpoint`: over https, or over http to a loopback host. */
+  /** Whether a login may go to `endpoint`: over https, or over http to a loopback host, which is
+    * `localhost`, an IPv4 address of 127.0.0.0/8 or `::1`, read from the host's text: no name is
+    * resolved, so `127.example.org` is not loopback.
+    */
   def secure(endpoint: Uri): Boolean =
     !endpoint.scheme.exists(_.equalsIgnoreCase(Http)) ||
       endpoint.host.exists { host =>
         val lower = host.toLowerCase(Locale.ROOT)
-        lower == Localhost || lower.startsWith(LoopbackV4) || LoopbackV6(lower)
+        lower == Localhost || LoopbackV4.matches(lower) || LoopbackV6(lower)
       }

@@ -87,6 +87,18 @@ class EndpointsSpec extends AnyFlatSpec with Matchers with EitherValues:
     secure("http://example.org/w/api.php") shouldBe false
   }
 
+  it should "take as loopback only an IPv4 address of 127, localhost and ::1, by their text" in {
+    def secure(address: String) = Endpoints.secure(Endpoints.resolve(address, Map.empty).value)
+    secure("http://127.10.20.30/api.php") shouldBe true
+    secure("http://LocalHost:8080/api.php") shouldBe true
+    secure("http://127.example.org/w/api.php") shouldBe false
+    secure("http://127.0.0.1.example.org/w/api.php") shouldBe false
+    secure("http://127.0.0.256/api.php") shouldBe false
+    secure("http://127.0.0/api.php") shouldBe false
+    secure("http://localhost.example.org/w/api.php") shouldBe false
+    secure("http://[::2]/api.php") shouldBe false
+  }
+
   "Endpoints.resolve" should "refuse an address with a query" in {
     error("https://example.org/w/api.php?action=query").message should include("query")
   }

@@ -19,8 +19,17 @@ object Notices:
     * parameters, no exception), as one line of `io.err`, and not to the JVM's console handler; the
     * logger is restored afterwards. The library's records carry only actions, classes and codes,
     * never a value of a request.
+    *
+    * The logger is the JVM's, so one run routes it at a time: a second call from another thread
+    * waits until the first has ended, and a call nested inside `body` is not supported (each notice
+    * would be printed twice).
     */
-  def routed[A](io: Io)(body: => A): A =
+  def routed[A](io: Io)(body: => A): A = Lock.synchronized(route(io)(body))
+
+  /** Held while a run routes the logger. */
+  private val Lock = Object()
+
+  private def route[A](io: Io)(body: => A): A =
     val logger = Logger.getLogger(WikiConfig.LoggerName)
     val handler = new Handler:
       def publish(record: LogRecord): Unit =

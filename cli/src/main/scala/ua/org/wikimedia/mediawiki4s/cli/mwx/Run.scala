@@ -51,6 +51,18 @@ object Run:
   /** The prefix of the line a dry run prints instead of sending a write. */
   val DryRunPrefix: String = "dry run, not sent: "
 
+  /** The line on stderr after the rows: how many there were. */
+  def rowCount(n: Int): String = s"$n rows"
+
+  /** The line on stderr of a read that stopped before its end: the token `--resume` takes, in
+    * single quotes for a shell (a quote inside written `'\''`).
+    */
+  def resumeLine(token: ResumeToken): String =
+    s"resume: '${token.encode.replace(SingleQuote, QuotedQuote)}'"
+
+  private val SingleQuote = "'"
+  private val QuotedQuote = "'\\''"
+
   /** [[apply]] of the command line `args`, a line it cannot read a usage error. */
   def line(
       args: Seq[String],
@@ -79,7 +91,10 @@ object Run:
     * `--print-code` or checked with `--check` without a wiki; otherwise it needs `--wiki` or
     * `MWX_WIKI`, logs in when credentials are set (unless `--no-login`) and is sent on `backend`. A
     * write is a dry run unless `--confirm`; a confirmed write is sent inside a write window of
-    * `stop`, so the first Ctrl-C lets it finish. The answer is printed on stdout as one JSON line.
+    * `stop`, so the first Ctrl-C lets it finish. A read runs in a window too: the first Ctrl-C
+    * stops it before its next request, and it ends with 130 after its rows and its resume token.
+    * The rows ([[Rows]]) go to stdout in the chosen format ([[Formats]]), their count and a resume
+    * token to stderr.
     */
   def apply(
       invocation: Invocation,
@@ -202,6 +217,7 @@ object Run:
           wiki <- options.wiki.toRight(
             UsageError(s"no wiki: give --${Options.Wiki.long} or set ${Options.WikiVariable}")
           )
+          resume <- resumeOf(request)
           aliases <- Aliases.load(env, home)
           endpoint <- Endpoints.resolve(wiki, aliases)
           _ <- refusal(request, credentials, userAgent, endpoint)
@@ -215,7 +231,7 @@ object Run:
             onDryRun = sent => io.err(DryRunPrefix + Redact.line(sent, facts, built.secrets))
           )
           val config = maxLag.fold(base)(seconds => base.copy(maxLag = Some(seconds)))
-          send(Wiki[Identity](config, backend), request, credentials, request.write && !dryRun)
+          send(Wiki[Identity](config, backend), request, credentials, dryRun, resume)
 
     /** The findings of the request against the recorded docs, on stderr; exit 1 when the wiki would
       * refuse it.
@@ -225,6 +241,14 @@ object Run:
       val findings = Explain.check(request, facts.docs, limits)
       findings.foreach(finding => io.err(finding.summary))
       if findings.exists(_.severity == Severity.Refused) then ExitStatus.Failed else ExitStatus.Ok
+
+    /** The token of `--resume`; a write is never resumed. */
+    private def resumeOf(request: ApiRequest): Either[UsageError, Option[ResumeToken]] =
+      options.resume match
+        case None                     => Right(None)
+        case Some(_) if request.write =>
+          Left(UsageError(s"--${Options.Resume.long} goes on with a read; a write is not resumed"))
+        case Some(text) => ResumeToken.decode(text).map(Some(_))
 
     /** The home folder of the aliases file: `HOME`, else the JVM's; none when neither is set. */
     private def home: Option[Path] =
@@ -271,55 +295,94 @@ object Run:
         )
       else Right(())
 
-    /** Logs in, then sends the request; the answer printed as one row. A confirmed write goes out
-      * inside a write window, its token fetched first in a step of its own, so a failure there is
-      * known to have sent nothing.
+    /** Logs in, then sends the request: a dry-run write to the dry-run hook, anything else read as
+      * rows. A confirmed write goes out inside a write window, its token fetched first in a step of
+      * its own, so a failure there is known to have sent nothing; a read runs in a window of its
+      * own, which a Ctrl-C stops between two requests.
       */
     private def send(
         wiki: Wiki[Identity],
         request: ApiRequest,
         credentials: Option[Credentials],
-        writing: Boolean
+        dryRun: Boolean,
+        resume: Option[ResumeToken]
     ): ExitStatus =
-      def answer(note: Option[String]) = guarded(note) {
-        val response = wiki.request(request)
-        if !response.isDryRun then io.out(ujson.write(response.body))
-        ExitStatus.Ok
-      }
       val loggedIn = guarded(None) {
         credentials.foreach(c => wiki.session.login(c): Unit)
         ExitStatus.Ok
       }
       if loggedIn != ExitStatus.Ok then loggedIn
-      else if !writing then answer(None)
+      else if request.write && dryRun then
+        guarded(None) {
+          wiki.request(request): Unit
+          ExitStatus.Ok
+        }
+      else if !request.write then stop.duringWrites(rows(wiki, request, resume, stop, None))
       else
         stop.duringWrites {
           val fetched = guarded(Some(NotSent)) {
             request.token.foreach(tokenType => wiki.session.token(tokenType): Unit)
             ExitStatus.Ok
           }
-          if fetched != ExitStatus.Ok then fetched else answer(Some(UnknownOutcome))
+          // The write is one request, which a Ctrl-C lets finish: it reads a signal of its own.
+          if fetched != ExitStatus.Ok then fetched
+          else rows(wiki, request, None, StopSignal(), Some(UnknownOutcome))
         }
+
+    /** The rows of the request on stdout, their count on stderr, then the resume token of a read
+      * that did not reach its end: the run's status that of its failure (`note` said after a
+      * transport failure), 130 when `signal` stopped it, else 0. A write prints no token, nor a
+      * read that would start over from it.
+      */
+    private def rows(
+        wiki: Wiki[Identity],
+        request: ApiRequest,
+        resume: Option[ResumeToken],
+        signal: StopSignal,
+        note: Option[String]
+    ): ExitStatus =
+      val extent = options.rows.fold(if options.all then Extent.All else Extent.FirstAnswer)(
+        Extent.Rows(_)
+      )
+      val sink = Formats.Sink(Formats.chosen(options.output, io), io)
+      val mode = Rows.mode(request, options.raw)
+      val outcome = Rows.read(wiki, request, mode, extent, resume, signal, sink.emit)
+      io.err(rowCount(sink.finish()))
+      // A token of the read's very start (a first request that failed) would only run it again.
+      def told(token: ResumeToken): Unit =
+        if !request.write && token != ResumeToken.at(None, 0) then io.err(resumeLine(token))
+      outcome match
+        case Right(None)        => ExitStatus.Ok
+        case Right(Some(token)) =>
+          told(token)
+          if signal.requested then ExitStatus.Interrupted else ExitStatus.Ok
+        case Left((error, token)) =>
+          val status = failure(error, note)
+          told(token)
+          status
 
     /** `body`'s status, or the status of its failure: an API error or a refused login 1, a
       * transport failure or exhausted retries 3, followed by `note` (what it means for a write).
       */
     private def guarded(note: Option[String])(body: => ExitStatus): ExitStatus =
       try body
-      catch
-        case e: ApiError =>
-          io.err(s"${e.code}: ${e.info}")
-          ExitStatus.Failed
-        case e: LoginFailed =>
-          io.err(e.getMessage)
-          ExitStatus.Failed
-        case NonFatal(e) if transport(e) =>
-          io.err(s"transport: ${describe(e)}")
-          note.foreach(io.err)
-          ExitStatus.Transport
-        case NonFatal(e) =>
-          io.err(s"failed: ${name(e)}")
-          ExitStatus.Failed
+      catch case NonFatal(e) => failure(e, note)
+
+    /** The status of `error`, said on stderr; see [[guarded]]. */
+    private def failure(error: Throwable, note: Option[String]): ExitStatus = error match
+      case e: ApiError =>
+        io.err(s"${e.code}: ${e.info}")
+        ExitStatus.Failed
+      case e: LoginFailed =>
+        io.err(e.getMessage)
+        ExitStatus.Failed
+      case e if transport(e) =>
+        io.err(s"transport: ${describe(e)}")
+        note.foreach(io.err)
+        ExitStatus.Transport
+      case e =>
+        io.err(s"failed: ${name(e)}")
+        ExitStatus.Failed
 
   private def transport(error: Throwable): Boolean = error match
     case _: RetriesExhausted | _: HttpError | _: DecodeError | _: SttpClientException |

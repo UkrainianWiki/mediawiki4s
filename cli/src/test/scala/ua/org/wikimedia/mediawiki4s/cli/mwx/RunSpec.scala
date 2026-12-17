@@ -107,12 +107,13 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val io = FakeIo(input)
     Ran(Run.line(args.toVector, env, io, backend, Facts.default, stop), io)
 
-  "Run" should "send a read without credentials as it is and print the answer as one row" in {
+  "Run" should "send a read without credentials as it is and print its list's items as rows" in {
     val backend = ScriptedBackend.sync(readStep(Reply.json(allPages)))
     val ran = run(anonymous, backend, "query", "list=allpages")
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Ok
-    ran.io.outText shouldBe Vector(ujson.write(ujson.read(allPages)))
+    ran.io.outText shouldBe Vector("""{"pageid":1,"ns":0,"title":"A"}""")
+    ran.io.errText shouldBe Vector("1 rows")
   }
 
   it should "move a maxlag word into the configuration" in {
@@ -143,7 +144,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Ok
-    ran.io.errText shouldBe Vector("left out, set by the library: format, assert")
+    ran.io.errText shouldBe Vector("left out, set by the library: format, assert", "1 rows")
   }
 
   it should "read the replay's query string from stdin" in {
@@ -238,6 +239,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.status shouldBe ExitStatus.Ok
     windows.asScala.toVector shouldBe Vector(false, false, false, true, true)
     ran.io.outText shouldBe Vector(ujson.write(ujson.read(edited)))
+    ran.io.errText shouldBe Vector("1 rows")
     stop.inWriteWindow shouldBe false
   }
 
@@ -278,7 +280,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val ran = run(anonymous, backend, "query", "list=allpages")
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Failed
-    ran.io.errText shouldBe Vector("permissiondenied: You may not.")
+    ran.io.errText shouldBe Vector("0 rows", "permissiondenied: You may not.")
     ran.io.outText shouldBe empty
   }
 
@@ -308,6 +310,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Transport
     ran.io.errors shouldBe Vector(
+      "0 rows",
       "transport: RetriesExhausted: gave up after 10 attempts; " +
         "the last: ReadException: IOException: connection reset"
     )
@@ -324,6 +327,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Transport
     ran.io.errText shouldBe Vector(
+      "0 rows",
       "transport: ReadException: IOException: connection reset",
       "the outcome of this write is unknown"
     )
@@ -335,6 +339,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Transport
     ran.io.errors shouldBe Vector(
+      "0 rows",
       "transport: RetriesExhausted: gave up after 10 attempts; the last: HttpError: HTTP 503"
     )
   }
@@ -550,5 +555,178 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Ok
-    ran.io.outText shouldBe Vector(ujson.write(ujson.read(allPages)))
+    ran.io.outText shouldBe Vector("""{"pageid":1,"ns":0,"title":"A"}""")
+  }
+
+  /** An answer of `allpages` with the pages `range`, and a `continue` to `next` when given. */
+  private def pagesAnswer(range: Range, next: Option[String]): Reply =
+    val continue = next.fold("")(c => s""""continue":{"apcontinue":"$c","continue":"-||"},""")
+    val items = range.map(n => s"""{"pageid":$n,"ns":0,"title":"P$n"}""").mkString(",")
+    Reply.json(s"""{$continue"batchcomplete":true,"query":{"allpages":[$items]}}""")
+
+  private def pagesStep(reply: Reply, from: Option[String] = None): Step =
+    val keys = from.toSeq.flatMap(c => Seq("apcontinue" -> c, "continue" -> "-||"))
+    Step.api((Seq("action" -> "query", "list" -> "allpages", "maxlag" -> "5") ++ keys)*)(reply)
+
+  private def row(n: Int): String = s"""{"pageid":$n,"ns":0,"title":"P$n"}"""
+
+  private val nextToken = """resume: '{"continue":{"apcontinue":"P3","continue":"-||"},"skip":0}'"""
+
+  it should "print no row of an empty result in each format but json's [], and 0 rows" in {
+    val empty = """{"batchcomplete":true,"query":{"allpages":[]}}"""
+    Output.values.foreach { output =>
+      val backend = ScriptedBackend.sync(readStep(Reply.json(empty)))
+      val ran = run(anonymous, backend, "query", "list=allpages", "-o", output.name)
+      backend.assertExhausted()
+      ran.status shouldBe ExitStatus.Ok
+      ran.io.outText shouldBe (if output == Output.Json then Vector("[]") else Vector.empty)
+      ran.io.errText shouldBe Vector("0 rows")
+    }
+  }
+
+  it should "read the first answer by default and print the token of the next" in {
+    val backend = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
+    val ran = run(anonymous, backend, "query", "list=allpages")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe Vector(row(1), row(2))
+    ran.io.errText shouldBe Vector("2 rows", nextToken)
+  }
+
+  it should "read to the end with --all" in {
+    val backend = ScriptedBackend.sync(
+      pagesStep(pagesAnswer(1 to 2, Some("P3"))),
+      pagesStep(pagesAnswer(3 to 3, None), Some("P3"))
+    )
+    val ran = run(anonymous, backend, "query", "list=allpages", "--all")
+    backend.assertExhausted()
+    ran.io.outText shouldBe Vector(row(1), row(2), row(3))
+    ran.io.errText shouldBe Vector("3 rows")
+  }
+
+  it should "stop at --rows inside an answer and print the token that resumes it exactly" in {
+    val backend = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 5, Some("P6"))))
+    val ran = run(anonymous, backend, "query", "list=allpages", "--rows", "3")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe Vector(row(1), row(2), row(3))
+    ran.io.errText shouldBe Vector("3 rows", """resume: '{"continue":{},"skip":3}'""")
+  }
+
+  it should "resume a token: ask its answer again, skip its rows, then follow the next" in {
+    val backend = ScriptedBackend.sync(
+      pagesStep(pagesAnswer(1 to 5, Some("P6"))),
+      pagesStep(pagesAnswer(6 to 6, None), Some("P6"))
+    )
+    val token = """{"continue":{},"skip":3}"""
+    val ran = run(anonymous, backend, "query", "list=allpages", "--resume", token, "--all")
+    backend.assertExhausted()
+    ran.io.outText shouldBe Vector(row(4), row(5), row(6))
+    ran.io.errText shouldBe Vector("3 rows")
+  }
+
+  it should "refuse a resume token it cannot read, showing nothing of it and sending nothing" in {
+    val backend = ScriptedBackend.sync()
+    val ran =
+      run(anonymous, backend, "query", "list=allpages", "--resume", "{\"continue\":\"Zq9\"}")
+    ran.status shouldBe ExitStatus.Usage
+    backend.sent shouldBe empty
+    ran.io.errText.mkString should not include "Zq9"
+  }
+
+  it should "refuse --resume with a write" in {
+    val backend = ScriptedBackend.sync()
+    val token = """{"continue":{},"skip":1}"""
+    val ran = run(anonymous, backend, "edit", "title=Sandbox", "text=hello", "--resume", token)
+    ran.status shouldBe ExitStatus.Usage
+    backend.sent shouldBe empty
+  }
+
+  it should "keep the rows of a first page when the second fails, with its token, exit 1" in {
+    val error = """{"errors":[{"code":"internal_api_error","text":"Broken.","module":"main"}]}"""
+    val backend = ScriptedBackend.sync(
+      pagesStep(pagesAnswer(1 to 2, Some("P3"))),
+      pagesStep(Reply.json(error), Some("P3"))
+    )
+    val ran = run(anonymous, backend, "query", "list=allpages", "--all")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.outText shouldBe Vector(row(1), row(2))
+    ran.io.errText shouldBe Vector("2 rows", "internal_api_error: Broken.", nextToken)
+  }
+
+  it should "keep the rows of a first page when the second fails in transport, exit 3" in {
+    val backend = ScriptedBackend.sync(
+      (pagesStep(pagesAnswer(1 to 2, Some("P3"))) +:
+        Vector.fill(Attempts)(pagesStep(Reply.status(503), Some("P3"))))*
+    )
+    val ran = run(anonymous, backend, "query", "list=allpages", "--all", "-o", "json")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Transport
+    ran.io.outText shouldBe Vector("[", row(1) + ",", row(2), "]")
+    ran.io.errors shouldBe Vector(
+      "2 rows",
+      "transport: RetriesExhausted: gave up after 10 attempts; the last: HttpError: HTTP 503",
+      nextToken
+    )
+  }
+
+  it should "stop a read at the first Ctrl-C before its next request, print the token, exit 130" in {
+    val stop = StopSignal()
+    val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
+    // The press comes as the first request goes out, inside the read's window.
+    val probe = Probe(scripted, () => stop.stopIfWriting() shouldBe true)
+    val ran = runWith(anonymous, probe, stop, Vector.empty, "query", "list=allpages", "--all")
+    scripted.assertExhausted()
+    ran.status shouldBe ExitStatus.Interrupted
+    ran.io.outText shouldBe Vector(row(1), row(2))
+    ran.io.errText shouldBe Vector("2 rows", nextToken)
+    stop.inWriteWindow shouldBe false
+  }
+
+  it should "write a quote of the token for a shell" in {
+    Run.resumeLine(ResumeToken(ujson.Obj("apcontinue" -> "O'Brien"), 0)) shouldBe
+      """resume: '{"continue":{"apcontinue":"O'\''Brien"},"skip":0}'"""
+  }
+
+  it should "merge the pages of a batch and print them as a table" in {
+    val first =
+      """{"continue":{"rvcontinue":"11","continue":"||"},"query":{"pages":[""" +
+        """{"pageid":1,"ns":0,"title":"A","revisions":[{"revid":10}]},""" +
+        """{"ns":0,"title":"Gone","missing":true}]}}"""
+    val second =
+      """{"batchcomplete":true,"query":{"pages":[""" +
+        """{"pageid":1,"ns":0,"title":"A","revisions":[{"revid":11}]}]}}"""
+    def titlesStep(continued: (String, String)*)(reply: Reply): Step =
+      Step.api(
+        (Seq(
+          "action" -> "query",
+          "titles" -> "A|Gone",
+          "prop" -> "revisions",
+          "maxlag" -> "5"
+        ) ++ continued)*
+      )(reply)
+    val backend = ScriptedBackend.sync(
+      titlesStep()(Reply.json(first)),
+      titlesStep("rvcontinue" -> "11", "continue" -> "||")(Reply.json(second))
+    )
+    val ran = run(anonymous, backend, "query", "titles=A|Gone", "prop=revisions", "-o", "table")
+    backend.assertExhausted()
+    ran.io.outText shouldBe Vector(
+      "pageid  ns  title",
+      "------  --  -----",
+      "1       0   A",
+      "        0   Gone"
+    )
+    ran.io.errText shouldBe Vector("2 rows")
+  }
+
+  it should "print the whole answer of another action as one row" in {
+    val parsed = """{"parse":{"title":"A","pageid":1,"text":"<p>x</p>"}}"""
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "parse", "page" -> "A", "maxlag" -> "5")(Reply.json(parsed))
+    )
+    val ran = run(anonymous, backend, "parse", "page=A")
+    backend.assertExhausted()
+    ran.io.outText shouldBe Vector(ujson.write(ujson.read(parsed)))
   }

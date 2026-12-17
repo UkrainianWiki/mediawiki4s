@@ -12,14 +12,14 @@ import ua.org.wikimedia.mediawiki4s.cli.StopSignal
   */
 object Main:
 
-  /** Told on stderr at the first Ctrl-C inside a write window. */
-  private val Stopping = "stopping: the write in flight finishes first; Ctrl-C again quits"
+  /** Told on stderr at the first Ctrl-C inside a window (a write, or a read). */
+  private val Stopping = "stopping: the request in flight finishes first; Ctrl-C again quits"
 
   def main(args: Array[String]): Unit =
     val env = sys.env
     val io = Io.system(env)
-    // Ctrl-C inside a write window lets the write in flight end; elsewhere, or pressed again, it
-    // quits at once.
+    // Ctrl-C inside a window lets the request in flight end (a write; a read then stops with its
+    // resume token); elsewhere, or pressed again, it quits at once.
     val stop = StopSignal()
     CtrlC.install(stop, () => io.err(Stopping), code => sys.exit(code))
     val backend = DefaultSyncBackend()
