@@ -1,21 +1,26 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, RetriesExhausted, WikiError}
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
-import ua.org.wikimedia.mediawiki4s.query.{
-  FieldReader,
-  Fields,
-  Gate,
-  GeneratorModule,
-  ListModule,
-  PropModule,
-  RowOf
-}
-import upickle.default.Reader
-
 import java.util.regex.Pattern
+
 import scala.util.control.NonFatal
+
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.ModuleError
+import ua.org.wikimedia.mediawiki4s.RetriesExhausted
+import ua.org.wikimedia.mediawiki4s.WikiError
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.query.FieldReader
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
+import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
+import upickle.default.Reader
 
 /** What the hand-written bindings share: the limit default, the prop parameter of a selection, the
   * prop modules of array rows, the list module of a selection, and the readers and error mapping of

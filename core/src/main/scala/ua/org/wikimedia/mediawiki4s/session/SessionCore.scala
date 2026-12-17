@@ -2,16 +2,16 @@ package ua.org.wikimedia.mediawiki4s.session
 
 import scala.concurrent.duration.*
 import scala.util.control.NonFatal
+
 import sttp.monad.MonadError
-import ua.org.wikimedia.mediawiki4s.{
-  ApiError,
-  DecodeError,
-  LoginFailed,
-  RetriesExhausted,
-  WikiConfig
-}
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.DecodeError
+import ua.org.wikimedia.mediawiki4s.LoginFailed
+import ua.org.wikimedia.mediawiki4s.RetriesExhausted
+import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 
 /** The session of one wiki and the only caller of `Pipeline.run`.
   *

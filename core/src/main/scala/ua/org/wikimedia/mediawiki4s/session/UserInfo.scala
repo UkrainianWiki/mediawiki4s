@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.session
 
 import ua.org.wikimedia.mediawiki4s.DecodeError
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 
 /** At most `hits` actions in `seconds`. */

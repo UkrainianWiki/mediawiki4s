@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.title
 
 /** The parameters of `meta=siteinfo`, generated from the snapshot.

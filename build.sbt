@@ -77,6 +77,7 @@ lazy val core = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-core",
     description := "MediaWiki Action API client for Scala 3: request pipeline, query engine, session and typed module bindings",
     // sbt forbids core(test) -> testkit -> core, so core's tests compile the kit's sources

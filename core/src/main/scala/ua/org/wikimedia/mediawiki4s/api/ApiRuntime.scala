@@ -1,11 +1,17 @@
 package ua.org.wikimedia.mediawiki4s.api
 
-import java.util.concurrent.{CompletableFuture, Semaphore, TimeUnit}
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+
 import scala.annotation.tailrec
 import scala.collection.immutable.Queue
-import scala.concurrent.{ExecutionContext, Future, Promise}
+import scala.concurrent.ExecutionContext
+import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.concurrent.duration.*
+
 import sttp.shared.Identity
 
 /** What the pipeline needs beyond sttp's `MonadError`: time, a mutable cell, permits and a

@@ -1,10 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import java.util.Locale
+
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
-import ua.org.wikimedia.mediawiki4s.model.{UploadResult, UploadWarning}
+import ua.org.wikimedia.mediawiki4s.model.UploadResult
+import ua.org.wikimedia.mediawiki4s.model.UploadWarning
 
 /** The parameters of `action=upload`, generated from the snapshot, in the order they were set. The
   * token is the session's; the binding sends the file or chunk as a file part of the request, not

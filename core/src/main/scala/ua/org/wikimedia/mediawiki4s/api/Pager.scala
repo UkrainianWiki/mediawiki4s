@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.api
 
 import sttp.monad.MonadError
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.{ApiMessage, DecodeError}
+import ua.org.wikimedia.mediawiki4s.ApiMessage
+import ua.org.wikimedia.mediawiki4s.DecodeError
 
 /** One response's worth of items, and where to continue from, if anywhere. */
 final case class Batch[+A](

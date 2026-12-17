@@ -2,7 +2,9 @@ package ua.org.wikimedia.mediawiki4s.session
 
 import java.time.Instant
 import java.util.Locale
+
 import scala.util.Try
+
 import sttp.model.Uri
 import sttp.model.headers.CookieWithMeta
 

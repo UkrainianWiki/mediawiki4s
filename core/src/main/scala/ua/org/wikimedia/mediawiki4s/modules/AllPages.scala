@@ -1,9 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.PageEntry
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
+import ua.org.wikimedia.mediawiki4s.query.ListModule
 
-import BindingSupport.{readObject, sized}
+import BindingSupport.readObject
+import BindingSupport.sized
 
 /** The parameters of `list=allpages`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Allpages

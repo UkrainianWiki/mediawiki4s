@@ -1,7 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.session
 
-import ua.org.wikimedia.mediawiki4s.{DecodeError, LoginFailed}
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.DecodeError
+import ua.org.wikimedia.mediawiki4s.LoginFailed
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.modules.generated.ClientLoginParams
 

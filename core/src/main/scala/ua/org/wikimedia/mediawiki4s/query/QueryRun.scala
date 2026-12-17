@@ -1,7 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.query
 
 import scala.util.control.NonFatal
-import ua.org.wikimedia.mediawiki4s.{ApiError, ApiMessage, DecodeError, Wiki, WikiError}
+
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.ApiMessage
+import ua.org.wikimedia.mediawiki4s.DecodeError
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
 
@@ -31,10 +36,10 @@ private[mediawiki4s] object QueryRun:
     * `pages` and `batches` refuse it inside `F`, because they would take the rest of the batch for
     * complete pages.
     */
-  val ChunkKey = "mediawiki4s-batch"
+  val ChunkKey: String = "mediawiki4s-batch"
 
   /** The suffix of a position taken inside a batch. */
-  val PartialMarker = "/partial"
+  val PartialMarker: String = "/partial"
 
   /** The request of one step: `size` values from `offset` of `total` (all 0 for a generator). */
   private final case class Chunk(request: ApiRequest, offset: Int, size: Int, total: Int):

@@ -1,16 +1,28 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
-import ua.org.wikimedia.mediawiki4s.model.imageinfo.{ExtMetadataValue, MetadataItem}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId}
-import ua.org.wikimedia.mediawiki4s.record.{FileVersionRecord, Sha1, Visibility}
-import ua.org.wikimedia.mediawiki4s.title.Title
-
 import java.time.Instant
 
-import BindingSupport.{SelectedRows, propParameter, sized}
+import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.model.imageinfo.ExtMetadataValue
+import ua.org.wikimedia.mediawiki4s.model.imageinfo.MetadataItem
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Fields.computed
+import ua.org.wikimedia.mediawiki4s.query.Fields.flag
+import ua.org.wikimedia.mediawiki4s.query.Fields.optional
+import ua.org.wikimedia.mediawiki4s.query.Fields.optionalId
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.record.FileVersionRecord
+import ua.org.wikimedia.mediawiki4s.record.Sha1
+import ua.org.wikimedia.mediawiki4s.record.Visibility
+import ua.org.wikimedia.mediawiki4s.title.Title
+
+import BindingSupport.SelectedRows
+import BindingSupport.propParameter
+import BindingSupport.sized
 
 /** The parameters of `prop=imageinfo`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Imageinfo
@@ -143,7 +155,56 @@ object ImageInfo:
     flag("filehidden", Gate.Always)
 
   /** The eighteen props, without the flags. */
-  val all = timestamp ++ user ++ userid ++ comment ++ parsedcomment ++ canonicaltitle ++ url ++
+  val all: Fields[
+    (
+        "timestamp",
+        "user",
+        "userid",
+        "comment",
+        "parsedcomment",
+        "canonicaltitle",
+        "url",
+        "descriptionurl",
+        "descriptionshorturl",
+        "bytes",
+        "width",
+        "height",
+        "sha1",
+        "mime",
+        "thumbmime",
+        "mediatype",
+        "metadata",
+        "commonmetadata",
+        "extmetadata",
+        "archivename",
+        "bitdepth",
+        "uploadwarning"
+    ),
+    (
+        Option[Instant],
+        Option[String],
+        Option[Long],
+        Option[String],
+        Option[String],
+        Option[String],
+        Option[String],
+        Option[String],
+        Option[String],
+        Option[Long],
+        Option[Int],
+        Option[Int],
+        Option[String],
+        Option[String],
+        Option[String],
+        Option[String],
+        Option[Vector[MetadataItem]],
+        Option[Vector[MetadataItem]],
+        Option[Map[String, ExtMetadataValue]],
+        Option[String],
+        Option[Int],
+        Option[String]
+    )
+  ] = timestamp ++ user ++ userid ++ comment ++ parsedcomment ++ canonicaltitle ++ url ++
     size ++ sha1 ++ mime ++ thumbmime ++ mediatype ++ metadata ++ commonmetadata ++ extmetadata ++
     archivename ++ bitdepth ++ uploadwarning
 

@@ -4,7 +4,10 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, FilePart, ParamValue, Pipeline}
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.FilePart
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.Pipeline
 
 /** A generated enum value: what goes on the wire. */
 trait WireValue:

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
 import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 
 /** What `action=edit` answered. */

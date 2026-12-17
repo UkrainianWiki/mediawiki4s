@@ -1,32 +1,31 @@
 package ua.org.wikimedia.mediawiki4s.api
 
 import java.net.URLEncoder
-import java.time.Instant
 import java.nio.charset.StandardCharsets
+import java.time.Instant
 import java.util.Locale
+
 import scala.annotation.tailrec
 import scala.concurrent.duration.*
 import scala.util.Try
-import sttp.client4.{
-  asStringAlways,
-  basicRequest,
-  multipart,
-  Backend,
-  Request,
-  Response,
-  SttpClientException
-}
-import sttp.model.{HeaderNames, Uri}
+
+import sttp.client4.Backend
+import sttp.client4.Request
+import sttp.client4.Response
+import sttp.client4.SttpClientException
+import sttp.client4.asStringAlways
+import sttp.client4.basicRequest
+import sttp.client4.multipart
+import sttp.model.HeaderNames
+import sttp.model.Uri
 import sttp.monad.MonadError
-import ua.org.wikimedia.mediawiki4s.{
-  ApiError,
-  ApiMessage,
-  DecodeError,
-  HttpError,
-  RetriesExhausted,
-  WikiConfig,
-  WikiError
-}
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.ApiMessage
+import ua.org.wikimedia.mediawiki4s.DecodeError
+import ua.org.wikimedia.mediawiki4s.HttpError
+import ua.org.wikimedia.mediawiki4s.RetriesExhausted
+import ua.org.wikimedia.mediawiki4s.WikiConfig
+import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.*
 import ua.org.wikimedia.mediawiki4s.session.CookieJar
 

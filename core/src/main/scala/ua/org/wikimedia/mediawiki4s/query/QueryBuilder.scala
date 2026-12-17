@@ -1,8 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.query
 
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, Pager, ParamValue}
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi}
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.Pager
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 
 /** One composed `action=query` request: a page set, the prop modules in call order and whether
   * redirects are resolved. `N` and `V` are the labels and types of a page's row, one per prop

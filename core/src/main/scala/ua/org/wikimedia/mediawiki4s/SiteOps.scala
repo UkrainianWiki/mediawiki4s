@@ -1,8 +1,12 @@
 package ua.org.wikimedia.mediawiki4s
 
-import ua.org.wikimedia.mediawiki4s.api.{ApiCall, Cell}
-import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleUnavailable, ParamInfo}
-import ua.org.wikimedia.mediawiki4s.title.{SiteInfo, TitleCodec}
+import ua.org.wikimedia.mediawiki4s.api.ApiCall
+import ua.org.wikimedia.mediawiki4s.api.Cell
+import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
+import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.modules.ParamInfo
+import ua.org.wikimedia.mediawiki4s.title.SiteInfo
+import ua.org.wikimedia.mediawiki4s.title.TitleCodec
 
 /** What a wiki says about itself, fetched with `meta=siteinfo` on first use and kept for the life
   * of the `Wiki`. A failed fetch keeps nothing, so the next call fetches again; two first calls

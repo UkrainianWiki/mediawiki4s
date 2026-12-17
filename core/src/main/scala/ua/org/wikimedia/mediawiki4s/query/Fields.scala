@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.query
 
 import java.time.Instant
+
 import scala.util.control.NonFatal
 
 /** Which prop values make the server send a field. */

@@ -1,11 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
-
 import java.time.Instant
 
-import BindingSupport.{selectedList, sized}
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Fields.flag
+import ua.org.wikimedia.mediawiki4s.query.Fields.optional
+import ua.org.wikimedia.mediawiki4s.query.Fields.optionalId
+import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
+
+import BindingSupport.selectedList
+import BindingSupport.sized
+import ujson.Obj
 
 /** The parameters of `list=logevents`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Logevents
@@ -121,12 +129,56 @@ object LogEvents:
     * from administrators too. Selected alone, it asks for `title`, `user` and `comment`, so that
     * every part is reported and `suppressed` is `false` only for an entry that is not suppressed.
     */
-  val visibility = actionhidden ++ userhidden ++ commenthidden ++ suppressed
+  val visibility: Fields[
+    ("actionhidden", "userhidden", "commenthidden", "suppressed"),
+    (Boolean, Boolean, Boolean, Boolean)
+  ] = actionhidden ++ userhidden ++ commenthidden ++ suppressed
 
   /** What MediaWiki sends without `leprop` (`ids`, `title`, `type`, `user`, `timestamp`, `comment`,
     * `details`), with the visibility flags those bring.
     */
-  val default = ids ++ title ++ `type` ++ user ++ timestamp ++ comment ++ details ++ visibility
+  val default: Fields[
+    (
+        "logid",
+        "pageid",
+        "logpage",
+        "revid",
+        "ns",
+        "title",
+        "logtype",
+        "action",
+        "user",
+        "anon",
+        "temp",
+        "timestamp",
+        "comment",
+        "params",
+        "actionhidden",
+        "userhidden",
+        "commenthidden",
+        "suppressed"
+    ),
+    (
+        Long,
+        Option[Long],
+        Option[Long],
+        Option[Long],
+        Option[Int],
+        Option[String],
+        String,
+        String,
+        Option[String],
+        Boolean,
+        Boolean,
+        Instant,
+        Option[String],
+        Option[Obj],
+        Boolean,
+        Boolean,
+        Boolean,
+        Boolean
+    )
+  ] = ids ++ title ++ `type` ++ user ++ timestamp ++ comment ++ details ++ visibility
 
   /** Every log, the [[default]] selection, `lelimit=max`. */
   def apply(): ListModule[default.Row] = apply(default)

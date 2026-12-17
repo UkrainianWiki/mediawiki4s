@@ -3,10 +3,17 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
 import ua.org.wikimedia.mediawiki4s.model.ActiveUser
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
 
-import BindingSupport.{objectOf, propParameter, selectedList, sized, wireName}
+import BindingSupport.objectOf
+import BindingSupport.propParameter
+import BindingSupport.selectedList
+import BindingSupport.sized
+import BindingSupport.wireName
 
 /** The parameters of `list=allusers`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Allusers

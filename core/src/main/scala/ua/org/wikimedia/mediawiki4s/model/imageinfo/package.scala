@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model.imageinfo
 
-import upickle.default.{reader, Reader}
+import upickle.default.Reader
+import upickle.default.reader
 
 /** One entry of a file's `metadata` or `commonmetadata`; the value is any JSON. */
 case class MetadataItem(name: String, value: ujson.Value)

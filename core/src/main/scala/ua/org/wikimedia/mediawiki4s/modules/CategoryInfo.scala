@@ -4,7 +4,8 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.model
 import ua.org.wikimedia.mediawiki4s.query.PropModule
 
-import BindingSupport.{propForm, readObject}
+import BindingSupport.propForm
+import BindingSupport.readObject
 
 /** The parameters of `prop=categoryinfo`, generated from the snapshot: none but its continuation,
   * which the engine follows.

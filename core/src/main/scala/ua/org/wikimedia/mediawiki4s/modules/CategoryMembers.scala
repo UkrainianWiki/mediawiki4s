@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.CategoryMember
-import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
+import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
+import ua.org.wikimedia.mediawiki4s.query.ListModule
 import upickle.default.reader
 
 import BindingSupport.sized

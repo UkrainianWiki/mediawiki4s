@@ -1,11 +1,20 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
-
 import java.time.Instant
 
-import BindingSupport.{optionalText, selectedGenerator, sized}
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Fields.flag
+import ua.org.wikimedia.mediawiki4s.query.Fields.optional
+import ua.org.wikimedia.mediawiki4s.query.Fields.optionalId
+import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
+import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
+
+import BindingSupport.optionalText
+import BindingSupport.selectedGenerator
+import BindingSupport.sized
 
 /** The parameters of `list=recentchanges`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:RecentChanges
@@ -167,12 +176,38 @@ object RecentChanges:
     * and `comment`, so that every part but the text is reported; add [[sha1]] for a revision whose
     * text alone is suppressed, which `suppressed` otherwise does not report.
     */
-  val visibility = actionhidden ++ userhidden ++ commenthidden ++ suppressed
+  val visibility: Fields[
+    ("actionhidden", "userhidden", "commenthidden", "suppressed"),
+    (Boolean, Boolean, Boolean, Boolean)
+  ] = actionhidden ++ userhidden ++ commenthidden ++ suppressed
 
   /** What MediaWiki sends without `rcprop` (`title`, `timestamp`, `ids`), with the flag those bring
     * (`actionhidden`).
     */
-  val default = changetype ++ title ++ timestamp ++ ids ++ actionhidden
+  val default: Fields[
+    (
+        "changetype",
+        "ns",
+        "title",
+        "timestamp",
+        "rcid",
+        "pageid",
+        "revid",
+        "old_revid",
+        "actionhidden"
+    ),
+    (
+        String,
+        Option[Int],
+        Option[String],
+        Instant,
+        Long,
+        Option[Long],
+        Option[Long],
+        Option[Long],
+        Boolean
+    )
+  ] = changetype ++ title ++ timestamp ++ ids ++ actionhidden
 
   /** Every change, the [[default]] selection, `rclimit=max`. */
   def apply(): ListModule[default.Row] & GeneratorModule = apply(default)

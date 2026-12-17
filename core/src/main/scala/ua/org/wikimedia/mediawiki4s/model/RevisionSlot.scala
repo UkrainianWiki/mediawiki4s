@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
-import upickle.default.{reader, Reader}
+import upickle.default.Reader
+import upickle.default.reader
 
 /** One slot of a revision (`main`, or another role). `content` is `None` when the server hides it
   * (`texthidden`) or cannot load it (`textmissing`).

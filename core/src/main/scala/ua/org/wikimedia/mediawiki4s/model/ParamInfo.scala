@@ -1,6 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.model
 
-import ujson.{Arr, Bool, Null, Str}
+import ujson.Arr
+import ujson.Bool
+import ujson.Null
+import ujson.Str
 import upickle.default.*
 
 case class ParamInfo(
