@@ -32,7 +32,7 @@ These wait for a breaking version: a removed or renamed module, method or enum c
 - A new field of a fixed row is a breaking change and is made only in a breaking version; a selection gains new fields without breaking a caller who did not select them.
 - What a wiki answers.
 - `codegen`, `apidocsGen`, `smoke`, `examples`, the bots under `bots/` and the layout of `snapshots/`.
-- In `mediawiki4s-apidocs`: the layout of the docs resource (`docs.json`), the exact text a snippet is written in (a snippet, with `Snippet.Prelude` and the imports its header names, compiles against the generated classes of the same version and builds the same request; its layout and comments may change), the text of the help (it follows the wiki's messages and changes with a snapshot refresh) and the order of the findings.
+- In `mediawiki4s-apidocs`: the layout of the docs resource (`docs.json`), the exact text a snippet is written in (a snippet, with `Snippet.Prelude` and the imports its header names, compiles against the generated classes of the same version and builds the same request, with these exceptions: by default (`SnippetOptions.Default`, or any options with `redactSecrets`) the value of a secret or sensitive parameter, one `ApiRequest.isSecret` names or the docs mark `sensitive`, is written as `"<redacted>"`, so the snippet no longer sends it; the request's file parts are left out; a name given more than once keeps its last value; and an action the docs do not know is written as a plain `ApiRequest`, without `toRequest`'s post, write and token type. Its layout and comments may change), the text of the help (it follows the wiki's messages and changes with a snapshot refresh) and the order of the findings.
 
 ## Platforms
 
