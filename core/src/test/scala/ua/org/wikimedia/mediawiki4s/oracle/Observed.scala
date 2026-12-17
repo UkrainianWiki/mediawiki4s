@@ -24,13 +24,16 @@ object Observed:
   private final case class Seen(answer: Answer, paths: Set[KeyPath])
 
   /** Facts per key path under `rows` (the whole body when rows is None); `own` holds the paths seen
-    * in AllValues or Unit answers and never in Baseline answers. Example answers add presence and
-    * types only. An absence of K is recorded in a row of a non-example, non-baseline answer that
-    * requested one of K's prop values, when K's parent is there and lacks K.
+    * in AllValues or Unit answers and never in Baseline answers. A path through [[Seeded.StateKey]]
+    * is the observer's, not the server's: no key, no `own`, no absence. Example answers add
+    * presence and types only. An absence of K is recorded in a row of a non-example, non-baseline
+    * answer that requested one of K's prop values, when K's parent is there and lacks K.
     */
   def apply(module: String, rows: Option[KeyPath], answers: Seq[Answer], seeded: Seeded): Observed =
     val rowPath = rows.map(rowElements)
-    val seen = answers.map(answer => Seen(answer, KeyPath.of(answer.body)))
+    val seen = answers.map(answer =>
+      Seen(answer, KeyPath.of(answer.body).filterNot(_.segments.contains(Seeded.StateKey)))
+    )
     val all = seen.flatMap(_.paths).toSet
     val keys = all.iterator.map { path =>
       val held = seen.filter(_.paths.contains(path))

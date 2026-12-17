@@ -10,6 +10,20 @@ object Seeded:
   /** The id MediaWiki sends for none. */
   val NoId = 0L
 
+  /** The key under which the observer writes a row's state when the row cannot tell it itself (its
+    * identity came from a shadow request); never a key of the server's.
+    */
+  val StateKey = "oracle:state"
+
+  /** The body without [[StateKey]], at any depth: what the server sent. */
+  def strip(body: ujson.Value): ujson.Value = body match
+    case ujson.Obj(fields) =>
+      ujson.Obj.from(fields.iterator.collect {
+        case (key, value) if key != StateKey => key -> strip(value)
+      })
+    case ujson.Arr(items) => ujson.Arr.from(items.map(strip))
+    case other            => other
+
 /** What a run seeded: its prefix and how to tell a row's state. */
 final case class Seeded(
     run: String,
@@ -21,9 +35,10 @@ final case class Seeded(
     targets: Map[StateId, Vector[String]]
 ):
 
-  /** By revid, then logid, then title, then user or name: the first of these keys the row has
-    * decides. A `revid` or `logid` of 0 stands for none (a log row of recentchanges has `revid` 0
-    * beside its `logid`) and is passed over. None for a row the run did not seed.
+  /** The state written under [[Seeded.StateKey]] first; then by revid, then logid, then title, then
+    * user or name: the first of these keys the row has decides. A `revid` or `logid` of 0 stands
+    * for none (a log row of recentchanges has `revid` 0 beside its `logid`) and is passed over.
+    * None for a row the run did not seed.
     */
   def stateOf(row: ujson.Obj): Option[StateId] =
     val fields = row.value
@@ -32,7 +47,8 @@ final case class Seeded(
     def text(key: String): Option[String] = fields.get(key).collect { case ujson.Str(s) => s }
     def identifies(key: String): Boolean =
       fields.contains(key) && !number(key).contains(Seeded.NoId)
-    if identifies("revid") then number("revid").flatMap(revisions.get)
+    if fields.contains(Seeded.StateKey) then text(Seeded.StateKey).map(StateId(_))
+    else if identifies("revid") then number("revid").flatMap(revisions.get)
     else if identifies("logid") then number("logid").flatMap(logs.get)
     else if fields.contains("title") then text("title").flatMap(titles.get)
     else if fields.contains("user") then text("user").flatMap(users.get)

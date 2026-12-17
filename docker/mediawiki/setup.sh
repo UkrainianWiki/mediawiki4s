@@ -40,13 +40,16 @@ php maintenance/run.php createAndPromote --force --custom-groups suppress Exampl
 php maintenance/run.php createBotPassword --appid ExampleBot \
   --grants basic,highvolume,editpage,createeditmovepage,uploadfile,uploadeditmovefile,blockusers,viewdeleted,delete,protect,oversight \
   ExampleAdmin "$BOT_PASSWORD" > /dev/null
-# An account without rights (the vandal) and a sysop (the patroller), each with a bot password.
+# An account without rights (the vandal) and a sysop (the patroller), each with a bot password; the
+# patroller's also has `patrol`, so the response oracle's sysop reader may ask for patrol flags.
 php maintenance/run.php createAndPromote --force ExampleVandal "$VANDAL_PASSWORD" > /dev/null
 php maintenance/run.php createAndPromote --force --sysop ExamplePatroller "$PATROLLER_PASSWORD" > /dev/null
 for account in Vandal Patroller; do
   password_var="${account^^}_PASSWORD"
+  grants=basic,editpage,createeditmovepage,delete
+  if [ "$account" = Patroller ]; then grants="$grants,patrol"; fi
   php maintenance/run.php createBotPassword --appid ExampleBot \
-    --grants basic,editpage,createeditmovepage,delete \
+    --grants "$grants" \
     "Example$account" "${!password_var}" > /dev/null
 done
 # The response oracle's own accounts: one that edits, one it blocks and one it blocks with the name

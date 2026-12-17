@@ -33,6 +33,12 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
   *   them in a request of several pages, as the oracle's are (`inprop=preloadcontent` and
   *   `editintro`: `ApiQueryInfo.php:262-269`, `apierror-info-singlepagerevision`); no field of a
   *   binding needs one of them
+  * @param identityValues
+  *   the prop values that make a row tell its own seeded state (`ids` for a revision's `revid` or a
+  *   log entry's `logid`; `loginfo` too for `recentchanges`, whose log rows carry `revid` 0 and
+  *   their `logid` in `loginfo`, and whose title would give the page's state); a request that sends
+  *   none of them gets a shadow, the same request with them added, whose rows label its own by
+  *   position. Empty for a module whose rows always carry their title or name, and for a fixed row
   * @param targets
   *   the parameters that name the seeded pages, revisions or users, as an example gets them
   * @param exampleTarget
@@ -52,6 +58,7 @@ final case class OracleModule(
     allValues: (Seeded, Reader) => Option[ApiRequest],
     restrictedValues: Set[String],
     excludedValues: Set[String],
+    identityValues: Set[String],
     targets: Seeded => Vector[(String, ParamValue)],
     targetParams: Set[String],
     exampleTarget: Seeded => String

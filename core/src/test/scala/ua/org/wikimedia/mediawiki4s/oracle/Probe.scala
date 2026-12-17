@@ -30,14 +30,15 @@ final case class ProbeResult(
 
 object Probe:
 
-  /** Runs `unit.decode` on each sample and on each alteration of each key path in `region` that the
-    * sample holds. An alteration that matches nothing, and a sample whose own decoding fails, give
-    * no evidence. Only a leaf of `reads` can read as none: a path with a read path below it holds
-    * what is read (the rows, a nested object), and removing or emptying it empties a collection or
-    * reads its keys as absent, which is no reading of the path itself as none.
+  /** Runs `unit.decode` on each sample, [[Seeded.strip]]ped of the observer's state key, and on
+    * each alteration of each key path in `region` that the sample holds. An alteration that matches
+    * nothing, and a sample whose own decoding fails, give no evidence. Only a leaf of `reads` can
+    * read as none: a path with a read path below it holds what is read (the rows, a nested object),
+    * and removing or emptying it empties a collection or reads its keys as absent, which is no
+    * reading of the path itself as none.
     */
   def apply(unit: ClaimUnit, samples: Seq[ujson.Value], region: Set[KeyPath]): ProbeResult =
-    val decoded = samples.toVector.zipWithIndex.map { case (sample, index) =>
+    val decoded = samples.toVector.map(Seeded.strip).zipWithIndex.map { case (sample, index) =>
       Decoded(index, sample, attempt(unit.decode, sample))
     }
     val failures = decoded.collect { case Decoded(index, _, Left(error)) =>

@@ -100,12 +100,39 @@ object OracleModules:
   private def restrictedOf(meta: ModuleMeta): Set[String] =
     Restricted.getOrElse(meta.path, Set.empty)
 
-  /** The prop values the server refuses, for every reader, in a request of several pages, by
-    * module: `inprop=preloadcontent` and `editintro` (`ApiQueryInfo.php:262-269`,
-    * `apierror-info-singlepagerevision`, `invalidparammix`). No field of `Info` needs them.
+  /** The deprecated prop value of the revision modules that slots exclude. */
+  private val ParseTree = "parsetree"
+
+  /** The prop values the server refuses, for every reader, in the AllValues request, by module:
+    * `inprop=preloadcontent` and `editintro` in a request of several pages
+    * (`ApiQueryInfo.php:262-269`, `apierror-info-singlepagerevision`, `invalidparammix`), and
+    * `parsetree` beside the slots the binding sends with content (`rvslots`, `arvslots`:
+    * `ApiQueryRevisionsBase`, `invalidparammix`; `alldeletedrevisions` sends no slots). No field of
+    * a binding needs them.
     */
-  private val Excluded: Map[String, Set[String]] =
-    Map(InfoParams.meta.path -> Set("preloadcontent", "editintro"))
+  private val Excluded: Map[String, Set[String]] = Map(
+    InfoParams.meta.path -> Set("preloadcontent", "editintro"),
+    RevisionsParams.meta.path -> Set(ParseTree),
+    AllRevisionsParams.meta.path -> Set(ParseTree)
+  )
+
+  /** The prop value that brings a revision's `revid` or a log entry's `logid`. */
+  private val Ids = "ids"
+
+  /** The prop value of `recentchanges` that brings a log row's `logid`. */
+  private val LogInfo = "loginfo"
+
+  /** The identity values by module ([[OracleModule.identityValues]]). */
+  private val Identity: Map[String, Set[String]] = Map(
+    RevisionsParams.meta.path -> Set(Ids),
+    AllRevisionsParams.meta.path -> Set(Ids),
+    AllDeletedRevisionsParams.meta.path -> Set(Ids),
+    UserContribsParams.meta.path -> Set(Ids),
+    LogEventsParams.meta.path -> Set(Ids),
+    RecentChangesParams.meta.path -> Set(Ids, LogInfo)
+  )
+
+  private def identityOf(meta: ModuleMeta): Set[String] = Identity.getOrElse(meta.path, Set.empty)
 
   private def excludedOf(meta: ModuleMeta): Set[String] = Excluded.getOrElse(meta.path, Set.empty)
 
@@ -186,6 +213,7 @@ object OracleModules:
       ,
       restrictedValues = restrictedOf(meta),
       excludedValues = excludedOf(meta),
+      identityValues = identityOf(meta),
       targets = targets,
       targetParams = targetParams,
       exampleTarget = exampleTargetOf(meta)
@@ -212,6 +240,7 @@ object OracleModules:
       allValues = (_, _) => None,
       restrictedValues = Set.empty,
       excludedValues = Set.empty,
+      identityValues = Set.empty,
       targets = targets,
       targetParams = targetParams,
       exampleTarget = exampleTargetOf(meta)

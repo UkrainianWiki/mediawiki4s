@@ -230,3 +230,31 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     seeded.keep(body, KeyPath.parse("query.recentchanges[]")) shouldBe
       ujson.read("""{"query":{"recentchanges":[{"revid":0,"logid":9}]}}""")
   }
+
+  "Seeded.stateOf" should "read the state written under the state key first" in {
+    seeded.stateOf(ujson.Obj("revid" -> 5, Seeded.StateKey -> Hidden.name)) shouldBe Some(Hidden)
+    seeded.stateOf(ujson.Obj(Seeded.StateKey -> Visible.name)) shouldBe Some(Visible)
+  }
+
+  "Seeded.strip" should "remove the state key at every depth" in {
+    val labelled = ujson.read(
+      s"""{"query":{"pages":[{"title":"Oracle 1/A","${Seeded.StateKey}":"x","revisions":[
+         |{"user":"ExampleOracle","${Seeded.StateKey}":"y"}]}]}}""".stripMargin
+    )
+    Seeded.strip(labelled) shouldBe ujson.read(
+      """{"query":{"pages":[{"title":"Oracle 1/A","revisions":[{"user":"ExampleOracle"}]}]}}"""
+    )
+  }
+
+  "Observed" should "take a row's state from the state key and never count the key itself" in {
+    val labelled = ujson.read(
+      s"""{"query":{"pages":[{"title":"Oracle 1/A","revisions":[
+         |{"user":"ExampleOracle","${Seeded.StateKey}":"${Visible.name}"},
+         |{"userhidden":true,"${Seeded.StateKey}":"${Hidden.name}"}]}]}}""".stripMargin
+    )
+    val observed = revisionFacts(answer(labelled))
+    observed.keys(path("query.pages[].revisions[].user")).absentIn shouldBe
+      Set(Hidden -> Reader.Anonymous)
+    observed.keys.keySet.filter(_.segments.contains(Seeded.StateKey)) shouldBe empty
+    observed.own.filter(_.segments.contains(Seeded.StateKey)) shouldBe empty
+  }

@@ -113,6 +113,55 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
     sysop.assertExhausted()
   }
 
+  it should "label a unit's rows by their shadow's ids and keep the seeded ones" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(UserUnit*)(Reply.json(Unlabelled)),
+      Step.api(UserShadow*)(Reply.json(Shadow))
+    )
+    val observation = observer(Reader.Anonymous -> wiki(backend)).observe(identified, seeded)
+    observation.refusals shouldBe empty
+    observation.answers shouldBe Vector(
+      Answer(
+        Path,
+        Reader.Anonymous,
+        Shape.Unit("user"),
+        userRequest,
+        Set("user"),
+        ujson.read(Labelled)
+      )
+    )
+    backend.assertExhausted()
+  }
+
+  it should "refuse as unaligned an answer whose shadow holds another count of rows" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(UserUnit*)(Reply.json(Unlabelled)),
+      Step.api(UserShadow*)(Reply.json(ShortShadow))
+    )
+    val observation = observer(Reader.Anonymous -> wiki(backend)).observe(identified, seeded)
+    observation.answers shouldBe empty
+    observation.refusals shouldBe Vector(
+      Refusal(Path, Reader.Anonymous, Shape.Unit("user"), userRequest, Observer.Unaligned)
+    )
+    backend.assertExhausted()
+  }
+
+  it should "send no shadow for a request that sends the identity values" in {
+    val withIds = userRequest.param(Prop, Multi(Seq("user", "ids")))
+    val module =
+      identified.copy(units = _ => Vector(ClaimUnit(Path, "user", None, withIds, _ => ())))
+    val backend = ScriptedBackend.sync(Step.api(UserShadow*)(Reply.json(Shadow)))
+    val observation = observer(Reader.Anonymous -> wiki(backend)).observe(module, seeded)
+    observation.answers.map(_.body) shouldBe Vector(ujson.read(KeptShadow))
+    backend.assertExhausted()
+  }
+
+  "Observer.plan" should "send no shadow for a baseline, which asks no module" in {
+    Observer.shadowOf(identified, Planned(Shape.Baseline, userRequest, Set.empty)) shouldBe None
+    Observer.shadowOf(identified, Planned(Shape.Unit("user"), userRequest, Set("user"))) shouldBe
+      Some(userRequest.param(Prop, Multi(Seq("user", "ids"))))
+  }
+
   it should "fail when the continuation takes more than the cap" in {
     val steps = (0 until Observer.MaxSteps).map { step =>
       val position = if step == 0 then Vector.empty else Vector(Continue -> step.toString)
@@ -150,12 +199,13 @@ object ObserverSpec:
   private val RefusalCode = "permissiondenied"
   private val Title = "Oracle 1/A"
   private val Ordinary = StateId("ordinary page")
+  private val Hidden = StateId("user hidden")
 
   private val seeded = Seeded(
     "1",
     "Oracle 1/",
     Map(Title -> Ordinary),
-    Map(5L -> Ordinary, 6L -> Ordinary),
+    Map(5L -> Ordinary, 6L -> Ordinary, 7L -> Hidden),
     Map.empty,
     Map.empty,
     Map(Ordinary -> Vector(Title))
@@ -195,6 +245,7 @@ object ObserverSpec:
       ),
     restrictedValues = Set(Restricted),
     excludedValues = Set(Excluded),
+    identityValues = Set.empty,
     targets = _ => Vector(titles),
     targetParams = OracleModules.PageSetParams,
     exampleTarget = _ => Title
@@ -249,3 +300,55 @@ object ObserverSpec:
   /** An answer whose continuation is at `position`. */
   private def continuing(position: Int): String =
     s"""{"continue":{"$Continue":"$position"},"query":{"pages":[]}}"""
+
+  /** A module whose rows need `ids` to be told apart: one unit, `rvprop=user` over revisions. */
+  private val userRequest = ApiRequest(
+    "query",
+    "prop" -> Multi(Seq("revisions")),
+    "revids" -> Multi(Seq("5", "7", "9")),
+    Prop -> Multi(Seq("user"))
+  )
+
+  private val identified = selected.copy(
+    units = _ => Vector(ClaimUnit(Path, "user", None, userRequest, _ => ())),
+    allValues = (_, _) => None,
+    baseline = _ => None,
+    identityValues = Set("ids")
+  )
+
+  private val UserUnit =
+    Vector("action" -> "query", "prop" -> "revisions", "revids" -> "5|7|9", Prop -> "user")
+
+  private val UserShadow = UserUnit.filterNot { case (name, _) => name == Prop } :+
+    (Prop -> "user|ids")
+
+  /** The unit's answer: no row carries a revid. */
+  private val Unlabelled =
+    """{"batchcomplete":true,"query":{"pages":[
+      |{"pageid":1,"title":"Oracle 1/A","revisions":[{"user":"ExampleOracle"},{"userhidden":true}]},
+      |{"pageid":2,"title":"Other","revisions":[{"user":"ExampleUser"}]}]}}""".stripMargin
+
+  /** The shadow's answer: the same rows with their revids. */
+  private val Shadow =
+    """{"batchcomplete":true,"query":{"pages":[
+      |{"pageid":1,"title":"Oracle 1/A","revisions":[{"revid":5,"user":"ExampleOracle"},
+      |{"revid":7,"userhidden":true}]},
+      |{"pageid":2,"title":"Other","revisions":[{"revid":9,"user":"ExampleUser"}]}]}}""".stripMargin
+
+  private val ShortShadow =
+    """{"batchcomplete":true,"query":{"pages":[
+      |{"pageid":1,"title":"Oracle 1/A","revisions":[{"revid":5,"user":"ExampleOracle"}]}]}}""".stripMargin
+
+  private val Labelled =
+    s"""{"query":{"pages":[
+       |{"pageid":1,"title":"Oracle 1/A","revisions":[
+       |{"user":"ExampleOracle","${Seeded.StateKey}":"ordinary page"},
+       |{"userhidden":true,"${Seeded.StateKey}":"user hidden"}]},
+       |{"pageid":2,"title":"Other","revisions":[]}]}}""".stripMargin
+
+  /** The shadow's answer as kept: the unseeded revision dropped. */
+  private val KeptShadow =
+    """{"query":{"pages":[
+      |{"pageid":1,"title":"Oracle 1/A","revisions":[{"revid":5,"user":"ExampleOracle"},
+      |{"revid":7,"userhidden":true}]},
+      |{"pageid":2,"title":"Other","revisions":[]}]}}""".stripMargin

@@ -69,6 +69,15 @@ class ProbeSpec extends AnyFlatSpec with Matchers:
     probe("content").zeroOrEmptyAsNone shouldBe empty
   }
 
+  it should "probe a sample without the oracle's state key" in {
+    val labelled = ujson.read(s"""{"query":{"pages":[{"title":"Oracle 1/A","revisions":[
+      |{"revid":5,"${Seeded.StateKey}":"ordinary page"}]}]}}""".stripMargin)
+    val unit = ClaimUnit("query+revisions", "body", None, request, identity)
+    val result = Probe(unit, Seq(labelled), KeyPath.of(labelled))
+    result.reads should not be empty
+    result.reads.filter(_.segments.contains(Seeded.StateKey)) shouldBe empty
+  }
+
   it should "probe a real binding's single field as its prop module decodes it" in {
     val single =
       Claims.selections(Revisions, Claims.Composites).find(Claims.label(_) == "parentid").get

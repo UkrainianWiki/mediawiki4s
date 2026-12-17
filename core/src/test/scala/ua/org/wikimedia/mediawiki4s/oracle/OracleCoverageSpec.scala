@@ -86,11 +86,12 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
       }
   }
 
-  it should "send every prop value in the AllValues request" in {
+  it should "send every prop value but the excluded ones in the AllValues request" in {
     val module = byPath("query+revisions")
     val request = module.allValues(seeded, Reader.Sysop).getOrElse(fail("no AllValues request"))
     val wire = module.propParameter.getOrElse(fail("no prop parameter"))
-    request.params.toMap.get(wire) shouldBe Some(Multi(OracleModules.propValues(module)))
+    request.params.toMap.get(wire) shouldBe
+      Some(Multi(OracleModules.propValues(module).filterNot(module.excludedValues)))
     OracleModules.propValues(module) should contain allOf ("content", "ids", "user")
     request.params.toMap.get("rvslots") shouldBe Some(Multi(Seq("main")))
   }
@@ -128,6 +129,46 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
           .getOrElse(fail("no AllValues request"))
         values should contain noneOf ("preloadcontent", "editintro")
         values should contain("protection")
+      }
+  }
+
+  it should "leave parsetree out of the AllValues request of a module that sends slots" in {
+    for path <- Seq("query+revisions", "query+allrevisions") do
+      val module = byPath(path)
+      val wire = module.propParameter.getOrElse(fail("no prop parameter"))
+      withClue(path) {
+        module.excludedValues shouldBe Set("parsetree")
+        for reader <- Reader.values do
+          val request = module.allValues(seeded, reader).getOrElse(fail("no AllValues request"))
+          request.params.map { case (name, _) => name }.exists(_.endsWith("slots")) shouldBe true
+          request.params.toMap.get(wire).map(BindingValues.of).getOrElse(Seq.empty) should
+            not contain "parsetree"
+      }
+    val deleted = byPath("query+alldeletedrevisions")
+    deleted.excludedValues shouldBe empty
+    deleted
+      .allValues(seeded, Reader.Suppressor)
+      .getOrElse(fail("no AllValues request"))
+      .params
+      .map { case (name, _) => name }
+      .exists(_.endsWith("slots")) shouldBe false
+  }
+
+  it should "name the identity values of the modules whose rows need them" in {
+    OracleModules.all
+      .filter(_.identityValues.nonEmpty)
+      .map(module => module.path -> module.identityValues)
+      .toMap shouldBe Map(
+      "query+alldeletedrevisions" -> Set("ids"),
+      "query+allrevisions" -> Set("ids"),
+      "query+logevents" -> Set("ids"),
+      "query+recentchanges" -> Set("ids", "loginfo"),
+      "query+revisions" -> Set("ids"),
+      "query+usercontribs" -> Set("ids")
+    )
+    for module <- OracleModules.all do
+      withClue(module.path) {
+        OracleModules.propValues(module) should contain allElementsOf module.identityValues
       }
   }
 

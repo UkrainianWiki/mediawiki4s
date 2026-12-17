@@ -45,9 +45,22 @@ final class Observer(
 
   /** For every reader: each unit's request (Shape.Unit), the AllValues request, the prop parameter
     * with each value alone, the baseline and each example; continuation followed to the end and
-    * merged ([[Answer.merge]]), then `seeded.keep(body, rows)`; an answer's `props` are the prop
-    * values its request sent. A request the server refuses (an [[ApiError]]) becomes no answer and
-    * one [[Refusal]].
+    * merged ([[Answer.merge]]); an answer's `props` are the prop values its request sent. A request
+    * the server refuses (an [[ApiError]]) becomes no answer and one [[Refusal]].
+    *
+    * The seeded rows are kept in one of two ways:
+    *   - a request that sends every [[OracleModule.identityValues]] value (or a module without any)
+    *     is kept by `seeded.keep(body, rows)`, each row by its own keys;
+    *   - any other request (but a baseline) also goes out as its shadow ([[shadowOf]]); the rows of
+    *     both answers under `rows` are paired by position, a row is kept when its shadow's row has
+    *     a seeded state, and that state's name is written into it under [[Seeded.StateKey]]
+    *     ([[labelled]]). When the two answers hold different counts of rows, nothing is kept and
+    *     the request is a [[Refusal]] with the code [[Observer.Unaligned]]. The shadow's answer is
+    *     not returned.
+    *
+    * An answer's body therefore may hold [[Seeded.StateKey]]: [[Observed]] ignores it, and a body
+    * given to [[Probe]] (which strips its samples) or read as the server's goes through
+    * [[Seeded.strip]] ([[Answer.serverBody]]).
     */
   def observe(module: OracleModule, seeded: Seeded): Observation =
     val outcomes = for
@@ -67,18 +80,27 @@ final class Observer(
       reader: Reader,
       planned: Planned
   ): Either[Refusal, Answer] =
+    def refused(code: String): Either[Refusal, Answer] =
+      Left(Refusal(module.path, reader, planned.shape, planned.request, code))
     try
       val merged = Answer.merge(Observer.fragments(wiki, planned.request))
-      val body = module.rows.fold(merged)(seeded.keep(merged, _))
-      Right(Answer(module.path, reader, planned.shape, planned.request, planned.props, body))
-    catch
-      case error: ApiError =>
-        Left(Refusal(module.path, reader, planned.shape, planned.request, error.code))
+      val kept = (module.rows, Observer.shadowOf(module, planned)) match
+        case (Some(rows), Some(shadow)) =>
+          Observer.labelled(merged, Answer.merge(Observer.fragments(wiki, shadow)), rows, seeded)
+        case (Some(rows), None) => Some(seeded.keep(merged, rows))
+        case (None, _)          => Some(merged)
+      kept.fold(refused(Observer.Unaligned))(body =>
+        Right(Answer(module.path, reader, planned.shape, planned.request, planned.props, body))
+      )
+    catch case error: ApiError => refused(error.code)
 
 object Observer:
 
   /** The most answers one request's continuation may take; past it the observation fails. */
   val MaxSteps = 50
+
+  /** The code of a [[Refusal]] whose request and shadow hold different counts of rows. */
+  val Unaligned = "unaligned"
 
   /** The props of an answer of a module without a prop parameter (a fixed row): one value. */
   val FixedProps: Set[String] = Set("")
@@ -125,14 +147,78 @@ object Observer:
     * absent or empty; [[FixedProps]] for a module without a prop parameter.
     */
   def propsOf(module: OracleModule, request: ApiRequest): Set[String] =
-    module.propParameter.fold(FixedProps) { wire =>
-      request.params.collectFirst { case (`wire`, value) => sent(value) }.getOrElse(Set.empty)
-    }
+    module.propParameter.fold(FixedProps)(sentValues(request, _).toSet)
 
-  private def sent(value: ParamValue): Set[String] = value match
-    case Multi(values) => values.filter(_.nonEmpty).toSet
-    case Single(text)  => text.split(ValueSeparator).filter(_.nonEmpty).toSet
-    case Flag          => Set.empty
+  /** The values of the parameter `wire` in the request, in order; none when it is absent. */
+  private def sentValues(request: ApiRequest, wire: String): Vector[String] =
+    request.params.collectFirst { case (`wire`, value) => sent(value) }.getOrElse(Vector.empty)
+
+  private def sent(value: ParamValue): Vector[String] = value match
+    case Multi(values) => values.toVector.filter(_.nonEmpty)
+    case Single(text)  => text.split(ValueSeparator).toVector.filter(_.nonEmpty)
+    case Flag          => Vector.empty
+
+  /** The shadow of a planned request: the same request with the module's identity values its prop
+    * parameter lacks added after the values it sends. None for a request that sends them all, for a
+    * module without rows or a prop parameter, and for a baseline, which asks no module.
+    */
+  def shadowOf(module: OracleModule, planned: Planned): Option[ApiRequest] =
+    val missing = module.identityValues.filterNot(planned.props).toVector.sorted
+    for
+      wire <- module.propParameter
+      _ <- module.rows
+      if missing.nonEmpty && planned.shape != Shape.Baseline
+    yield planned.request.param(wire, Multi(sentValues(planned.request, wire) ++ missing))
+
+  /** The body with each row under `rows` paired with the shadow's row at the same position: kept,
+    * with the shadow row's seeded state under [[Seeded.StateKey]], when that state is defined, else
+    * dropped; an element that is not an object is kept. None when the two hold different counts of
+    * rows.
+    */
+  def labelled(
+      body: ujson.Value,
+      shadow: ujson.Value,
+      rows: KeyPath,
+      seeded: Seeded
+  ): Option[ujson.Value] =
+    val elements = rowElements(rows)
+    val states = KeyPath.at(shadow, elements).map {
+      case row: ujson.Obj => seeded.stateOf(row)
+      case _              => None
+    }
+    Option.when(states.size == KeyPath.at(body, elements).size)(
+      relabel(ujson.copy(body), elements.segments, states.iterator)
+    )
+
+  private def rowElements(rows: KeyPath): KeyPath =
+    if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements
+
+  /** Walks `segments` as [[KeyPath.at]] does, taking one state per row in the same order. */
+  private def relabel(
+      value: ujson.Value,
+      segments: Vector[String],
+      states: Iterator[Option[StateId]]
+  ): ujson.Value =
+    (value, segments) match
+      case (ujson.Arr(items), Vector(KeyPath.Elements)) =>
+        ujson.Arr.from(items.flatMap { item =>
+          val state = states.next()
+          item match
+            case ujson.Obj(fields) =>
+              state.map(found =>
+                ujson.Obj.from(fields.toSeq :+ (Seeded.StateKey -> ujson.Str(found.name)))
+              )
+            case other => Some(other)
+        })
+      case (ujson.Arr(items), KeyPath.Elements +: rest) =>
+        ujson.Arr.from(items.map(relabel(_, rest, states)))
+      case (ujson.Obj(fields), key +: rest) if key != KeyPath.Elements && fields.contains(key) =>
+        ujson.Obj.from(
+          fields.map((name, child) =>
+            name -> (if name == key then relabel(child, rest, states) else child)
+          )
+        )
+      case _ => value
 
   /** Every answer body of the request, its continuation followed to the end; an [[ApiError]] of any
     * step is thrown, and an `IllegalStateException` when the continuation does not advance or takes

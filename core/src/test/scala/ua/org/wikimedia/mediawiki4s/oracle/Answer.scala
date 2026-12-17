@@ -34,6 +34,9 @@ final case class Answer(
 
   def isBaseline: Boolean = shape == Shape.Baseline
 
+  /** The body as the server sent it: without the observer's [[Seeded.StateKey]]. */
+  def serverBody: ujson.Value = Seeded.strip(body)
+
 object Answer:
 
   private val Dropped = Set("continue", "batchcomplete")
