@@ -64,7 +64,7 @@ object OracleRun:
       seeded: Seeded,
       table: Seq[Accepted]
   ): ModuleRun =
-    val observed = Observed(module.path, module.rows, observation.answers, seeded)
+    val observed = Observed(module.path, module.rows, observation.answers, seeded, module.maps)
     val region = observed.keys.keySet
     val probes = units.map(probe(_, observation.answers, region))
     val verdict = Compare(observed, probes, table)

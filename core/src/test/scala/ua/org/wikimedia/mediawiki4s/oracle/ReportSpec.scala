@@ -145,6 +145,21 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     inner("items")("type").str shouldBe "integer"
   }
 
+  it should "describe the values of a map as additionalProperties" in {
+    val maps = Observed(
+      "m",
+      None,
+      Seq(answer(Set("p"), ujson.read("""{"a":{"x":{"b":1},"y":{"b":2,"c":"z"}}}"""))),
+      seeded,
+      Set(KeyPath.parse("a"))
+    )
+    val out = SchemaRenderer(maps, Seq.empty, Seq.empty)
+    val values = out("properties")("a")("additionalProperties")
+    out("properties")("a").obj.contains("properties") shouldBe false
+    values("properties")("b")("type").str shouldBe "integer"
+    values("required").arr.map(_.str) shouldBe Seq("b")
+  }
+
   private val timings = Timings(1500.millis, 2.seconds, 250.millis)
 
   private def withDir(test: Path => Unit): Unit =

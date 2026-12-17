@@ -55,12 +55,26 @@ object Observed:
     * through [[Seeded.StateKey]] is the observer's, not the server's: no key, no `own`, no absence.
     * Example answers add presence and types only. An absence of K is recorded in a row of a
     * non-example, non-baseline answer that requested one of K's prop values, when K's parent is
-    * there and lacks K.
+    * there and lacks K. The keys of an object at one of `maps` are data, not keys: every value of
+    * such a map is one path ([[KeyPath.generalise]]), so a key one namespace lacks is absent from
+    * the namespaces' path.
     */
-  def apply(module: String, rows: Option[KeyPath], answers: Seq[Answer], seeded: Seeded): Observed =
+  def apply(
+      module: String,
+      rows: Option[KeyPath],
+      answers: Seq[Answer],
+      seeded: Seeded,
+      maps: Set[KeyPath]
+  ): Observed =
     val rowPath = rows.map(rowElements)
     val seen = answers.map(answer =>
-      Seen(answer, KeyPath.of(answer.body).filterNot(_.segments.contains(Seeded.StateKey)))
+      Seen(
+        answer,
+        KeyPath
+          .of(answer.body)
+          .filterNot(_.segments.contains(Seeded.StateKey))
+          .map(KeyPath.generalise(_, maps))
+      )
     )
     val all = seen.flatMap(_.paths).toSet
     val keys = all.iterator.map { path =>
@@ -88,6 +102,10 @@ object Observed:
       .filterNot(enveloped) -- baseline
     Observed(module, keys, own)
 
+  /** The facts of answers without maps. */
+  def apply(module: String, rows: Option[KeyPath], answers: Seq[Answer], seeded: Seeded): Observed =
+    apply(module, rows, answers, seeded, Set.empty)
+
   private def zeroOrEmpty(value: ujson.Value): Boolean = value match
     case ujson.Num(number) => number == 0
     case ujson.Str(text)   => text.isEmpty
@@ -110,10 +128,11 @@ object Observed:
   private def strictlyUnder(path: KeyPath, rows: Option[KeyPath]): Boolean =
     rows.forall(r => r.isPrefixOf(path) && path.segments.size > r.segments.size)
 
-  /** The key a path names under the rows, None for an array's elements or a path not under them.
+  /** The key a path names under the rows, None for an array's elements, a map's values or a path
+    * not under them.
     */
   private def keyUnder(path: KeyPath, rows: Option[KeyPath]): Option[String] =
-    path.segments.lastOption.filter(_ != KeyPath.Elements).filter(_ => strictlyUnder(path, rows))
+    path.segments.lastOption.filterNot(KeyPath.Wildcards).filter(_ => strictlyUnder(path, rows))
 
   /** The answers that count as evidence of none: neither baselines nor examples. */
   private def counted(seen: Seq[Seen]): Seq[Seen] =
@@ -189,6 +208,8 @@ object Observed:
             case _              => state
           walk(item, segments.drop(1), inner, seeded)
         }
+      case (ujson.Obj(fields), Some(KeyPath.Values)) =>
+        fields.values.toVector.flatMap(walk(_, segments.drop(1), state, seeded))
       case (ujson.Obj(fields), Some(key)) if key != KeyPath.Elements =>
         fields.get(key).toVector.flatMap(walk(_, segments.drop(1), state, seeded))
       case _ => Vector.empty

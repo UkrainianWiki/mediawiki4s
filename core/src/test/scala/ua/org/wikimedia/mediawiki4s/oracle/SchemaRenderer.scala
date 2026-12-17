@@ -10,13 +10,15 @@ object SchemaRenderer:
   private val AbsentNone = "absent"
   private val ZeroOrEmptyNone = "0-or-empty"
   private val Items = "items"
+  private val MapValues = "additionalProperties"
   private val Properties = "properties"
 
   /** One schema of the module's observed shapes: "$schema", "title" (the module path), nested
-    * "properties" and "items", "type" from the facts (a sorted array when several were seen),
-    * "required" for keys no reader's row lacked, and the annotations "x-gate" (presentWith),
-    * "x-none" ("absent", "0-or-empty" as the probes found), "x-absent-in" ([{"state", "reader"}]),
-    * "x-accepted" (an array of {"kind", "reason"}) and "x-examples-only".
+    * "properties", "items" and "additionalProperties" (the values of a map), "type" from the facts
+    * (a sorted array when several were seen), "required" for keys no reader's row lacked, and the
+    * annotations "x-gate" (presentWith), "x-none" ("absent", "0-or-empty" as the probes found),
+    * "x-absent-in" ([{"state", "reader"}]), "x-accepted" (an array of {"kind", "reason"}) and
+    * "x-examples-only".
     */
   def apply(observed: Observed, probes: Seq[ProbeResult], accepted: Seq[Acceptance]): ujson.Obj =
     val absent = probes.flatMap(_.absentAsNone).toSet
@@ -32,9 +34,11 @@ object SchemaRenderer:
         .filter(k => k.segments.size == path.segments.size + 1 && path.isPrefixOf(k))
         .toVector
         .sortBy(_.segments.last)
-      val (elements, named) = children.partition(_.segments.last == KeyPath.Elements)
+      val (elements, keyed) = children.partition(_.segments.last == KeyPath.Elements)
+      val (values, named) = keyed.partition(_.segments.last == KeyPath.Values)
       if facts.isEmpty && path == KeyPath.Root then out("type") = "object"
       elements.headOption.foreach(child => out(Items) = node(child))
+      values.headOption.foreach(child => out(MapValues) = node(child))
       if named.nonEmpty then
         val props = ujson.Obj()
         named.foreach(child => props(child.segments.last) = node(child))

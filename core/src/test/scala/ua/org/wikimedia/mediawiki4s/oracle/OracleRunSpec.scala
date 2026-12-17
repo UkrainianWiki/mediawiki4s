@@ -156,7 +156,8 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     propDefaults = Vector.empty,
     targets = _ => Vector.empty,
     targetParams = Set.empty,
-    exampleTarget = _ => ""
+    exampleTarget = _ => "",
+    maps = Set.empty
   )
 
   private val editsPath = KeyPath.parse("query.users[].editcount")

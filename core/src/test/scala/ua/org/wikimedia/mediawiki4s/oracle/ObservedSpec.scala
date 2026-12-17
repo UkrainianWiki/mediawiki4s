@@ -300,3 +300,22 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
       seeded
     ) shouldBe empty
   }
+
+  "Observed" should "take every key of a declared map as one path, with its absences" in {
+    val namespaces = ujson.read(
+      """{"query":{"namespaces":{"0":{"id":0,"name":""},"1":{"id":1,"name":"Talk","canonical":"Talk"}}}}"""
+    )
+    val observed = Observed(
+      "query+siteinfo",
+      None,
+      Seq(answer(namespaces, Shape.Unit("row"), props = Set(""))),
+      seeded,
+      Set(path("query.namespaces"))
+    )
+    observed.keys.keySet should contain(path("query.namespaces{}.canonical"))
+    observed.keys.keySet.filter(_.show.startsWith("query.namespaces.")) shouldBe empty
+    observed.keys(path("query.namespaces{}.canonical")).absentIn shouldBe
+      Set(StateId.Unconditional -> Reader.Anonymous)
+    observed.keys(path("query.namespaces{}.id")).absentIn shouldBe empty
+    observed.own should contain(path("query.namespaces{}.canonical"))
+  }

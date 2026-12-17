@@ -77,10 +77,10 @@ object Probe:
       samples = samples.size
     )
 
-  /** Whether the path names a key: an array's elements (`x[]`) name none, and removing or emptying
-    * them leaves the key `x` there, so they never read as absent or as none.
+  /** Whether the path names a key: an array's elements (`x[]`) or a map's values (`x{}`) name none,
+    * and removing or emptying them leaves the key `x` there, so they never read as absent or none.
     */
-  private def names(path: KeyPath): Boolean = path.segments.lastOption.exists(_ != KeyPath.Elements)
+  private def names(path: KeyPath): Boolean = path.segments.lastOption.exists(!KeyPath.Wildcards(_))
 
   private final case class Decoded(index: Int, sample: ujson.Value, result: Either[Throwable, Any])
 

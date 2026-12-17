@@ -162,12 +162,13 @@ object Compare:
   private def leaves(reads: Set[KeyPath]): Set[KeyPath] =
     reads.filterNot(path => reads.exists(other => other != path && path.isPrefixOf(other)))
 
-  /** The leaves that name a key; a leaf `x[]` whose elements are all scalars stands for the key `x`
-    * (an array of strings is read element by element), one of objects (rows) for none.
+  /** The leaves that name a key; a leaf `x[]` (or a map's `x{}`) whose elements are all scalars
+    * stands for the key `x` (an array of strings is read element by element), one of objects (rows)
+    * for none.
     */
   private def keyLeaves(observed: Observed, reads: Set[KeyPath]): Set[KeyPath] =
     leaves(reads).flatMap { leaf =>
-      if leaf.segments.lastOption.exists(_ != KeyPath.Elements) then Set(leaf)
+      if leaf.segments.lastOption.exists(!KeyPath.Wildcards(_)) then Set(leaf)
       else if scalarElements(observed, leaf) then parent(leaf).toSet
       else Set.empty
     }

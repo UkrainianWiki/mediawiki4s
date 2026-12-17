@@ -210,6 +210,15 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     byPath("query+logevents").baseline(seeded) shouldBe None
   }
 
+  it should "name the maps of siteinfo and userinfo, and none of another module" in {
+    byPath("query+siteinfo").maps shouldBe Set(KeyPath.parse("query.namespaces"))
+    byPath("query+userinfo").maps.map(_.show) shouldBe
+      Set("query.userinfo.ratelimits", "query.userinfo.ratelimits{}")
+    OracleModules.all
+      .filterNot(module => Set("query+siteinfo", "query+userinfo")(module.path))
+      .filter(_.maps.nonEmpty) shouldBe empty
+  }
+
   it should "select the run's rows where the module can" in {
     def sent(path: String, name: String) =
       byPath(path).units(seeded).head.request.params.toMap.get(name)

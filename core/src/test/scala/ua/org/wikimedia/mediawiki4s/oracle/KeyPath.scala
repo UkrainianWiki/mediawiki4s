@@ -2,13 +2,15 @@ package ua.org.wikimedia.mediawiki4s.oracle
 
 import scala.annotation.tailrec
 
-/** A path to a key; the segment "[]" stands for every element of an array. */
+/** A path to a key; the segment "[]" stands for every element of an array, and "{}" for every value
+  * of an object whose keys are data (a map: the namespaces by id, the rate limits by action).
+  */
 final case class KeyPath(segments: Vector[String]):
 
   /** The path as text: `query.pages[].revisions[].user`. */
   def show: String =
     segments.foldLeft("")((text, segment) =>
-      if segment == KeyPath.Elements then text + segment
+      if KeyPath.Wildcards(segment) then text + segment
       else if text.isEmpty then segment
       else s"$text.$segment"
     )
@@ -23,17 +25,32 @@ object KeyPath:
 
   val Elements: String = "[]"
 
+  /** Every value of a map. */
+  val Values: String = "{}"
+
+  /** The segments that stand for every element or value rather than one key. */
+  val Wildcards: Set[String] = Set(Elements, Values)
+
   val Root: KeyPath = KeyPath(Vector.empty)
 
   def parse(text: String): KeyPath =
     if text.isEmpty then Root
     else KeyPath(text.split('.').toVector.flatMap(part => split(part, Vector.empty)))
 
-  /** Strips the trailing "[]" segments of part one at a time. */
+  /** Strips the trailing "[]" and "{}" segments of part one at a time. */
   @tailrec
-  private def split(part: String, arrays: Vector[String]): Vector[String] =
-    if part.endsWith(Elements) then split(part.stripSuffix(Elements), arrays :+ Elements)
-    else (if part.isEmpty then Vector.empty else Vector(part)) ++ arrays
+  private def split(part: String, wildcards: Vector[String]): Vector[String] =
+    Wildcards.find(part.endsWith) match
+      case Some(wildcard) => split(part.stripSuffix(wildcard), wildcard +: wildcards)
+      case None           => (if part.isEmpty then Vector.empty else Vector(part)) ++ wildcards
+
+  /** The path with each key of a map (an object at one of `maps`, themselves written with "{}")
+    * written as "{}".
+    */
+  def generalise(path: KeyPath, maps: Set[KeyPath]): KeyPath =
+    path.segments.foldLeft(Root) { (at, segment) =>
+      if segment != Elements && maps(at) then at / Values else at / segment
+    }
 
   /** Every key path under value, arrays as "[]". */
   def of(value: ujson.Value): Set[KeyPath] = under(value, Root)
@@ -55,6 +72,7 @@ object KeyPath:
     path.segments.foldLeft(Vector(value)) { (current, segment) =>
       current.flatMap {
         case ujson.Arr(items) if segment == Elements  => items.toVector
+        case ujson.Obj(fields) if segment == Values   => fields.values.toVector
         case ujson.Obj(fields) if segment != Elements => fields.get(segment).toVector
         case _                                        => Vector.empty
       }

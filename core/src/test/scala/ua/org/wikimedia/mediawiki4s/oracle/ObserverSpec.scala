@@ -321,7 +321,8 @@ object ObserverSpec:
     propDefaults = Vector.empty,
     targets = _ => Vector(titles),
     targetParams = OracleModules.PageSetParams,
-    exampleTarget = _ => Title
+    exampleTarget = _ => Title,
+    maps = Set.empty
   )
 
   private val fixed = selected.copy(

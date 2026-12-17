@@ -35,6 +35,31 @@ class KeyPathSpec extends AnyFlatSpec with Matchers:
       Vector(ujson.Num(2), ujson.Num(4))
   }
 
+  "KeyPath.generalise" should "write every key of a map as {} and parse it back" in {
+    val maps = Set(KeyPath.parse("query.limits"), KeyPath.parse("query.limits{}"))
+    val general = KeyPath.generalise(KeyPath.parse("query.limits.edit.user.hits"), maps)
+    general.show shouldBe "query.limits{}{}.hits"
+    KeyPath.parse(general.show) shouldBe general
+    general.segments shouldBe Vector("query", "limits", "{}", "{}", "hits")
+    KeyPath.generalise(KeyPath.parse("query.other.edit"), maps).show shouldBe "query.other.edit"
+    KeyPath.generalise(KeyPath.parse("query.limits"), maps).show shouldBe "query.limits"
+  }
+
+  "KeyPath.at" should "collect every value of a map at {}" in {
+    val body = ujson.read("""{"ns":{"0":{"id":0},"1":{"id":1,"canonical":"Talk"}}}""")
+    KeyPath.at(body, KeyPath.parse("ns{}.id")) shouldBe Vector(ujson.Num(0), ujson.Num(1))
+    KeyPath.at(body, KeyPath.parse("ns{}.canonical")) shouldBe Vector(ujson.Str("Talk"))
+  }
+
+  "Alteration" should "alter the key in every value of a map" in {
+    val body = ujson.read("""{"ns":{"0":{"id":0},"1":{"id":1,"canonical":"Talk"}}}""")
+    Alteration(body, KeyPath.parse("ns{}.id"), Alteration.Remove) shouldBe
+      Some(ujson.read("""{"ns":{"0":{},"1":{"canonical":"Talk"}}}"""))
+    Alteration(body, KeyPath.parse("ns{}.canonical"), Alteration.SetNull) shouldBe
+      Some(ujson.read("""{"ns":{"0":{"id":0},"1":{"id":1,"canonical":null}}}"""))
+    Alteration(body, KeyPath.parse("ns{}.name"), Alteration.Remove) shouldBe None
+  }
+
   "JsonType.of" should "tell whole numbers from others" in {
     JsonType.of(ujson.Num(1)) shouldBe JsonType.Integer
     JsonType.of(ujson.Num(1.5)) shouldBe JsonType.Number

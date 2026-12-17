@@ -31,7 +31,15 @@ object Alteration:
             result.getOrElse(Some(item))
           }
           Some(Some(ujson.Arr.from(kept)))
-      case (ujson.Obj(fields), key) if key != KeyPath.Elements && fields.contains(key) =>
+      case (ujson.Obj(fields), KeyPath.Values) =>
+        val results = fields.toVector.map { case (name, child) => name -> below(child) }
+        if results.forall { case (_, result) => result.isEmpty } then None
+        else
+          val kept = fields.toVector.zip(results).flatMap { case ((name, child), (_, result)) =>
+            result.getOrElse(Some(child)).map(name -> _).toVector
+          }
+          Some(Some(ujson.Obj.from(kept)))
+      case (ujson.Obj(fields), key) if !KeyPath.Wildcards(key) && fields.contains(key) =>
         below(fields(key)).map { result =>
           val entries = fields.toVector.flatMap { case (name, child) =>
             if name != key then Vector(name -> child)

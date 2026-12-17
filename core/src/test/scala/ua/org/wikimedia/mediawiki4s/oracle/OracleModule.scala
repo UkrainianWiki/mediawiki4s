@@ -51,6 +51,10 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
   * @param targetParams
   *   the example parameters the targets replace (`titles`, `pageids`, `revids`, `ucuser`, …); a
   *   list module's generator form names them with the prefix `g`
+  * @param maps
+  *   the objects of an answer whose keys are data, not names (`query.namespaces`, keyed by the
+  *   namespace's id), written with "{}" for an enclosing map; every value of one is one path
+  *   ([[KeyPath.generalise]]). Empty for most modules
   */
 final case class OracleModule(
     path: String,
@@ -65,5 +69,6 @@ final case class OracleModule(
     propDefaults: Vector[String],
     targets: Seeded => Vector[(String, ParamValue)],
     targetParams: Set[String],
-    exampleTarget: Seeded => String
+    exampleTarget: Seeded => String,
+    maps: Set[KeyPath]
 )

@@ -134,6 +134,20 @@ object OracleModules:
 
   private def identityOf(meta: ModuleMeta): Set[String] = Identity.getOrElse(meta.path, Set.empty)
 
+  /** The objects keyed by data, by module ([[OracleModule.maps]]): `siteinfo`'s namespaces by id
+    * (`ApiQuerySiteinfo::appendNamespaces`), `userinfo`'s rate limits by action, then by the group
+    * they apply to (`ApiQueryUserInfo::getRateLimits`).
+    */
+  private val Maps: Map[String, Set[KeyPath]] = Map(
+    SiteInfoParams.meta.path -> Set(KeyPath.parse("query.namespaces")),
+    UserInfoParams.meta.path -> Set(
+      KeyPath.parse("query.userinfo.ratelimits"),
+      KeyPath.parse("query.userinfo.ratelimits{}")
+    )
+  )
+
+  private def mapsOf(meta: ModuleMeta): Set[KeyPath] = Maps.getOrElse(meta.path, Set.empty)
+
   /** The separator of the values of a recorded default. */
   private val DefaultSeparator = '|'
 
@@ -229,7 +243,8 @@ object OracleModules:
       propDefaults = defaultsOf(meta.path),
       targets = targets,
       targetParams = targetParams,
-      exampleTarget = exampleTargetOf(meta)
+      exampleTarget = exampleTargetOf(meta),
+      maps = mapsOf(meta)
     )
     Entry(module, Some(binding))
 
@@ -257,7 +272,8 @@ object OracleModules:
       propDefaults = Vector.empty,
       targets = targets,
       targetParams = targetParams,
-      exampleTarget = exampleTargetOf(meta)
+      exampleTarget = exampleTargetOf(meta),
+      maps = mapsOf(meta)
     )
     Entry(module, None)
 
