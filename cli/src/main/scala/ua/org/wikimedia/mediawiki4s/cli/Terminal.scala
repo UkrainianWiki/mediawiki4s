@@ -3,11 +3,6 @@ package ua.org.wikimedia.mediawiki4s.cli
 import java.io.Console
 import java.util.Arrays
 
-/** An error in how the bot was started (an option, the environment, the console). Its message is a
-  * fixed text of the bot's, never a value it was given, so it may be printed as it is.
-  */
-final class UsageError(message: String) extends IllegalArgumentException(message)
-
 /** Where the operator talks to the bot. A prompt and a printed line are the bot's own text: what
   * they show is masked by the caller.
   */
