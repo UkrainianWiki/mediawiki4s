@@ -34,6 +34,10 @@ object TestSession:
   /** The session cookie the login token step sets, as the wiki's requests send it back. */
   val SessionCookie: String = "examplewiki_session=s1"
 
+  /** The user's rate limit of edits: 90 in 60 seconds. */
+  private val EditHits = 90
+  private val EditSeconds = 60
+
   /** The logged-in user: an administrator with `apihighlimits`. */
   val user: UserInfo = UserInfo(
     id = 1,
@@ -41,7 +45,7 @@ object TestSession:
     anonymous = false,
     groups = Set("*", "user", "sysop"),
     rights = Set("read", "edit", "upload", "writeapi", "apihighlimits"),
-    rateLimits = Map("edit" -> Map("user" -> RateLimit(90, 60)))
+    rateLimits = Map("edit" -> Map("user" -> RateLimit(EditHits, EditSeconds)))
   )
 
   /** A `meta=userinfo` answer that reads back as `user`. */
@@ -159,7 +163,7 @@ object TestSession:
     val backend = ScriptedBackend.sync((login() ++ steps)*)
     val time = VirtualTime[Identity]
     val wiki = Wiki(config, backend)(using time)
-    wiki.session.login(credentials)
+    wiki.session.login(credentials): Unit
     LoggedIn(wiki, backend, time)
 
 /** A test wiki that has logged in, its backend and its virtual time. */

@@ -42,8 +42,8 @@ final case class SentRequest(
 ):
   override def toString: String =
     import Redaction.*
-    s"SentRequest($method,${redactedUri(uri)},${redactedParams(params)}," +
-      s"${redactedHeaders(headers)},$files,$followRedirects)"
+    s"SentRequest($method,${redactedUri(uri)},${redactedParams(params).toString}," +
+      s"${redactedHeaders(headers).toString},${files.toString},$followRedirects)"
 
 /** How the kit shows a value that may be a secret: a real password or token must never reach a test
   * report, also when the code under test reads `Credentials.fromEnv` in a CI job.
@@ -137,14 +137,14 @@ object Reply:
   private[testkit] final case class Fail(error: Throwable) extends Reply
 
   /** HTTP 200 with the given body. */
-  def json(body: String): Reply = status(200, body)
+  def json(body: String): Reply = status(StatusCode.Ok.code, body)
 
   /** HTTP 200 with the fixture `{directory}/{name}.json`. */
   def fixture(directory: String, name: String): Reply = json(Fixtures.load(directory, name))
 
   /** HTTP 200 with the given body and one `Set-Cookie` header per value. */
   def jsonWithCookies(body: String, setCookie: String*): Reply =
-    status(200, body, setCookie.map("Set-Cookie" -> _))
+    status(StatusCode.Ok.code, body, setCookie.map("Set-Cookie" -> _))
 
   def status(code: Int, body: String = "", headers: Seq[(String, String)] = Nil): Reply =
     Respond(code, body, headers)
@@ -244,7 +244,7 @@ final class ScriptedBackend[F[_]] private (val monad: MonadError[F], steps: Vect
           new ScriptMismatch(
             s"request ${index + 1} is past the end of the script (${steps.size} steps): " +
               s"${record.method} ${Redaction.redactedUri(record.uri)} " +
-              s"${Redaction.redactedParams(record.params)}"
+              s"${Redaction.redactedParams(record.params).toString}"
           )
         )
       case Some(step) if step.expected != record.params =>

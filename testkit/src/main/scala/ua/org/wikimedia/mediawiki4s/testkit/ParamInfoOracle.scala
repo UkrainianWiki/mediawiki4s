@@ -40,7 +40,7 @@ object ParamInfoOracle:
     val named = params.collect { case ("generator", v) => v }
     val nameViolations = named match
       case Seq(Single(v)) if v == generator.name => Vector.empty
-      case Seq(v) => Vector(s"generator '$v' is not the module '${generator.name}'")
+      case Seq(v) => Vector(s"generator '${v.toString}' is not the module '${generator.name}'")
       case other  =>
         Vector(s"expected one 'generator' parameter but got ${other.size}")
     val capable =
