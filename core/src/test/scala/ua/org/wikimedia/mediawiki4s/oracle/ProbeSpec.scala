@@ -109,6 +109,24 @@ class ProbeSpec extends AnyFlatSpec with Matchers:
     result.zeroOrEmptyAsNone shouldBe empty
   }
 
+  it should "find a list read as None when absent, also when its elements are read" in {
+    // Revisions.tags: with a tag in a sample the elements (`tags[]`) are read too; the list is still
+    // the key the field reads as none when it is absent.
+    val tags = Fields.optional[Vector[String]]("tags", Gate.anyOf("tags"))
+    def result(text: String) =
+      val sample = ujson.read(text)
+      val single = Claims.labels(tags).head
+      val unit = ClaimUnit("query+revisions", "tags", None, request, Claims.pages(rows(single)))
+      Probe(unit, Seq(sample), KeyPath.of(sample))
+    val tagged = result(
+      """{"query":{"pages":[{"revisions":[{"revid":5,"tags":[]},{"revid":6,"tags":["mw-x"]}]}]}}"""
+    )
+    tagged.reads should contain(path("query.pages[].revisions[].tags[]"))
+    tagged.absentAsNone shouldBe Set(path("query.pages[].revisions[].tags"))
+    result("""{"query":{"pages":[{"revisions":[{"revid":5,"tags":[]}]}]}}""").absentAsNone shouldBe
+      Set(path("query.pages[].revisions[].tags"))
+  }
+
   it should "find a read of a key whose every sample holds 0 or false" in {
     // Lenient readers, as ParamInfo's flags and AllDeletedRevisions' pageid are: a value of
     // another type or none reads as the 0 or false the samples hold.

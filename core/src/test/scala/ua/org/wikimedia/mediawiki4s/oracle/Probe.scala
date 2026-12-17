@@ -35,9 +35,10 @@ object Probe:
   /** Runs `unit.decode` on each sample, [[Seeded.strip]]ped of the observer's state key, and on
     * each alteration of each key path in `region` that the sample holds. An alteration that matches
     * nothing, and a sample whose own decoding fails, give no evidence. Only a leaf of `reads` can
-    * read as none: a path with a read path below it holds what is read (the rows, a nested object),
+    * read as none: a path with a read key below it holds what is read (the rows, a nested object),
     * and removing or emptying it empties a collection or reads its keys as absent, which is no
-    * reading of the path itself as none.
+    * reading of the path itself as none. Its own elements read (`tags[]` of a list of strings) are
+    * its value, not a key below it.
     */
   def apply(unit: ClaimUnit, samples: Seq[ujson.Value], region: Set[KeyPath]): ProbeResult =
     val decoded = samples.toVector.map(Seeded.strip).zipWithIndex.map { case (sample, index) =>
@@ -51,8 +52,12 @@ object Probe:
       case Decoded(_, _, Left(_))            => Vector.empty
     }
     val reads = observations.filter(_.outcome != Outcome.Same).map(_.path).toSet
-    val leaves =
-      reads.filterNot(path => reads.exists(other => other != path && path.isPrefixOf(other)))
+    // A read under a path's own wildcards (`tags[]`, `x{}`, `x[][]`) reads the path's elements, its
+    // value: the path is still a leaf. A read of a key below it (`revisions[].revid`) is not.
+    def keyBelow(path: KeyPath, other: KeyPath): Boolean =
+      other != path && path.isPrefixOf(other) &&
+        !other.segments.drop(path.segments.size).forall(KeyPath.Wildcards)
+    val leaves = reads.filterNot(path => reads.exists(keyBelow(path, _)))
     def asNone(alteration: Alteration, none: Any => Boolean): Set[KeyPath] =
       observations
         .filter(_.alteration == alteration)
