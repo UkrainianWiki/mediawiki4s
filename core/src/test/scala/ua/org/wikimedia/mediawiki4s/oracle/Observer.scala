@@ -94,16 +94,22 @@ final class Observer(
         merged <- answered(planned.request, "")
         shadowed <- answered(shadow, Observer.ShadowPrefix)
       yield Observer.labelled(merged, shadowed, rows, seeded)
+    // Another spec's write between a request and its shadow unaligns them: the pair is asked once
+    // more before it is given up as unaligned.
+    def again(rows: KeyPath, shadow: ApiRequest): Either[String, ujson.Value] =
+      for
+        second <- pair(rows, shadow)
+        body <- second.toRight(Observer.Unaligned)
+      yield body
+    def aligned(rows: KeyPath, shadow: ApiRequest): Either[String, ujson.Value] =
+      for
+        first <- pair(rows, shadow)
+        body <- first.fold(again(rows, shadow))(Right(_))
+      yield body
     val outcome = for body <- (module.rows, Observer.shadowOf(module, planned)) match
-        case (Some(rows), Some(shadow)) =>
-          // Another spec's write between a request and its shadow unaligns them: the pair is
-          // asked once more before it is given up as unaligned.
-          pair(rows, shadow).flatMap {
-            case Some(body) => Right(body)
-            case None       => pair(rows, shadow).flatMap(_.toRight(Observer.Unaligned))
-          }
-        case (Some(rows), None) => answered(planned.request, "").map(seeded.keep(_, rows))
-        case (None, _)          => answered(planned.request, "")
+        case (Some(rows), Some(shadow)) => aligned(rows, shadow)
+        case (Some(rows), None)         => answered(planned.request, "").map(seeded.keep(_, rows))
+        case (None, _)                  => answered(planned.request, "")
     yield Answer(module.path, reader, planned.shape, planned.request, planned.props, body)
     outcome.left.map(Refusal(module.path, reader, planned.shape, planned.request, _))
 
