@@ -26,6 +26,14 @@ object OracleContainer:
     */
   private def admin(): Wiki[Identity] = loggedIn(ContainerWiki.account)
 
+  /** One seeding for the specs of one JVM that only read it (`ObserverContainerSpec`,
+    * `ResponseOracleSpec`), made by the first that asks: sbt runs the suites side by side, and each
+    * seeding makes two anonymous edits, which MediaWiki 1.43 counts twice against an IP address's
+    * limit (8 per 60 s), so three seedings at once (with `SeedContainerSpec`'s) would wait out
+    * `ratelimited` retries for over a minute.
+    */
+  lazy val shared: Seeded = seed()
+
   /** Seeds a run named by the current second and a random suffix ([[Seeder.runId]]). */
   def seed(): Seeded =
     val anonymous = Wiki(ContainerWiki.config.copy(anonymousWrites = true), DefaultSyncBackend())

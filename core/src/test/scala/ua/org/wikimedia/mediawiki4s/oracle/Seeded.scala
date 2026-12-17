@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
-import java.time.Instant
+import java.time.{Duration, Instant}
 
 final case class StateId(name: String)
 
@@ -63,12 +63,18 @@ object Seeded:
       case (ujson.Obj(fields), Some(key)) => fields.get(key).fold(0)(rowCount(_, keys.drop(1)))
       case _                              => 0
 
+/** One of the seeding's waits for the wiki ([[Seeder.awaitNone]]): its kind and how long it took.
+  */
+final case class Waited(kind: String, took: Duration)
+
 /** What a run seeded: its prefix and how to tell a row's state.
   *
   * @param started
   *   when the seeding started: the lists that hold every run's rows (`logevents`, `recentchanges`,
   *   `allrevisions`) are read back to this, less [[Seeder.ClockMargin]] for the wiki's clock, so
   *   that a container seeded many times answers them no longer
+  * @param waits
+  *   the seeding's waits for the wiki, in order, which the report sums by kind
   */
 final case class Seeded(
     run: String,
@@ -79,7 +85,8 @@ final case class Seeded(
     changes: Map[Long, StateId],
     users: Map[String, StateId],
     targets: Map[StateId, Vector[String]],
-    started: Instant
+    started: Instant,
+    waits: Vector[Waited] = Vector.empty
 ):
 
   /** How far back the lists of every run's rows are read: [[started]] less [[Seeder.ClockMargin]].

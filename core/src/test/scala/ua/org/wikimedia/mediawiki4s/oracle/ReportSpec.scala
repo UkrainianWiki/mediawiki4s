@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
-import java.time.Instant
+import java.time.{Duration as JavaDuration, Instant}
 
 import java.nio.file.Files
 import java.nio.file.Path
@@ -507,4 +507,30 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       .linesIterator
       .filter(_.startsWith("- "))
       .toVector shouldBe Vector("- ordinary page: 12", "- missing user: 0")
+  }
+
+  it should "sum the seeding's waits by kind after the timings" in withDir { dir =>
+    val waits = Seq(
+      Waited("recentchanges", JavaDuration.ofMillis(300)),
+      Waited("search", JavaDuration.ofMillis(2000)),
+      Waited("recentchanges", JavaDuration.ofMillis(900))
+    )
+    Report.write(
+      dir,
+      Seq(observed),
+      Seq(probe),
+      Verdict(Vector.empty, Vector.empty),
+      timings.copy(waits = waits),
+      Seq.empty,
+      Seq.empty
+    )
+    val summary = Files.readString(dir.resolve(Report.Summary))
+    val section = summary.substring(
+      summary.indexOf("## Seeding waits (2)"),
+      summary.indexOf("## Failing")
+    )
+    section.linesIterator.filter(_.startsWith("- ")).toVector shouldBe Vector(
+      "- recentchanges: 2 waits, 1.2 s in all, the longest 0.9 s",
+      "- search: 1 waits, 2.0 s in all, the longest 2.0 s"
+    )
   }

@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.oracle
 import java.time.{Duration, Instant}
 
 import scala.annotation.tailrec
+import scala.collection.mutable.ArrayBuffer
 import scala.util.Random
 
 import sttp.shared.Identity
@@ -18,7 +19,8 @@ import ua.org.wikimedia.mediawiki4s.model.{
 }
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
-import ua.org.wikimedia.mediawiki4s.{ContainerWiki, Wiki}
+import ua.org.wikimedia.mediawiki4s.modules.generated.UnblockParams
+import ua.org.wikimedia.mediawiki4s.{ApiError, ContainerWiki, Wiki}
 
 /** Creates the states of [[Catalogue]] on the container's wiki through the typed writes, every
   * title under `Oracle {run}/`, and records which revisions, log entries, titles and accounts it
@@ -29,7 +31,12 @@ import ua.org.wikimedia.mediawiki4s.{ContainerWiki, Wiki}
   *   `hideuser`, which no bot password grant carries); it protects, deletes, hides, uploads and
   *   blocks, and reads back what a result does not carry
   * @param anonymous
-  *   never logged in, with `anonymousWrites`, for the IP address's edit
+  *   never logged in, with `anonymousWrites`, for the IP address's edits: two per run (the
+  *   [[Catalogue.IpEdit]] page and the first revision of [[Catalogue.DeletedIpEdit]]). MediaWiki
+  *   1.43 counts each anonymous edit twice against stock MediaWiki's limit for an IP address
+  *   (`$wgRateLimits['edit']['ip']`, 8 per 60 s, which the container keeps), so a run takes 4 of
+  *   the 8 and two seedings fit in one minute; a third waits out the pipeline's `ratelimited`
+  *   retries ([[OracleContainer.shared]])
   * @param editor
   *   `ExampleOracle`, the author of the pages
   * @param blocked
@@ -47,9 +54,12 @@ final class Seeder(
   import Catalogue.*
   import Seeder.*
 
+  /** The waits of this seeder's runs, in order (one seeder seeds one run). */
+  private val waited = ArrayBuffer.empty[Waited]
+
   /** Creates every state under "Oracle {run}/" and returns what it made. A container an earlier run
     * seeded is fine: the pages, revisions and log entries are made anew under the run's prefix, and
-    * the accounts, which persist, are blocked again (`reblock`).
+    * the accounts, which persist, are unblocked, edit once and are blocked again.
     */
   def seed(run: String): Seeded =
     val started = Instant.now
@@ -153,7 +163,18 @@ final class Seeder(
     awaitPurge(pageTitles, started)
     awaitIndex(prefix)
     val changes = changesOf(all.revisions, all.logs, started)
-    Seeded(run, prefix, all.titles, all.revisions, all.logs, changes, users, all.targets, started)
+    Seeded(
+      run,
+      prefix,
+      all.titles,
+      all.revisions,
+      all.logs,
+      changes,
+      users,
+      all.targets,
+      started,
+      waited.toVector
+    )
 
   /** One saved edit's revision id. */
   private def save(wiki: Wiki[Identity], title: String, text: String): Long =
@@ -210,8 +231,11 @@ final class Seeder(
     def unwritten(): Vector[Long] =
       val written = admin.pager(RecentChanges(RecentChanges.ids, params)).all.flatMap(_.revid)
       revisions.filterNot(written.contains)
-    awaitNone(s"rows of recentchanges of $title", PurgeTimeout, PurgeInterval, Clock, Sleep)(
-      unwritten
+    waited += Waited(
+      UnwrittenChanges,
+      awaitNone(s"rows of recentchanges of $title", PurgeTimeout, PurgeInterval, Clock, Sleep)(
+        unwritten
+      )
     )
     admin.call(Delete(title, Reason)) match
       case DeleteResult.Deleted(_, logId) => logId
@@ -329,8 +353,17 @@ final class Seeder(
         .flatMap(_.title)
         .filter(deleted)
         .distinct
-    awaitNone("rows of recentchanges of deleted pages", PurgeTimeout, PurgeInterval, Clock, Sleep)(
-      left
+    waited += Waited(
+      DeletedChanges,
+      awaitNone(
+        "rows of recentchanges of deleted pages",
+        PurgeTimeout,
+        PurgeInterval,
+        Clock,
+        Sleep
+      )(
+        left
+      )
     )
 
   /** Waits until the search finds every page under `prefix` in the main namespace (the index is
@@ -342,14 +375,17 @@ final class Seeder(
     def left(): Vector[String] =
       val found = admin.pager(Search(prefix, Search.page)).all.map(_.title).toSet
       pages.filterNot(found)
-    awaitNone(
-      "pages of the run the search does not find",
-      SearchTimeout,
-      PurgeInterval,
-      Clock,
-      Sleep
-    )(
-      left
+    waited += Waited(
+      SearchIndex,
+      awaitNone(
+        "pages of the run the search does not find",
+        SearchTimeout,
+        PurgeInterval,
+        Clock,
+        Sleep
+      )(
+        left
+      )
     )
 
   /** Purges the pages with a links update, so the link tables hold every seeded link before the
@@ -405,12 +441,14 @@ final class Seeder(
     val name = wiki.session.userInfo.name
     Account(state, name, Made.target(state, name))
 
-  /** The account `wiki` is logged in as: it saves `title` unless an earlier run blocked it (or a
-    * run seeding at the same time blocks it between the check and the save), then it is blocked
-    * (again) with `block`, its reason naming the run so that the reblock differs from an earlier
-    * run's block (MediaWiki refuses a reblock equal to the block in place as `alreadyblocked`,
-    * which is tolerated: the block in place stands); every revision the account ever made is in its
-    * state, and so is the newest block entry.
+  /** The account `wiki` is logged in as, which persists across runs: unblocked when an earlier run
+    * left it blocked (an account found unblocked is fine), it saves `title`, then it is blocked
+    * again with `block` (`hidename` too for the hidden account, which hides the new edit's name
+    * with the older ones), its reason naming the run. So every run has a revision of the account
+    * inside its own window ([[Seeded.since]]), which the bounded lists read, whatever earlier runs
+    * did. Only this run's revision and the newest block entry are in its state; the earlier runs'
+    * revisions are rows the run did not seed. A block in place equal to the new one
+    * (`alreadyblocked`, a run seeding at the same time) is tolerated: it stands.
     */
   private def blockedAccount(
       state: StateId,
@@ -420,14 +458,20 @@ final class Seeder(
       run: String
   ): Account =
     val name = wiki.session.userInfo.name
+    // A run seeding at the same time may block the account again between the unblock and the
+    // save: the save is tried again after another unblock, a bounded number of times.
+    def attempt(): Option[Long] =
+      if isBlocked(name) then unblock(name)
+      try Some(save(wiki, title, "An edit before the block."))
+      catch
+        case _: EditError.Blocked => None
     // The page is the account's, not a target: its state's rows are selected by the name.
-    val edited =
-      if isBlocked(name) then Made.empty
-      else
-        try
-          val revision = save(wiki, title, "An edit before the block.")
-          Made(Map(title -> state), Map(revision -> state), Map.empty, Map.empty)
-        catch case _: EditError.Blocked => Made.empty
+    val revision = Iterator
+      .continually(attempt())
+      .take(BlockedAttempts)
+      .collectFirst { case Some(saved) => saved }
+      .getOrElse(throw IllegalStateException(s"$name stayed blocked: no edit of this run"))
+    val edited = Made(Map(title -> state), Map(revision -> state), Map.empty, Map.empty)
     val reblock = block.user(name).expiry(Infinite).reblock().reason(s"$Reason $run")
     try
       admin.call(Block(reblock)) match
@@ -435,9 +479,16 @@ final class Seeder(
         case other => throw IllegalStateException(s"$name was not blocked: $other")
     catch case _: BlockError.AlreadyBlocked => ()
     val log = latestBlock(state, name)
-    val contributions = admin.pager(UserContribs.byUser(name, UserContribs.ids)).all
-    val revisions = Made(Map.empty, contributions.map(_.revid -> state).toMap, Map.empty, Map.empty)
-    Account(state, name, Vector(edited, log, revisions, Made.target(state, name)).reduce(_ ++ _))
+    Account(state, name, Vector(edited, log, Made.target(state, name)).reduce(_ ++ _))
+
+  /** Lifts the block an earlier run left on `name`. No typed binding of `unblock` exists, so its
+    * generated params go through the raw tier (`wiki.request`; the session fills the csrf token). A
+    * refusal is tolerated when the account is found unblocked after it (a run seeding at the same
+    * time lifted it first).
+    */
+  private def unblock(name: String): Unit =
+    try admin.request(UnblockParams().user(name).reason(Reason).toRequest)
+    catch case _: ApiError if !isBlocked(name) => ()
 
   /** The newest entry of the user page's logs, which the block just wrote: a block or a suppression
     * entry of a block or a reblock, else it fails.
@@ -469,6 +520,16 @@ object Seeder:
   val PurgeTimeout: Duration = Duration.ofSeconds(30)
   val PurgeInterval: Duration = Duration.ofMillis(200)
 
+  /** The kinds of [[Waited]]: recentchanges holding a page's edits before its deletion, no row left
+    * of the deleted pages' edits, the search index holding the run's pages.
+    */
+  val UnwrittenChanges = "recentchanges rows of a page before its deletion"
+  val DeletedChanges = "recentchanges rows of the deleted pages gone"
+  val SearchIndex = "search index holding the run's pages"
+
+  /** How many times a reused account is unblocked for its edit before the seeding gives up. */
+  val BlockedAttempts = 3
+
   /** How long the seeding waits for the search index to hold the run's pages. */
   val SearchTimeout: Duration = Duration.ofSeconds(30)
 
@@ -484,8 +545,9 @@ object Seeder:
       interval: Duration,
       now: () => Instant,
       sleep: Duration => Unit
-  )(left: () => Vector[A]): Unit =
-    val deadline = now().plus(timeout)
+  )(left: () => Vector[A]): Duration =
+    val start = now()
+    val deadline = start.plus(timeout)
     @tailrec def poll(): Unit =
       val rest = left()
       if rest.nonEmpty then
@@ -494,6 +556,7 @@ object Seeder:
           poll()
         else throw IllegalStateException(s"$what still left after $timeout: ${rest.mkString(", ")}")
     poll()
+    Duration.between(start, now())
 
   /** Edits and moves for sysops only. */
   val Protections: Seq[(String, String)] = Seq("edit" -> "sysop", "move" -> "sysop")

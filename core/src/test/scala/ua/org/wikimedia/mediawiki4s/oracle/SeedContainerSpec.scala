@@ -250,4 +250,25 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
     )("users").arr.map(user => user("name").str -> user.obj).toMap
     users(blocked).contains("blockid") shouldBe true
     users(hidden).get("missing") shouldBe Some(ujson.True)
+
+    // Each run edits once as each blocked account between unblocking and blocking it again, so the
+    // lists read back to the seeding's start hold a row of both: one revision of this run each, by
+    // the account, which the admin sees (the hidden account's name is hidden from others).
+    for (state, name) <- Vector(Catalogue.Blocked -> blocked, Catalogue.HiddenUser -> hidden) do
+      withClue(state) {
+        val ids = seeded.revisions.collect { case (id, `state`) => id }.toVector
+        ids should have size 1
+        val revision = admin
+          .request(
+            ApiRequest(
+              "query",
+              "prop" -> Multi(Seq("revisions")),
+              "revids" -> Multi(ids.map(_.toString)),
+              "rvprop" -> Multi(Seq("ids", "timestamp", "user"))
+            )
+          )
+          .body("query")("pages")(0)("revisions")(0)
+        revision("user").str shouldBe name
+        Instant.parse(revision("timestamp").str).isBefore(seeded.since) shouldBe false
+      }
   }

@@ -19,7 +19,7 @@ class ObserverContainerSpec extends AnyFlatSpec with Matchers:
   private val SuppressReadRights =
     Set("hideuser", "viewsuppressed", "suppressionlog", "deletedhistory", "deletedtext")
 
-  private lazy val seeded = OracleContainer.seed()
+  private lazy val seeded = OracleContainer.shared
   private lazy val readers = OracleContainer.readers()
   private lazy val observer = Observer(readers)
 

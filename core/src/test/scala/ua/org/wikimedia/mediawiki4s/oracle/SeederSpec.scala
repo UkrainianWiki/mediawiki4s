@@ -54,7 +54,7 @@ class SeederSpec extends AnyFlatSpec with Matchers:
     private val pauses = ArrayBuffer.empty[Duration]
     def reads: Int = count.get
     def sleeps: Vector[Duration] = pauses.toVector
-    def await(timeout: Duration, interval: Duration): Unit =
+    def await(timeout: Duration, interval: Duration): Duration =
       Seeder.awaitNone("rows of deleted pages", timeout, interval, () => clock.get, sleep)(read)
     private def read(): Vector[String] = answers(math.min(count.getAndIncrement, answers.size - 1))
     private def sleep(pause: Duration): Unit =
@@ -73,7 +73,7 @@ class SeederSpec extends AnyFlatSpec with Matchers:
 
   it should "read again after each interval until nothing is left" in {
     val poll = Poll(Vector(Vector("Oracle 12/Deleted"), Vector("Oracle 12/Deleted"), Vector.empty))
-    poll.await(timeout, interval)
+    poll.await(timeout, interval) shouldBe interval.multipliedBy(2)
     poll.reads shouldBe 3
     poll.sleeps shouldBe Vector(interval, interval)
   }

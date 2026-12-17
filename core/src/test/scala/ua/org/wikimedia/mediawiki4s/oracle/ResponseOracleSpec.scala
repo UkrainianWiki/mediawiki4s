@@ -30,7 +30,7 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
   )
 
   private lazy val outcome: Outcome =
-    val seeding = timed(OracleContainer.seed())
+    val seeding = timed(OracleContainer.shared)
     val seeded = seeding.value
     val observer = Observer(OracleContainer.readers())
     val modules = OracleModules.all
@@ -59,7 +59,7 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
       runs.map(_.observed),
       runs.flatMap(_.probes),
       OracleRun.verdict(runs, probing.value.stale),
-      Timings(seeding.took, observing.took, probing.took),
+      Timings(seeding.took, observing.took, probing.took, seeded.waits),
       runs.flatMap(_.observation.refusals),
       probing.value.states
     )

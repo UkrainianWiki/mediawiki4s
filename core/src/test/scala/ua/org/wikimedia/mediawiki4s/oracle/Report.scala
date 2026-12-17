@@ -11,7 +11,8 @@ import ua.org.wikimedia.mediawiki4s.query.Gate
 final case class Timings(
     seeding: FiniteDuration,
     observing: FiniteDuration,
-    probing: FiniteDuration
+    probing: FiniteDuration,
+    waits: Seq[Waited] = Seq.empty
 )
 
 object Report:
@@ -123,8 +124,22 @@ object Report:
     case Some(Gate.Always)    => ujson.Str("always")
     case Some(Gate.AnyOf(ps)) => ujson.Arr.from(ps.sorted)
 
+  /** One line per kind of wait, in the order of its first wait: how many, their total and the
+    * longest.
+    */
+  private def waitLines(waits: Seq[Waited]): Vector[String] =
+    waits.map(_.kind).distinct.toVector.map { kind =>
+      val took = waits.filter(_.kind == kind).map(_.took.toMillis)
+      s"- $kind: ${took.size} waits, ${millis(took.sum)} in all, the longest ${millis(took.max)}"
+    }
+
+  private def millis(count: Long): String =
+    "%.1f s".formatLocal(Locale.ROOT, count / MillisPerSecond)
+
+  private val MillisPerSecond = 1000.0
+
   private def seconds(duration: FiniteDuration): String =
-    "%.1f s".formatLocal(Locale.ROOT, duration.toMillis / 1000.0)
+    millis(duration.toMillis)
 
   private def sortKey(finding: Finding): String = describe(finding)
 
@@ -186,6 +201,10 @@ object Report:
       s"- seeding: ${seconds(timings.seeding)}",
       s"- observing: ${seconds(timings.observing)}",
       s"- probing: ${seconds(timings.probing)}",
+      "",
+      s"## Seeding waits (${waitLines(timings.waits).size})",
+      ""
+    ) ++ waitLines(timings.waits) ++ Vector(
       "",
       s"## Failing findings (${failing.size})",
       ""
