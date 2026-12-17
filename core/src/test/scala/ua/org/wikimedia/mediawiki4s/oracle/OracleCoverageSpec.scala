@@ -210,12 +210,14 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     byPath("query+logevents").baseline(seeded) shouldBe None
   }
 
-  it should "name the maps of siteinfo and userinfo, and none of another module" in {
+  it should "name the maps of siteinfo, userinfo and imageinfo, and none of another module" in {
     byPath("query+siteinfo").maps shouldBe Set(KeyPath.parse("query.namespaces"))
     byPath("query+userinfo").maps.map(_.show) shouldBe
       Set("query.userinfo.ratelimits", "query.userinfo.ratelimits{}")
+    byPath("query+imageinfo").maps shouldBe
+      Set(KeyPath.parse("query.pages[].imageinfo[].extmetadata"))
     OracleModules.all
-      .filterNot(module => Set("query+siteinfo", "query+userinfo")(module.path))
+      .filterNot(module => Set("query+siteinfo", "query+userinfo", "query+imageinfo")(module.path))
       .filter(_.maps.nonEmpty) shouldBe empty
   }
 

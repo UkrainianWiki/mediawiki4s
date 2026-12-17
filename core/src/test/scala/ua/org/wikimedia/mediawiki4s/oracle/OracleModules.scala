@@ -136,14 +136,16 @@ object OracleModules:
 
   /** The objects keyed by data, by module ([[OracleModule.maps]]): `siteinfo`'s namespaces by id
     * (`ApiQuerySiteinfo::appendNamespaces`), `userinfo`'s rate limits by action, then by the group
-    * they apply to (`ApiQueryUserInfo::getRateLimits`).
+    * they apply to (`ApiQueryUserInfo::getRateLimits`), and `imageinfo`'s extended metadata by
+    * field name (`FormatMetadata::fetchExtendedMetadata`, read as a `Map`).
     */
   private val Maps: Map[String, Set[KeyPath]] = Map(
     SiteInfoParams.meta.path -> Set(KeyPath.parse("query.namespaces")),
     UserInfoParams.meta.path -> Set(
       KeyPath.parse("query.userinfo.ratelimits"),
       KeyPath.parse("query.userinfo.ratelimits{}")
-    )
+    ),
+    ImageInfoParams.meta.path -> Set(KeyPath.parse("query.pages[].imageinfo[].extmetadata"))
   )
 
   private def mapsOf(meta: ModuleMeta): Set[KeyPath] = Maps.getOrElse(meta.path, Set.empty)
