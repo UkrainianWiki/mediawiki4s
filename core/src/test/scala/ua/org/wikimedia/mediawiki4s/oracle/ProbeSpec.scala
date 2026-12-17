@@ -127,6 +127,17 @@ class ProbeSpec extends AnyFlatSpec with Matchers:
       Set(path("query.pages[].revisions[].tags"))
   }
 
+  it should "not take the rows for read as none when a field reads only their elements" in {
+    // A flag none of whose rows carries its key reads the rows (`revisions[]`), not a key of them;
+    // removing the rows empties the page's list, which is no reading of `revisions` as none.
+    val sample = ujson.read("""{"query":{"pages":[{"revisions":[{"revid":5},{"revid":6}]}]}}""")
+    val single = Claims.labels(fields).find(Claims.label(_) == "minor").get
+    val unit = ClaimUnit("query+revisions", "minor", None, request, Claims.pages(rows(single)))
+    val result = Probe(unit, Seq(sample), KeyPath.of(sample))
+    result.reads should contain(path("query.pages[].revisions[]"))
+    result.absentAsNone shouldBe empty
+  }
+
   it should "find a read of a key whose every sample holds 0 or false" in {
     // Lenient readers, as ParamInfo's flags and AllDeletedRevisions' pageid are: a value of
     // another type or none reads as the 0 or false the samples hold.

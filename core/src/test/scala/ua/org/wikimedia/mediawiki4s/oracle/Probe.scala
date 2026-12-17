@@ -37,8 +37,8 @@ object Probe:
     * nothing, and a sample whose own decoding fails, give no evidence. Only a leaf of `reads` can
     * read as none: a path with a read key below it holds what is read (the rows, a nested object),
     * and removing or emptying it empties a collection or reads its keys as absent, which is no
-    * reading of the path itself as none. Its own elements read (`tags[]` of a list of strings) are
-    * its value, not a key below it.
+    * reading of the path itself as none. Its own scalar elements read (`tags[]` of a list of
+    * strings) are its value, not a key below it; elements that are rows are not.
     */
   def apply(unit: ClaimUnit, samples: Seq[ujson.Value], region: Set[KeyPath]): ProbeResult =
     val decoded = samples.toVector.map(Seeded.strip).zipWithIndex.map { case (sample, index) =>
@@ -52,11 +52,18 @@ object Probe:
       case Decoded(_, _, Left(_))            => Vector.empty
     }
     val reads = observations.filter(_.outcome != Outcome.Same).map(_.path).toSet
-    // A read under a path's own wildcards (`tags[]`, `x{}`, `x[][]`) reads the path's elements, its
-    // value: the path is still a leaf. A read of a key below it (`revisions[].revid`) is not.
+    // A read of a path's own scalar elements (`tags[]` of a list of strings, `x{}` of a map of
+    // numbers) reads its value: the path is still a leaf. A read of a key below it
+    // (`revisions[].revid`), or of elements that are rows (`revisions[]` of objects), is not.
+    val stripped = samples.toVector.map(Seeded.strip)
+    def scalars(path: KeyPath): Boolean =
+      stripped.flatMap(KeyPath.at(_, path)).forall {
+        case _: ujson.Obj | _: ujson.Arr => false
+        case _                           => true
+      }
     def keyBelow(path: KeyPath, other: KeyPath): Boolean =
       other != path && path.isPrefixOf(other) &&
-        !other.segments.drop(path.segments.size).forall(KeyPath.Wildcards)
+        !(other.segments.drop(path.segments.size).forall(KeyPath.Wildcards) && scalars(other))
     val leaves = reads.filterNot(path => reads.exists(keyBelow(path, _)))
     def asNone(alteration: Alteration, none: Any => Boolean): Set[KeyPath] =
       observations
