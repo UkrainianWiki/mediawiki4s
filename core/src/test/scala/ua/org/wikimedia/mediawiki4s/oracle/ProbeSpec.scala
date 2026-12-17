@@ -89,6 +89,58 @@ class ProbeSpec extends AnyFlatSpec with Matchers:
     probe("content").reads should contain(path("query.pages[].revisions[].slots.main.content"))
   }
 
+  it should "take as none only the leaf a computed field reads, not the objects above it" in {
+    val result = probe("content")
+    result.reads should contain allOf (
+      path("query.pages[].revisions[].slots"),
+      path("query.pages[].revisions[].slots.main")
+    )
+    result.absentAsNone shouldBe Set(path("query.pages[].revisions[].slots.main.content"))
+  }
+
+  it should "keep no rows container of a wrapper model in absentAsNone" in {
+    val single = Claims.labels(fields).find(Claims.label(_) == "user").get
+    val grouped = ujson.read(
+      """{"query":{"allrevisions":[{"title":"Oracle 1/A",
+        |"revisions":[{"revid":5,"user":"ExampleOracle"}]}]}}""".stripMargin
+    )
+    val call = ListModule("allrevisions", Vector.empty[(String, ParamValue)]) { item =>
+      Group(item("title").str, single.decodeArray(item, "revisions"))
+    }
+    val unit = ClaimUnit("query+allrevisions", "user", None, request, Claims.batch(call))
+    val result = Probe(unit, Seq(grouped), KeyPath.of(grouped))
+    result.absentAsNone shouldBe Set(path("query.allrevisions[].revisions[].user"))
+    result.reads should contain(path("query.allrevisions[].revisions"))
+  }
+
+  it should "keep a leaf object read as none when empty" in {
+    val marks = Fields.computed("marks", Gate.Always) { obj =>
+      obj.value.get("marks").filter(_.obj.nonEmpty).map(_ => true)
+    }
+    val sample = ujson.read(
+      """{"query":{"pages":[{"revisions":[{"revid":5,"marks":{"a":1,"b":2}}]}]}}"""
+    )
+    val single = Claims.labels(marks).head
+    val unit = ClaimUnit("query+revisions", "marks", None, request, Claims.pages(rows(single)))
+    val result = Probe(unit, Seq(sample), KeyPath.of(sample))
+    result.zeroOrEmptyAsNone shouldBe Set(path("query.pages[].revisions[].marks"))
+    result.absentAsNone shouldBe Set(path("query.pages[].revisions[].marks"))
+  }
+
+  it should "take a key one sample fails without as required, not as none" in {
+    val x = Fields.computed("x", Gate.Always) { obj =>
+      require(obj.value.contains("x") || !obj.value.contains("strict"), "x is absent")
+      obj.value.get("x").map(_.num)
+    }
+    val lenient = ujson.read("""{"query":{"pages":[{"revisions":[{"x":1}]}]}}""")
+    val strict = ujson.read("""{"query":{"pages":[{"revisions":[{"x":1,"strict":true}]}]}}""")
+    val single = Claims.labels(x).head
+    val unit = ClaimUnit("query+revisions", "x", None, request, Claims.pages(rows(single)))
+    val result = Probe(unit, Seq(lenient, strict), KeyPath.of(lenient) ++ KeyPath.of(strict))
+    result.requires shouldBe Set(path("query.pages[].revisions[].x"))
+    result.absentAsNone shouldBe empty
+  }
+
   it should "read the keys that hold the rows without taking them as none" in {
     val result = probe("user")
     result.reads should contain allOf (
@@ -144,10 +196,20 @@ class ProbeSpec extends AnyFlatSpec with Matchers:
       Vector("first", "second", "third")
   }
 
-  it should "find the selections of a real binding once per label" in {
-    val labels = Claims.selections(Revisions, Claims.Composites).map(Claims.label)
-    labels should contain allOf ("revid", "parentid", "user", "content")
-    labels.distinct shouldBe labels
+  it should "find the selections of a real binding once per label and gate" in {
+    val singles = Claims.selections(Revisions, Claims.Composites)
+    singles.map(Claims.label) should contain allOf ("revid", "parentid", "user", "content")
+    val claims = singles.map(single => Claims.label(single) -> Claims.gate(single))
+    claims.distinct shouldBe claims
+  }
+
+  it should "keep a label under another gate as a selection of its own" in {
+    Claims
+      .selections(Gated, Claims.Composites)
+      .map(single => Claims.label(single) -> Claims.gate(single)) shouldBe Vector(
+      "sitelinks" -> Gate.anyOf("sitelinks"),
+      "sitelinks" -> Gate.anyOf("sitelinks/urls")
+    )
   }
 
   "Claims.call" should "decode a whole body through the call" in {
@@ -168,6 +230,18 @@ object ProbeSpec:
       def params: Vector[(String, ParamValue)] = Vector.empty
       def decode(page: ujson.Obj): Vector[Any] = single.decodeArray(page, "revisions")
       def merge(earlier: Vector[Any], later: Vector[Any]): Vector[Any] = earlier ++ later
+
+  /** A wrapper model holding rows, as `PageRevisions` does. */
+  final case class Group(title: String, revisions: Vector[Any])
+
+  /** A binding object with one label under two gates, and an exact duplicate of one of them. */
+  object Gated:
+    val sitelinks: Fields["sitelinks" *: EmptyTuple, Option[ujson.Value] *: EmptyTuple] =
+      Fields.optional[ujson.Value]("sitelinks", Gate.anyOf("sitelinks"))
+    val sitelinksAgain: Fields["sitelinks" *: EmptyTuple, Option[ujson.Value] *: EmptyTuple] =
+      Fields.optional[ujson.Value]("sitelinks", Gate.anyOf("sitelinks"))
+    val sitelinksUrls: Fields["sitelinks" *: EmptyTuple, Option[ujson.Value] *: EmptyTuple] =
+      Fields.optional[ujson.Value]("sitelinks", Gate.anyOf("sitelinks/urls"))
 
   /** A binding object: three single fields in two selections and a composite. */
   object Binding:

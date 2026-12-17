@@ -39,8 +39,10 @@ object Claims:
   def label(single: Fields[Tuple, Tuple]): String = only(single).label
 
   /** The public `Fields` values of a binding object (zero-argument methods returning Fields), in
-    * the order of their names, split into single fields, one per label (the first selection that
-    * names a label claims it), skipping the names in `composites`.
+    * the order of their names, split into single fields, skipping the names in `composites`. One
+    * single field is kept per distinct label and gate: the same label under another gate (a
+    * `sitelinks` and a `sitelinks/urls` selection) is a claim of its own, and of exact duplicates
+    * the first by method name is kept.
     */
   def selections(binding: AnyRef, composites: Set[String]): Vector[Fields[Tuple, Tuple]] =
     val singles = binding.getClass.getMethods.toVector
@@ -52,7 +54,7 @@ object Claims:
           case _                    => Vector.empty
       }
     singles.foldLeft(Vector.empty[Fields[Tuple, Tuple]]) { (kept, single) =>
-      if kept.exists(label(_) == label(single)) then kept else kept :+ single
+      if kept.exists(same(_, single)) then kept else kept :+ single
     }
 
   /** A decoder over an answer body: every page object of `query.pages` through `module.decode`, as
@@ -75,6 +77,9 @@ object Claims:
   /** A whole answer as one complete batch: no warnings and no continuation. */
   private def answer(body: ujson.Value): ApiResponse =
     ApiResponse(body, Nil, None, batchComplete = true)
+
+  private def same(one: Fields[Tuple, Tuple], other: Fields[Tuple, Tuple]): Boolean =
+    label(one) == label(other) && gate(one) == gate(other)
 
   private def only(single: Fields[Tuple, Tuple]): Fields.Spec =
     single.specs match

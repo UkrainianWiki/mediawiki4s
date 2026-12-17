@@ -9,11 +9,10 @@ import scala.util.control.NonFatal
   * @param requires
   *   the paths whose removal fails the decode
   * @param absentAsNone
-  *   the paths whose removal never fails, changes the result, and changes only values that stand
-  *   for none (`ValueDiff.isNone`), the rows kept
+  *   the leaves of `reads` (no other read path below them) whose removal never fails, changes the
+  *   result, and changes only values that stand for none (`ValueDiff.isNone`)
   * @param zeroOrEmptyAsNone
-  *   the paths that 0, or an empty value, turns into `None` or `false` without failing, the rows
-  *   kept; never a path that holds an object
+  *   the leaves of `reads` that 0, or an empty value, turns into `None` or `false` without failing
   * @param failures
   *   the decode failures of the unaltered samples, `sample {index}: {error}`
   * @param samples
@@ -33,7 +32,9 @@ object Probe:
 
   /** Runs `unit.decode` on each sample and on each alteration of each key path in `region` that the
     * sample holds. An alteration that matches nothing, and a sample whose own decoding fails, give
-    * no evidence.
+    * no evidence. Only a leaf of `reads` can read as none: a path with a read path below it holds
+    * what is read (the rows, a nested object), and removing or emptying it empties a collection or
+    * reads its keys as absent, which is no reading of the path itself as none.
     */
   def apply(unit: ClaimUnit, samples: Seq[ujson.Value], region: Set[KeyPath]): ProbeResult =
     val decoded = samples.toVector.zipWithIndex.map { case (sample, index) =>
@@ -46,38 +47,40 @@ object Probe:
       case Decoded(_, sample, Right(before)) => observe(unit, sample, before, region)
       case Decoded(_, _, Left(_))            => Vector.empty
     }
-    def outcomes(alteration: Alteration, of: Vector[Observation]): Map[KeyPath, Vector[Outcome]] =
-      of.filter(_.alteration == alteration).groupMap(_.path)(_.outcome)
-    // 0 or an empty value stands for none only in place of a scalar or an array: an emptied object
-    // (a row, a nested object) reads its fields as absent, which is no reading of 0 or ""
-    val notObjects = observations.filterNot(_.holdsObject)
+    val reads = observations.filter(_.outcome != Outcome.Same).map(_.path).toSet
+    val leaves =
+      reads.filterNot(path => reads.exists(other => other != path && path.isPrefixOf(other)))
+    def asNone(alteration: Alteration, none: Any => Boolean): Set[KeyPath] =
+      observations
+        .filter(_.alteration == alteration)
+        .groupMap(_.path)(_.outcome)
+        .collect {
+          case (path, seen)
+              if leaves(path) && seen.exists(changed) && seen.forall(meansNone(_, none)) =>
+            path
+        }
+        .toSet
     ProbeResult(
       unit = unit,
-      reads = observations.filter(_.outcome != Outcome.Same).map(_.path).toSet,
-      requires = observations.collect {
-        case Observation(path, Alteration.Remove, Outcome.Failed, _) => path
+      reads = reads,
+      requires = observations.collect { case Observation(path, Alteration.Remove, Outcome.Failed) =>
+        path
       }.toSet,
-      absentAsNone = asNone(outcomes(Alteration.Remove, observations), ValueDiff.isNone),
-      zeroOrEmptyAsNone = asNone(outcomes(Alteration.SetZero, notObjects), denotesNone) ++
-        asNone(outcomes(Alteration.SetEmpty, notObjects), denotesNone),
+      absentAsNone = asNone(Alteration.Remove, ValueDiff.isNone),
+      zeroOrEmptyAsNone =
+        asNone(Alteration.SetZero, denotesNone) ++ asNone(Alteration.SetEmpty, denotesNone),
       failures = failures,
       samples = samples.size
     )
 
   private final case class Decoded(index: Int, sample: ujson.Value, result: Either[Throwable, Any])
 
-  /** One alteration's outcome; `holdsObject` when the sample holds an object at the path. */
-  private final case class Observation(
-      path: KeyPath,
-      alteration: Alteration,
-      outcome: Outcome,
-      holdsObject: Boolean
-  )
+  private final case class Observation(path: KeyPath, alteration: Alteration, outcome: Outcome)
 
   private enum Outcome:
     case Failed
     case Same
-    case Changed(changes: Vector[(Any, Any)], rowsKept: Boolean)
+    case Changed(changes: Vector[(Any, Any)])
 
   private def attempt(decode: ujson.Value => Any, body: ujson.Value): Either[Throwable, Any] =
     try Right(decode(body))
@@ -90,40 +93,26 @@ object Probe:
       region: Set[KeyPath]
   ): Vector[Observation] =
     for
-      path <- region.toVector
-      values = KeyPath.at(sample, path) if values.nonEmpty
-      holdsObject = values.exists(JsonType.of(_) == JsonType.Object)
+      path <- region.toVector if KeyPath.at(sample, path).nonEmpty
       alteration <- Alteration.values.toVector
       altered <- Alteration(sample, path, alteration).toVector
-    yield Observation(path, alteration, outcome(before, attempt(unit.decode, altered)), holdsObject)
+    yield Observation(path, alteration, outcome(before, attempt(unit.decode, altered)))
 
   private def outcome(before: Any, after: Either[Throwable, Any]): Outcome = after match
     case Left(_)      => Outcome.Failed
     case Right(value) =>
       val changes = ValueDiff.changes(before, value)
-      if changes.isEmpty then Outcome.Same else Outcome.Changed(changes, rowsKept(before, value))
-
-  /** The paths whose every outcome is unchanged or a change, the rows kept, of values only to ones
-    * `none` holds for, with at least one change.
-    */
-  private def asNone(
-      outcomes: Map[KeyPath, Vector[Outcome]],
-      none: Any => Boolean
-  ): Set[KeyPath] =
-    outcomes.collect {
-      case (path, seen) if seen.exists(changed) && seen.forall(meansNone(_, none)) =>
-        path
-    }.toSet
+      if changes.isEmpty then Outcome.Same else Outcome.Changed(changes)
 
   private def changed(outcome: Outcome): Boolean = outcome match
-    case Outcome.Changed(_, _) => true
-    case _                     => false
+    case Outcome.Changed(_) => true
+    case _                  => false
 
+  /** Unchanged, or changed only to values `none` holds for (each change's after side). */
   private def meansNone(outcome: Outcome, none: Any => Boolean): Boolean = outcome match
-    case Outcome.Failed                     => false
-    case Outcome.Same                       => true
-    case Outcome.Changed(changes, rowsKept) =>
-      rowsKept && changes.forall { case (_, after) => none(after) }
+    case Outcome.Failed           => false
+    case Outcome.Same             => true
+    case Outcome.Changed(changes) => changes.forall { case (_, after) => none(after) }
 
   /** What a decoder gives for none: an empty string or collection read from "" or [] is the value
     * passed through, not a reading of it as none.
@@ -131,13 +120,3 @@ object Probe:
   private def denotesNone(value: Any): Boolean = value match
     case None | false => true
     case _            => false
-
-  /** Whether the collections that hold the rows kept their sizes down to the rows (the first
-    * Products): removing or emptying a key that holds rows loses rows, which is not a value read as
-    * none.
-    */
-  private def rowsKept(before: Any, after: Any): Boolean = (before, after) match
-    case (Some(b), Some(a))               => rowsKept(b, a)
-    case (b: Iterable[?], a: Iterable[?]) =>
-      b.sizeIs == a.size && b.iterator.zip(a.iterator).forall { case (bi, ai) => rowsKept(bi, ai) }
-    case _ => true
