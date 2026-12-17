@@ -19,6 +19,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     titles = Map("Oracle 1/A" -> Visible),
     revisions = Map(5L -> Visible, 6L -> Hidden),
     logs = Map.empty,
+    changes = Map.empty,
     users = Map.empty,
     targets = Map.empty
   )

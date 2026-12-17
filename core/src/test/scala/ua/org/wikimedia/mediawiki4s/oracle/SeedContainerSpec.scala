@@ -122,6 +122,25 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
         Some(Vector(flag))
     }
 
+    // The anonymous reader's row of recentchanges for the entry whose action is hidden carries no
+    // title and no logid: only its rcid, which the seeding recorded, tells its state.
+    val actionHiddenChange =
+      seeded.changes.collect { case (rcid, Catalogue.ActionHidden) => rcid }.toVector match
+        case Vector(rcid) => rcid
+        case other        => fail(s"not one change of ${Catalogue.ActionHidden}: $other")
+    val changes = query(
+      reader,
+      "list" -> Multi(Seq("recentchanges")),
+      "rctype" -> Multi(Seq("log")),
+      "rcprop" -> Multi(Seq("ids", "title", "loginfo")),
+      "rclimit" -> Single("max")
+    )("recentchanges").arr.toVector
+    val hiddenChange = changes.find(_("rcid").num.toLong == actionHiddenChange).map(_.obj)
+    hiddenChange.flatMap(_.get("actionhidden")) shouldBe Some(ujson.True)
+    hiddenChange.exists(row => row.contains("title") || row.contains("logid")) shouldBe false
+    seeded.stateOf(ujson.Obj.from(hiddenChange.toVector.flatten)) shouldBe
+      Some(Catalogue.ActionHidden)
+
     val hiddenUser =
       seeded.revisions.collect { case (id, Catalogue.UserHidden) => id }.toVector match
         case Vector(id) => id

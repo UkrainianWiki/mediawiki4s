@@ -18,6 +18,7 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     titles = Map.empty,
     revisions = Map.empty,
     logs = Map.empty,
+    changes = Map.empty,
     users = Map("ExampleOracle" -> Visible),
     targets = Map.empty
   )

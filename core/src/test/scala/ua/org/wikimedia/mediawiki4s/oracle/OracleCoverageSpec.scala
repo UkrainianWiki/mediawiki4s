@@ -466,6 +466,7 @@ object OracleCoverageSpec:
     pages.toMap,
     revisions.toMap,
     Map(31L -> Catalogue.DeletedPage),
+    Map.empty,
     users.toMap,
     (pages ++ users).groupMap { case (_, state) => state } { case (target, _) => target }
   )

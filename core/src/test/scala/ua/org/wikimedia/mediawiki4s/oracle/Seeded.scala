@@ -31,14 +31,16 @@ final case class Seeded(
     titles: Map[String, StateId],
     revisions: Map[Long, StateId],
     logs: Map[Long, StateId],
+    changes: Map[Long, StateId],
     users: Map[String, StateId],
     targets: Map[StateId, Vector[String]]
 ):
 
-  /** The state written under [[Seeded.StateKey]] first; then by revid, then logid, then title, then
-    * user or name: the first of these keys the row has decides. A `revid` or `logid` of 0 stands
-    * for none (a log row of recentchanges has `revid` 0 beside its `logid`) and is passed over.
-    * None for a row the run did not seed.
+  /** The state written under [[Seeded.StateKey]] first; then by revid, then logid, then rcid (a row
+    * of recentchanges, `changes`), then title, then user or name: the first of these keys the row
+    * has decides. A `revid`, `logid` or `rcid` of 0 stands for none (a log row of recentchanges has
+    * `revid` 0 beside its `logid`, and only `rcid` when its action is hidden from the reader) and
+    * is passed over. None for a row the run did not seed.
     */
   def stateOf(row: ujson.Obj): Option[StateId] =
     val fields = row.value
@@ -50,6 +52,7 @@ final case class Seeded(
     if fields.contains(Seeded.StateKey) then text(Seeded.StateKey).map(StateId(_))
     else if identifies("revid") then number("revid").flatMap(revisions.get)
     else if identifies("logid") then number("logid").flatMap(logs.get)
+    else if identifies("rcid") then number("rcid").flatMap(changes.get)
     else if fields.contains("title") then text("title").flatMap(titles.get)
     else if fields.contains("user") then text("user").flatMap(users.get)
     else if fields.contains("name") then text("name").flatMap(users.get)

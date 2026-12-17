@@ -15,6 +15,7 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     titles = Map("Oracle 1/A" -> Visible),
     revisions = Map(5L -> Visible, 6L -> Hidden),
     logs = Map(9L -> Hidden),
+    changes = Map(12L -> Hidden),
     users = Map("ExampleOracle" -> Visible),
     targets = Map(Visible -> Vector("Oracle 1/A"))
   )
@@ -223,6 +224,14 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     seeded.stateOf(ujson.Obj("revid" -> 0, "logid" -> 0, "title" -> "Oracle 1/A")) shouldBe
       Some(Visible)
     seeded.stateOf(ujson.Obj("revid" -> 77, "logid" -> 9)) shouldBe None
+  }
+
+  it should "look at rcid after revid and logid, passing over 0" in {
+    // A recentchanges log row whose action is hidden: no title, no logid, revid 0.
+    seeded.stateOf(ujson.Obj("type" -> "log", "rcid" -> 12, "revid" -> 0)) shouldBe Some(Hidden)
+    seeded.stateOf(ujson.Obj("revid" -> 5, "rcid" -> 12)) shouldBe Some(Visible)
+    seeded.stateOf(ujson.Obj("rcid" -> 0, "title" -> "Oracle 1/A")) shouldBe Some(Visible)
+    seeded.stateOf(ujson.Obj("rcid" -> 77)) shouldBe None
   }
 
   "Seeded.keep" should "keep a log row whose revid is 0" in {

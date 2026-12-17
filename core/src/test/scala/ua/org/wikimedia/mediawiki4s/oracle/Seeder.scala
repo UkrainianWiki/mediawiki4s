@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
-import java.time.Instant
+import java.time.{Duration, Instant}
 
 import scala.util.Random
 
@@ -51,6 +51,7 @@ final class Seeder(
     * the accounts, which persist, are blocked again (`reblock`).
     */
   def seed(run: String): Seeded =
+    val started = Instant.now
     val prefix = s"Oracle $run/"
     def page(name: String): String = prefix + name
     val ordinary = page("Ordinary")
@@ -121,7 +122,8 @@ final class Seeder(
     // The entries a write reported win over those read by title (the same state either way).
     val all = (logs +: written +: withoutPages).reduce(_ ++ _)
     val users = accounts.map(account => account.name -> account.state).toMap
-    Seeded(run, prefix, all.titles, all.revisions, all.logs, users, all.targets)
+    val changes = changesOf(all.revisions, all.logs, started)
+    Seeded(run, prefix, all.titles, all.revisions, all.logs, changes, users, all.targets)
 
   /** One saved edit's revision id. */
   private def save(wiki: Wiki[Identity], title: String, text: String): Long =
@@ -246,6 +248,28 @@ final class Seeder(
     val ids = admin.pager(LogEvents(LogEvents.ids, LogEventsParams().title(title))).all
     Made(Map.empty, Map.empty, ids.map(_.logid -> state).toMap, Map.empty)
 
+  /** The run's rows of recentchanges, as the admin sees them, each `rcid` in the state of its
+    * revision or log entry: a reader from whom a log entry's action is hidden gets neither its
+    * title nor its `logid`, only the `rcid` (`ApiQueryRecentChanges::extractRowInfo`). The read
+    * goes back to the run's start, with [[ClockMargin]] for the wiki's clock.
+    */
+  private def changesOf(
+      revisions: Map[Long, StateId],
+      logs: Map[Long, StateId],
+      started: Instant
+  ): Map[Long, StateId] =
+    val rows = admin
+      .pager(
+        RecentChanges(
+          RecentChanges.ids ++ RecentChanges.loginfo,
+          RecentChangesParams().end(started.minus(ClockMargin))
+        )
+      )
+      .all
+    rows.flatMap { row =>
+      row.revid.flatMap(revisions.get).orElse(row.logid.flatMap(logs.get)).map(row.rcid -> _)
+    }.toMap
+
   private def isBlocked(name: String): Boolean =
     admin.pager(Users.byNames(Seq(name), Users.identity ++ Users.block)).all match
       case Vector(UserLookup.Found(user)) => user.block.isDefined
@@ -307,6 +331,9 @@ object Seeder:
   val Reason = "Response oracle seed"
 
   val Infinite = "infinite"
+
+  /** How far before the run's start the seeder reads recentchanges, for the wiki's clock. */
+  val ClockMargin: Duration = Duration.ofMinutes(1)
 
   /** Edits and moves for sysops only. */
   val Protections: Seq[(String, String)] = Seq("edit" -> "sysop", "move" -> "sysop")

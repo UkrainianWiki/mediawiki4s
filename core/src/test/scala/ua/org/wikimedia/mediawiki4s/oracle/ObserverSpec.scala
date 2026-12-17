@@ -301,6 +301,7 @@ object ObserverSpec:
     Map(5L -> Ordinary, 6L -> Ordinary, 7L -> Hidden),
     Map(LogId -> Hidden),
     Map.empty,
+    Map.empty,
     Map(Ordinary -> Vector(Title))
   )
 
