@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
+import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -164,6 +165,26 @@ class TraceBackendSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "file=(3 bytes) token=<redacted>"
   }
 
+  it should "show a file part read from a stream as a stream, its size unknown" in {
+    val clock = Clock()
+    val scripted = ScriptedBackend.sync(
+      Step.exact("action" -> "upload", "filename" -> "Example.png")(Reply.json(ok))
+    )
+    val (trace, lines) = traced(scripted, TraceLevel.Exchanges, clock)
+    trace.send(
+      basicRequest
+        .multipartBody(
+          multipart("action", "upload"),
+          multipart("filename", "Example.png"),
+          multipart("file", ByteArrayInputStream(Array[Byte](1, 2, 3)))
+            .fileName("Example.png")
+        )
+        .post(uri"$endpoint")
+        .response(asStringAlways)
+    ): Unit
+    lines.all.head shouldBe s"→ POST $endpoint action=upload filename=Example.png file=(a stream)"
+  }
+
   it should "count the warnings of a JSON answer" in {
     val warned =
       """{"warnings":[{"code":"a","module":"main","text":"x"},""" +
@@ -236,6 +257,16 @@ class TraceBackendSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       trace.send(basicRequest.get(uri"$endpoint?action=query").response(asStringAlways))
     lines.all.last should startWith("← failed in 0 ms: ")
     lines.text should not include "s3cret"
+  }
+
+  it should "name a failure of an anonymous class by its full name" in {
+    val clock = Clock()
+    val failure = new IllegalStateException("broken") {}
+    val scripted = ScriptedBackend.sync(Step.exact("action" -> "query")(Reply.fail(failure)))
+    val (trace, lines) = traced(scripted, TraceLevel.Exchanges, clock)
+    an[Exception] should be thrownBy
+      trace.send(basicRequest.get(uri"$endpoint?action=query").response(asStringAlways))
+    lines.all.last shouldBe s"← failed in 0 ms: ${failure.getClass.getName}"
   }
 
   it should "show each retry as its own exchange, with the wait before it" in {

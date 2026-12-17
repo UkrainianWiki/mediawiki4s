@@ -29,13 +29,13 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
   * the previous exchange ended when over half a second (`… waited {ms} ms`), then `→ {METHOD}
   * {endpoint} {params}`, the endpoint without its query, user or fragment and the parameters those
   * of the query or of the form body, each through [[Redact]] (a secret `<redacted>`, a long value
-  * cut), a multipart file part as `name=({n} bytes)`. After it, `← {status} in {ms} ms` with
-  * `, {k} warnings` when the JSON answer has some, or `← failed in {ms} ms: {class}` (its message
-  * may name the request's address, so it is left out); with [[TraceLevel.Bodies]] the answer,
-  * pretty, the value of every key that is a secret by name hidden at any depth, cut at 65,536
-  * characters, and an answer that is not JSON (which cannot be searched for secrets) as its length
-  * and type only. No header is ever shown: the `Cookie`, `Set-Cookie` and `Authorization` headers
-  * carry the session and a bearer token.
+  * cut), a multipart file part as `name=({n} bytes)` (`(a stream)` for a stream). After it,
+  * `← {status} in {ms} ms` with `, {k} warnings` when the JSON answer has some, or
+  * `← failed in {ms} ms: {class}` (its message may name the request's address, so it is left out);
+  * with [[TraceLevel.Bodies]] the answer, pretty, the value of every key that is a secret by name
+  * hidden at any depth, cut at 65,536 characters, and an answer that is not JSON (which cannot be
+  * searched for secrets) as its length and type only. No header is ever shown: the `Cookie`,
+  * `Set-Cookie` and `Authorization` headers carry the session and a bearer token.
   *
   * @param clock
   *   the time in milliseconds, from any fixed origin
@@ -65,7 +65,7 @@ final class TraceBackend(
         case e: Throwable =>
           val end = clock()
           lastEnd.set(Some(end))
-          err(s"← failed in ${end - start} ms: ${e.getClass.getSimpleName}")
+          err(s"← failed in ${end - start} ms: ${Redact.className(e)}")
           throw e
     val end = clock()
     lastEnd.set(Some(end))
@@ -84,14 +84,16 @@ final class TraceBackend(
       }
     response
 
-  /** The parameters, each `name=value` through [[Redact]], a file part `name=({n} bytes)`. */
+  /** The parameters, each `name=value` through [[Redact]], a file part `name=({n} bytes)` or
+    * `name=(a stream)`.
+    */
   private def shown(params: Vector[Param]): String =
     val texts = params.collect { case Param.Text(name, value) => name -> value }
     val action = texts.collectFirst { case (ActionName, value) => value }
     val hidden = Redact.hiddenIn(action, texts.filterNot((name, _) => name == ActionName), facts)
     params.map {
       case Param.Text(name, value) => s" $name=${Redact.value(value, hidden(name))}"
-      case Param.File(name, bytes) => s" $name=($bytes bytes)"
+      case Param.File(name, bytes) => s" $name=${bytes.fold(Stream)(n => s"($n bytes)")}"
     }.mkString
 
 object TraceBackend:
@@ -108,15 +110,16 @@ object TraceBackend:
   private val WarningsKey = "warnings"
   private val UnknownType = "an unknown type"
 
+  /** How a file part read from a stream shows, whose size is not known before it is sent. */
+  private val Stream = "(a stream)"
+
   private val FormType = MediaType.ApplicationXWwwFormUrlencoded.toString
-  private val PairSeparator = '&'
-  private val NameEnd = '='
   private val TypeEnd = ';'
 
   /** A parameter as sent. */
   private enum Param:
     case Text(name: String, value: String)
-    case File(name: String, bytes: Long)
+    case File(name: String, bytes: Option[Long])
 
   /** The address without its query, user and fragment. */
   private def endpoint(request: GenericRequest[?, ?]): String =
@@ -139,24 +142,24 @@ object TraceBackend:
   private def formParams(text: String, encoding: String): Vector[Param] =
     val charset = Try(Charset.forName(encoding)).getOrElse(Charset.defaultCharset)
     def decode(piece: String) = Try(URLDecoder.decode(piece, charset)).getOrElse(piece)
-    text.split(PairSeparator).toVector.filter(_.nonEmpty).map { pair =>
-      pair.indexOf(NameEnd) match
-        case -1 => Param.Text(decode(pair), "")
-        case at => Param.Text(decode(pair.take(at)), decode(pair.drop(at + 1)))
+    Redact.pairs(text).collect {
+      case (name, value) if name.nonEmpty || value.isDefined =>
+        Param.Text(decode(name), value.fold("")(decode))
     }
 
-  /** A part with a file name is a file, shown by its size; any other is a text. */
+  /** A part with a file name is a file, shown by its size (none for a stream); any other is a text.
+    */
   private def part(part: Part[BasicBodyPart]): Param = (part.body, part.fileName) match
     case (StringBody(text, _, _), None) => Param.Text(part.name, text)
     case (body, _)                      => Param.File(part.name, size(body))
 
-  private def size(body: BasicBodyPart): Long = body match
+  private def size(body: BasicBodyPart): Option[Long] = body match
     case StringBody(text, encoding, _) =>
-      Try(text.getBytes(encoding).length.toLong).getOrElse(text.length.toLong)
-    case ByteArrayBody(bytes, _)   => bytes.length.toLong
-    case ByteBufferBody(buffer, _) => buffer.remaining.toLong
-    case InputStreamBody(_, _)     => -1L
-    case FileBody(file, _)         => file.size
+      Some(Try(text.getBytes(encoding).length.toLong).getOrElse(text.length.toLong))
+    case ByteArrayBody(bytes, _)   => Some(bytes.length.toLong)
+    case ByteBufferBody(buffer, _) => Some(buffer.remaining.toLong)
+    case InputStreamBody(_, _)     => None
+    case FileBody(file, _)         => Some(file.size)
 
   /** `, {k} warnings` of an answer's `warnings` (a list, or an object of modules), else nothing. */
   private def warnings(json: ujson.Value): String =

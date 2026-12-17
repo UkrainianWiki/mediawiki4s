@@ -500,4 +500,4 @@ object Run:
     case e: SttpClientException => Option(e.cause).fold(name(e))(c => s"${name(e)}: ${describe(c)}")
     case e                      => Option(e.getMessage).fold(name(e))(m => s"${name(e)}: $m")
 
-  private def name(error: Throwable): String = error.getClass.getSimpleName
+  private def name(error: Throwable): String = Redact.className(error)

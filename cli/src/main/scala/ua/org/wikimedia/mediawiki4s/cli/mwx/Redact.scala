@@ -40,22 +40,37 @@ object Redact:
       .map((name, value) => s"($name,${shown(name, value, secrets)})")
       .mkString("Vector(", ", ", ")")
 
+  /** A query string or a form body as its pieces between `&` (an empty one kept), each its name and
+    * its value as written, not decoded: split at its first `=`, the value `None` for a piece
+    * without one. The pieces joined again give the text back.
+    */
+  private[mwx] def pairs(text: String): Vector[(String, Option[String])] =
+    text.split(PairSeparator, -1).toVector.map { piece =>
+      piece.indexOf(NameEnd) match
+        case -1 => piece -> None
+        case at => piece.substring(0, at) -> Some(piece.substring(at + 1))
+    }
+
   /** A query string with the value of each secret by name as `<redacted>`; the names are read
     * percent-decoded, a malformed one as it is.
     */
   private[mwx] def query(text: String): String =
-    text
-      .split(PairSeparator, -1)
-      .map { piece =>
-        piece.indexOf(NameEnd) match
-          case -1 => piece
-          case at =>
-            val raw = piece.substring(0, at)
-            val name =
-              Try(URLDecoder.decode(raw, StandardCharsets.UTF_8)).getOrElse(raw)
-            if hidden(name, Set.empty) then s"$raw$NameEnd${ApiRequest.Redacted}" else piece
+    pairs(text)
+      .map {
+        case (raw, None)        => raw
+        case (raw, Some(value)) =>
+          val name = Try(URLDecoder.decode(raw, StandardCharsets.UTF_8)).getOrElse(raw)
+          val shown = if hidden(name, Set.empty) then ApiRequest.Redacted else value
+          s"$raw$NameEnd$shown"
       }
       .mkString(PairSeparator)
+
+  /** A failure shown by its class alone (its message may name a request's address or values): the
+    * simple name, or the full name of a class that has none (an anonymous one).
+    */
+  private[mwx] def className(error: Throwable): String =
+    val simple = error.getClass.getSimpleName
+    if simple.isEmpty then error.getClass.getName else simple
 
   /** A word of the command line, `name=<redacted>` when its name is a secret by name; the docs'
     * sensitive names are not known here, and the reader refuses them from the line.

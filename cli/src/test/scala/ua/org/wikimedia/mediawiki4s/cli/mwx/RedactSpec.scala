@@ -70,3 +70,26 @@ class RedactSpec extends AnyFlatSpec with Matchers:
     Redact.hiddenIn(Some("no-such-action"), Vector.empty, Facts.default)("lgtoken") shouldBe true
     Redact.hiddenIn(None, Vector.empty, Facts.default)("title") shouldBe false
   }
+
+  "Redact.pairs" should "split a query at & and each piece at its first =, nothing decoded" in {
+    Redact.pairs("a=1&b&c=x%3Dy=z&&d=") shouldBe Vector(
+      "a" -> Some("1"),
+      "b" -> None,
+      "c" -> Some("x%3Dy=z"),
+      "" -> None,
+      "d" -> Some("")
+    )
+    Redact.pairs("") shouldBe Vector("" -> None)
+  }
+
+  "Redact.query" should "hide the value of a secret by name, its percent-encoded name too" in {
+    Redact.query("action=login&lgpassword=p4ss&lg%70assword=p4ss&&lgname=A") shouldBe
+      "action=login&lgpassword=<redacted>&lg%70assword=<redacted>&&lgname=A"
+  }
+
+  "Redact.className" should "name a failure by its simple name, an anonymous class by its full name" in {
+    Redact.className(IllegalStateException("x")) shouldBe "IllegalStateException"
+    val anonymous = new RuntimeException("x") {}
+    Redact.className(anonymous) shouldBe anonymous.getClass.getName
+    Redact.className(anonymous) should not be empty
+  }
