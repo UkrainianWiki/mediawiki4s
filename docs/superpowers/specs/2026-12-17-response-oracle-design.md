@@ -270,6 +270,6 @@ the spec and its table.
 ## Left to the builder
 
 The classes and their names, the alteration set beyond the five listed, how key paths are written,
-the report's layout, the names of the schema's `x-` annotations, how continuation and batching are arranged per module, how `search` gets its
-seeded pages into the search index before it is asked (the container's job queue), the exact
-accounts added to the container, and the test names.
+the report's layout, the names of the schema's `x-` annotations, how continuation and batching are
+arranged per module, how `search` gets its seeded pages into the search index before it is asked
+(the container's job queue), the exact accounts added to the container, and the test names.
