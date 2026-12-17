@@ -58,7 +58,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   it should "report what is hidden" in {
     val record = Revisions.toRecord(
       revision(
-        """{"revid":502,"timestamp":"2026-01-02T03:04:05Z","userhidden":true,"commenthidden":true,"sha1hidden":true}"""
+        """{"revid":502,"timestamp":"2026-01-02T03:04:05Z","size":42,"userhidden":true,"commenthidden":true,"sha1hidden":true}"""
       )
     )
     record.contributor shouldBe Some(Contributor.Hidden)
@@ -72,19 +72,21 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   it should "tell an IP edit, a temporary account and an unregistered name apart" in {
     def contributor(json: String) = Revisions.toRecord(revision(json)).contributor
     contributor(
-      """{"revid":503,"timestamp":"2026-01-02T03:04:05Z","user":"192.0.2.1","userid":0,"anon":true}"""
+      """{"revid":503,"timestamp":"2026-01-02T03:04:05Z","size":42,"user":"192.0.2.1","userid":0,"anon":true}"""
     ) shouldBe Some(Contributor.Ip("192.0.2.1"))
     contributor(
-      """{"revid":504,"timestamp":"2026-01-02T03:04:05Z","user":"~2026-12345-6","userid":2002,"temp":true}"""
+      """{"revid":504,"timestamp":"2026-01-02T03:04:05Z","size":42,"user":"~2026-12345-6","userid":2002,"temp":true}"""
     ) shouldBe Some(Contributor.Temporary(2002L, "~2026-12345-6"))
     contributor(
-      """{"revid":505,"timestamp":"2026-01-02T03:04:05Z","user":"ImportedName","userid":0}"""
+      """{"revid":505,"timestamp":"2026-01-02T03:04:05Z","size":42,"user":"ImportedName","userid":0}"""
     ) shouldBe Some(Contributor.Unregistered("ImportedName"))
   }
 
   it should "read a first revision's parent id 0 as no parent" in {
     Revisions
-      .toRecord(revision("""{"revid":506,"parentid":0,"timestamp":"2026-01-02T03:04:05Z"}"""))
+      .toRecord(
+        revision("""{"revid":506,"parentid":0,"timestamp":"2026-01-02T03:04:05Z","size":42}""")
+      )
       .parentId shouldBe None
   }
 
