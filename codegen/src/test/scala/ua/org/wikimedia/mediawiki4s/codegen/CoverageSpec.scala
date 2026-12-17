@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.nio.file.attribute.FileTime
+
 import java.io.{ByteArrayOutputStream, PrintStream}
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
@@ -153,7 +155,7 @@ class CoverageSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val file = r.resolve("docs/coverage.md")
     Files.readString(file) shouldBe Coverage.render(Seq(coverage(r)))
     val bytes = Files.readAllBytes(file)
-    Files.setLastModifiedTime(file, java.nio.file.attribute.FileTime.fromMillis(1000L))
+    Files.setLastModifiedTime(file, FileTime.fromMillis(1000L))
     run() shouldBe 0
     Files.readAllBytes(file) shouldBe bytes
     Files.getLastModifiedTime(file).toMillis shouldBe 1000L

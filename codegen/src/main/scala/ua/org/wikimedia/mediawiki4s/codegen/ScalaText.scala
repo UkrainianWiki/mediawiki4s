@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.util.Locale
+
 /** Text rules of the Scala emitter. Every string taken from a snapshot reaches the generated file
   * through one of them: a string literal (`Naming.stringLiteral`), a wire-name expression of
   * literals and variables, or comment text, so that no snapshot value can end a literal or a
@@ -21,20 +23,17 @@ private[codegen] object ScalaText:
     */
   def comment(text: String): String =
     val points = text.codePoints().toArray
-    val out = new java.lang.StringBuilder
-    points.indices.foreach { i =>
-      val cp = points(i)
-      def star(j: Int) = j >= 0 && j < points.length && points(j) == '*'
-      cp match
-        case '/' if star(i - 1) || star(i + 1) => out.append("&#47;")
-        case '`'                               => out.append("&#96;")
-        case '@'                               => out.append("&#64;")
-        case '$'                               => out.append("&#36;")
-        case '\\'                              => out.append("&#92;")
-        case c if invisible(c) => out.append("&#x%02X;".formatLocal(java.util.Locale.ROOT, c))
-        case c                 => out.appendCodePoint(c)
-    }
-    out.toString
+    def star(j: Int) = j >= 0 && j < points.length && points(j) == '*'
+    points.indices.map { i =>
+      points(i) match
+        case '/' if star(i - 1) || star(i + 1) => "&#47;"
+        case '`'                               => "&#96;"
+        case '@'                               => "&#64;"
+        case '$'                               => "&#36;"
+        case '\\'                              => "&#92;"
+        case c if invisible(c)                 => "&#x%02X;".formatLocal(Locale.ROOT, c)
+        case c                                 => Character.toString(c)
+    }.mkString
 
   /** Snapshot text as a code span in a comment. */
   def code(text: String): String = "`" + comment(text) + "`"

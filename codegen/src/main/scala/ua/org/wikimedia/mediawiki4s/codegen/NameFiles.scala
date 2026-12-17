@@ -111,13 +111,12 @@ object OpenEnums:
       module.matcher(modulePath).matches && parameter.matcher(parameterName).matches
 
   private[codegen] def glob(text: String): Pattern =
-    val regex = new java.lang.StringBuilder
-    text.foreach {
-      case '*' => regex.append(".*")
-      case '?' => regex.append('.')
-      case c   => regex.append(Pattern.quote(c.toString))
+    val regex = text.map {
+      case '*' => ".*"
+      case '?' => "."
+      case c   => Pattern.quote(c.toString)
     }
-    Pattern.compile(regex.toString, Pattern.DOTALL)
+    Pattern.compile(regex.mkString, Pattern.DOTALL)
 
   def parse(text: String): OpenEnums =
     OpenEnums(TsvFile.entries(text, Fields).map {

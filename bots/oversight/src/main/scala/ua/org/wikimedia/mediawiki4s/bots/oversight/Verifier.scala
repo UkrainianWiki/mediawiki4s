@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
@@ -97,7 +99,7 @@ object Verifier:
     val archiveTitles =
       items.map(_.ref).filter(_.itemType == ItemType.Archive).flatMap(_.target).toSet
     val logIds = items.map(_.ref).filter(_.itemType == ItemType.Logging).map(_.id).toSet
-    def recent(at: java.time.Instant) = !at.isBefore(findings.startedAt)
+    def recent(at: Instant) = !at.isBefore(findings.startedAt)
     def mine(c: Change) = c.user.exists(UserName.same(_, name))
 
     /** One answer of a reader's window folded into what the verification needs of it. */
@@ -293,7 +295,7 @@ private final case class LogRow(logId: Long, title: String)
 private final case class Activity(
     revId: Option[Long],
     logId: Option[Long],
-    at: Option[java.time.Instant]
+    at: Option[Instant]
 )
 
 private object Seen:

@@ -1,5 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.io.InputStream
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicInteger
+
 import scala.collection.immutable.TreeSet
 import scala.collection.mutable
 
@@ -46,10 +50,10 @@ object Crawler:
   private val MaxVersionLength = 40
 
   /** Reads a body of at most `max` bytes, and no more than `max + 1` of a longer one. */
-  private[codegen] def readLimited(in: java.io.InputStream, max: Int): String =
+  private[codegen] def readLimited(in: InputStream, max: Int): String =
     val bytes = in.readNBytes(math.min(max.toLong + 1, Int.MaxValue.toLong).toInt)
     if bytes.length > max then throw CrawlError(s"a response is over the cap maxBodyBytes = $max")
-    new String(bytes, java.nio.charset.StandardCharsets.UTF_8)
+    new String(bytes, StandardCharsets.UTF_8)
 
   /** The version of the wiki, then `main` and every module reachable through `submodules`. */
   def crawl(
@@ -111,7 +115,7 @@ object Crawler:
           s"siteinfo: no MediaWiki version in generator ${Shown(other.getOrElse("(none)"))}"
         )
 
-    val requests = java.util.concurrent.atomic.AtomicInteger(0)
+    val requests = AtomicInteger(0)
     val held = mutable.LinkedHashMap.empty[String, ujson.Value]
 
     /** Asks for `modules`; every path of `expected` must be in the reply. */

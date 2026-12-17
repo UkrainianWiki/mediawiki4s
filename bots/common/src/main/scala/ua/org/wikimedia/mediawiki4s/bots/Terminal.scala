@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots
 
 import java.io.Console
+import java.util.Arrays
 
 /** An error in how the bot was started (an option, the environment, the console). Its message is a
   * fixed text of the bot's, never a value it was given, so it may be printed as it is.
@@ -35,7 +36,7 @@ object Terminal:
       def readHidden(prompt: String): String =
         Option(c.readPassword("%s", prompt)).fold("") { typed =>
           val answer = String(typed)
-          java.util.Arrays.fill(typed, ' ')
+          Arrays.fill(typed, ' ')
           answer
         }
       def readLine(prompt: String): String =

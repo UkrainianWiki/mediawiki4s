@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import java.nio.file.Path
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
 import java.time.Instant
@@ -223,7 +225,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
   private def run(
       sites: Vector[ContainerSite],
       start: Instant,
-      planOut: java.nio.file.Path,
+      planOut: Path,
       terminal: RunSpec.ScriptedTerminal,
       backend: Backend[Identity]
   ): RunResult =

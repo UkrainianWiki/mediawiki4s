@@ -1,5 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.util.Locale
+
+import scala.annotation.tailrec
+
 /** Text from a wiki or a snapshot, made safe to put in an error or log message: control, format
   * (bidirectional overrides and isolates, zero-width marks, the Tags block), separator,
   * private-use, unassigned and lone-surrogate code points are written as `\uXXXX` (a supplementary
@@ -27,14 +31,14 @@ private[codegen] object Shown:
   private def piece(cp: Int): String =
     if cp == '\\' then "\\\\"
     else if hidden(cp) then
-      Character.toChars(cp).map(c => "\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt)).mkString
+      Character.toChars(cp).map(c => "\\u%04x".formatLocal(Locale.ROOT, c.toInt)).mkString
     else new String(Character.toChars(cp))
 
   /** `text` with the hidden characters escaped, at most `max` characters of the escaped text. */
   def apply(text: String, max: Int = DefaultLength): String =
     val out = new StringBuilder
     val it = text.codePoints().iterator()
-    @scala.annotation.tailrec
+    @tailrec
     def fill(): String =
       if !it.hasNext then out.toString
       else

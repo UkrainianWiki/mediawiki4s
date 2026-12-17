@@ -72,6 +72,11 @@ follows these rules:
   lives in a field becomes a small case class. A lambda that keeps one element and drops the rest
   (`(name, _) => name`) is the same sign: name the pair (`cases.map(_.name)`), or use what needs
   no pair (`SortedMap.from(map)` to sort by key, `groupMap`, `keys`).
+- **Imports, not full names.** A type or an object from another package is imported and used by
+  its name (`AtomicInteger(0)`, `@nowarn`, `NonFatal(e)`), not written in full in the code
+  (`java.util.concurrent.atomic.AtomicInteger(0)`); two names that clash are imported under an
+  alias (`import java.lang.StringBuilder as JStringBuilder`). A name from `_root_` stays for a local
+  name that shadows a root package, as the generated enums need.
 - **Named constants, not magic literals.** A number or a code with a meaning has a name: namespace
   ids from `title.Namespace` (`Namespace.User`, `Namespace.UserTalk`), the multi-value limit from
   `session.UserInfo.multiValueLimit` (never a literal 50 or 500), a protocol word (a log type, a
@@ -106,13 +111,14 @@ what remains before the library can be checked too:
   `sttp.monad`, `MonadError` or `F[_]`: the bots are plain blocking code),
   `RedundantSyntax`,
   `OrganizeImports` (java and javax, scala, the rest, each a block of its own),
-  `ExplicitResultTypes`, and two
+  `ExplicitResultTypes`, and three
   rules of this repository in `scalafix-rules/`, loaded from source: `NestedFlatMap` (a `flatMap`
-  whose lambda ends in another `flatMap`) and `NoMagicNumber` (a number other than -1, 0 and 1
+  whose lambda ends in another `flatMap`), `NoMagicNumber` (a number other than -1, 0 and 1
   that is not the whole right-hand side of a `val`, in the expression of a capitalised `val` or an
-  argument of an enum case's parent). Run
+  argument of an enum case's parent) and `NoQualifiedName` (a name written from `java`, `javax`,
+  `scala` or `ua` outside an import, export or package clause). Run
   `sbt "bots/scalafix --check" "codegen/scalafixAll --check"`, which CI's build job runs (tests take
-  the lighter `.scalafix-test.conf`: `DisableSyntax` and `NestedFlatMap`); `sbt bots/scalafix`
+  the lighter `.scalafix-test.conf`: `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName`); `sbt bots/scalafix`
   applies what a rule can rewrite (imports, redundant syntax). A deliberate exception carries a
   reason and `// scalafix:ok {Rule}` on its line.
 - **The compiler** (`styleChecks` in `build.sbt`): `-Wunused:all`, `-Wvalue-discard`,

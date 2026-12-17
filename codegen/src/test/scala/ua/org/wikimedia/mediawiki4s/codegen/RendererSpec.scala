@@ -670,7 +670,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       ".`export`()",
       ".contentformatSlot(\"main\", SamplesParams.ContentformatSlot.TextXWiki)",
       ".format(SamplesParams.Format.Empty)",
-      ".start(java.time.Instant.parse(\"2026-01-02T03:04:05Z\"))",
+      ".start(Instant.parse(\"2026-01-02T03:04:05Z\"))",
       ".namespace(0)",
       ".pageid(7L)"
     ).foreach(s => samples should include(s))

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.util.Locale
+
 /** The Scala identifier rules, over the language-neutral `Words`. */
 object Naming:
 
@@ -235,7 +237,7 @@ object Naming:
     val name = Words.enumValue(wireValue) match
       case Words.EnumValue.Empty               => "Empty"
       case Words.EnumValue.Symbols(codePoints) =>
-        codePoints.map(cp => "U%04X".formatLocal(java.util.Locale.ROOT, cp)).mkString
+        codePoints.map(cp => "U%04X".formatLocal(Locale.ROOT, cp)).mkString
       case Words.EnumValue.Named(negated, words) =>
         val joined = words
           .map(capitalise)
@@ -270,7 +272,7 @@ object Naming:
       else if invisible(cp) then
         Character
           .toChars(cp)
-          .map(c => "\\u%04x".formatLocal(java.util.Locale.ROOT, c.toInt))
+          .map(c => "\\u%04x".formatLocal(Locale.ROOT, c.toInt))
           .mkString
       else Character.toString(cp)
     }

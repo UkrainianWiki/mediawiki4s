@@ -57,12 +57,10 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "silence the deprecation of a deprecated module in both objects" in {
-    g.main("SampleRegistry.scala") should include(
-      "@scala.annotation.nowarn(\"cat=deprecation\")\nobject SampleRegistry extends ModuleSet"
-    )
-    g.test("SampleRegistryExamples.scala") should include(
-      "@scala.annotation.nowarn(\"cat=deprecation\")\nobject SampleRegistryExamples"
-    )
+    g.main("SampleRegistry.scala") should (include("import scala.annotation.nowarn\n") and
+      include("@nowarn(\"cat=deprecation\")\nobject SampleRegistry extends ModuleSet"))
+    g.test("SampleRegistryExamples.scala") should (include("import scala.annotation.nowarn\n") and
+      include("@nowarn(\"cat=deprecation\")\nobject SampleRegistryExamples"))
   }
 
   it should "list the file parts of an upload module only" in {

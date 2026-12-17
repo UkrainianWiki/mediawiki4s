@@ -1,5 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.ModuleError
@@ -287,7 +291,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
 object WikiSiteWriter:
 
   /** A deleted revision with its timestamp, the id `revisiondelete` knows it by. */
-  private final case class Stamped(revId: Long, timestamp: java.time.Instant)
+  private final case class Stamped(revId: Long, timestamp: Instant)
 
   /** One edit's outcome, with the revision it saved. */
   private final case class EditStep(outcome: Outcome, revId: Option[Long]):
@@ -305,7 +309,7 @@ object WikiSiteWriter:
   /** How deep [[refusal]] looks for an `ApiError` among an error's causes. */
   private val MaxCauseDepth = 8
 
-  private final case class Current(revId: Long, timestamp: java.time.Instant, content: String)
+  private final case class Current(revId: Long, timestamp: Instant, content: String)
 
   /** A page whose title is not the plan's any more. */
   private[oversight] val Moved = "moved"
@@ -326,9 +330,9 @@ object WikiSiteWriter:
 
   /** The form of a timestamp `revisiondelete` takes as the id of a deleted revision. */
   private val TsMw =
-    java.time.format.DateTimeFormatter
+    DateTimeFormatter
       .ofPattern("yyyyMMddHHmmss")
-      .withZone(java.time.ZoneOffset.UTC)
+      .withZone(ZoneOffset.UTC)
 
   /** A clean edit that would save nothing. */
   private[oversight] val NoChange = "nochange"

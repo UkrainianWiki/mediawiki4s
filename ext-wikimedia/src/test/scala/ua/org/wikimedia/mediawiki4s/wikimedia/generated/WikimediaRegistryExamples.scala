@@ -2,12 +2,16 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 
+import java.time.Instant
+
+import scala.annotation.nowarn
+
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 
 /** One example per module of the set wikimedia, in path order: its class built with every setter
   * called once, the wire values of its enums and its request.
   */
-@scala.annotation.nowarn("cat=deprecation")
+@nowarn("cat=deprecation")
 object WikimediaRegistryExamples:
 
   val all: Vector[ParamsExample] = Vector(
@@ -121,8 +125,8 @@ object WikimediaRegistryExamples:
       () =>
         (AbuseLogParams()
           .logid(7L)
-          .start(java.time.Instant.parse("2026-01-02T03:04:05Z"))
-          .end(java.time.Instant.parse("2026-01-02T03:04:05Z"))
+          .start(Instant.parse("2026-01-02T03:04:05Z"))
+          .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(AbuseLogParams.Dir.Newer)
           .user("x")
           .title("x")

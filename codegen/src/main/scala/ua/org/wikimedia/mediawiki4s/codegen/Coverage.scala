@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.Arrays
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -124,6 +125,6 @@ object Coverage:
     }
     val bytes = render(sets).getBytes(StandardCharsets.UTF_8)
     val file = root.resolve("docs").resolve("coverage.md")
-    if !(Files.isRegularFile(file) && java.util.Arrays.equals(Files.readAllBytes(file), bytes)) then
+    if !(Files.isRegularFile(file) && Arrays.equals(Files.readAllBytes(file), bytes)) then
       Files.createDirectories(file.getParent)
       Files.write(file, bytes): Unit

@@ -1,13 +1,19 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.io.IOException
+import java.io.UncheckedIOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
+import java.util.Arrays
+import java.util.Locale
+import java.util.regex.Pattern
 
 import scala.collection.immutable.SortedMap
 import scala.collection.immutable.TreeSet
 import scala.jdk.CollectionConverters.*
+import scala.util.control.NonFatal
 
 /** The configuration of a snapshot set, read from `snapshots/{name}/set.json`.
   *
@@ -229,16 +235,16 @@ object Snapshot:
     val text =
       try Files.readString(directory.resolve(file), StandardCharsets.UTF_8)
       catch
-        case e: java.io.IOException =>
+        case e: IOException =>
           throw IllegalArgumentException(s"$where: cannot be read (${e.getClass.getSimpleName})")
     val json =
       try ujson.read(text)
       catch
-        case scala.util.control.NonFatal(e) =>
+        case NonFatal(e) =>
           throw IllegalArgumentException(s"$where: not valid JSON", e)
     try read(json)
     catch
-      case scala.util.control.NonFatal(e) =>
+      case NonFatal(e) =>
         throw IllegalArgumentException(s"$where: ${describe(e)}", e)
 
   /** How much of a failure's first line a message quotes. */
@@ -272,7 +278,7 @@ object Snapshot:
 
   private def writeIfChanged(file: Path, text: String): Boolean =
     val content = bytes(text)
-    if Files.exists(file) && java.util.Arrays.equals(Files.readAllBytes(file), content) then false
+    if Files.exists(file) && Arrays.equals(Files.readAllBytes(file), content) then false
     else
       Files.write(file, content)
       true
@@ -295,7 +301,7 @@ object Snapshot:
       throw new IllegalArgumentException(s"Two modules have the path '${printable(p)}'")
     }
     strings
-      .groupBy(_.toLowerCase(java.util.Locale.ROOT))
+      .groupBy(_.toLowerCase(Locale.ROOT))
       .values
       .map(_.sorted)
       .toVector
@@ -369,7 +375,7 @@ object Snapshot:
         Some(
           try ujson.read(Files.readString(manifestFile, StandardCharsets.UTF_8))
           catch
-            case scala.util.control.NonFatal(e) =>
+            case NonFatal(e) =>
               throw IllegalArgumentException(
                 s"snapshots/${Shown(directory.getFileName.toString)}/manifest.json: not valid JSON",
                 e
@@ -430,7 +436,7 @@ object Snapshot:
         case Some(o: ujson.Obj) if o.value.nonEmpty => o.value.keys.toVector
         case _ => stop("a templated parameter needs `templatevars` with at least one variable")
       keys.foreach { key =>
-        val count = ("(?=" + java.util.regex.Pattern.quote("{" + key + "}") + ")").r
+        val count = ("(?=" + Pattern.quote("{" + key + "}") + ")").r
           .findAllMatchIn(name)
           .size
         if count != 1 then
@@ -528,7 +534,7 @@ object Snapshot:
         try stream.iterator().asScala.toVector.filter(_.getFileName.toString.endsWith(".json"))
         finally stream.close()
       catch
-        case _: java.io.IOException | _: java.io.UncheckedIOException =>
+        case _: IOException | _: UncheckedIOException =>
           throw IllegalArgumentException(
             s"snapshots/${Shown(directory.getFileName.toString)}/modules: cannot be read"
           )

@@ -14,7 +14,8 @@ final case class Generated(
   */
 object Generator:
 
-  private val NoWarn = "@scala.annotation.nowarn(\"cat=deprecation\")"
+  private val NoWarn = "@nowarn(\"cat=deprecation\")"
+  private val NoWarnImport = "import scala.annotation.nowarn"
 
   /** File name to content for one set. Pure: no file is read or written. */
   def generate(set: SnapshotSet, names: ModuleNames, open: OpenEnums): Generated =
@@ -80,13 +81,18 @@ object Generator:
   ): String =
     val entries = classes.map(c => s"    $c.meta").mkString(",\n")
     Vector(
-      header(config),
-      "import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta\n" +
-        "import ua.org.wikimedia.mediawiki4s.modules.ModuleSet",
-      s"/** The modules of the set ${ScalaText.comment(config.name)}, in path order. */\n" +
-        s"${noWarn(deprecated)}object ${config.registry} extends ModuleSet:\n\n" +
-        s"  val modules: Vector[ModuleMeta] = Vector(\n$entries\n  )"
-    ).mkString("", "\n\n", "\n")
+      Some(header(config)),
+      Option.when(deprecated)(NoWarnImport),
+      Some(
+        "import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta\n" +
+          "import ua.org.wikimedia.mediawiki4s.modules.ModuleSet"
+      ),
+      Some(
+        s"/** The modules of the set ${ScalaText.comment(config.name)}, in path order. */\n" +
+          s"${noWarn(deprecated)}object ${config.registry} extends ModuleSet:\n\n" +
+          s"  val modules: Vector[ModuleMeta] = Vector(\n$entries\n  )"
+      )
+    ).flatten.mkString("", "\n\n", "\n")
 
   /** A module with what the renderer wrote for it. */
   private final case class RenderedModule(module: ApiModule, output: Rendered)
@@ -105,11 +111,18 @@ object Generator:
           s"      () => ${output.exampleEnums},\n      $request\n    )"
       }
       .mkString(",\n")
+    val deprecated = rendered.exists(r => usesDeprecated(r.module))
     Vector(
-      header(config),
-      "import ua.org.wikimedia.mediawiki4s.modules.ParamsExample",
-      s"/** One example per module of the set ${ScalaText.comment(config.name)}, in path order: its " +
-        "class built with every setter\n  * called once, the wire values of its enums and its request.\n  */\n" +
-        s"${noWarn(rendered.exists(r => usesDeprecated(r.module)))}object ${config.registry}Examples:\n\n" +
-        s"  val all: Vector[ParamsExample] = Vector(\n$entries\n  )"
-    ).mkString("", "\n\n", "\n")
+      Some(header(config)),
+      Option.when(rendered.exists(_.output.example.contains(ScalaParam.SampleInstant)))(
+        "import java.time.Instant"
+      ),
+      Option.when(deprecated)(NoWarnImport),
+      Some("import ua.org.wikimedia.mediawiki4s.modules.ParamsExample"),
+      Some(
+        s"/** One example per module of the set ${ScalaText.comment(config.name)}, in path order: its " +
+          "class built with every setter\n  * called once, the wire values of its enums and its request.\n  */\n" +
+          s"${noWarn(deprecated)}object ${config.registry}Examples:\n\n" +
+          s"  val all: Vector[ParamsExample] = Vector(\n$entries\n  )"
+      )
+    ).flatten.mkString("", "\n\n", "\n")

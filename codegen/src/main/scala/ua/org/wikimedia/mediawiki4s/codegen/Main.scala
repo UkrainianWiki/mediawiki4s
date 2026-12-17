@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.time.LocalDate
 
@@ -197,7 +198,7 @@ object Main:
       GenerationError(s"snapshots/$set/set.json: $key ${Naming.stringLiteral(value)} $why")
     val path =
       try Path.of(value)
-      catch case _: java.nio.file.InvalidPathException => throw bad("is not a path")
+      catch case _: InvalidPathException => throw bad("is not a path")
     if value.isEmpty || path.isAbsolute then throw bad("is not a path inside the repository")
     val base = root.toAbsolutePath.normalize
     val resolved = base.resolve(path).normalize

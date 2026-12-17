@@ -2,12 +2,16 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package example.generated
 
+import java.time.Instant
+
+import scala.annotation.nowarn
+
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 
 /** One example per module of the set sample, in path order: its class built with every setter
   * called once, the wire values of its enums and its request.
   */
-@scala.annotation.nowarn("cat=deprecation")
+@nowarn("cat=deprecation")
 object SampleRegistryExamples:
 
   val all: Vector[ParamsExample] = Vector(
@@ -34,7 +38,7 @@ object SampleRegistryExamples:
     ),
     ParamsExample(
       "query+samples",
-      () => (SamplesParams().title("x").pageid(7L).namespace(0).`type`(SamplesParams.Type.File).limit(7).start(java.time.Instant.parse("2026-01-02T03:04:05Z")).`export`().show(SamplesParams.Show.NotMinor).format(SamplesParams.Format.Empty).contentmodel(SamplesParams.Contentmodel.OtherValue).offsetDir(SamplesParams.OffsetDir.Fwd).waitParam("x").user("x").oldkey("x").contentformatSlot("main", SamplesParams.ContentformatSlot.TextXWiki)).toParams,
+      () => (SamplesParams().title("x").pageid(7L).namespace(0).`type`(SamplesParams.Type.File).limit(7).start(Instant.parse("2026-01-02T03:04:05Z")).`export`().show(SamplesParams.Show.NotMinor).format(SamplesParams.Format.Empty).contentmodel(SamplesParams.Contentmodel.OtherValue).offsetDir(SamplesParams.OffsetDir.Fwd).waitParam("x").user("x").oldkey("x").contentformatSlot("main", SamplesParams.ContentformatSlot.TextXWiki)).toParams,
       () => Vector.empty,
       () => Vector("smtype" -> SamplesParams.Type.values.toVector.map(_.wire), "smshow" -> SamplesParams.Show.values.toVector.map(_.wire), "smformat" -> SamplesParams.Format.values.toVector.map(_.wire), "smcontentmodel" -> SamplesParams.Contentmodel.known.map(_.wire), "smtags" -> SamplesParams.Tags.known.map(_.wire), "smoffset-dir" -> SamplesParams.OffsetDir.values.toVector.map(_.wire), "smcontentformat-{slot}" -> SamplesParams.ContentformatSlot.known.map(_.wire)),
       () => None
