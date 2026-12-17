@@ -468,6 +468,48 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  "compatibleLicence" should "read compound SPDX expressions" in {
+    val compatible = Vector(
+      "MIT",
+      "GPL-2.0-or-later OR CC-BY-SA-4.0",
+      "CC-BY-SA-4.0 OR MIT",
+      "MIT AND Apache-2.0",
+      "(MIT OR CC-BY-SA-4.0) AND GPL-2.0-or-later",
+      "GPL-2.0-or-later WITH Classpath-exception-2.0",
+      "Apache-2.0 WITH LLVM-exception OR CC-BY-SA-4.0",
+      "MIT AND (Apache-2.0 OR CC-BY-NC-4.0)",
+      " ( MIT ) "
+    )
+    val incompatible = Vector(
+      "CC-BY-SA-4.0",
+      "MIT AND CC-BY-SA-4.0",
+      "CC-BY-SA-4.0 OR CC-BY-NC-4.0",
+      "(MIT OR CC-BY-SA-4.0) AND CC-BY-NC-4.0",
+      "CC-BY-SA-4.0 WITH Classpath-exception-2.0",
+      "MIT WITH",
+      "MIT OR",
+      "(MIT",
+      "MIT)",
+      "MIT MIT",
+      "WITH MIT",
+      "MIT AND AND Apache-2.0",
+      "",
+      "()"
+    )
+    compatible.foreach(t => withClue(t)(HelpFilter.compatibleLicence(t) shouldBe true))
+    incompatible.foreach(t => withClue(t)(HelpFilter.compatibleLicence(t) shouldBe false))
+  }
+
+  it should "keep the text of a module under a compound compatible licence" in {
+    val (kept, dropped) = HelpFilter(
+      usersModule,
+      helpWithExamples("query+users", "MIT OR CC-BY-SA-4.0"),
+      filterConfig
+    )
+    kept.description should not be empty
+    dropped shouldBe empty
+  }
+
   private val optionsModule = moduleOf("options", "", "optionname" -> "string")
 
   private def optionsHelp(queries: String*): ModuleHelp =

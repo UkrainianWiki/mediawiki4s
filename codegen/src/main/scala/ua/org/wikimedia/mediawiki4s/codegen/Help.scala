@@ -5,6 +5,7 @@ import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 
+import scala.annotation.tailrec
 import scala.util.Try
 import scala.util.matching.Regex
 
@@ -396,7 +397,9 @@ object HelpFilter:
   val PlaceholderAccounts: Set[String] =
     Set("Example", "ExampleUser", "Alice", "Bob", "FooBot", "WikiSysop")
 
-  /** The licences (SPDX ids, as the wiki gives them) under which the help text may be kept. */
+  /** The licences (SPDX ids, as the wiki gives them) under which the help text may be kept, alone
+    * or in an expression (`compatibleLicence`).
+    */
   val CompatibleLicences: Set[String] = Set(
     "GPL-2.0-or-later",
     "GPL-3.0-or-later",
@@ -412,6 +415,75 @@ object HelpFilter:
     "CC0-1.0",
     "Unlicense"
   )
+
+  /** Whether the help text may be kept under a licence tag: an id of `CompatibleLicences`, or an
+    * SPDX expression over ids: `A OR B` when either is compatible, `A AND B` when both are,
+    * parentheses grouping (`AND` binds before `OR`), and `A WITH {exception}` read as `A`, so only
+    * when `A` is compatible. The operators are read in any case. A tag that is no well-formed
+    * expression is not compatible.
+    */
+  def compatibleLicence(tag: String): Boolean =
+    val tokens = LicenceToken.findAllIn(tag).toVector
+    orExpression(tokens, 0).exists(p => p.next == tokens.size && p.compatible)
+
+  private val LicenceToken = "[()]|[^\\s()]+".r
+  private val OrOperator = "OR"
+  private val AndOperator = "AND"
+  private val WithOperator = "WITH"
+  private val Open = "("
+  private val Close = ")"
+
+  /** `WITH` and its exception's id. */
+  private val WithLength = 2
+
+  /** What an expression read from `tokens` gives and the index of the token after it. */
+  private final case class Parsed(compatible: Boolean, next: Int)
+
+  private def isOperator(token: String): Boolean =
+    Vector(OrOperator, AndOperator, WithOperator).exists(_.equalsIgnoreCase(token))
+
+  private def isLicenceId(token: String): Boolean =
+    token != Open && token != Close && !isOperator(token)
+
+  private def orExpression(tokens: Vector[String], at: Int): Option[Parsed] =
+    chain(tokens, at, OrOperator, andExpression, _ || _)
+
+  private def andExpression(tokens: Vector[String], at: Int): Option[Parsed] =
+    chain(tokens, at, AndOperator, withExpression, _ && _)
+
+  /** Operands joined by one operator, left to right. */
+  private def chain(
+      tokens: Vector[String],
+      at: Int,
+      operator: String,
+      operand: (Vector[String], Int) => Option[Parsed],
+      combine: (Boolean, Boolean) => Boolean
+  ): Option[Parsed] =
+    @tailrec def more(done: Parsed): Option[Parsed] =
+      if tokens.lift(done.next).exists(_.equalsIgnoreCase(operator)) then
+        operand(tokens, done.next + 1) match
+          case Some(next) => more(Parsed(combine(done.compatible, next.compatible), next.next))
+          case None       => None
+      else Some(done)
+    operand(tokens, at).flatMap(more)
+
+  private def withExpression(tokens: Vector[String], at: Int): Option[Parsed] =
+    licenceAtom(tokens, at).flatMap { base =>
+      if !tokens.lift(base.next).exists(_.equalsIgnoreCase(WithOperator)) then Some(base)
+      else
+        Option.when(tokens.lift(base.next + 1).exists(isLicenceId))(
+          base.copy(next = base.next + WithLength)
+        )
+    }
+
+  private def licenceAtom(tokens: Vector[String], at: Int): Option[Parsed] =
+    tokens.lift(at) match
+      case Some(Open) =>
+        orExpression(tokens, at + 1)
+          .filter(inner => tokens.lift(inner.next).contains(Close))
+          .map(inner => inner.copy(next = inner.next + 1))
+      case Some(id) if isLicenceId(id) => Some(Parsed(CompatibleLicences.contains(id), at + 1))
+      case _                           => None
 
   private val UserType = "user"
   private val Loopback = "localhost"
@@ -602,7 +674,7 @@ object HelpFilter:
       config: SetConfig
   ): (ModuleHelp, Vector[String]) =
     val help = withoutLoopbackLink(recorded)
-    if !help.licenseTag.exists(CompatibleLicences.contains) then
+    if !help.licenseTag.exists(compatibleLicence) then
       val urls = help.copy(
         description = None,
         examples = Vector.empty,
