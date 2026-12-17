@@ -56,8 +56,9 @@ serves five uses:
 - The generated-code rule: a change of the generator's inputs and the regenerated files is one
   pull request; the hand-written code that uses them is the next one.
 - `codegen` depends on no project of the build.
-- The Wikimedia sets are recorded by hand by the owner, one wiki at a time, 60 s apart, with
-  `MEDIAWIKI4S_USER_AGENT` on the command; `core` is recorded from the container, anonymously.
+- The Wikimedia sets are recorded by hand on the owner's request, one wiki at a time, 60 s apart,
+  never by a workflow, with the project page as the crawl's contact (`codegen.Main.ProjectAgent`);
+  `core` is recorded from the container, anonymously.
 - `CrawlLimits` bound every crawl; the help passes count against them.
 - Regeneration runs on Temurin 21; CI's `generated` job refuses any difference.
 - Compatibility: before 1.0, `0.(y+1).0` may break. This project adds to

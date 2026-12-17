@@ -35,14 +35,20 @@ scalatest 3.2.20, the MediaWiki container (`scripts/mediawiki-container.sh`).
   is never edited by hand (filters at recording, Task 5).
 - The generated-code rule (CLAUDE.md, "Pull requests"): the inputs and regenerated files (Part B)
   land before the hand-written code that uses them (Part D).
-- Wikimedia sets (`wikibase`, `wikimedia`) are recorded by the owner only, by hand, one wiki at a
-  time, at least 60 s apart, with `MEDIAWIKI4S_USER_AGENT` on the command (Task 10). `core` is
-  recorded from the container, anonymously; never `eval` the container's `env` for a crawl.
+- Wikimedia sets (`wikibase`, `wikimedia`) are recorded by hand, only when the owner asks, one
+  wiki at a time, at least 60 s apart, never by a workflow (Task 10). The crawl's User-Agent names
+  the project page as its contact (`codegen.Main.ProjectAgent`); a person's contact never goes in a
+  file. `core` is recorded from the container, anonymously; never `eval` the container's `env` for
+  a crawl.
 - `CrawlLimits.Default` (100 requests, 5,000 modules, 32 MiB a body) bounds the whole run, help
   passes included.
 - Regeneration on Temurin 21; CI's `generated` job must show no difference.
-- Code style of CONTRIBUTING.md: for-comprehensions, no tuple accessors, named constants, no
-  default arguments in public API, overloads instead.
+- Code style of CONTRIBUTING.md: for-comprehensions, no tuple accessors, named constants, imports
+  instead of fully qualified names, no default arguments in public API, overloads instead. Every
+  new project (`apidocs`, `apidocsGen`) takes `styleChecks` (fatal warnings, SemanticDB, the
+  scalafix configs); `sbt "scalafixAll --check"` passes on main and test code, generated files
+  included, so generated scaladoc and snippets obey the same rules (a snippet imports what it
+  names).
 - Privacy rules of CLAUDE.md: test data uses `ExampleUser`, `ExampleBot`, `example.org`; no local
   path, name or address in any file, commit or pull request; never print a credential.
 - Every commit ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; every pull
@@ -582,8 +588,8 @@ Run: `sbt codegen/test`. Expected: PASS.
   `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}`.
 - Create: `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}/docs.json` (generated)
 - Modify: `build.sbt`. Add project `apidocs` (`file("apidocs")`, `dependsOn(core)`,
-  `name := "mediawiki4s-apidocs"`, `publish / skip := true` and `compatNotPublished` until
-  Task 15). Add it to `root`'s aggregate.
+  `name := "mediawiki4s-apidocs"`, `styleChecks`, `publish / skip := true` and
+  `compatNotPublished` until Task 15). Add it to `root`'s aggregate.
 - Modify: `.github/workflows/snapshot-refresh.yml`. Stage each set's `docsOutput` beside its
   `output` and `testOutput`.
 - Test: `codegen/src/test/scala/ua/org/wikimedia/mediawiki4s/codegen/DocsResourceSpec.scala`,
@@ -650,7 +656,7 @@ since `snapshots/core/` has no `help/` until Task 9. The `.scala` diff is empty.
 
 - [ ] **Step 4: Run the build's checks**
 
-Run: `sbt test scalafmtCheckAll scalafmtSbtCheck "bots/scalafix --check"`
+Run: `sbt test scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check"`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**: `git add -A apidocs build.sbt snapshots/*/set.json codegen .github/workflows/snapshot-refresh.yml && git commit -m "Generator: a docs resource per set in the new project apidocs"`.
@@ -694,7 +700,7 @@ where the container's image differs, and the line names its version.
   never the file.
 - [ ] **Step 4: Run the build**
 
-Run: `sbt test scalafmtCheckAll`
+Run: `sbt test scalafmtCheckAll "scalafixAll --check"`
 Expected: PASS. A generated setter shows its description, for example
 `grep -n 'Which properties' core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated/CategoryMembersParams.scala`.
 
@@ -713,22 +719,24 @@ without the owner's approval.
 
 ---
 
-## Part C: the Wikimedia sets (owner, pull request 2 or 3)
+## Part C: the Wikimedia sets (on the owner's request, pull request 2 or 3)
 
-### Task 10: The owner records `wikibase` and `wikimedia`
+### Task 10: Record `wikibase` and `wikimedia` by hand
 
 **Files:** `snapshots/wikibase/**`, `snapshots/wikimedia/**`, the packs' generated folders and
 `docs.json` files, the packs' `WriteActions` tables
 (`ext-wikibase/src/test/scala/…/WikibaseGeneratedSpec.scala`,
 `ext-wikimedia/src/test/scala/…/WikimediaGeneratedSpec.scala`), and `docs/coverage.md`.
 
-- [ ] **Step 1: The owner runs**, from a branch off `api-help-text` or off `main` after pull
-  request 2 lands:
+- [ ] **Step 1: Run, only once the owner has asked for this crawl**, by hand from a terminal
+  (never a workflow), from a branch off `api-help-text` or off `main` after pull request 2 lands.
+  The User-Agent is the project's (`codegen.Main.ProjectAgent`); set no `MEDIAWIKI4S_USER_AGENT`
+  unless the owner gives one on the command:
 
 ```bash
-MEDIAWIKI4S_USER_AGENT='{operator contact}' sbt "snapshotParamInfo wikibase https://www.wikidata.org/w/api.php"
+sbt "snapshotParamInfo wikibase https://www.wikidata.org/w/api.php"
 sleep 60
-MEDIAWIKI4S_USER_AGENT='{operator contact}' sbt "snapshotParamInfo wikimedia https://commons.wikimedia.org/w/api.php"
+sbt "snapshotParamInfo wikimedia https://commons.wikimedia.org/w/api.php"
 sbt generateModules coverageReport
 ```
 
@@ -924,7 +932,7 @@ Run: `sbt apidocs/test`. Expected: PASS.
 
 **Files:**
 - Create: project `apidocsGen` in `build.sbt` (`file("apidocs/gen")`, `dependsOn(apidocs)`,
-  unpublished, `compatNotPublished`, `Compile / run / fork := true`,
+  unpublished, `styleChecks`, `compatNotPublished`, `Compile / run / fork := true`,
   `Compile / run / baseDirectory := (ThisBuild / baseDirectory).value`)
 - Create: `apidocs/gen/src/main/scala/ua/org/wikimedia/mediawiki4s/apidocs/gen/WriteExamples.scala`
 - Create (generated): `apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/{Core,Wikibase,Wikimedia}Examples.scala`
@@ -977,7 +985,7 @@ Run: `sbt "apidocs/testOnly *ExamplesSpec"`. Expected: FAIL (`CoreExamples` not 
   reason. Fix the emitter for anything else.
 - [ ] **Step 4: Run the build's checks**
 
-Run: `sbt generateModules && git status --porcelain && sbt test scalafmtCheckAll`
+Run: `sbt generateModules && git status --porcelain && sbt test scalafmtCheckAll "scalafixAll --check"`
 Expected: `generateModules` run twice gives no further change, and the tests pass.
 
 - [ ] **Step 5: Commit**: `git add -A apidocs build.sbt && git commit -m "apidocs: MediaWiki's examples as generated code, checked against their queries"`.
@@ -1072,7 +1080,7 @@ Expected: the artifact is present, and its POM names GPL-3.0-or-later. Afterward
 
 - [ ] **Step 3: Run everything CI runs**
 
-Run: `sbt test compatCheck scalafmtCheckAll scalafmtSbtCheck "bots/scalafix --check" && python3 scripts/check-private-strings.py --all`
+Run: `sbt test compatCheck scalafmtCheckAll scalafmtSbtCheck "scalafixAll --check" && python3 scripts/check-private-strings.py --all`
 Expected: PASS.
 
 - [ ] **Step 4: Commit, push, open pull request 4**
