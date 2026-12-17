@@ -1,0 +1,70 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import scala.concurrent.duration.FiniteDuration
+import scala.concurrent.duration.NANOSECONDS
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.Container
+
+/** The response oracle against the disposable wiki: a fresh seeding, every typed core read module
+  * observed as the three readers, each unit's decoder probed on its answers and judged against
+  * [[OracleTable]]. The report goes to [[Report.directory]]; each module's failing findings fail
+  * its own test, and the table's stale entries the last one.
+  */
+class ResponseOracleSpec extends AnyFlatSpec with Matchers:
+
+  private final case class Timed[A](value: A, took: FiniteDuration)
+
+  private def timed[A](work: => A): Timed[A] =
+    val started = System.nanoTime
+    val value = work
+    Timed(value, FiniteDuration(System.nanoTime - started, NANOSECONDS))
+
+  private final case class Outcome(runs: Vector[ModuleRun], stale: Vector[Finding])
+
+  private lazy val outcome: Outcome =
+    val seeding = timed(OracleContainer.seed())
+    val seeded = seeding.value
+    val observer = Observer(OracleContainer.readers())
+    val modules = OracleModules.all
+    val observing = timed(modules.map(module => module -> observer.observe(module, seeded)))
+    val probing = timed {
+      val runs = observing.value.map((module, observation) =>
+        OracleRun.judge(module, module.units(seeded), observation, seeded, OracleTable.entries)
+      )
+      Outcome(runs, OracleRun.stale(OracleTable.entries, runs))
+    }
+    val runs = probing.value.runs
+    Report.write(
+      Report.directory,
+      runs.map(_.observed),
+      runs.flatMap(_.probes),
+      OracleRun.verdict(runs, probing.value.stale),
+      Timings(seeding.took, observing.took, probing.took),
+      runs.flatMap(_.observation.refusals)
+    )
+    info(
+      s"seeding ${seeding.took.toMillis} ms, observing ${observing.took.toMillis} ms, " +
+        s"probing ${probing.took.toMillis} ms"
+    )
+    probing.value
+
+  private def summary: String = Report.directory.resolve(Report.Summary).toString
+
+  behavior of "The response oracle"
+
+  OracleModules.all.map(_.path).foreach { path =>
+    it should s"find no failing difference in $path" taggedAs Container in {
+      val failing = outcome.runs.filter(_.module.path == path).flatMap(_.verdict.failing)
+      withClue(s"$path: ${failing.size} failing findings, see $summary: ") {
+        failing shouldBe empty
+      }
+    }
+  }
+
+  it should "use every entry of its table" taggedAs Container in {
+    withClue(s"${outcome.stale.size} stale entries, see $summary: ") {
+      outcome.stale shouldBe empty
+    }
+  }

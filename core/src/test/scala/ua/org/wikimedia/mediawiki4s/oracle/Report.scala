@@ -20,6 +20,9 @@ object Report:
   private val Schemas = "schema"
   private val FolderName = "response-oracle"
 
+  /** The summary's file name in the report folder. */
+  val Summary = "summary.md"
+
   /** `{repository root}/target/response-oracle`: the root is the nearest ancestor of the working
     * folder (itself included) that holds `build.sbt`.
     */
@@ -34,14 +37,16 @@ object Report:
       .getOrElse(throw IllegalStateException(s"no folder with $BuildFile above $start"))
 
   /** Writes {module}.json, schema/{module}.schema.json and summary.md (timings, then failing
-    * findings, then accepted ones with their entries), replacing an earlier run's files.
+    * findings, then accepted ones with their entries, then the requests the server refused, which
+    * are no findings), replacing an earlier run's files.
     */
   def write(
       dir: Path,
       observed: Seq[Observed],
       probes: Seq[ProbeResult],
       verdict: Verdict,
-      timings: Timings
+      timings: Timings,
+      refusals: Seq[Refusal]
   ): Unit =
     require(
       Option(dir.getFileName).map(_.toString).contains(FolderName),
@@ -64,7 +69,7 @@ object Report:
         ujson.write(schema, 2)
       )
     }
-    Files.writeString(dir.resolve("summary.md"), summary(verdict, timings))
+    Files.writeString(dir.resolve(Summary), summary(verdict, timings, refusals))
 
   private def clear(dir: Path): Unit =
     if Files.isDirectory(dir) then
@@ -160,7 +165,10 @@ object Report:
   private def ordered[A](items: Seq[A])(finding: A => Finding): Vector[A] =
     items.toVector.sortBy(a => (moduleOf(finding(a)), labelPath(finding(a)), sortKey(finding(a))))
 
-  private def summary(verdict: Verdict, timings: Timings): String =
+  private def refusalLine(refusal: Refusal): String =
+    s"- ${refusal.module}: ${refusal.reader}, ${refusal.shape}: ${refusal.code}"
+
+  private def summary(verdict: Verdict, timings: Timings, refusals: Seq[Refusal]): String =
     val failing = ordered(verdict.failing)(identity).map(f => s"- ${describe(f)}")
     val accepted = ordered(verdict.accepted)(_.finding).map(a =>
       s"- ${describe(a.finding)} (accepted: ${a.entry})"
@@ -177,4 +185,10 @@ object Report:
       s"## Failing findings (${failing.size})",
       ""
     ) ++ failing ++ Vector("", s"## Accepted findings (${accepted.size})", "") ++ accepted
-    lines.mkString("", "\n", "\n")
+    val refused = refusals.toVector
+      .sortBy(refusal =>
+        (refusal.module, refusal.reader.ordinal, refusal.shape.toString, refusal.code)
+      )
+      .map(refusalLine)
+    val tail = Vector("", s"## Refusals (${refused.size})", "") ++ refused
+    (lines ++ tail).mkString("", "\n", "\n")

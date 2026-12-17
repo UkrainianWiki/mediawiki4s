@@ -180,7 +180,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       ),
       Vector.empty
     )
-    Report.write(dir, Seq(observed), Seq(probe), verdict, timings)
+    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty)
     val summary = Files.readString(dir.resolve("summary.md"))
     summary should startWith("# Response oracle")
     summary should include("seeding: 1.5 s")
@@ -192,7 +192,14 @@ class ReportSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "write the accepted section with the entries" in withDir { dir =>
-    Report.write(dir, Seq(observed), Seq(probe), Verdict(Vector.empty, Vector(acceptance)), timings)
+    Report.write(
+      dir,
+      Seq(observed),
+      Seq(probe),
+      Verdict(Vector.empty, Vector(acceptance)),
+      timings,
+      Seq.empty
+    )
     val summary = Files.readString(dir.resolve("summary.md"))
     val accepted = summary.substring(summary.indexOf("## Accepted"))
     accepted should include("query+revisions: user")
@@ -208,14 +215,39 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       ),
       Vector.empty
     )
-    Report.write(dir, Seq(observed), Seq(probe), verdict, timings)
+    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty)
     val summary = Files.readString(dir.resolve("summary.md"))
     summary should include("sends with [a, b] but was seen with [c]")
     summary should include("table entry accepts nothing")
   }
 
+  it should "list the refusals in their own section, after the findings" in withDir { dir =>
+    val refusals = Seq(
+      Refusal("query+info", Reader.Sysop, Shape.PropValue("editintro"), request, "invalidparammix"),
+      Refusal("query+info", Reader.Anonymous, Shape.AllValues, request, "permissiondenied")
+    )
+    val verdict = Verdict(Vector(Finding.NeverSent("query+users", "b", userPath)), Vector.empty)
+    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, refusals)
+    val summary = Files.readString(dir.resolve(Report.Summary))
+    val section = summary.substring(summary.indexOf("## Refusals (2)"))
+    section.linesIterator.filter(_.startsWith("- ")).toVector shouldBe Vector(
+      "- query+info: Anonymous, AllValues: permissiondenied",
+      "- query+info: Sysop, PropValue(editintro): invalidparammix"
+    )
+    summary.indexOf("## Accepted") should be < summary.indexOf("## Refusals")
+    summary.substring(summary.indexOf("## Failing"), summary.indexOf("## Accepted")) should not
+    include("query+info")
+  }
+
   it should "write the module's keys and probes as JSON" in withDir { dir =>
-    Report.write(dir, Seq(observed), Seq(probe), Verdict(Vector.empty, Vector.empty), timings)
+    Report.write(
+      dir,
+      Seq(observed),
+      Seq(probe),
+      Verdict(Vector.empty, Vector.empty),
+      timings,
+      Seq.empty
+    )
     val json = ujson.read(Files.readString(dir.resolve("query+revisions.json")))
     json("keys").arr should not be empty
     val unitJson = json("probes").arr.head
@@ -230,7 +262,14 @@ class ReportSpec extends AnyFlatSpec with Matchers:
 
   it should "replace an earlier run's files" in withDir { dir =>
     Files.writeString(dir.resolve("old.json"), "{}")
-    Report.write(dir, Seq(observed), Seq(probe), Verdict(Vector.empty, Vector.empty), timings)
+    Report.write(
+      dir,
+      Seq(observed),
+      Seq(probe),
+      Verdict(Vector.empty, Vector.empty),
+      timings,
+      Seq.empty
+    )
     Files.exists(dir.resolve("old.json")) shouldBe false
     Files.exists(dir.resolve("summary.md")) shouldBe true
   }
@@ -240,7 +279,14 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     try
       val keep = Files.writeString(temp.resolve("keep.txt"), "x")
       an[IllegalArgumentException] should be thrownBy
-        Report.write(temp, Seq(observed), Seq(probe), Verdict(Vector.empty, Vector.empty), timings)
+        Report.write(
+          temp,
+          Seq(observed),
+          Seq(probe),
+          Verdict(Vector.empty, Vector.empty),
+          timings,
+          Seq.empty
+        )
       Files.exists(keep) shouldBe true
     finally
       Files
@@ -254,7 +300,14 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     List("a/b", "..", "x..y").foreach { name =>
       val bad = Observed(name, None, Seq.empty, seeded)
       an[IllegalArgumentException] should be thrownBy
-        Report.write(dir, Seq(bad), Seq.empty, Verdict(Vector.empty, Vector.empty), timings)
+        Report.write(
+          dir,
+          Seq(bad),
+          Seq.empty,
+          Verdict(Vector.empty, Vector.empty),
+          timings,
+          Seq.empty
+        )
     }
     Files.exists(keep) shouldBe true
   }

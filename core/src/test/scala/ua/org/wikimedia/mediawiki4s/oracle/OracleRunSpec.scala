@@ -1,0 +1,216 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.query.Gate
+
+class OracleRunSpec extends AnyFlatSpec with Matchers:
+
+  private val Module = "query+users"
+  private val Other = "query+allusers"
+  private val Rows = KeyPath.parse("query.users[]")
+  private val Visible = StateId("visible")
+  private val seeded = Seeded(
+    run = "1",
+    prefix = "Oracle 1/",
+    titles = Map.empty,
+    revisions = Map.empty,
+    logs = Map.empty,
+    users = Map("ExampleOracle" -> Visible),
+    targets = Map.empty
+  )
+
+  private def request(prop: String): ApiRequest =
+    ApiRequest("query", "list" -> Multi(Seq("users")), "usprop" -> Multi(Seq(prop)))
+
+  private val groupsRequest = request("groups")
+  private val editsRequest = request("editcount")
+  private val allRequest = request("groups|editcount")
+
+  /** Reads `editcount` of every row, failing when a row lacks it. */
+  private val decodeEdits: ujson.Value => Any =
+    body => body("query")("users").arr.toVector.map(_("editcount").num.toLong)
+
+  private val edits =
+    ClaimUnit(Module, "editcount", Some(Gate.anyOf("editcount")), editsRequest, decodeEdits)
+
+  /** The same label as `edits` under another request (Ruling 7): its own answers are not edits'. */
+  private val editsElsewhere = edits.copy(request = groupsRequest)
+
+  private def body(rows: ujson.Value*): ujson.Value =
+    ujson.Obj("query" -> ujson.Obj("users" -> ujson.Arr.from(rows)))
+
+  private def row(edits: Option[Long]): ujson.Value =
+    ujson.Obj.from(
+      Vector[(String, ujson.Value)]("name" -> ujson.Str("ExampleOracle")) ++
+        edits.map(count => "editcount" -> ujson.Num(count.toDouble))
+    )
+
+  private def answer(
+      reader: Reader,
+      shape: Shape,
+      sent: ApiRequest,
+      props: Set[String],
+      content: ujson.Value,
+      module: String = Module
+  ): Answer = Answer(module, reader, shape, sent, props, content)
+
+  private val withEdits = body(row(Some(3)))
+  private val withoutEdits = body(row(None))
+
+  private val sysopUnit =
+    answer(Reader.Sysop, Shape.Unit("editcount"), editsRequest, Set("editcount"), withEdits)
+  private val anonymousUnit =
+    answer(Reader.Anonymous, Shape.Unit("editcount"), editsRequest, Set("editcount"), withEdits)
+  private val anonymousAll =
+    answer(Reader.Anonymous, Shape.AllValues, allRequest, Set("groups", "editcount"), withEdits)
+  private val sysopAll =
+    answer(Reader.Sysop, Shape.AllValues, allRequest, Set("groups", "editcount"), withEdits)
+  private val otherLabel =
+    answer(Reader.Anonymous, Shape.Unit("groups"), groupsRequest, Set("groups"), withoutEdits)
+  private val sameLabelOtherRequest =
+    answer(Reader.Anonymous, Shape.Unit("editcount"), groupsRequest, Set("groups"), withoutEdits)
+  private val alone =
+    answer(
+      Reader.Anonymous,
+      Shape.PropValue("editcount"),
+      editsRequest,
+      Set("editcount"),
+      withEdits
+    )
+  private val baseline =
+    answer(Reader.Anonymous, Shape.Baseline, ApiRequest("query"), Set.empty, body())
+  private val example =
+    answer(Reader.Anonymous, Shape.Example(0), editsRequest, Set("editcount"), withoutEdits)
+  private val otherModule =
+    answer(Reader.Anonymous, Shape.AllValues, allRequest, Set("editcount"), withoutEdits, Other)
+
+  private val answers = Vector(
+    sysopUnit,
+    otherLabel,
+    alone,
+    anonymousAll,
+    baseline,
+    sameLabelOtherRequest,
+    example,
+    sysopAll,
+    otherModule,
+    anonymousUnit
+  )
+
+  "OracleRun.samples" should "take the unit's own answers and the AllValues ones, by reader" in {
+    OracleRun
+      .samples(edits, answers) shouldBe Vector(anonymousAll, anonymousUnit, sysopUnit, sysopAll)
+  }
+
+  it should "tell units of one label apart by their request" in {
+    OracleRun.samples(editsElsewhere, answers) shouldBe
+      Vector(anonymousAll, sameLabelOtherRequest, sysopAll)
+  }
+
+  "OracleRun.probe" should "probe the server's bodies, without the observer's state key" in {
+    val labelled = body(
+      ujson.Obj(
+        "name" -> ujson.Str("ExampleOracle"),
+        "editcount" -> ujson.Num(1),
+        Seeded.StateKey -> ujson.Str(Visible.name)
+      )
+    )
+    val strict = edits.copy(decode =
+      sample =>
+        sample("query")("users").arr.toVector.map { found =>
+          require(!found.obj.contains(Seeded.StateKey), "the state key reached the decoder")
+          found("editcount").num.toLong
+        }
+    )
+    val result = OracleRun.probe(strict, Vector(sysopUnit.copy(body = labelled)), Set.empty)
+    result.failures shouldBe empty
+    result.samples shouldBe 1
+  }
+
+  it should "name the reader, shape and request of a failing sample" in {
+    val result = OracleRun.probe(editsElsewhere, answers, Set.empty)
+    result.samples shouldBe 3
+    result.failures should have size 1
+    val failure = result.failures.head
+    failure should startWith(s"sample 1 (Anonymous, Unit(editcount), $groupsRequest): ")
+  }
+
+  "OracleRun.located" should "leave a failure without a known sample as it is" in {
+    OracleRun.located("sample 7: boom", Vector(sysopUnit)) shouldBe "sample 7: boom"
+    OracleRun.located("boom", Vector(sysopUnit)) shouldBe "boom"
+  }
+
+  private val module = OracleModule(
+    path = Module,
+    rows = Some(Rows),
+    propParameter = Some("usprop"),
+    units = _ => Vector(edits),
+    baseline = _ => None,
+    allValues = (_, _) => None,
+    restrictedValues = Set.empty,
+    excludedValues = Set.empty,
+    identityValues = Set.empty,
+    propDefaults = Vector.empty,
+    targets = _ => Vector.empty,
+    targetParams = Set.empty,
+    exampleTarget = _ => ""
+  )
+
+  private val editsPath = KeyPath.parse("query.users[].editcount")
+
+  "OracleRun.judge" should "probe each unit over the module's observed paths" in {
+    val unitAnswers = Vector(anonymousUnit, anonymousAll)
+    val run = OracleRun.judge(
+      module,
+      Vector(edits),
+      Observation(unitAnswers, Vector.empty),
+      seeded,
+      Seq.empty
+    )
+    run.observed.module shouldBe Module
+    run.probes.map(_.unit) shouldBe Vector(edits)
+    run.probes.head.samples shouldBe 2
+    run.probes.head.requires should contain(editsPath)
+    // Every finding but the row's name, which no unit of this module reads.
+    run.verdict.failing shouldBe Vector(Finding.Unread(Module, KeyPath.parse("query.users[].name")))
+  }
+
+  it should "fail a plain field the server omitted, and report a unit without samples" in {
+    // The unit's own answer decodes; the value alone shows a row without the key.
+    val omitted = answer(
+      Reader.Anonymous,
+      Shape.PropValue("editcount"),
+      editsRequest,
+      Set("editcount"),
+      body(row(Some(2)), row(None))
+    )
+    val lonely = ClaimUnit(Module, "groups", Some(Gate.anyOf("groups")), groupsRequest, _ => ())
+    val run = OracleRun.judge(
+      module,
+      Vector(edits, lonely),
+      Observation(Vector(anonymousUnit, omitted), Vector.empty),
+      seeded,
+      Seq.empty
+    )
+    run.verdict.failing should contain(
+      Finding.PlainOmitted(Module, "editcount", editsPath, Visible, Reader.Anonymous)
+    )
+    run.verdict.failing should contain(Finding.NoSample(Module, "groups"))
+  }
+
+  "OracleRun.stale" should "fail an entry no module used, beside the modules' findings" in {
+    val entry = Accepted.Unread(Module, "query.users[].gone", "a reason")
+    val run = OracleRun.judge(
+      module,
+      Vector(edits),
+      Observation(Vector(anonymousUnit), Vector.empty),
+      seeded,
+      Seq(entry)
+    )
+    val stale = OracleRun.stale(Seq(entry), Seq(run))
+    stale shouldBe Vector(Finding.Stale(entry))
+    OracleRun.verdict(Seq(run), stale).failing should contain(Finding.Stale(entry))
+  }
