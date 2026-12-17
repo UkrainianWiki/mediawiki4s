@@ -42,8 +42,8 @@ final case class SentRequest(
 ):
   override def toString: String =
     import Redaction.*
-    s"SentRequest($method,${redactedUri(uri)},${redactedParams(params).toString}," +
-      s"${redactedHeaders(headers).toString},${files.toString},$followRedirects)"
+    s"SentRequest($method,${redactedUri(uri)},${redactedParams(params)}," +
+      s"${redactedHeaders(headers)},$files,$followRedirects)"
 
 /** How the kit shows a value that may be a secret: a real password or token must never reach a test
   * report, also when the code under test reads `Credentials.fromEnv` in a CI job.
@@ -244,7 +244,7 @@ final class ScriptedBackend[F[_]] private (val monad: MonadError[F], steps: Vect
           new ScriptMismatch(
             s"request ${index + 1} is past the end of the script (${steps.size} steps): " +
               s"${record.method} ${Redaction.redactedUri(record.uri)} " +
-              s"${Redaction.redactedParams(record.params).toString}"
+              s"${Redaction.redactedParams(record.params)}"
           )
         )
       case Some(step) if step.expected != record.params =>

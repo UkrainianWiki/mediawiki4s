@@ -93,7 +93,7 @@ private[mediawiki4s] object QueryRun:
   private def stuck(continuation: Continuation): DecodeError =
     DecodeError(
       "the query continuation did not advance",
-      new IllegalStateException(s"continue=${continuation.params.toString}")
+      new IllegalStateException(s"continue=${continuation.params}")
     )
 
 /** Runs the requests of one query. `plan(limit)` gives the page set and how to request it; each
@@ -280,7 +280,7 @@ private[mediawiki4s] final class QueryRun[F[_], R](
         val names = declining.map(m => m.name: String)
         def fail(what: String) = throw DecodeError(
           s"prop ${names.mkString("|")} declined its continuation, but $what",
-          new IllegalStateException(s"continue=${params.toString}")
+          new IllegalStateException(s"continue=$params")
         )
         val value = params.getOrElse("continue", fail("the response has no continue"))
         val at = value.indexOf(Finished)
@@ -327,7 +327,7 @@ private[mediawiki4s] final class QueryRun[F[_], R](
         val id = page.value.get("pageid").collect { case ujson.Num(n) => s"pageid ${n.toLong}" }
         val name = (title ++ id).map(" " + _).mkString(",")
         throw DecodeError(
-          s"prop ${module.name.toString} could not $what page$name: ${e.getMessage}",
+          s"prop ${module.name} could not $what page$name: ${e.getMessage}",
           e
         )
 

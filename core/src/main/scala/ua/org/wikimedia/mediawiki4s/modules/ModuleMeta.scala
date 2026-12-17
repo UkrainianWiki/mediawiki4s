@@ -83,7 +83,7 @@ final case class ModuleMeta(
       files: Vector[FilePart] = Vector.empty
   ): ApiRequest =
     if group != ModuleGroup.Action then
-      throw new IllegalArgumentException(s"$path is not an action module (group ${group.toString})")
+      throw new IllegalArgumentException(s"$path is not an action module (group $group)")
     val sensitive = sensitiveNames
     // By name: safe because only the Action group reaches here, where `name` is the action.
     val session = Pipeline.SessionActions(name)

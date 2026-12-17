@@ -18,7 +18,7 @@ object QuickStart:
     pages.foreach {
       case PageResult.Found(_, _, title, row, _) =>
         val revision = row.info.lastrevid.fold("-")(_.toString)
-        println(s"$title: revision $revision, ${row.revisions.head.timestamp.toString}")
+        println(s"$title: revision $revision, ${row.revisions.head.timestamp}")
       case _ => ()
     }
     println(wiki.pages.text("Commons:Sandbox"))

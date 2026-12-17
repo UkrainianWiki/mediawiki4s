@@ -198,7 +198,7 @@ object Fields:
     single(
       label,
       gate,
-      obj => reading(s"field ${label.toString}")(read(obj)),
+      obj => reading(s"field $label")(read(obj)),
       (earlier, _) => earlier
     )
 
@@ -251,7 +251,7 @@ object Fields:
     try read
     catch
       case NonFatal(cause) =>
-        throw IllegalArgumentException(s"$field: ${cause.toString}", cause)
+        throw IllegalArgumentException(s"$field: $cause", cause)
 
   private def readFlag(key: String)(obj: ujson.Obj): Boolean =
     obj.value.get(key) match

@@ -579,7 +579,7 @@ private[mediawiki4s] object SessionCore:
     def cause: Throwable = failure
 
     /** Names the failure only, never the token. */
-    override def toString: String = s"Failed(${failure.toString})"
+    override def toString: String = s"Failed($failure)"
 
   /** The generation moved between an attempt's snapshot and its send; nothing was sent. */
   private[session] case object Moved extends Miss:

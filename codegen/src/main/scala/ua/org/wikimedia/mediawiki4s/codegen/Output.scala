@@ -46,27 +46,26 @@ object Output:
     SortedMap.from(files).foreach { (name, content) =>
       if name.length > MaxNameLength || !FileName.matches(name) then
         throw GenerationError(
-          s"${directory.toString}: not a generated file name: ${Naming.stringLiteral(name)} " +
+          s"$directory: not a generated file name: ${Naming.stringLiteral(name)} " +
             s"(letters, digits and _ before $Extension, at most $MaxNameLength characters)"
         )
       if !content.startsWith(Header) then
         throw GenerationError(
-          s"${directory.toString}/$name: the content does not start with the header"
+          s"$directory/$name: the content does not start with the header"
         )
     }
     SortedMap.from(files.keys.toVector.groupBy(_.toLowerCase(Locale.ROOT))).values.foreach { same =>
       if same.size > 1 then
         throw GenerationError(
-          s"${directory.toString}: file names that differ only in case: ${same.sorted.mkString(", ")}"
+          s"$directory: file names that differ only in case: ${same.sorted.mkString(", ")}"
         )
     }
     if Files.isSymbolicLink(directory) then
       throw GenerationError(
-        s"${directory.toString} is a symbolic link; the generator will not follow it"
+        s"$directory is a symbolic link; the generator will not follow it"
       )
     if Files.exists(directory, LinkOption.NOFOLLOW_LINKS) then
-      if !Files.isDirectory(directory) then
-        throw GenerationError(s"${directory.toString} is not a directory")
+      if !Files.isDirectory(directory) then throw GenerationError(s"$directory is not a directory")
     else
       // The nearest ancestor that exists (none above the root).
       val ancestor = Iterator
@@ -77,7 +76,7 @@ object Output:
         .flatten
       ancestor.filterNot(Files.isDirectory(_)).foreach { a =>
         throw GenerationError(
-          s"${a.toString} is not a directory: cannot create ${directory.toString}"
+          s"$a is not a directory: cannot create $directory"
         )
       }
 
@@ -93,19 +92,19 @@ object Output:
       val scala = name.endsWith(Extension)
       if scala && Files.isSymbolicLink(path) then
         throw GenerationError(
-          s"${path.toString} is a symbolic link; the generator will not follow it"
+          s"$path is a symbolic link; the generator will not follow it"
         )
       if files.contains(name) && !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) then
-        throw GenerationError(s"${path.toString} is not a regular file")
+        throw GenerationError(s"$path is not a regular file")
       if scala && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) then
         if !startsWithHeader(path) then
           throw GenerationError(
-            s"${path.toString} was not written by the generator: it does not start " +
+            s"$path was not written by the generator: it does not start " +
               "with the generated-file header; move or delete it"
           )
         files.keys.find(r => r != name && r.equalsIgnoreCase(name)).foreach { requested =>
           throw GenerationError(
-            s"${path.toString} differs from the requested ${requested.toString} only in case: delete it, then generate again"
+            s"$path differs from the requested $requested only in case: delete it, then generate again"
           )
         }
         if !files.contains(name) then deletes += path
