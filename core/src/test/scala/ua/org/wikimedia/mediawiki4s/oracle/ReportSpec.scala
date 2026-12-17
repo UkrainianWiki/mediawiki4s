@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
 import java.nio.file.Files
+import java.nio.file.Path
+import java.util.Comparator
 import java.nio.file.Paths
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -91,14 +93,85 @@ class ReportSpec extends AnyFlatSpec with Matchers:
       out("properties")("query")("properties")("pages")("items")("properties")("revisions")(
         "items"
       )("properties")("user")("x-accepted")
-    note("kind").str shouldBe "OmissionNotSeeded"
-    note("reason").str shouldBe "the php says so"
+    note.arr.head("kind").str shouldBe "OmissionNotSeeded"
+    note.arr.head("reason").str shouldBe "the php says so"
+  }
+
+  it should "list every acceptance of a key as a sorted array" in {
+    val second = Acceptance(
+      acceptance.finding,
+      Accepted.PresenceNotSeeded("query+revisions", "user", userPath.show, "user hidden")
+    )
+    val out = SchemaRenderer(observed, Seq(probe), Seq(acceptance, second))
+    val note =
+      out("properties")("query")("properties")("pages")("items")("properties")("revisions")(
+        "items"
+      )("properties")("user")("x-accepted")
+    note.arr.map(_("kind").str) shouldBe Seq("OmissionNotSeeded", "PresenceNotSeeded")
+    note.arr.last("reason").str shouldBe "user hidden"
+  }
+
+  it should "omit required when every key of an object can be absent" in {
+    val out = SchemaRenderer(
+      Observed(
+        "m",
+        None,
+        Seq(
+          answer(Set("p"), ujson.read("""{"a":{"b":1}}""")),
+          answer(Set("p"), ujson.read("""{"a":{}}"""))
+        ),
+        seeded
+      ),
+      Seq.empty,
+      Seq.empty
+    )
+    out("properties")("a").obj.contains("required") shouldBe false
+  }
+
+  it should "omit x-gate for a fixed row's empty value and name 0-or-empty" in {
+    val o = single(ujson.read("""{"a":0}"""), props = Set(""))
+    val k = KeyPath.parse("a")
+    val zeroProbe = ProbeResult(unit, Set(k), Set.empty, Set.empty, Set(k), Vector.empty, 1)
+    val out = SchemaRenderer(o, Seq(zeroProbe), Seq.empty)
+    out("properties")("a").obj.contains("x-gate") shouldBe false
+    out("properties")("a")("x-none").arr.map(_.str) shouldBe Seq("0-or-empty")
+  }
+
+  it should "describe nested arrays" in {
+    val out = SchemaRenderer(single(ujson.read("""{"a":[[1]]}""")), Seq.empty, Seq.empty)
+    val inner = out("properties")("a")("items")
+    out("properties")("a")("type").str shouldBe "array"
+    inner("type").str shouldBe "array"
+    inner("items")("type").str shouldBe "integer"
   }
 
   private val timings = Timings(1500.millis, 2.seconds, 250.millis)
 
-  "Report.write" should "write the summary with the timings first" in {
-    val dir = Files.createTempDirectory("oracle-report")
+  private def withDir(test: Path => Unit): Unit =
+    val temp = Files.createTempDirectory("oracle-report")
+    try
+      val dir = Files.createDirectory(temp.resolve("response-oracle"))
+      test(dir)
+    finally
+      val stream = Files.walk(temp)
+      try
+        stream
+          .sorted(Comparator.reverseOrder[Path]())
+          .forEach(Files.delete(_))
+      finally stream.close()
+
+  private def single(
+      keysBody: ujson.Value,
+      props: Set[String] = Set("p"),
+      shape: Shape = Shape.Unit("p")
+  ): Observed = Observed("m", None, Seq(answer(props, keysBody, shape)), seeded)
+
+  private val acceptance = Acceptance(
+    Finding.OptionNeverAbsent("query+revisions", "user", userPath),
+    Accepted.OmissionNotSeeded("query+revisions", "user", userPath.show, "x", "the php says so")
+  )
+
+  "Report.write" should "write the summary with the timings first" in withDir { dir =>
     val verdict = Verdict(
       Vector(
         Finding.NeverSent("query+users", "b", userPath),
@@ -116,17 +189,74 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     lines.map(_.split(": ")(1)) shouldBe Vector("a", "z", "b")
     Files.exists(dir.resolve("query+revisions.json")) shouldBe true
     Files.exists(dir.resolve("schema").resolve("query+revisions.schema.json")) shouldBe true
-    ujson
-      .read(Files.readString(dir.resolve("query+revisions.json")))("keys")
-      .arr should not be empty
   }
 
-  it should "replace an earlier run's files" in {
-    val dir = Files.createTempDirectory("oracle-report")
+  it should "write the accepted section with the entries" in withDir { dir =>
+    Report.write(dir, Seq(observed), Seq(probe), Verdict(Vector.empty, Vector(acceptance)), timings)
+    val summary = Files.readString(dir.resolve("summary.md"))
+    val accepted = summary.substring(summary.indexOf("## Accepted"))
+    accepted should include("query+revisions: user")
+    accepted should include("the php says so")
+    summary.indexOf("## Failing") should be < summary.indexOf("## Accepted")
+  }
+
+  it should "describe a gate mismatch and a stale entry" in withDir { dir =>
+    val verdict = Verdict(
+      Vector(
+        Finding.GateMismatch("query+revisions", "user", userPath, Set("b", "a"), Set("c")),
+        Finding.Stale(acceptance.entry)
+      ),
+      Vector.empty
+    )
+    Report.write(dir, Seq(observed), Seq(probe), verdict, timings)
+    val summary = Files.readString(dir.resolve("summary.md"))
+    summary should include("sends with [a, b] but was seen with [c]")
+    summary should include("table entry accepts nothing")
+  }
+
+  it should "write the module's keys and probes as JSON" in withDir { dir =>
+    Report.write(dir, Seq(observed), Seq(probe), Verdict(Vector.empty, Vector.empty), timings)
+    val json = ujson.read(Files.readString(dir.resolve("query+revisions.json")))
+    json("keys").arr should not be empty
+    val unitJson = json("probes").arr.head
+    unitJson("label").str shouldBe "user"
+    unitJson("gate") shouldBe ujson.Null
+    unitJson("reads").arr.map(_.str) shouldBe Seq(userPath.show)
+    unitJson("absentAsNone").arr.map(_.str) shouldBe Seq(userPath.show)
+    unitJson("requires").arr shouldBe empty
+    unitJson("failures").arr shouldBe empty
+    unitJson("samples").num shouldBe 1
+  }
+
+  it should "replace an earlier run's files" in withDir { dir =>
     Files.writeString(dir.resolve("old.json"), "{}")
     Report.write(dir, Seq(observed), Seq(probe), Verdict(Vector.empty, Vector.empty), timings)
     Files.exists(dir.resolve("old.json")) shouldBe false
     Files.exists(dir.resolve("summary.md")) shouldBe true
+  }
+
+  it should "refuse a folder not named response-oracle and keep its files" in {
+    val temp = Files.createTempDirectory("oracle-report")
+    try
+      val keep = Files.writeString(temp.resolve("keep.txt"), "x")
+      an[IllegalArgumentException] should be thrownBy
+        Report.write(temp, Seq(observed), Seq(probe), Verdict(Vector.empty, Vector.empty), timings)
+      Files.exists(keep) shouldBe true
+    finally
+      Files
+        .walk(temp)
+        .sorted(Comparator.reverseOrder[Path]())
+        .forEach(Files.delete(_))
+  }
+
+  it should "refuse a module path with a slash or .. and keep the files" in withDir { dir =>
+    val keep = Files.writeString(dir.resolve("keep.txt"), "x")
+    List("a/b", "..", "x..y").foreach { name =>
+      val bad = Observed(name, None, Seq.empty, seeded)
+      an[IllegalArgumentException] should be thrownBy
+        Report.write(dir, Seq(bad), Seq.empty, Verdict(Vector.empty, Vector.empty), timings)
+    }
+    Files.exists(keep) shouldBe true
   }
 
   "Report.directory" should "end in target/response-oracle under a folder holding build.sbt" in {

@@ -16,7 +16,7 @@ object SchemaRenderer:
     * "properties" and "items", "type" from the facts (a sorted array when several were seen),
     * "required" for keys no reader's row lacked, and the annotations "x-gate" (presentWith),
     * "x-none" ("absent", "0-or-empty" as the probes found), "x-absent-in" ([{"state", "reader"}]),
-    * "x-accepted" ({"kind", "reason"}) and "x-examples-only".
+    * "x-accepted" (an array of {"kind", "reason"}) and "x-examples-only".
     */
   def apply(observed: Observed, probes: Seq[ProbeResult], accepted: Seq[Acceptance]): ujson.Obj =
     val absent = probes.flatMap(_.absentAsNone).toSet
@@ -71,8 +71,7 @@ object SchemaRenderer:
         .map { case (state, reader) => ujson.Obj("state" -> state, "reader" -> reader) }
       out("x-absent-in") = ujson.Arr.from(entries)
     val notes = accepted.map(note).sortBy(n => n("kind").str + n("reason").str)
-    if notes.size == 1 then out("x-accepted") = notes.head
-    else if notes.nonEmpty then out("x-accepted") = ujson.Arr.from(notes)
+    if notes.nonEmpty then out("x-accepted") = ujson.Arr.from(notes)
     if facts.fromExamplesOnly then out("x-examples-only") = true
 
   private def note(acceptance: Acceptance): ujson.Obj =

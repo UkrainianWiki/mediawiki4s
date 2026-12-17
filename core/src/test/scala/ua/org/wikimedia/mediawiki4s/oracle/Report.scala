@@ -18,6 +18,7 @@ object Report:
 
   private val BuildFile = "build.sbt"
   private val Schemas = "schema"
+  private val FolderName = "response-oracle"
 
   /** `{repository root}/target/response-oracle`: the root is the nearest ancestor of the working
     * folder (itself included) that holds `build.sbt`.
@@ -29,7 +30,7 @@ object Report:
       .takeWhile(_.isDefined)
       .flatten
       .find(dir => Files.exists(dir.resolve(BuildFile)))
-      .map(_.resolve("target").resolve("response-oracle"))
+      .map(_.resolve("target").resolve(FolderName))
       .getOrElse(throw IllegalStateException(s"no folder with $BuildFile above $start"))
 
   /** Writes {module}.json, schema/{module}.schema.json and summary.md (timings, then failing
@@ -42,6 +43,16 @@ object Report:
       verdict: Verdict,
       timings: Timings
   ): Unit =
+    require(
+      Option(dir.getFileName).map(_.toString).contains(FolderName),
+      s"the report folder must be named $FolderName"
+    )
+    observed.foreach(o =>
+      require(
+        !o.module.contains("/") && !o.module.contains(".."),
+        "a module path must not contain a slash or .."
+      )
+    )
     clear(dir)
     Files.createDirectories(dir.resolve(Schemas))
     observed.sortBy(_.module).foreach { o =>
