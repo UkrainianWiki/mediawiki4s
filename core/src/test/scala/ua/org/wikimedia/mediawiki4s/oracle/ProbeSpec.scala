@@ -1,0 +1,182 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.ApiCall
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.modules.Revisions
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.PropModule
+import upickle.default.Reader
+import upickle.implicits.key
+
+class ProbeSpec extends AnyFlatSpec with Matchers:
+  import ProbeSpec.*
+
+  private val content = Fields.computed("content", Gate.anyOf("content")) { obj =>
+    obj.value.get("slots").flatMap(_.obj.get("main")).flatMap(_.obj.get("content")).map(_.str)
+  }
+  private val fields =
+    Fields.required[Long]("revid", Gate.anyOf("ids")) ++ Fields.optional[String]("user") ++
+      Fields.optionalId("parentid", Gate.anyOf("ids")) ++
+      Fields.flag("minor", Gate.anyOf("flags")) ++ content
+  private val body = ujson.read(
+    """{"query":{"pages":[{"title":"Oracle 1/A","revisions":[{"revid":5,"parentid":4,
+      |"user":"ExampleOracle","minor":true,"slots":{"main":{"content":"x"}}}]}]}}""".stripMargin
+  )
+  private val request = ApiRequest("query")
+
+  private def path(text: String) = KeyPath.parse(text)
+
+  /** The single field of that label, decoded per page as a prop module's rows. */
+  private def probe(label: String, samples: ujson.Value*): ProbeResult =
+    val single = Claims.labels(fields).find(Claims.label(_) == label).get
+    val unit = ClaimUnit(
+      "query+revisions",
+      label,
+      Some(Claims.gate(single)),
+      request,
+      Claims.pages(rows(single))
+    )
+    val bodies = if samples.isEmpty then Seq(body) else samples
+    Probe(unit, bodies, bodies.toSet.flatMap(KeyPath.of))
+
+  "Probe" should "find a required key" in {
+    probe("revid").requires shouldBe Set(path("query.pages[].revisions[].revid"))
+  }
+
+  it should "find an optional key read as None when absent" in {
+    probe("user").absentAsNone shouldBe Set(path("query.pages[].revisions[].user"))
+    probe("user").requires shouldBe empty
+  }
+
+  it should "not take a key read as itself when empty for none" in {
+    probe("user").zeroOrEmptyAsNone shouldBe empty
+  }
+
+  it should "find an id read as None for 0" in {
+    probe("parentid").zeroOrEmptyAsNone should contain(path("query.pages[].revisions[].parentid"))
+  }
+
+  it should "find a flag false without its key" in {
+    probe("minor").absentAsNone shouldBe Set(path("query.pages[].revisions[].minor"))
+  }
+
+  it should "not take an emptied object or text for none" in {
+    probe("content").zeroOrEmptyAsNone shouldBe empty
+  }
+
+  it should "probe a real binding's single field as its prop module decodes it" in {
+    val single =
+      Claims.selections(Revisions, Claims.Composites).find(Claims.label(_) == "parentid").get
+    val unit = ClaimUnit(
+      "query+revisions",
+      "parentid",
+      Some(Claims.gate(single)),
+      request,
+      Claims.pages(Revisions(single))
+    )
+    val result = Probe(unit, Seq(body), KeyPath.of(body))
+    result.zeroOrEmptyAsNone shouldBe Set(path("query.pages[].revisions[].parentid"))
+    result.absentAsNone shouldBe Set(path("query.pages[].revisions[].parentid"))
+    result.failures shouldBe empty
+  }
+
+  it should "find the nested key a computed field reads" in {
+    probe("content").reads should contain(path("query.pages[].revisions[].slots.main.content"))
+  }
+
+  it should "read the keys that hold the rows without taking them as none" in {
+    val result = probe("user")
+    result.reads should contain allOf (
+      path("query"),
+      path("query.pages"),
+      path("query.pages[].revisions")
+    )
+    result.reads should not contain path("query.pages[].title")
+  }
+
+  it should "probe a fixed model through its renamed key" in {
+    val list = ujson.read("""{"query":{"list":[{"pageid":1,"ns":0,"title":"Oracle 1/A"}]}}""")
+    val unit = ClaimUnit(
+      "query+list",
+      Claims.Row,
+      None,
+      request,
+      Claims.batch(
+        ListModule("list", Vector.empty[(String, ParamValue)])(upickle.default.read[Entry](_))
+      )
+    )
+    val result = Probe(unit, Seq(list), KeyPath.of(list))
+    result.requires shouldBe Set(path("query.list[].pageid"), path("query.list[].title"))
+    result.reads should not contain path("query.list[].ns")
+  }
+
+  it should "report a decode failure on an unaltered sample" in {
+    val five = ujson.read("""{"query":{"pages":[{"revisions":[{"revid":"five"}]}]}}""")
+    val result = probe("revid", body, five)
+    result.failures should have size 1
+    result.failures.head should startWith("sample 1: ")
+    result.samples shouldBe 2
+  }
+
+  it should "probe only the region's paths that a sample holds" in {
+    val single = Claims.labels(fields).find(Claims.label(_) == "user").get
+    val unit = ClaimUnit("query+revisions", "user", None, request, Claims.pages(rows(single)))
+    val region = Set(path("query.pages[].revisions[].user"), path("query.pages[].revisions[].sha1"))
+    Probe(unit, Seq(body), region).reads shouldBe Set(path("query.pages[].revisions[].user"))
+  }
+
+  "Claims.gate" should "read a field's gate" in {
+    Claims.gate(Claims.labels(fields).head) shouldBe Gate.AnyOf(Seq("ids"))
+  }
+
+  "Claims.labels" should "split a selection into one field per label, in order" in {
+    Claims.labels(fields).map(Claims.label) shouldBe
+      Vector("revid", "user", "parentid", "minor", "content")
+  }
+
+  "Claims.selections" should "split a binding's selections, skipping the composites" in {
+    Claims.selections(Binding, Claims.Composites).map(Claims.label) shouldBe
+      Vector("first", "second", "third")
+  }
+
+  it should "find the selections of a real binding once per label" in {
+    val labels = Claims.selections(Revisions, Claims.Composites).map(Claims.label)
+    labels should contain allOf ("revid", "parentid", "user", "content")
+    labels.distinct shouldBe labels
+  }
+
+  "Claims.call" should "decode a whole body through the call" in {
+    val call = ApiCall(request)(_.body("value").num)
+    Claims.call(call)(ujson.Obj("value" -> 2)) shouldBe 2.0
+  }
+
+object ProbeSpec:
+
+  final case class Entry(@key("pageid") pageId: Long, title: String)
+
+  given Reader[Entry] = upickle.default.macroR
+
+  /** A prop module over the `revisions` rows of each page. */
+  def rows(single: Fields[Tuple, Tuple]): PropModule["revisions", Vector[Any]] =
+    new PropModule["revisions", Vector[Any]]:
+      def name: "revisions" = "revisions"
+      def params: Vector[(String, ParamValue)] = Vector.empty
+      def decode(page: ujson.Obj): Vector[Any] = single.decodeArray(page, "revisions")
+      def merge(earlier: Vector[Any], later: Vector[Any]): Vector[Any] = earlier ++ later
+
+  /** A binding object: three single fields in two selections and a composite. */
+  object Binding:
+    val ab: Fields["first" *: "second" *: EmptyTuple, Long *: Boolean *: EmptyTuple] =
+      Fields.required[Long]("first", Gate.Always) ++ Fields.flag("second", Gate.anyOf("b"))
+    val c: Fields["third" *: EmptyTuple, Option[String] *: EmptyTuple] =
+      Fields.optional[String]("third")
+    val default: Fields[
+      "first" *: "second" *: "third" *: EmptyTuple,
+      Long *: Boolean *: Option[String] *: EmptyTuple
+    ] = ab ++ c
+    def apply(): Int = 0

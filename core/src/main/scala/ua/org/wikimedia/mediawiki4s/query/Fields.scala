@@ -44,7 +44,7 @@ object FieldReader extends LowPriorityFieldReaders:
   * rejects a label selected twice at compile time.
   */
 final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
-    private val specs: Vector[Fields.Spec]
+    private[mediawiki4s] val specs: Vector[Fields.Spec]
 ):
   type Row = RowOf[N, V]
 
