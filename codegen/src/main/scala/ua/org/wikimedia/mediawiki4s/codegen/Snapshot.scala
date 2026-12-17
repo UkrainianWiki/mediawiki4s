@@ -177,7 +177,11 @@ object Snapshot:
       "sourcename",
       "deprecationhelp"
     )
-  private val DroppedParameterKeys = Set("description", "info", "limit")
+
+  /** Parameter keys dropped without a report: help text, the session's limit, and Wikibase's
+    * `allowId` (whether an entity id may stand for a title), which the generator does not read.
+    */
+  private val DroppedParameterKeys = Set("description", "info", "limit", "allowId")
 
   /** The object with every nested object's keys in sorted order; arrays keep their order. */
   private def sorted(value: ujson.Value): ujson.Value = value match

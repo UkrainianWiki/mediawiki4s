@@ -128,6 +128,14 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     reported shouldBe Vector("module:newmodulekey", "parameter:newparamkey")
   }
 
+  it should "drop Wikibase's allowId parameter key without a report" in {
+    val module = ujson.read(raw)
+    module("parameters")(0)("allowId") = true
+    val normalised = Snapshot.normalise(module)
+    normalised.reported shouldBe Vector("module:newmodulekey", "parameter:newparamkey")
+    Snapshot.render(normalised.kept) should not include "allowId"
+  }
+
   "render" should "be stable, indented by two spaces, in UTF-8, with a final newline" in {
     Snapshot.render(ujson.read("""{"b":"é","a":[1]}""")) shouldBe
       "{\n  \"a\": [\n    1\n  ],\n  \"b\": \"é\"\n}\n"
