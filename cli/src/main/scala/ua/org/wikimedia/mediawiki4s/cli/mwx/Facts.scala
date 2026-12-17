@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import ua.org.wikimedia.mediawiki4s.apidocs.ApiDocs
+import ua.org.wikimedia.mediawiki4s.apidocs.ModuleDoc
 import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
 import ua.org.wikimedia.mediawiki4s.modules.ModuleSet
 import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
@@ -14,6 +15,10 @@ final class Facts(val docs: ApiDocs, val modules: ModuleSet):
 
   /** The paths of the actions the docs know, in the docs' order. */
   def actions: Vector[String] = docs.modules.filter(_.group == Facts.ActionGroup).map(_.path)
+
+  /** The docs of the action of this path; `None` for a module that is not an action. */
+  def action(path: String): Option[ModuleDoc] =
+    docs.module(path).filter(_.group == Facts.ActionGroup)
 
 object Facts:
 

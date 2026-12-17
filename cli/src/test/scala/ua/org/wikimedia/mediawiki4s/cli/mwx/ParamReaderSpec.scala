@@ -109,9 +109,10 @@ class ParamReaderSpec extends AnyFlatSpec with Matchers with EitherValues:
     e.suggestions should contain("categorymembers")
   }
 
-  it should "send an unknown selector value with allowUnknown" in {
-    read("query", Seq("list=examplemodule"), allowUnknown = true).value.params shouldBe
-      Vector("list" -> ParamValue.Multi(Seq("examplemodule")))
+  it should "send an unknown selector value with allowUnknown, and list it" in {
+    val built = read("query", Seq("list=examplemodule"), allowUnknown = true).value
+    built.params shouldBe Vector("list" -> ParamValue.Multi(Seq("examplemodule")))
+    built.unknown shouldBe Vector("list=examplemodule")
   }
 
   it should "read the parameters of every selected module and of the generator" in {
@@ -149,6 +150,46 @@ class ParamReaderSpec extends AnyFlatSpec with Matchers with EitherValues:
       contain("lgpassword" -> ParamValue.Single("s"))
   }
 
+  it should "never show a secret from the environment in its text" in {
+    val built =
+      read("login", Seq("lgname=ExampleBot"), env = Map("MWX_LGPASSWORD" -> "v4lue-from-env")).value
+    built.secrets shouldBe Set("lgpassword")
+    built.toString should not include "v4lue"
+    built.toString should include("(lgpassword,<redacted>)")
+    built.toString should include("(lgname,Single(ExampleBot))")
+  }
+
+  it should "show a file without its bytes" in {
+    val built = read(
+      "upload",
+      Seq("filename=Example.txt", "file=@example.txt"),
+      readFile = _ => "v4lue-in-file".getBytes(StandardCharsets.UTF_8)
+    ).value
+    built.toString should not include "v4lue"
+    built.toString should include("13 bytes")
+  }
+
+  it should "not send a secret whose variable is empty" in {
+    read("login", Seq("lgname=ExampleBot"), env = Map("MWX_LGPASSWORD" -> "")).value.params shouldBe
+      Vector("lgname" -> ParamValue.Single("ExampleBot"))
+  }
+
+  it should "not read the variable of a parameter that is not secret" in {
+    read("login", Seq.empty, env = Map("MWX_LGNAME" -> "ExampleBot")).value.params shouldBe
+      Vector.empty
+  }
+
+  it should "not read a secret's variable when the request has no such parameter" in {
+    read("query", Seq("list=allpages"), env = Map("MWX_LGPASSWORD" -> "s")).value.params shouldBe
+      Vector("list" -> ParamValue.Multi(Seq("allpages")))
+  }
+
+  it should "refuse a secret-looking unknown name even with allowUnknown" in {
+    val e = read("query", Seq("examplepassword=v4lue"), allowUnknown = true).left.value
+    e.message shouldBe "examplepassword is secret: set MWX_EXAMPLEPASSWORD instead"
+    e.render should not include "v4lue"
+  }
+
   it should "read a file for an upload parameter" in {
     val file = Files.createTempFile("mwx-", ".txt")
     try
@@ -174,11 +215,28 @@ class ParamReaderSpec extends AnyFlatSpec with Matchers with EitherValues:
   it should "refuse a file that cannot be read" in {
     val missing: Path => Array[Byte] = path => throw IOException(s"no $path")
     read("upload", Seq("file=@missing.txt"), readFile = missing).left.value.message shouldBe
-      "cannot read missing.txt for file"
+      "cannot read missing.txt for file: no missing.txt"
   }
 
   it should "refuse a token" in {
     error("edit", "token=abc").message shouldBe "token is filled by the session"
+  }
+
+  it should "refuse the parameters the pipeline sets, also with allowUnknown" in {
+    error("query", "format=xml").message shouldBe "format is set by mwx: use -o for the output"
+    error("query", "formatversion=1").message shouldBe "formatversion is set by mwx"
+    read("query", Seq("errorformat=html"), allowUnknown = true).left.value.message shouldBe
+      "errorformat is set by mwx"
+  }
+
+  it should "read maxlag" in {
+    params("query", "maxlag=5") shouldBe Vector("maxlag" -> ParamValue.Single("5"))
+  }
+
+  it should "refuse a word without a name, also with allowUnknown" in {
+    error("query", "=x").message shouldBe "a parameter word needs a name before its ="
+    read("query", Seq("=x"), allowUnknown = true).left.value.message shouldBe
+      "a parameter word needs a name before its ="
   }
 
   it should "refuse the action as a word" in {
