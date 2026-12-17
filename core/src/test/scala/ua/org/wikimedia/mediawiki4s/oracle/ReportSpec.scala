@@ -330,6 +330,55 @@ class ReportSpec extends AnyFlatSpec with Matchers:
     include("query+info")
   }
 
+  it should "list the tolerated findings with their samples, and the unevidenced gates" in withDir {
+    dir =>
+      val omitted =
+        Finding.PlainOmitted("query+users", "editcount", userPath, Hidden, Reader.Anonymous)
+      val verdict = Verdict(
+        Vector.empty,
+        Vector.empty,
+        Vector(
+          Note.Tolerated(omitted, "Anonymous, Unit(editcount), a request"),
+          Note.GateWithoutSingleValue("query+revisions", "user", userPath, Set("user", "ids"))
+        )
+      )
+      Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty)
+      val summary = Files.readString(dir.resolve(Report.Summary))
+      def section(title: String): Vector[String] =
+        summary
+          .substring(summary.indexOf(title))
+          .linesIterator
+          .drop(2)
+          .takeWhile(!_.startsWith("## "))
+          .filter(_.startsWith("- "))
+          .toVector
+      section("## Tolerated (1)") shouldBe Vector(
+        s"- query+users: editcount: ${userPath.show} is required but a row of 'user hidden' " +
+          "lacked it for Anonymous (decoded: Anonymous, Unit(editcount), a request)"
+      )
+      section("## Gates checked without single-value evidence (1)") shouldBe Vector(
+        s"- query+revisions: user: ${userPath.show} seen with [ids, user] only together"
+      )
+      summary.substring(summary.indexOf("## Failing"), summary.indexOf("## Accepted")) should
+        not include "editcount"
+  }
+
+  it should "describe an unexpected refusal and an expected one that never came" in withDir { dir =>
+    val entry =
+      ExpectedRefusal("query+info", Reader.Sysop, Shape.AllValues, "permissiondenied", "why")
+    val verdict = Verdict(
+      Vector(
+        Finding.Refused("query+info", Reader.Anonymous, Shape.AllValues, Observer.Unaligned),
+        Finding.StaleRefusal(entry)
+      ),
+      Vector.empty
+    )
+    Report.write(dir, Seq(observed), Seq(probe), verdict, timings, Seq.empty)
+    val summary = Files.readString(dir.resolve(Report.Summary))
+    summary should include("query+info: Anonymous, AllValues: refused (unaligned)")
+    summary should include("expected refusal never came")
+  }
+
   it should "write the module's keys and probes as JSON" in withDir { dir =>
     Report.write(
       dir,

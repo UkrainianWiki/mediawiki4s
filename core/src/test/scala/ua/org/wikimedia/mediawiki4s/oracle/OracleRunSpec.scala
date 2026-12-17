@@ -173,6 +173,7 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
       Vector(edits),
       Observation(unitAnswers, Vector.empty),
       seeded,
+      Seq.empty,
       Seq.empty
     )
     run.observed.module shouldBe Module
@@ -198,6 +199,7 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
       Vector(edits, lonely),
       Observation(Vector(anonymousUnit, omitted), Vector.empty),
       seeded,
+      Seq.empty,
       Seq.empty
     )
     run.verdict.failing should contain(
@@ -230,10 +232,66 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
         Vector.empty
       ),
       variants,
+      Seq.empty,
       Seq.empty
     )
     run.probes.head.requires should contain(editsPath)
     run.verdict.failing.collect { case omitted: Finding.PlainOmitted => omitted } shouldBe empty
+    val omitted = Finding.PlainOmitted(Module, "editcount", editsPath, Gone, Reader.Anonymous)
+    run.verdict.notes.collect { case Note.Tolerated(`omitted`, sample) => sample } match
+      case Vector(sample) => sample should startWith(s"${Reader.Anonymous}, Unit(editcount), ")
+      case other          => fail(s"not one tolerated finding of editcount: $other")
+  }
+
+  "OracleRun.unexpected" should "fail a refusal no entry expects, and never expect an unaligned pair" in {
+    val permission =
+      Refusal(Module, Reader.Anonymous, Shape.AllValues, allRequest, "permissiondenied")
+    val unaligned = permission.copy(code = Observer.Unaligned)
+    val shadow = permission.copy(code = s"${Observer.ShadowPrefix}permissiondenied")
+    val expected = Vector(
+      ExpectedRefusal(Module, Reader.Anonymous, Shape.AllValues, "permissiondenied", "a reason"),
+      ExpectedRefusal(Module, Reader.Anonymous, Shape.AllValues, Observer.Unaligned, "never"),
+      ExpectedRefusal(Module, Reader.Anonymous, Shape.AllValues, shadow.code, "never")
+    )
+    OracleRun.unexpected(Seq(permission, unaligned, shadow), expected) shouldBe Vector(
+      Finding.Refused(Module, Reader.Anonymous, Shape.AllValues, Observer.Unaligned),
+      Finding.Refused(Module, Reader.Anonymous, Shape.AllValues, shadow.code)
+    )
+    OracleRun.unexpected(Seq(permission.copy(reader = Reader.Sysop)), expected) shouldBe
+      Vector(Finding.Refused(Module, Reader.Sysop, Shape.AllValues, "permissiondenied"))
+  }
+
+  "OracleRun.judge" should "fail the module of a refusal no entry expects" in {
+    val refusal = Refusal(Module, Reader.Sysop, Shape.Unit("editcount"), editsRequest, "badvalue")
+    val run = OracleRun.judge(
+      module,
+      Vector(edits),
+      Observation(Vector(anonymousUnit), Vector(refusal)),
+      seeded,
+      Seq.empty,
+      Seq.empty
+    )
+    run.verdict.failing should contain(
+      Finding.Refused(Module, Reader.Sysop, Shape.Unit("editcount"), "badvalue")
+    )
+  }
+
+  "OracleRun.staleRefusals" should "fail an expected refusal that never came" in {
+    val came = ExpectedRefusal(Module, Reader.Sysop, Shape.AllValues, "permissiondenied", "a")
+    val never = came.copy(reader = Reader.Suppressor)
+    val run = OracleRun.judge(
+      module,
+      Vector(edits),
+      Observation(
+        Vector(anonymousUnit),
+        Vector(Refusal(Module, Reader.Sysop, Shape.AllValues, allRequest, "permissiondenied"))
+      ),
+      seeded,
+      Seq.empty,
+      Seq(came, never)
+    )
+    run.verdict.failing.collect { case refused: Finding.Refused => refused } shouldBe empty
+    OracleRun.staleRefusals(Seq(came, never), Seq(run)) shouldBe Vector(Finding.StaleRefusal(never))
   }
 
   "OracleRun.stale" should "fail an entry no module used, beside the modules' findings" in {
@@ -243,7 +301,8 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
       Vector(edits),
       Observation(Vector(anonymousUnit), Vector.empty),
       seeded,
-      Seq(entry)
+      Seq(entry),
+      Seq.empty
     )
     val stale = OracleRun.stale(Seq(entry), Seq(run))
     stale shouldBe Vector(Finding.Stale(entry))

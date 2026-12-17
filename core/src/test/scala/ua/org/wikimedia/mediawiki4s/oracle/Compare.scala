@@ -5,7 +5,18 @@ import ua.org.wikimedia.mediawiki4s.query.Gate
 /** A finding and the entry of the table that accepts it. */
 final case class Acceptance(finding: Finding, entry: Accepted)
 
-final case class Verdict(failing: Vector[Finding], accepted: Vector[Acceptance])
+/** The failing findings, the accepted ones with their entries, and the lines of the report that
+  * fail nothing.
+  */
+final case class Verdict(
+    failing: Vector[Finding],
+    accepted: Vector[Acceptance],
+    notes: Vector[Note]
+)
+
+object Verdict:
+  def apply(failing: Vector[Finding], accepted: Vector[Acceptance]): Verdict =
+    Verdict(failing, accepted, Vector.empty)
 
 /** The judge: what the decoder probe found of each unit against what the answers showed. It can
   * contradict a plain field but never confirm one; what it cannot settle fails unless an entry of
@@ -44,7 +55,11 @@ object Compare:
         finding <- findings
         entry <- entries.find(accepts(_, finding, units)).toVector
       yield Acceptance(finding, entry)
-    Verdict(findings.filterNot(finding => accepted.exists(_.finding == finding)), accepted)
+    Verdict(
+      findings.filterNot(finding => accepted.exists(_.finding == finding)),
+      accepted,
+      units.flatMap(gateNotes(observed, _)).distinct
+    )
 
   /** Entries no finding used, or naming a module, label or path that no longer exists; an `Unread`
     * entry is stale also when some unit reads a path at or under it.
@@ -109,6 +124,23 @@ object Compare:
         if seen.nonEmpty && seen != FixedRow
         sends <- mismatch(gate, seen, values).toVector
       yield Finding.GateMismatch(probe.unit.module, probe.unit.label, path, sends, seen)
+    }
+
+  /** The gate checks of goal 4 that rest on the fallback of `presentWith` (no single-value answer
+    * held the key: `KeyFacts.singleValued` false), one line of the report each.
+    */
+  private def gateNotes(observed: Observed, probe: ProbeResult): Vector[Note] =
+    probe.unit.gate.fold(Vector.empty[Note]) { _ =>
+      for
+        path <- sorted(keyLeaves(observed, probe.reads))
+        facts <- observed.keys.get(path).toVector
+        if facts.presentWith.nonEmpty && facts.presentWith != FixedRow && !facts.singleValued
+      yield Note.GateWithoutSingleValue(
+        probe.unit.module,
+        probe.unit.label,
+        path,
+        facts.presentWith
+      )
     }
 
   /** What the gate sends when `seen` contradicts it. */

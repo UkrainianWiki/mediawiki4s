@@ -156,6 +156,12 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
       answer(body, Shape.AllValues, props = Set("a", "b"))
     )
     observed.keys(path("query.pages[].revisions[].user")).presentWith shouldBe Set("a", "b")
+    observed.keys(path("query.pages[].revisions[].user")).singleValued shouldBe false
+  }
+
+  it should "say that presentWith came from single-value answers when it did" in {
+    val all = revisionsBody("""{"revid":5,"user":"ExampleOracle","timestamp":"t"}""")
+    facts(perValue(all)*).keys(path("query.pages[].revisions[].user")).singleValued shouldBe true
   }
 
   it should "leave baseline keys out of own" in {

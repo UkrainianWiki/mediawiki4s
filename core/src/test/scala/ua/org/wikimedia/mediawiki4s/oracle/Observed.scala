@@ -8,6 +8,8 @@ package ua.org.wikimedia.mediawiki4s.oracle
   * neither a baseline nor an example held the key, under the rows, in an element with a seeded
   * state (the state an absence would be recorded with), with the value 0 or "", the value an
   * `optionalId` or a text field reads as none; an example is never evidence of none.
+  * `singleValued`: `presentWith` came from single-value answers, not from the fallback (false also
+  * when it is empty).
   */
 final case class KeyFacts(
     path: KeyPath,
@@ -15,7 +17,8 @@ final case class KeyFacts(
     presentWith: Set[String],
     absentIn: Set[(StateId, Reader)],
     fromExamplesOnly: Boolean,
-    zeroOrEmptySeen: Boolean
+    zeroOrEmptySeen: Boolean,
+    singleValued: Boolean
 )
 
 final case class Observed(module: String, keys: Map[KeyPath, KeyFacts], own: Set[KeyPath])
@@ -79,14 +82,15 @@ object Observed:
     val all = seen.flatMap(_.paths).toSet
     val keys = all.iterator.map { path =>
       val held = seen.filter(_.paths.contains(path))
-      val presentWith = presentValues(held.filterNot(_.answer.isBaseline).map(_.answer.props))
+      val presence = presentValues(held.filterNot(_.answer.isBaseline).map(_.answer.props))
       val facts = KeyFacts(
         path,
         held.flatMap(s => KeyPath.at(s.answer.body, path).map(JsonType.of)).toSet,
-        presentWith,
-        absences(path, presentWith, seen, rowPath, seeded),
+        presence.values,
+        absences(path, presence.values, seen, rowPath, seeded),
         held.forall(_.answer.isExample),
-        zeroOrEmptySeen(path, held, rowPath, seeded)
+        zeroOrEmptySeen(path, held, rowPath, seeded),
+        presence.single
       )
       path -> facts
     }.toMap
@@ -114,16 +118,20 @@ object Observed:
   private def rowElements(rows: KeyPath): KeyPath =
     if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements
 
+  /** The values a key came with, and whether single-value answers gave them. */
+  private final case class Presence(values: Set[String], single: Boolean)
+
   /** The values that single-value answers sent, else those of the answers with the fewest; an
     * answer that sent no value (an example without the prop parameter) gives no evidence of one.
     */
-  private def presentValues(sent: Seq[Set[String]]): Set[String] =
+  private def presentValues(sent: Seq[Set[String]]): Presence =
     val valued = sent.filter(_.nonEmpty)
     val single = valued.filter(_.size == 1).flatten.toSet
-    if single.nonEmpty || valued.isEmpty then single
+    if single.nonEmpty then Presence(single, single = true)
+    else if valued.isEmpty then Presence(Set.empty, single = false)
     else
       val fewest = valued.map(_.size).min
-      valued.filter(_.size == fewest).flatten.toSet
+      Presence(valued.filter(_.size == fewest).flatten.toSet, single = false)
 
   private def strictlyUnder(path: KeyPath, rows: Option[KeyPath]): Boolean =
     rows.forall(r => r.isPrefixOf(path) && path.segments.size > r.segments.size)

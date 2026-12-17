@@ -56,9 +56,10 @@ final class Observer(
     *     paired by position, a row is kept when its shadow's row has a seeded state, and that
     *     state's name is written into it under [[Seeded.StateKey]] ([[labelled]]). When the rows do
     *     not pair (another count, or a key of a row that its shadow's row lacks or holds with
-    *     another value), nothing is kept and the request is a [[Refusal]] with the code
-    *     [[Observer.Unaligned]]. The shadow's answer is not returned; its refusal is the request's,
-    *     its code after [[Observer.ShadowPrefix]].
+    *     another value), the pair is asked once more; when it still does not pair, nothing is kept
+    *     and the request is a [[Refusal]] with the code [[Observer.Unaligned]], which no entry of
+    *     [[OracleRefusals]] may expect. The shadow's answer is not returned; its refusal is the
+    *     request's, its code after [[Observer.ShadowPrefix]].
     *
     * A failed assertion or an internal error of the server ([[Observer.fatal]]) is thrown: it fails
     * the observation and is never a refusal.
@@ -88,15 +89,21 @@ final class Observer(
     def answered(request: ApiRequest, prefix: String): Either[String, ujson.Value] =
       try Right(Answer.merge(Observer.fragments(wiki, request, Observer.followed(planned.shape))))
       catch case error: ApiError if !Observer.fatal(error) => Left(prefix + error.code)
-    val outcome = for
-      merged <- answered(planned.request, "")
-      body <- (module.rows, Observer.shadowOf(module, planned)) match
+    def pair(rows: KeyPath, shadow: ApiRequest): Either[String, Option[ujson.Value]] =
+      for
+        merged <- answered(planned.request, "")
+        shadowed <- answered(shadow, Observer.ShadowPrefix)
+      yield Observer.labelled(merged, shadowed, rows, seeded)
+    val outcome = for body <- (module.rows, Observer.shadowOf(module, planned)) match
         case (Some(rows), Some(shadow)) =>
-          answered(shadow, Observer.ShadowPrefix).flatMap(
-            Observer.labelled(merged, _, rows, seeded).toRight(Observer.Unaligned)
-          )
-        case (Some(rows), None) => Right(seeded.keep(merged, rows))
-        case (None, _)          => Right(merged)
+          // Another spec's write between a request and its shadow unaligns them: the pair is
+          // asked once more before it is given up as unaligned.
+          pair(rows, shadow).flatMap {
+            case Some(body) => Right(body)
+            case None       => pair(rows, shadow).flatMap(_.toRight(Observer.Unaligned))
+          }
+        case (Some(rows), None) => answered(planned.request, "").map(seeded.keep(_, rows))
+        case (None, _)          => answered(planned.request, "")
     yield Answer(module.path, reader, planned.shape, planned.request, planned.props, body)
     outcome.left.map(Refusal(module.path, reader, planned.shape, planned.request, _))
 

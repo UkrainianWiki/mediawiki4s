@@ -37,8 +37,10 @@ object Report:
       .getOrElse(throw IllegalStateException(s"no folder with $BuildFile above $start"))
 
   /** Writes {module}.json, schema/{module}.schema.json and summary.md (timings, then failing
-    * findings, then accepted ones with their entries, then the requests the server refused, which
-    * are no findings), replacing an earlier run's files.
+    * findings, then accepted ones with their entries, then the notes that fail nothing: the goal-1
+    * findings the decoder did without, each with its sample, and the gates checked without
+    * single-value evidence; then every request the server refused, an unexpected one also among the
+    * failing findings), replacing an earlier run's files.
     */
   def write(
       dir: Path,
@@ -124,16 +126,6 @@ object Report:
 
   private def sortKey(finding: Finding): String = describe(finding)
 
-  private def moduleOf(finding: Finding): String = finding match
-    case f: Finding.PlainOmitted      => f.module
-    case f: Finding.OptionNeverAbsent => f.module
-    case f: Finding.NeverSent         => f.module
-    case f: Finding.GateMismatch      => f.module
-    case f: Finding.DecodeFailed      => f.module
-    case f: Finding.Unread            => f.module
-    case f: Finding.Stale             => f.entry.module
-    case f: Finding.NoSample          => f.module
-
   private def labelPath(finding: Finding): String = finding match
     case f: Finding.PlainOmitted      => s"${f.label} ${f.path.show}"
     case f: Finding.OptionNeverAbsent => s"${f.label} ${f.path.show}"
@@ -143,6 +135,8 @@ object Report:
     case f: Finding.Unread            => s" ${f.path.show}"
     case f: Finding.Stale             => s" ${f.entry.toString}"
     case f: Finding.NoSample          => s"${f.label} "
+    case f: Finding.Refused           => s"${f.reader} ${f.shape}"
+    case f: Finding.StaleRefusal      => s"${f.entry.reader} ${f.entry.shape}"
 
   private def describe(finding: Finding): String = finding match
     case f: Finding.PlainOmitted =>
@@ -161,9 +155,13 @@ object Report:
       s"${f.entry.module}: table entry accepts nothing: ${f.entry}"
     case f: Finding.NoSample =>
       s"${f.module}: ${f.label}: no sample"
+    case f: Finding.Refused =>
+      s"${f.module}: ${f.reader}, ${f.shape}: refused (${f.code}), and no entry expects it"
+    case f: Finding.StaleRefusal =>
+      s"${f.entry.module}: expected refusal never came: ${f.entry}"
 
   private def ordered[A](items: Seq[A])(finding: A => Finding): Vector[A] =
-    items.toVector.sortBy(a => (moduleOf(finding(a)), labelPath(finding(a)), sortKey(finding(a))))
+    items.toVector.sortBy(a => (finding(a).inModule, labelPath(finding(a)), sortKey(finding(a))))
 
   private def refusalLine(refusal: Refusal): String =
     s"- ${refusal.module}: ${refusal.reader}, ${refusal.shape}: ${refusal.code}"
@@ -185,10 +183,30 @@ object Report:
       s"## Failing findings (${failing.size})",
       ""
     ) ++ failing ++ Vector("", s"## Accepted findings (${accepted.size})", "") ++ accepted
+    val tolerated = verdict.notes
+      .collect { case Note.Tolerated(finding, sample) => finding -> sample }
+      .sortBy((finding, sample) =>
+        (finding.inModule, labelPath(finding), describe(finding), sample)
+      )
+      .map((finding, sample) => s"- ${describe(finding)} (decoded: $sample)")
+    val unevidenced = verdict.notes
+      .collect { case note: Note.GateWithoutSingleValue => note }
+      .sortBy(note => (note.module, note.label, note.path.show))
+      .map(note =>
+        s"- ${note.module}: ${note.label}: ${note.path.show} seen with " +
+          s"[${note.seenWith.toVector.sorted.mkString(", ")}] only together"
+      )
     val refused = refusals.toVector
       .sortBy(refusal =>
         (refusal.module, refusal.reader.ordinal, refusal.shape.toString, refusal.code)
       )
       .map(refusalLine)
-    val tail = Vector("", s"## Refusals (${refused.size})", "") ++ refused
+    val tail =
+      Vector("", s"## Tolerated (${tolerated.size})", "") ++ tolerated ++
+        Vector(
+          "",
+          s"## Gates checked without single-value evidence (${unevidenced.size})",
+          ""
+        ) ++ unevidenced ++
+        Vector("", s"## Refusals (${refused.size})", "") ++ refused
     (lines ++ tail).mkString("", "\n", "\n")

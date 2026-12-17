@@ -54,51 +54,78 @@ object OracleRun:
     case _ => failure
 
   /** The module's facts from its answers, each unit probed over the module's observed paths, and
-    * the verdict against `table`, without the goal-1 findings the decoder did without
-    * ([[tolerated]]).
+    * the verdict against `table`: without the goal-1 findings the decoder did without
+    * ([[tolerated]], which become notes with their sample), and with a [[Finding.Refused]] for each
+    * refusal no entry of `expected` matches.
     */
   def judge(
       module: OracleModule,
       units: Vector[ClaimUnit],
       observation: Observation,
       seeded: Seeded,
-      table: Seq[Accepted]
+      table: Seq[Accepted],
+      expected: Seq[ExpectedRefusal]
   ): ModuleRun =
     val observed = Observed(module.path, module.rows, observation.answers, seeded, module.maps)
     val region = observed.keys.keySet
     val probes = units.map(probe(_, observation.answers, region))
     val verdict = Compare(observed, probes, table)
-    val omittedInVain = tolerated(module, units, observation.answers, seeded)
+    val tolerance = verdict.failing.map(finding =>
+      finding -> tolerated(module, units, observation.answers, seeded)(finding)
+    )
+    val kept = tolerance.collect { case (finding, None) => finding }
+    val notes = tolerance.collect { case (finding, Some(sample)) =>
+      Note.Tolerated(finding, describe(sample))
+    }
     ModuleRun(
       module,
       observation,
       observed,
       probes,
-      verdict.copy(failing = verdict.failing.filterNot(omittedInVain))
+      verdict.copy(
+        failing = kept ++ unexpected(observation.refusals, expected),
+        notes = verdict.notes ++ notes
+      )
     )
 
-  /** Whether a goal-1 finding is one the decoder already did without: a sample of a unit of its
+  /** The refusals no entry of `expected` matches, as findings. */
+  def unexpected(refusals: Seq[Refusal], expected: Seq[ExpectedRefusal]): Vector[Finding] =
+    refusals.toVector
+      .filterNot(refusal => expected.exists(_.matches(refusal)))
+      .map(refusal => Finding.Refused(refusal.module, refusal.reader, refusal.shape, refusal.code))
+
+  /** The entries of `expected` that no refusal of `runs` matched. */
+  def staleRefusals(expected: Seq[ExpectedRefusal], runs: Seq[ModuleRun]): Vector[Finding] =
+    val refusals = runs.flatMap(_.observation.refusals)
+    expected.toVector
+      .filterNot(entry => refusals.exists(entry.matches))
+      .map(Finding.StaleRefusal(_))
+
+  private def describe(answer: Answer): String =
+    s"${answer.reader}, ${answer.shape}, ${answer.request}"
+
+  /** The sample of a goal-1 finding the decoder already did without: a sample of a unit of its
     * label, of its reader, decoded unaltered although a row of its state lacked the key. Such a row
     * is another variant of the rows (a missing user's, an unblocked account's) that the decoder
-    * reads without the key; a row the decoder cannot do without fails its sample (goal 5).
+    * reads without the key; a row the decoder cannot do without fails its sample (goal 5). None for
+    * any other finding.
     */
   private def tolerated(
       module: OracleModule,
       units: Vector[ClaimUnit],
       answers: Seq[Answer],
       seeded: Seeded
-  )(finding: Finding): Boolean = finding match
+  )(finding: Finding): Option[Answer] = finding match
     case Finding.PlainOmitted(_, label, path, state, reader) =>
-      units
-        .filter(_.label == label)
-        .exists(unit =>
-          samples(unit, answers).exists(answer =>
-            answer.reader == reader &&
-              Observed.absencesIn(answer, path, module.rows, seeded).contains(state -> reader) &&
-              Try(unit.decode(answer.serverBody)).isSuccess
-          )
-        )
-    case _ => false
+      val decoded = for
+        unit <- units.iterator.filter(_.label == label)
+        answer <- samples(unit, answers).iterator
+        if answer.reader == reader &&
+          Observed.absencesIn(answer, path, module.rows, seeded).contains(state -> reader) &&
+          Try(unit.decode(answer.serverBody)).isSuccess
+      yield answer
+      decoded.nextOption()
+    case _ => None
 
   /** The entries of `table` that no module's verdict used, or that name what no longer exists. */
   def stale(table: Seq[Accepted], runs: Seq[ModuleRun]): Vector[Finding] =
@@ -113,5 +140,6 @@ object OracleRun:
   def verdict(runs: Seq[ModuleRun], stale: Seq[Finding]): Verdict =
     Verdict(
       runs.toVector.flatMap(_.verdict.failing) ++ stale,
-      runs.toVector.flatMap(_.verdict.accepted)
+      runs.toVector.flatMap(_.verdict.accepted),
+      runs.toVector.flatMap(_.verdict.notes)
     )

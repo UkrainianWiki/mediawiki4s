@@ -252,6 +252,19 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     sent("compare", "torev").map(BindingValues.of) shouldBe Some(Seq("12"))
   }
 
+  "OracleRefusals" should "expect no unaligned pair and no shadow's refusal" in {
+    OracleRefusals.entries.filter(entry => OracleRefusals.neverExpected(entry.code)) shouldBe empty
+  }
+
+  it should "expect each refusal once, of a module the oracle asks" in {
+    OracleRefusals.entries.distinct shouldBe OracleRefusals.entries
+    OracleRefusals.entries
+      .map(_.module)
+      .toSet
+      .subsetOf(OracleModules.all.map(_.path).toSet) shouldBe
+      true
+  }
+
   "Examples.of" should "read query+revisions' four examples" in {
     Examples.of("query+revisions").size shouldBe RevisionsExamples
   }

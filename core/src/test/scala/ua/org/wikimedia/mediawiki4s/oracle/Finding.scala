@@ -1,5 +1,17 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+/** A line of the report that fails nothing.
+  *
+  *   - `GateWithoutSingleValue`: the key's gate was checked on the values of the answers with the
+  *     fewest (`KeyFacts.singleValued` false: no answer that sent one value alone held the key), so
+  *     the check passes more easily than on single-value evidence.
+  *   - `Tolerated`: a goal-1 finding the decoder did without (`OracleRun.judge`), with the sample
+  *     that decoded although a row of its state lacked the key.
+  */
+enum Note:
+  case GateWithoutSingleValue(module: String, label: String, path: KeyPath, seenWith: Set[String])
+  case Tolerated(finding: Finding, sample: String)
+
 /** A difference between what a binding's decoder claims and what the seeded wiki answered. Every
   * finding fails, except the kinds `acceptable` names, which an entry of the table may accept with
   * a reason. A finding carries the unit's plain label: units of one label under different gates
@@ -42,6 +54,27 @@ enum Finding:
 
   /** The unit was given no sample, so nothing of it was checked. */
   case NoSample(module: String, label: String)
+
+  /** The server refused a request no entry of [[OracleRefusals]] expects: its answer is lost, and
+    * with it the evidence it would have given (an unaligned pair and a shadow's refusal included).
+    */
+  case Refused(module: String, reader: Reader, shape: Shape, code: String)
+
+  /** An entry of [[OracleRefusals]] that no refusal used. */
+  case StaleRefusal(entry: ExpectedRefusal)
+
+  /** The module of the finding. */
+  def inModule: String = this match
+    case f: PlainOmitted      => f.module
+    case f: OptionNeverAbsent => f.module
+    case f: NeverSent         => f.module
+    case f: GateMismatch      => f.module
+    case f: DecodeFailed      => f.module
+    case f: Unread            => f.module
+    case f: Stale             => f.entry.module
+    case f: NoSample          => f.module
+    case f: Refused           => f.module
+    case f: StaleRefusal      => f.entry.module
 
   /** Whether an entry of the table may accept the finding: only what the seeding could not show. */
   def acceptable: Boolean = this match

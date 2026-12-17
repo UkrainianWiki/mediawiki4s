@@ -9,8 +9,9 @@ import ua.org.wikimedia.mediawiki4s.Container
 
 /** The response oracle against the disposable wiki: a fresh seeding, every typed core read module
   * observed as the three readers, each unit's decoder probed on its answers and judged against
-  * [[OracleTable]]. The report goes to [[Report.directory]]; each module's failing findings fail
-  * its own test, and the table's stale entries the last one.
+  * [[OracleTable]], its refusals against [[OracleRefusals]]. The report goes to
+  * [[Report.directory]]; each module's failing findings (an unexpected refusal among them) fail its
+  * own test, and the stale entries of both tables the last one.
   */
 class ResponseOracleSpec extends AnyFlatSpec with Matchers:
 
@@ -31,9 +32,20 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
     val observing = timed(modules.map(module => module -> observer.observe(module, seeded)))
     val probing = timed {
       val runs = observing.value.map((module, observation) =>
-        OracleRun.judge(module, module.units(seeded), observation, seeded, OracleTable.entries)
+        OracleRun.judge(
+          module,
+          module.units(seeded),
+          observation,
+          seeded,
+          OracleTable.entries,
+          OracleRefusals.entries
+        )
       )
-      Outcome(runs, OracleRun.stale(OracleTable.entries, runs))
+      Outcome(
+        runs,
+        OracleRun.stale(OracleTable.entries, runs) ++
+          OracleRun.staleRefusals(OracleRefusals.entries, runs)
+      )
     }
     val runs = probing.value.runs
     Report.write(
@@ -63,7 +75,7 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
     }
   }
 
-  it should "use every entry of its table" taggedAs Container in {
+  it should "use every entry of its tables" taggedAs Container in {
     withClue(s"${outcome.stale.size} stale entries, see $summary: ") {
       outcome.stale shouldBe empty
     }

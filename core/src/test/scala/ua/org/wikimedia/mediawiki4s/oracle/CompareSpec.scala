@@ -56,8 +56,9 @@ class CompareSpec extends AnyFlatSpec with Matchers:
       absentIn: Set[(StateId, Reader)] = Set.empty,
       fromExamplesOnly: Boolean = false,
       zeroOrEmptySeen: Boolean = false,
-      types: Set[JsonType] = Set(JsonType.Text)
-  ) = KeyFacts(at, types, presentWith, absentIn, fromExamplesOnly, zeroOrEmptySeen)
+      types: Set[JsonType] = Set(JsonType.Text),
+      singleValued: Boolean = true
+  ) = KeyFacts(at, types, presentWith, absentIn, fromExamplesOnly, zeroOrEmptySeen, singleValued)
 
   /** The JSON types of the containers: objects, and arrays of objects. */
   private def containerTypes(at: KeyPath): Set[JsonType] =
@@ -276,6 +277,16 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     ).failing shouldBe empty
     val fixed = Seq(probe("revid", Set(revidPath), Some(Gate.anyOf("ids"))))
     Compare(observed(facts(revidPath, Set(""))), fixed, Nil).failing shouldBe empty
+  }
+
+  it should "note a gate checked on the fallback values, and none checked on single values" in {
+    val probes = Seq(probe("revid", Set(revidPath), Some(Gate.anyOf("ids"))))
+    val fallback = observed(facts(revidPath, Set("ids", "user"), singleValued = false))
+    val verdict = Compare(fallback, probes, Nil)
+    verdict.failing shouldBe empty
+    verdict.notes shouldBe
+      Vector(Note.GateWithoutSingleValue(m, "revid", revidPath, Set("ids", "user")))
+    Compare(observed(facts(revidPath, Set("ids"))), probes, Nil).notes shouldBe empty
   }
 
   it should "find a gate mismatch for a field sent always whose key comes only with some values" in {

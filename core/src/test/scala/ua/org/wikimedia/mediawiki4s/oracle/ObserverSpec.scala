@@ -136,8 +136,23 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
-  it should "refuse as unaligned an answer whose shadow holds another count of rows" in {
+  it should "ask an unaligned pair once more and keep it when it then pairs" in {
     val backend = ScriptedBackend.sync(
+      Step.api(UserUnit*)(Reply.json(Unlabelled)),
+      Step.api(UserShadow*)(Reply.json(ShortShadow)),
+      Step.api(UserUnit*)(Reply.json(Unlabelled)),
+      Step.api(UserShadow*)(Reply.json(Shadow))
+    )
+    val observation = observer(Reader.Anonymous -> wiki(backend)).observe(identified, seeded)
+    observation.refusals shouldBe empty
+    observation.answers.map(_.body) shouldBe Vector(ujson.read(Labelled))
+    backend.assertExhausted()
+  }
+
+  it should "refuse as unaligned an answer whose shadow holds another count of rows twice" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(UserUnit*)(Reply.json(Unlabelled)),
+      Step.api(UserShadow*)(Reply.json(ShortShadow)),
       Step.api(UserUnit*)(Reply.json(Unlabelled)),
       Step.api(UserShadow*)(Reply.json(ShortShadow))
     )
@@ -160,9 +175,12 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse as unaligned a shadow whose row differs in a key the answer holds" in {
+    val differs = Shadow.replace("ExampleUser", "ExampleBot")
     val backend = ScriptedBackend.sync(
       Step.api(UserUnit*)(Reply.json(Unlabelled)),
-      Step.api(UserShadow*)(Reply.json(Shadow.replace("ExampleUser", "ExampleBot")))
+      Step.api(UserShadow*)(Reply.json(differs)),
+      Step.api(UserUnit*)(Reply.json(Unlabelled)),
+      Step.api(UserShadow*)(Reply.json(differs))
     )
     val observation = observer(Reader.Anonymous -> wiki(backend)).observe(identified, seeded)
     observation.answers shouldBe empty
