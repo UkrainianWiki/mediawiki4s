@@ -4,6 +4,8 @@ import java.time.Instant
 
 import scala.util.control.NonFatal
 
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+
 /** Which prop values make the server send a field. */
 enum Gate:
   /** Sent whatever is requested; adds no prop value. */
@@ -76,9 +78,7 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
       case Some(other) => throw IllegalArgumentException(s"$key is not an array: ${show(other)}")
 
   /** How much of a value an error shows. */
-  private val Shown = 200
-
-  private def show(value: ujson.Value): String = value.toString.take(Shown)
+  private def show(value: ujson.Value): String = ApiResponse.shown(value)
 
   /** Joins two fragments of the same row, field by field. */
   def merge(earlier: Row, later: Row): Row =

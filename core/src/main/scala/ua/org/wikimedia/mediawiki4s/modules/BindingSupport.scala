@@ -381,6 +381,4 @@ private[mediawiki4s] object BindingSupport:
     }
 
   /** How much of a value an error shows. */
-  private val Shown = 200
-
-  private def show(value: ujson.Value): String = value.toString.take(Shown)
+  private def show(value: ujson.Value): String = ApiResponse.shown(value)

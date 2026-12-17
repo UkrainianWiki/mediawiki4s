@@ -52,7 +52,7 @@ final case class ApiResponse(
               case (module, other)          =>
                 Left(
                   ApiResponse.legacyError(
-                    s"$module is not an object: ${other.toString.take(ApiResponse.Shown)}"
+                    s"$module is not an object: ${ApiResponse.shown(other)}"
                   )
                 )
           case Some(ujson.Obj(modules)) =>
@@ -64,13 +64,16 @@ final case class ApiResponse(
             )
           case Some(other) =>
             Left(
-              ApiResponse.legacyError(s"not an object: ${other.toString.take(ApiResponse.Shown)}")
+              ApiResponse.legacyError(s"not an object: ${ApiResponse.shown(other)}")
             )
 
 object ApiResponse:
 
   /** How much of a value an error shows. */
   private val Shown = 200
+
+  /** A value as an error message shows it: its JSON, cut to 200 characters. */
+  private[mediawiki4s] def shown(value: ujson.Value): String = value.toString.take(Shown)
 
   /** The key of the older continuation, from before MediaWiki 1.26. */
   private[mediawiki4s] val LegacyContinue = "query-continue"

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.query
 
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+
 /** How one page of a `query` response is classified. */
 sealed trait PageResult[+R]:
   def title: Option[String]
@@ -61,14 +63,12 @@ object PageResult:
     }
 
   /** How much of a page an error shows. */
-  private val Shown = 200
-
   /** `props` is evaluated only for `Found` and `Known`. A malformed page fails with its JSON in the
     * message, cut to 200 characters.
     */
   private[mediawiki4s] def fromPage[R](page: ujson.Obj)(props: => R): PageResult[R] =
     def fail(what: String) =
-      throw new NoSuchElementException(s"page without $what: ${ujson.write(page).take(Shown)}")
+      throw new NoSuchElementException(s"page without $what: ${ApiResponse.shown(page)}")
     def title = str(page, "title")
     def required = title.getOrElse(fail("title"))
     def ns = page.value.get("ns").collect { case ujson.Num(n) => n.toInt }.getOrElse(fail("ns"))

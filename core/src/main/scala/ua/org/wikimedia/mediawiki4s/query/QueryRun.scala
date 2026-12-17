@@ -26,8 +26,6 @@ private[mediawiki4s] enum QueryPlan:
 private[mediawiki4s] object QueryRun:
 
   /** How much of a value an error shows. */
-  private val Shown = 200
-
   /** What ends the `continue` value's own part, before the list of the finished modules. */
   private val Finished = "||"
 
@@ -90,7 +88,7 @@ private[mediawiki4s] object QueryRun:
   private def asObj(what: String, value: ujson.Value): ujson.Obj = value match
     case o: ujson.Obj => o
     case other        =>
-      throw new IllegalStateException(s"$what is not an object: ${other.toString.take(Shown)}")
+      throw new IllegalStateException(s"$what is not an object: ${ApiResponse.shown(other)}")
 
   private def stuck(continuation: Continuation): DecodeError =
     DecodeError(
