@@ -60,6 +60,20 @@
       "description": {
         "messages": [
           {
+            "key": "apihelp-query+samples-param-namespace",
+            "params": []
+          }
+        ],
+        "text": "Only list samples in these namespaces."
+      },
+      "info": [],
+      "name": "namespace",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
             "key": "apihelp-query+samples-param-limit",
             "params": []
           }
@@ -68,6 +82,20 @@
       },
       "info": [],
       "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+samples-param-export",
+            "params": []
+          }
+        ],
+        "text": "Export the listed samples as well."
+      },
+      "info": [],
+      "name": "export",
       "values": []
     },
     {

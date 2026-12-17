@@ -47,7 +47,10 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   /** `smpageid`: integer; at least 1. */
   def pageid(value: Long): SamplesParams = withParam("smpageid", ParamValue.Single(value.toString))
 
-  /** `smnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** Only list samples in these namespaces.
+    *
+    * `smnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
   @varargs
   def namespace(values: Int*): SamplesParams =
     withParam("smnamespace", ParamValue.Multi(values.map(_.toString)))
@@ -75,7 +78,10 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   def start(value: Instant): SamplesParams =
     withParam("smstart", ParamValue.Single(ParamsSupport.instant(value)))
 
-  /** `smexport`: boolean. */
+  /** Export the listed samples as well.
+    *
+    * `smexport`: boolean.
+    */
   def `export`(): SamplesParams = withParam("smexport", ParamValue.Flag)
 
   /** `smexport` when `on`, else left out. */

@@ -84,7 +84,11 @@ final class SampleeditParams private (
 
 object SampleeditParams:
 
-  /** The required parameters; the others are set by the methods of the class. */
+  /** The required parameters; the others are set by the methods of the class.
+    *
+    * @param text The new text.
+    * @param ids The ids of the samples to edit.
+    */
   def apply(text: String, ids: Seq[Long]): SampleeditParams =
     new SampleeditParams(
       Vector(

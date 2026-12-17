@@ -63,6 +63,15 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
     bare.main.keySet shouldBe g.main.keySet
   }
 
+  it should "describe each required argument the help describes as a @param of apply" in {
+    flat(g.main("SampleeditParams.scala")) should include(
+      "/** The required parameters; the others are set by the methods of the class. * * " +
+        "@param text The new text. * @param ids The ids of the samples to edit. */ " +
+        "def apply(text: String, ids: Seq[Long]): SampleeditParams"
+    )
+    g.main("SampleeditParams.scala") should not include "Each must exist."
+  }
+
   it should "keep dangerous text inert" in {
     val edit = g.main("SampleeditParams.scala")
     edit should include("&#47;")

@@ -44,6 +44,20 @@
       "description": {
         "messages": [
           {
+            "key": "apihelp-sampleedit-param-ids",
+            "params": []
+          }
+        ],
+        "text": "The ids of the samples to edit.\n\nEach must exist."
+      },
+      "info": [],
+      "name": "ids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
             "key": "apihelp-sampleedit-param-password",
             "params": []
           }

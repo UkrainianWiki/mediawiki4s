@@ -83,6 +83,27 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       "    * A first note.\n    *\n    * A second note.\n    */\n  "
   }
 
+  it should "put a description on the main setter only, never on x(on) or xAll()" in {
+    val samples = out("query+samples").source
+    docOf(samples, "def `export`()") shouldBe
+      "/** Export the listed samples as well.\n    *\n    * `smexport`: boolean.\n    */\n  "
+    docOf(
+      samples,
+      "def `export`(on: Boolean)"
+    ) shouldBe "/** `smexport` when `on`, else left out. */\n  "
+    docOf(samples, "@varargs\n  def namespace(") should startWith(
+      "/** Only list samples in these namespaces.\n    *\n    * `smnamespace`: namespace"
+    )
+    docOf(samples, "def namespaceAll()") shouldBe "/** `smnamespace` = `*`: every value. */\n  "
+  }
+
+  it should "keep the doc of apply as it was when no argument has help" in {
+    val doc =
+      "  /** The required parameters; the others are set by the methods of the class. */\n" +
+        "  def apply(text: String, ids: Seq[Long]): SampleeditParams ="
+    render(module("sampleedit")).source should include(doc)
+  }
+
   it should "write a value's text on its case, on several lines when it is long" in {
     val samples = out("query+samples").source
     docOf(samples, "case Ids") shouldBe "/** Only the id. */\n    "

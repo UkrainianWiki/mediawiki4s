@@ -6,8 +6,14 @@ import ScalaText.define
 /** The Scala form of one parameter of a generated class `cls`: its setters (or its argument of
   * `apply`), its line in `meta`, its enum and its sample call. "Types of setters" in the plan.
   */
-/** A required argument of `apply`: its declaration and its entry in the initial parameters. */
-private[codegen] final case class ApplyArgument(declaration: String, entry: String)
+/** A required argument of `apply`: its declaration, its entry in the initial parameters, and its
+  * `@param` line for the scaladoc of `apply` when the help describes it.
+  */
+private[codegen] final case class ApplyArgument(
+    declaration: String,
+    entry: String,
+    doc: Option[String]
+)
 
 private[codegen] final class ScalaParam(
     module: ApiModule,
@@ -241,8 +247,16 @@ private[codegen] final class ScalaParam(
     Option.when(isArgument) {
       val a = argumentIdent
       if api.multi then
-        ApplyArgument(s"$a: Seq[$valueType]", s"$wire -> ParamValue.Multi(${multi(a)})")
-      else ApplyArgument(s"$a: $valueType", s"$wire -> ParamValue.Single(${single(a)})")
+        ApplyArgument(s"$a: Seq[$valueType]", s"$wire -> ParamValue.Multi(${multi(a)})", paramDoc)
+      else ApplyArgument(s"$a: $valueType", s"$wire -> ParamValue.Single(${single(a)})", paramDoc)
+    }
+
+  /** `@param {name} {text}`: the first block of the help's description, so that it stays one tag.
+    * The name is the argument's without backticks, as scaladoc names it.
+    */
+  private def paramDoc: Option[String] =
+    api.description.flatMap(_.blocks.headOption).map { block =>
+      s"@param ${argumentIdent.stripPrefix("`").stripSuffix("`")} ${help(DocText(Vector(block)))}"
     }
 
   // `meta`

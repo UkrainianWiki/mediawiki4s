@@ -293,7 +293,7 @@ object Renderer:
         s"  /** No parameter set yet. */\n  def apply(): $cls = new $cls(Vector.empty$empty)"
       else
         val entries = arguments.map(a => s"        ${a.entry}").mkString(",\n")
-        "  /** The required parameters; the others are set by the methods of the class. */\n" +
+        applyDoc(arguments) + "\n" +
           s"  def apply(${arguments.map(_.declaration).mkString(", ")}): $cls =\n" +
           s"    new $cls(\n      Vector(\n$entries\n      )" +
           (if empty.nonEmpty then ",\n      Vector.empty\n    )" else "\n    )")
@@ -319,6 +319,14 @@ object Renderer:
       "  )"
     ).mkString("\n")
     (head.mkString("\n") +: (Vector(apply, meta) ++ enums.map(_.render))).mkString("\n\n")
+
+  /** The scaladoc of `apply(required…)`, with a `@param` line for each argument the help describes.
+    */
+  private def applyDoc(arguments: Vector[ApplyArgument]): String =
+    val head = "The required parameters; the others are set by the methods of the class."
+    val params = arguments.flatMap(_.doc)
+    if params.isEmpty then s"  /** $head */"
+    else ScalaText.doc("  ", head + "\n\n" + params.mkString("\n"))
 
   private def group(group: ApiGroup): String = group match
     case ApiGroup.Other(name) => s"ModuleGroup.Other(${Naming.stringLiteral(name)})"
