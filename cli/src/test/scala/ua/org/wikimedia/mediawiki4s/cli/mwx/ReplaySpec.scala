@@ -42,6 +42,28 @@ class ReplaySpec extends AnyFlatSpec with Matchers with EitherValues:
     error("action=query&maxlag=soon").message shouldBe "maxlag takes a whole number of seconds"
   }
 
+  it should "leave out an address's fragment and keep an escaped # as data" in {
+    val expected = Vector(
+      "list" -> ParamValue.Multi(Seq("allpages")),
+      "apfrom" -> ParamValue.Single("A#B")
+    )
+    read(
+      "https://example.org/w/api.php?action=query&list=allpages&apfrom=A%23B#section"
+    ).value.params shouldBe expected
+    // A # before the ? starts the fragment: the address has no query.
+    error("https://example.org/w/api.php#x?action=query").message shouldBe
+      "the query string has no action"
+  }
+
+  it should "leave out a fragment of a bare query string, as a browser would not send it" in {
+    val expected = Vector(
+      "list" -> ParamValue.Multi(Seq("allpages")),
+      "apfrom" -> ParamValue.Single("A")
+    )
+    read("action=query&list=allpages&apfrom=A#section").value.params shouldBe expected
+    read("?action=query&list=allpages&apfrom=A#section").value.params shouldBe expected
+  }
+
   it should "read values as the docs know them" in {
     read("action=query&list=allpages&prop=info|revisions&redirects=").value.params shouldBe Vector(
       "list" -> ParamValue.Multi(Seq("allpages")),

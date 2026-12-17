@@ -49,17 +49,18 @@ private[mediawiki4s] object Replay:
 
   private val WebSchemes = Vector("http://", "https://")
   private val QueryStart = '?'
+  private val FragmentStart = '#'
 
   /** The values a log shows for a secret, which the environment's value replaces. */
   private val Placeholders = Set("", ApiRequest.Redacted)
 
-  /** The request of `query` (a query string, or an address with one after `?`), read as
-    * `Query.parse` reads the help's examples: its first non-empty `action` (refused without one),
-    * its parameters without any `action`, without those the library sets itself (listed in
-    * `dropped`) and without `maxlag` (in `maxLag`, a whole number). A secret (by name, or marked
-    * sensitive in the docs) whose value is `""` or `<redacted>` takes the value of `MWX_{NAME}`
-    * (refused when unset); any other value of a secret is refused, the message naming the parameter
-    * and never its value.
+  /** The request of `query` (a query string, or an address with one after `?`; a fragment left
+    * out), read as `Query.parse` reads the help's examples: its first non-empty `action` (refused
+    * without one), its parameters without any `action`, without those the library sets itself
+    * (listed in `dropped`) and without `maxlag` (in `maxLag`, a whole number). A secret (by name,
+    * or marked sensitive in the docs) whose value is `""` or `<redacted>` takes the value of
+    * `MWX_{NAME}` (refused when unset); any other value of a secret is refused, the message naming
+    * the parameter and never its value.
     */
   def read(query: String, facts: Facts, env: Map[String, String]): Either[UsageError, Replayed] =
     val pairs = Query.parse(queryOf(query.strip), facts.docs)
@@ -85,15 +86,20 @@ private[mediawiki4s] object Replay:
       )
     }
 
-  /** The query string of a text copied from an address: what follows the first `?` of an `http` or
-    * `https` address (nothing when it has none), or the text without a leading `?`.
+  /** The query string of a text copied from an address, as a browser would send it: the text up to
+    * its first `#` (the fragment, which is never sent; `%23` stays data), then what follows the
+    * first `?` of an `http` or `https` address (nothing when it has none), or that text without a
+    * leading `?`.
     */
   private def queryOf(text: String): String =
-    if WebSchemes.exists(text.startsWith) then
-      text.indexOf(QueryStart) match
+    val sent = text.indexOf(FragmentStart) match
+      case -1 => text
+      case at => text.substring(0, at)
+    if WebSchemes.exists(sent.startsWith) then
+      sent.indexOf(QueryStart) match
         case -1 => ""
-        case at => text.substring(at + 1)
-    else text.stripPrefix(QueryStart.toString)
+        case at => sent.substring(at + 1)
+    else sent.stripPrefix(QueryStart.toString)
 
   /** The value as the pipeline sends it. */
   private[mwx] def wire(value: ParamValue): String = value match
