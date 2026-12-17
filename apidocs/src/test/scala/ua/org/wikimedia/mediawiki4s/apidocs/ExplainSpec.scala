@@ -172,6 +172,35 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
       Vector(Finding.TooManyValues("titles", "query", param("query", "titles"), 51, 50))
   }
 
+  it should "read an empty multi-value as no values, as MediaWiki does" in {
+    // "", a lone U+001F and Multi(Seq("")) all reach the server as an empty list.
+    for value <- Seq(Single(""), Multi(Seq("")), Single("\u001f"), Multi(Seq.empty)) do
+      withClue(value) {
+        Explain.check(ApiRequest("query", "pageids" -> value), docs) shouldBe empty
+      }
+    // A non-empty list keeps its values, a literal pipe among them.
+    Explain
+      .check(ApiRequest("query", "pageids" -> Multi(Seq("", "1"))), docs)
+      .map(_.wireName) shouldBe
+      Vector("pageids")
+    Explain.check(ApiRequest("query", "titles" -> Multi(Seq("a|b"))), docs) shouldBe empty
+  }
+
+  it should "refuse a multi-value for a single-valued parameter" in {
+    val search = param("opensearch", "search")
+    val multi = Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a|b"))), docs)
+    multi shouldBe Vector(Finding.NotMulti("search", "opensearch", search, Vector("a|b")))
+    multi.map(_.severity) shouldBe Vector(Severity.Refused)
+    multi.head.summary should startWith("Refused search (opensearch): ")
+    multi.head.summary should include("\"a|b\"")
+    Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a", "b"))), docs) shouldBe
+      Vector(Finding.NotMulti("search", "opensearch", search, Vector("a", "b")))
+    Explain.check(ApiRequest("opensearch", "search" -> Single("\u001fa")), docs) shouldBe
+      Vector(Finding.NotMulti("search", "opensearch", search, Vector("\u001fa")))
+    Explain.refusals(ApiRequest("opensearch", "search" -> Single("a|b")), docs) shouldBe empty
+    Explain.check(ApiRequest("opensearch", "search" -> Multi(Seq("a"))), docs) shouldBe empty
+  }
+
   it should "accept a valid request" in {
     Explain.check(valid, docs) shouldBe empty
   }

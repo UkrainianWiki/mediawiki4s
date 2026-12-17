@@ -116,11 +116,12 @@ private[apidocs] object Wire:
     */
   def of(value: ParamValue): Option[String] = Try(Pipeline.encodeValue(value)).toOption
 
-  /** The values of a multi-valued parameter, as MediaWiki reads them: none for `""`, the pieces
-    * between U+001F for a value that starts with it, else the pieces between `|`.
+  /** The values of a multi-valued parameter, as MediaWiki reads them: none for `""` or a lone
+    * U+001F, the pieces between U+001F for a value that starts with it, else the pieces between
+    * `|`.
     */
   def split(wire: String): Vector[String] =
-    if wire.isEmpty then Vector.empty
+    if wire.isEmpty || wire == Separator.toString then Vector.empty
     else if wire.charAt(0) == Separator then
       wire.substring(1).split(Pattern.quote(Separator.toString), -1).toVector
     else wire.split(Pattern.quote(Pipe), -1).toVector

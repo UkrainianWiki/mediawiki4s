@@ -84,6 +84,16 @@ enum Finding:
     */
   case NotAllowed(wireName: String, path: String, param: ParamDoc, values: Vector[String])
 
+  /** Several values, or a value in the multi-value form (starting with U+001F), for a parameter
+    * that takes one (`values`: those the request gives, or its one value as sent). Refused:
+    * MediaWiki refuses a single value that starts with U+001F (`badvalue`, its message `notmulti`),
+    * before any other check of it. A multi-value of plain values reaches the server joined by `|`,
+    * which a single-valued parameter reads as one value: it is refused here too, since the request
+    * does not send what it says (the server refuses most such joins, as not a number or not among
+    * the allowed values, and takes a text as it is).
+    */
+  case NotMulti(wireName: String, path: String, param: ParamDoc, values: Vector[String])
+
   /** A required parameter that is absent, or a required text that is empty. Refused: the server's
     * code is `missingparam`, or for an empty `user` or `title` parameter `baduser` or `badtitle`.
     */
@@ -118,6 +128,7 @@ enum Finding:
     case OutOfRange(_, _, param, _, reason) => Explain.outOfRange(param, reason)
     case UnknownValue(_, _, _, _, _)        => Severity.Refused
     case MissingRequired(_, _, _)           => Severity.Refused
+    case NotMulti(_, _, _, _)               => Severity.Refused
     case TooManyValues(_, _, _, _, _)       => Severity.Refused
 
   /** One line for a person: the severity, the wire name, the module's path and what is wrong, with
@@ -141,7 +152,9 @@ object Finding:
       s"unknown value ${shown(value)}${nearest(suggestions)}"
     case NotAllowed(_, _, _, values) =>
       s"not among the allowed values: ${values.map(shown).mkString(", ")}"
-    case MissingRequired(_, _, _)             => "required, absent or empty"
+    case MissingRequired(_, _, _)  => "required, absent or empty"
+    case NotMulti(_, _, _, values) =>
+      s"takes one value, given a multi-value: ${values.map(shown).mkString(", ")}"
     case TooManyValues(_, _, _, count, limit) => s"$count values, at most $limit"
     case OutOfRange(_, _, _, value, reason)   =>
       val what = reason match
@@ -187,6 +200,8 @@ object Explanation:
   *     (`FormatParameters`), which no snapshot records;
   *   - a value outside a closed enumeration (`NotAllowed`); an internal value is one the server
   *     accepts, and an open enumeration takes any value;
+  *   - several values, or a value in the multi-value form, for a single-valued parameter
+  *     (`NotMulti`); a multi-valued parameter's `""` or lone U+001F is read as no values;
   *   - a required parameter absent, or a required text empty (`MissingRequired`); a templated
   *     parameter is never required here (its names are not known), nor is the token the session
   *     fills when the request names a token type (`ApiRequest.token`);
@@ -411,11 +426,29 @@ object Explain:
       }
     }
 
-  /** The values as MediaWiki reads them: a multi-valued parameter's split, else the one value. */
-  private def valuesOf(doc: ParamDoc, value: ParamValue): Vector[String] = value match
-    case ParamValue.Multi(values) if doc.multi => values.toVector
-    case other if doc.multi                    => Wire.split(wire(other))
-    case other                                 => Vector(wire(other))
+  /** The values as MediaWiki reads them: a multi-valued parameter's wire form split (none for `""`
+    * or a lone U+001F), else the one value. A multi-value the pipeline refuses to encode (one with
+    * U+001F) keeps its values.
+    */
+  private def valuesOf(doc: ParamDoc, value: ParamValue): Vector[String] =
+    if !doc.multi then Vector(wire(value))
+    else
+      Wire.of(value).map(Wire.split).getOrElse {
+        value match
+          case ParamValue.Multi(values) => values.toVector
+          case _                        => Vector.empty
+      }
+
+  /** The values a single-valued parameter is given in the multi-value form: a multi-value's own
+    * values when it has more than one or is sent starting with U+001F, else a value sent so; `None`
+    * for one value.
+    */
+  private def multiForm(value: ParamValue): Option[Vector[String]] =
+    val marked = wire(value).headOption.contains(Wire.Separator)
+    value match
+      case ParamValue.Multi(values) if values.size > 1 || marked => Some(values.toVector)
+      case other if marked                                       => Some(Vector(wire(other)))
+      case _                                                     => None
 
   /** A parameter of a request: its name as sent, the module that has it and its doc. */
   private final case class Named(wireName: String, owner: Owner, doc: ParamDoc):
@@ -430,7 +463,12 @@ object Explain:
     val doc = named.doc
     val values = valuesOf(doc, value)
     val all = doc.allSpecifier.exists(all => values == Vector(all))
+    val notMulti = multiForm(value).filterNot(_ => doc.multi)
     if all then Vector.empty
+    else if notMulti.isDefined then
+      notMulti.toVector.map(sent =>
+        Finding.NotMulti(named.wireName, named.path, doc, sent.map(named.shown))
+      )
     else
       val limit = limits match
         case Limits.Low  => doc.lowLimit
