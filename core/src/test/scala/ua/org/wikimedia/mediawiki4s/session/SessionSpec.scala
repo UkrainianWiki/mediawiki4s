@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.session
 
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -222,8 +224,8 @@ class SessionSpec extends AnyFlatSpec with Matchers:
     * changed: `bearer`, `cookies`, `wallet` or `state`. Everything else is `underlying`'s.
     */
   private final class SpyCells[F[_]](underlying: ApiRuntime[F]) extends ApiRuntime[F]:
-    private val log = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    @volatile private var cookiesMade = false
+    private val log = new ConcurrentLinkedQueue[String]()
+    private val cookiesMade = AtomicBoolean(false)
 
     def modified: Vector[String] =
       import scala.jdk.CollectionConverters.*
@@ -237,10 +239,10 @@ class SessionSpec extends AnyFlatSpec with Matchers:
     def unsafeCell[A](initial: A): Cell[F, A] =
       // The pipeline makes the bearer cell right after the cookie jar's.
       val label = initial match
-        case _: CookieJar                                    => cookiesMade = true; "cookies"
+        case _: CookieJar                                    => cookiesMade.set(true); "cookies"
         case _: SessionCore.State                            => "state"
         case w if w.toString.startsWith("TokenWallet.State") => "wallet"
-        case None if cookiesMade                             => "bearer"
+        case None if cookiesMade.get                         => "bearer"
         case _                                               => "other"
       val cell = underlying.unsafeCell(initial)
       new Cell[F, A]:

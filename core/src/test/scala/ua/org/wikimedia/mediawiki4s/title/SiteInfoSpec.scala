@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.title
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.{modules, Wiki}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
@@ -111,5 +112,5 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
 
   it should "send only the requested sections" in {
     modules.SiteInfoParams().prop(modules.SiteInfoParams.Prop.General).toParams shouldBe
-      Vector("siprop" -> ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi(Seq("general")))
+      Vector("siprop" -> ParamValue.Multi(Seq("general")))
   }

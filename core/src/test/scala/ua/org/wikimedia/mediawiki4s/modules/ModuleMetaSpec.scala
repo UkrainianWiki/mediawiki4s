@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -134,15 +135,15 @@ class ModuleMetaSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not read the modules before the first lookup, and only once" in {
-    var reads = 0
+    val reads = AtomicInteger(0)
     val set = new ModuleSet:
       def modules: Vector[ModuleMeta] =
-        reads += 1
+        reads.incrementAndGet()
         Vector(named("login", ModuleGroup.Action, true, true, None, secret))
-    reads shouldBe 0
+    reads.get shouldBe 0
     set.get("login") should not be empty
     set.get("nosuch") shouldBe None
-    reads shouldBe 1
+    reads.get shouldBe 1
   }
 
   "sensitiveNames" should "hold the wire names of the sensitive parameters" in {

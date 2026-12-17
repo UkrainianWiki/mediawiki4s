@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.testkit
 
+import java.net.ConnectException
 import java.util.concurrent.ExecutionException
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -85,7 +86,7 @@ class ScriptedBackendSpec extends AnyFlatSpec with Matchers:
     response.body shouldBe "slow down"
 
     val down = ScriptedBackend.sync(
-      Step.exact("a" -> "1")(Reply.fail(new java.net.ConnectException("refused")))
+      Step.exact("a" -> "1")(Reply.fail(new ConnectException("refused")))
     )
     intercept[SttpClientException.ConnectException](basicRequest.get(a1).send(down))
   }

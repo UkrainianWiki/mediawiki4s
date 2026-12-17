@@ -99,7 +99,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         "ususers" -> Multi(Seq("A"))
       )
     val ignored = UsersParams().users("A").prop(UsersParams.Prop.Rights)
-    Users(Users.identity, ignored).request.params.map(_._1) should not contain "usprop"
+    Users(Users.identity, ignored).request.params.map((name, _) => name) should not contain "usprop"
   }
 
   it should "fail inside the pager for no name and for more than 50, sending nothing" in {
@@ -218,7 +218,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         ("ExampleUser", None, None),
         ("ExampleBlocked", Some(Instant.parse("2020-01-02T03:04:05Z")), Some(5L))
       )
-    list.params.map(_._1).toSet shouldBe Set("aulimit", "auprop")
+    list.params.map((name, _) => name).toSet shouldBe Set("aulimit", "auprop")
     list.params.toMap.apply("auprop") shouldBe Multi(Seq("blockinfo", "registration"))
   }
 
@@ -383,7 +383,11 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         "ucuser" -> Multi(Seq("ExampleUser")),
         "uclimit" -> Single("max")
       )
-    UserContribs.byUser("ExampleUser", UserContribs.user).request.params.map(_._1) shouldBe
+    UserContribs
+      .byUser("ExampleUser", UserContribs.user)
+      .request
+      .params
+      .map((name, _) => name) shouldBe
       Vector("list", "ucuser", "uclimit")
     val ignored = UserContribsParams().user("A").limit(5).prop(UserContribsParams.Prop.Tags)
     UserContribs(UserContribs.user ++ UserContribs.ids, ignored).request.params shouldBe

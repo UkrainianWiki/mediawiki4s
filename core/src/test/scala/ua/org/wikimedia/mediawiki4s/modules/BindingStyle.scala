@@ -113,7 +113,9 @@ object BindingStyle:
       .flatMap { candidate =>
         try
           val params = Class.forName(candidate, true, cls.getClassLoader)
-          params.getMethod("meta").invoke(params.getField("MODULE$").get(null)) match
+          // A static field: reflection reads it with no receiver.
+          val companion = params.getField("MODULE$").get(null) // scalafix:ok DisableSyntax.null
+          params.getMethod("meta").invoke(companion) match
             case meta: ModuleMeta => Some(meta)
             case _                => None
         catch case _: ReflectiveOperationException => None

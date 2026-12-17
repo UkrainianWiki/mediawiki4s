@@ -427,7 +427,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     backend.sent shouldBe empty
     backend.assertExhausted()
     ImageInfo(ImageInfo.thumb, ImageInfoParams().param("iiurlwidth", Multi(Seq("320")))).params
-      .map(_._1) should contain("iiurlwidth")
+      .map((name, _) => name) should contain("iiurlwidth")
   }
 
   it should "refuse a caller's iicontinue in the prop form inside F, sending nothing" in {

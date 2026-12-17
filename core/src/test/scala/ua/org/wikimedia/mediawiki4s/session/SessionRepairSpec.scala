@@ -1,5 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.session
 
+import java.io.IOException
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.logging.{Handler, LogRecord, Logger}
+
+import scala.annotation.tailrec
+import scala.collection.mutable.ListBuffer
 import scala.concurrent.{Await, ExecutionContext, Future, Promise}
 import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
@@ -248,7 +254,7 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
   "a write whose response is lost" should "surface the failure and not be sent again" in {
     val fx = TestSession.loggedIn(
       TestSession.csrf(),
-      eStep(Reply.fail(new java.io.IOException("read timed out")))
+      eStep(Reply.fail(new IOException("read timed out")))
     )
     a[SttpClientException] should be thrownBy fx.wiki.request(e)
     edits(fx) shouldBe 1
@@ -263,8 +269,8 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
   }
 
   "a dry-run write" should "fetch no token and send nothing" in {
-    var seen = Vector.empty[ApiRequest]
-    val fx = TestSession.loggedIn(TestWiki.config.copy(dryRun = true, onDryRun = seen :+= _))()
+    val seen = ListBuffer.empty[ApiRequest]
+    val fx = TestSession.loggedIn(TestWiki.config.copy(dryRun = true, onDryRun = seen += _))()
     Pipeline.isDryRun(fx.wiki.request(e)) shouldBe true
     fx.sent shouldBe empty
     seen shouldBe Vector(e) // as given: no assert, no token
@@ -520,7 +526,9 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
   it should "cause one new login when one of them reads the wallet only after the re-login cleared it" in {
     given ExecutionContext = ExecutionContext.global
     val n = 3
-    val Seq(loginToken, loginAction, identity) = TestSession.login()
+    val (loginToken, loginAction, identity) = TestSession.login() match
+      case Seq(loginToken, loginAction, identity) => (loginToken, loginAction, identity)
+      case other                                  => fail(s"not three login steps: $other")
     // The late writer starts again in the re-login's generation before the user is stored: its
     // token fetch and its edit carry `assert` without `assertuser`.
     val scripted = ScriptedBackend.future(
@@ -584,8 +592,9 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
   private val edit2 = eStep(ok, "csrf-2+\\")
 
   /** Completes the first writer's failing fetch and holds its repair before the re-login. */
-  private def firstWriterLost(g: Gated, held: PipelineTesting.Held)(using
-      ExecutionContext
+  private def firstWriterLost(
+      g: Gated,
+      held: PipelineTesting.Held
   ): (Future[ApiResponse], Promise[Unit], Int) =
     val tokenSent = TestSession.login().size + 1
     val token = held.hold(tokenSent)
@@ -662,7 +671,9 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
 
   it should "not take the failure of a fetch that its re-login's generation sent before the user was stored" in {
     given ExecutionContext = ExecutionContext.global
-    val Seq(loginToken, loginAction, identity) = TestSession.login()
+    val (loginToken, loginAction, identity) = TestSession.login() match
+      case Seq(loginToken, loginAction, identity) => (loginToken, loginAction, identity)
+      case other                                  => fail(s"not three login steps: $other")
     val scripted = ScriptedBackend.future(
       (TestSession.login() ++ Seq(csrfLost, loginToken, csrfLost.withoutUser, loginAction) ++
         Seq(identity, csrf2, edit2, edit2))*
@@ -787,10 +798,10 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
 
   /** The messages the library's logger receives while `body` runs, and its result. */
   private def logging[A](body: => A): (A, Vector[String]) =
-    val logger = java.util.logging.Logger.getLogger(WikiConfig.LoggerName)
-    val records = new java.util.concurrent.ConcurrentLinkedQueue[String]()
-    val handler = new java.util.logging.Handler:
-      def publish(record: java.util.logging.LogRecord): Unit = records.add(record.getMessage)
+    val logger = Logger.getLogger(WikiConfig.LoggerName)
+    val records = new ConcurrentLinkedQueue[String]()
+    val handler = new Handler:
+      def publish(record: LogRecord): Unit = records.add(record.getMessage)
       def flush(): Unit = ()
       def close(): Unit = ()
     logger.addHandler(handler)
@@ -885,8 +896,9 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
     val reads = Seq.fill(n)(wiki.request(q))
     // Held numbers a request when it is handed over and reports it once recorded, so the reads
     // can be reported in any order: wait until all of them are.
-    var seen = Set.empty[Int]
-    while !(first until first + n).forall(seen) do seen += held.nextSend()
+    @tailrec def awaitSends(seen: Set[Int]): Unit =
+      if !(first until first + n).forall(seen) then awaitSends(seen + held.nextSend())
+    awaitSends(Set.empty)
     gates.foreach(_.success(()))
     await(Future.sequence(reads)).map(_.batchComplete) shouldBe Seq.fill(n)(true)
     logins(scripted.sent) shouldBe 2
@@ -1035,8 +1047,9 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
     await(wiki.session.token("csrf")) shouldBe TestSession.CsrfToken
     // Unpaced, so that both writes are in flight with the same token at once.
     val writes = Seq.fill(2)(wiki.core.execute(e, Pacing.Unpaced))
-    var seen = Set.empty[Int]
-    while !(seen(firstEdit) && seen(firstEdit + 1)) do seen += held.nextSend()
+    @tailrec def awaitSends(seen: Set[Int]): Unit =
+      if !(seen(firstEdit) && seen(firstEdit + 1)) then awaitSends(seen + held.nextSend())
+    awaitSends(Set.empty)
     // The first refused write invalidates the token and fetches a new one, in A's session.
     answers(0).success(())
     while held.nextSend() != firstEdit + 2 do ()

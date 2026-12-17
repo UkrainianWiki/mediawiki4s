@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s
 
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import scala.util.Try
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.capabilities.Effect
@@ -61,10 +63,10 @@ class RepairContainerSpec extends AnyFlatSpec with Matchers:
       with Backend[Identity]:
     private val edits = new AtomicInteger(0)
     private val logins = new AtomicInteger(0)
-    @volatile private var code = Option.empty[String]
+    private val code = AtomicReference(Option.empty[String])
 
     /** The first error code of the answer to the edit sent without cookies. */
-    def droppedAnswer: Option[String] = code
+    def droppedAnswer: Option[String] = code.get
 
     def editsSent: Int = edits.get
     def loginsSent: Int = logins.get
@@ -77,10 +79,11 @@ class RepairContainerSpec extends AnyFlatSpec with Matchers:
       if action == "action=edit" && edits.incrementAndGet() == 1 then
         val response =
           delegate.send(request.withHeaders(request.headers.filterNot(_.is(HeaderNames.Cookie))))
-        code = response.body match
+        val answered = response.body match
           case body: String =>
-            scala.util.Try(ujson.read(body)("errors")(0)("code").str).toOption
+            Try(ujson.read(body)("errors")(0)("code").str).toOption
           case _ => None
+        code.set(answered)
         response
       else delegate.send(request)
 

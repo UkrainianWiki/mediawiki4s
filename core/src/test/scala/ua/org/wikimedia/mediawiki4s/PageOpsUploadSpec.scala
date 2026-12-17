@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s
 
+import java.io.IOException
+
 import scala.collection.mutable.ListBuffer
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration.*
@@ -297,7 +299,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
     val fx = TestSession.loggedIn(
       csrf,
       chunkStep(0)(cont(1024)),
-      chunkStep(1024, "filekey" -> "k1")(Reply.fail(new java.io.IOException("read timed out")))
+      chunkStep(1024, "filekey" -> "k1")(Reply.fail(new IOException("read timed out")))
     )
     exhausted(fx) {
       an[SttpClientException] should be thrownBy
@@ -318,7 +320,7 @@ class PageOpsUploadSpec extends AnyFlatSpec with Matchers:
   it should "not send the publication again when its response is lost" in {
     val steps = chunked().dropRight(1) :+
       up("filekey" -> "k1", "comment" -> "c", "text" -> "t")(
-        Reply.fail(new java.io.IOException("read timed out"))
+        Reply.fail(new IOException("read timed out"))
       )
     val fx = TestSession.loggedIn((csrf +: steps)*)
     exhausted(fx) {

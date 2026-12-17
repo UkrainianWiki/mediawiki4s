@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.testkit
 
+import scala.collection.immutable.SortedMap
+
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 import ua.org.wikimedia.mediawiki4s.session.{Credentials, RateLimit, UserInfo}
@@ -46,8 +48,8 @@ object TestSession:
       "name" -> user.name,
       "groups" -> ujson.Arr.from(user.groups.toSeq.sorted.map(ujson.Str(_))),
       "rights" -> ujson.Arr.from(user.rights.toSeq.sorted.map(ujson.Str(_))),
-      "ratelimits" -> ujson.Obj.from(user.rateLimits.toSeq.sortBy(_._1).map { (action, groups) =>
-        action -> ujson.Obj.from(groups.toSeq.sortBy(_._1).map { (group, limit) =>
+      "ratelimits" -> ujson.Obj.from(SortedMap.from(user.rateLimits).map { (action, groups) =>
+        action -> ujson.Obj.from(SortedMap.from(groups).map { (group, limit) =>
           group -> ujson.Obj("hits" -> limit.hits, "seconds" -> limit.seconds)
         })
       })

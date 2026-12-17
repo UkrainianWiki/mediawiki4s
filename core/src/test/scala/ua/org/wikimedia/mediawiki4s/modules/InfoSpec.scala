@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.model.Protection
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
+import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 class InfoSpec extends AnyFlatSpec with Matchers:
@@ -88,7 +89,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
       )(Reply.fixture("/query", "all_missing2"))
     )
     wiki(backend).query
-      .generator(ua.org.wikimedia.mediawiki4s.query.QueryTestKit.links)
+      .generator(QueryTestKit.links)
       .prop(Info())
       .pages
       .all shouldBe Vector(
@@ -102,7 +103,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
   it should "send an empty inprop never, and decode without failing" in {
     InfoParams().toParams shouldBe empty
     Info().params shouldBe empty
-    Info(Info.url).params.map(_._1) shouldBe Vector("inprop")
+    Info(Info.url).params.map((name, _) => name) shouldBe Vector("inprop")
   }
 
   "the row" should "hold exactly the props requested" in {

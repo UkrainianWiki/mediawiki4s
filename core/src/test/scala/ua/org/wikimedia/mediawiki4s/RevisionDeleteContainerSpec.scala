@@ -17,7 +17,9 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     val title = ContainerWiki.uniqueTitle("RevDel")
     Seq("line A", "line B", "line C").foreach(wiki.pages.save(title, _, "s"))
     val ids = wiki.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid)
-    val Seq(first, second, current) = ids.sorted.map(_.toString)
+    val (first, second, current) = ids.sorted.map(_.toString) match
+      case Seq(first, second, current) => (first, second, current)
+      case other                       => fail(s"not three revisions: $other")
 
     val hidden = wiki.call(
       RevisionDelete(
@@ -28,8 +30,10 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
           .reason("Personal data")
       )
     )
-    hidden should matchPattern { case RevisionDeleteResult.Done(items) if items.size == 2 => }
-    val RevisionDeleteResult.Done(items) = hidden: @unchecked
+    val items = hidden match
+      case RevisionDeleteResult.Done(items) => items
+      case other                            => fail(s"not done: $other")
+    items should have size 2
     items.map(_.id).toSet shouldBe Set(first.toLong, second.toLong)
     all(items.map(_.ok)) shouldBe true
     all(items.map(_.textHidden)) shouldBe true
@@ -53,7 +57,9 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
         RevisionDeleteParams(Type.Revision, Seq(current)).target(title).hide(Hide.Content)
       )
     )
-    val RevisionDeleteResult.Done(refusedItems) = refused: @unchecked
+    val refusedItems = refused match
+      case RevisionDeleteResult.Done(items) => items
+      case other                            => fail(s"not done: $other")
     refusedItems.map(i => (i.id, i.ok, i.errors, i.textHidden)) shouldBe
       Vector((current.toLong, false, Vector("revdelete-hide-current"), false))
 

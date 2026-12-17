@@ -12,7 +12,7 @@ class PipelineEncodingSpec extends AnyFlatSpec with Matchers:
   private val config = WikiConfig.forHost("example.org")
 
   private def keys(r: ApiRequest, c: WikiConfig = config): Vector[String] =
-    encode(r, c).map(_._1)
+    encode(r, c).map((name, _) => name)
 
   private def t(r: ApiRequest): Transport = transport(r, encode(r, config))
 
@@ -71,7 +71,7 @@ class PipelineEncodingSpec extends AnyFlatSpec with Matchers:
         token = Some("csrf")
       ),
       WikiConfig.forHost("example.org")
-    ).map(_._1) shouldBe Vector(
+    ).map((name, _) => name) shouldBe Vector(
       "action",
       "title",
       "format",

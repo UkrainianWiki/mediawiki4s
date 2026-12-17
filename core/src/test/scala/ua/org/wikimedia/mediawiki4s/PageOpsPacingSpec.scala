@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s
 
 import scala.concurrent.{Await, ExecutionContext, Future}
 import scala.concurrent.duration.*
-import scala.util.Failure
+import scala.util.{Failure, Success}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.EditTesting.*
@@ -255,7 +255,7 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
         await(wiki.request(purge))
         Await.ready(unused(wiki), 5.seconds).value match
           case Some(Failure(e)) => withClue(e.toString)(expected(e) shouldBe true)
-          case other => other shouldBe Some(scala.util.Success(EditResult.Unchanged(7, "Sandbox")))
+          case other            => other shouldBe Some(Success(EditResult.Unchanged(7, "Sandbox")))
         await(wiki.request(purge))
         await(time.slept) shouldBe Vector(s10)
         backend.assertExhausted()

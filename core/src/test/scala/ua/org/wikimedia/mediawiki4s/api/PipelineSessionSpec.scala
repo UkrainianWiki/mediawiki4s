@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.api
 
+import java.time.Instant
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.concurrent.{Await, ExecutionContext, Future}
@@ -42,7 +44,7 @@ class PipelineSessionSpec extends AnyFlatSpec with Matchers:
     Await.result(pipeline.cookies.modify(jar => (jar.cleared, ())), 5.seconds)
     gate.success(())
     Await.result(inFlight, 5.seconds)
-    Await.result(pipeline.cookies.get, 5.seconds).header(java.time.Instant.now()) shouldBe None
+    Await.result(pipeline.cookies.get, 5.seconds).header(Instant.now()) shouldBe None
     Await.result(pipeline.run(q), 5.seconds)
     scripted.sent(1).headers.get("cookie") shouldBe None
     scripted.assertExhausted()

@@ -38,7 +38,7 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
   it should "split titles, page ids and revision ids by the limit" in {
     sizes(wiki.query.titles((1 to 120).map(i => s"T$i")).requests(50), "titles") shouldBe
       Vector(50, 50, 20)
-    wiki.query.pageIds(1L to 51L).requests(50).map(_.params.head._1) shouldBe
+    wiki.query.pageIds(1L to 51L).requests(50).map(_.params.head).map((name, _) => name) shouldBe
       Vector("pageids", "pageids")
     wiki.query.revIds(Seq(7L)).requests(50).head.params shouldBe
       Vector("revids" -> Multi(Seq("7")))
@@ -61,7 +61,13 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep only the last page set" in {
-    wiki.query.titles(Seq("A")).pageIds(Seq(1L)).requests(50).head.params.map(_._1) shouldBe
+    wiki.query
+      .titles(Seq("A"))
+      .pageIds(Seq(1L))
+      .requests(50)
+      .head
+      .params
+      .map((name, _) => name) shouldBe
       Vector("pageids")
   }
 

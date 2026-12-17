@@ -164,7 +164,8 @@ abstract class GeneratedSetBehaviours(
       finally stream.close()
     names.filter(_.matches("[A-Za-z0-9]+Params\\$\\.class")).sorted.map { file =>
       val cls = Class.forName(s"$pkg.${file.stripSuffix(".class")}")
-      val companion = cls.getField("MODULE$").get(null)
+      // A static field: reflection reads it with no receiver.
+      val companion = cls.getField("MODULE$").get(null) // scalafix:ok DisableSyntax.null
       val meta = cls.getMethod("meta").invoke(companion).asInstanceOf[ModuleMeta]
       meta -> cls.getMethods.filter(_.getName == "apply").map(_.getParameterCount).max
     }
@@ -188,7 +189,7 @@ abstract class GeneratedSetBehaviours(
         .parameters
         .exists(p => m.prefix + p.name == "token" && p.tokentype.isDefined)
     }
-    tokened.map(_._1.path) should contain allElementsOf writeActions.collect {
+    tokened.map((module, _) => module.path) should contain allElementsOf writeActions.collect {
       case (path, Some(_)) => path
     }
     tokened.foreach { (m, width) =>
@@ -241,8 +242,8 @@ abstract class GeneratedSetBehaviours(
       val quiet = ps.filter(silent)
       val sent = example.params()
       withClue(example.path) {
-        sent.map(_._1).toSet shouldBe (ps.toSet -- up -- quiet).map(wireName(i, _))
-        sent.map(_._1).distinct shouldBe sent.map(_._1)
+        sent.map((name, _) => name).toSet shouldBe (ps.toSet -- up -- quiet).map(wireName(i, _))
+        sent.map((name, _) => name).distinct shouldBe sent.map((name, _) => name)
         example.files().toSet shouldBe up.map(wireName(i, _)).toSet
         val byName = (ps.toSet -- up -- quiet).map(p => wireName(i, p) -> p).toMap
         sent.foreach { (name, value) =>
@@ -271,7 +272,7 @@ abstract class GeneratedSetBehaviours(
           .map(p => p.wireName -> p.values)
       }
     }
-    examples.flatMap(_.enums()).exists(_._2.nonEmpty) shouldBe true
+    examples.flatMap(_.enums()).exists((_, values) => values.nonEmpty) shouldBe true
   }
 
   it should "build the request of an action module, and none for another group" in {
@@ -327,8 +328,8 @@ object GeneratedSetBehaviours:
     * character, anything else itself, as the generator reads them.
     */
   private lazy val openLines: Vector[(Pattern, Pattern)] =
-    val stream = getClass.getResourceAsStream("/open-enums.tsv")
-    require(stream != null, "open-enums.tsv is not on the test classpath")
+    val stream = Option(getClass.getResourceAsStream("/open-enums.tsv"))
+      .getOrElse(throw IllegalArgumentException("open-enums.tsv is not on the test classpath"))
     val text =
       try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
       finally stream.close()
@@ -366,13 +367,11 @@ object GeneratedSetBehaviours:
     */
   def openMismatches(modules: Seq[ModuleMeta], info: String => ModuleInfo): Vector[String] =
     def word(open: Boolean) = if open then "open" else "closed"
-    modules.toVector.flatMap { m =>
-      val i = info(m.path)
-      parametersOf(i).flatMap { p =>
-        val meta = m.parameters.find(_.wireName == i.prefix + p.name)
-        val rule = opens(m.path, p)
-        meta.filter(_.open != rule).map { meta =>
-          s"${m.path} ${meta.wireName}: generated ${word(meta.open)}, the rule gives ${word(rule)}"
-        }
-      }
-    }
+    for
+      m <- modules.toVector
+      i = info(m.path)
+      p <- parametersOf(i)
+      rule = opens(m.path, p)
+      meta <- m.parameters.find(_.wireName == i.prefix + p.name)
+      if meta.open != rule
+    yield s"${m.path} ${meta.wireName}: generated ${word(meta.open)}, the rule gives ${word(rule)}"

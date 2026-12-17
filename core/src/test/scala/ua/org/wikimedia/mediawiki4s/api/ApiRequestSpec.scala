@@ -65,7 +65,7 @@ class ApiRequestSpec extends AnyFlatSpec with Matchers:
       .param("a", Some(Flag))
       .flag("b", on = true)
       .params
-      .map(_._1) shouldBe Vector("a", "b")
+      .map((name, _) => name) shouldBe Vector("a", "b")
   }
 
   "continued" should "set every key of the continuation" in {

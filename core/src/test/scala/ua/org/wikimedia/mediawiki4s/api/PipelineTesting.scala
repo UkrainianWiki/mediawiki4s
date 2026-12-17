@@ -1,8 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.api
 
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.{LinkedBlockingQueue, TimeUnit}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 import scala.collection.immutable.Queue
+import scala.collection.mutable
 import scala.collection.mutable.ListBuffer
 import scala.concurrent.{ExecutionContext, Future, Promise}
 import scala.concurrent.duration.*
@@ -73,7 +75,7 @@ private[mediawiki4s] object PipelineTesting:
       )
 
     /** The sleeps asked for and not yet woken or failed. */
-    def sleeping: Vector[FiniteDuration] = pending.get.map(_._1).toVector
+    def sleeping: Vector[FiniteDuration] = pending.get.map((duration, _) => duration).toVector
 
     /** Ends the oldest sleep: the clock advances by its duration and it completes. */
     def wake(): Unit =
@@ -82,7 +84,9 @@ private[mediawiki4s] object PipelineTesting:
       promise.success(())
 
     /** Fails the oldest sleep with `error`, as a cancelled or interrupted wait would. */
-    def failSleep(error: Throwable): Unit = oldest()._2.failure(error)
+    def failSleep(error: Throwable): Unit =
+      val (_, promise) = oldest()
+      promise.failure(error)
 
     private def oldest(): (FiniteDuration, Promise[Unit]) =
       val before = pending.getAndUpdate(_.drop(1))
@@ -105,8 +109,8 @@ private[mediawiki4s] object PipelineTesting:
     */
   final class CountingLimiters[F[_]](underlying: ApiRuntime[F]) extends ApiRuntime[F]:
     private val lock = new Object
-    private var waiting = Map.empty[Int, Int].withDefaultValue(0)
-    private var limiters = 0
+    private val waiting = mutable.Map.empty[Int, Int].withDefaultValue(0)
+    private val limiters = AtomicInteger(0)
 
     def sleep(duration: FiniteDuration): F[Unit] = underlying.sleep(duration)
     def monotonic: F[FiniteDuration] = underlying.monotonic
@@ -115,10 +119,7 @@ private[mediawiki4s] object PipelineTesting:
     override def cancelsByInterrupt: Boolean = underlying.cancelsByInterrupt
 
     def unsafeLimiter(permits: Int): Limiter[F] =
-      val index = lock.synchronized {
-        limiters += 1
-        limiters
-      }
+      val index = limiters.incrementAndGet()
       val limiter = underlying.unsafeLimiter(permits)
       new Limiter[F]:
         def withPermit[A](fa: => F[A]): F[A] =
@@ -134,20 +135,20 @@ private[mediawiki4s] object PipelineTesting:
       * `lock`.
       */
     private final class Call(val limiter: Int):
-      var queued = false
-      var granted = false
+      val queued = AtomicBoolean(false)
+      val granted = AtomicBoolean(false)
 
     /** The limiter has queued the call, or already given it the permit. */
     private def queued(call: Call): Unit = lock.synchronized {
-      call.queued = true
-      if !call.granted then
-        waiting = waiting.updated(call.limiter, waiting(call.limiter) + 1)
+      call.queued.set(true)
+      if !call.granted.get then
+        waiting(call.limiter) = waiting(call.limiter) + 1
         lock.notifyAll()
     }
 
     private def granted(call: Call): Unit = lock.synchronized {
-      call.granted = true
-      if call.queued then waiting = waiting.updated(call.limiter, waiting(call.limiter) - 1)
+      call.granted.set(true)
+      if call.queued.get then waiting(call.limiter) = waiting(call.limiter) - 1
     }
 
     /** How many callers wait for a permit of the limiter numbered `limiter` now. */
@@ -195,7 +196,7 @@ private[mediawiki4s] object PipelineTesting:
 
     /** A held change: `reached` completes when it is asked for, `gate` lets it be made. */
     final class HeldChange private[HeldGrants] (val matches: (Any, Any) => Boolean):
-      private[HeldGrants] val taken = new java.util.concurrent.atomic.AtomicBoolean(false)
+      private[HeldGrants] val taken = new AtomicBoolean(false)
       private[HeldGrants] val asked = Promise[Unit]()
       val gate: Promise[Unit] = Promise[Unit]()
       def reached: Future[Unit] = asked.future
@@ -213,7 +214,7 @@ private[mediawiki4s] object PipelineTesting:
           if changes.get.forall(_.taken.get) then cell.modify(f)
           else
             cell.get.flatMap { current =>
-              val next = f(current)._1
+              val (next, _) = f(current)
               changes.get.find(c =>
                 c.matches(current, next) && c.taken.compareAndSet(false, true)
               ) match

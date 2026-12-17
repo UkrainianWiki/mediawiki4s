@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import java.io.IOException
 import java.time.Instant
 import scala.collection.mutable.ListBuffer
 import scala.concurrent.{Await, ExecutionContext, Future}
@@ -171,7 +172,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     val fx = logged(
       read(10, "old"),
       csrf,
-      write(10, "old!")(Reply.fail(new java.io.IOException("read timed out")))
+      write(10, "old!")(Reply.fail(new IOException("read timed out")))
     )
     exhausted(fx) {
       a[SttpClientException] should be thrownBy fx.wiki.pages.edit("Sandbox", "s")(_ + "!")
@@ -318,7 +319,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
       case EditResult.DryRun(request) => request
       case other                      => fail(s"not a dry run: $other")
     r.params should contain("baserevid" -> Single("10"))
-    r.params.map(_._1) should not contain "token"
+    r.params.map((name, _) => name) should not contain "token"
     seen.toList shouldBe List(r)
     fx.time.slept shouldBe empty
   }

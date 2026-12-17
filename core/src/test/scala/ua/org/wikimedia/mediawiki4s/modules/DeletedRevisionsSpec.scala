@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.testkit.*
@@ -83,5 +84,5 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
 
   it should "keep a title's own colon after a namespace prefix" in {
     val params = AllDeletedRevisions.ofPage(0, "Example: page", Revisions.ids).params.toMap
-    params("adrfrom") shouldBe ua.org.wikimedia.mediawiki4s.api.ParamValue.Single("Example: page")
+    params("adrfrom") shouldBe ParamValue.Single("Example: page")
   }

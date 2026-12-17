@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.testkit
 
 import java.net.URLDecoder
-import java.nio.charset.Charset
+import java.nio.charset.{Charset, StandardCharsets}
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 import scala.concurrent.{ExecutionContext, Future}
@@ -62,7 +62,7 @@ private[testkit] object Redaction:
       case at =>
         val query = uri.drop(at + 1).split('&').map { pair =>
           val name = pair.takeWhile(_ != '=')
-          val decoded = URLDecoder.decode(name, java.nio.charset.StandardCharsets.UTF_8)
+          val decoded = URLDecoder.decode(name, StandardCharsets.UTF_8)
           if pair.contains('=') && isSecret(decoded) then s"$name=$Redacted" else pair
         }
         uri.take(at + 1) + query.mkString("&")

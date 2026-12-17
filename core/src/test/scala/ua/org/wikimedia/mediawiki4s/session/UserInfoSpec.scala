@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.session
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.testkit.TestSession
 import ua.org.wikimedia.mediawiki4s.{DecodeError, LoginFailed, TestFixtures}
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
@@ -42,7 +43,7 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "decode the userinfo fixture to the test kit's user" in {
-    fixture("userinfo") shouldBe ua.org.wikimedia.mediawiki4s.testkit.TestSession.user
+    fixture("userinfo") shouldBe TestSession.user
   }
 
   it should "mark an anonymous user" in {
