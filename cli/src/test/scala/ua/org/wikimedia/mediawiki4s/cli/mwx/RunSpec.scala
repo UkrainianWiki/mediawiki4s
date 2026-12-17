@@ -1,0 +1,414 @@
+package ua.org.wikimedia.mediawiki4s.cli.mwx
+
+import java.io.IOException
+import java.nio.file.Files
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+
+import scala.jdk.CollectionConverters.*
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.capabilities.Effect
+import sttp.client4.Backend
+import sttp.client4.GenericRequest
+import sttp.client4.Response
+import sttp.client4.wrappers.DelegateBackend
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.testkit.Reply
+import ua.org.wikimedia.mediawiki4s.testkit.ScriptedBackend
+import ua.org.wikimedia.mediawiki4s.testkit.Step
+import ua.org.wikimedia.mediawiki4s.testkit.TestSession
+import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
+import ua.org.wikimedia.mediawiki4s.testkit.VirtualTime
+
+class RunSpec extends AnyFlatSpec with Matchers:
+
+  // The retries' waits pass on a virtual clock.
+  private given ApiRuntime[Identity] = VirtualTime[Identity]
+
+  /** The attempts of the default retry policy. */
+  private val Attempts = 10
+
+  /** The streams of a run, recorded; stdin from `input`. */
+  private final class FakeIo(input: Vector[String]) extends Io:
+    private val outLines = ConcurrentLinkedQueue[String]()
+    private val errLines = ConcurrentLinkedQueue[String]()
+    def out(line: String): Unit = outLines.add(line): Unit
+    def err(line: String): Unit = errLines.add(line): Unit
+    def stdin: Iterator[String] = input.iterator
+    def terminal: Boolean = false
+    def width: Int = Io.DefaultWidth
+    def outText: Vector[String] = outLines.asScala.toVector
+    def errText: Vector[String] = errLines.asScala.toVector
+
+  /** A backend that calls `seen` before each request it passes on. */
+  private final class Probe(delegate: Backend[Identity], seen: () => Unit)
+      extends DelegateBackend[Identity, Any](delegate)
+      with Backend[Identity]:
+    def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Response[T] =
+      seen()
+      delegate.send(request)
+
+  private val home = Files.createTempDirectory("mwx-run-home").toString
+
+  /** A neutral environment: the wiki, a User-Agent with a contact, an empty home. */
+  private val anonymous = Map(
+    "MWX_WIKI" -> "example.org",
+    "MEDIAWIKI4S_USER_AGENT" -> TestWiki.userAgent.value,
+    "HOME" -> home
+  )
+
+  private val withCredentials = anonymous ++ Map(
+    "MEDIAWIKI4S_BOT_USER" -> TestSession.BotUser,
+    "MEDIAWIKI4S_BOT_PASSWORD" -> TestSession.Password
+  )
+
+  private val allPages =
+    """{"batchcomplete":true,"query":{"allpages":[{"pageid":1,"ns":0,"title":"A"}]}}"""
+
+  private val edited =
+    """{"edit":{"result":"Success","pageid":1,"title":"Sandbox","newrevid":2}}"""
+
+  private def readStep(reply: Reply): Step =
+    Step.api("action" -> "query", "list" -> "allpages", "maxlag" -> "5")(reply)
+
+  private def editStep(reply: Reply): Step =
+    Step.write("action" -> "edit", "title" -> "Sandbox", "text" -> "hello", "maxlag" -> "5")(reply)
+
+  private final case class Ran(status: ExitStatus, io: FakeIo)
+
+  private def run(env: Map[String, String], backend: Backend[Identity], args: String*): Ran =
+    runWith(env, backend, StopSignal(), Vector.empty, args*)
+
+  private def runWith(
+      env: Map[String, String],
+      backend: Backend[Identity],
+      stop: StopSignal,
+      input: Vector[String],
+      args: String*
+  ): Ran =
+    val io = FakeIo(input)
+    Ran(Run.line(args.toVector, env, io, backend, Facts.default, stop), io)
+
+  "Run" should "send a read without credentials as it is and print the answer as one row" in {
+    val backend = ScriptedBackend.sync(readStep(Reply.json(allPages)))
+    val ran = run(anonymous, backend, "query", "list=allpages")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe Vector(ujson.write(ujson.read(allPages)))
+  }
+
+  it should "move a maxlag word into the configuration" in {
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query", "list" -> "allpages", "maxlag" -> "1")(Reply.json(allPages))
+    )
+    run(anonymous, backend, "query", "list=allpages", "maxlag=1").status shouldBe ExitStatus.Ok
+    backend.assertExhausted()
+  }
+
+  it should "refuse a maxlag that is not a whole number, showing no other value" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous, backend, "query", "list=allpages", "apfrom=Zq9", "maxlag=soon")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText shouldBe Vector("mwx: maxlag takes a whole number of seconds")
+    backend.sent shouldBe empty
+  }
+
+  it should "take a replay's maxlag into the configuration and name what it left out" in {
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "query", "list" -> "allpages", "maxlag" -> "2")(Reply.json(allPages))
+    )
+    val ran = run(
+      anonymous,
+      backend,
+      "request",
+      "action=query&list=allpages&maxlag=2&format=json&assert=user"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText shouldBe Vector("left out, set by the library: format, assert")
+  }
+
+  it should "read the replay's query string from stdin" in {
+    val backend = ScriptedBackend.sync(readStep(Reply.json(allPages)))
+    val ran = runWith(
+      anonymous,
+      backend,
+      StopSignal(),
+      Vector("", "action=query&list=allpages  ", ""),
+      "request",
+      "-"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+  }
+
+  it should "refuse stdin with more than one query string" in {
+    val ran = runWith(
+      anonymous,
+      ScriptedBackend.sync(),
+      StopSignal(),
+      Vector("action=query", "action=parse"),
+      "request",
+      "-"
+    )
+    ran.status shouldBe ExitStatus.Usage
+  }
+
+  it should "run a write without --confirm as a dry run: only the login is sent" in {
+    // A dry-run write goes straight to the pipeline's dry-run hook (SessionCore.execute): no csrf
+    // token is fetched and no assertion added, so the login's three requests are all that is sent.
+    val backend = ScriptedBackend.sync(TestSession.login()*)
+    val ran = run(withCredentials, backend, "edit", "title=Sandbox", "text=hello")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe empty
+    ran.io.errText shouldBe Vector(
+      "dry run, not sent: edit title=Sandbox text=hello token=<redacted>"
+    )
+    ran.io.errText.mkString should not include TestSession.Password
+  }
+
+  it should "run a dry-run write without credentials, sending nothing" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous, backend, "edit", "title=Sandbox", "text=hello")
+    ran.status shouldBe ExitStatus.Ok
+    backend.sent shouldBe empty
+  }
+
+  it should "refuse --confirm without credentials before anything is sent" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous, backend, "edit", "title=Sandbox", "text=hello", "--confirm")
+    ran.status shouldBe ExitStatus.Usage
+    backend.sent shouldBe empty
+    ran.io.errText.head should include("--confirm")
+  }
+
+  it should "refuse --confirm with --no-login before anything is sent" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      withCredentials,
+      backend,
+      "edit",
+      "title=Sandbox",
+      "text=hello",
+      "--confirm",
+      "--no-login"
+    )
+    ran.status shouldBe ExitStatus.Usage
+    backend.sent shouldBe empty
+  }
+
+  it should "send a confirmed write inside a write window, the login outside it" in {
+    val windows = ConcurrentLinkedQueue[Boolean]()
+    val stop = StopSignal()
+    val scripted =
+      ScriptedBackend.sync(
+        (TestSession.login() ++ Seq(TestSession.csrf(), editStep(Reply.json(edited))))*
+      )
+    val probe = Probe(scripted, () => windows.add(stop.inWriteWindow): Unit)
+    val ran = runWith(
+      withCredentials,
+      probe,
+      stop,
+      Vector.empty,
+      "edit",
+      "title=Sandbox",
+      "text=hello",
+      "--confirm"
+    )
+    scripted.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    windows.asScala.toVector shouldBe Vector(false, false, false, true, true)
+    ran.io.outText shouldBe Vector(ujson.write(ujson.read(edited)))
+    stop.inWriteWindow shouldBe false
+  }
+
+  it should "let a write a first Ctrl-C reaches finish, and report it" in {
+    val stop = StopSignal()
+    val scripted =
+      ScriptedBackend.sync(
+        (TestSession.login() ++ Seq(TestSession.csrf(), editStep(Reply.json(edited))))*
+      )
+    // The press comes as the window's first request goes out: it only requests the stop.
+    val pressed = AtomicBoolean(false)
+    val probe = Probe(
+      scripted,
+      () =>
+        if stop.inWriteWindow && pressed.compareAndSet(false, true) then
+          stop.stopIfWriting() shouldBe true
+    )
+    val ran = runWith(
+      withCredentials,
+      probe,
+      stop,
+      Vector.empty,
+      "edit",
+      "title=Sandbox",
+      "text=hello",
+      "--confirm"
+    )
+    scripted.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    stop.requested shouldBe true
+    ran.io.outText shouldBe Vector(ujson.write(ujson.read(edited)))
+  }
+
+  it should "print an API error's code and text and exit 1" in {
+    val error =
+      """{"errors":[{"code":"permissiondenied","text":"You may not.","module":"main"}]}"""
+    val backend = ScriptedBackend.sync(readStep(Reply.json(error)))
+    val ran = run(anonymous, backend, "query", "list=allpages")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText shouldBe Vector("permissiondenied: You may not.")
+    ran.io.outText shouldBe empty
+  }
+
+  it should "exit 1 with the result of a refused login" in {
+    val token = TestSession.login().head
+    val refused = """{"login":{"result":"Failed","reason":"Incorrect password."}}"""
+    val backend = ScriptedBackend.sync(
+      token,
+      Step.api(
+        "action" -> "login",
+        "lgname" -> TestSession.BotUser,
+        "lgpassword" -> TestSession.Password,
+        "lgtoken" -> TestSession.LoginToken
+      )(Reply.json(refused))
+    )
+    val ran = run(withCredentials, backend, "query", "list=allpages")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText shouldBe Vector("login failed: Failed: Incorrect password.")
+  }
+
+  it should "exit 3 on a transport failure, which a read retries" in {
+    val backend = ScriptedBackend.sync(
+      Vector.fill(Attempts)(readStep(Reply.fail(IOException("connection reset"))))*
+    )
+    val ran = run(anonymous, backend, "query", "list=allpages")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Transport
+    ran.io.errText shouldBe Vector(
+      "transport: RetriesExhausted: gave up after 10 attempts; " +
+        "the last: ReadException: IOException: connection reset"
+    )
+  }
+
+  it should "say that the outcome of a write is unknown after a transport failure" in {
+    val backend = ScriptedBackend.sync(
+      (TestSession.login() ++ Seq(
+        TestSession.csrf(),
+        editStep(Reply.fail(IOException("connection reset")))
+      ))*
+    )
+    val ran = run(withCredentials, backend, "edit", "title=Sandbox", "text=hello", "--confirm")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Transport
+    ran.io.errText shouldBe Vector(
+      "transport: ReadException: IOException: connection reset",
+      "the outcome of this write is unknown"
+    )
+  }
+
+  it should "exit 3 when the retries of a server error are exhausted" in {
+    val backend = ScriptedBackend.sync(Vector.fill(Attempts)(readStep(Reply.status(503)))*)
+    val ran = run(anonymous, backend, "query", "list=allpages")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Transport
+    ran.io.errText shouldBe Vector(
+      "transport: RetriesExhausted: gave up after 10 attempts; the last: HttpError: HTTP 503"
+    )
+  }
+
+  it should "refuse a write to a Wikimedia host without an operator contact" in {
+    val backend = ScriptedBackend.sync()
+    val env = withCredentials - "MEDIAWIKI4S_USER_AGENT"
+    val ran = run(
+      env,
+      backend,
+      "--wiki",
+      "commons.wikimedia.org",
+      "edit",
+      "title=Sandbox",
+      "text=hello"
+    )
+    ran.status shouldBe ExitStatus.Usage
+    backend.sent shouldBe empty
+    ran.io.errText.head should include("MEDIAWIKI4S_USER_AGENT")
+  }
+
+  it should "run an action no set knows as a posted write, so a dry run" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous, backend, "request", "action=foo&x=1")
+    ran.status shouldBe ExitStatus.Ok
+    backend.sent shouldBe empty
+    ran.io.errText shouldBe Vector("dry run, not sent: foo x=1")
+  }
+
+  it should "refuse a request without a wiki" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous - "MWX_WIKI", backend, "query", "list=allpages")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText shouldBe Vector("mwx: no wiki: give --wiki or set MWX_WIKI")
+    backend.sent shouldBe empty
+  }
+
+  it should "refuse an unknown wiki alias" in {
+    val ran = run(anonymous, ScriptedBackend.sync(), "--wiki", "nowhere", "query", "list=allpages")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText shouldBe Vector("mwx: unknown wiki alias nowhere")
+  }
+
+  it should "print the request as code without a wiki" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous - "MWX_WIKI", backend, "query", "list=allpages", "--print-code")
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText.mkString("\n") should include("QueryParams")
+    backend.sent shouldBe empty
+  }
+
+  it should "check a request without a wiki, exit 1 when the wiki would refuse it" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      anonymous - "MWX_WIKI",
+      backend,
+      "emailuser",
+      "target=ExampleUser",
+      "text=hello",
+      "--check"
+    )
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errText.mkString("\n") should include("subject")
+    backend.sent shouldBe empty
+  }
+
+  it should "exit 0 from a check the wiki would accept" in {
+    val ran = run(anonymous, ScriptedBackend.sync(), "query", "list=allpages", "--check")
+    ran.status shouldBe ExitStatus.Ok
+  }
+
+  it should "print the root help, an action's help and a module's examples without a wiki" in {
+    val backend = ScriptedBackend.sync()
+    val root = run(Map.empty, backend)
+    root.status shouldBe ExitStatus.Ok
+    root.io.outText.head should startWith("usage: mwx")
+    val action = run(Map.empty, backend, "query", "list=allpages", "--help")
+    action.status shouldBe ExitStatus.Ok
+    action.io.outText.mkString("\n") should include("apfrom=")
+    val examples = run(Map.empty, backend, "examples", "query+allpages")
+    examples.status shouldBe ExitStatus.Ok
+    examples.io.outText.head should startWith("mwx query")
+    backend.sent shouldBe empty
+  }
+
+  it should "exit 2 with the usage error of a command line it cannot read" in {
+    val ran = run(anonymous, ScriptedBackend.sync(), "query", "--bogus")
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.head should startWith("mwx: unknown option --bogus")
+  }

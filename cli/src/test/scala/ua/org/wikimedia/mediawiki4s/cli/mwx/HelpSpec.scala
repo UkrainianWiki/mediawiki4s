@@ -110,6 +110,13 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
       include("mwx request 'action=help&...'")
   }
 
+  it should "wrap the replay line of a shadowed action to the width" in {
+    val lines = Help.forLine("help", Vector.empty, facts, 40, allowUnknown = false).value
+    val reach = lines.drop(1).takeWhile(line => !line.isEmpty).take(3)
+    reach.mkString(" ") should include("mwx request 'action=help&...'")
+    reach.foreach(line => line.length should be <= 40)
+  }
+
   "Help.examples" should "show each example as a command line" in {
     val lines = Help.examples("query+allpages", facts, printCode = false, width).value
     lines.head should startWith("mwx query list=allpages")

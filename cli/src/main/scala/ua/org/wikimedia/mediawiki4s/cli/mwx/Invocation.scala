@@ -28,11 +28,16 @@ enum Command:
   /** The completion callback: the candidates for the word at `index` of `words`. */
   case Complete(shell: Shell, index: Int, words: Vector[String])
 
-  /** As a case class's text, but a query string's secrets by name shown as `<redacted>`. */
+  /** As a case class's text, but the value of a secret by name, in a query string or a word, shown
+    * as `<redacted>`; a command that holds one is written with braces, so ScalaTest's prettifier
+    * prints this text and not the raw fields.
+    */
   override def toString: String = this match
-    case Request(query) => s"Request{${query.map(Redact.query)}}"
-    case WhoAmI         => productPrefix
-    case other          => ScalaRunTime._toString(other)
+    case Request(query)                => s"Request{${query.map(Redact.query)}}"
+    case Help(words)                   => s"Help{${words.map(Redact.word)}}"
+    case Complete(shell, index, words) => s"Complete{$shell,$index,${words.map(Redact.word)}}"
+    case WhoAmI                        => productPrefix
+    case other                         => ScalaRunTime._toString(other)
 
 /** A parsed command line. */
 final case class Invocation(options: Options, command: Command)

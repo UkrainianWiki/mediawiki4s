@@ -208,6 +208,22 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
     Prettifier.default(Right(request)) should not include "v4lue"
   }
 
+  it should "never show a typed secret in the text of help or of the completion callback" in {
+    val help = parsed("help", "login", "lgname=ExampleBot", "lgpassword=v4lue")
+    help.command.toString should not include "v4lue"
+    help.command.toString should include("lgpassword=<redacted>")
+    help.command.toString should include("lgname=ExampleBot")
+    help.command.toString should not startWith "Help("
+    Prettifier.default(help) should not include "v4lue"
+    Prettifier.default(Right(help)) should not include "v4lue"
+    val complete = parsed("__complete", "bash", "2", "mwx", "login", "lgpassword=v4lue")
+    complete.command.toString should not include "v4lue"
+    complete.command.toString should include("lgpassword=<redacted>")
+    complete.command.toString should not startWith "Complete("
+    Prettifier.default(complete) should not include "v4lue"
+    Prettifier.default(Right(complete)) should not include "v4lue"
+  }
+
   it should "keep the plain text of the other commands" in {
     parsed("whoami").command.toString shouldBe "WhoAmI"
     parsed("examples", "query+allpages").command.toString shouldBe "Examples(query+allpages)"

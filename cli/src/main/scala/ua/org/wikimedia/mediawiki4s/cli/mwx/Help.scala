@@ -102,10 +102,14 @@ object Help:
           val sections = layout.owners.flatMap(owner =>
             Vector("") ++ HelpLayout.section(title(owner), parameters(owner, width))
           )
-          val reach = Vector(
-            s"the command $Program $action is the tool's own: run the action ${replayOf(action)}"
-          )
-            .filter(_ => shadowed(action))
+          val reach =
+            if shadowed(action) then
+              HelpLayout.wrap(
+                s"the command $Program $action is the tool's own: run the action " +
+                  replayOf(action),
+                width
+              )
+            else Vector.empty
           (s"$Program $action" +: (reach ++ about)) ++ sections
         }
 
