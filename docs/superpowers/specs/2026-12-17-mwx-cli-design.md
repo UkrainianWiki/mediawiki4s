@@ -20,8 +20,11 @@ library's session, retries and pacing, and with every secret kept off the screen
 
 ## Decisions already made (owner)
 
-- Options are named by their **wire name** (`--cmtitle`, `--rvprop`), so one `action=query` combines
-  a page set, a generator and several props, as the API sandbox does.
+- API parameters are given by their **wire name**, so one `action=query` combines a page set, a
+  generator and several props, as the API sandbox does.
+- They are written as **`name=value` words**, and the tool's own options as **`--` flags**: the
+  shape of a word, never a list of names, tells the two apart, so no parameter a wiki or a future
+  recording adds can collide with an option of the tool, and both may stand anywhere on the line.
 - A **published** artifact, `mediawiki4s-cli`.
 - Help text comes from the recorded snapshots through `mediawiki4s-apidocs`.
 - The oversight bot moves from its hand-written `Options` parser to the same decline layer.
@@ -31,10 +34,12 @@ library's session, retries and pacing, and with every secret kept off the screen
 
 ## Goals
 
-1. Every module of the three sets (core, wikibase, wikimedia) as a command, options by wire name,
-   help with the recorded text, did-you-mean, exit status 2 for a usage error.
+1. Every action of the three sets (core, wikibase, wikimedia) as a command whose parameters are
+   `name=value` words, with help from the recorded text, did-you-mean, exit status 2 for a usage
+   error.
 2. `mwx request '{query string}'` replays a request given as a query string (copied from a bot's
-   log or the sandbox), parsed with `apidocs`' `Query.parse`.
+   log or the sandbox), parsed with `apidocs`' `Query.parse`: the same parameters in the API's
+   other spelling.
 3. Output as JSON lines, JSON, a table or CSV; paging through continuations to a limit or to the
    end; a stopped read prints a token that resumes it.
 4. Troubleshooting:
@@ -82,6 +87,17 @@ library's session, retries and pacing, and with every secret kept off the screen
 3. **Interactive shell first**: pleasant for exploring, but larger, and it needs the one-shot
    commands of 1 underneath.
 
+How parameters and the tool's options are told apart:
+
+1. **`name=value` words for parameters, `--` flags for the tool** (chosen): the shape decides,
+   anywhere on the line; the words read like the query string.
+2. **Position**: tool options before the action, `--{wire}` parameters after it. Robust, but a tool
+   option added at the end of a retried command becomes a parameter.
+3. **`--{wire}` parameters and a reserved prefix for tool options** (`--mwx-trace`): holds only as
+   long as no parameter starts with the prefix; clumsy to type.
+   (A first draft gave tool options names no parameter had then, `--output`, `--rows`: rejected as
+   fragile, since a recording can add any name.)
+
 ## Design
 
 ### Projects and packages
@@ -111,47 +127,68 @@ library's session, retries and pacing, and with every secret kept off the screen
 ### Command shape
 
 ```
-mwx [globals] {action} [--{wire} value]...        # one command per action of the three sets
-mwx [globals] request '{query string}'            # replay
-mwx [globals] whoami
-mwx help [{action} [--list x] [--prop y]...]      # same as --help
-mwx examples {module path}                        # MediaWiki's examples as commands and as Scala
-mwx completion install {bash|zsh|fish}            # writes the stub, prints where
+mwx {action} [name=value | name]... [--option]...      # one command per action of the three sets
+mwx request '{query string}' [--option]...             # replay; `-` reads it from stdin
+mwx whoami [--option]...
+mwx help [{action} [name=value]...]                     # same as --help after a command
+mwx examples {module path}                              # MediaWiki's examples as commands and as Scala
+mwx completion install {bash|zsh|fish}                  # writes the stub, prints where
 ```
 
-- **Two-phase parse.** The options an action accepts depend on its submodules: `query` with
-  `--list categorymembers --prop revisions --generator allpages` accepts `cm*`, `rv*` and `gap*`
-  besides its own. Phase one scans the arguments for the selectors (`--list`, `--prop`, `--meta`,
-  `--generator`, and any parameter of type `submodule`, such as `--format` or `wbsetclaim`'s ones),
-  resolving each against the docs (a value not found: usage error with the nearest names); phase
-  two builds the decline `Command` for exactly those modules (generator parameters with their `g`
-  prefix) and parses. Help for the same arguments lists exactly the options that would be
-  accepted.
-- **Option kinds** from the parameter facts: a boolean is a flag (`--cmdir` is not; `--redirects`
-  is); a multi-valued parameter is repeatable and also accepts `a|b`; an enumeration completes its
-  values; `limit` accepts `max`; a templated parameter is given by its expanded wire name
-  (`--fromtext-main`), accepted when it matches a template of a selected module; a parameter of
-  type `upload` takes `@{path}` and reads the file. Anything not in the facts can be passed with
-  `--param name=value` (repeatable), which `--explain` reports as unknown.
+For example:
+
+```
+mwx query list=categorymembers cmtitle="Category:Example" cmlimit=max --rows 200 -o table
+mwx query generator=allpages gapfrom=B prop=revisions rvprop="ids|timestamp|user" --trace
+mwx edit title=Sandbox text="test" summary="mwx test" --explain        # a dry run
+mwx edit title=Sandbox text="test" summary="mwx test" --confirm
+```
+
+- **Words.** The first word that is neither a `--` option nor its value is the command (an action,
+  or `request`, `whoami`, `help`, `examples`, `completion`). Every later word that is not a `--`
+  option (or its value) is a parameter:
+  - `name=value`: split at the first `=` (a value may contain `=`); `name=` sends an empty value;
+  - a bare `name`: a boolean parameter set to true (`redirects`, `bot`); a bare word that is not a
+    boolean parameter of the selected modules is a usage error with the nearest names;
+  - a word starting with `-` is always a tool option, so a value starting with `-` is written as
+    `name=-value` (it is inside the word);
+  - `--` ends the tool options: every later word is a parameter (for a parameter name that begins
+    with `-`, which no recorded module has).
+- **Two-phase reading.** The parameters an action accepts depend on its submodules: `query` with
+  `list=categorymembers prop=revisions generator=allpages` accepts `cm*`, `rv*` and `gap*` besides its
+  own. Phase one reads the selector words (`list`, `prop`, `meta`, `generator`, and any parameter of
+  type `submodule`, such as `format` or `wbsetclaim`'s ones) and resolves each value against the docs
+  (a value not found: usage error with the nearest names); phase two checks every parameter word
+  against exactly those modules (generator parameters with their `g` prefix). Help and completion
+  use the same two phases, so help for a line lists exactly the parameters it accepts.
+- **decline parses only the tool's `--` options** (a fixed set, the same for every command); the
+  parameter words reach the tool as decline's remaining arguments and are read by the tool's own
+  reader against the facts.
+- **Value kinds** from the parameter facts: a multi-valued parameter takes `a|b` or the name repeated
+  (`rvprop=ids rvprop=content`); a single-valued one given twice is a usage error; an enumeration
+  completes its values; `limit` accepts `max`; a templated parameter is written by its expanded
+  name (`fromtext-main=…`), accepted when it matches a template of a selected module; a parameter of
+  type `upload` takes `@{path}` and reads the file (`@@` for a value that starts with `@`). A name
+  not in the facts of the selected modules is a usage error with the nearest names, unless
+  `--unknown` lets it through (for a newer or other wiki), when `--explain` reports it as unknown.
 - **Secrets.** A parameter that is sensitive or a secret by name (`ApiRequest.isSecret`) is never
   accepted on the command line (it would sit in the shell's history): it is read from an
-  environment variable `MWX_{WIRE}` (upper case), and help says which. `token` parameters are filled
+  environment variable `MWX_{NAME}` (upper case), and help says which. `token` parameters are filled
   by the session and never asked for.
-- **Replay** (`mwx request`, also `mwx request -` reading the query string from stdin): the
+- **Replay** (`mwx request '{query string}'`, also `mwx request -` reading it from stdin): the
   parameters the pipeline sets itself (`format`, `formatversion`, `errorformat`, `assert`,
   `assertuser`, `maxlag`, which sets the config instead) and a `token` are dropped, with one line on
   stderr naming them, and the session fills the token; a secret whose value is empty or
-  `<redacted>` (as the library's own logs print it) is read from `MWX_{WIRE}`; a secret with any other
+  `<redacted>` (as the library's own logs print it) is read from `MWX_{NAME}`; a secret with any other
   value is refused with exit 2, the message naming the parameter and never its value. *(My call:
-  replaying a bot's logged write must work, and a password still never comes from the line.)*
-- **Globals** are accepted anywhere on the line, so none may share a name with a wire parameter
-  (`format`, `limit`, `continue` and `maxlag` are parameters of `main`, `query`, `opensearch` and
-  others): `--wiki {host or endpoint or alias}` (also `MWX_WIKI`), `--output jsonl|json|table|csv`
-  (`-o`; default `jsonl` when stdout is not a terminal, `table` when it is), `--rows {n}` or
-  `--all`, `--resume '{token}'`, `--trace`, `--explain`, `--check`, `--high-limits`,
-  `--print-code`, `--confirm`, `--no-login`. `--maxlag` is `main`'s own parameter and sets
-  `WikiConfig.maxLag`; `--format`, `--limit`, `--continue` are always the wire parameters. *(My
-  call.)*
+  replaying a bot's logged write must work, and a password still never comes from the line.)* The
+  same rules hold for `name=value` words.
+- **Tool options**, accepted anywhere on the line: `--wiki {host or endpoint or alias}` (also
+  `MWX_WIKI`), `-o`/`--output jsonl|json|table|csv` (default `jsonl` when stdout is not a terminal,
+  `table` when it is), `--rows {n}` or `--all`, `--resume '{token}'`, `--raw`, `--trace` (or
+  `--trace=bodies`), `--explain`, `--check`, `--high-limits`, `--print-code`, `--confirm`,
+  `--no-login`, `--unknown`, `--help`. They may share a name with a parameter without harm:
+  `maxlag=5` is the parameter (it sets `WikiConfig.maxLag`), `--maxlag` does not exist.
 - **Which commands reach a wiki:** `help`, `examples`, `--print-code` and `--check` never do (no
   `--wiki` needed; `--check` uses `Limits.Low` unless `--high-limits`); every other command needs
   `--wiki` or `MWX_WIKI`, else exit 2. A dry-run write goes through the library as it is (login and
@@ -236,9 +273,10 @@ mwx completion install {bash|zsh|fish}            # writes the stub, prints wher
 
 ### Completion
 
-A hidden subcommand `mwx __complete {shell} {index} {words…}` prints candidates: commands, options
-of the selected modules (the same two-phase rule), enumeration values, `max` for a limit, aliases of
-`--wiki`. The stubs for bash, zsh and fish are a few lines each calling it; `mwx completion install`
+A hidden subcommand `mwx __complete {shell} {index} {words…}` prints candidates: commands; parameter
+names of the selected modules as `name=` (the same two-phase rule; `cm<TAB>` gives `cmtitle=`,
+`cmtype=`, …); after `name=`, the parameter's values (enumeration values, `max` for a limit, each
+value of a multi-valued one after a `|`); after `--`, the tool's options; aliases of `--wiki`. The stubs for bash, zsh and fish are a few lines each calling it; `mwx completion install`
 writes the stub to the shell's usual place and prints the line to add if one is needed. On the JVM a
 TAB costs a JVM start (about half a second); the native binary of the next project makes it instant.
 
@@ -252,8 +290,11 @@ changed. `botsCommon`'s `Terminal`, `Masking`, `CtrlC` and `StopSignal` move to 
 
 ### Testing
 
-- Parsing: decline's `Command.parse(args, env)` with a fixed environment; the two-phase rule, every
-  option kind, secrets from the environment and refused on the command line, did-you-mean, exit 2.
+- Parsing: decline's `Command.parse(args, env)` with a fixed environment for the tool options, and
+  the parameter reader on the remaining words: the two-phase rule, every value kind, `=` inside a
+  value, bare booleans, `--` and values starting with `-` or `@`, tool options before, between and
+  after the words, a parameter named like a tool option (`maxlag=5`, `format=json`), secrets from the
+  environment and refused on the line, did-you-mean, exit 2.
 - Running: a `Wiki` on `ScriptedBackend` (the kit) for paging, `--rows`/`--all`/`--resume`, the
   formats, dry-run writes, `--confirm`, the hint table and the explanation after an error.
 - Trace: the delegating backend over `ScriptedBackend`; a test sends a login, an edit with a token
@@ -274,7 +315,7 @@ changed. `botsCommon`'s `Terminal`, `Masking`, `CtrlC` and `StopSignal` move to 
   until a binary exists, the five troubleshooting tools in one example each).
 - CLAUDE.md: the module, the layer, the raw-tool exception, the known gaps (recorded facts, not
   live; JVM start for completion).
-- `smoke/`: runs `mwx --help` and `mwx query --list allpages --check` from the published jar (offline).
+- `smoke/`: runs `mwx --help` and `mwx query list=allpages --check` from the published jar (offline).
 
 ## Left to the builder
 
