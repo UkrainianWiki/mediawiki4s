@@ -106,7 +106,8 @@ object TitleCodec:
     val aliasNames = aliases.filter(_.id != Namespace.Main).map(a => key(a.alias) -> a.id)
     val local = named.map(n => key(n.name) -> n.id)
     // MediaWiki's precedence: canonical names, then aliases, then local names; the first wins.
-    val names = (canonical ++ aliasNames ++ local).filter(_._1.nonEmpty).reverse.toMap
+    // An empty name names nothing.
+    val names = (canonical ++ aliasNames ++ local).reverse.toMap - ""
     new TitleCodec(
       namespaces.map(n => n.id -> n).toMap,
       names,
@@ -135,11 +136,8 @@ object TitleCodec:
     sb.toString
 
   private def trimSpaces(text: String): String =
-    var from = 0
-    var to = text.length
-    while from < to && text(from) == ' ' do from += 1
-    while to > from && text(to - 1) == ' ' do to -= 1
-    text.substring(from, to)
+    val from = text.indexWhere(_ != ' ')
+    if from < 0 then "" else text.substring(from, text.lastIndexWhere(_ != ' ') + 1)
 
   private def isIllegal(c: Char): Boolean =
     "<>[]|{}".indexOf(c) >= 0 || c <= '\u001f' || c == '\u007f'

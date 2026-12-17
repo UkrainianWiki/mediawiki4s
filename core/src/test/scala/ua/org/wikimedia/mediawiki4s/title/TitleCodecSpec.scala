@@ -142,7 +142,7 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
     codec.normalize("w::Foo") shouldBe Right("w::Foo")
     codec.normalize("w::Foo").flatMap(codec.normalize) shouldBe Right("w::Foo")
     val extra = Seq("w:", "w:Talk:foo", "Foo:w:bar", "Talk:w:bar", "example_wiki:About", "Foo#x")
-    for input <- vectors.map(_._1) ++ extra do
+    for input <- vectors.map((input, _, _) => input) ++ extra do
       codec.normalize(input).foreach { once =>
         withClue(s"input '$input': ")(codec.normalize(once) shouldBe Right(once))
       }

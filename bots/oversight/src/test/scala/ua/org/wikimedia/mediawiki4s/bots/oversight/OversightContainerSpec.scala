@@ -68,7 +68,9 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
       patrollers: Vector[Wiki[Identity]],
       backend: Backend[Identity]
   ): Unit =
-    val Vector(w1, w2, w3) = sites: @unchecked
+    val (w1, w2, w3) = sites match
+      case Vector(w1, w2, w3) => (w1, w2, w3)
+      case other              => fail(s"not three sites: $other")
     val stamp = System.nanoTime
 
     // Wiki 1.

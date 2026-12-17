@@ -2,7 +2,10 @@ package ua.org.wikimedia.mediawiki4s.session
 
 import java.time.Instant
 import java.util.Locale
+
+import scala.collection.immutable.SortedMap
 import scala.util.Try
+
 import sttp.model.Uri
 import sttp.model.headers.CookieWithMeta
 
@@ -46,7 +49,7 @@ private[mediawiki4s] final case class CookieJar private (
 
   /** The `Cookie` header value, `"a=1; b=2"` in name order; `None` when no cookie is live. */
   def header(now: Instant): Option[String] =
-    val live = cookies.toVector.filter((_, stored) => stored.liveAt(now)).sortBy(_._1)
+    val live = SortedMap.from(cookies).filter((_, stored) => stored.liveAt(now))
     Option.when(live.nonEmpty)(live.map((name, stored) => s"$name=${stored.value}").mkString("; "))
 
   /** No cookie, in a new epoch. */

@@ -1,8 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.session
 
-import scala.util.control.{NoStackTrace, NonFatal}
+import scala.util.control.NoStackTrace
+import scala.util.control.NonFatal
+
 import sttp.monad.MonadError
-import ua.org.wikimedia.mediawiki4s.api.{ApiRuntime, Cell, Limiter, Pipeline}
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.api.Cell
+import ua.org.wikimedia.mediawiki4s.api.Limiter
+import ua.org.wikimedia.mediawiki4s.api.Pipeline
 
 /** The tokens of one session (`csrf`, `rollback`, ...), fetched on first use and kept until they
   * are invalidated or cleared.
@@ -59,7 +64,7 @@ private[mediawiki4s] final class TokenWallet[F[_]](runtime: ApiRuntime[F], monad
     */
   def invalidate(tokenType: String, stale: String): F[Unit] =
     cell.modify { state =>
-      if state.tokens.get(tokenType).exists(_._1 == stale) then
+      if state.tokens.get(tokenType).exists((token, _) => token == stale) then
         (state.copy(tokens = state.tokens - tokenType), ())
       else (state, ())
     }

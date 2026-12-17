@@ -1026,7 +1026,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       .mkString(",")
     Step.user(
       "action" -> "query",
-      "revids" -> texts.map(_._1).mkString("|"),
+      "revids" -> texts.map((id, _) => id).mkString("|"),
       "prop" -> "revisions",
       "rvprop" -> "content|ids",
       "rvslots" -> "main"

@@ -1,7 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.query
 
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.api.PagedCall
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall, ParamValue}
 
 /** A `list=` module as the query engine sees it. */
 trait ListModule[A] extends PagedCall[A]:

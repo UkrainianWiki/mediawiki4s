@@ -7,7 +7,7 @@ import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.PageLink
-import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.query.{PageResult, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 class LinkModulesSpec extends AnyFlatSpec with Matchers:
@@ -132,7 +132,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     val ignored = CategoriesParams().prop(CategoriesParams.Prop.Timestamp)
     Categories(Categories.title ++ Categories.hidden, ignored).params.toMap.apply("clprop") shouldBe
       Multi(Seq("hidden"))
-    Categories(Categories.title, ignored).params.map(_._1) should not contain "clprop"
+    Categories(Categories.title, ignored).params.map((name, _) => name) should not contain "clprop"
     Categories(Categories.title, CategoriesParams().limit(3)).params shouldBe
       Vector("cllimit" -> Single("3"))
   }
@@ -185,7 +185,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       "llprop" -> Multi(Seq("autonym", "url"))
     )
     LangLinks(LangLinks.link, LangLinksParams().prop(LangLinksParams.Prop.Url)).params
-      .map(_._1) should not contain "llprop"
+      .map((name, _) => name) should not contain "llprop"
   }
 
   it should "not compile a read of a field that was not selected" in {
@@ -278,7 +278,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
   "The link-style props" should "refuse a caller's continue in the prop form inside F, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)
-    def failure[R](module: ua.org.wikimedia.mediawiki4s.query.PropModule[?, R]): String =
+    def failure[R](module: PropModule[?, R]): String =
       (the[IllegalArgumentException] thrownBy
         wiki.query.titles(Seq("A")).prop(module).pages.all).getMessage
     failure(Links(LinksParams().continue("1|0|A"))) should

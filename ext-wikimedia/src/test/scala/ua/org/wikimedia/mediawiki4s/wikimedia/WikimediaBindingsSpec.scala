@@ -588,12 +588,16 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     check(
       "query+globaluserinfo",
-      GlobalUserInfo.byName("ExampleUser", everyGlobal).request.params.filterNot(_._1 == "meta")
+      GlobalUserInfo
+        .byName("ExampleUser", everyGlobal)
+        .request
+        .params
+        .filterNot((name, _) => name == "meta")
     )
     check(
       "query+globaluserinfo",
       GlobalUserInfo(GlobalUserInfo.identity, GlobalUserInfoParams().id(1001L)).request.params
-        .filterNot(_._1 == "meta")
+        .filterNot((name, _) => name == "meta")
     )
     check(
       "query+abuselog",

@@ -1,16 +1,31 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
-import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
-import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
-import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, RowOf}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
-import ua.org.wikimedia.mediawiki4s.record.AccountRecord
-import ua.org.wikimedia.mediawiki4s.wikimedia.model.{LocalBlock, MergedAccount, UnattachedAccount}
-
 import java.time.Instant
 
-import BindingSupport.{flagOf, objectOf, optionalKey, propParameter, requiredKey, wholeNumber}
+import ua.org.wikimedia.mediawiki4s.api.ApiCall
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
+import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.query.FieldReader
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Fields.flag
+import ua.org.wikimedia.mediawiki4s.query.Fields.optional
+import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.record.AccountRecord
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.LocalBlock
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.MergedAccount
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.UnattachedAccount
+
+import BindingSupport.flagOf
+import BindingSupport.objectOf
+import BindingSupport.optionalKey
+import BindingSupport.propParameter
+import BindingSupport.requiredKey
+import BindingSupport.wholeNumber
 
 /** The parameters of `meta=globaluserinfo` (CentralAuth), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:CentralAuth/API
@@ -138,7 +153,7 @@ object GlobalUserInfo:
       case Some(value) => objectOf(value, meta.name)
       case None        =>
         throw IllegalArgumentException(
-          s"the answer has no ${meta.name}: ${response.body.toString.take(200)}"
+          s"the answer has no ${meta.name}: ${ApiResponse.shown(response.body)}"
         )
     Option.unless(flagOf(account, "missing"))(fields.decode(account))
 

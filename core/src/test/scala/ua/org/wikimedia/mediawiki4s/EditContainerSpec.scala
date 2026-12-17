@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.capabilities.Effect
@@ -44,15 +44,15 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
     val other = ContainerWiki.loggedIn()
     val title = ContainerWiki.uniqueTitle("Edit")
     wiki.pages.save(title, "line A", "s")
-    var calls = 0
+    val calls = AtomicInteger(0)
     val result = wiki.pages.edit(title, "s") { text =>
-      calls += 1
-      if calls == 1 then other.pages.save(title, "line B", "s")
+      calls.incrementAndGet()
+      if calls.get == 1 then other.pages.save(title, "line B", "s")
       text.replace("line", "row")
     }
     result shouldBe a[EditResult.Saved]
     wiki.pages.text(title).map(_.content) shouldBe Some("row B")
-    calls shouldBe 2
+    calls.get shouldBe 2
   }
 
   /** Runs `meanwhile` once, right after the first read of a page's revisions has been answered. */
@@ -74,17 +74,19 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
     val base = other.pages.save(title, "First paragraph.\n\nSecond paragraph.", "s") match
       case EditResult.Saved(_, _, _, rev, _, _) => rev
       case created                              => fail(s"not created: $created")
-    var between = Option.empty[EditResult]
+    val between = AtomicReference(Option.empty[EditResult])
     val wiki = ContainerWiki.loggedIn(
       AfterFirstRead { () =>
-        between = Some(
-          other.pages.save(title, "First paragraph.\n\nSecond paragraph, edited elsewhere.", "s")
+        between.set(
+          Some(
+            other.pages.save(title, "First paragraph.\n\nSecond paragraph, edited elsewhere.", "s")
+          )
         )
       }
     )
     // `save` reads the page at `base`; the other session's edit lands right after that read.
     val result = wiki.pages.save(title, "First paragraph, saved.\n\nSecond paragraph.", "s")
-    val intervening = between match
+    val intervening = between.get match
       case Some(EditResult.Saved(_, _, _, rev, _, _)) => rev
       case other                                      => fail(s"no intervening edit: $other")
     intervening should not be base

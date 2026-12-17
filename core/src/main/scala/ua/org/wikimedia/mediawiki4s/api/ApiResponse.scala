@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.api
 
-import ua.org.wikimedia.mediawiki4s.{ApiMessage, DecodeError}
+import ua.org.wikimedia.mediawiki4s.ApiMessage
+import ua.org.wikimedia.mediawiki4s.DecodeError
 
 /** Every key of the response's top-level `continue` object, fed back unchanged. */
 opaque type Continuation = Map[String, String]
@@ -50,7 +51,9 @@ final case class ApiResponse(
               case (_, position: ujson.Obj) => Right(Some(Continuation.fromJson(position)))
               case (module, other)          =>
                 Left(
-                  ApiResponse.legacyError(s"$module is not an object: ${other.toString.take(200)}")
+                  ApiResponse.legacyError(
+                    s"$module is not an object: ${ApiResponse.shown(other)}"
+                  )
                 )
           case Some(ujson.Obj(modules)) =>
             Left(
@@ -60,9 +63,17 @@ final case class ApiResponse(
               )
             )
           case Some(other) =>
-            Left(ApiResponse.legacyError(s"not an object: ${other.toString.take(200)}"))
+            Left(
+              ApiResponse.legacyError(s"not an object: ${ApiResponse.shown(other)}")
+            )
 
 object ApiResponse:
+
+  /** How much of a value an error shows. */
+  private val Shown = 200
+
+  /** A value as an error message shows it: its JSON, cut to 200 characters. */
+  private[mediawiki4s] def shown(value: ujson.Value): String = value.toString.take(Shown)
 
   /** The key of the older continuation, from before MediaWiki 1.26. */
   private[mediawiki4s] val LegacyContinue = "query-continue"

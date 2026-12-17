@@ -1,21 +1,26 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, RetriesExhausted, WikiError}
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
-import ua.org.wikimedia.mediawiki4s.query.{
-  FieldReader,
-  Fields,
-  Gate,
-  GeneratorModule,
-  ListModule,
-  PropModule,
-  RowOf
-}
-import upickle.default.Reader
-
 import java.util.regex.Pattern
+
 import scala.util.control.NonFatal
+
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.ModuleError
+import ua.org.wikimedia.mediawiki4s.RetriesExhausted
+import ua.org.wikimedia.mediawiki4s.WikiError
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.query.FieldReader
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
+import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
+import upickle.default.Reader
 
 /** What the hand-written bindings share: the limit default, the prop parameter of a selection, the
   * prop modules of array rows, the list module of a selection, and the readers and error mapping of
@@ -40,7 +45,7 @@ private[mediawiki4s] object BindingSupport:
   /** Whether `params` set the module's limit. */
   def hasLimit(meta: ModuleMeta, params: Params): Boolean =
     val limit = wireName(meta, "limit")
-    params.exists(_._1 == limit)
+    params.exists((name, _) => name == limit)
 
   /** `params` with the module's limit at `max` appended, unless they set a limit. For a generator
     * the limit is its batch size (the pages of one request, each then read by the query's props),
@@ -80,7 +85,7 @@ private[mediawiki4s] object BindingSupport:
     */
   def propParameter(meta: ModuleMeta, name: String, fields: Fields[?, ?], params: Params): Params =
     val prop = parameter(meta, name)
-    val (own, rest) = params.partition(_._1 == prop.wireName)
+    val (own, rest) = params.partition((name, _) => name == prop.wireName)
     val values = fields.values
     if !prop.open then
       val named = own.flatMap((_, value) => valuesOf(value)).toSet
@@ -116,7 +121,7 @@ private[mediawiki4s] object BindingSupport:
     */
   def propForm(meta: ModuleMeta, params: Params): Params =
     val continue = wireName(meta, "continue")
-    if params.exists(_._1 == continue) then
+    if params.exists((name, _) => name == continue) then
       throw IllegalArgumentException(
         s"$continue is set: the query engine continues prop=${meta.name} itself; resume a query " +
           "from its pager's continuation instead"
@@ -308,7 +313,10 @@ private[mediawiki4s] object BindingSupport:
           try read(value)
           catch
             case NonFatal(cause) =>
-              throw IllegalArgumentException(s"field $label: key $key: $cause", cause)
+              throw IllegalArgumentException(
+                s"field $label: key $key: $cause",
+                cause
+              )
     new Fields(
       Vector(
         Fields.Spec(
@@ -368,8 +376,9 @@ private[mediawiki4s] object BindingSupport:
       case RetriesExhausted(n, ApiError("readonly", _, _, _, _))    => Some(readOnly(n))
       case _                                                        => None
     mapped.fold(error) { typed =>
-      if typed.getCause == null then typed.initCause(error)
+      if Option(typed.getCause).isEmpty then typed.initCause(error): Unit
       typed
     }
 
-  private def show(value: ujson.Value): String = value.toString.take(200)
+  /** A value as an error message shows it. */
+  private def show(value: ujson.Value): String = ApiResponse.shown(value)

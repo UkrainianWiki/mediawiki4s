@@ -104,7 +104,7 @@ object Main:
         )
         if !target.host.exists(loopback) then
           throw CrawlError(
-            s"set $set reads the local container, but ${target.toString} is not on a loopback host"
+            s"set $set reads the local container, but $target is not on a loopback host"
           )
         (target, env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent))
       else
@@ -185,7 +185,7 @@ object Main:
       .minByOption(_.toString)
       .foreach { directory =>
         throw GenerationError(
-          s"${root.relativize(directory).toString} is the output of more than one set or kind of file"
+          s"${root.relativize(directory)} is the output of more than one set or kind of file"
         )
       }
     val plans = targets.map(target => Output.plan(target.directory, target.files))
@@ -208,7 +208,7 @@ object Main:
     val parts = base.relativize(resolved)
     (1 to parts.getNameCount).map(n => base.resolve(parts.subpath(0, n))).foreach { prefix =>
       if Files.isSymbolicLink(prefix) then
-        throw bad(s"goes through the symbolic link ${base.relativize(prefix).toString}")
+        throw bad(s"goes through the symbolic link ${base.relativize(prefix)}")
     }
     resolved
 

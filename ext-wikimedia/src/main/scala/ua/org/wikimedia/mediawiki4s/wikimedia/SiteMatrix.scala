@@ -1,13 +1,22 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import ua.org.wikimedia.mediawiki4s.WikiError
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall}
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.api.PagedCall
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
-import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, required}
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
+import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Fields.flag
+import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.RowOf
 
-import BindingSupport.{objectOf, propParameter, sized, wireName}
+import BindingSupport.objectOf
+import BindingSupport.propParameter
+import BindingSupport.sized
+import BindingSupport.wireName
 
 /** The parameters of `action=sitematrix` (SiteMatrix), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:SiteMatrix/API
@@ -70,7 +79,10 @@ object SiteMatrix:
       flag("fishbowl", Gate.Always) ++ flag("nonglobal", Gate.Always)
 
   /** The server's default site props, `url|dbname|code|sitename`, with the states. */
-  val default = url ++ dbname ++ code ++ sitename ++ states
+  val default: Fields[
+    ("url", "dbname", "code", "sitename", "closed", "restricted", "fishbowl", "nonglobal"),
+    (String, String, String, String, Boolean, Boolean, Boolean, Boolean)
+  ] = url ++ dbname ++ code ++ sitename ++ states
 
   /** Every wiki, with [[default]]. */
   def apply(): PagedCall[default.Row] = apply(default)
@@ -113,7 +125,7 @@ object SiteMatrix:
     val matrix = objectOf(
       response.body.objOpt.flatMap(_.get(meta.name)).getOrElse {
         throw IllegalArgumentException(
-          s"the answer has no ${meta.name}: ${response.body.toString.take(200)}"
+          s"the answer has no ${meta.name}: ${ApiResponse.shown(response.body)}"
         )
       },
       meta.name
@@ -121,7 +133,7 @@ object SiteMatrix:
     def sitesOf(list: ujson.Value, where: String) = list match
       case ujson.Arr(items) => items.iterator.map(s => fields.decode(objectOf(s, where))).toVector
       case other            =>
-        throw IllegalArgumentException(s"$where is not an array: ${other.toString.take(200)}")
+        throw IllegalArgumentException(s"$where is not an array: ${ApiResponse.shown(other)}")
     val languages = matrix.value.iterator
       .collect {
         case (key, group) if key != Count && key != Specials =>

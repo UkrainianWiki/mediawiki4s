@@ -1,9 +1,17 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, optional, required}
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Fields.computed
+import ua.org.wikimedia.mediawiki4s.query.Fields.optional
+import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
 
-import BindingSupport.{SelectedRows, propParameter, sized}
+import BindingSupport.SelectedRows
+import BindingSupport.propParameter
+import BindingSupport.sized
 
 /** The parameters of `prop=langlinks`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Langlinks
@@ -77,4 +85,5 @@ object LangLinks:
     row.value.get(key) match
       case None | Some(ujson.Null) => None
       case Some(ujson.Str(text))   => Option.when(text.nonEmpty)(text)
-      case Some(other) => throw IllegalArgumentException(s"$key is not a string: $other")
+      case Some(other)             =>
+        throw IllegalArgumentException(s"$key is not a string: ${ApiResponse.shown(other)}")

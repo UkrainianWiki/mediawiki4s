@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.record
 
+import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.title.Title
 
 /** A file as a whole, as opposed to one of its versions. `first` is the original upload. */
@@ -13,6 +15,11 @@ final case class FileSummary(
 )
 
 object FileSummary:
+
+  /** A version with its place in the order: (timestamp, 0 when archived else 1, minus the
+    * position).
+    */
+  private final case class Dated(order: (Instant, Int, Int), version: FileVersionRecord)
 
   /** From every version of one file, in any order; None for an empty list. `first` and `latest` are
     * chosen among the versions that have a timestamp, and are `None` when none has. On equal
@@ -30,14 +37,14 @@ object FileSummary:
       // largest `latest`.
       val dated = versions.zipWithIndex.flatMap { (version, position) =>
         version.timestamp.map(t =>
-          ((t, if version.archiveName.isDefined then 0 else 1, -position), version)
+          Dated((t, if version.archiveName.isDefined then 0 else 1, -position), version)
         )
       }
       FileSummary(
         file,
         pageId = pageId,
-        first = Option.when(dated.nonEmpty)(dated.minBy(_._1)._2),
-        latest = Option.when(dated.nonEmpty)(dated.maxBy(_._1)._2),
+        first = dated.minByOption(_.order).map(_.version),
+        latest = dated.maxByOption(_.order).map(_.version),
         versions = Some(versions.size)
       )
     }

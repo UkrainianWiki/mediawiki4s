@@ -42,6 +42,7 @@ lazy val model = project
   .in(file("model"))
   .settings(
     compatSettings,
+    styleChecks,
     name := "mediawiki4s-model",
     description := "Shared data model of mediawiki4s: titles, namespaces and page, revision, file and account records, without HTTP",
     libraryDependencies += "com.lihaoyi" %% "upickle" % "4.4.1"
@@ -76,6 +77,7 @@ lazy val core = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-core",
     description := "MediaWiki Action API client for Scala 3: request pipeline, query engine, session and typed module bindings",
     // sbt forbids core(test) -> testkit -> core, so core's tests compile the kit's sources
@@ -97,6 +99,7 @@ lazy val testkit = project
   .dependsOn(core)
   .settings(
     compatSettings,
+    styleChecks,
     name := "mediawiki4s-testkit",
     description := "Scripted sttp backend and fixtures for testing code that uses mediawiki4s"
   )
@@ -107,6 +110,7 @@ lazy val cats = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-cats",
     description := "fs2 streams and a cats-effect runtime for mediawiki4s",
     libraryDependencies ++= Seq(
@@ -123,6 +127,7 @@ lazy val zio = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-zio",
     description := "ZIO streams and runtime for mediawiki4s",
     libraryDependencies ++= Seq(
@@ -139,6 +144,7 @@ lazy val pekko = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-pekko",
     description := "Pekko Streams sources for mediawiki4s",
     libraryDependencies ++= Seq(
@@ -154,6 +160,7 @@ lazy val ox = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-ox",
     description := "Ox flows for mediawiki4s in direct style",
     libraryDependencies ++= Seq(
@@ -170,6 +177,7 @@ lazy val extWikibase = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-ext-wikibase",
     description := "Wikibase modules for mediawiki4s, generated from a wikidata.org snapshot",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
@@ -181,6 +189,7 @@ lazy val extWikimedia = project
   .settings(
     compatSettings,
     integrationSettings,
+    styleChecks,
     name := "mediawiki4s-ext-wikimedia",
     description := "Wikimedia extension modules for mediawiki4s, generated from a commons.wikimedia.org snapshot",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
@@ -230,6 +239,10 @@ lazy val examples = project
   .dependsOn(core % "compile->compile;test->test", cats, extWikibase, extWikimedia)
   .settings(
     compatNotPublished,
+    styleChecks,
+    // The compiler's checks only: the snippets are the documents' code, which Scalafix's rules
+    // (named numbers, explicit result types) would make harder to read; the spec is checked.
+    Compile / scalafix / unmanagedSources := Seq.empty,
     name := "mediawiki4s-examples",
     publish / skip := true,
     Test / fork := true,
@@ -241,8 +254,8 @@ lazy val examples = project
 // The checks of the code style (CONTRIBUTING.md, "Code style"; docs/code-style-tooling.md): the
 // compiler's, fatal, on main code all of them, on tests those that ScalaTest's matchers and DSL do
 // not trip (an assertion is a value, and a spec's registrations are not transitively initialised);
-// and SemanticDB for scalafix's semantic rules. The bots and `codegen` use them; the library does
-// not yet (it has findings left to fix first).
+// and SemanticDB for scalafix's semantic rules. Every project but the aggregates uses them;
+// `examples` leaves its main code out of Scalafix, and the bots add their own (`botsChecks`).
 lazy val styleChecks = Seq(
   semanticdbEnabled := true,
   Compile / scalacOptions ++= Seq(
@@ -255,7 +268,6 @@ lazy val styleChecks = Seq(
     "-Wimplausible-patterns",
     "-Wsafe-init",
     "-Wshadow:all",
-    "-Wtostring-interpolated",
     "-Wrecurse-with-default",
     "-Werror"
   ),
@@ -263,16 +275,21 @@ lazy val styleChecks = Seq(
   Test / scalacOptions --= Seq(
     "-Wvalue-discard",
     "-Wnonunit-statement",
-    "-Wsafe-init",
-    "-Wtostring-interpolated"
+    "-Wsafe-init"
   ),
   // Scalafix: the shared .scalafix.conf on main code, .scalafix-test.conf on tests.
   Test / scalafixConfig := Some((ThisBuild / baseDirectory).value / ".scalafix-test.conf")
 )
 
-// The bots' own Scalafix rules on their main code: the shared file and two more.
-lazy val botsScalafix =
-  Compile / scalafixConfig := Some((ThisBuild / baseDirectory).value / "bots" / ".scalafix.conf")
+// The bots' own checks on their main code: Scalafix's shared file and two more rules, and every
+// interpolated value that is not a String written out (`${level.toString}`), so that no case class
+// reaches a line of text by accident in a bot that masks what it prints.
+lazy val botsChecks = Seq(
+  Compile / scalafixConfig := Some((ThisBuild / baseDirectory).value / "bots" / ".scalafix.conf"),
+  Compile / scalacOptions += "-Wtostring-interpolated",
+  // Tests interpolate endpoints and values freely, as in every other project.
+  Test / scalacOptions -= "-Wtostring-interpolated"
+)
 
 // The unpublished bots: shared helpers, and the oversight bot, which reads and writes global accounts
 // through the Wikimedia pack. Nothing published depends on them.
@@ -283,7 +300,7 @@ lazy val botsCommon = project
     compatNotPublished,
     integrationSettings,
     styleChecks,
-    botsScalafix,
+    botsChecks,
     name := "mediawiki4s-bots-common",
     publish / skip := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
@@ -296,7 +313,7 @@ lazy val botsOversight = project
     compatNotPublished,
     integrationSettings,
     styleChecks,
-    botsScalafix,
+    botsChecks,
     name := "mediawiki4s-bots-oversight",
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.oversight.Main"),

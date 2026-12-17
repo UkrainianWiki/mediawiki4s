@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import java.io.IOException
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.SttpClientException
@@ -191,7 +193,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   "a move whose response is lost" should "surface the failure and not be sent again" in {
     val fx = TestSession.loggedIn(
       TestSession.csrf(),
-      mvStep(Reply.fail(new java.io.IOException("read timed out")))
+      mvStep(Reply.fail(new IOException("read timed out")))
     )
     val e = intercept[Throwable](fx.wiki.call(mv))
     e shouldBe a[SttpClientException]
@@ -203,7 +205,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   "a delete whose response is lost" should "surface the failure and not be sent again" in {
     val fx = TestSession.loggedIn(
       TestSession.csrf(),
-      delStep(Reply.fail(new java.io.IOException("read timed out")))
+      delStep(Reply.fail(new IOException("read timed out")))
     )
     val e = intercept[Throwable](fx.wiki.call(del))
     e shouldBe a[SttpClientException]
@@ -426,6 +428,19 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
       """{"batchcomplete":true,"purge":[{"title":"<bad>","invalidreason":"bad","invalid":true}]}"""
     intercept[DecodeError](runPurge(purge, purgeStep(json(reply)))).getMessage should
       include("invalidreason")
+  }
+
+  it should "show at most 200 characters of a value it cannot read" in {
+    val long = "x" * 500
+    val reason =
+      s"""{"batchcomplete":true,"purge":[{"title":"<bad>","invalidreason":"$long","invalid":true}]}"""
+    val message = intercept[DecodeError](runPurge(purge, purgeStep(json(reason)))).getMessage
+    message should include("x" * 150)
+    message should not include ("x" * 250)
+    val noArray = s"""{"batchcomplete":true,"other":"$long"}"""
+    val body = intercept[DecodeError](runPurge(purge, purgeStep(json(noArray)))).getMessage
+    body should include("no purge array")
+    body should not include ("x" * 250)
   }
 
   it should "fail with the ApiError itself, having no typed errors" in {

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.query
 
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+
 /** How one page of a `query` response is classified. */
 sealed trait PageResult[+R]:
   def title: Option[String]
@@ -56,7 +58,7 @@ object PageResult:
   private def reason(page: ujson.Obj): Option[String] =
     page.value.get("invalidreason").flatMap {
       case ujson.Str(s)   => Some(s)
-      case obj: ujson.Obj => obj.value.get("text").flatMap(_.strOpt)
+      case obj: ujson.Obj => obj.value.get("text").collect { case ujson.Str(s) => s }
       case _              => None
     }
 
@@ -65,7 +67,7 @@ object PageResult:
     */
   private[mediawiki4s] def fromPage[R](page: ujson.Obj)(props: => R): PageResult[R] =
     def fail(what: String) =
-      throw new NoSuchElementException(s"page without $what: ${ujson.write(page).take(200)}")
+      throw new NoSuchElementException(s"page without $what: ${ApiResponse.shown(page)}")
     def title = str(page, "title")
     def required = title.getOrElse(fail("title"))
     def ns = page.value.get("ns").collect { case ujson.Num(n) => n.toInt }.getOrElse(fail("ns"))

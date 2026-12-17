@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single

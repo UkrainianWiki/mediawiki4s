@@ -1,5 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+// An in-memory wiki is mutable state by design, kept in mutable collections: its records' flags and
+// its id counters are vars of that state, not a style the engine's code may copy.
+// scalafix:off DisableSyntax.var
+
 import java.time.Instant
 import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.bots.Site

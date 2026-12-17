@@ -8,7 +8,8 @@ The old library kept one bot per host in a cache, logged in from `SCALAWIKI_LOGI
 
 ```scala
 val wiki = Wiki("commons.wikimedia.org")
-wiki.session.login(Credentials.fromEnv.get)
+val me = wiki.session.login(Credentials.fromEnv.get)
+println(s"Logged in as ${me.name}")
 ```
 
 ## A generator with info, revisions and imageinfo, held in memory

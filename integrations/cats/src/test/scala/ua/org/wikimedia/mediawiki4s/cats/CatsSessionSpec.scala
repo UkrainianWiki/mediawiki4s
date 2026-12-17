@@ -8,7 +8,7 @@ import sttp.client4.{Backend, GenericRequest, Response}
 import sttp.monad.MonadError
 import ua.org.wikimedia.mediawiki4s.{CatsEffectTestHelpers, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
-import ua.org.wikimedia.mediawiki4s.cats.syntax.{*, given}
+import ua.org.wikimedia.mediawiki4s.cats.syntax.given
 import ua.org.wikimedia.mediawiki4s.model.EditResult
 import ua.org.wikimedia.mediawiki4s.session.SessionEffectBehaviours
 import ua.org.wikimedia.mediawiki4s.testkit.*

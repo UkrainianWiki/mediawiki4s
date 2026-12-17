@@ -7,7 +7,8 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
+import java.util.Arrays
 import scala.compiletime.testing.typeCheckErrors
 
 /** What every hand-written binding file shares, so that the bindings read alike. */
@@ -64,10 +65,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   }
 
   "The shared lookup" should "find only files that export a generated class, and show a missing tier as empty" in {
-    val dir = java.nio.file.Files.createTempDirectory("binding-style")
+    val dir = Files.createTempDirectory("binding-style")
     try
       def write(name: String, lines: String*) =
-        java.nio.file.Files.write(dir.resolve(name), java.util.Arrays.asList(lines*))
+        Files.write(dir.resolve(name), Arrays.asList(lines*))
       write("Untiered.scala", "package x", "export generated.UntieredParams", "object Untiered")
       write(
         "Tiered.scala",
@@ -80,10 +81,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       files.map(_.getFileName.toString) shouldBe Vector("Tiered.scala", "Untiered.scala")
       BindingStyle.statedTiers(files) shouldBe Map("Tiered" -> "fixed", "Untiered" -> "")
     finally
-      val stream = java.nio.file.Files.list(dir)
-      try stream.forEach(java.nio.file.Files.delete(_))
+      val stream = Files.list(dir)
+      try stream.forEach(Files.delete(_))
       finally stream.close()
-      java.nio.file.Files.delete(dir)
+      Files.delete(dir)
   }
 
   private type Params = Vector[(String, ParamValue)]
@@ -455,5 +456,5 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     val lookups = Users(Users.editcount, UsersParams()).decodeBatch(batch)
     (links ++ ids ++ urls).foreach(_ shouldBe empty)
     lookups shouldBe empty
-    generators.map(_.generatorParams.head._1).distinct shouldBe Seq("generator")
+    generators.map(_.generatorParams.head).map((name, _) => name).distinct shouldBe Seq("generator")
   }

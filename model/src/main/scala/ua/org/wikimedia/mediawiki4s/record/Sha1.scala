@@ -8,6 +8,8 @@ opaque type Sha1 = String
 object Sha1:
   private val HexLength = 40
   private val Base36Length = 31
+  private val HexRadix = 16
+  private val Base36Radix = 36
 
   /** The Action API's form: exactly 40 hexadecimal characters, in either case. */
   def fromHex(value: String): Option[Sha1] =
@@ -21,7 +23,7 @@ object Sha1:
   def fromBase36(value: String): Option[Sha1] =
     Option
       .when(value.nonEmpty && value.length <= Base36Length && value.forall(isBase36Digit)) {
-        BigInt(value, 36).toString(16)
+        BigInt(value, Base36Radix).toString(HexRadix)
       }
       .filter(_.length <= HexLength)
       .map(hex => "0" * (HexLength - hex.length) + hex)
@@ -31,7 +33,7 @@ object Sha1:
 
     /** 31 characters, zero-padded. */
     def base36: String =
-      val digits = BigInt(sha1, 16).toString(36)
+      val digits = BigInt(sha1, HexRadix).toString(Base36Radix)
       "0" * (Base36Length - digits.length) + digits
 
   private def isHexDigit(c: Char): Boolean =

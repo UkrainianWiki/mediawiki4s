@@ -1,5 +1,23 @@
 package ua.org.wikimedia.mediawiki4s.api
 
+import java.io.{IOException, InterruptedIOException}
+import java.net.{
+  ConnectException,
+  MalformedURLException,
+  NoRouteToHostException,
+  PortUnreachableException,
+  ProtocolException,
+  SocketException,
+  SocketTimeoutException,
+  URISyntaxException,
+  URLDecoder,
+  UnknownHostException
+}
+import java.net.http.{HttpConnectTimeoutException, HttpTimeoutException}
+import java.nio.channels.ClosedByInterruptException
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable.ListBuffer
@@ -11,6 +29,7 @@ import sttp.monad.MonadError
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.*
+import ua.org.wikimedia.mediawiki4s.modules.Revisions
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 class PipelineSpec extends AnyFlatSpec with Matchers:
@@ -25,7 +44,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
   private final class CountingRuntime(underlying: ApiRuntime[Identity])
       extends ApiRuntime[Identity]:
     val limiterPermits: ListBuffer[Int] = ListBuffer.empty
-    var permitsTaken: Int = 0
+    val permitsTaken = AtomicInteger(0)
     val events: ListBuffer[String] = ListBuffer.empty
     def sleep(duration: FiniteDuration): Identity[Unit] =
       events += "sleep"
@@ -37,7 +56,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
       val limiter = underlying.unsafeLimiter(permits)
       new Limiter[Identity]:
         def withPermit[A](fa: => Identity[A]): Identity[A] =
-          permitsTaken += 1
+          permitsTaken.incrementAndGet()
           limiter.withPermit {
             events += s"enter/$permits"
             val result = fa
@@ -147,7 +166,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "retry a read after a 503, a transport failure and a body that is not JSON" in {
-    Seq(Reply.status(503), Reply.fail(new java.io.IOException("reset")), Reply.json("<html>"))
+    Seq(Reply.status(503), Reply.fail(new IOException("reset")), Reply.json("<html>"))
       .foreach { first =>
         val (pipeline, backend, time) = fixture(qStep(first), qStep(ok))()
         pipeline.run(q).batchComplete shouldBe true
@@ -165,7 +184,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
   it should "not resend a write after a read failure, but retry one the server refused" in {
     val purge = ApiRequest("purge", write = true)
     val (broken, brokenBackend, _) =
-      fixture(Step.api("action" -> "purge")(Reply.fail(new java.io.IOException("reset"))))()
+      fixture(Step.api("action" -> "purge")(Reply.fail(new IOException("reset"))))()
     intercept[SttpClientException](broken.run(purge))
     brokenBackend.sent should have size 1
 
@@ -224,7 +243,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     pipeline.run(q)
     pipeline.run(q)
     runtime.limiterPermits should contain(3)
-    runtime.permitsTaken shouldBe 2
+    runtime.permitsTaken.get shouldBe 2
   }
 
   it should "fail inside Future, not when called, and retry there too" in {
@@ -294,13 +313,13 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     val pipeline = new Pipeline(config, backend, runtime)
     Pipeline.isDryRun(pipeline.run(w)) shouldBe true
     Pipeline.isDryRun(pipeline.run(w, Pacing.Unpaced)) shouldBe true
-    (runtime.permitsTaken, runtime.events.toList) shouldBe (0, Nil)
+    (runtime.permitsTaken.get, runtime.events.toList) shouldBe (0, Nil)
     backend.assertExhausted()
   }
 
   it should "answer a dry-run write inside Future, not when called, sending nothing" in {
     given ExecutionContext = ExecutionContext.global
-    val seen = new java.util.concurrent.ConcurrentLinkedQueue[ApiRequest]()
+    val seen = new ConcurrentLinkedQueue[ApiRequest]()
     val backend = ScriptedBackend.future()
     val time = new GatedTime
     val config = TestWiki.config.copy(dryRun = true, onDryRun = seen.add(_))
@@ -465,7 +484,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
           .split('&')
           .toVector
           .map(p =>
-            java.net.URLDecoder.decode(p.takeWhile(_ != '='), "UTF-8")
+            URLDecoder.decode(p.takeWhile(_ != '='), "UTF-8")
           ) shouldBe ("action" +: "title" +: fixed :+ "token")
       case other => fail(s"not a form body: $other")
     backend.requests(1).body match
@@ -546,8 +565,8 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send a single title with a pipe as one U+001F value, by GET and by form POST" in {
-    val request = ua.org.wikimedia.mediawiki4s.modules.Revisions
-      .history("A|B", ua.org.wikimedia.mediawiki4s.modules.Revisions.ids)
+    val request = Revisions
+      .history("A|B", Revisions.ids)
       .request
     val step = Step.api(
       "action" -> "query",
@@ -569,7 +588,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     val dbError = ApiError("internal_api_error_DBQueryError", "")
     val connect = new SttpClientException.ConnectException(
       sttp.client4.basicRequest.get(TestWiki.config.endpoint),
-      new java.net.ConnectException("refused")
+      new ConnectException("refused")
     )
     Pipeline.retryDelay(policy, false, dbError, None, 1) shouldBe Some(5.seconds)
     Pipeline.retryDelay(policy, true, dbError, None, 1) shouldBe None
@@ -591,34 +610,34 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     Pipeline.retryDelay(
       policy,
       true,
-      connect(new java.net.ProtocolException("bad")),
+      connect(new ProtocolException("bad")),
       None,
       1
     ) shouldBe
       None
-    Pipeline.retryDelay(policy, true, connect(new java.net.ConnectException("x")), None, 1) shouldBe
+    Pipeline.retryDelay(policy, true, connect(new ConnectException("x")), None, 1) shouldBe
       Some(5.seconds)
     Seq(
-      new java.net.UnknownHostException("x"),
-      new java.net.NoRouteToHostException("x"),
-      new java.net.PortUnreachableException("x")
+      new UnknownHostException("x"),
+      new NoRouteToHostException("x"),
+      new PortUnreachableException("x")
     ).foreach(cause =>
       Pipeline.retryDelay(policy, true, connect(cause), None, 1) shouldBe Some(5.seconds)
     )
     val connectTimeout = new SttpClientException.TimeoutException(
       request,
-      new java.net.http.HttpConnectTimeoutException("x")
+      new HttpConnectTimeoutException("x")
     )
     Pipeline.retryDelay(policy, true, connectTimeout, None, 1) shouldBe Some(5.seconds)
     val readTimeout =
-      new SttpClientException.TimeoutException(request, new java.net.http.HttpTimeoutException("x"))
+      new SttpClientException.TimeoutException(request, new HttpTimeoutException("x"))
     Pipeline.retryDelay(policy, true, readTimeout, None, 1) shouldBe None
   }
 
   it should "not retry a read whose request cannot be built" in {
     val policy = RetryPolicy()
     val request = sttp.client4.basicRequest.get(TestWiki.config.endpoint)
-    Seq(new java.net.URISyntaxException("x", "bad"), new java.net.MalformedURLException("x"))
+    Seq(new URISyntaxException("x", "bad"), new MalformedURLException("x"))
       .foreach { cause =>
         val e = new SttpClientException.ConnectException(request, cause)
         Pipeline.retryDelay(policy, false, e, None, 1) shouldBe None
@@ -634,26 +653,26 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     Pipeline.retryDelay(
       policy,
       false,
-      read(new java.io.IOException(new java.io.IOException(new InterruptedException))),
+      read(new IOException(new IOException(new InterruptedException))),
       None,
       1
     ) shouldBe None
     Pipeline.retryDelay(
       policy,
       false,
-      read(new java.nio.channels.ClosedByInterruptException),
+      read(new ClosedByInterruptException),
       None,
       1
     ) shouldBe None
     // an InterruptedIOException is also how OkHttp reports its call timeout, and how a socket
     // timeout is typed: on its own it stays retryable (an interrupted read keeps the thread's flag
     // set, which the retry loop checks)
-    Pipeline.retryDelay(policy, false, read(new java.net.SocketTimeoutException), None, 1) shouldBe
+    Pipeline.retryDelay(policy, false, read(new SocketTimeoutException), None, 1) shouldBe
       Some(5.seconds)
     Pipeline.retryDelay(
       policy,
       false,
-      read(new java.io.InterruptedIOException("timeout")),
+      read(new InterruptedIOException("timeout")),
       None,
       1
     ) shouldBe Some(5.seconds)
@@ -663,14 +682,14 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     // Throwable refuses itself as its cause, but two failures can name each other. The check runs
     // on another thread, so a loop it never leaves fails this case instead of hanging the suite.
     def looped(inner: Throwable): Throwable =
-      val outer = new java.io.IOException("outer")
-      val middle = new java.io.IOException("middle", inner)
+      val outer = new IOException("outer")
+      val middle = new IOException("middle", inner)
       outer.initCause(middle)
       inner.initCause(outer)
       outer
     def check(failure: Throwable): Boolean =
       Await.result(Future(Pipeline.interrupted(failure))(using ExecutionContext.global), 5.seconds)
-    check(looped(new java.io.IOException("inner"))) shouldBe false
+    check(looped(new IOException("inner"))) shouldBe false
     check(looped(new InterruptedException)) shouldBe true
   }
 
@@ -678,7 +697,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     val request = sttp.client4.basicRequest.get(TestWiki.config.endpoint)
     val closed = new SttpClientException.ReadException(
       request,
-      new java.net.SocketException("Closed by interrupt")
+      new SocketException("Closed by interrupt")
     )
     val backend = ScriptedBackend.sync(qStep(Reply.fail(closed)), qStep(ok))
     // as a virtual thread's socket read does: the read fails and the interrupt flag stays set
@@ -709,7 +728,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     val request = sttp.client4.basicRequest.get(TestWiki.config.endpoint)
     val closed = new SttpClientException.ReadException(
       request,
-      new java.net.SocketException("Connection reset")
+      new SocketException("Connection reset")
     )
     val backend = ScriptedBackend.future(qStep(Reply.fail(closed)), qStep(ok))
     val flagging = new Backend[Future]:
@@ -726,13 +745,19 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
-  "retryNotice" should "name the action, the reason, the wait and the attempt, and no value" in {
+  "retryNotice" should "write a wait of part of a second with its fraction" in {
+    val error = HttpError(429, None, "slow")
+    Pipeline.retryNotice("query", error, 1500.millis, 1, 10) should include("retrying in 1.5 s")
+    Pipeline.retryNotice("query", error, 1001.millis, 1, 10) should include("retrying in 1.001 s")
+  }
+
+  it should "name the action, the reason, the wait and the attempt, and no value" in {
     val secret = "Secret_Title_42"
     val request = sttp.client4.basicRequest.get(
       sttp.model.Uri.unsafeParse(s"https://example.org/w/api.php?titles=$secret&token=$secret")
     )
     val connect =
-      new SttpClientException.ConnectException(request, new java.net.ConnectException(secret))
+      new SttpClientException.ConnectException(request, new ConnectException(secret))
     val http = Pipeline.retryNotice("query", HttpError(429, None, secret), 5.seconds, 1, 10)
     val api =
       Pipeline.retryNotice(
@@ -760,7 +785,7 @@ class PipelineSpec extends AnyFlatSpec with Matchers:
   it should "resend a write after a failure to connect" in {
     val refused = new SttpClientException.ConnectException(
       sttp.client4.basicRequest.get(TestWiki.config.endpoint),
-      new java.net.ConnectException("refused")
+      new ConnectException("refused")
     )
     val (pipeline, backend, time) = fixture(
       Step.api("action" -> "purge")(Reply.fail(refused)),

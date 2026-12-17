@@ -1,10 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.session
 
+import java.io.IOException
+import java.net.SocketException
+import java.nio.channels.ClosedByInterruptException
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
+import scala.collection.mutable.ListBuffer
 import scala.concurrent.{Await, ExecutionContext, Future, Promise}
 import scala.concurrent.duration.*
-import scala.util.Failure
+import scala.util.{Failure, Try}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.monad.{FutureMonad, IdentityMonad, MonadError}
@@ -30,10 +34,10 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
 
   /** A wallet on `Identity` whose fetch records the types asked for and numbers the tokens. */
   private final class Fixture(fail: Int => Option[Throwable] = _ => None):
-    var calls: Vector[String] = Vector.empty
+    val calls: ListBuffer[String] = ListBuffer.empty
     val wallet: Fetching[Identity] = new Fetching[Identity](
       tokenType => {
-        calls :+= tokenType
+        calls += tokenType
         fail(calls.size).foreach(throw _)
         s"$tokenType-${calls.size}+\\"
       },
@@ -103,20 +107,20 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
     // `parasitic` runs every step on the calling thread, so all eight callers are queued on the
     // permit while the first one's fetch is pending, whatever the scheduling.
     given ExecutionContext = ExecutionContext.parasitic
-    var fetchCount = 0
+    val fetchCount = AtomicInteger(0)
     val token = Promise[String]()
     val wallet = futureWallet { _ =>
-      fetchCount += 1
+      fetchCount.incrementAndGet()
       token.future
     }
     val results = Vector.fill(8)(wallet.get("csrf"))
-    fetchCount shouldBe 1
+    fetchCount.get shouldBe 1
     results.exists(_.isCompleted) shouldBe false
     token.success("csrf-1+\\")
     Await.result(Future.sequence(results), 10.seconds) shouldBe Vector.fill(8)("csrf-1+\\")
-    fetchCount shouldBe 1
+    fetchCount.get shouldBe 1
     Await.result(wallet.get("csrf"), 10.seconds) shouldBe "csrf-1+\\"
-    fetchCount shouldBe 1
+    fetchCount.get shouldBe 1
   }
 
   it should "give a failed fetch to every caller waiting for it, and fetch again afterwards" in {
@@ -124,22 +128,22 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
     // one fetch before it fails, whatever the scheduling.
     given ExecutionContext = ExecutionContext.parasitic
     val boom = ApiError("readapidenied", "x")
-    var fetchCount = 0
+    val fetchCount = AtomicInteger(0)
     val first = Promise[String]()
     val wallet = futureWallet { _ =>
-      fetchCount += 1
-      if fetchCount == 1 then first.future else Future.successful(s"csrf-$fetchCount+\\")
+      fetchCount.incrementAndGet()
+      if fetchCount.get == 1 then first.future else Future.successful(s"csrf-${fetchCount.get}+\\")
     }
     val results = Vector.fill(3)(wallet.get("csrf"))
-    fetchCount shouldBe 1
+    fetchCount.get shouldBe 1
     results.exists(_.isCompleted) shouldBe false
     first.failure(boom)
     results.foreach { result =>
       the[ApiError] thrownBy Await.result(result, 10.seconds) shouldBe boom
     }
-    fetchCount shouldBe 1
+    fetchCount.get shouldBe 1
     Await.result(wallet.get("csrf"), 10.seconds) shouldBe "csrf-2+\\"
-    fetchCount shouldBe 2
+    fetchCount.get shouldBe 2
   }
 
   it should "give a failed fetch to every waiting caller on Identity too" in {
@@ -188,11 +192,11 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
     given ExecutionContext = ExecutionContext.parasitic
     val boom = ApiError("assertuserfailed", "x")
     val failing = Promise[String]()
-    var fetches = Vector.empty[TokenWallet.Scope]
+    val fetches = ListBuffer.empty[TokenWallet.Scope]
     val wallet = new TokenWallet[Future](ApiRuntime.futureRuntime, new FutureMonad())
     def get(scope: TokenWallet.Scope, result: => Future[String]) =
       wallet.get("csrf", scope) {
-        fetches :+= scope
+        fetches += scope
         result
       }
     val earlier = TokenWallet.Scope(0, user = true)
@@ -226,17 +230,17 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
     given ExecutionContext = ExecutionContext.parasitic
     val wallet = new TokenWallet[Future](ApiRuntime.futureRuntime, new FutureMonad())
     val declining = Promise[String]()
-    var fetchCount = 0
+    val fetchCount = AtomicInteger(0)
     val first = wallet.get("csrf", Scope0)(declining.future)
     val second = wallet.get("csrf", Scope0) {
-      fetchCount += 1
+      fetchCount.incrementAndGet()
       Future.successful("csrf-2+\\")
     }
     second.isCompleted shouldBe false
     declining.failure(new TokenWallet.Declined)
     a[TokenWallet.Declined] should be thrownBy Await.result(first, 10.seconds)
     Await.result(second, 10.seconds) shouldBe "csrf-2+\\"
-    fetchCount shouldBe 1
+    fetchCount.get shouldBe 1
   }
 
   "a fetch that an interrupt failed" should "fail its caller only, record nothing and let a waiting caller fetch" in {
@@ -245,18 +249,18 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
     given ExecutionContext = ExecutionContext.parasitic
     val wallet = new TokenWallet[Future](ApiRuntime.futureRuntime, new FutureMonad())
     val cancelled = Promise[String]()
-    var fetchCount = 0
+    val fetchCount = AtomicInteger(0)
     val first = wallet.get("csrf", Scope0)(cancelled.future)
     val second = wallet.get("csrf", Scope0) {
-      fetchCount += 1
+      fetchCount.incrementAndGet()
       Future.successful("csrf-2+\\")
     }
     second.isCompleted shouldBe false
-    val closed = new java.io.IOException(new java.nio.channels.ClosedByInterruptException)
+    val closed = new IOException(new ClosedByInterruptException)
     cancelled.failure(closed)
     Await.ready(first, 10.seconds).value shouldBe Some(Failure(closed))
     Await.result(second, 10.seconds) shouldBe "csrf-2+\\"
-    fetchCount shouldBe 1
+    fetchCount.get shouldBe 1
   }
 
   it should "not reach a waiting caller when it failed while its thread was interrupted" in {
@@ -277,15 +281,15 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
           def withPermit[A](fa: => Identity[A]): Identity[A] =
             asked.countDown()
             limiter.withPermit(fa)
-    val closed = new java.net.SocketException("Closed by interrupt")
+    val closed = new SocketException("Closed by interrupt")
     val fetchCount = new AtomicInteger(0)
     val pool = Executors.newSingleThreadExecutor()
     given ExecutionContext = ExecutionContext.fromExecutor(pool)
-    var second: Future[String] = Future.never
+    val second = AtomicReference[Future[String]](Future.never)
     lazy val wallet: Fetching[Identity] = new Fetching[Identity](
       _ =>
         if fetchCount.incrementAndGet() == 1 then
-          second = Future(wallet.get("csrf"))
+          second.set(Future(wallet.get("csrf")))
           if !asked.await(10, TimeUnit.SECONDS) then fail("the second caller never asked")
           Thread.currentThread().interrupt()
           throw closed
@@ -295,30 +299,30 @@ class TokenWalletSpec extends AnyFlatSpec with Matchers:
     )
     try
       val first =
-        try scala.util.Try(wallet.get("csrf"))
+        try Try(wallet.get("csrf"))
         finally Thread.interrupted()
       first shouldBe Failure(closed)
-      Await.result(second, 10.seconds) shouldBe "csrf-2+\\"
+      Await.result(second.get, 10.seconds) shouldBe "csrf-2+\\"
       fetchCount.get shouldBe 2
     finally pool.shutdownNow()
   }
 
   "clear and invalidate" should "return at once when called from inside a fetch" in {
     // The fetch runs inside the wallet's permit, as a re-login during a token fetch does.
-    var calls = 0
+    val calls = AtomicInteger(0)
     lazy val wallet: Fetching[Identity] = new Fetching[Identity](
       tokenType => {
-        calls += 1
+        calls.incrementAndGet()
         wallet.invalidate(tokenType, "csrf-0+\\")
         wallet.clear
-        s"$tokenType-$calls+\\"
+        s"$tokenType-${calls.get}+\\"
       },
       ApiRuntime.identityRuntime,
       IdentityMonad
     )
     within(wallet.get("csrf")) shouldBe "csrf-1+\\"
     within(wallet.get("csrf")) shouldBe "csrf-1+\\"
-    calls shouldBe 1
+    calls.get shouldBe 1
   }
 
   it should "return at once from inside a fetch on Future too" in {

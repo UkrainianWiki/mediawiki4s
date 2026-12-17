@@ -1,8 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import java.util.concurrent.atomic.AtomicInteger
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.PageLink
@@ -74,20 +76,20 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "build its parameters on every access" in {
-    var built = 0
+    val built = AtomicInteger(0)
     val module = SelectedRows(
       "categories",
       "categories",
       meta,
       Categories.title,
       () =>
-        built += 1
+        built.incrementAndGet()
         Vector.empty
     )
-    built shouldBe 0
+    built.get shouldBe 0
     module.params
     module.params
-    built shouldBe 2
+    built.get shouldBe 2
   }
 
   "FixedRows" should "read the rows under its key and append on merge" in {
@@ -149,18 +151,18 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "build its parameters on every access" in {
-    var built = 0
+    val built = AtomicInteger(0)
     val list = selectedList(
       AllUsersParams.meta,
       Users.identity, {
-        built += 1
+        built.incrementAndGet()
         Vector.empty
       }
     )
-    built shouldBe 0
+    built.get shouldBe 0
     list.params
     list.request
-    built shouldBe 2
+    built.get shouldBe 2
   }
 
   "propParameter" should "refuse a value the module's prop does not take, naming it and the module" in {
@@ -284,18 +286,18 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "build both forms' parameters on every access" in {
-    var built = 0
+    val built = AtomicInteger(0)
     val module = selectedGenerator(
       AllUsersParams.meta,
       Users.identity, {
-        built += 1
+        built.incrementAndGet()
         Vector("aulimit" -> Single("2"))
       }
     )
-    built shouldBe 0
+    built.get shouldBe 0
     module.params
     module.generatorParams
-    built shouldBe 2
+    built.get shouldBe 2
   }
 
   it should "refuse an unknown value of the selection in the list form only" in {
@@ -424,7 +426,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
 
   "writeError" should "map an API error and exhausted retries, keep the cause, and leave the rest" in {
     import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, HttpError, RetriesExhausted}
-    def map(error: ua.org.wikimedia.mediawiki4s.WikiError) =
+    def map(error: WikiError) =
       BindingSupport.writeError(error)(
         e => MoveError.NotAllowed(e.code, e.info),
         MoveError.RateLimited(_),

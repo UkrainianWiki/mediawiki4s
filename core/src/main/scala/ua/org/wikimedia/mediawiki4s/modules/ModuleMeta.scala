@@ -4,7 +4,10 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, FilePart, ParamValue, Pipeline}
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.FilePart
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.Pipeline
 
 /** A generated enum value: what goes on the wire. */
 trait WireValue:
@@ -88,7 +91,7 @@ final case class ModuleMeta(
       name,
       params,
       files,
-      post = mustBePosted || params.exists(p => sensitive(p._1)),
+      post = mustBePosted || params.exists((name, _) => sensitive(name)),
       write = writeRights && !session,
       token = if session || !parameters.exists(_.wireName == "token") then None else tokenType
     )
@@ -115,11 +118,11 @@ private[mediawiki4s] object ParamsSupport:
       name: String,
       value: ParamValue
   ): Vector[(String, ParamValue)] =
-    val at = params.indexWhere(_._1 == name)
+    val at = params.indexWhere((wire, _) => wire == name)
     if at >= 0 then params.updated(at, name -> value) else params :+ (name -> value)
 
   def drop(params: Vector[(String, ParamValue)], name: String): Vector[(String, ParamValue)] =
-    params.filterNot(_._1 == name)
+    params.filterNot((wire, _) => wire == name)
 
   /** Whole seconds, UTC. */
   def instant(value: Instant): String =

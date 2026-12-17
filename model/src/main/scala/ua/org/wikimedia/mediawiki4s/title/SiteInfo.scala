@@ -31,10 +31,12 @@ object SiteInfo:
   ):
     /** `MediaWiki 1.43.0` gives `(1, 43)`; a generator in another form gives `None`. */
     def mediaWikiVersion: Option[(Int, Int)] =
-      General.Version.findFirstMatchIn(generator).map(m => (m.group(1).toInt, m.group(2).toInt))
+      generator match
+        case General.Version(major, minor) => Some((major.toInt, minor.toInt))
+        case _                             => None
 
   object General:
-    private val Version = """^MediaWiki (\d+)\.(\d+)""".r
+    private val Version = """^MediaWiki (\d+)\.(\d+)""".r.unanchored
 
   final case class NamespaceAlias(id: Int, alias: String)
 

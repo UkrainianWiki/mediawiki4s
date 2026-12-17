@@ -59,9 +59,8 @@ val pages = wiki.query
   .take(10)
 pages.foreach {
   case PageResult.Found(_, _, title, row, _) =>
-    println(
-      s"$title: revision ${row.info.lastrevid.fold("-")(_.toString)}, ${row.revisions.head.timestamp}"
-    )
+    val revision = row.info.lastrevid.fold("-")(_.toString)
+    println(s"$title: revision $revision, ${row.revisions.head.timestamp}")
   case _ => ()
 }
 println(wiki.pages.text("Commons:Sandbox"))
@@ -109,7 +108,8 @@ val wiki = Wiki("test.wikipedia.org")
 Credentials.fromEnv match
   case None              => println("Set MEDIAWIKI4S_BOT_USER and MEDIAWIKI4S_BOT_PASSWORD")
   case Some(credentials) =>
-    wiki.session.login(credentials)
+    val me = wiki.session.login(credentials)
+    println(s"Logged in as ${me.name}")
     try println(wiki.pages.edit("Sandbox", "Add a line")(_ + "\nA line."))
     catch case EditError.Conflict(info) => println(s"Edit conflict: $info")
 ```

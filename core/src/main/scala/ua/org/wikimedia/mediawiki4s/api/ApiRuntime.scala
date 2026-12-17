@@ -1,11 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.api
 
-import java.util.concurrent.{CompletableFuture, Semaphore, TimeUnit}
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
+
 import scala.annotation.tailrec
 import scala.collection.immutable.Queue
-import scala.concurrent.{ExecutionContext, Future, Promise}
+import scala.concurrent.ExecutionContext
+import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.concurrent.duration.*
+import scala.util.Try
+
 import sttp.shared.Identity
 
 /** What the pipeline needs beyond sttp's `MonadError`: time, a mutable cell, permits and a
@@ -53,13 +60,15 @@ object ApiRuntime:
       go()
     }.asInstanceOf[F[B]]
 
+  private val NanosPerMilli = 1_000_000L
+
   /** Blocks the calling thread; for the synchronous backend. */
   given identityRuntime: ApiRuntime[Identity] = new ApiRuntime[Identity]:
     override def cancelsByInterrupt: Boolean = true
 
     def sleep(duration: FiniteDuration): Identity[Unit] =
       if duration > Duration.Zero then
-        Thread.sleep(duration.toMillis, (duration.toNanos % 1000000L).toInt)
+        Thread.sleep(duration.toMillis, (duration.toNanos % NanosPerMilli).toInt)
 
     def monotonic: Identity[FiniteDuration] = System.nanoTime().nanos
 
@@ -75,13 +84,10 @@ object ApiRuntime:
           finally semaphore.release()
 
     def loop[S, B](initial: S)(step: S => Identity[Either[S, B]]): Identity[B] =
-      var state = initial
-      var result: Option[B] = None
-      while result.isEmpty do
-        step(state) match
-          case Left(next) => state = next
-          case Right(b)   => result = Some(b)
-      result.get
+      @tailrec def go(state: S): B = step(state) match
+        case Left(next) => go(next)
+        case Right(b)   => b
+      go(initial)
 
   /** Never blocks a thread: sleeping and waiting for a permit complete promises. */
   given futureRuntime(using ec: ExecutionContext): ApiRuntime[Future] =
@@ -98,7 +104,7 @@ object ApiRuntime:
       def monotonic: Future[FiniteDuration] = Future.successful(System.nanoTime().nanos)
 
       def unsafeCell[A](initial: A): Cell[Future, A] =
-        new AtomicCell[Future, A](initial, a => Future.fromTry(scala.util.Try(a)))
+        new AtomicCell[Future, A](initial, a => Future.fromTry(Try(a)))
 
       def unsafeLimiter(permits: Int): Limiter[Future] = new FutureLimiter(permits)
 

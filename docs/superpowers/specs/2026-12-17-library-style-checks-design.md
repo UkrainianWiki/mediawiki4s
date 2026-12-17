@@ -78,8 +78,9 @@ change to a selection then shows in a diff as a change of type.
   `println` and 10 numbers (`limit(5)`), which is how the documents show a call and its result. The
   compiler flags three lines, fixed in `examples` and in the document together: the two logins whose
   answer is thrown away (`wiki.session.login(credentials)` in `LoginAndEdit`, and in `Migration`)
-  keep it and use it (`val me = …`), and the quick start's `${row.revisions.head.timestamp}` gets its
-  `.toString`.
+  keep it and use it (`val me = …`). The third, the quick start's
+  `${row.revisions.head.timestamp}`, is `-Wtostring-interpolated`, which is now the bots' only (see
+  "Interpolation" below), so the line stays as it was.
 - **Generated code**: under Scalafix's shared rules and the compiler's checks like the code beside
   it. The template stops writing `._N`, writes one import a line and no unused `@nowarn`; a later
   template change that breaks a rule then fails CI.
@@ -92,6 +93,14 @@ change to a selection then shows in a diff as a change of type.
   (`x shouldBe y` as a statement trips `-Wnonunit-statement` 3,382 times, `-Wvalue-discard` in every
   helper that ends in one), a spec's registrations trip `-Wsafe-init`, and tests build ids and
   endpoints into strings (`-Wtostring-interpolated`).
+- **Interpolation** (decided while PR 2 was built): `-Wtostring-interpolated` is the bots' only
+  (`botsChecks`), not part of `styleChecks`. Of the library's 25 warnings one was a slip it exists
+  for: `Purge` printed an `Option` (`Some(…)`) in a message, which a first pass hid with `.toString`
+  and an audit of every `.toString` found. The rest were values whose own text was wanted, where
+  `.toString` only hid the warning. Seven messages were worth fixing in another way: six printed a
+  whole JSON value, now cut by `ApiResponse.shown` (`Purge`'s among them, now unwrapping its
+  `Option`), and the test kit's oracle printed Scala's form of a parameter value instead of the value
+  as sent.
 
 ## Approaches
 
@@ -123,8 +132,7 @@ CI's build job runs one Scalafix check over every covered project (in place of `
 ## Left to the builder
 
 - Each finding's fix: a pattern or a case class for `._N`, a named constant for a number (its name
-  says what it is, as the bots' do), a `for` for a nested `flatMap`, `.toString` made explicit or a
-  `Show`-like rendering for an interpolation. A `var` or a `null` that is a real exception (a hot
+  says what it is, as the bots' do), a `for` for a nested `flatMap`. A `var` or a `null` that is a real exception (a hot
   loop, a Java API) keeps a marker with its reason.
 - How `examples`'s main code is left out of Scalafix (a setting of the project), and how CI names
   the projects and runs main and test (`scalafixAll --check`, or the two configurations by name).

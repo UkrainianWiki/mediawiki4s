@@ -1,10 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.testkit
 
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
-import ua.org.wikimedia.mediawiki4s.model.{ModuleInfo, ParameterInfo, ParameterType}
-
 import java.util.regex.Pattern
+
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.model.ModuleInfo
+import ua.org.wikimedia.mediawiki4s.model.ParameterInfo
+import ua.org.wikimedia.mediawiki4s.model.ParameterType
 
 /** Checks a request's parameters against the module descriptions of `action=paraminfo`. */
 object ParamInfoOracle:
@@ -36,7 +40,7 @@ object ParamInfoOracle:
     val named = params.collect { case ("generator", v) => v }
     val nameViolations = named match
       case Seq(Single(v)) if v == generator.name => Vector.empty
-      case Seq(v) => Vector(s"generator '$v' is not the module '${generator.name}'")
+      case Seq(v) => Vector(s"generator '${wire(v)}' is not the module '${generator.name}'")
       case other  =>
         Vector(s"expected one 'generator' parameter but got ${other.size}")
     val capable =
@@ -50,6 +54,12 @@ object ParamInfoOracle:
       else Vector(s"generator parameter '$k' does not start with 'g'")
     }
     nameViolations ++ capable ++ listed ++ others
+
+  /** A value as the request sends it: one text, `|`-joined values, or nothing for a flag. */
+  private def wire(value: ParamValue): String = value match
+    case Single(v) => v
+    case Multi(vs) => vs.mkString("|")
+    case Flag      => ""
 
   private def actionViolations(action: String, modules: Seq[ModuleInfo]): Vector[String] =
     modules.find(_.name == "main").flatMap(_.parameters.find(_.name == "action")) match

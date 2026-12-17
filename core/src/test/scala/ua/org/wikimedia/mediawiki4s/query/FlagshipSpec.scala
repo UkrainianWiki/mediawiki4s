@@ -74,7 +74,7 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
           (info: Info.default.Row, revisions: Vector[rev.Row], imageinfo: Vector[ii.Row])
         ]
       ] = call.pages
-      pager should not be null
+      pager shouldBe a[Pager[?, ?]]
     }
 
   it should "emit every page complete and once, across a continuation that repeats the pages" in {
@@ -82,18 +82,18 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
     val all = files(wiki).pages.all
     val found = all.collect { case Found(id, _, title, props, _) => (id, title, props) }
     all should have size 4
-    found.map(_._2) shouldBe Vector(
+    found.map((_, title, _) => title) shouldBe Vector(
       "File:Example A.jpg",
       "File:Example B.jpg",
       "File:Example C.jpg",
       "File:Example D.jpg"
     )
-    found.map(_._1) shouldBe Vector(1001L, 1002L, 1003L, 1004L)
+    found.map((id, _, _) => id) shouldBe Vector(1001L, 1002L, 1003L, 1004L)
     found.foreach { (_, _, props) =>
       props.revisions should have size 1
       props.info.touched shouldBe defined
     }
-    val byTitle = found.map(f => f._2 -> f._3).toMap
+    val byTitle = found.map((_, title, props) => title -> props).toMap
     val c = byTitle("File:Example C.jpg")
     c.revisions.head.revid shouldBe 2003L
     c.revisions.head.content shouldBe Some("Example description C")

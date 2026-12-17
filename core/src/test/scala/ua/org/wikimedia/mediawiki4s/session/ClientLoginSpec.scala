@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.session
 
+import java.net.URLDecoder
+
 import scala.collection.mutable.ArrayBuffer
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -246,7 +248,7 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
       "loginmessageformat" -> Single("wikitext"),
       "logintoken" -> Single("t+\\")
     )
-    continueRequest(Map.empty, "t+\\").params.map(_._1) shouldBe
+    continueRequest(Map.empty, "t+\\").params.map((name, _) => name) shouldBe
       Vector("logincontinue", "loginmessageformat", "logintoken")
   }
 
@@ -257,7 +259,7 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
     }
     // The fields a wiki asks again, such as a new password and its repetition, are not refused.
     continueRequest(Map("username" -> "u", "password" -> "p", "retype" -> "p"), "t+\\").params
-      .map(_._1) should contain allOf ("username", "password", "retype")
+      .map((name, _) => name) should contain allOf ("username", "password", "retype")
   }
 
   private val ClientLoginParamsNames = Vector(
@@ -311,14 +313,14 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
         body
           .split('&')
           .toVector
-          .map(p => java.net.URLDecoder.decode(p.takeWhile(_ != '='), "UTF-8"))
+          .map(p => URLDecoder.decode(p.takeWhile(_ != '='), "UTF-8"))
       case other => fail(s"not a form body: $other")
     }
     // No `maxlag`: the pipeline sends none with a session action.
     val fixed = Vector("format", "formatversion", "errorformat")
     names shouldBe Vector(
-      ("action" +: first.params.map(_._1)) ++ fixed,
-      ("action" +: next.params.map(_._1)) ++ fixed
+      ("action" +: first.params.map((name, _) => name)) ++ fixed,
+      ("action" +: next.params.map((name, _) => name)) ++ fixed
     )
     scripted.assertExhausted()
   }

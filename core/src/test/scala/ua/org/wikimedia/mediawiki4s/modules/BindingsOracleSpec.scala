@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.modules.UserInfo as UserInfoBinding
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
@@ -254,7 +255,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (Backlinks("A").request.continued(c("blcontinue")), "backlinks"),
       (Backlinks.throughRedirects(everyBacklinks).request, "backlinks"),
       (Backlinks.throughRedirects("A").request, "backlinks"),
-      (ua.org.wikimedia.mediawiki4s.modules.UserInfo().request, "userinfo")
+      (UserInfoBinding().request, "userinfo")
     ).foreach((r, name) => check(r, "query", name) shouldBe empty)
     Seq(
       (AllPages(everyAllPages).generatorParams, "allpages"),
@@ -463,7 +464,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     val (generatorPart, rest) = flagship.params.partition((k, _) =>
       k == "generator" || k.startsWith("gcm") || k.startsWith("gei")
     )
-    generatorPart.map(_._1) should contain("generator")
+    generatorPart.map((name, _) => name) should contain("generator")
     ParamInfoOracle.generatorViolations(
       generatorPart,
       modules("categorymembers").head,
@@ -603,6 +604,14 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
   private val fakeToken = "t+\\"
 
   /** The request as the session sends it: `assert` (not for login and logout) and the token. */
+  "the oracle" should "name a generator by the value the request sends" in {
+    ParamInfoOracle.generatorViolations(
+      Vector("generator" -> ParamValue.Multi(Seq("links", "templates"))),
+      modules("links").head,
+      modules("query").head
+    ) should contain("generator 'links|templates' is not the module 'links'")
+  }
+
   private def asSent(request: ApiRequest): ApiRequest =
     val asserted =
       if Pipeline.SessionActions(request.action) then request
@@ -691,12 +700,15 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       ClientLogin.continueRequest(Map("OATHToken" -> "123456"), fakeToken)
     ).foreach { r =>
       val sent = asSent(r)
-      check(sent.copy(params = sent.params.filterNot(p => dynamic(p._1))), "clientlogin") shouldBe
+      check(
+        sent.copy(params = sent.params.filterNot((name, _) => dynamic(name))),
+        "clientlogin"
+      ) shouldBe
         empty
     }
 
     // Every parameter the two bindings can send is in a request above.
-    val sent = (edits ++ uploads).flatMap(_.params.map(_._1)).toSet
+    val sent = (edits ++ uploads).flatMap(_.params.map((name, _) => name)).toSet
     sent should contain allOf (
       "title",
       "pageid",
@@ -768,8 +780,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Purge.titles(Seq("A", "B")).request -> "purge"
     )
     requests.foreach((r, m) => withClue(r)(check(asSent(r), m) shouldBe empty))
-    requests.map(_._1.token).distinct shouldBe Seq(Some("csrf"), None)
-    requests.filter(_._2 == "purge").map(_._1.token).distinct shouldBe Seq(None)
+    requests.map((request, _) => request.token).distinct shouldBe Seq(Some("csrf"), None)
+    requests.collect { case (request, "purge") => request.token }.distinct shouldBe Seq(None)
     // Every parameter of the five modules but `tags`, `token`, the deprecated `watch` and `unwatch`,
     // `watchlistexpiry`, and purge's `continue` and generator is in a request above.
     val sent = requests.flatMap((r, m) => r.params.map((k, _) => s"$m.$k")).toSet

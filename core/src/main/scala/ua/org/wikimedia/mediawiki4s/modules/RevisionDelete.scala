@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
+import ua.org.wikimedia.mediawiki4s.model.RevDelItem
+import ua.org.wikimedia.mediawiki4s.model.RevisionDeleteResult
 
 /** The parameters of `action=revisiondelete`, generated from the snapshot, in the order they were
   * set. The required `type` and `ids` go to `apply`. The token is the session's.
@@ -36,9 +37,14 @@ object RevisionDelete:
       item.obj
         .get(key)
         .flatMap(_.arrOpt)
-        .fold(Vector.empty[String])(_.toVector.flatMap { m =>
-          m.objOpt.flatMap(_.get("code")).flatMap(_.strOpt)
-        })
+        .fold(Vector.empty[String]) { messages =>
+          for
+            message <- messages.toVector
+            fields <- message.objOpt
+            code <- fields.get("code")
+            text <- code.strOpt
+          yield text
+        }
     codes("errors") ++ codes("warnings").filter(_ == OnlyRestricted)
 
   private val OnlyRestricted = "revdelete-only-restricted"

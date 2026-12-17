@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.query
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
+import scala.annotation.tailrec
+
 /** How the titles a request named map to the titles of its result pages. */
 final case class TitleMap(
     normalized: Map[String, String],
@@ -16,7 +18,7 @@ final case class TitleMap(
   def resolve(title: String): String =
     val start =
       converted.getOrElse(normalized.getOrElse(title, title), normalized.getOrElse(title, title))
-    @scala.annotation.tailrec
+    @tailrec
     def follow(current: String, seen: Set[String]): String =
       redirects.get(current) match
         case Some(r) if r.interwiki.isEmpty && !seen.contains(r.to) => follow(r.to, seen + r.to)

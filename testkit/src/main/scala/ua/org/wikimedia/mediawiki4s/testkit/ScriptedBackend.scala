@@ -2,14 +2,25 @@ package ua.org.wikimedia.mediawiki4s.testkit
 
 import java.net.URLDecoder
 import java.nio.charset.Charset
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
-import scala.concurrent.{ExecutionContext, Future}
+
+import scala.concurrent.ExecutionContext
+import scala.concurrent.Future
+
 import sttp.capabilities.Effect
 import sttp.client4.*
-import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
-import sttp.model.{Header, MediaType, Part, StatusCode}
-import sttp.monad.{FutureMonad, IdentityMonad, MonadError}
+import sttp.client4.testing.BackendStub
+import sttp.client4.testing.ResponseStub
+import sttp.client4.testing.StubBody
+import sttp.model.Header
+import sttp.model.MediaType
+import sttp.model.Part
+import sttp.model.StatusCode
+import sttp.monad.FutureMonad
+import sttp.monad.IdentityMonad
+import sttp.monad.MonadError
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 
@@ -62,7 +73,7 @@ private[testkit] object Redaction:
       case at =>
         val query = uri.drop(at + 1).split('&').map { pair =>
           val name = pair.takeWhile(_ != '=')
-          val decoded = URLDecoder.decode(name, java.nio.charset.StandardCharsets.UTF_8)
+          val decoded = URLDecoder.decode(name, StandardCharsets.UTF_8)
           if pair.contains('=') && isSecret(decoded) then s"$name=$Redacted" else pair
         }
         uri.take(at + 1) + query.mkString("&")
@@ -126,14 +137,14 @@ object Reply:
   private[testkit] final case class Fail(error: Throwable) extends Reply
 
   /** HTTP 200 with the given body. */
-  def json(body: String): Reply = status(200, body)
+  def json(body: String): Reply = status(StatusCode.Ok.code, body)
 
   /** HTTP 200 with the fixture `{directory}/{name}.json`. */
   def fixture(directory: String, name: String): Reply = json(Fixtures.load(directory, name))
 
   /** HTTP 200 with the given body and one `Set-Cookie` header per value. */
   def jsonWithCookies(body: String, setCookie: String*): Reply =
-    status(200, body, setCookie.map("Set-Cookie" -> _))
+    status(StatusCode.Ok.code, body, setCookie.map("Set-Cookie" -> _))
 
   def status(code: Int, body: String = "", headers: Seq[(String, String)] = Nil): Reply =
     Respond(code, body, headers)

@@ -1,10 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.pekko
 
+import scala.concurrent.ExecutionContext
+import scala.concurrent.Future
+import scala.util.control.NonFatal
+
 import org.apache.pekko.NotUsed
 import org.apache.pekko.stream.scaladsl.Source
-import scala.concurrent.{ExecutionContext, Future}
-import scala.util.control.NonFatal
-import ua.org.wikimedia.mediawiki4s.api.{Batch, Continuation, Pager}
+import ua.org.wikimedia.mediawiki4s.api.Batch
+import ua.org.wikimedia.mediawiki4s.api.Continuation
+import ua.org.wikimedia.mediawiki4s.api.Pager
 
 /** Pekko Streams support: `import ua.org.wikimedia.mediawiki4s.pekko.syntax.*`. The runtime is
   * core's `ApiRuntime.futureRuntime`.

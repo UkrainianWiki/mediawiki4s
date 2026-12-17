@@ -1,13 +1,21 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.ModuleError
-import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiResponse}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
-
 import java.time.Instant
 
-import BindingSupport.{objectOf, propParameter, wireName}
+import ua.org.wikimedia.mediawiki4s.ModuleError
+import ua.org.wikimedia.mediawiki4s.api.ApiCall
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Fields.flag
+import ua.org.wikimedia.mediawiki4s.query.Fields.optional
+import ua.org.wikimedia.mediawiki4s.query.Fields.optionalId
+import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.RowOf
+
+import BindingSupport.objectOf
+import BindingSupport.propParameter
+import BindingSupport.wireName
 
 /** The parameters of `action=compare`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Compare

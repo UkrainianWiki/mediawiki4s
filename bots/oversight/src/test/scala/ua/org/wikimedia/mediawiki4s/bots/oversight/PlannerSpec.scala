@@ -101,6 +101,11 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   private def global(editCount: Long, sites: Site*): Option[GlobalAccount] =
     Some(GlobalAccount(locked = false, editCount, sites.toVector, Vector.empty, Vector.empty))
 
+  /** The plans of the two sites; any other count fails the spec. */
+  private def two[A](sites: Vector[A]): (A, A) = sites match
+    case Vector(a, b) => (a, b)
+    case other        => fail(s"not two sites: $other")
+
   private def plan(
       central: Set[String],
       account: Option[GlobalAccount],
@@ -152,7 +157,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val b = Scene(siteB, blocked = true, stopped = true)
     val p = plan(Steward, global(10, siteA, siteB), Vector(a.input(), b.input()))
     p.global shouldBe Some(Stop.GlobalLock(true))
-    val Vector(pa, pb) = p.sites
+    val (pa, pb) = two(p.sites)
     pa.stop shouldBe None
     pa.handOffs shouldBe empty
     // b was already blocked: no second block (R14), the name is hidden by hand.
@@ -179,7 +184,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val b = Scene(siteB)
     val p = plan(Set.empty, global(10, siteA, siteB), Vector(a.input(), b.input(operator())))
     p.global shouldBe None
-    val Vector(pa, pb) = p.sites
+    val (pa, pb) = two(p.sites)
     pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
     pa.handOffs shouldBe Vector(
       HandOff(siteA, None, Set(Part.Author), HandOffReason.HideName, None)
@@ -207,7 +212,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val b = Scene(siteB, editCount = 1500)
     val p = plan(Steward, global(1500, siteA, siteB), Vector(a.input(), b.input()))
     p.global shouldBe Some(Stop.GlobalLock(false))
-    val Vector(pa, pb) = p.sites
+    val (pa, pb) = two(p.sites)
     val limit = HandOff(siteA, None, Set(Part.Author), HandOffReason.HideLimit, None)
     pa.handOffs should contain(limit)
     pa.handOffs.count(_ == limit) shouldBe 1
@@ -458,7 +463,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       Vector(a.input(), withTitle),
       options = PlanOptions(excluded = Set("b"))
     )
-    val Vector(pa, pb) = p.sites
+    val (pa, pb) = two(p.sites)
     pa.stop shouldBe Some(Stop.LocalBlock(siteA, false, false, true))
     pa.suppressions should not be empty
     pb.stop shouldBe None

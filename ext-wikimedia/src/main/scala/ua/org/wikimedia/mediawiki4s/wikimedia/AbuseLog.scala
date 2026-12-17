@@ -1,13 +1,24 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
-import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
-import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, required}
-
 import java.time.Instant
 
-import BindingSupport.{optionalText, selectedList, sized}
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
+import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Fields.computed
+import ua.org.wikimedia.mediawiki4s.query.Fields.flag
+import ua.org.wikimedia.mediawiki4s.query.Fields.optional
+import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
+
+import BindingSupport.optionalText
+import BindingSupport.selectedList
+import BindingSupport.sized
 
 /** The parameters of `list=abuselog` (AbuseFilter), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:AbuseFilter/API
@@ -68,7 +79,7 @@ object AbuseLog:
       entry.value.get("result") match
         case Some(ujson.Str(text)) => text.split(',').toVector.filter(_.nonEmpty)
         case other                 =>
-          throw IllegalArgumentException(s"key result is not a text: ${other.toString.take(200)}")
+          throw IllegalArgumentException(s"key result is not a text: ${ApiResponse.shown(other)}")
     }
 
   /** `aflprop=timestamp`. */
@@ -93,7 +104,21 @@ object AbuseLog:
     required[ujson.Value]("details", Gate.anyOf("details"))
 
   /** The server's default props: `ids|user|title|action|result|timestamp|hidden|revid`. */
-  val default = ids ++ user ++ title ++ action ++ result ++ timestamp ++ hidden ++ revid
+  val default: Fields[
+    ("id", "filterId", "user", "ns", "title", "action", "result", "timestamp", "hidden", "revid"),
+    (
+        Long,
+        Option[String],
+        String,
+        Int,
+        String,
+        String,
+        Vector[String],
+        Instant,
+        Boolean,
+        Option[Long]
+    )
+  ] = ids ++ user ++ title ++ action ++ result ++ timestamp ++ hidden ++ revid
 
   /** The whole log, with [[default]]. */
   def apply(): ListModule[default.Row] = apply(default)

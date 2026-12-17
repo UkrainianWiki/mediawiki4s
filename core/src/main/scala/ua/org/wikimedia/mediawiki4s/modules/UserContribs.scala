@@ -1,11 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
-
 import java.time.Instant
 
-import BindingSupport.{selectedList, sized}
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Fields.flag
+import ua.org.wikimedia.mediawiki4s.query.Fields.optional
+import ua.org.wikimedia.mediawiki4s.query.Fields.optionalId
+import ua.org.wikimedia.mediawiki4s.query.Fields.required
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
+
+import BindingSupport.selectedList
+import BindingSupport.sized
 
 /** The parameters of `list=usercontribs`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Usercontribs
@@ -82,7 +89,40 @@ object UserContribs:
     required[Vector[String]]("tags", Gate.anyOf("tags"))
 
   /** What MediaWiki sends without `ucprop`. */
-  val default = user ++ ids ++ title ++ timestamp ++ comment ++ size ++ flags
+  val default: Fields[
+    (
+        "userid",
+        "user",
+        "pageid",
+        "revid",
+        "parentid",
+        "ns",
+        "title",
+        "timestamp",
+        "comment",
+        "commenthidden",
+        "bytes",
+        "newpage",
+        "minor",
+        "top"
+    ),
+    (
+        Option[Long],
+        String,
+        Long,
+        Long,
+        Option[Long],
+        Int,
+        String,
+        Instant,
+        Option[String],
+        Boolean,
+        Option[Long],
+        Boolean,
+        Boolean,
+        Boolean
+    )
+  ] = user ++ ids ++ title ++ timestamp ++ comment ++ size ++ flags
 
   /** `uclimit=max` is sent unless `params` set a limit; `params` name the users. */
   def apply[N <: Tuple, V <: Tuple](

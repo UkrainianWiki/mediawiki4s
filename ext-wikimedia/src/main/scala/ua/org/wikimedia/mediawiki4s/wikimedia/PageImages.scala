@@ -2,11 +2,19 @@ package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.Fields.optional
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.query.RowOf
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.ImageSource
 
-import BindingSupport.{objectOf, optionalBy, propForm, propParameter, requiredKey, sized}
+import BindingSupport.objectOf
+import BindingSupport.optionalBy
+import BindingSupport.propForm
+import BindingSupport.propParameter
+import BindingSupport.requiredKey
+import BindingSupport.sized
 
 /** The parameters of `prop=pageimages` (PageImages), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:PageImages

@@ -175,7 +175,9 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = setup(base("titles" -> "A")(fixture("first_and_anonymous")))
     wiki.query.titles(Seq("A")).prop(Revisions(meta ++ Revisions.anon)).pages.all match
       case Vector(Found(_, _, _, p, _)) =>
-        val Vector(anonymous, first) = p.revisions
+        val (anonymous, first) = p.revisions match
+          case Vector(anonymous, first) => (anonymous, first)
+          case other                    => fail(s"not two revisions: $other")
         (first.revid, first.parentid, first.userid, first.user, first.anon) shouldBe
           (2000L, None, Some(12345L), Some("ExampleUser"), false)
         (

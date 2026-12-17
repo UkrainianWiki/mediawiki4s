@@ -115,7 +115,11 @@ class UploadSpec extends AnyFlatSpec with Matchers:
     refusal(Upload.file(p.checkstatus(), bytes, "image/png")) should
       startWith("checkstatus is set: ")
     refusal(Upload.chunk(p.async(), bytes)) should startWith("async is set: ")
-    Upload.publish(p.async().async(false)).request.params.map(_._1) should not contain "async"
+    Upload
+      .publish(p.async().async(false))
+      .request
+      .params
+      .map((name, _) => name) should not contain "async"
   }
 
   it should "refuse a file or a chunk without a filename" in {
@@ -148,7 +152,11 @@ class UploadSpec extends AnyFlatSpec with Matchers:
       "outcome could not be read; upload without stash, or in chunks with wiki.pages.upload"
     refusal(Upload.publish(p.filekey("k").stash())) should startWith("stash is set: ")
     Upload.chunk(p.stash(), bytes).request.params should contain("stash" -> Flag)
-    Upload.file(p.stash().stash(false), bytes, "image/png").request.params.map(_._1) should
+    Upload
+      .file(p.stash().stash(false), bytes, "image/png")
+      .request
+      .params
+      .map((name, _) => name) should
       not contain "stash"
   }
 

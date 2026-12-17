@@ -1,10 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.ApiMessage
-import ua.org.wikimedia.mediawiki4s.model.{PurgeResult, PurgedPage}
+import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.model.PurgeResult
+import ua.org.wikimedia.mediawiki4s.model.PurgedPage
 
-import BindingSupport.{flagOf, objectOf, requiredKey}
+import BindingSupport.flagOf
+import BindingSupport.objectOf
+import BindingSupport.requiredKey
 
 /** The parameters of `action=purge`, generated from the snapshot, in the order they were set.
   * https://www.mediawiki.org/wiki/API:Purge
@@ -34,7 +37,9 @@ object Purge:
           case Some(ujson.Arr(items)) =>
             PurgeResult.Purged(items.iterator.map(i => page(objectOf(i, "purge"))).toVector)
           case _ =>
-            throw IllegalArgumentException(s"the answer has no purge array: ${response.body}")
+            throw IllegalArgumentException(
+              s"the answer has no purge array: ${ApiResponse.shown(response.body)}"
+            )
     }
 
   /** Purges the pages `titles`: `PurgeParams().titles(titles*)`. */
@@ -66,4 +71,5 @@ object Purge:
       case Some(obj: ujson.Obj) if obj.value.get("code").exists(_.strOpt.isDefined) =>
         Pipeline.message(obj)
       case other =>
-        throw IllegalArgumentException(s"purge: key invalidreason is not a message: $other")
+        val shown = other.fold("nothing")(ApiResponse.shown)
+        throw IllegalArgumentException(s"purge: key invalidreason is not a message: $shown")

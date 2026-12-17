@@ -2,19 +2,18 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.model.{AppliedProtection, ProtectResult}
+import ua.org.wikimedia.mediawiki4s.model.AppliedProtection
+import ua.org.wikimedia.mediawiki4s.model.ProtectResult
 
-import BindingSupport.{
-  BlockedCodes,
-  NotAllowedCodes,
-  ProtectionCodes,
-  answerOf,
-  objectOf,
-  requiredKey,
-  singleValue,
-  wireName,
-  writeError
-}
+import BindingSupport.BlockedCodes
+import BindingSupport.NotAllowedCodes
+import BindingSupport.ProtectionCodes
+import BindingSupport.answerOf
+import BindingSupport.objectOf
+import BindingSupport.requiredKey
+import BindingSupport.singleValue
+import BindingSupport.wireName
+import BindingSupport.writeError
 
 /** The parameters of `action=protect`, generated from the snapshot, in the order they were set. The
   * token is the session's. https://www.mediawiki.org/wiki/API:Protect
@@ -67,7 +66,9 @@ object Protect:
     val protections = protect.value.get("protections") match
       case Some(ujson.Arr(items)) => items.iterator.map(applied).toVector
       case _                      =>
-        throw IllegalArgumentException(s"protect: key protections is not an array: $protect")
+        throw IllegalArgumentException(
+          s"protect: key protections is not an array: ${ApiResponse.shown(protect)}"
+        )
     ProtectResult.Protected(requiredKey[String](protect, "protect", "title"), protections)
 
   /** One element of `protections`: `expiry` and one key, the action, whose value is the level
@@ -82,7 +83,7 @@ object Protect:
         AppliedProtection(action, Option.when(level.nonEmpty)(level), expiry)
       case other =>
         throw IllegalArgumentException(
-          s"protections: expected expiry and one action, not ${other.size} actions in $entry"
+          s"protections: expected expiry and one action, not ${other.size} actions in ${ApiResponse.shown(entry)}"
         )
 
 /** What `action=protect` can fail with, beyond the errors every request has. Each case keeps the

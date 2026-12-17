@@ -34,6 +34,16 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
 
   private def at(text: String) = Instant.parse(text)
 
+  /** The entity of a `Found`; any other lookup fails the spec. */
+  private def found[R](lookup: EntityLookup[R]): R = lookup match
+    case EntityLookup.Found(entity) => entity
+    case other                      => fail(s"not found: $other")
+
+  /** The entity of an answer of one lookup, which must be `Found`. */
+  private def onlyFound[R](lookups: Vector[EntityLookup[R]]): R = lookups match
+    case Vector(lookup) => found(lookup)
+    case other          => fail(s"not one lookup: $other")
+
   private val unknownAction =
     """{"errors":[{"code":"badvalue","text":"x","module":"main"}]}"""
 
@@ -60,7 +70,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     val fields = WbGetEntities.identity ++ WbGetEntities.info ++ WbGetEntities.labels
     val result = wiki(backend).call(WbGetEntities.byIds(Seq("Q101", "Q102"), fields))
     result should have size 2
-    val EntityLookup.Found(e) = result.head: @unchecked
+    val e = found(result.head)
     (e.id, e.entityType, e.redirectedFrom) shouldBe ("Q101", "item", None)
     (e.pageid, e.ns, e.title, e.lastrevid, e.modified) shouldBe
       (101L, 0, "Q101", 5001L, at("2026-01-02T03:04:05Z"))
@@ -80,8 +90,8 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
       case EntityLookup.Found(e) => e.id
       case other                 => other.toString
     } shouldBe Vector("Q101", "P101", "MissingId(Q102)")
-    val EntityLookup.Found(item) = result(0): @unchecked
-    val EntityLookup.Found(property) = result(1): @unchecked
+    val item = found(result(0))
+    val property = found(result(1))
     (item.entityType, item.datatype, item.lastrevid) shouldBe ("item", None, 5001L)
     item.descriptions.get("en")("value").str shouldBe "an example"
     item.aliases.get("en")(0)("value").str shouldBe "Example alias"
@@ -114,9 +124,10 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
       s"""{"entities":{"Q103":{$pageInfo,"redirects":{"from":"Q103","to":"Q101"},""" +
         """"type":"item","id":"Q101"}},"success":1}"""
     )
-    val Vector(EntityLookup.Found(e)) =
+    val e = onlyFound(
       WbGetEntities(WbGetEntities.identity ++ WbGetEntities.info, WbGetEntitiesParams().ids("Q103"))
-        .decode(answer): @unchecked
+        .decode(answer)
+    )
     (e.id, e.redirectedFrom, e.pageid) shouldBe ("Q101", Some("Q103"), 101L)
   }
 
@@ -149,8 +160,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
       )
     )
     val fields = WbGetEntities.identity ++ WbGetEntities.sitelinksUrls
-    val Vector(EntityLookup.Found(e)) =
-      wiki(backend).call(WbGetEntities.byIds(Seq("Q101"), fields)): @unchecked
+    val e = onlyFound(wiki(backend).call(WbGetEntities.byIds(Seq("Q101"), fields)))
     e.sitelinks.get("examplewiki")("url").str shouldBe "https://example.org/wiki/Example_page"
     backend.assertExhausted()
   }

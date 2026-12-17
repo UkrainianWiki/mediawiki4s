@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.api
 
+import java.util.concurrent.atomic.AtomicInteger
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.monad.IdentityMonad
@@ -9,10 +11,10 @@ import ua.org.wikimedia.mediawiki4s.DecodeError
 class PagerSpec extends AnyFlatSpec with Matchers:
 
   private final class Counted(pages: Int, perPage: Int):
-    var calls = 0
+    val calls = AtomicInteger(0)
     val pager: Pager[Identity, Int] =
       Pager.fromStep[Identity, Int](IdentityMonad, ApiRuntime.identityRuntime) { continuation =>
-        calls += 1
+        calls.incrementAndGet()
         val k = continuation.fold(0)(_.params("continue").toInt)
         val next =
           if k + 1 < pages then Some(Continuation(Map("continue" -> (k + 1).toString))) else None
@@ -24,7 +26,7 @@ class PagerSpec extends AnyFlatSpec with Matchers:
   "all" should "collect every batch in order" in {
     val p = pager(3, 2)
     p.pager.all shouldBe Vector(0, 1, 2, 3, 4, 5)
-    p.calls shouldBe 3
+    p.calls.get shouldBe 3
   }
 
   it should "survive a continuation of 20000 responses on Identity" in {
@@ -34,13 +36,13 @@ class PagerSpec extends AnyFlatSpec with Matchers:
   "take" should "stop requesting once n items are held" in {
     val p = pager(10, 2)
     p.pager.take(3) shouldBe Vector(0, 1, 2)
-    p.calls shouldBe 2
+    p.calls.get shouldBe 2
   }
 
   it should "make no request for n = 0" in {
     val p = pager(10, 2)
     p.pager.take(0) shouldBe empty
-    p.calls shouldBe 0
+    p.calls.get shouldBe 0
   }
 
   "foldLeft" should "see every item" in {
@@ -54,9 +56,9 @@ class PagerSpec extends AnyFlatSpec with Matchers:
   "iterator" should "request batches lazily" in {
     val p = pager(10, 2)
     val it = p.pager.iterator
-    p.calls shouldBe 0
+    p.calls.get shouldBe 0
     it.take(3).toList shouldBe List(0, 1, 2)
-    p.calls shouldBe 2
+    p.calls.get shouldBe 2
   }
 
   "step" should "fail with DecodeError when the continuation does not advance" in {

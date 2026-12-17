@@ -1,17 +1,21 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
-import ua.org.wikimedia.mediawiki4s.{ApiError, ApiMessage, ModuleError, WikiError}
-import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
-import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
-import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
-  GlobalAccountState,
-  GlobalStatusResult,
-  HiddenLevel
-}
-
-import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.{answerOf, requiredKey, writeError}
-
 import scala.util.Try
+
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.ApiMessage
+import ua.org.wikimedia.mediawiki4s.ModuleError
+import ua.org.wikimedia.mediawiki4s.WikiError
+import ua.org.wikimedia.mediawiki4s.api.ApiCall
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.answerOf
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.requiredKey
+import ua.org.wikimedia.mediawiki4s.modules.BindingSupport.writeError
+import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.GlobalAccountState
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.GlobalStatusResult
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.HiddenLevel
 
 /** The parameters of `action=setglobalaccountstatus` (CentralAuth), generated from the Wikimedia
   * snapshot, in the order they were set. The required `user` goes to `apply`; the token, of the
@@ -187,7 +191,7 @@ object GlobalStatusError:
       stateAfter: Option[GlobalAccountState]
   ): GlobalStatusError =
     val typed = fromApi(error, stateAfter)
-    if typed.getCause == null then typed.initCause(error)
+    if Option(typed.getCause).isEmpty then typed.initCause(error): Unit
     typed
 
   private def fromApi(error: ApiError, state: Option[GlobalAccountState]): GlobalStatusError =

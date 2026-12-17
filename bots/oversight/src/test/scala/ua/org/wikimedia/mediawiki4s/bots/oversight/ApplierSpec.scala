@@ -42,7 +42,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     fake.writes.map(_.getClass.getSimpleName.takeWhile(_ != '(')) shouldBe
       Vector("Blocked", "Cleaned", "Suppressed")
     out.stop shouldBe Some(Outcome.Done)
-    out.clean.map(_._2) shouldBe Vector(Outcome.Done)
+    out.clean.map(_.outcome) shouldBe Vector(Outcome.Done)
     fake.writes.collect { case FakeWrite.Blocked(_, _, _, reason) => reason } shouldBe
       Vector("Abuse")
   }
@@ -147,12 +147,12 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
         matcher,
         texts
       )
-      out.clean.map(_._2 == Outcome.Done) shouldBe Vector(false)
+      out.clean.map(_.outcome == Outcome.Done) shouldBe Vector(false)
       out.handOffs.map(_.reason) shouldBe Vector(HandOffReason.CleanEditStopped)
       fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe
         Vector((Vector(r2), Set(Part.Text)))
       out.toString should not include "Page"
-      if raise then out.clean.head._2 shouldBe Outcome.Failed("IllegalStateException")
+      if raise then out.clean.head.outcome shouldBe Outcome.Failed("IllegalStateException")
   }
 
   it should "suppress the text of a revision its clean edit saved on the way that still carries" in {
@@ -183,7 +183,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       Vector.empty
     )
     val out = Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
-    out.clean.map(_._2) shouldBe Vector(Outcome.Done)
+    out.clean.map(_.outcome) shouldBe Vector(Outcome.Done)
     val saved = fake.reader().history(page, t0).map(_.revId).filter(_ > cur)
     saved should have size 2
     // Undoing a2 alone left a1's string in the first revision saved.
@@ -230,7 +230,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", "ExampleUser", "a\nb", "cleaned", t0.plusSeconds(2))
     val out =
       Applier.site(fake.writer, "ExampleVandal", plan(fake, r1, r2, block = false), matcher, texts)
-    out.clean.map(_._2) shouldBe Vector(Outcome.Refused("nochange"))
+    out.clean.map(_.outcome) shouldBe Vector(Outcome.Refused("nochange"))
     out.handOffs shouldBe empty
     fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe
       Vector((Vector(r1, r2), Set(Part.Text)))
@@ -242,7 +242,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     fake.move("Page", "Moved page", "ExampleUser", t0.plusSeconds(2))
     val out =
       Applier.site(fake.writer, "ExampleVandal", planned, matcher, texts)
-    out.clean.map(_._2) shouldBe Vector(Outcome.Refused("moved"))
+    out.clean.map(_.outcome) shouldBe Vector(Outcome.Refused("moved"))
     out.handOffs.map(_.reason) shouldBe Vector(HandOffReason.CleanEditStopped)
     fake.writes.collect { case FakeWrite.Suppressed(s, _) => (s.ids, s.hide) } shouldBe
       Vector((Vector(r1, r2), Set(Part.Text)))
@@ -394,22 +394,23 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     )
     val done = log.asScala.toVector
     // The steps in the exposure order, each ended on every writer before the next.
-    done.map(_._2).distinct shouldBe Vector("block", "clean", "meta", "text")
-    done.map(_._2) shouldBe done.map(_._2).sortBy(Vector("block", "clean", "meta", "text").indexOf)
+    val steps = done.map((_, step, _) => step)
+    steps.distinct shouldBe Vector("block", "clean", "meta", "text")
+    steps shouldBe steps.sortBy(Vector("block", "clean", "meta", "text").indexOf)
     done.head shouldBe (0, "block", "")
     // A page's clean edit and its suppressions stay on one writer, the one the finder reads the
     // page with (`Dealing.worker` of its page id).
-    def writersOf(page: String) = done.filter(_._3 == page).map(_._1).distinct
+    def writersOf(page: String) = done.collect { case (w, _, `page`) => w }.distinct
     writersOf("A") shouldBe Vector(Dealing.worker(1, 2))
     writersOf("B") shouldBe Vector(Dealing.worker(2, 2))
     writersOf("C") shouldBe Vector(Dealing.worker(3, 2))
     writersOf("D") shouldBe Vector(Dealing.worker(4, 2))
     Set(writersOf("A"), writersOf("B")) shouldBe Set(Vector(0), Vector(1))
-    done.filter(_._3 == "A").map(_._2) shouldBe Vector("clean", "meta", "text")
+    done.collect { case (_, step, "A") => step } shouldBe Vector("clean", "meta", "text")
     // Log entries, which have no page, are dealt in turn.
     done.collect { case (w, "meta", "Logging 5") => w } shouldBe Vector(0)
     done.collect { case (w, "meta", "Logging 6") => w } shouldBe Vector(1)
-    out.clean.map(_._1.title) shouldBe Vector("A", "B", "C")
+    out.clean.map(_.edit.title) shouldBe Vector("A", "B", "C")
     out.items.map(_.item.id) shouldBe Vector(10L, 11L, 20L, 5L, 30L, 6L, 40L)
     out.items.map(_.outcome).distinct shouldBe Vector(Outcome.Done)
   }
@@ -442,7 +443,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     together.asScala.toVector shouldBe Vector.fill(3)(true)
     val order = events.asScala.toVector
     order.lastIndexOf("cleaned") should be < order.indexOf("suppress")
-    out.clean.map(_._1.title) shouldBe Vector("A", "B", "C")
+    out.clean.map(_.edit.title) shouldBe Vector("A", "B", "C")
     out.items.map(_.item.id) shouldBe Vector(10L, 11L, 20L, 5L, 30L, 6L, 40L)
   }
 

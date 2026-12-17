@@ -1,32 +1,41 @@
 package ua.org.wikimedia.mediawiki4s.api
 
+import java.net.ConnectException
+import java.net.MalformedURLException
+import java.net.NoRouteToHostException
+import java.net.PortUnreachableException
+import java.net.URISyntaxException
 import java.net.URLEncoder
-import java.time.Instant
+import java.net.UnknownHostException
+import java.net.http.HttpConnectTimeoutException
+import java.nio.channels.ClosedByInterruptException
 import java.nio.charset.StandardCharsets
+import java.time.Instant
 import java.util.Locale
+
 import scala.annotation.tailrec
 import scala.concurrent.duration.*
 import scala.util.Try
-import sttp.client4.{
-  asStringAlways,
-  basicRequest,
-  multipart,
-  Backend,
-  Request,
-  Response,
-  SttpClientException
-}
-import sttp.model.{HeaderNames, Uri}
+
+import sttp.client4.Backend
+import sttp.client4.Request
+import sttp.client4.Response
+import sttp.client4.SttpClientException
+import sttp.client4.asStringAlways
+import sttp.client4.basicRequest
+import sttp.client4.multipart
+import sttp.model.HeaderNames
+import sttp.model.StatusCode
+import sttp.model.Uri
 import sttp.monad.MonadError
-import ua.org.wikimedia.mediawiki4s.{
-  ApiError,
-  ApiMessage,
-  DecodeError,
-  HttpError,
-  RetriesExhausted,
-  WikiConfig,
-  WikiError
-}
+import sttp.monad.syntax.*
+import ua.org.wikimedia.mediawiki4s.ApiError
+import ua.org.wikimedia.mediawiki4s.ApiMessage
+import ua.org.wikimedia.mediawiki4s.DecodeError
+import ua.org.wikimedia.mediawiki4s.HttpError
+import ua.org.wikimedia.mediawiki4s.RetriesExhausted
+import ua.org.wikimedia.mediawiki4s.WikiConfig
+import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.*
 import ua.org.wikimedia.mediawiki4s.session.CookieJar
 
@@ -64,6 +73,10 @@ private[mediawiki4s] object Pipeline:
 
   private val Separator = '\u001f'
 
+  private val TooManyRequests: Int = StatusCode.TooManyRequests.code
+
+  private val MillisPerSecond: Int = 1000
+
   private val FixedNames: Set[String] =
     Set("action", "format", "formatversion", "errorformat", "maxlag")
 
@@ -77,7 +90,7 @@ private[mediawiki4s] object Pipeline:
       else vs.mkString("|")
 
   private def isMetaOnly(request: ApiRequest): Boolean =
-    val names = request.params.map(_._1).toSet
+    val names = request.params.toMap.keySet
     request.action == "query" && names("meta") && !Seq("prop", "list", "generator").exists(names)
 
   def fixedParams(request: ApiRequest, config: WikiConfig): Vector[(String, ParamValue)] =
@@ -100,7 +113,9 @@ private[mediawiki4s] object Pipeline:
         throw new IllegalArgumentException(s"token type '$t' is not resolved yet")
     }
     val (token, caller) =
-      request.params.filterNot((name, _) => FixedNames(name)).partition(_._1 == "token")
+      request.params
+        .filterNot((name, _) => FixedNames(name))
+        .partition((name, _) => name == "token")
     ("action" -> request.action) +:
       (caller ++ fixedParams(request, config) ++ token).map((name, value) =>
         name -> encodeValue(value)
@@ -121,11 +136,12 @@ private[mediawiki4s] object Pipeline:
     then Transport.PostForm
     else Transport.Get
 
-  private def hasToken(request: ApiRequest): Boolean = request.params.exists(_._1 == "token")
+  private def hasToken(request: ApiRequest): Boolean =
+    request.params.exists((name, _) => name == "token")
 
   /** Refuses a request with two parameters named `token`, naming no value. */
   def requireOneToken(request: ApiRequest): Unit =
-    if request.params.count(_._1 == "token") > 1 then
+    if request.params.count((name, _) => name == "token") > 1 then
       throw new IllegalArgumentException("a request must not carry two parameters named token")
 
   private def urlEncodedLength(encoded: Vector[(String, String)]): Int =
@@ -157,7 +173,7 @@ private[mediawiki4s] object Pipeline:
       body: String,
       now: Instant
   ): Either[WikiError, ApiResponse] =
-    if status < 200 || status > 299 then
+    if !StatusCode(status).isSuccess then
       Left(HttpError(status, retryAfter.flatMap(HttpError.parseRetryAfter(_, now)), body))
     else
       Try(ujson.read(body)).toEither match
@@ -207,11 +223,11 @@ private[mediawiki4s] object Pipeline:
   ): Option[FiniteDuration] =
     val retryable = failure match
       case f if interrupted(f)                          => false
-      case HttpError(429, _, _)                         => true
+      case HttpError(TooManyRequests, _, _)             => true
       case e: ApiError if RefusedCodes(e.code)          => true
       case e: SttpClientException if failedToConnect(e) => true
       case _ if write                                   => false
-      case HttpError(status, _, _)                      => status >= 500 && status <= 599
+      case HttpError(status, _, _)                      => StatusCode(status).isServerError
       case e: SttpClientException                       => !unbuildable(e)
       case _: DecodeError                               => true
       case e: ApiError => e.code.startsWith("internal_api_error_DB")
@@ -229,14 +245,14 @@ private[mediawiki4s] object Pipeline:
     * the thread's interrupt flag set, which the retry loop checks.
     */
   private[api] def interrupted(failure: Throwable): Boolean =
-    @tailrec def go(current: Throwable, seen: Set[Throwable]): Boolean =
+    @tailrec def go(current: Option[Throwable], seen: Set[Throwable]): Boolean =
       current match
-        case null                                            => false
-        case _ if seen(current)                              => false
-        case _: InterruptedException                         => true
-        case _: java.nio.channels.ClosedByInterruptException => true
-        case _                                               => go(current.getCause, seen + current)
-    go(failure, Set.empty)
+        case None                                => false
+        case Some(c) if seen(c)                  => false
+        case Some(_: InterruptedException)       => true
+        case Some(_: ClosedByInterruptException) => true
+        case Some(c)                             => go(Option(c.getCause), seen + c)
+    go(Option(failure), Set.empty)
 
   /** Whether the failure ends a call that is being cancelled: an interrupt caused it
     * ([[interrupted]]), or, on a runtime that cancels by interrupt
@@ -270,8 +286,8 @@ private[mediawiki4s] object Pipeline:
     case e => e.getClass.getName
 
   private def seconds(delay: FiniteDuration): String =
-    if delay.toMillis % 1000 == 0 then delay.toSeconds.toString
-    else BigDecimal(delay.toMillis, 3).bigDecimal.stripTrailingZeros.toPlainString
+    if delay.toMillis % MillisPerSecond == 0 then delay.toSeconds.toString
+    else (BigDecimal(delay.toMillis) / MillisPerSecond).bigDecimal.stripTrailingZeros.toPlainString
 
   /** Logs `retryNotice` at level `INFO` through the logger of `WikiConfig.logWarning`. */
   private def logRetry(notice: String): Unit =
@@ -281,16 +297,15 @@ private[mediawiki4s] object Pipeline:
     * request was sent, under `ConnectException`, so the cause decides.
     */
   private def failedToConnect(e: SttpClientException): Boolean = e.cause match
-    case _: java.net.ConnectException | _: java.net.UnknownHostException |
-        _: java.net.NoRouteToHostException | _: java.net.PortUnreachableException |
-        _: java.net.http.HttpConnectTimeoutException =>
+    case _: ConnectException | _: UnknownHostException | _: NoRouteToHostException |
+        _: PortUnreachableException | _: HttpConnectTimeoutException =>
       true
     case _ => false
 
   /** A request sttp could not build fails the same way every time. */
   private def unbuildable(e: SttpClientException): Boolean = e.cause match
-    case _: java.net.MalformedURLException | _: java.net.URISyntaxException => true
-    case _                                                                  => false
+    case _: MalformedURLException | _: URISyntaxException => true
+    case _                                                => false
 
   /** The warning given once when a Wikimedia wiki is asked without an operator contact. */
   val ContactWarning: ApiMessage = ApiMessage(
@@ -330,6 +345,7 @@ private[mediawiki4s] final class Pipeline[F[_]](
   private type Failure = (Throwable, Option[FiniteDuration])
 
   private val monad: MonadError[F] = backend.monad
+  private given MonadError[F] = monad
   private val limiter: Limiter[F] = runtime.unsafeLimiter(config.maxConcurrent)
   private val writeLimiter: Limiter[F] = runtime.unsafeLimiter(1)
   private val lastWrite: Cell[F, Option[FiniteDuration]] = runtime.unsafeCell(None)
@@ -415,7 +431,7 @@ private[mediawiki4s] final class Pipeline[F[_]](
       case Transport.PostForm =>
         post.body(encoded, "utf-8").post(config.endpoint).followRedirects(false)
       case Transport.PostMultipart =>
-        val (token, others) = encoded.partition(_._1 == "token")
+        val (token, others) = encoded.partition((name, _) => name == "token")
         def text(pairs: Vector[(String, String)]) =
           pairs.map((name, value) => multipart(name, value))
         val files = request.files.map { f =>
@@ -431,12 +447,12 @@ private[mediawiki4s] final class Pipeline[F[_]](
     * wait that fails ends there, and what follows it does not run.
     */
   private def untilInterval: F[Unit] =
-    monad.flatMap(runtime.monotonic) { now =>
-      monad.flatMap(lastWrite.get) { last =>
-        val wait = last.fold(Duration.Zero)(_ + config.writeInterval - now)
-        if wait > Duration.Zero then runtime.sleep(wait) else monad.unit(())
-      }
-    }
+    for
+      now <- runtime.monotonic
+      last <- lastWrite.get
+      wait = last.fold(Duration.Zero)(_ + config.writeInterval - now)
+      _ <- if wait > Duration.Zero then runtime.sleep(wait) else monad.unit(())
+    yield ()
 
   /** Writes, and records when this write finished, whether it succeeded, failed or was cancelled.
     */
@@ -478,19 +494,18 @@ private[mediawiki4s] final class Pipeline[F[_]](
     * not caught.
     */
   private def once(http: Request[String]): F[Either[Failure, ApiResponse]] =
-    monad.flatMap(withSession(http)) { (request, epoch) =>
-      val sent: F[Either[Failure, Response[String]]] =
-        monad.handleError(monad.map(backend.send(request))(Right(_))) { case e: Exception =>
-          monad.unit(Left((e, None)))
-        }
-      monad.flatMap(sent) {
+    for
+      (request, epoch) <- withSession(http)
+      sent <- monad.handleError(monad.map(backend.send(request))(Right(_))) { case e: Exception =>
+        monad.unit(Left((e, None)))
+      }: F[Either[Failure, Response[String]]]
+      result <- sent match
         case Left(failure)   => monad.unit(Left(failure))
         case Right(response) =>
           monad.map(storeCookies(response, epoch)) { _ =>
             outcome(response, http.options.followRedirects)
           }
-      }
-    }
+    yield result
 
   /** The attempt with the session headers, and the epoch of the jar its `Cookie` header came from:
     * the jar is read once per attempt.

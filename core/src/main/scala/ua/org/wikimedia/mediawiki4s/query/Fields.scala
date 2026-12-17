@@ -1,7 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.query
 
 import java.time.Instant
+
 import scala.util.control.NonFatal
+
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 
 /** Which prop values make the server send a field. */
 enum Gate:
@@ -74,7 +77,8 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
         }.toVector
       case Some(other) => throw IllegalArgumentException(s"$key is not an array: ${show(other)}")
 
-  private def show(value: ujson.Value): String = value.toString.take(200)
+  /** A value as an error message shows it. */
+  private def show(value: ujson.Value): String = ApiResponse.shown(value)
 
   /** Joins two fragments of the same row, field by field. */
   def merge(earlier: Row, later: Row): Row =
@@ -191,7 +195,12 @@ object Fields:
   def computed[T](label: String & Singleton, gate: Gate)(
       read: ujson.Obj => T
   ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
-    single(label, gate, obj => reading(s"field $label")(read(obj)), (earlier, _) => earlier)
+    single(
+      label,
+      gate,
+      obj => reading(s"field $label")(read(obj)),
+      (earlier, _) => earlier
+    )
 
   /** The definition of a field of one kind: how a value of `A` read from a key becomes a cell of
     * `T`, and how two cells are joined.

@@ -78,7 +78,7 @@ object Crawler:
               s"${c.getClass.getSimpleName}: ${c.getMessage}"
             )
             throw CrawlError(
-              s"$what: cannot reach ${endpoint.toString}: ${Shown(reason, Shown.ListLength)}"
+              s"$what: cannot reach $endpoint: ${Shown(reason, Shown.ListLength)}"
             )
       if response.code.isRedirect then
         // only the host: a redirect's path or query may carry anything
