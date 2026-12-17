@@ -112,7 +112,6 @@ final case class FileUpload(logId: Long, pageId: Option[Long])
 object Finder:
 
   /** [[find]] with one reader, every read in turn. */
-
   def find(
       reader: SiteReader,
       sensitive: Sensitive,

@@ -105,20 +105,24 @@ class FanOutSpec extends AnyFlatSpec with Matchers:
 
   it should "leave the other jobs running when one fails" in {
     val started = CountDownLatch(2)
-    val failed = CountDownLatch(1)
+    val failing = CountDownLatch(1)
     val boom = IllegalStateException("x")
     val out = FanOut.each(Vector(0, 1, 2), None) { k =>
       if k == 0 then
         started.await(Patience, TimeUnit.SECONDS)
-        try throw boom
-        finally failed.countDown()
+        failing.countDown()
+        throw boom
       else
         started.countDown()
-        // Ends only after job 0 has failed: a cancelled job would be interrupted here.
-        failed.await(Patience, TimeUnit.SECONDS)
-        k
+        failing.await(Patience, TimeUnit.SECONDS)
+        // Still waiting while job 0's exception leaves it: a job cancelled by that failure would
+        // be interrupted within this wait, and say so.
+        try
+          val _ = CountDownLatch(1).await(Quiet, TimeUnit.MILLISECONDS)
+          "ran on"
+        catch case _: InterruptedException => "interrupted"
     }
-    out shouldBe Vector(Left(boom), Right(1), Right(2))
+    out shouldBe Vector(Left(boom), Right("ran on"), Right("ran on"))
   }
 
   it should "not hand a job's exception to the uncaught-exception handler" in {
