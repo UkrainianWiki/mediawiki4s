@@ -208,6 +208,9 @@ object OracleModules:
       .selections(binding, Set.empty)
       .filterNot(single => claimed.exists(sameClaim(_, single)))
 
+  /** The labels of a selection binding's units of its main form, in order. */
+  def labelsOf(binding: AnyRef): Vector[String] = selectionsOf(binding).map(Claims.label)
+
   private def sameClaim(one: Selection, other: Selection): Boolean =
     Claims.label(one) == Claims.label(other) && Claims.gate(one) == Claims.gate(other)
 
@@ -315,10 +318,15 @@ object OracleModules:
     */
   private def moreForms(meta: ModuleMeta, binding: AnyRef)(
       forms: ((Seeded, Selection) => Form)*
+  ): Seeded => Vector[ClaimUnit] = moreFormsOf(meta, binding, _ => true)(forms*)
+
+  /** [[moreForms]] for the selections whose label `only` keeps. */
+  private def moreFormsOf(meta: ModuleMeta, binding: AnyRef, only: String => Boolean)(
+      forms: ((Seeded, Selection) => Form)*
   ): Seeded => Vector[ClaimUnit] = seeded =>
     for
       form <- forms.toVector
-      single <- selectionsOf(binding)
+      single <- selectionsOf(binding) if only(Claims.label(single))
       built = form(seeded, single)
     yield ClaimUnit(
       meta.path,
@@ -444,6 +452,9 @@ object OracleModules:
   val ParamInfoModules: Vector[String] =
     Vector("main", RevisionsParams.meta.path, InfoParams.meta.path, LoginParams.meta.path)
 
+  /** The labels of `Parse.visibility`. */
+  val ParsedVisibility: Set[String] = Set("textdeleted", "textsuppressed")
+
   private val MainSlot = "main"
   private val Wikitext = "wikitext"
 
@@ -461,12 +472,25 @@ object OracleModules:
       params.fromtextSlot(MainSlot, ComparedText).fromcontentmodelSlot(MainSlot, Wikitext)
     case To => params.totextSlot(MainSlot, ComparedText).tocontentmodelSlot(MainSlot, Wikitext)
 
-  /** The revision of `state` (hidden in part) against its page's current revision. */
-  private def hiddenSide(state: StateId): (Seeded, Selection) => Form = (seeded, fields) =>
-    val hidden = seeded.revisions.collect { case (id, `state`) => id }.toVector match
-      case Vector(id) => id
-      case other      => throw IllegalStateException(s"not one revision of ${state.name}: $other")
-    callForm(Compare(fields, CompareParams().fromrev(hidden).totitle(target(seeded, state))))
+  /** The first revision of `from` against the first of `to`: each side's hidden flags (both orders
+    * of a pair), a deleted revision's `archive`, and `next` of a hidden revision (its page's
+    * current revision follows it).
+    */
+  private def compared(from: StateId, to: StateId): (Seeded, Selection) => Form =
+    (seeded, fields) =>
+      callForm(
+        Compare(
+          fields,
+          CompareParams().fromrev(revisionOf(seeded, from)).torev(revisionOf(seeded, to))
+        )
+      )
+
+  /** The first revision of `state`. */
+  private def revisionOf(seeded: Seeded, state: StateId): Long =
+    seeded.revisions
+      .collect { case (id, `state`) => id }
+      .minOption
+      .getOrElse(throw IllegalStateException(s"no revision of ${state.name}"))
 
   /** The wikitext `parse` is given: a link and a transclusion of seeded pages. */
   private def parsedText(seeded: Seeded): String =
@@ -620,6 +644,18 @@ object OracleModules:
             Parse.fromWikitext(parsedText(seeded), target(seeded, Catalogue.Missing), fields)
           )
         )
+      )
+      .plus(
+        moreFormsOf(ParseParams.meta, Parse, ParsedVisibility)(
+          // A revision whose text is hidden, and one whose text is suppressed: textdeleted and
+          // textsuppressed, for a reader who may see the text. Only the visibility's units: the
+          // others' answers would hold the flags with their own prop alone, and the gate check
+          // would read Gate.Always as a gate on those props.
+          (seeded, fields) =>
+            callForm(Parse(fields, ParseParams().oldid(revisionOf(seeded, Catalogue.TextHidden)))),
+          (seeded, fields) =>
+            callForm(Parse(fields, ParseParams().oldid(revisionOf(seeded, Catalogue.Suppressed))))
+        )
       ),
     selected(
       ExpandTemplatesParams.meta,
@@ -647,8 +683,17 @@ object OracleModules:
       callForm(Compare.revisions(sides.from, sides.to, fields))
     ).plus(
       moreForms(CompareParams.meta, Compare)(
-        hiddenSide(Catalogue.UserHidden),
-        hiddenSide(Catalogue.CommentHidden),
+        compared(Catalogue.UserHidden, Catalogue.CommentHidden),
+        compared(Catalogue.CommentHidden, Catalogue.UserHidden),
+        compared(Catalogue.TextHidden, Catalogue.Suppressed),
+        compared(Catalogue.Suppressed, Catalogue.TextHidden),
+        compared(Catalogue.DeletedPage, Catalogue.DeletedTextHidden),
+        compared(Catalogue.DeletedTextHidden, Catalogue.DeletedPage),
+        // The later ordinary revision against the earlier: `prev` of the one, `next` of the other.
+        (seeded, fields) =>
+          val sides = ordinaryRevisions(seeded)
+          callForm(Compare.revisions(sides.to, sides.from, fields))
+        ,
         (seeded, fields) =>
           callForm(
             Compare(

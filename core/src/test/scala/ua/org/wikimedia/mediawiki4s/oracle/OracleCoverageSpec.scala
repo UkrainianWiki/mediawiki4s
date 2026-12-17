@@ -107,19 +107,35 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     val forms = compare.map(unit => unit.request.params.map { case (name, _) => name }.toSet)
     val sides = Vector(
       Set("fromrev", "torev"),
-      Set("fromrev", "totitle"),
       Set("fromslots", "fromtext-main", "fromcontentmodel-main", "torev"),
       Set("toslots", "totext-main", "tocontentmodel-main", "fromrev")
     )
     for side <- sides do withClue(side)(forms.exists(side.subsetOf) shouldBe true)
-    val hidden = compare.flatMap(_.request.params.toMap.get("fromrev")).map(BindingValues.of)
-    hidden should contain allOf (Seq("21"), Seq("23"))
+    def pairs = compare.flatMap { unit =>
+      val sent = unit.request.params.toMap
+      for
+        from <- sent.get("fromrev").map(BindingValues.of)
+        to <- sent.get("torev").map(BindingValues.of)
+      yield (from, to)
+    }.distinct
+    pairs shouldBe Vector(
+      (Seq("11"), Seq("12")),
+      (Seq("21"), Seq("23")),
+      (Seq("23"), Seq("21")),
+      (Seq("25"), Seq("26")),
+      (Seq("26"), Seq("25")),
+      (Seq("31"), Seq("33")),
+      (Seq("33"), Seq("31")),
+      (Seq("12"), Seq("11"))
+    )
     compare.map(_.label).distinct.size * ComparedForms shouldBe compare.size
   }
 
-  it should "parse a page and a text" in {
+  it should "parse a page, a text, and a revision whose text is hidden or suppressed" in {
     val parse = byPath("parse").units(seeded)
     parse.exists(_.request.params.toMap.contains("page")) shouldBe true
+    parse.flatMap(_.request.params.toMap.get("oldid")).map(BindingValues.of).distinct shouldBe
+      Vector(Seq("25"), Seq("26"))
     parse.flatMap(_.request.params.toMap.get("title")).map(BindingValues.of).distinct shouldBe
       Vector(Seq(s"${Prefix}Missing"))
   }
@@ -428,8 +444,10 @@ object OracleCoverageSpec:
 
   val ReadModules = 27
 
-  /** The forms of `compare`: the ordinary page, the two hidden revisions, a text on either side. */
-  val ComparedForms = 5
+  /** The forms of `compare`: the ordinary page and the same reversed, three pairs of states in both
+    * orders, a text on either side.
+    */
+  val ComparedForms = 10
   val RevisionsExamples = 4
 
   private val ModulesPackage = "ua.org.wikimedia.mediawiki4s.modules"
@@ -543,7 +561,12 @@ object OracleCoverageSpec:
     21L -> Catalogue.UserHidden,
     22L -> Catalogue.OrdinaryPage,
     23L -> Catalogue.CommentHidden,
-    24L -> Catalogue.OrdinaryPage
+    24L -> Catalogue.OrdinaryPage,
+    25L -> Catalogue.TextHidden,
+    26L -> Catalogue.Suppressed,
+    31L -> Catalogue.DeletedPage,
+    32L -> Catalogue.DeletedPage,
+    33L -> Catalogue.DeletedTextHidden
   )
   val MissingUser = s"Oracle $Run nobody"
   val InvalidUser = s"Oracle $Run <invalid>"

@@ -62,6 +62,15 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     facts(answer(merged)).keys(path("query.pages[].touched")).absentIn shouldBe empty
   }
 
+  it should "count the absence of a key seen only without a prop value in answers without one" in {
+    // The key comes only in answers that send no prop value (the server's defaults): an answer
+    // with a value tells nothing, one without a value that lacks the key is an absence.
+    val noValue = answer(hiddenUser, props = Set.empty)
+    val withValue = answer(revisionsBody("""{"revid":5}"""), props = Set("ids"))
+    revisionFacts(noValue, withValue).keys(path("query.pages[].revisions[].user")).absentIn shouldBe
+      Set(Hidden -> Reader.Anonymous)
+  }
+
   it should "treat an empty value as present" in {
     val tags = facts(answer(hiddenUser)).keys(path("query.pages[].revisions[].tags"))
     tags.absentIn shouldBe empty

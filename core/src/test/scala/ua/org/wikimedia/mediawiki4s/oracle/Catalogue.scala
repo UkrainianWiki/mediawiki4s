@@ -60,6 +60,14 @@ object Catalogue:
     */
   val DeletedTextSuppressed: StateId = StateId("deleted text suppressed")
 
+  /** A deleted page of two revisions whose first revision is an IP address's edit (`anon`). */
+  val DeletedIpEdit: StateId = StateId("deleted ip edit")
+
+  /** A deleted page of two revisions whose first revision's user and comment were hidden before the
+    * deletion (`userhidden`, `commenthidden`).
+    */
+  val DeletedPartsHidden: StateId = StateId("deleted parts hidden")
+
   /** A file with two versions. */
   val FileTwoVersions: StateId = StateId("file with two versions")
 
@@ -109,7 +117,10 @@ object Catalogue:
   /** The states that label no kept row of a module with rows, each with the reason: their absences
     * are observed in a fixed row (`parse`, `compare`, `siteinfo`) or nowhere.
     */
-  val Unobserved: Map[StateId, String] = Map.empty
+  val Unobserved: Map[StateId, String] = Map(
+    Interwiki -> ("an interwiki title is answered under query.interwiki, beside the pages, and no " +
+      "module's rows are there (QueryRunSpec reads it as PageResult.Interwiki)")
+  )
 
   /** The states of the oracle's own accounts. */
   val Accounts: Set[StateId] = Set(Editor, Blocked, HiddenUser)
@@ -131,6 +142,8 @@ object Catalogue:
     DeletedPage,
     DeletedTextHidden,
     DeletedTextSuppressed,
+    DeletedIpEdit,
+    DeletedPartsHidden,
     FileTwoVersions,
     OldVersionDeleted,
     PerformerHidden,

@@ -96,8 +96,21 @@ final class Seeder(
         Suppress.Yes
       ),
       deletedPage(page("Deleted")),
-      deletedText(DeletedTextHidden, page("Deleted text hidden"), Suppress.No),
-      deletedText(DeletedTextSuppressed, page("Deleted text suppressed"), Suppress.Yes),
+      deletedFirst(DeletedTextHidden, page("Deleted text hidden"), editor, Seq(Hide.Content)),
+      deletedFirst(
+        DeletedTextSuppressed,
+        page("Deleted text suppressed"),
+        editor,
+        Seq(Hide.Content),
+        Suppress.Yes
+      ),
+      deletedFirst(DeletedIpEdit, page("Deleted IP edit"), anonymous, Seq.empty),
+      deletedFirst(
+        DeletedPartsHidden,
+        page("Deleted parts hidden"),
+        editor,
+        Seq(Hide.User, Hide.Comment)
+      ),
       hiddenLogEntry(PerformerHidden, page("Performer hidden"), Seq(Hide.User), Suppress.No),
       hiddenLogEntry(ActionHidden, page("Action hidden"), Seq(Hide.Content), Suppress.No),
       hiddenLogEntry(LogCommentHidden, page("Log comment hidden"), Seq(Hide.Comment), Suppress.No),
@@ -204,26 +217,41 @@ final class Seeder(
       case DeleteResult.Deleted(_, logId) => logId
       case other => throw IllegalStateException(s"$title was not deleted: $other")
 
+  private def deletedFirst(
+      state: StateId,
+      title: String,
+      firstBy: Wiki[Identity],
+      hide: Seq[Hide]
+  ): Made = deletedFirst(state, title, firstBy, hide, Suppress.No)
+
   private def deletedPage(title: String): Made =
     val revisions =
       Vector(save(editor, title, "First version."), save(editor, title, "Second version."))
     val log = deleted(title, revisions)
     made(DeletedPage, title, revisions) ++ Made.log(log, DeletedPage)
 
-  /** A page of two revisions whose first revision's text is hidden (and suppressed with
-    * `suppress`), then deleted: only the hidden revision is in `state`
-    * ([[Catalogue.DeletedTextHidden]] or [[Catalogue.DeletedTextSuppressed]]), the other one in
-    * [[Catalogue.DeletedPage]].
+  /** A page of two revisions whose first revision, saved by `firstBy`, has `hide` hidden (and
+    * suppressed with `suppress`; nothing is hidden when `hide` is empty), then deleted: only the
+    * first revision is in `state` ([[Catalogue.DeletedTextHidden]],
+    * [[Catalogue.DeletedTextSuppressed]], [[Catalogue.DeletedIpEdit]] or
+    * [[Catalogue.DeletedPartsHidden]]), the other one in [[Catalogue.DeletedPage]].
     */
-  private def deletedText(state: StateId, title: String, suppress: Suppress): Made =
-    val first = save(editor, title, "The revision whose text is hidden before the deletion.")
+  private def deletedFirst(
+      state: StateId,
+      title: String,
+      firstBy: Wiki[Identity],
+      hide: Seq[Hide],
+      suppress: Suppress
+  ): Made =
+    val first = save(firstBy, title, "The first revision, before the deletion.")
     val current = save(editor, title, "The current revision.")
-    val params = RevisionDeleteParams(Type.Revision, Seq(first.toString))
-      .target(title)
-      .hide(Hide.Content)
-      .suppress(suppress)
-      .reason(Reason)
-    done(title, admin.call(RevisionDelete(params)))
+    if hide.nonEmpty then
+      val params = RevisionDeleteParams(Type.Revision, Seq(first.toString))
+        .target(title)
+        .hide(hide*)
+        .suppress(suppress)
+        .reason(Reason)
+      done(title, admin.call(RevisionDelete(params)))
     deleted(title, Vector(first, current))
     made(state, title, Vector(first)) ++
       Made(Map.empty, Map(current -> DeletedPage), Map.empty, Map.empty)

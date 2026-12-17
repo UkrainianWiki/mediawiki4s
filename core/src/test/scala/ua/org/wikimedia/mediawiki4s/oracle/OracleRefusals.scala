@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import ua.org.wikimedia.mediawiki4s.modules.Compare
+
 /** A request the server is expected to refuse: its module, reader, shape and the `ApiError` code,
   * with the reason.
   */
@@ -30,6 +32,8 @@ object OracleRefusals:
 
   private val PermissionDenied = "permissiondenied"
   private val InvalidParamMix = "invalidparammix"
+  private val MissingContent = "missingcontent"
+  private val NoSuchRevId = "nosuchrevid"
 
   /** `alldeletedrevisions` needs `deletedhistory`, which an anonymous reader lacks
     * (`ApiQueryAllDeletedRevisions::run`, `checkUserRightsAny`).
@@ -58,7 +62,35 @@ object OracleRefusals:
 
   private val AllReaders = Reader.values.toVector
 
+  /** `compare` of a revision whose text the reader may not see: the text hidden from an anonymous
+    * reader, the text suppressed from a sysop (`ApiComparePages::execute`, `missingcontent`, for
+    * every selection: the binding does not ask for a side's text, the server loads it for the diff
+    * whatever the props).
+    */
+  private val HiddenText = "a side's text is hidden from the reader (TextHidden, Suppressed)"
+
+  /** `compare` of a deleted revision, which only a reader with `deletedtext` or `undelete` finds
+    * (`ApiComparePages::getRevisionById`).
+    */
+  private val Archived = "a side is a deleted revision, which an anonymous reader cannot find"
+
+  /** `parse` of a revision whose text is hidden from the reader (`ApiParse::execute`, its `oldid`
+    * branch, `permissiondenied`): hidden from an anonymous reader, suppressed from a sysop.
+    */
+  private val ParsedHidden =
+    "the revision's text is hidden from the reader (TextHidden, Suppressed)"
+
+  private val compared: Vector[Shape] = OracleModules.labelsOf(Compare).map(Shape.Unit(_))
+
+  private val parsedVisibility: Vector[Shape] =
+    OracleModules.ParsedVisibility.toVector.sorted.map(Shape.Unit(_))
+
   val entries: Vector[ExpectedRefusal] = Vector(
+    each("compare", MissingContent, HiddenText)(Reader.Anonymous, Reader.Sysop)(compared*),
+    each("compare", NoSuchRevId, Archived)(Reader.Anonymous)(compared*),
+    each("parse", PermissionDenied, ParsedHidden)(Reader.Anonymous, Reader.Sysop)(
+      parsedVisibility*
+    ),
     each("query+alldeletedrevisions", PermissionDenied, DeletedHistory)(Reader.Anonymous)(
       Shape.AllValues,
       Shape.Example(0),

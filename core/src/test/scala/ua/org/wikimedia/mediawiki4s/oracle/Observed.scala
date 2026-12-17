@@ -147,6 +147,10 @@ object Observed:
   private def counted(seen: Seq[Seen]): Seq[Seen] =
     seen.filter(s => !s.answer.isExample && !s.answer.isBaseline)
 
+  /** The (state, reader) pairs of the rows that lack the key, in the counted answers that sent a
+    * value the key was present with, or, for a key present only in answers that sent no value (a
+    * request whose prop the server fills with its defaults), in the counted answers that sent none.
+    */
   private def absences(
       path: KeyPath,
       presentWith: Set[String],
@@ -156,7 +160,10 @@ object Observed:
   ): Set[(StateId, Reader)] =
     keyUnder(path, rows).fold(Set.empty[(StateId, Reader)]) { last =>
       counted(seen)
-        .filter(s => s.answer.props.exists(presentWith.contains))
+        .filter(s =>
+          if presentWith.isEmpty then s.answer.props.isEmpty
+          else s.answer.props.exists(presentWith.contains)
+        )
         .flatMap { s =>
           parents(s.answer, path, rows, seeded)
             .filterNot(_.obj.value.contains(last))

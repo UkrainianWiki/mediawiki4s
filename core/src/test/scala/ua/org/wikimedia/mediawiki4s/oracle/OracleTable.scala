@@ -15,34 +15,19 @@ object OracleTable:
   /** Props of `parse` and `expandtemplates` without fields (CLAUDE.md, "Known gaps"). */
   private val PropWithoutFields = "a prop without fields (a known gap): the raw tier has it"
 
+  private val TemporaryAccount = "an action of a temporary account (temporary accounts are off)"
+
   private def unread(module: String, reason: String)(paths: String*): Vector[Accepted] =
     paths.toVector.map(Accepted.Unread(module, _, reason))
 
-  private val compare: Vector[Accepted] =
-    for
-      side <- Vector("from", "to")
-      key <- Vector(
-        "id",
-        "revid",
-        "ns",
-        "title",
-        "size",
-        "timestamp",
-        "user",
-        "userid",
-        "comment",
-        "parsedcomment"
-      )
-    yield OmissionNotSeeded(
-      "compare",
-      s"$side$key",
-      s"compare.$side$key",
-      s"a side given as a text (${side}text), not a revision",
-      "ApiComparePages::setVals"
-    )
-
   private val expandTemplates: Vector[Accepted] =
-    unread("expandtemplates", PropWithoutFields)(
+    PresenceNotSeeded(
+      "expandtemplates",
+      "ttl",
+      "expandtemplates.ttl",
+      "an expansion whose frame has a time to live: only an extension's parser function sets one " +
+        "(stock MediaWiki calls PPFrame::setTTL nowhere)"
+    ) +: unread("expandtemplates", PropWithoutFields)(
       "expandtemplates.encodedjsconfigvars",
       "expandtemplates.jsconfigvars",
       "expandtemplates.modules",
@@ -52,29 +37,7 @@ object OracleTable:
     )
 
   private val paramInfo: Vector[Accepted] =
-    Vector(
-      OmissionNotSeeded(
-        "paraminfo",
-        "row",
-        "paraminfo.modules[].group",
-        "the main module",
-        "ApiParamInfo::getModuleInfo"
-      ),
-      OmissionNotSeeded(
-        "paraminfo",
-        "row",
-        "paraminfo.modules[].generator",
-        "a module that is not a generator",
-        "ApiQueryGeneratorBase::getHelpFlags"
-      ),
-      OmissionNotSeeded(
-        "paraminfo",
-        "row",
-        "paraminfo.modules[].readrights",
-        "a module that needs no read rights",
-        "ApiBase::getHelpFlags"
-      )
-    ) ++ Vector("source", "sourcename", "licensetag", "licenselink").map { key =>
+    Vector("source", "sourcename", "licensetag", "licenselink").map { key =>
       OmissionNotSeeded(
         "paraminfo",
         "row",
@@ -104,16 +67,10 @@ object OracleTable:
     ) ++ unread("paraminfo", NoField)("paraminfo.modules[].parameters[].info")
 
   private val parse: Vector[Accepted] =
-    Vector(
-      OmissionNotSeeded(
-        "parse",
-        "revid",
-        "parse.revid",
-        "a parse of a given text, without a page or revision",
-        "ApiParse::execute"
-      ),
-      NoneByValue("parse", "pageid", "parse.pageid", "ApiParse::execute")
-    ) ++ unread("parse", PropWithoutFields)(
+    Vector(NoneByValue("parse", "pageid", "parse.pageid", "ApiParse::execute")) ++ unread(
+      "parse",
+      PropWithoutFields
+    )(
       "parse.categorieshtml",
       "parse.encodedjsconfigvars",
       "parse.headhtml",
@@ -168,12 +125,18 @@ object OracleTable:
         "a deleted revision whose user or comment is hidden",
         RevisionInfo
       )
-    } ++ Vector(unknownParent("query+alldeletedrevisions", rows, RevisionInfo)) ++
+    } ++ Vector(
+      unknownParent("query+alldeletedrevisions", rows, RevisionInfo),
+      PresenceNotSeeded("query+alldeletedrevisions", "temp", s"$rows.temp", TemporaryAccount)
+    ) ++
       slotKeys("query+alldeletedrevisions", rows)
 
   private val allRevisions: Vector[Accepted] =
     val rows = "query.allrevisions[].revisions[]"
-    unknownParent("query+allrevisions", rows, RevisionInfo) +: slotKeys("query+allrevisions", rows)
+    Vector(
+      unknownParent("query+allrevisions", rows, RevisionInfo),
+      PresenceNotSeeded("query+allrevisions", "temp", s"$rows.temp", TemporaryAccount)
+    ) ++ slotKeys("query+allrevisions", rows)
 
   /** The block details and account keys of `users` and `allusers` rows. */
   private def accountKeys(module: String, rows: String)(keys: String*): Vector[Accepted] =
@@ -208,7 +171,7 @@ object OracleTable:
         OmissionNotSeeded(module, label, s"$rows.$key", state, ImageInfo)
       }
     def absent(state: String)(labels: String*): Vector[Accepted] =
-      labels.toVector.map(label => PresenceNotSeeded(module, label, rows, state))
+      labels.toVector.map(label => PresenceNotSeeded(module, label, s"$rows.$label", state))
     omitted("a file version whose file is missing")(
       "timestamp" -> "timestamp",
       "bytes" -> "size",
@@ -291,13 +254,18 @@ object OracleTable:
       NoneByValue("query+langlinks", label, s"$rows.$label", "ApiQueryLangLinks::execute")
     }
 
-  private val TemporaryAccount = "an action of a temporary account (temporary accounts are off)"
-
   private val logEvents: Vector[Accepted] =
-    Vector(PresenceNotSeeded("query+logevents", "temp", "query.logevents[]", TemporaryAccount))
+    Vector(
+      PresenceNotSeeded("query+logevents", "temp", "query.logevents[].temp", TemporaryAccount)
+    )
 
   private val recentChanges: Vector[Accepted] =
-    PresenceNotSeeded("query+recentchanges", "temp", "query.recentchanges[]", TemporaryAccount) +:
+    PresenceNotSeeded(
+      "query+recentchanges",
+      "temp",
+      "query.recentchanges[].temp",
+      TemporaryAccount
+    ) +:
       Vector(
         "newpage" -> "new",
         "redirect" -> "redirect",
@@ -316,7 +284,7 @@ object OracleTable:
   private val revisions: Vector[Accepted] =
     val rows = "query.pages[].revisions[]"
     Vector(
-      PresenceNotSeeded("query+revisions", "temp", rows, TemporaryAccount),
+      PresenceNotSeeded("query+revisions", "temp", s"$rows.temp", TemporaryAccount),
       unknownParent("query+revisions", rows, RevisionInfo)
     ) ++ slotKeys("query+revisions", rows)
 
@@ -331,35 +299,46 @@ object OracleTable:
       PresenceNotSeeded(
         "query+search",
         "redirecttitle",
-        "query.search[]",
+        "query.search[].redirecttitle",
         "a hit matched through a redirect"
       ),
       PresenceNotSeeded(
         "query+search",
         "redirectsnippet",
-        "query.search[]",
+        "query.search[].redirectsnippet",
         "a hit matched through a redirect"
       ),
       PresenceNotSeeded(
         "query+search",
         "sectiontitle",
-        "query.search[]",
+        "query.search[].sectiontitle",
         "a hit matched in a section"
       ),
       PresenceNotSeeded(
         "query+search",
         "sectionsnippet",
-        "query.search[]",
+        "query.search[].sectionsnippet",
         "a hit matched in a section"
       ),
       PresenceNotSeeded(
         "query+search",
         "extensiondata",
-        "query.search[]",
+        "query.search[].extensiondata",
         "a search engine that adds extension data (the stock engine adds none)"
+      ),
+      PresenceNotSeeded(
+        "query+search",
+        OracleModules.Answers,
+        "query.searchinfo.approximate_totalhits",
+        "a search engine whose total is an estimate (the stock engine counts its hits)"
+      ),
+      OmissionNotSeeded(
+        "query+search",
+        OracleModules.Answers,
+        "query.searchinfo.totalhits",
+        "a search engine that does not count its hits (ISearchResultSet::getTotalHits null)",
+        "ApiQuerySearch::run"
       )
-    ) ++ unread("query+search", "read by Search.answers, not by a field of a row")(
-      "query.searchinfo"
     )
 
   private val siteInfo: Vector[Accepted] =
@@ -464,7 +443,6 @@ object OracleTable:
 
   val entries: Vector[Accepted] =
     Vector(
-      compare,
       expandTemplates,
       paramInfo,
       parse,

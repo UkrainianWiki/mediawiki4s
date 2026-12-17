@@ -176,6 +176,37 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
         }
       }
 
+    // The deleted pages whose first revision is an IP address's edit, or has its user and comment
+    // hidden: the archive keeps both.
+    for (state, flags) <- Vector(
+        Catalogue.DeletedIpEdit -> Vector("anon"),
+        Catalogue.DeletedPartsHidden -> Vector("userhidden", "commenthidden")
+      )
+    do
+      withClue(state) {
+        val first = seeded.revisions.collect { case (id, `state`) => id }.toVector match
+          case Vector(id) => id
+          case other      => fail(s"not one revision of $state: $other")
+        val archived = admin
+          .request(
+            ApiRequest(
+              "query",
+              "prop" -> Multi(Seq("deletedrevisions")),
+              "titles" -> Multi(Seq(only(state))),
+              "drvprop" -> Multi(Seq("ids", "user", "comment"))
+            )
+          )
+          .body("query")("pages")(0)("deletedrevisions")
+          .arr
+          .toVector
+          .map(_.obj)
+        archived should have size 2
+        archived
+          .find(_("revid").num.toLong == first)
+          .map(row => flags.filter(row.contains)) shouldBe
+          Some(flags)
+      }
+
     val hiddenUser =
       seeded.revisions.collect { case (id, Catalogue.UserHidden) => id }.toVector match
         case Vector(id) => id
