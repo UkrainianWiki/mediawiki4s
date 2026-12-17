@@ -115,6 +115,32 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
       }
   }
 
+  it should "leave out of every reader's AllValues request the values refused over several pages" in {
+    val module = byPath("query+info")
+    val wire = module.propParameter.getOrElse(fail("no prop parameter"))
+    module.excludedValues shouldBe Set("preloadcontent", "editintro")
+    for reader <- Reader.values do
+      withClue(reader) {
+        val values = module
+          .allValues(seeded, reader)
+          .flatMap(_.params.toMap.get(wire))
+          .map(BindingValues.of)
+          .getOrElse(fail("no AllValues request"))
+        values should contain noneOf ("preloadcontent", "editintro")
+        values should contain("protection")
+      }
+  }
+
+  it should "exclude no value a selection of its binding needs" in {
+    for module <- OracleModules.all; unit <- module.units(seeded) do
+      unit.gate match
+        case Some(Gate.AnyOf(props)) =>
+          withClue(s"${module.path} ${unit.label}") {
+            props.filterNot(module.excludedValues) should not be empty
+          }
+        case _ => ()
+  }
+
   it should "restrict no value the module's snapshot lacks" in {
     for module <- OracleModules.all do
       withClue(module.path) {

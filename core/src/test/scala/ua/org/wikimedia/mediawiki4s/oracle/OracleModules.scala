@@ -80,6 +80,15 @@ object OracleModules:
   private def restrictedOf(meta: ModuleMeta): Set[String] =
     Restricted.getOrElse(meta.path, Set.empty)
 
+  /** The prop values the server refuses, for every reader, in a request of several pages, by
+    * module: `inprop=preloadcontent` and `editintro` (`ApiQueryInfo.php:262-269`,
+    * `apierror-info-singlepagerevision`, `invalidparammix`). No field of `Info` needs them.
+    */
+  private val Excluded: Map[String, Set[String]] =
+    Map(InfoParams.meta.path -> Set("preloadcontent", "editintro"))
+
+  private def excludedOf(meta: ModuleMeta): Set[String] = Excluded.getOrElse(meta.path, Set.empty)
+
   /** A request and the binding's decoder over a whole answer body. */
   private final case class Form(request: ApiRequest, decode: ujson.Value => Any)
 
@@ -151,11 +160,12 @@ object OracleModules:
       baseline = baseline,
       allValues = (seeded, reader) =>
         val values = valuesOf(meta.path, binding).filterNot(value =>
-          reader == Reader.Anonymous && restrictedOf(meta)(value)
+          excludedOf(meta)(value) || reader == Reader.Anonymous && restrictedOf(meta)(value)
         )
         Some(form(seeded, union(selectionsOf(binding))).request.param(wire, Multi(values)))
       ,
       restrictedValues = restrictedOf(meta),
+      excludedValues = excludedOf(meta),
       targets = targets,
       targetParams = targetParams
     )
@@ -180,6 +190,7 @@ object OracleModules:
       baseline = baseline,
       allValues = (_, _) => None,
       restrictedValues = Set.empty,
+      excludedValues = Set.empty,
       targets = targets,
       targetParams = targetParams
     )
