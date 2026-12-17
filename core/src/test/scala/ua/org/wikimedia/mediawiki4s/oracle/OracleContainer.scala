@@ -1,0 +1,48 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import java.time.Instant
+
+import sttp.client4.DefaultSyncBackend
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.{ContainerWiki, Wiki}
+
+/** The response oracle on the container's wiki: a seeding and the three readers. Every call checks
+  * the sitename ([[ContainerWiki.requireExampleWiki]]) before its first login or write.
+  */
+object OracleContainer:
+
+  private def loggedIn(credentials: Credentials): Wiki[Identity] =
+    val wiki = ContainerWiki.wiki()
+    ContainerWiki.requireExampleWiki(wiki)
+    wiki.session.login(credentials)
+    wiki
+
+  /** `ExampleAdmin` with the account's own password: a full session of the `suppress` group. Its
+    * bot password lacks `hideuser` (reading a hidden account) and `suppressionlog` (the suppression
+    * log): no grant of the bot password holds them.
+    */
+  private def admin(): Wiki[Identity] = loggedIn(ContainerWiki.account)
+
+  /** Seeds a run named by the current second. */
+  def seed(): Seeded =
+    val anonymous = Wiki(ContainerWiki.config.copy(anonymousWrites = true), DefaultSyncBackend())
+    Seeder(
+      admin(),
+      anonymous,
+      loggedIn(ContainerWiki.oracle),
+      loggedIn(ContainerWiki.oracleBlocked),
+      loggedIn(ContainerWiki.oracleHidden)
+    ).seed(Instant.now.getEpochSecond.toString)
+
+  /** The three readers: a wiki that never logged in, the sysop `ExamplePatroller` (bot password)
+    * and the oversighter `ExampleAdmin` ([[admin]]).
+    */
+  def readers(): Map[Reader, Wiki[Identity]] =
+    val anonymous = ContainerWiki.wiki()
+    ContainerWiki.requireExampleWiki(anonymous)
+    Map(
+      Reader.Anonymous -> anonymous,
+      Reader.Sysop -> loggedIn(ContainerWiki.patroller),
+      Reader.Suppressor -> admin()
+    )
