@@ -328,8 +328,9 @@ object GeneratedSetBehaviours:
     * character, anything else itself, as the generator reads them.
     */
   private lazy val openLines: Vector[(Pattern, Pattern)] =
-    val stream = Option(getClass.getResourceAsStream("/open-enums.tsv"))
-      .getOrElse(throw IllegalArgumentException("open-enums.tsv is not on the test classpath"))
+    val found = Option(getClass.getResourceAsStream("/open-enums.tsv"))
+    require(found.isDefined, "open-enums.tsv is not on the test classpath")
+    val stream = found.get
     val text =
       try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
       finally stream.close()

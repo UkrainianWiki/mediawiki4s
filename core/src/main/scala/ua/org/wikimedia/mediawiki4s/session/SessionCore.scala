@@ -499,8 +499,8 @@ private[mediawiki4s] final class SessionCore[F[_]](
           case Move.StartOver      => monad.map(start)(again => Left((again, rounds, restarts + 1)))
           case Move.Ask(challenge) =>
             for
-              answer <- monad.suspend(respond(challenge))
-              request <- answer match
+              reply <- monad.suspend(respond(challenge))
+              request <- reply match
                 case Answer.Abort =>
                   monad.error[ApiRequest](LoginFailed("Aborted", Some(challenge.name)))
                 case Answer.Submit(fields) => read(ClientLogin.continueRequest(fields, token))
