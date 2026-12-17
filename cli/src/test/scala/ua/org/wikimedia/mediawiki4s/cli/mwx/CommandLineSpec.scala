@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
+import org.scalactic.Prettifier
 import org.scalatest.EitherValues
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -181,8 +182,59 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
     parse("__complete", "bash", "x").isLeft shouldBe true
   }
 
+  it should "keep the action with --help after it" in {
+    val line = parsed("query", "list=allpages", "--help")
+    line.command shouldBe Command.Action("query", words("list=allpages"))
+    line.options.help shouldBe true
+  }
+
+  it should "skip -o's value in the scan for unknown options, also when it starts with -" in {
+    error("query", "-o", "-table").message shouldBe "unknown output -table"
+  }
+
+  it should "never show a typed secret in an invocation's text or a test failure's" in {
+    val action = parsed("login", "lgname=ExampleBot", "lgpassword=v4lue-on-the-line")
+    action.toString should not include "v4lue"
+    action.toString should include("Param{lgname,Some(ExampleBot)}")
+    Prettifier.default(action) should not include "v4lue"
+    Prettifier.default(Right(action)) should not include "v4lue"
+    val request =
+      parsed("request", "action=login&lgname=ExampleBot&lg%70assword=v4lue&lgtoken=t0ken")
+    request.toString should not include "v4lue"
+    request.toString should not include "t0ken"
+    request.toString should include("lg%70assword=<redacted>")
+    request.toString should include("lgname=ExampleBot")
+    Prettifier.default(request) should not include "v4lue"
+    Prettifier.default(Right(request)) should not include "v4lue"
+  }
+
+  it should "keep the plain text of the other commands" in {
+    parsed("whoami").command.toString shouldBe "WhoAmI"
+    parsed("examples", "query+allpages").command.toString shouldBe "Examples(query+allpages)"
+    parsed("request", "-").command.toString shouldBe "Request{None}"
+  }
+
+  "Io.terminal" should "ask isTerminal where the console has it, else its presence" in {
+    Io.terminal(Some(CommandLineSpec.Answering(false)), classOf[CommandLineSpec.Answering]) shouldBe
+      false
+    Io.terminal(Some(CommandLineSpec.Answering(true)), classOf[CommandLineSpec.Answering]) shouldBe
+      true
+    Io.terminal(Some(CommandLineSpec.Silent()), classOf[CommandLineSpec.Silent]) shouldBe true
+    Io.terminal(Option.empty[CommandLineSpec.Silent], classOf[CommandLineSpec.Silent]) shouldBe
+      false
+  }
+
   "Io.width" should "come from COLUMNS, else 100" in {
     Io.width(Map("COLUMNS" -> "60")) shouldBe 60
     Io.width(Map("COLUMNS" -> "wide")) shouldBe Io.DefaultWidth
     Io.width(Map.empty) shouldBe 100
   }
+
+object CommandLineSpec:
+
+  /** A console of JDK 22 and later, which says whether it is a terminal. */
+  final class Answering(answer: Boolean):
+    def isTerminal(): Boolean = answer
+
+  /** A console of an earlier JDK, without `isTerminal`. */
+  final class Silent

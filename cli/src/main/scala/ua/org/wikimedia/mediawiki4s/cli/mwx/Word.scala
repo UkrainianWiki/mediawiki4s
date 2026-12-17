@@ -6,6 +6,12 @@ enum Word:
   /** A parameter of the request: `name=value`, or a bare `name` (`value` `None`). */
   case Param(name: String, value: Option[String])
 
+  /** The word, the value of a secret by name (`ApiRequest.isSecret`) shown as `<redacted>`; a name
+    * the docs mark sensitive is not known here, and the reader refuses it from the line.
+    */
+  override def toString: String = this match
+    case Param(name, value) => s"Param{$name,${value.map(Redact.shown(name, _, Set.empty))}}"
+
 object Word:
 
   private val NameEnd = '='

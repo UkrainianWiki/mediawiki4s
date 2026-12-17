@@ -50,6 +50,14 @@ class ReplaySpec extends AnyFlatSpec with Matchers with EitherValues:
     )
   }
 
+  it should "read a query string copied from an address" in {
+    val expected = Vector("list" -> ParamValue.Multi(Seq("allpages")))
+    read("?action=query&list=allpages").value.params shouldBe expected
+    read("https://example.org/w/api.php?action=query&list=allpages").value.params shouldBe expected
+    read("http://localhost:8080/api.php?action=query&list=allpages").value.params shouldBe expected
+    error("https://example.org/w/api.php").message shouldBe "the query string has no action"
+  }
+
   it should "refuse a query without an action" in {
     error("list=allpages").message shouldBe "the query string has no action"
     error("action=&list=allpages").message shouldBe "the query string has no action"

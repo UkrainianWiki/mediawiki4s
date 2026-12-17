@@ -33,11 +33,7 @@ final case class Replayed(
     * `Replayed(`, so ScalaTest's prettifier prints this text and not the raw fields.
     */
   override def toString: String =
-    val shown = params.map { (name, value) =>
-      val hidden = ApiRequest.isSecret(name) || secrets(name)
-      s"($name,${if hidden then ApiRequest.Redacted else value})"
-    }
-    s"Replayed{$action,${shown.mkString("Vector(", ", ", ")")},$dropped,$maxLag,$secrets}"
+    s"Replayed{$action,${Redact.params(params, secrets)},$dropped,$maxLag,$secrets}"
 
 /** Replays a request from its query string (`action=edit&title=…`, as a log or a trace shows it).
   */
@@ -50,18 +46,22 @@ object Replay:
   /** The parameter that configures the wiki's `maxLag` instead of going out. */
   val MaxLagName: String = "maxlag"
 
+  private val WebSchemes = Vector("http://", "https://")
+  private val QueryStart = '?'
+
   /** The values a log shows for a secret, which the environment's value replaces. */
   private val Placeholders = Set("", ApiRequest.Redacted)
 
-  /** The request of `query`, read as `Query.parse` reads the help's examples: its first non-empty
-    * `action` (refused without one), its parameters without any `action`, without those the library
-    * sets itself (listed in `dropped`) and without `maxlag` (in `maxLag`, a whole number). A secret
-    * (by name, or marked sensitive in the docs) whose value is `""` or `<redacted>` takes the value
-    * of `MWX_{NAME}` (refused when unset); any other value of a secret is refused, the message
-    * naming the parameter and never its value.
+  /** The request of `query` (a query string, or an address with one after `?`), read as
+    * `Query.parse` reads the help's examples: its first non-empty `action` (refused without one),
+    * its parameters without any `action`, without those the library sets itself (listed in
+    * `dropped`) and without `maxlag` (in `maxLag`, a whole number). A secret (by name, or marked
+    * sensitive in the docs) whose value is `""` or `<redacted>` takes the value of `MWX_{NAME}`
+    * (refused when unset); any other value of a secret is refused, the message naming the parameter
+    * and never its value.
     */
   def read(query: String, facts: Facts, env: Map[String, String]): Either[UsageError, Replayed] =
-    val pairs = Query.parse(query.strip, facts.docs)
+    val pairs = Query.parse(queryOf(query.strip), facts.docs)
     val action = pairs.collectFirst {
       case (Layout.ActionName, ParamValue.Single(name)) if name.nonEmpty => name
     }
@@ -83,6 +83,16 @@ object Replay:
         read.collect { case (param, _, true) => param }.toSet
       )
     }
+
+  /** The query string of a text copied from an address: what follows the first `?` of an `http` or
+    * `https` address (nothing when it has none), or the text without a leading `?`.
+    */
+  private def queryOf(text: String): String =
+    if WebSchemes.exists(text.startsWith) then
+      text.indexOf(QueryStart) match
+        case -1 => ""
+        case at => text.substring(at + 1)
+    else text.stripPrefix(QueryStart.toString)
 
   /** The value as the pipeline sends it. */
   private[mwx] def wire(value: ParamValue): String = value match

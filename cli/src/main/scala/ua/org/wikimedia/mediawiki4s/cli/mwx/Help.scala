@@ -58,13 +58,22 @@ object Help:
       Vector("") ++ HelpLayout.section(
         s"actions ($set)",
         HelpLayout.columns(
-          sets(set).map(doc => doc.path -> doc.description.fold("")(d => firstSentence(d.plain))),
+          sets(set).map { doc =>
+            val about = doc.description.fold("")(d => firstSentence(d.plain))
+            doc.path -> (if shadowed(doc.path) then s"${replayOf(doc.path)}: $about" else about)
+          },
           inner
         )
       )
     }
     usage ++ Vector("") ++ HelpLayout.section("commands", HelpLayout.columns(commands, inner)) ++
       Vector("") ++ HelpLayout.section("options", HelpLayout.columns(options, inner)) ++ actions
+
+  /** Whether a command of the tool has the action's name, so that only a replay reaches it. */
+  private def shadowed(action: String): Boolean = CommandLine.Commands.contains(action)
+
+  private def replayOf(action: String): String =
+    s"through $Program ${CommandLine.RequestName} '${Layout.ActionName}=$action&...'"
 
   private def optionCell(option: ToolOption): String =
     val names = option.short.fold(option.flag)(short => s"-$short, ${option.flag}")
@@ -73,25 +82,31 @@ object Help:
   /** The help of `action` with its words: the action's description, then one section per module the
     * words select (the action, each selected module, `main`) listing each parameter with its kind,
     * values, default, limits, whether it is required, deprecated or secret, and the first sentence
-    * of its description. An unknown action, or a selecting word's value the docs do not know, is
-    * refused with the nearest names.
+    * of its description. An unknown action is refused with the nearest names, and so is a selecting
+    * word's value the docs do not know, unless `allowUnknown` (`--unknown`). An action that a
+    * command of the tool shadows (`help`) is named with the replay that reaches it.
     */
   def forLine(
       action: String,
       words: Vector[Word],
       facts: Facts,
-      width: Int
+      width: Int,
+      allowUnknown: Boolean
   ): Either[UsageError, Vector[String]] =
     facts.action(action) match
       case None =>
         Left(UsageError(s"unknown action $action", Suggest.nearest(action, facts.actions)))
       case Some(doc) =>
-        ParamReader.layout(action, words, facts, allowUnknown = false).map { layout =>
+        ParamReader.layout(action, words, facts, allowUnknown).map { layout =>
           val about = doc.description.fold(Vector.empty[String])(d => text(d.plain, width))
           val sections = layout.owners.flatMap(owner =>
             Vector("") ++ HelpLayout.section(title(owner), parameters(owner, width))
           )
-          (s"$Program $action" +: about) ++ sections
+          val reach = Vector(
+            s"the command $Program $action is the tool's own: run the action ${replayOf(action)}"
+          )
+            .filter(_ => shadowed(action))
+          (s"$Program $action" +: (reach ++ about)) ++ sections
         }
 
   private def title(owner: Owner): String =
@@ -178,8 +193,9 @@ object Help:
   /** The recorded examples of the module at `path`, each as a command line (values quoted for a
     * POSIX shell when needed) with its description and, with `printCode`, the request as Scala code
     * (`Snippet.render`, secrets redacted). The parameters the library sets itself are left out, and
-    * a secret is named with its variable instead of its value. An unknown path is refused with the
-    * nearest paths.
+    * a secret is named with its variable instead of its value. An example of an action that a
+    * command of the tool shadows (`help`), or without an action, is a replay of its query (`mwx
+    * request '…'`). An unknown path is refused with the nearest paths.
     */
   def examples(
       path: String,
@@ -213,7 +229,7 @@ object Help:
     params.collectFirst {
       case (Layout.ActionName, ParamValue.Single(action)) if action.nonEmpty => action
     } match
-      case None         => s"$Program ${CommandLine.RequestName} ${quote(doc.query)}" +: about
+      case None         => replay(doc.query) +: about
       case Some(action) =>
         val kept = params.filterNot((name, _) => name == Layout.ActionName || Replay.Dropped(name))
         val layout =
@@ -221,16 +237,25 @@ object Help:
         def secret(name: String) = ParamReader.secret(name, layout.lookup(name).map(_.doc))
         val secrets = kept.filter((name, _) => secret(name))
         val words = kept.filterNot((name, _) => secret(name))
-        val command = (s"$Program $action" +: words.map { (name, value) =>
-          word(name, value, layout.lookup(name).exists(_.doc.kind == ParamKind.Upload))
-        }).mkString(" ")
+        val command =
+          if shadowed(action) then replay(doc.query)
+          else
+            (s"$Program $action" +: words.map { (name, value) =>
+              word(name, value, layout.lookup(name).exists(_.doc.kind == ParamKind.Upload))
+            }).mkString(" ")
         val notes =
-          secrets.map((name, _) => s"$Indent$CommentMark$name: set ${ParamReader.variable(name)}")
+          if shadowed(action) then Vector.empty
+          else
+            secrets.map((name, _) => s"$Indent$CommentMark$name: set ${ParamReader.variable(name)}")
         val code =
           if printCode then
             Snippet.render(ApiRequest(action, kept), facts.docs).linesIterator.map(Indent + _)
           else Iterator.empty
         (command +: about) ++ notes ++ code
+
+  /** The example as a replay of its query, a secret by name's value redacted. */
+  private def replay(query: String): String =
+    s"$Program ${CommandLine.RequestName} ${quote(Redact.query(query))}"
 
   /** A parameter as a word of the command line. */
   private def word(name: String, value: ParamValue, upload: Boolean): String = value match

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
+import scala.runtime.ScalaRunTime
+
 import ua.org.wikimedia.mediawiki4s.cli.Shell
 
 /** What the command line asks for, beside its options. */
@@ -25,6 +27,12 @@ enum Command:
 
   /** The completion callback: the candidates for the word at `index` of `words`. */
   case Complete(shell: Shell, index: Int, words: Vector[String])
+
+  /** As a case class's text, but a query string's secrets by name shown as `<redacted>`. */
+  override def toString: String = this match
+    case Request(query) => s"Request{${query.map(Redact.query)}}"
+    case WhoAmI         => productPrefix
+    case other          => ScalaRunTime._toString(other)
 
 /** A parsed command line. */
 final case class Invocation(options: Options, command: Command)

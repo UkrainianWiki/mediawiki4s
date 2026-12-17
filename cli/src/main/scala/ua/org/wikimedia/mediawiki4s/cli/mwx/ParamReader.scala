@@ -41,11 +41,7 @@ final case class Built(
     * class's raw fields when its text starts so, prints this text instead.
     */
   override def toString: String =
-    val shown = params.map { (name, value) =>
-      val hidden = ApiRequest.isSecret(name) || secrets(name)
-      s"($name,${if hidden then ApiRequest.Redacted else value})"
-    }
-    s"Built{${shown.mkString("Vector(", ", ", ")")},$files,$unknown,$secrets}"
+    s"Built{${Redact.params(params, secrets)},$files,$unknown,$secrets}"
 
 /** Reads `name=value` words into a request's parameters, by the recorded docs of the action and of
   * the modules the words select.
