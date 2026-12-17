@@ -1,0 +1,246 @@
+package ua.org.wikimedia.mediawiki4s.cli.mwx
+
+import java.nio.file.Path
+import java.util.Locale
+
+import scala.util.Try
+
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.FilePart
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.apidocs.ApiDocs
+import ua.org.wikimedia.mediawiki4s.apidocs.Found
+import ua.org.wikimedia.mediawiki4s.apidocs.Layout
+import ua.org.wikimedia.mediawiki4s.apidocs.ParamDoc
+import ua.org.wikimedia.mediawiki4s.apidocs.ParamKind
+import ua.org.wikimedia.mediawiki4s.apidocs.Wire
+import ua.org.wikimedia.mediawiki4s.cli.Suggest
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
+
+/** A request's parameters as read from the command line's words.
+  *
+  * @param params
+  *   the parameters in the order of their first word, then the secrets read from the environment
+  * @param files
+  *   the file parts of the upload parameters given as `@{path}`
+  * @param unknown
+  *   the names the docs do not know, sent as they are (only when unknown names are allowed)
+  */
+final case class Built(
+    params: Vector[(String, ParamValue)],
+    files: Vector[FilePart],
+    unknown: Vector[String]
+)
+
+/** Reads `name=value` words into a request's parameters, by the recorded docs of the action and of
+  * the modules the words select.
+  */
+object ParamReader:
+
+  private val ActionGroup = "action"
+
+  /** The parameter the session fills; never taken from the command line. */
+  private val TokenName = "token"
+
+  /** Marks a value as the path of a file, for an upload parameter; doubled, a literal `@`. */
+  private val FileMark = "@"
+  private val FileContentType = "application/octet-stream"
+
+  /** The values of a boolean parameter that set it, as `ParamValue.Flag`. */
+  private val FlagValues = Set("", "1")
+
+  /** The prefix of the environment variable that holds a secret parameter's value. */
+  private val SecretPrefix = "MWX_"
+
+  /** What a word gives: a parameter's value, or a file part. */
+  private enum Piece:
+    case Value(name: String, value: ParamValue, multi: Boolean, unknown: Boolean)
+    case File(part: FilePart)
+
+  /** Whether a parameter's value is secret: its name may hold one (a token, a password) or the docs
+    * mark it sensitive.
+    */
+  def secret(name: String, doc: Option[ParamDoc]): Boolean =
+    ApiRequest.isSecret(name) || doc.exists(_.sensitive)
+
+  /** The parameters of a request of `action` from its words.
+    *
+    * The words whose name is a parameter of the action that selects submodules (`list`, `prop`,
+    * `generator`) decide which modules' parameters the others may name; a value of theirs the docs
+    * do not know is refused with the nearest values, unless `allowUnknown`. Then each word is read
+    * by the parameter it names: a bare name sets a boolean; a multi-valued parameter takes its
+    * values from `a|b` (or U+001F) and from repeated words; an upload parameter given `@{path}`
+    * reads the file with `readFile` (`@@x` is the literal `@x`). A secret's value is never taken
+    * from a word: it comes from the variable `MWX_{NAME}` of `env`. A name the docs do not know is
+    * refused with the nearest names, unless `allowUnknown`, when it is sent as it is and listed in
+    * `Built.unknown`. No message holds a value given for a secret.
+    */
+  def read(
+      action: String,
+      words: Vector[Word],
+      facts: Facts,
+      env: Map[String, String],
+      readFile: Path => Array[Byte],
+      allowUnknown: Boolean
+  ): Either[UsageError, Built] =
+    for
+      layout <- layoutOf(action, words, facts.docs, allowUnknown)
+      built <- words.foldLeft[Either[UsageError, Built]](
+        Right(Built(Vector.empty, Vector.empty, Vector.empty))
+      ) { (sofar, word) =>
+        for
+          built <- sofar
+          piece <- pieceOf(word, layout, readFile, allowUnknown)
+          next <- add(built, piece)
+        yield next
+      }
+    yield built.copy(params = built.params ++ secretsFromEnv(built, layout, env))
+
+  /** The layout of the request: the action and the modules its selecting words name. */
+  private def layoutOf(
+      action: String,
+      words: Vector[Word],
+      docs: ApiDocs,
+      allowUnknown: Boolean
+  ): Either[UsageError, Layout] =
+    val selectors = for
+      actionDoc <- docs.module(action).filter(_.group == ActionGroup).toVector
+      case Word.Param(name, Some(value)) <- words
+      param <- actionDoc.parameter(name).toVector if param.submodules
+    yield param -> value
+    val refused =
+      if allowUnknown then None
+      else selectors.iterator.flatMap((param, value) => unknownValue(param, value)).nextOption()
+    refused.toLeft(
+      Layout(Some(action), selectors.map((param, value) => param.wireName -> value), docs)
+    )
+
+  /** The refusal of the first value of a selecting word that the docs do not know. */
+  private def unknownValue(param: ParamDoc, value: String): Option[UsageError] =
+    param.enumeration.flatMap { enumeration =>
+      val known = enumeration.values.map(_.wire)
+      val accepted = (known ++ enumeration.internalValues).toSet
+      val values = if param.multi then Wire.split(value) else Vector(value)
+      values
+        .find(v => !accepted(v))
+        .map(v => UsageError(s"unknown value $v of ${param.wireName}", Suggest.nearest(v, known)))
+    }
+
+  private def pieceOf(
+      word: Word,
+      layout: Layout,
+      readFile: Path => Array[Byte],
+      allowUnknown: Boolean
+  ): Either[UsageError, Piece] = word match
+    case Word.Param(Layout.ActionName, value) =>
+      Left(UsageError(s"the action is the command: mwx ${value.getOrElse("{action}")}"))
+    case Word.Param(TokenName, _) =>
+      Left(UsageError(s"$TokenName is filled by the session"))
+    case Word.Param(name, value) =>
+      val found = layout.lookup(name)
+      if secret(name, found.map(_.doc)) then
+        Left(UsageError(s"$name is secret: set ${variable(name)} instead"))
+      else
+        found match
+          case Some(Found(doc, _))  => known(name, value, doc, readFile)
+          case None if allowUnknown =>
+            Right(
+              Piece.Value(
+                name,
+                value.fold(ParamValue.Flag)(ParamValue.Single(_)),
+                multi = false,
+                unknown = true
+              )
+            )
+          case None =>
+            Left(
+              UsageError(
+                s"unknown parameter $name",
+                Suggest.nearest(name, layout.owners.flatMap(_.wireNames))
+              )
+            )
+
+  /** A word of a parameter the docs know. */
+  private def known(
+      name: String,
+      value: Option[String],
+      doc: ParamDoc,
+      readFile: Path => Array[Byte]
+  ): Either[UsageError, Piece] =
+    def one(v: ParamValue) = Right(Piece.Value(name, v, multi = false, unknown = false))
+    def single(v: String) = one(ParamValue.Single(v))
+    (doc.kind, value) match
+      case (ParamKind.Bool, None)                     => one(ParamValue.Flag)
+      case (ParamKind.Bool, Some(v)) if FlagValues(v) => one(ParamValue.Flag)
+      case (ParamKind.Bool, Some(_))                  =>
+        Left(UsageError(s"$name is a flag: give it bare, or leave it out"))
+      case (_, None) =>
+        Left(UsageError(s"parameter $name needs a value"))
+      case (ParamKind.Upload, Some(v)) if v.startsWith(FileMark + FileMark) =>
+        single(v.stripPrefix(FileMark))
+      case (ParamKind.Upload, Some(v)) if v.startsWith(FileMark) =>
+        file(name, v.stripPrefix(FileMark), readFile)
+      case (_, Some(v)) if doc.multi =>
+        Right(Piece.Value(name, ParamValue.Multi(Wire.split(v)), multi = true, unknown = false))
+      case (_, Some(v)) =>
+        single(v)
+
+  private def file(
+      name: String,
+      path: String,
+      readFile: Path => Array[Byte]
+  ): Either[UsageError, Piece] =
+    val part = for
+      at <- Try(Path.of(path))
+      bytes <- Try(readFile(at))
+    yield FilePart(name, Option(at.getFileName).fold(path)(_.toString), FileContentType, bytes)
+    part.toEither.left
+      .map(_ => UsageError(s"cannot read $path for $name"))
+      .map(Piece.File(_))
+
+  /** The built parameters with a piece added: a multi-valued parameter's values joined to those
+    * given before, any other parameter refused when it was given before.
+    */
+  private def add(built: Built, piece: Piece): Either[UsageError, Built] =
+    def givenTwice(name: String) = Left(UsageError(s"$name given twice"))
+    def asFile(name: String) = built.files.exists(_.name == name)
+    piece match
+      case Piece.File(part) =>
+        if asFile(part.name) || built.params.exists((n, _) => n == part.name) then
+          givenTwice(part.name)
+        else Right(built.copy(files = built.files :+ part))
+      case Piece.Value(name, value, multi, unknown) =>
+        built.params.indexWhere((n, _) => n == name) match
+          case -1 if asFile(name) => givenTwice(name)
+          case -1                 =>
+            Right(
+              built.copy(
+                params = built.params :+ (name -> value),
+                unknown = if unknown then built.unknown :+ name else built.unknown
+              )
+            )
+          case at =>
+            (built.params(at), value) match
+              case ((_, ParamValue.Multi(before)), ParamValue.Multi(more)) if multi =>
+                Right(
+                  built.copy(params =
+                    built.params.updated(at, name -> ParamValue.Multi(before ++ more))
+                  )
+                )
+              case _ => givenTwice(name)
+
+  /** The secret parameters of the request's modules that no word gave and whose variable is set. */
+  private def secretsFromEnv(
+      built: Built,
+      layout: Layout,
+      env: Map[String, String]
+  ): Vector[(String, ParamValue)] =
+    for
+      name <- layout.owners.flatMap(_.wireNames).distinct
+      if name != TokenName && !built.params.exists((sent, _) => sent == name)
+      if secret(name, layout.lookup(name).map(_.doc))
+      value <- env.get(variable(name)).toVector
+    yield name -> ParamValue.Single(value)
+
+  /** The environment variable of a secret parameter: `MWX_` and its name in upper case. */
+  private def variable(name: String): String = SecretPrefix + name.toUpperCase(Locale.ROOT)

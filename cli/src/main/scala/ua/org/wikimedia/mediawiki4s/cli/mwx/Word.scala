@@ -1,0 +1,18 @@
+package ua.org.wikimedia.mediawiki4s.cli.mwx
+
+/** A word of the command line that is not a tool option. */
+enum Word:
+
+  /** A parameter of the request: `name=value`, or a bare `name` (`value` `None`). */
+  case Param(name: String, value: Option[String])
+
+object Word:
+
+  private val NameEnd = '='
+
+  /** The word as a parameter, split at its first `=`: `name=` has the value `""`, and a word
+    * without `=` has none. The value is kept as it is, `=`, `|` and spaces included.
+    */
+  def of(text: String): Word = text.indexOf(NameEnd) match
+    case -1 => Param(text, None)
+    case at => Param(text.substring(0, at), Some(text.substring(at + 1)))

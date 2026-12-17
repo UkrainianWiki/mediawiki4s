@@ -1,0 +1,28 @@
+package ua.org.wikimedia.mediawiki4s.cli.mwx
+
+import ua.org.wikimedia.mediawiki4s.apidocs.ApiDocs
+import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
+import ua.org.wikimedia.mediawiki4s.modules.ModuleSet
+import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
+import ua.org.wikimedia.mediawiki4s.wikibase.generated.WikibaseRegistry
+import ua.org.wikimedia.mediawiki4s.wikimedia.generated.WikimediaRegistry
+
+/** What the tool knows of the API before it asks a wiki: the recorded docs (parameters, help) and
+  * the generated modules' metadata (whether a request is posted or a write, its token type).
+  */
+final class Facts(val docs: ApiDocs, val modules: ModuleSet):
+
+  /** The paths of the actions the docs know, in the docs' order. */
+  def actions: Vector[String] = docs.modules.filter(_.group == Facts.ActionGroup).map(_.path)
+
+object Facts:
+
+  private val ActionGroup = "action"
+
+  /** The docs of every set and the registries of core, Wikibase and Wikimedia, in that order. */
+  val default: Facts = Facts(
+    ApiDocs(),
+    new ModuleSet:
+      val modules: Vector[ModuleMeta] =
+        ModuleRegistry.modules ++ WikibaseRegistry.modules ++ WikimediaRegistry.modules
+  )
