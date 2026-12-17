@@ -133,7 +133,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "leave parsetree out of the AllValues request of a module that sends slots" in {
-    for path <- Seq("query+revisions", "query+allrevisions") do
+    for path <- Seq("query+revisions", "query+allrevisions", "query+alldeletedrevisions") do
       val module = byPath(path)
       val wire = module.propParameter.getOrElse(fail("no prop parameter"))
       withClue(path) {
@@ -144,14 +144,6 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
           request.params.toMap.get(wire).map(BindingValues.of).getOrElse(Seq.empty) should
             not contain "parsetree"
       }
-    val deleted = byPath("query+alldeletedrevisions")
-    deleted.excludedValues shouldBe empty
-    deleted
-      .allValues(seeded, Reader.Suppressor)
-      .getOrElse(fail("no AllValues request"))
-      .params
-      .map { case (name, _) => name }
-      .exists(_.endsWith("slots")) shouldBe false
   }
 
   it should "name the identity values of the modules whose rows need them" in {

@@ -106,14 +106,14 @@ object OracleModules:
   /** The prop values the server refuses, for every reader, in the AllValues request, by module:
     * `inprop=preloadcontent` and `editintro` in a request of several pages
     * (`ApiQueryInfo.php:262-269`, `apierror-info-singlepagerevision`, `invalidparammix`), and
-    * `parsetree` beside the slots the binding sends with content (`rvslots`, `arvslots`:
-    * `ApiQueryRevisionsBase`, `invalidparammix`; `alldeletedrevisions` sends no slots). No field of
-    * a binding needs them.
+    * `parsetree` beside the slots the binding sends with content (`rvslots`, `arvslots`,
+    * `adrslots`: `ApiQueryRevisionsBase`, `invalidparammix`). No field of a binding needs them.
     */
   private val Excluded: Map[String, Set[String]] = Map(
     InfoParams.meta.path -> Set("preloadcontent", "editintro"),
     RevisionsParams.meta.path -> Set(ParseTree),
-    AllRevisionsParams.meta.path -> Set(ParseTree)
+    AllRevisionsParams.meta.path -> Set(ParseTree),
+    AllDeletedRevisionsParams.meta.path -> Set(ParseTree)
   )
 
   /** The prop value that brings a revision's `revid` or a log entry's `logid`. */
