@@ -244,9 +244,8 @@ Create `snapshots/{set}/set.json` with:
   (tag names, wiki ids, language codes, global group names): the crawl records an enumeration of
   such a name as a plain string, so the snapshot stores none of its values.
 
-Then run `sbt "snapshotParamInfo {set} {endpoint}"` with an operator contact in
-`MEDIAWIKI4S_USER_AGENT` (the crawl of a live wiki refuses to start without it), then
-`sbt generateModules`. The generator and the `generated` job pick the set up without a change; the
+Then run `sbt "snapshotParamInfo {set} {endpoint}"` (its User-Agent names the project page as
+the contact; `MEDIAWIKI4S_USER_AGENT` overrides it), then `sbt generateModules`. The generator and the `generated` job pick the set up without a change; the
 `Snapshot refresh` workflow records `core` only.
 
 ### Adding a field to a selection
@@ -269,12 +268,12 @@ module's generated metadata lists, or the binding refuses it.
 [A second snapshot set](#a-second-snapshot-set).
 
 Only a maintainer refreshes a Wikimedia set, by hand, never from a workflow or CI: one wiki at a
-time, at least 60 seconds between two crawls, with the operator contact in
-`MEDIAWIKI4S_USER_AGENT` on the command and never in a file:
+time, at least 60 seconds between two crawls. The crawler's User-Agent names the project page as
+the contact (`codegen.Main.ProjectAgent`), since the project runs the crawl; a maintainer who wants
+their own contact on it sets `MEDIAWIKI4S_USER_AGENT` on the command, never in a file:
 
 ```bash
-MEDIAWIKI4S_USER_AGENT='{operator user agent with contact}' \
-  sbt "snapshotParamInfo wikimedia https://commons.wikimedia.org/w/api.php"
+sbt "snapshotParamInfo wikimedia https://commons.wikimedia.org/w/api.php"
 sbt generateModules
 ```
 
@@ -356,6 +355,7 @@ folder, so review for those too.
 
 Write repository-relative paths, `{user}`-style placeholders and neutral sample names
 (`ExampleUser`, `ExampleBot`, `example.org`) with synthetic ids and dates. Test fixtures recorded
-from a live wiki get their account names and ids replaced. A contact for the HTTP User-Agent comes
-from the environment (`MEDIAWIKI4S_USER_AGENT`), never from the code. A real hit is fixed, not
+from a live wiki get their account names and ids replaced. A person's contact for the HTTP User-Agent comes
+from the environment (`MEDIAWIKI4S_USER_AGENT`), never from the code; the only contact in the code is
+the project page, as the snapshot crawler's (`codegen.Main.ProjectAgent`). A real hit is fixed, not
 bypassed (no `--no-verify`).

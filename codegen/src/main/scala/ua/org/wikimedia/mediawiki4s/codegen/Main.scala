@@ -60,7 +60,13 @@ object Main:
 
   private val SetName = "[A-Za-z0-9_-]+".r
   private val DefaultContainerEndpoint = "http://localhost:8080/api.php"
-  private val DefaultContainerAgent = "mediawiki4s-codegen"
+
+  /** The User-Agent of a crawl run by this project: the project page is its operator contact (the
+    * Wikimedia User-Agent policy accepts a website). `MEDIAWIKI4S_USER_AGENT` overrides it. It is
+    * the crawler's own and is never the library's default, whose traffic is other operators'.
+    */
+  val ProjectAgent: String =
+    "mediawiki4s-codegen/0.1 (https://github.com/UkrainianWiki/mediawiki4s; snapshot crawler)"
 
   /** Crawls the set's source and writes `snapshots/{set}/`; true when a file changed. */
   def snapshot(
@@ -88,20 +94,14 @@ object Main:
           throw CrawlError(
             s"set $set reads the local container, but $target is not on a loopback host"
           )
-        (target, env.getOrElse("MEDIAWIKI4S_USER_AGENT", DefaultContainerAgent))
+        (target, env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent))
       else
         val target = parse(endpoint.getOrElse {
           throw CrawlError(
             s"set $set has source ${config.source}: give the endpoint as an argument"
           )
         })
-        val agent = env.getOrElse(
-          "MEDIAWIKI4S_USER_AGENT",
-          throw CrawlError(
-            s"set $set has source ${config.source}: set MEDIAWIKI4S_USER_AGENT with an operator contact"
-          )
-        )
-        (target, agent)
+        (target, env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent))
 
     val crawl = Crawler.crawl(target, agent, backend)
     config.mediawiki.foreach { expected =>
