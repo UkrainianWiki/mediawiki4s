@@ -1,0 +1,109 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+
+class ObservedSpec extends AnyFlatSpec with Matchers:
+
+  private val Visible = StateId("user visible")
+  private val Hidden = StateId("user hidden")
+  private val Rows = KeyPath.parse("query.pages[]")
+  private val seeded = Seeded(
+    run = "1",
+    prefix = "Oracle 1/",
+    titles = Map("Oracle 1/A" -> Visible),
+    revisions = Map(5L -> Visible, 6L -> Hidden),
+    logs = Map(9L -> Hidden),
+    users = Map("ExampleOracle" -> Visible),
+    targets = Map(Visible -> Vector("Oracle 1/A"))
+  )
+
+  private def path(text: String) = KeyPath.parse(text)
+
+  private def answer(
+      body: ujson.Value,
+      shape: Shape = Shape.Unit("user"),
+      reader: Reader = Reader.Anonymous,
+      props: Set[String] = Set("user")
+  ) = Answer("query+revisions", reader, shape, ApiRequest("query"), props, body)
+
+  private val hiddenUser = ujson.read(
+    """{"query":{"pages":[{"title":"Oracle 1/A","touched":"t","revisions":[
+      |{"revid":5,"user":"ExampleOracle","tags":[]},{"revid":6,"tags":[]}]}]}}""".stripMargin
+  )
+
+  private val RevisionRows = KeyPath.parse("query.pages[].revisions[]")
+
+  private def facts(answers: Answer*) = Observed("query+revisions", Some(Rows), answers, seeded)
+
+  private def revisionFacts(answers: Answer*) =
+    Observed("query+revisions", Some(RevisionRows), answers, seeded)
+
+  "Observed" should "record an absence with the row's state and the reader" in {
+    revisionFacts(answer(hiddenUser)).keys(path("query.pages[].revisions[].user")).absentIn shouldBe
+      Set(Hidden -> Reader.Anonymous)
+  }
+
+  it should "merge continued fragments before facts" in {
+    val f1 = ujson.read("""{"continue":{"rvcontinue":"x"},"query":{"pages":[
+      |{"pageid":1,"title":"Oracle 1/A","touched":"t"}]}}""".stripMargin)
+    val f2 = ujson.read(
+      """{"batchcomplete":true,"query":{"pages":[
+      |{"pageid":1,"title":"Oracle 1/A","revisions":[{"revid":5,"user":"ExampleOracle"}]}]}}""".stripMargin
+    )
+    val merged = Answer.merge(Seq(f1, f2))
+    merged shouldBe ujson.read("""{"query":{"pages":[{"pageid":1,"title":"Oracle 1/A",
+      |"touched":"t","revisions":[{"revid":5,"user":"ExampleOracle"}]}]}}""".stripMargin)
+    facts(answer(merged)).keys(path("query.pages[].touched")).absentIn shouldBe empty
+  }
+
+  it should "treat an empty value as present" in {
+    val tags = facts(answer(hiddenUser)).keys(path("query.pages[].revisions[].tags"))
+    tags.absentIn shouldBe empty
+    tags.types shouldBe Set(JsonType.List)
+  }
+
+  it should "count no absence from an example" in {
+    val observed = facts(answer(hiddenUser), answer(hiddenUser, Shape.Example(0)))
+    val noUnit = facts(answer(hiddenUser, Shape.Example(0)))
+    noUnit.keys(path("query.pages[].revisions[].user")).absentIn shouldBe empty
+    noUnit.keys(path("query.pages[].revisions[].user")).fromExamplesOnly shouldBe true
+    observed.keys(path("query.pages[].revisions[].user")).fromExamplesOnly shouldBe false
+  }
+
+  it should "record no absence of a child whose parent is missing" in {
+    val noRevisions = ujson.read("""{"query":{"pages":[{"title":"Oracle 1/A","touched":"t"}]}}""")
+    val observed = facts(answer(hiddenUser), answer(noRevisions))
+    observed.keys(path("query.pages[].revisions[].user")).absentIn shouldBe
+      Set(Visible -> Reader.Anonymous)
+    observed.keys(path("query.pages[].revisions")).absentIn shouldBe
+      Set(Visible -> Reader.Anonymous)
+  }
+
+  it should "leave baseline keys out of own" in {
+    val baseline = answer(
+      ujson.read("""{"query":{"pages":[{"title":"Oracle 1/A"}]}}"""),
+      Shape.Baseline,
+      props = Set.empty
+    )
+    val observed = facts(answer(hiddenUser), baseline)
+    observed.own should not contain path("query.pages[].title")
+    observed.own should contain(path("query.pages[].touched"))
+  }
+
+  "Seeded.keep" should "drop rows the run did not seed" in {
+    val body = ujson.read(
+      """{"query":{"recentchanges":[{"revid":5,"title":"Oracle 1/A"},{"revid":77,"title":"Other"},
+        |{"logid":9},{"title":"Elsewhere"}]}}""".stripMargin
+    )
+    seeded.keep(body, KeyPath.parse("query.recentchanges[]")) shouldBe ujson.read(
+      """{"query":{"recentchanges":[{"revid":5,"title":"Oracle 1/A"},{"logid":9}]}}"""
+    )
+  }
+
+  "Seeded.stateOf" should "look at revid, logid, title, then user or name" in {
+    seeded.stateOf(ujson.Obj("revid" -> 6, "title" -> "Oracle 1/A")) shouldBe Some(Hidden)
+    seeded.stateOf(ujson.Obj("name" -> "ExampleOracle")) shouldBe Some(Visible)
+    seeded.stateOf(ujson.Obj("x" -> 1)) shouldBe None
+  }
