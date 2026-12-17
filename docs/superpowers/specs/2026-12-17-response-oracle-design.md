@@ -267,6 +267,97 @@ the spec and its table.
 2. The oracle: the spec, the catalogue, the table, the `specs` visibility, the container accounts,
    CLAUDE.md and the CONTRIBUTING.md step.
 
+## Amendments (17 December 2026)
+
+What the build decided beyond the design, and the owner's decisions it needed.
+
+**The owner's decisions.** Two more kinds of entry accept goal 2:
+
+- **none by value** (`NoneByValue`): the server always sends the key, and its none is a value
+  (`0`, `""`, `false`, or an empty `[]` or `{}`) that the reader reads as none, as it does a missing
+  key; the entry names the PHP method that always sends it. A collection's empty value counts, so
+  an empty list is not an omission.
+- **lenient** (`Lenient`): the server always sends the key, and the binding reads a missing one as
+  none by the owner's choice. The one use is `session.UserInfo`'s rate limits, whose decoder runs on
+  every login and must not break the session over one malformed limit.
+
+The table so has five kinds: omission not seeded, none by value, lenient, presence not seeded
+and unread. A presence-not-seeded entry names the key the decoder looked up (see goal 3 below),
+or, for a decoder that walks its objects, the deepest path it read (its rows).
+
+**Goal 1's tolerance.** A plain field whose key a row of some state lacked is not failed when a
+sample of the same label and reader, with a row of that state, decoded unaltered: that row is
+another variant the decoder reads without the key (a missing user's, an unblocked account's). The
+report lists each such finding under "Tolerated" with its sample; a row the decoder cannot do
+without fails its sample (goal 5).
+
+**Goal 3 from lookups.** The probe alters only keys an answer holds, so a key never sent is never
+altered and the reads cannot show it. Each decoder runs once more on a copy of each unaltered sample
+whose objects record every key looked up, found or not (`Lookups`); a looked-up key that no answer
+held is goal 3 at its own path. A decoder that walks an object instead of looking keys up (a model
+read through upickle, such as the slots of `Revisions.content`) records the object's key only, so
+for it the check stays the deepest read path: the field's key never appeared. That blind spot is a
+known gap.
+
+**The identity shadow.** A row is told the run's by its ids, title or user, which a request that
+does not select them lacks. Such a request (but a baseline) also goes out as its shadow: the same
+request with the prop values it sends and the module's identity values besides. The rows of the two
+answers are paired by position, and a row is kept, labelled with its state, when its shadow's row
+has one. A pair that does not align (another spec's write in between) is asked once more, and a
+second misalignment is a refusal coded `unaligned`; a shadow's own refusal is coded
+`shadow:{code}`.
+
+**Refusals.** An observing request the server refuses (an `ApiError`) is recorded as a refusal of
+its module, reader, shape and code. A hand-kept table, `OracleRefusals`, lists the expected ones
+with their reasons (an anonymous reader without `deletedhistory`, `parsetree` beside the slots, a
+side of `compare` whose text is hidden from the reader); it is checked both ways, as the table of
+accepted differences is: a refusal no entry expects fails its module (its answer, and its evidence,
+is lost), an entry no refusal used is stale. An unaligned pair and a shadow's refusal are never
+expected.
+
+**No sample.** A unit that no answer fed is the finding `NoSample`, failed: nothing of it was
+checked.
+
+**Gates without single-value evidence.** `presentWith` comes from the answers that sent one prop
+value, else from those that sent the fewest. A gate check resting on the latter is not failed for
+that reason; the report lists it under "Gates checked without single-value evidence".
+
+**Seeded names.** A file's name cannot hold a slash, so a run's files are named `Oracle {run}-…`;
+`Seeder.namesRun` tells the run's titles, names and files from others'.
+
+**The container.** The oracle's accounts are in a group `oracle` with `noratelimit`, their bot
+passwords with `highvolume`, so the seeding is not slowed by rate limits; `[[de:…]]` and `[[fr:…]]`
+are language links through two prefixes the setup adds.
+
+**Waits.** The seeding waits, each bounded and failing loudly: for recentchanges to hold the rows
+of a page's edits before deleting it (they are written after the edit's answer), for the rows of
+the deleted pages to be gone, for the links updates of the purged pages, and for the search index
+to find every page of the run. The lists of every run's rows (`logevents`, `recentchanges`,
+`allrevisions`) are read back only to the seeding's start, less a margin for the wiki's clock, so
+they do not grow with the container's age.
+
+**States reached.** After observing, every state of the catalogue must label a kept row of some
+module, except those `Catalogue.Unobserved` names with a reason (an interwiki title, answered beside
+the pages); `summary.md` ends with the count of rows per state.
+
+**Entry points and forms.** Besides each binding's main form, `AllUsers.active` (`recentactions`),
+`Backlinks.throughRedirects` (`redirlinks`) and `Search.answers` (`searchinfo`) are units of their
+own, which take only their own answers. `compare` is also asked with a side given as a text, for
+pairs of hidden, suppressed and deleted revisions in both orders, and for the ordinary revisions
+reversed (`prev`, `next`); `parse` for a text and for a revision whose text is hidden or suppressed;
+`paraminfo` for `main`, `query+revisions`, `query+info` and `login`; `list=users` also for a
+name without an account and an invalid one.
+
+**Excluded.** `Revisions.history`, `historyWithPage` and `ImageInfo.history` read the same `Fields`
+as their prop forms, which the oracle checks; their paging is the pager's and is not observed.
+`AllDeletedRevisions.ofPage` and `AllRevisions.byUser` send the same props over another filter, so
+their rows are read by the same fields. Warnings are not probed: no binding reads them as fields.
+
+**Follow-ups.** An old file version hidden by revision deletion (`imageinfo`'s `filehidden`,
+`userhidden`, `commenthidden` stay presence-not-seeded until the catalogue hides an `oldimage`); a
+search hit through a redirect or in a section (`redirecttitle`, `sectiontitle` and their snippets);
+temporary accounts (`temp`), which the container has off.
+
 ## Left to the builder
 
 The classes and their names, the alteration set beyond the five listed, how key paths are written,

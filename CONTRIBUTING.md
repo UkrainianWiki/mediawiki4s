@@ -408,7 +408,7 @@ The output of `env` contains a generated password: do not print or save it. The 
 - `MEDIAWIKI4S_CONTAINER_ORACLE_USER`, `MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_USER` and `MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_USER`, each with its `_PASSWORD`: the bot passwords of the response oracle's accounts, which seed its states.
 - `MEDIAWIKI4S_BOT_USER`, `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, `MEDIAWIKI4S_ACCOUNT_USER` and `MEDIAWIKI4S_ACCOUNT_PASSWORD` (the last two pair the account's own login with `clientlogin`): what `Credentials.fromEnv` reads for a program that uses the library, in that order of preference. No test reads them from the environment.
 
-A pull request that changes a typed core read binding, its model, `snapshots/core/` or `docker/` runs the response oracle locally, with the container up and its variables set (`sbt "core/testOnly *oracle.ResponseOracleSpec"`), and says so in its description: a new difference is fixed in the binding or entered in `OracleTable` with its reason.
+A pull request that changes a typed core read binding, its model, `snapshots/core/` or `docker/` runs the response oracle locally, with the container up and its variables set (`sbt "core/testOnly *oracle.ResponseOracleSpec"`), and says so in its description: a new difference is fixed in the binding or entered in `OracleTable` with its reason, and a new refusal of the server in `OracleRefusals` with its reason.
 
 ## Private strings
 
