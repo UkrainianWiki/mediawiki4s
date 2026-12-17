@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.Fields.required
 import ua.org.wikimedia.mediawiki4s.query.Gate
 import ua.org.wikimedia.mediawiki4s.query.RowOf
 
-import BindingSupport.objectOf
+import BindingSupport.answerObjectOf
 import BindingSupport.propParameter
 import BindingSupport.wireName
 
@@ -88,7 +88,8 @@ object Compare:
     required[Long]("diffsize", Gate.anyOf("diffsize"))
 
   /** `prop=rel`: the revision before the `from` side and the one after the `to` side, `None` when
-    * there is none or the side is not a stored revision.
+    * there is none or the side is not a stored revision. Selected alone with neither, the answer is
+    * `[]`, read as an empty object (`BindingSupport.answerObjectOf`).
     */
   val rel: Fields["prev" *: "next" *: EmptyTuple, Option[Long] *: Option[Long] *: EmptyTuple] =
     optional[Long]("prev", Gate.anyOf("rel")) ++ optional[Long]("next", Gate.anyOf("rel"))
@@ -207,7 +208,7 @@ object Compare:
       meta.request(propParameter(meta, fields, params.toParams))
     } { response =>
       CompareError.check(response)
-      fields.decode(objectOf(response.body("compare"), meta.name))
+      fields.decode(answerObjectOf(response.body("compare"), meta.name))
     }
 
 /** What `action=compare` can fail with beyond the errors every request has. */
