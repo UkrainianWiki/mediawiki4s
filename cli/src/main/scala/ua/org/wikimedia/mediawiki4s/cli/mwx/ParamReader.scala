@@ -123,6 +123,18 @@ object ParamReader:
         secrets = fromEnv.map((name, _) => name).toSet
       )
 
+  /** The layout of a request of `action` from its words, by the same first phase as [[read]]: the
+    * action, the modules its selecting words name and the main module; a selecting word's value the
+    * docs do not know is refused with the nearest values, unless `allowUnknown`.
+    */
+  private[mwx] def layout(
+      action: String,
+      words: Vector[Word],
+      facts: Facts,
+      allowUnknown: Boolean
+  ): Either[UsageError, Layout] =
+    selectionOf(action, words, facts, allowUnknown).map((layout, _) => layout)
+
   /** The layout of the request (the action and the modules its selecting words name) and, with
     * `allowUnknown`, the selecting words' values the docs do not know as `{name}={value}`.
     */
@@ -281,4 +293,4 @@ object ParamReader:
     yield name -> ParamValue.Single(value)
 
   /** The environment variable of a secret parameter: `MWX_` and its name in upper case. */
-  private def variable(name: String): String = SecretPrefix + name.toUpperCase(Locale.ROOT)
+  private[mwx] def variable(name: String): String = SecretPrefix + name.toUpperCase(Locale.ROOT)
