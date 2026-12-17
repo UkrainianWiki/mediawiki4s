@@ -74,9 +74,14 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         case (Some("query"), _)                        => json(siteinfo(generator))
         case (Some("paraminfo"), Some("main|main+**")) => json(paraminfo(wildcard*))
         case (Some("paraminfo"), Some(list))           =>
-          json(paraminfo(list.split('|').toSeq.flatMap(byPath.get)*))
+          val format = params.get("helpformat").filter(_ != "none")
+          json(paraminfo(list.split('|').toSeq.flatMap(byPath.get).map(marked(_, format))*))
         case _ => json(ujson.Obj(), StatusCode.BadRequest)
     }
+
+  /** The module object as a help pass of `format` answers it: marked with the format. */
+  private def marked(module: ujson.Value, format: Option[String]): ujson.Value =
+    format.fold(module)(f => ujson.Obj.from(module.obj.toSeq :+ ("help" -> ujson.Str(f))))
 
   private val twoModules = Seq(mod("main", "query" -> "query"), mod("query"))
 
@@ -85,7 +90,9 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Crawler.crawl(Endpoint, Agent, fake.backend) shouldBe Crawl(
       "1.43.5",
       twoModules.toVector,
-      twoModules.map(m => m("path").str -> HelpReply(m, m)).toMap
+      twoModules
+        .map(m => m("path").str -> HelpReply(marked(m, Some("raw")), marked(m, Some("wikitext"))))
+        .toMap
     )
     fake.recorded.take(2) shouldBe Vector(
       Map(
@@ -117,6 +124,8 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val help = fake.recorded.filter(_.get("helpformat").exists(_ != "none"))
     help.map(_("helpformat")).distinct shouldBe Vector("raw", "wikitext")
     help.foreach(_("uselang") shouldBe "en")
+    crawl.help.values.map(_.raw("help").str).toSet shouldBe Set("raw")
+    crawl.help.values.map(_.wikitext("help").str).toSet shouldBe Set("wikitext")
     help.foreach(_("modules") shouldBe "main|query")
     fake.recorded
       .filter(_.get("helpformat").contains("none"))

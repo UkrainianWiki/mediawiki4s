@@ -25,8 +25,9 @@ final case class Crawl(
 /** The bounds of one crawl; exceeding one fails the crawl, and nothing is written.
   *
   * @param maxRequests
-  *   the `paraminfo` requests of a crawl. A Wikimedia wiki answers `main+**` in one; the container
-  *   needs a few rounds of 50 modules; 100 requests is room for 5,000 modules.
+  *   the `paraminfo` requests of a crawl, the module pass and both help passes together. A
+  *   Wikimedia wiki answers `main+**` in one; the container needs a few rounds of 50 modules; each
+  *   help pass then asks every held path again, in batches of 50.
   * @param maxModules
   *   the modules a crawl may collect (Wikidata and Commons have a few hundred)
   * @param maxBodyBytes
@@ -208,7 +209,7 @@ object Crawler:
       val missing = batch.filterNot(found.contains)
       if missing.nonEmpty then
         throw CrawlError(
-          s"help ($format) did not return ${missing.map(Shown.quoted).mkString(", ")}"
+          s"help ($format) did not return ${Shown.list(missing.map(Shown.quoted))}"
         )
     }
     found.toMap
