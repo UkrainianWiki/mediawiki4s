@@ -67,7 +67,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     * the modules of `others` that it asks for.
     */
   private def wiki(generator: String, wildcard: Seq[ujson.Value], others: ujson.Value*): FakeWiki =
-    val byPath = others.map(m => m("path").str -> m).toMap
+    val byPath = (wildcard ++ others).map(m => m("path").str -> m).toMap
     FakeWiki { request =>
       val params = request.uri.paramsMap
       (params.get("action"), params.get("modules")) match
@@ -82,8 +82,12 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   "crawl" should "read the version and every module of main+**" in {
     val fake = wiki("MediaWiki 1.43.5", twoModules)
-    Crawler.crawl(Endpoint, Agent, fake.backend) shouldBe Crawl("1.43.5", twoModules.toVector)
-    fake.recorded shouldBe Vector(
+    Crawler.crawl(Endpoint, Agent, fake.backend) shouldBe Crawl(
+      "1.43.5",
+      twoModules.toVector,
+      twoModules.map(m => m("path").str -> HelpReply(m, m)).toMap
+    )
+    fake.recorded.take(2) shouldBe Vector(
       Map(
         "action" -> "query",
         "meta" -> "siteinfo",
@@ -99,11 +103,45 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         "formatversion" -> "2"
       )
     )
-    fake.requests.map(_.method) shouldBe Seq(Method.GET, Method.GET)
-    fake.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)) shouldBe
-      Seq(Seq(Agent), Seq(Agent))
+    fake.requests.map(_.method).distinct shouldBe Seq(Method.GET)
+    fake.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
+      Seq(Seq(Agent))
     // a module path's + reaches the server as %2B, not as a space
     fake.requests(1).uri.toString should include("modules=main%7Cmain%2B**")
+  }
+
+  it should "ask raw and wikitext help, in English, for every module it holds" in {
+    val fake = wiki("MediaWiki 1.43.5", twoModules)
+    val crawl = Crawler.crawl(Endpoint, Agent, fake.backend)
+    crawl.help.keySet shouldBe crawl.modules.map(_("path").str).toSet
+    val help = fake.recorded.filter(_.get("helpformat").exists(_ != "none"))
+    help.map(_("helpformat")).distinct shouldBe Vector("raw", "wikitext")
+    help.foreach(_("uselang") shouldBe "en")
+    help.foreach(_("modules") shouldBe "main|query")
+    fake.recorded
+      .filter(_.get("helpformat").contains("none"))
+      .foreach(_.contains("uselang") shouldBe false)
+  }
+
+  it should "fail, writing nothing, when a help pass leaves out a module" in {
+    val fake = FakeWiki { request =>
+      val params = request.uri.paramsMap
+      (params.get("modules"), params.get("helpformat")) match
+        case (None, _)                   => json(siteinfo("MediaWiki 1.43.5"))
+        case (Some("main|main+**"), _)   => json(paraminfo(mod("main"), mod("query+samples")))
+        case (Some(_), Some("wikitext")) => json(paraminfo(mod("main")))
+        case (Some(_), _)                => json(paraminfo(mod("main"), mod("query+samples")))
+    }
+    intercept[CrawlError](Crawler.crawl(Endpoint, Agent, fake.backend)).getMessage shouldBe
+      "help (wikitext) did not return \"query+samples\""
+  }
+
+  it should "count the help passes against maxRequests" in {
+    val fake = wiki("MediaWiki 1.43.5", twoModules)
+    val limits = CrawlLimits(maxRequests = 2, maxModules = 5000, maxBodyBytes = 1 << 20)
+    intercept[CrawlError](Crawler.crawl(Endpoint, Agent, fake.backend, limits)).getMessage shouldBe
+      ("the crawl needs more than 2 paraminfo requests (cap maxRequests = 2); " +
+        "the wiki keeps naming modules")
   }
 
   it should "fetch a submodule the wildcard did not return" in {
@@ -114,7 +152,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
     val crawl = Crawler.crawl(Endpoint, Agent, fake.backend)
     crawl.modules.map(_("path").str) shouldBe Vector("main", "query", "query+users")
-    fake.recorded.size shouldBe 3
+    fake.recorded.size shouldBe 5 // siteinfo, two module requests, two help passes
     fake.recorded(2)("modules") shouldBe "query+users"
     fake.recorded(2)("helpformat") shouldBe "none"
   }
@@ -128,8 +166,8 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
     val crawl = Crawler.crawl(Endpoint, Agent, fake.backend)
     crawl.modules.size shouldBe 121
-    fake.recorded.size shouldBe 5
-    val batches = fake.recorded.drop(2).map(_("modules").split('|').toVector)
+    fake.recorded.size shouldBe 11 // five module requests, then two passes of three batches
+    val batches = fake.recorded.slice(2, 5).map(_("modules").split('|').toVector)
     batches.map(_.size) shouldBe Vector(50, 50, 20)
     batches.foreach(batch => batch shouldBe batch.sorted)
     batches.flatten shouldBe names.sorted.toVector
