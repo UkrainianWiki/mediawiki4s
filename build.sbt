@@ -241,7 +241,7 @@ addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 lazy val apidocs = project
   .in(file("apidocs"))
   // The packs only for the tests: the generated examples of their sets build their classes.
-  .dependsOn(core % "compile->compile;test->test", extWikibase % Test, extWikimedia % Test)
+  .dependsOn(core, extWikibase % Test, extWikimedia % Test)
   .settings(
     compatSettings,
     styleChecks,
