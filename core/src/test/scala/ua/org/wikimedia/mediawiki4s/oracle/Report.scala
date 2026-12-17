@@ -1,0 +1,169 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
+import java.util.Comparator
+import java.util.Locale
+import scala.concurrent.duration.FiniteDuration
+import ua.org.wikimedia.mediawiki4s.query.Gate
+
+final case class Timings(
+    seeding: FiniteDuration,
+    observing: FiniteDuration,
+    probing: FiniteDuration
+)
+
+object Report:
+
+  private val BuildFile = "build.sbt"
+  private val Schemas = "schema"
+
+  /** `{repository root}/target/response-oracle`: the root is the nearest ancestor of the working
+    * folder (itself included) that holds `build.sbt`.
+    */
+  def directory: Path =
+    val start = Paths.get(sys.props("user.dir")).toAbsolutePath
+    Iterator
+      .iterate(Option(start))(_.flatMap(dir => Option(dir.getParent)))
+      .takeWhile(_.isDefined)
+      .flatten
+      .find(dir => Files.exists(dir.resolve(BuildFile)))
+      .map(_.resolve("target").resolve("response-oracle"))
+      .getOrElse(throw IllegalStateException(s"no folder with $BuildFile above $start"))
+
+  /** Writes {module}.json, schema/{module}.schema.json and summary.md (timings, then failing
+    * findings, then accepted ones with their entries), replacing an earlier run's files.
+    */
+  def write(
+      dir: Path,
+      observed: Seq[Observed],
+      probes: Seq[ProbeResult],
+      verdict: Verdict,
+      timings: Timings
+  ): Unit =
+    clear(dir)
+    Files.createDirectories(dir.resolve(Schemas))
+    observed.sortBy(_.module).foreach { o =>
+      val own = probes.filter(_.unit.module == o.module)
+      Files.writeString(dir.resolve(s"${o.module}.json"), ujson.write(moduleJson(o, own), 2))
+      val schema = SchemaRenderer(o, own, verdict.accepted)
+      Files.writeString(
+        dir.resolve(Schemas).resolve(s"${o.module}.schema.json"),
+        ujson.write(schema, 2)
+      )
+    }
+    Files.writeString(dir.resolve("summary.md"), summary(verdict, timings))
+
+  private def clear(dir: Path): Unit =
+    if Files.isDirectory(dir) then
+      val stream = Files.walk(dir)
+      try
+        stream.sorted(Comparator.reverseOrder[Path]()).filter(_ != dir).forEach(Files.delete(_))
+      finally stream.close()
+
+  private def paths(set: Set[KeyPath]): ujson.Arr = ujson.Arr.from(set.toVector.map(_.show).sorted)
+
+  private def moduleJson(o: Observed, probes: Seq[ProbeResult]): ujson.Obj =
+    val keys = o.keys.values.toVector.sortBy(_.path.show).map { f =>
+      val absent = f.absentIn.toVector
+        .map { case (state, reader) => (state.name, reader.toString) }
+        .sorted
+        .map { case (state, reader) => ujson.Obj("state" -> state, "reader" -> reader) }
+      ujson.Obj(
+        "path" -> f.path.show,
+        "types" -> ujson.Arr.from(f.types.toVector.map(SchemaRenderer.typeName).sorted),
+        "presentWith" -> ujson.Arr.from(f.presentWith.toVector.sorted),
+        "absentIn" -> ujson.Arr.from(absent),
+        "fromExamplesOnly" -> f.fromExamplesOnly,
+        "zeroOrEmptySeen" -> f.zeroOrEmptySeen
+      )
+    }
+    val units = probes.sortBy(_.unit.label).map { p =>
+      ujson.Obj(
+        "label" -> p.unit.label,
+        "gate" -> gate(p.unit.gate),
+        "reads" -> paths(p.reads),
+        "requires" -> paths(p.requires),
+        "absentAsNone" -> paths(p.absentAsNone),
+        "zeroOrEmptyAsNone" -> paths(p.zeroOrEmptyAsNone),
+        "failures" -> ujson.Arr.from(p.failures),
+        "samples" -> p.samples
+      )
+    }
+    ujson.Obj(
+      "module" -> o.module,
+      "own" -> paths(o.own),
+      "keys" -> ujson.Arr.from(keys),
+      "probes" -> ujson.Arr.from(units)
+    )
+
+  private def gate(gate: Option[Gate]): ujson.Value = gate match
+    case None                 => ujson.Null
+    case Some(Gate.Always)    => ujson.Str("always")
+    case Some(Gate.AnyOf(ps)) => ujson.Arr.from(ps.sorted)
+
+  private def seconds(duration: FiniteDuration): String =
+    "%.1f s".formatLocal(Locale.ROOT, duration.toMillis / 1000.0)
+
+  private def sortKey(finding: Finding): String = describe(finding)
+
+  private def moduleOf(finding: Finding): String = finding match
+    case f: Finding.PlainOmitted      => f.module
+    case f: Finding.OptionNeverAbsent => f.module
+    case f: Finding.NeverSent         => f.module
+    case f: Finding.GateMismatch      => f.module
+    case f: Finding.DecodeFailed      => f.module
+    case f: Finding.Unread            => f.module
+    case f: Finding.Stale             => f.entry.module
+    case f: Finding.NoSample          => f.module
+
+  private def labelPath(finding: Finding): String = finding match
+    case f: Finding.PlainOmitted      => s"${f.label} ${f.path.show}"
+    case f: Finding.OptionNeverAbsent => s"${f.label} ${f.path.show}"
+    case f: Finding.NeverSent         => s"${f.label} ${f.path.show}"
+    case f: Finding.GateMismatch      => s"${f.label} ${f.path.show}"
+    case f: Finding.DecodeFailed      => s"${f.label} "
+    case f: Finding.Unread            => s" ${f.path.show}"
+    case f: Finding.Stale             => s" ${f.entry.toString}"
+    case f: Finding.NoSample          => s"${f.label} "
+
+  private def describe(finding: Finding): String = finding match
+    case f: Finding.PlainOmitted =>
+      s"${f.module}: ${f.label}: ${f.path.show} is required but a row of '${f.state.name}' lacked it for ${f.reader}"
+    case f: Finding.OptionNeverAbsent =>
+      s"${f.module}: ${f.label}: ${f.path.show} is read as none but never seen absent"
+    case f: Finding.NeverSent =>
+      s"${f.module}: ${f.label}: ${f.path.show} is read but never sent"
+    case f: Finding.GateMismatch =>
+      s"${f.module}: ${f.label}: ${f.path.show} sends with [${f.sends.toVector.sorted.mkString(", ")}] but was seen with [${f.seenWith.toVector.sorted.mkString(", ")}]"
+    case f: Finding.DecodeFailed =>
+      s"${f.module}: ${f.label}: decode failed: ${f.message}"
+    case f: Finding.Unread =>
+      s"${f.module}: ${f.path.show} is sent but no unit reads it"
+    case f: Finding.Stale =>
+      s"${f.entry.module}: table entry accepts nothing: ${f.entry}"
+    case f: Finding.NoSample =>
+      s"${f.module}: ${f.label}: no sample"
+
+  private def ordered[A](items: Seq[A])(finding: A => Finding): Vector[A] =
+    items.toVector.sortBy(a => (moduleOf(finding(a)), labelPath(finding(a)), sortKey(finding(a))))
+
+  private def summary(verdict: Verdict, timings: Timings): String =
+    val failing = ordered(verdict.failing)(identity).map(f => s"- ${describe(f)}")
+    val accepted = ordered(verdict.accepted)(_.finding).map(a =>
+      s"- ${describe(a.finding)} (accepted: ${a.entry})"
+    )
+    val lines = Vector(
+      "# Response oracle",
+      "",
+      "## Timings",
+      "",
+      s"- seeding: ${seconds(timings.seeding)}",
+      s"- observing: ${seconds(timings.observing)}",
+      s"- probing: ${seconds(timings.probing)}",
+      "",
+      s"## Failing findings (${failing.size})",
+      ""
+    ) ++ failing ++ Vector("", s"## Accepted findings (${accepted.size})", "") ++ accepted
+    lines.mkString("", "\n", "\n")
