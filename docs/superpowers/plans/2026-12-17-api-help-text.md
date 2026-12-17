@@ -170,7 +170,50 @@ git commit -m "Help text: paraminfo replies of three modules, and how values pai
 
 #### Spike finding
 
-*(Written by Task 2.)*
+Recorded from MediaWiki 1.43.13 (container, anonymous, `uselang=en`), `modules=query+categorymembers|query+revisions|edit`:
+68 parameters (categorymembers 17, revisions 20, edit 31), 24 messages with `forvalue` in 3 parameters.
+
+- **Position pairing (raw message count == wikitext parts split on `"\n\n"`) holds for 63 of 68**
+  (categorymembers 16/17, revisions 18/20, edit 29/31) and fails for 5:
+  - the 3 parameters with value messages (`categorymembers` `prop`: 7 messages, 2 parts;
+    `revisions` `prop`: 17, 2; `revisions` `dir`: 3, 2): wikitext joins a parameter's value messages
+    into **one block**, each on its own line (`"\n"`, not `"\n\n"`), after the plain messages;
+  - 2 plain messages that hold paragraph breaks themselves (`edit` `summary`: 1 message, 3 parts;
+    `appendtext`: 1, 2).
+  So position pairing is unsafe: it gives wrong counts exactly where value text lives, and it cannot
+  tell a message with several paragraphs from several messages.
+- Every `forvalue` (24/24) names a value of the parameter's `type` (an array of strings in all 3
+  parameters), but the raw order is the message order, not the `type` order (`prop`: `ids`, `title`,
+  `sortkey`, ... against `type` `ids`, `sortkey`, ...): pair by name, never by index.
+- Exact wikitext shape of a value's message (24/24; its names equal the `forvalue`s, in raw order):
+  `;<span dir="ltr" lang="en">ids</span>:Adds the page ID.`
+  (not `<kbd>`; the span carries the language and direction of `uselang`; the name is the wire value;
+  the text after the first `</span>:` runs to the end of the line.)
+  The block follows the plain text by `"\n\n"`: `Which pieces of information to include:\n\n;<span ...>ids</span>:...\n;<span ...>title</span>:...`.
+  Plain messages of a value parameter: parts == plain messages + 1 (the block) in 3/3.
+- Parameters without value messages: 63 of 65 split into as many parts as messages (the 2 above do not).
+- Module `description`: 2 raw messages (`-summary`, `-extended-description`) and 2 parts in 3/3.
+  Examples: 11 raw (`description` a message, `query`) against 11 wikitext (`description` a string), one to
+  one by position, in all 3 modules (2, 6, 3). Parameter `info` (only `revisions`, 8 parameters): a list of
+  `{name, text}` in both formats, `text` a one-message list in raw and a string in wikitext, same length and
+  names. The modules have no module-level `info` key.
+- Both replies carry the same parameters in the same order (matched by `name`).
+
+**Decision: pair by value name, not by position.** Two passes (`raw`, `wikitext`) still; the pairing rule
+changes:
+1. A parameter without `forvalue` messages: if raw messages == wikitext parts, pair by position; else keep
+   the whole wikitext text for the parameter as one text and list the parameter under `unpairedHelp`
+   (2 of 65 here).
+2. A parameter with `forvalue` messages: the wikitext block is the lines that match
+   `^;<span dir="ltr" lang="en">(.+?)</span>:(.*)$`; pair each with its raw `forvalue` by name. If the
+   names differ from the raw `forvalue`s (as a set) or a line does not match, keep the whole text and list
+   the parameter under `unpairedHelp`. The plain part is the text before the block (parts of the plain
+   messages, or whole).
+3. Module description, `info` texts and examples pair by position (counts equal in every case here; on a
+   count mismatch keep the whole text and list it as unpaired).
+Changes to the plan: Task 3 (crawler) parses the value lines by the pattern above instead of splitting on
+`"\n\n"` only; Task 4 (help files) emits the plain text and each value's text keyed by value, and
+`unpairedHelp` is for a mismatch of rule 1, 2 or 3.
 
 ### Task 3: Crawler: help passes in the same run
 

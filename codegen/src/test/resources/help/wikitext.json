@@ -1,0 +1,879 @@
+{
+    "paraminfo": {
+        "helpformat": "wikitext",
+        "modules": [
+            {
+                "classname": "MediaWiki\\Api\\ApiQueryCategoryMembers",
+                "description": "List all pages in a given category.\n\n",
+                "examples": [
+                    {
+                        "description": "Get first 10 pages in <kbd>Category:Physics</kbd>.",
+                        "query": "action=query&list=categorymembers&cmtitle=Category:Physics"
+                    },
+                    {
+                        "description": "Get page info about first 10 pages in <kbd>Category:Physics</kbd>.",
+                        "query": "action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info"
+                    }
+                ],
+                "generator": true,
+                "group": "list",
+                "helpurls": [
+                    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Categorymembers"
+                ],
+                "licenselink": "http://localhost:8080/index.php/Special:Version/License/MediaWiki",
+                "licensetag": "GPL-2.0-or-later",
+                "name": "categorymembers",
+                "parameters": [
+                    {
+                        "description": "Which category to enumerate (required). Must include the <kbd>Category:</kbd> prefix. Cannot be used together with <var>cmpageid</var>.",
+                        "index": 1,
+                        "multi": false,
+                        "name": "title",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "Page ID of the category to enumerate. Cannot be used together with <var>cmtitle</var>.",
+                        "index": 2,
+                        "multi": false,
+                        "name": "pageid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "default": "ids|title",
+                        "description": "Which pieces of information to include:\n\n;<span dir=\"ltr\" lang=\"en\">ids</span>:Adds the page ID.\n;<span dir=\"ltr\" lang=\"en\">title</span>:Adds the title and namespace ID of the page.\n;<span dir=\"ltr\" lang=\"en\">sortkey</span>:Adds the sortkey used for sorting in the category (hexadecimal string).\n;<span dir=\"ltr\" lang=\"en\">sortkeyprefix</span>:Adds the sortkey prefix used for sorting in the category (human-readable part of the sortkey).\n;<span dir=\"ltr\" lang=\"en\">type</span>:Adds the type that the page has been categorised as (<samp>page</samp>, <samp>subcat</samp> or <samp>file</samp>).\n;<span dir=\"ltr\" lang=\"en\">timestamp</span>:Adds the timestamp of when the page was included.",
+                        "highlimit": 500,
+                        "index": 3,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "prop",
+                        "required": false,
+                        "type": [
+                            "ids",
+                            "sortkey",
+                            "sortkeyprefix",
+                            "timestamp",
+                            "title",
+                            "type"
+                        ]
+                    },
+                    {
+                        "allspecifier": "*",
+                        "description": "Only include pages in these namespaces. Note that <kbd>cmtype=subcat</kbd> or <kbd>cmtype=file</kbd> may be used instead of <kbd>cmnamespace=14</kbd> or <kbd>6</kbd>.",
+                        "highlimit": 500,
+                        "index": 4,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "namespace",
+                        "required": false,
+                        "type": "namespace"
+                    },
+                    {
+                        "default": "page|subcat|file",
+                        "description": "Which type of category members to include. Ignored when <kbd>cmsort=timestamp</kbd> is set.",
+                        "highlimit": 500,
+                        "index": 5,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "type",
+                        "required": false,
+                        "type": [
+                            "file",
+                            "page",
+                            "subcat"
+                        ]
+                    },
+                    {
+                        "description": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]].",
+                        "index": 6,
+                        "multi": false,
+                        "name": "continue",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "default": 10,
+                        "description": "The maximum number of pages to return.",
+                        "highmax": 5000,
+                        "index": 7,
+                        "max": 500,
+                        "min": 1,
+                        "multi": false,
+                        "name": "limit",
+                        "required": false,
+                        "type": "limit"
+                    },
+                    {
+                        "default": "sortkey",
+                        "description": "Property to sort by.",
+                        "index": 8,
+                        "multi": false,
+                        "name": "sort",
+                        "required": false,
+                        "type": [
+                            "sortkey",
+                            "timestamp"
+                        ]
+                    },
+                    {
+                        "default": "ascending",
+                        "description": "In which direction to sort.",
+                        "index": 9,
+                        "multi": false,
+                        "name": "dir",
+                        "required": false,
+                        "type": [
+                            "asc",
+                            "ascending",
+                            "desc",
+                            "descending",
+                            "newer",
+                            "older"
+                        ]
+                    },
+                    {
+                        "description": "Timestamp to start listing from. Can only be used with <kbd>cmsort=timestamp</kbd>.",
+                        "index": 10,
+                        "multi": false,
+                        "name": "start",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": "Timestamp to end listing at. Can only be used with <kbd>cmsort=timestamp</kbd>.",
+                        "index": 11,
+                        "multi": false,
+                        "name": "end",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": "Sortkey to start listing from, as returned by <kbd>cmprop=sortkey</kbd>. Can only be used with <kbd>cmsort=sortkey</kbd>.",
+                        "index": 12,
+                        "multi": false,
+                        "name": "starthexsortkey",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "Sortkey to end listing at, as returned by <kbd>cmprop=sortkey</kbd>. Can only be used with <kbd>cmsort=sortkey</kbd>.",
+                        "index": 13,
+                        "multi": false,
+                        "name": "endhexsortkey",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "Sortkey prefix to start listing from. Can only be used with <kbd>cmsort=sortkey</kbd>. Overrides <var>cmstarthexsortkey</var>.",
+                        "index": 14,
+                        "multi": false,
+                        "name": "startsortkeyprefix",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "Sortkey prefix to end listing <strong>before</strong> (not <strong>at</strong>; if this value occurs it will not be included!). Can only be used with cmsort=sortkey. Overrides cmendhexsortkey.",
+                        "index": 15,
+                        "multi": false,
+                        "name": "endsortkeyprefix",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Use cmstarthexsortkey instead.",
+                        "index": 16,
+                        "multi": false,
+                        "name": "startsortkey",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Use cmendhexsortkey instead.",
+                        "index": 17,
+                        "multi": false,
+                        "name": "endsortkey",
+                        "required": false,
+                        "type": "string"
+                    }
+                ],
+                "path": "query+categorymembers",
+                "prefix": "cm",
+                "readrights": true,
+                "source": "MediaWiki",
+                "sourcename": "MediaWiki",
+                "templatedparameters": []
+            },
+            {
+                "classname": "MediaWiki\\Api\\ApiQueryRevisions",
+                "description": "Get revision information.\n\nMay be used in several ways:\n# Get data about a set of pages (last revision), by setting titles or pageids.\n# Get revisions for one given page, by using titles or pageids with start, end, or limit.\n# Get data about a set of revisions by setting their IDs with revids.",
+                "examples": [
+                    {
+                        "description": "Get data with content for the last revision of titles <kbd>API</kbd> and [[Main Page]].",
+                        "query": "action=query&prop=revisions&titles=API|Main%20Page&rvslots=*&rvprop=timestamp|user|comment|content"
+                    },
+                    {
+                        "description": "Get last 5 revisions of the [[Main Page]].",
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment"
+                    },
+                    {
+                        "description": "Get first 5 revisions of the [[Main Page]].",
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvdir=newer"
+                    },
+                    {
+                        "description": "Get first 5 revisions of the [[Main Page]] made after 2006-05-01.",
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvdir=newer&rvstart=2006-05-01T00:00:00Z"
+                    },
+                    {
+                        "description": "Get first 5 revisions of the [[Main Page]] that were not made by anonymous user <kbd>127.0.0.1</kbd>.",
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvexcludeuser=127.0.0.1"
+                    },
+                    {
+                        "description": "Get first 5 revisions of the [[Main Page]] that were made by the user <kbd>MediaWiki default</kbd>.",
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvuser=MediaWiki%20default"
+                    }
+                ],
+                "generator": true,
+                "group": "prop",
+                "helpurls": [
+                    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Revisions"
+                ],
+                "licenselink": "http://localhost:8080/index.php/Special:Version/License/MediaWiki",
+                "licensetag": "GPL-2.0-or-later",
+                "name": "revisions",
+                "parameters": [
+                    {
+                        "default": "ids|timestamp|flags|comment|user",
+                        "deprecatedvalues": [
+                            "parsetree"
+                        ],
+                        "description": "Which properties to get for each revision:\n\n;<span dir=\"ltr\" lang=\"en\">ids</span>:The ID of the revision.\n;<span dir=\"ltr\" lang=\"en\">flags</span>:Revision flags (minor).\n;<span dir=\"ltr\" lang=\"en\">timestamp</span>:The timestamp of the revision.\n;<span dir=\"ltr\" lang=\"en\">user</span>:User that made the revision. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">userid</span>:User ID of the revision creator. If the user has been revision deleted, a <samp>userhidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">size</span>:Length (bytes) of the revision.\n;<span dir=\"ltr\" lang=\"en\">slotsize</span>:Length (bytes) of each revision slot.\n;<span dir=\"ltr\" lang=\"en\">sha1</span>:SHA-1 (base 16) of the revision. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">slotsha1</span>:SHA-1 (base 16) of each revision slot. If the content has been revision deleted, a <samp>sha1hidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">contentmodel</span>:Content model ID of each revision slot.\n;<span dir=\"ltr\" lang=\"en\">comment</span>:Comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">parsedcomment</span>:Parsed comment by the user for the revision. If the comment has been revision deleted, a <samp>commenthidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">content</span>:Content of each revision slot. If the content has been revision deleted, a <samp>texthidden</samp> property will be returned. For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 50.\n;<span dir=\"ltr\" lang=\"en\">tags</span>:Tags for the revision.\n;<span dir=\"ltr\" lang=\"en\">roles</span>:List content slot roles that exist in the revision.\n;<span dir=\"ltr\" lang=\"en\">parsetree</span>:<span class=\"apihelp-deprecated\">Deprecated.</span> Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. The XML parse tree of revision content (requires content model <code>wikitext</code>). For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 50.",
+                        "highlimit": 500,
+                        "index": 1,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "prop",
+                        "required": false,
+                        "type": [
+                            "comment",
+                            "content",
+                            "contentmodel",
+                            "flags",
+                            "ids",
+                            "parsedcomment",
+                            "roles",
+                            "sha1",
+                            "size",
+                            "slotsha1",
+                            "slotsize",
+                            "tags",
+                            "timestamp",
+                            "user",
+                            "userid",
+                            "parsetree"
+                        ]
+                    },
+                    {
+                        "allspecifier": "*",
+                        "description": "Which revision slots to return data for, when slot-related properties are included in <var>rvprops</var>. If omitted, data from the <kbd>main</kbd> slot will be returned in a backwards-compatible format.",
+                        "highlimit": 500,
+                        "index": 2,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "slots",
+                        "required": false,
+                        "type": [
+                            "main"
+                        ]
+                    },
+                    {
+                        "description": "Limit how many revisions will be returned. If <var>rvprop=content</var>, <var>rvprop=parsetree</var>, <var>rvdiffto</var> or <var>rvdifftotext</var> is used, the limit is 50. If <var>rvparse</var> is used, the limit is 1.",
+                        "highmax": 5000,
+                        "index": 4,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": "May only be used with a single page (mode #2)."
+                            }
+                        ],
+                        "max": 500,
+                        "min": 1,
+                        "multi": false,
+                        "name": "limit",
+                        "required": false,
+                        "type": "limit"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> instead. Expand templates in revision content (requires rvprop=content).",
+                        "index": 5,
+                        "multi": false,
+                        "name": "expandtemplates",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Generate XML parse tree for revision content (requires rvprop=content).",
+                        "index": 6,
+                        "multi": false,
+                        "name": "generatexml",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Use <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. Parse revision content (requires <var>rvprop=content</var>). For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 1.",
+                        "index": 7,
+                        "multi": false,
+                        "name": "parse",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": "Only retrieve the content of the section with this identifier.",
+                        "index": 8,
+                        "multi": false,
+                        "name": "section",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Revision ID to diff each revision to. Use <kbd>prev</kbd>, <kbd>next</kbd> and <kbd>cur</kbd> for the previous, next and current revision respectively. For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 50.",
+                        "index": 9,
+                        "multi": false,
+                        "name": "diffto",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Text to diff each revision to. Only diffs a limited number of revisions. Overrides <var>rvdiffto</var>. If <var>rvsection</var> is set, only that section will be diffed against this text. For performance reasons, if this option is used, <var>rvlimit</var> is enforced to 50.",
+                        "index": 10,
+                        "multi": false,
+                        "name": "difftotext",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Use <kbd>[[Special:ApiHelp/compare|action=compare]]</kbd> instead. Perform a pre-save transform on the text before diffing it. Only valid when used with <var>rvdifftotext</var>.",
+                        "index": 11,
+                        "multi": false,
+                        "name": "difftotextpst",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Serialization format used for <var>rvdifftotext</var> and expected for output of content.",
+                        "index": 12,
+                        "multi": false,
+                        "name": "contentformat",
+                        "required": false,
+                        "type": [
+                            "application/json",
+                            "application/octet-stream",
+                            "application/unknown",
+                            "application/x-binary",
+                            "text/css",
+                            "text/javascript",
+                            "text/plain",
+                            "text/unknown",
+                            "text/x-wiki",
+                            "unknown/unknown"
+                        ]
+                    },
+                    {
+                        "description": "Start enumeration from this revision's timestamp. The revision must exist, but need not belong to this page.",
+                        "index": 13,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": "May only be used with a single page (mode #2)."
+                            }
+                        ],
+                        "multi": false,
+                        "name": "startid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": "Stop enumeration at this revision's timestamp. The revision must exist, but need not belong to this page.",
+                        "index": 14,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": "May only be used with a single page (mode #2)."
+                            }
+                        ],
+                        "multi": false,
+                        "name": "endid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": "From which revision timestamp to start enumeration.",
+                        "index": 15,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": "May only be used with a single page (mode #2)."
+                            }
+                        ],
+                        "multi": false,
+                        "name": "start",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": "Enumerate up to this timestamp.",
+                        "index": 16,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": "May only be used with a single page (mode #2)."
+                            }
+                        ],
+                        "multi": false,
+                        "name": "end",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "default": "older",
+                        "description": "In which direction to enumerate:\n\n;<span dir=\"ltr\" lang=\"en\">newer</span>:List oldest first. Note: rvstart has to be before rvend.\n;<span dir=\"ltr\" lang=\"en\">older</span>:List newest first (default). Note: rvstart has to be later than rvend.",
+                        "index": 17,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": "May only be used with a single page (mode #2)."
+                            }
+                        ],
+                        "multi": false,
+                        "name": "dir",
+                        "required": false,
+                        "type": [
+                            "newer",
+                            "older"
+                        ]
+                    },
+                    {
+                        "description": "Only include revisions made by user.",
+                        "index": 18,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": "May only be used with a single page (mode #2)."
+                            }
+                        ],
+                        "multi": false,
+                        "name": "user",
+                        "required": false,
+                        "subtypes": [
+                            "name",
+                            "ip",
+                            "temp",
+                            "interwiki",
+                            "id"
+                        ],
+                        "type": "user"
+                    },
+                    {
+                        "description": "Exclude revisions made by user.",
+                        "index": 19,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": "May only be used with a single page (mode #2)."
+                            }
+                        ],
+                        "multi": false,
+                        "name": "excludeuser",
+                        "required": false,
+                        "subtypes": [
+                            "name",
+                            "ip",
+                            "temp",
+                            "interwiki",
+                            "id"
+                        ],
+                        "type": "user"
+                    },
+                    {
+                        "description": "Only list revisions tagged with this tag.",
+                        "index": 20,
+                        "multi": false,
+                        "name": "tag",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]].",
+                        "index": 21,
+                        "multi": false,
+                        "name": "continue",
+                        "required": false,
+                        "type": "string"
+                    }
+                ],
+                "path": "query+revisions",
+                "prefix": "rv",
+                "readrights": true,
+                "source": "MediaWiki",
+                "sourcename": "MediaWiki",
+                "templatedparameters": [
+                    {
+                        "description": "Content serialization format used for output of content.",
+                        "index": 3,
+                        "multi": false,
+                        "name": "contentformat-{slot}",
+                        "required": false,
+                        "templatevars": {
+                            "slot": "slots"
+                        },
+                        "type": [
+                            "application/json",
+                            "application/octet-stream",
+                            "application/unknown",
+                            "application/x-binary",
+                            "text/css",
+                            "text/javascript",
+                            "text/plain",
+                            "text/unknown",
+                            "text/x-wiki",
+                            "unknown/unknown"
+                        ]
+                    }
+                ]
+            },
+            {
+                "classname": "MediaWiki\\Api\\ApiEditPage",
+                "description": "Create and edit pages.\n\n",
+                "examples": [
+                    {
+                        "description": "Edit a page.",
+                        "query": "action=edit&title=Test&summary=test%20summary&text=article%20content&baserevid=1234567&token=123ABC"
+                    },
+                    {
+                        "description": "Prepend <kbd>_&#95;NOTOC_&#95;</kbd> to a page.",
+                        "query": "action=edit&title=Test&summary=NOTOC&minor=&prependtext=__NOTOC__%0A&basetimestamp=2007-08-24T12:34:54Z&token=123ABC"
+                    },
+                    {
+                        "description": "Undo revisions 13579 through 13585 with autosummary.",
+                        "query": "action=edit&title=Test&undo=13585&undoafter=13579&basetimestamp=2007-08-24T12:34:54Z&token=123ABC"
+                    }
+                ],
+                "group": "action",
+                "helpurls": [
+                    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Edit"
+                ],
+                "licenselink": "http://localhost:8080/index.php/Special:Version/License/MediaWiki",
+                "licensetag": "GPL-2.0-or-later",
+                "mustbeposted": true,
+                "name": "edit",
+                "parameters": [
+                    {
+                        "description": "Title of the page to edit. Cannot be used together with <var>pageid</var>.",
+                        "index": 1,
+                        "multi": false,
+                        "name": "title",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "Page ID of the page to edit. Cannot be used together with <var>title</var>.",
+                        "index": 2,
+                        "multi": false,
+                        "name": "pageid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": "Section identifier. <kbd>0</kbd> for the top section, <kbd>new</kbd> for a new section. Often a positive integer, but can also be non-numeric.",
+                        "index": 3,
+                        "multi": false,
+                        "name": "section",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "The title for a new section when using <var>section=new</var>.",
+                        "index": 4,
+                        "multi": false,
+                        "name": "sectiontitle",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "Page content.",
+                        "index": 5,
+                        "multi": false,
+                        "name": "text",
+                        "required": false,
+                        "type": "text"
+                    },
+                    {
+                        "description": "Edit summary.\n\nWhen this parameter is not provided or empty, [[mw:Special:MyLanguage/Autosummary|an edit summary may be generated automatically]].\n\nWhen using <var>section=new</var> and <var>sectiontitle</var> is not provided, the value of this parameter is used for the section title instead, and an edit summary is generated automatically.",
+                        "index": 6,
+                        "multi": false,
+                        "name": "summary",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "Change tags to apply to the revision.",
+                        "highlimit": 500,
+                        "index": 7,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "tags",
+                        "required": false,
+                        "type": []
+                    },
+                    {
+                        "description": "Mark this edit as a minor edit.",
+                        "index": 8,
+                        "multi": false,
+                        "name": "minor",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": "Do not mark this edit as a minor edit even if the \"Mark all edits minor by default\" user preference is set.",
+                        "index": 9,
+                        "multi": false,
+                        "name": "notminor",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": "Mark this edit as a bot edit.",
+                        "index": 10,
+                        "multi": false,
+                        "name": "bot",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": "ID of the base revision, used to detect edit conflicts. May be obtained through [[Special:ApiHelp/query+revisions|action=query&prop=revisions]]. Self-conflicts cause the edit to fail unless basetimestamp is set.",
+                        "index": 11,
+                        "multi": false,
+                        "name": "baserevid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": "Timestamp of the base revision, used to detect edit conflicts. May be obtained through [[Special:ApiHelp/query+revisions|action=query&prop=revisions&rvprop=timestamp]]. Self-conflicts are ignored.",
+                        "index": 12,
+                        "multi": false,
+                        "name": "basetimestamp",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": "Timestamp when the editing process began, used to detect edit conflicts. An appropriate value may be obtained using <var>[[Special:ApiHelp/main|curtimestamp]]</var> when beginning the edit process (e.g. when loading the page content to edit).",
+                        "index": 13,
+                        "multi": false,
+                        "name": "starttimestamp",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": "Override any errors about the page having been deleted in the meantime.",
+                        "index": 14,
+                        "multi": false,
+                        "name": "recreate",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": "Don't edit the page if it exists already.",
+                        "index": 15,
+                        "multi": false,
+                        "name": "createonly",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": "Throw an error if the page doesn't exist.",
+                        "index": 16,
+                        "multi": false,
+                        "name": "nocreate",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Add the page to the current user's watchlist.",
+                        "index": 17,
+                        "multi": false,
+                        "name": "watch",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": "Remove the page from the current user's watchlist.",
+                        "index": 18,
+                        "multi": false,
+                        "name": "unwatch",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "default": "preferences",
+                        "description": "Unconditionally add or remove the page from the current user's watchlist, use preferences (ignored for bot users) or do not change watch.",
+                        "index": 19,
+                        "multi": false,
+                        "name": "watchlist",
+                        "required": false,
+                        "type": [
+                            "nochange",
+                            "preferences",
+                            "unwatch",
+                            "watch"
+                        ]
+                    },
+                    {
+                        "description": "The MD5 hash of the text parameter, or the prependtext and appendtext parameters concatenated. If set, the edit won't be done unless the hash is correct.",
+                        "index": 20,
+                        "multi": false,
+                        "name": "md5",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": "Add this text to the beginning of the page or section. Overrides text.",
+                        "index": 21,
+                        "multi": false,
+                        "name": "prependtext",
+                        "required": false,
+                        "type": "text"
+                    },
+                    {
+                        "description": "Add this text to the end of the page or section. Overrides text.\n\nUse section=new to append a new section, rather than this parameter.",
+                        "index": 22,
+                        "multi": false,
+                        "name": "appendtext",
+                        "required": false,
+                        "type": "text"
+                    },
+                    {
+                        "description": "Undo this revision. Overrides text, prependtext and appendtext.",
+                        "index": 23,
+                        "min": 0,
+                        "multi": false,
+                        "name": "undo",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": "Undo all revisions from undo to this one. If not set, just undo one revision.",
+                        "index": 24,
+                        "min": 0,
+                        "multi": false,
+                        "name": "undoafter",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": "Automatically resolve redirects.",
+                        "index": 25,
+                        "multi": false,
+                        "name": "redirect",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": "Content serialization format used for the input text.",
+                        "index": 26,
+                        "multi": false,
+                        "name": "contentformat",
+                        "required": false,
+                        "type": [
+                            "application/json",
+                            "application/octet-stream",
+                            "application/unknown",
+                            "application/x-binary",
+                            "text/css",
+                            "text/javascript",
+                            "text/plain",
+                            "text/unknown",
+                            "text/x-wiki",
+                            "unknown/unknown"
+                        ]
+                    },
+                    {
+                        "description": "Content model of the new content.",
+                        "index": 27,
+                        "multi": false,
+                        "name": "contentmodel",
+                        "required": false,
+                        "type": [
+                            "css",
+                            "javascript",
+                            "json",
+                            "text",
+                            "unknown",
+                            "wikitext"
+                        ]
+                    },
+                    {
+                        "description": "A \"csrf\" token retrieved from [[Special:ApiHelp/query+tokens|action=query&meta=tokens]]\n\nThe token should always be sent as the last parameter, or at least after the text parameter.",
+                        "index": 28,
+                        "multi": false,
+                        "name": "token",
+                        "required": true,
+                        "sensitive": true,
+                        "tokentype": "csrf",
+                        "type": "string"
+                    },
+                    {
+                        "description": "Page title. If saving the edit created a temporary account, the API may respond with an URL that the client should visit to complete logging in. If this parameter is provided, the URL will redirect to the given page, instead of the page that was edited.",
+                        "index": 29,
+                        "multi": false,
+                        "mustExist": false,
+                        "name": "returnto",
+                        "required": false,
+                        "type": "title"
+                    },
+                    {
+                        "default": "",
+                        "description": "URL query parameters (with leading <kbd>?</kbd>). If saving the edit created a temporary account, the API may respond with an URL that the client should visit to complete logging in. If this parameter is provided, the URL will redirect to a page with the given query parameters.",
+                        "index": 30,
+                        "multi": false,
+                        "name": "returntoquery",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "default": "",
+                        "description": "URL fragment (with leading <kbd>#</kbd>). If saving the edit created a temporary account, the API may respond with an URL that the client should visit to complete logging in. If this parameter is provided, the URL will redirect to a page with the given fragment.",
+                        "index": 31,
+                        "multi": false,
+                        "name": "returntoanchor",
+                        "required": false,
+                        "type": "string"
+                    }
+                ],
+                "path": "edit",
+                "prefix": "",
+                "readrights": true,
+                "source": "MediaWiki",
+                "sourcename": "MediaWiki",
+                "templatedparameters": [],
+                "writerights": true
+            }
+        ]
+    }
+}

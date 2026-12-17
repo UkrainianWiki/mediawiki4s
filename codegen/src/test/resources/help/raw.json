@@ -1,0 +1,2067 @@
+{
+    "paraminfo": {
+        "helpformat": "raw",
+        "modules": [
+            {
+                "classname": "MediaWiki\\Api\\ApiQueryCategoryMembers",
+                "description": [
+                    {
+                        "key": "apihelp-query+categorymembers-summary",
+                        "params": [
+                            "cm",
+                            "categorymembers",
+                            "query+categorymembers"
+                        ]
+                    },
+                    {
+                        "key": "apihelp-query+categorymembers-extended-description",
+                        "params": [
+                            "cm",
+                            "categorymembers",
+                            "query+categorymembers"
+                        ]
+                    }
+                ],
+                "examples": [
+                    {
+                        "description": {
+                            "key": "apihelp-query+categorymembers-example-simple",
+                            "params": [
+                                "cm",
+                                "categorymembers",
+                                "query+categorymembers"
+                            ]
+                        },
+                        "query": "action=query&list=categorymembers&cmtitle=Category:Physics"
+                    },
+                    {
+                        "description": {
+                            "key": "apihelp-query+categorymembers-example-generator",
+                            "params": [
+                                "cm",
+                                "categorymembers",
+                                "query+categorymembers"
+                            ]
+                        },
+                        "query": "action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info"
+                    }
+                ],
+                "generator": true,
+                "group": "list",
+                "helpurls": [
+                    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Categorymembers"
+                ],
+                "licenselink": "http://localhost:8080/index.php/Special:Version/License/MediaWiki",
+                "licensetag": "GPL-2.0-or-later",
+                "name": "categorymembers",
+                "parameters": [
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-title",
+                                "params": [
+                                    "cm",
+                                    "title",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 1,
+                        "multi": false,
+                        "name": "title",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-pageid",
+                                "params": [
+                                    "cm",
+                                    "pageid",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 2,
+                        "multi": false,
+                        "name": "pageid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "default": "ids|title",
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-prop",
+                                "params": [
+                                    "cm",
+                                    "prop",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            },
+                            {
+                                "forvalue": "ids",
+                                "key": "apihelp-query+categorymembers-paramvalue-prop-ids",
+                                "params": [
+                                    "cm",
+                                    "prop",
+                                    "categorymembers",
+                                    "query+categorymembers",
+                                    "ids"
+                                ]
+                            },
+                            {
+                                "forvalue": "title",
+                                "key": "apihelp-query+categorymembers-paramvalue-prop-title",
+                                "params": [
+                                    "cm",
+                                    "prop",
+                                    "categorymembers",
+                                    "query+categorymembers",
+                                    "title"
+                                ]
+                            },
+                            {
+                                "forvalue": "sortkey",
+                                "key": "apihelp-query+categorymembers-paramvalue-prop-sortkey",
+                                "params": [
+                                    "cm",
+                                    "prop",
+                                    "categorymembers",
+                                    "query+categorymembers",
+                                    "sortkey"
+                                ]
+                            },
+                            {
+                                "forvalue": "sortkeyprefix",
+                                "key": "apihelp-query+categorymembers-paramvalue-prop-sortkeyprefix",
+                                "params": [
+                                    "cm",
+                                    "prop",
+                                    "categorymembers",
+                                    "query+categorymembers",
+                                    "sortkeyprefix"
+                                ]
+                            },
+                            {
+                                "forvalue": "type",
+                                "key": "apihelp-query+categorymembers-paramvalue-prop-type",
+                                "params": [
+                                    "cm",
+                                    "prop",
+                                    "categorymembers",
+                                    "query+categorymembers",
+                                    "type"
+                                ]
+                            },
+                            {
+                                "forvalue": "timestamp",
+                                "key": "apihelp-query+categorymembers-paramvalue-prop-timestamp",
+                                "params": [
+                                    "cm",
+                                    "prop",
+                                    "categorymembers",
+                                    "query+categorymembers",
+                                    "timestamp"
+                                ]
+                            }
+                        ],
+                        "highlimit": 500,
+                        "index": 3,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "prop",
+                        "required": false,
+                        "type": [
+                            "ids",
+                            "sortkey",
+                            "sortkeyprefix",
+                            "timestamp",
+                            "title",
+                            "type"
+                        ]
+                    },
+                    {
+                        "allspecifier": "*",
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-namespace",
+                                "params": [
+                                    "cm",
+                                    "namespace",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "highlimit": 500,
+                        "index": 4,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "namespace",
+                        "required": false,
+                        "type": "namespace"
+                    },
+                    {
+                        "default": "page|subcat|file",
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-type",
+                                "params": [
+                                    "cm",
+                                    "type",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "highlimit": 500,
+                        "index": 5,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "type",
+                        "required": false,
+                        "type": [
+                            "file",
+                            "page",
+                            "subcat"
+                        ]
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "api-help-param-continue",
+                                "params": [
+                                    "cm",
+                                    "continue",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 6,
+                        "multi": false,
+                        "name": "continue",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "default": 10,
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-limit",
+                                "params": [
+                                    "cm",
+                                    "limit",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "highmax": 5000,
+                        "index": 7,
+                        "max": 500,
+                        "min": 1,
+                        "multi": false,
+                        "name": "limit",
+                        "required": false,
+                        "type": "limit"
+                    },
+                    {
+                        "default": "sortkey",
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-sort",
+                                "params": [
+                                    "cm",
+                                    "sort",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 8,
+                        "multi": false,
+                        "name": "sort",
+                        "required": false,
+                        "type": [
+                            "sortkey",
+                            "timestamp"
+                        ]
+                    },
+                    {
+                        "default": "ascending",
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-dir",
+                                "params": [
+                                    "cm",
+                                    "dir",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 9,
+                        "multi": false,
+                        "name": "dir",
+                        "required": false,
+                        "type": [
+                            "asc",
+                            "ascending",
+                            "desc",
+                            "descending",
+                            "newer",
+                            "older"
+                        ]
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-start",
+                                "params": [
+                                    "cm",
+                                    "start",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 10,
+                        "multi": false,
+                        "name": "start",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-end",
+                                "params": [
+                                    "cm",
+                                    "end",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 11,
+                        "multi": false,
+                        "name": "end",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-starthexsortkey",
+                                "params": [
+                                    "cm",
+                                    "starthexsortkey",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 12,
+                        "multi": false,
+                        "name": "starthexsortkey",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-endhexsortkey",
+                                "params": [
+                                    "cm",
+                                    "endhexsortkey",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 13,
+                        "multi": false,
+                        "name": "endhexsortkey",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-startsortkeyprefix",
+                                "params": [
+                                    "cm",
+                                    "startsortkeyprefix",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 14,
+                        "multi": false,
+                        "name": "startsortkeyprefix",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-endsortkeyprefix",
+                                "params": [
+                                    "cm",
+                                    "endsortkeyprefix",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 15,
+                        "multi": false,
+                        "name": "endsortkeyprefix",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-startsortkey",
+                                "params": [
+                                    "cm",
+                                    "startsortkey",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 16,
+                        "multi": false,
+                        "name": "startsortkey",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-query+categorymembers-param-endsortkey",
+                                "params": [
+                                    "cm",
+                                    "endsortkey",
+                                    "categorymembers",
+                                    "query+categorymembers"
+                                ]
+                            }
+                        ],
+                        "index": 17,
+                        "multi": false,
+                        "name": "endsortkey",
+                        "required": false,
+                        "type": "string"
+                    }
+                ],
+                "path": "query+categorymembers",
+                "prefix": "cm",
+                "readrights": true,
+                "source": "MediaWiki",
+                "sourcename": "MediaWiki",
+                "templatedparameters": []
+            },
+            {
+                "classname": "MediaWiki\\Api\\ApiQueryRevisions",
+                "description": [
+                    {
+                        "key": "apihelp-query+revisions-summary",
+                        "params": [
+                            "rv",
+                            "revisions",
+                            "query+revisions"
+                        ]
+                    },
+                    {
+                        "key": "apihelp-query+revisions-extended-description",
+                        "params": [
+                            "rv",
+                            "revisions",
+                            "query+revisions"
+                        ]
+                    }
+                ],
+                "examples": [
+                    {
+                        "description": {
+                            "key": "apihelp-query+revisions-example-content",
+                            "params": [
+                                "rv",
+                                "revisions",
+                                "query+revisions"
+                            ]
+                        },
+                        "query": "action=query&prop=revisions&titles=API|Main%20Page&rvslots=*&rvprop=timestamp|user|comment|content"
+                    },
+                    {
+                        "description": {
+                            "key": "apihelp-query+revisions-example-last5",
+                            "params": [
+                                "rv",
+                                "revisions",
+                                "query+revisions"
+                            ]
+                        },
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment"
+                    },
+                    {
+                        "description": {
+                            "key": "apihelp-query+revisions-example-first5",
+                            "params": [
+                                "rv",
+                                "revisions",
+                                "query+revisions"
+                            ]
+                        },
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvdir=newer"
+                    },
+                    {
+                        "description": {
+                            "key": "apihelp-query+revisions-example-first5-after",
+                            "params": [
+                                "rv",
+                                "revisions",
+                                "query+revisions"
+                            ]
+                        },
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvdir=newer&rvstart=2006-05-01T00:00:00Z"
+                    },
+                    {
+                        "description": {
+                            "key": "apihelp-query+revisions-example-first5-not-localhost",
+                            "params": [
+                                "rv",
+                                "revisions",
+                                "query+revisions"
+                            ]
+                        },
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvexcludeuser=127.0.0.1"
+                    },
+                    {
+                        "description": {
+                            "key": "apihelp-query+revisions-example-first5-user",
+                            "params": [
+                                "rv",
+                                "revisions",
+                                "query+revisions"
+                            ]
+                        },
+                        "query": "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment&rvuser=MediaWiki%20default"
+                    }
+                ],
+                "generator": true,
+                "group": "prop",
+                "helpurls": [
+                    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Revisions"
+                ],
+                "licenselink": "http://localhost:8080/index.php/Special:Version/License/MediaWiki",
+                "licensetag": "GPL-2.0-or-later",
+                "name": "revisions",
+                "parameters": [
+                    {
+                        "default": "ids|timestamp|flags|comment|user",
+                        "deprecatedvalues": [
+                            "parsetree"
+                        ],
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-prop",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            },
+                            {
+                                "forvalue": "ids",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-ids",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "ids"
+                                ]
+                            },
+                            {
+                                "forvalue": "flags",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-flags",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "flags"
+                                ]
+                            },
+                            {
+                                "forvalue": "timestamp",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-timestamp",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "timestamp"
+                                ]
+                            },
+                            {
+                                "forvalue": "user",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-user",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "user"
+                                ]
+                            },
+                            {
+                                "forvalue": "userid",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-userid",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "userid"
+                                ]
+                            },
+                            {
+                                "forvalue": "size",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-size",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "size"
+                                ]
+                            },
+                            {
+                                "forvalue": "slotsize",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsize",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "slotsize"
+                                ]
+                            },
+                            {
+                                "forvalue": "sha1",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-sha1",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "sha1"
+                                ]
+                            },
+                            {
+                                "forvalue": "slotsha1",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-slotsha1",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "slotsha1"
+                                ]
+                            },
+                            {
+                                "forvalue": "contentmodel",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-contentmodel",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "contentmodel"
+                                ]
+                            },
+                            {
+                                "forvalue": "comment",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-comment",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "comment"
+                                ]
+                            },
+                            {
+                                "forvalue": "parsedcomment",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-parsedcomment",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "parsedcomment"
+                                ]
+                            },
+                            {
+                                "forvalue": "content",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-content",
+                                "params": [
+                                    50,
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "content"
+                                ]
+                            },
+                            {
+                                "forvalue": "tags",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-tags",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "tags"
+                                ]
+                            },
+                            {
+                                "forvalue": "roles",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-roles",
+                                "params": [
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "roles"
+                                ]
+                            },
+                            {
+                                "forvalue": "parsetree",
+                                "key": "apihelp-query+revisions+base-paramvalue-prop-parsetree",
+                                "params": [
+                                    "wikitext",
+                                    50,
+                                    "rv",
+                                    "prop",
+                                    "revisions",
+                                    "query+revisions",
+                                    "parsetree"
+                                ]
+                            }
+                        ],
+                        "highlimit": 500,
+                        "index": 1,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "prop",
+                        "required": false,
+                        "type": [
+                            "comment",
+                            "content",
+                            "contentmodel",
+                            "flags",
+                            "ids",
+                            "parsedcomment",
+                            "roles",
+                            "sha1",
+                            "size",
+                            "slotsha1",
+                            "slotsize",
+                            "tags",
+                            "timestamp",
+                            "user",
+                            "userid",
+                            "parsetree"
+                        ]
+                    },
+                    {
+                        "allspecifier": "*",
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-slots",
+                                "params": [
+                                    "rv",
+                                    "slots",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "highlimit": 500,
+                        "index": 2,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "slots",
+                        "required": false,
+                        "type": [
+                            "main"
+                        ]
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-limit",
+                                "params": [
+                                    50,
+                                    1,
+                                    "rv",
+                                    "limit",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "highmax": 5000,
+                        "index": 4,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": [
+                                    {
+                                        "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                                        "params": [
+                                            {
+                                                "num": 0
+                                            },
+                                            "",
+                                            "rv"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "max": 500,
+                        "min": 1,
+                        "multi": false,
+                        "name": "limit",
+                        "required": false,
+                        "type": "limit"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-expandtemplates",
+                                "params": [
+                                    "rv",
+                                    "expandtemplates",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 5,
+                        "multi": false,
+                        "name": "expandtemplates",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-generatexml",
+                                "params": [
+                                    "rv",
+                                    "generatexml",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 6,
+                        "multi": false,
+                        "name": "generatexml",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-parse",
+                                "params": [
+                                    1,
+                                    "rv",
+                                    "parse",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 7,
+                        "multi": false,
+                        "name": "parse",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-section",
+                                "params": [
+                                    "rv",
+                                    "section",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 8,
+                        "multi": false,
+                        "name": "section",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-diffto",
+                                "params": [
+                                    50,
+                                    "rv",
+                                    "diffto",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 9,
+                        "multi": false,
+                        "name": "diffto",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-difftotext",
+                                "params": [
+                                    50,
+                                    "rv",
+                                    "difftotext",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 10,
+                        "multi": false,
+                        "name": "difftotext",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-difftotextpst",
+                                "params": [
+                                    "rv",
+                                    "difftotextpst",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 11,
+                        "multi": false,
+                        "name": "difftotextpst",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-contentformat",
+                                "params": [
+                                    "rv",
+                                    "contentformat",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 12,
+                        "multi": false,
+                        "name": "contentformat",
+                        "required": false,
+                        "type": [
+                            "application/json",
+                            "application/octet-stream",
+                            "application/unknown",
+                            "application/x-binary",
+                            "text/css",
+                            "text/javascript",
+                            "text/plain",
+                            "text/unknown",
+                            "text/x-wiki",
+                            "unknown/unknown"
+                        ]
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions-param-startid",
+                                "params": [
+                                    "rv",
+                                    "startid",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 13,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": [
+                                    {
+                                        "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                                        "params": [
+                                            {
+                                                "num": 0
+                                            },
+                                            "",
+                                            "rv"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "multi": false,
+                        "name": "startid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions-param-endid",
+                                "params": [
+                                    "rv",
+                                    "endid",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 14,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": [
+                                    {
+                                        "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                                        "params": [
+                                            {
+                                                "num": 0
+                                            },
+                                            "",
+                                            "rv"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "multi": false,
+                        "name": "endid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions-param-start",
+                                "params": [
+                                    "rv",
+                                    "start",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 15,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": [
+                                    {
+                                        "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                                        "params": [
+                                            {
+                                                "num": 0
+                                            },
+                                            "",
+                                            "rv"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "multi": false,
+                        "name": "start",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions-param-end",
+                                "params": [
+                                    "rv",
+                                    "end",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 16,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": [
+                                    {
+                                        "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                                        "params": [
+                                            {
+                                                "num": 0
+                                            },
+                                            "",
+                                            "rv"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "multi": false,
+                        "name": "end",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "default": "older",
+                        "description": [
+                            {
+                                "key": "api-help-param-direction",
+                                "params": [
+                                    "rv",
+                                    "dir",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            },
+                            {
+                                "forvalue": "newer",
+                                "key": "api-help-paramvalue-direction-newer",
+                                "params": [
+                                    "rv",
+                                    "dir",
+                                    "revisions",
+                                    "query+revisions",
+                                    "newer"
+                                ]
+                            },
+                            {
+                                "forvalue": "older",
+                                "key": "api-help-paramvalue-direction-older",
+                                "params": [
+                                    "rv",
+                                    "dir",
+                                    "revisions",
+                                    "query+revisions",
+                                    "older"
+                                ]
+                            }
+                        ],
+                        "index": 17,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": [
+                                    {
+                                        "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                                        "params": [
+                                            {
+                                                "num": 0
+                                            },
+                                            "",
+                                            "rv"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "multi": false,
+                        "name": "dir",
+                        "required": false,
+                        "type": [
+                            "newer",
+                            "older"
+                        ]
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions-param-user",
+                                "params": [
+                                    "rv",
+                                    "user",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 18,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": [
+                                    {
+                                        "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                                        "params": [
+                                            {
+                                                "num": 0
+                                            },
+                                            "",
+                                            "rv"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "multi": false,
+                        "name": "user",
+                        "required": false,
+                        "subtypes": [
+                            "name",
+                            "ip",
+                            "temp",
+                            "interwiki",
+                            "id"
+                        ],
+                        "type": "user"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions-param-excludeuser",
+                                "params": [
+                                    "rv",
+                                    "excludeuser",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 19,
+                        "info": [
+                            {
+                                "name": "singlepageonly",
+                                "text": [
+                                    {
+                                        "key": "apihelp-query+revisions-paraminfo-singlepageonly",
+                                        "params": [
+                                            {
+                                                "num": 0
+                                            },
+                                            "",
+                                            "rv"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ],
+                        "multi": false,
+                        "name": "excludeuser",
+                        "required": false,
+                        "subtypes": [
+                            "name",
+                            "ip",
+                            "temp",
+                            "interwiki",
+                            "id"
+                        ],
+                        "type": "user"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions-param-tag",
+                                "params": [
+                                    "rv",
+                                    "tag",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 20,
+                        "multi": false,
+                        "name": "tag",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "api-help-param-continue",
+                                "params": [
+                                    "rv",
+                                    "continue",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 21,
+                        "multi": false,
+                        "name": "continue",
+                        "required": false,
+                        "type": "string"
+                    }
+                ],
+                "path": "query+revisions",
+                "prefix": "rv",
+                "readrights": true,
+                "source": "MediaWiki",
+                "sourcename": "MediaWiki",
+                "templatedparameters": [
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-query+revisions+base-param-contentformat-slot",
+                                "params": [
+                                    "rv",
+                                    "contentformat-{slot}",
+                                    "revisions",
+                                    "query+revisions"
+                                ]
+                            }
+                        ],
+                        "index": 3,
+                        "multi": false,
+                        "name": "contentformat-{slot}",
+                        "required": false,
+                        "templatevars": {
+                            "slot": "slots"
+                        },
+                        "type": [
+                            "application/json",
+                            "application/octet-stream",
+                            "application/unknown",
+                            "application/x-binary",
+                            "text/css",
+                            "text/javascript",
+                            "text/plain",
+                            "text/unknown",
+                            "text/x-wiki",
+                            "unknown/unknown"
+                        ]
+                    }
+                ]
+            },
+            {
+                "classname": "MediaWiki\\Api\\ApiEditPage",
+                "description": [
+                    {
+                        "key": "apihelp-edit-summary",
+                        "params": [
+                            "",
+                            "edit",
+                            "edit"
+                        ]
+                    },
+                    {
+                        "key": "apihelp-edit-extended-description",
+                        "params": [
+                            "",
+                            "edit",
+                            "edit"
+                        ]
+                    }
+                ],
+                "examples": [
+                    {
+                        "description": {
+                            "key": "apihelp-edit-example-edit",
+                            "params": [
+                                "",
+                                "edit",
+                                "edit"
+                            ]
+                        },
+                        "query": "action=edit&title=Test&summary=test%20summary&text=article%20content&baserevid=1234567&token=123ABC"
+                    },
+                    {
+                        "description": {
+                            "key": "apihelp-edit-example-prepend",
+                            "params": [
+                                "",
+                                "edit",
+                                "edit"
+                            ]
+                        },
+                        "query": "action=edit&title=Test&summary=NOTOC&minor=&prependtext=__NOTOC__%0A&basetimestamp=2007-08-24T12:34:54Z&token=123ABC"
+                    },
+                    {
+                        "description": {
+                            "key": "apihelp-edit-example-undo",
+                            "params": [
+                                "",
+                                "edit",
+                                "edit"
+                            ]
+                        },
+                        "query": "action=edit&title=Test&undo=13585&undoafter=13579&basetimestamp=2007-08-24T12:34:54Z&token=123ABC"
+                    }
+                ],
+                "group": "action",
+                "helpurls": [
+                    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Edit"
+                ],
+                "licenselink": "http://localhost:8080/index.php/Special:Version/License/MediaWiki",
+                "licensetag": "GPL-2.0-or-later",
+                "mustbeposted": true,
+                "name": "edit",
+                "parameters": [
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-title",
+                                "params": [
+                                    "",
+                                    "title",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 1,
+                        "multi": false,
+                        "name": "title",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-pageid",
+                                "params": [
+                                    "",
+                                    "pageid",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 2,
+                        "multi": false,
+                        "name": "pageid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-section",
+                                "params": [
+                                    "",
+                                    "section",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 3,
+                        "multi": false,
+                        "name": "section",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-sectiontitle",
+                                "params": [
+                                    "",
+                                    "sectiontitle",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 4,
+                        "multi": false,
+                        "name": "sectiontitle",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-text",
+                                "params": [
+                                    "",
+                                    "text",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 5,
+                        "multi": false,
+                        "name": "text",
+                        "required": false,
+                        "type": "text"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-summary",
+                                "params": [
+                                    "",
+                                    "summary",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 6,
+                        "multi": false,
+                        "name": "summary",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-tags",
+                                "params": [
+                                    "",
+                                    "tags",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "highlimit": 500,
+                        "index": 7,
+                        "limit": 50,
+                        "lowlimit": 50,
+                        "multi": true,
+                        "name": "tags",
+                        "required": false,
+                        "type": []
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-minor",
+                                "params": [
+                                    "",
+                                    "minor",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 8,
+                        "multi": false,
+                        "name": "minor",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-notminor",
+                                "params": [
+                                    "",
+                                    "notminor",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 9,
+                        "multi": false,
+                        "name": "notminor",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-bot",
+                                "params": [
+                                    "",
+                                    "bot",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 10,
+                        "multi": false,
+                        "name": "bot",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-baserevid",
+                                "params": [
+                                    "",
+                                    "baserevid",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 11,
+                        "multi": false,
+                        "name": "baserevid",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-basetimestamp",
+                                "params": [
+                                    "",
+                                    "basetimestamp",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 12,
+                        "multi": false,
+                        "name": "basetimestamp",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-starttimestamp",
+                                "params": [
+                                    "",
+                                    "starttimestamp",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 13,
+                        "multi": false,
+                        "name": "starttimestamp",
+                        "required": false,
+                        "type": "timestamp"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-recreate",
+                                "params": [
+                                    "",
+                                    "recreate",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 14,
+                        "multi": false,
+                        "name": "recreate",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-createonly",
+                                "params": [
+                                    "",
+                                    "createonly",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 15,
+                        "multi": false,
+                        "name": "createonly",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-nocreate",
+                                "params": [
+                                    "",
+                                    "nocreate",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 16,
+                        "multi": false,
+                        "name": "nocreate",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-watch",
+                                "params": [
+                                    "",
+                                    "watch",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 17,
+                        "multi": false,
+                        "name": "watch",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "deprecated": true,
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-unwatch",
+                                "params": [
+                                    "",
+                                    "unwatch",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 18,
+                        "multi": false,
+                        "name": "unwatch",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "default": "preferences",
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-watchlist",
+                                "params": [
+                                    "",
+                                    "watchlist",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 19,
+                        "multi": false,
+                        "name": "watchlist",
+                        "required": false,
+                        "type": [
+                            "nochange",
+                            "preferences",
+                            "unwatch",
+                            "watch"
+                        ]
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-md5",
+                                "params": [
+                                    "",
+                                    "md5",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 20,
+                        "multi": false,
+                        "name": "md5",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-prependtext",
+                                "params": [
+                                    "",
+                                    "prependtext",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 21,
+                        "multi": false,
+                        "name": "prependtext",
+                        "required": false,
+                        "type": "text"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-appendtext",
+                                "params": [
+                                    "",
+                                    "appendtext",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 22,
+                        "multi": false,
+                        "name": "appendtext",
+                        "required": false,
+                        "type": "text"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-undo",
+                                "params": [
+                                    "",
+                                    "undo",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 23,
+                        "min": 0,
+                        "multi": false,
+                        "name": "undo",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-undoafter",
+                                "params": [
+                                    "",
+                                    "undoafter",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 24,
+                        "min": 0,
+                        "multi": false,
+                        "name": "undoafter",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-redirect",
+                                "params": [
+                                    "",
+                                    "redirect",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 25,
+                        "multi": false,
+                        "name": "redirect",
+                        "required": false,
+                        "type": "boolean"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-contentformat",
+                                "params": [
+                                    "",
+                                    "contentformat",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 26,
+                        "multi": false,
+                        "name": "contentformat",
+                        "required": false,
+                        "type": [
+                            "application/json",
+                            "application/octet-stream",
+                            "application/unknown",
+                            "application/x-binary",
+                            "text/css",
+                            "text/javascript",
+                            "text/plain",
+                            "text/unknown",
+                            "text/x-wiki",
+                            "unknown/unknown"
+                        ]
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-contentmodel",
+                                "params": [
+                                    "",
+                                    "contentmodel",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 27,
+                        "multi": false,
+                        "name": "contentmodel",
+                        "required": false,
+                        "type": [
+                            "css",
+                            "javascript",
+                            "json",
+                            "text",
+                            "unknown",
+                            "wikitext"
+                        ]
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "api-help-param-token",
+                                "params": [
+                                    "csrf",
+                                    "",
+                                    "token",
+                                    "edit",
+                                    "edit"
+                                ]
+                            },
+                            {
+                                "key": "apihelp-edit-param-token",
+                                "params": [
+                                    "",
+                                    "token",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 28,
+                        "multi": false,
+                        "name": "token",
+                        "required": true,
+                        "sensitive": true,
+                        "tokentype": "csrf",
+                        "type": "string"
+                    },
+                    {
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-returnto",
+                                "params": [
+                                    "",
+                                    "returnto",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 29,
+                        "multi": false,
+                        "mustExist": false,
+                        "name": "returnto",
+                        "required": false,
+                        "type": "title"
+                    },
+                    {
+                        "default": "",
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-returntoquery",
+                                "params": [
+                                    "",
+                                    "returntoquery",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 30,
+                        "multi": false,
+                        "name": "returntoquery",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "default": "",
+                        "description": [
+                            {
+                                "key": "apihelp-edit-param-returntoanchor",
+                                "params": [
+                                    "",
+                                    "returntoanchor",
+                                    "edit",
+                                    "edit"
+                                ]
+                            }
+                        ],
+                        "index": 31,
+                        "multi": false,
+                        "name": "returntoanchor",
+                        "required": false,
+                        "type": "string"
+                    }
+                ],
+                "path": "edit",
+                "prefix": "",
+                "readrights": true,
+                "source": "MediaWiki",
+                "sourcename": "MediaWiki",
+                "templatedparameters": [],
+                "writerights": true
+            }
+        ]
+    }
+}
