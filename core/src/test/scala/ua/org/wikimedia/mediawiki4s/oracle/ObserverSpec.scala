@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.oracle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
@@ -156,13 +157,82 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
-  "Observer.plan" should "send no shadow for a baseline, which asks no module" in {
+  it should "refuse as unaligned a shadow whose row differs in a key the answer holds" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(UserUnit*)(Reply.json(Unlabelled)),
+      Step.api(UserShadow*)(Reply.json(Shadow.replace("ExampleUser", "ExampleBot")))
+    )
+    val observation = observer(Reader.Anonymous -> wiki(backend)).observe(identified, seeded)
+    observation.answers shouldBe empty
+    observation.refusals.map(_.code) shouldBe Vector(Observer.Unaligned)
+    backend.assertExhausted()
+  }
+
+  it should "mark a refusal of the shadow as the shadow's" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(UserUnit*)(Reply.json(Unlabelled)),
+      Step.api(UserShadow*)(Reply.json(Refused))
+    )
+    val observation = observer(Reader.Anonymous -> wiki(backend)).observe(identified, seeded)
+    observation.answers shouldBe empty
+    observation.refusals shouldBe Vector(
+      Refusal(
+        Path,
+        Reader.Anonymous,
+        Shape.Unit("user"),
+        userRequest,
+        s"${Observer.ShadowPrefix}$RefusalCode"
+      )
+    )
+    backend.assertExhausted()
+  }
+
+  it should "label the rows of a flat list by their shadow's log ids" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(LogUnit*)(Reply.json(LogRows)),
+      Step.api(LogShadow*)(Reply.json(LogShadowRows))
+    )
+    val observation = observer(Reader.Anonymous -> wiki(backend)).observe(logList, seeded)
+    observation.refusals shouldBe empty
+    observation.answers.map(_.body) shouldBe Vector(ujson.read(LogLabelled))
+    backend.assertExhausted()
+  }
+
+  it should "fail on a failed assertion or an internal error, never refuse it" in {
+    for code <- Seq("assertnameduserfailed", "internal_api_error_TypeError") do
+      val failed = s"""{"errors":[{"code":"$code","text":"Failed.","module":"main"}]}"""
+      val backend = ScriptedBackend.sync(Step.api(UnitParams*)(Reply.json(failed)))
+      val error = intercept[ApiError](
+        observer(Reader.Anonymous -> wiki(backend)).observe(fixedUnit, seeded)
+      )
+      error.code shouldBe code
+      backend.assertExhausted()
+  }
+
+  "Observer.shadowOf" should "send no shadow for a baseline, which asks no module" in {
     Observer.shadowOf(identified, Planned(Shape.Baseline, userRequest, Set.empty)) shouldBe None
     Observer.shadowOf(identified, Planned(Shape.Unit("user"), userRequest, Set("user"))) shouldBe
       Some(userRequest.param(Prop, Multi(Seq("user", "ids"))))
   }
 
-  it should "fail when the continuation takes more than the cap" in {
+  it should "add loginfo to a request of recentchanges that sends ids alone" in {
+    val request =
+      ApiRequest("query", "list" -> Multi(Seq("recentchanges")), RcProp -> Multi(Seq("ids")))
+    Observer.shadowOf(changes, Planned(Shape.PropValue("ids"), request, Set("ids"))) shouldBe
+      Some(request.param(RcProp, Multi(Seq("ids", "loginfo"))))
+  }
+
+  it should "start from the parameter's defaults for a request that does not send it" in {
+    val request = ApiRequest("query", "list" -> Multi(Seq("recentchanges")))
+    Observer.shadowOf(changes, Planned(Shape.Example(0), request, Set.empty)) shouldBe
+      Some(request.param(RcProp, Multi(Seq("title", "timestamp", "ids", "loginfo"))))
+    Observer.shadowOf(
+      changes.copy(identityValues = Set("ids")),
+      Planned(Shape.Example(0), request, Set.empty)
+    ) shouldBe None
+  }
+
+  "Observer.observe" should "fail when the continuation takes more than the cap" in {
     val steps = (0 until Observer.MaxSteps).map { step =>
       val position = if step == 0 then Vector.empty else Vector(Continue -> step.toString)
       Step.api(UnitParams ++ position*)(Reply.json(continuing(step + 1)))
@@ -200,13 +270,15 @@ object ObserverSpec:
   private val Title = "Oracle 1/A"
   private val Ordinary = StateId("ordinary page")
   private val Hidden = StateId("user hidden")
+  private val LogId = 9L
+  private val RcProp = "rcprop"
 
   private val seeded = Seeded(
     "1",
     "Oracle 1/",
     Map(Title -> Ordinary),
     Map(5L -> Ordinary, 6L -> Ordinary, 7L -> Hidden),
-    Map.empty,
+    Map(LogId -> Hidden),
     Map.empty,
     Map(Ordinary -> Vector(Title))
   )
@@ -246,6 +318,7 @@ object ObserverSpec:
     restrictedValues = Set(Restricted),
     excludedValues = Set(Excluded),
     identityValues = Set.empty,
+    propDefaults = Vector.empty,
     targets = _ => Vector(titles),
     targetParams = OracleModules.PageSetParams,
     exampleTarget = _ => Title
@@ -352,3 +425,39 @@ object ObserverSpec:
       |{"pageid":1,"title":"Oracle 1/A","revisions":[{"revid":5,"user":"ExampleOracle"},
       |{"revid":7,"userhidden":true}]},
       |{"pageid":2,"title":"Other","revisions":[]}]}}""".stripMargin
+
+  /** A flat list whose rows need `ids`: one unit, `leprop=comment`. */
+  private val logRequest = ApiRequest(
+    "query",
+    "list" -> Multi(Seq("logevents")),
+    "leprop" -> Multi(Seq("comment"))
+  )
+
+  private val logList = identified.copy(
+    rows = Some(KeyPath.parse("query.logevents[]")),
+    propParameter = Some("leprop"),
+    units = _ => Vector(ClaimUnit("query+logevents", "comment", None, logRequest, _ => ()))
+  )
+
+  private val LogUnit = Vector("action" -> "query", "list" -> "logevents", "leprop" -> "comment")
+
+  private val LogShadow =
+    Vector("action" -> "query", "list" -> "logevents", "leprop" -> "comment|ids")
+
+  private val LogRows =
+    """{"batchcomplete":true,"query":{"logevents":[{"comment":"seeded"},{"comment":"other"}]}}"""
+
+  private val LogShadowRows =
+    s"""{"batchcomplete":true,"query":{"logevents":[{"logid":$LogId,"comment":"seeded"},
+       |{"logid":99,"comment":"other"}]}}""".stripMargin
+
+  private val LogLabelled =
+    s"""{"query":{"logevents":[{"comment":"seeded","${Seeded.StateKey}":"${Hidden.name}"}]}}"""
+
+  /** recentchanges' identity: `ids` and `loginfo`, its prop parameter's defaults as recorded. */
+  private val changes = selected.copy(
+    rows = Some(KeyPath.parse("query.recentchanges[]")),
+    propParameter = Some(RcProp),
+    identityValues = Set("ids", "loginfo"),
+    propDefaults = Vector("title", "timestamp", "ids")
+  )

@@ -2,11 +2,12 @@ package ua.org.wikimedia.mediawiki4s.oracle
 
 /** What the answers show of one key path. `presentWith`: a prop value v is in it when some answer
   * holding the key sent exactly `{v}` (a fixed row's `{""}` is one value); when no single-value
-  * answer holds the key, the union of the props of the holding answers with the fewest values.
-  * Baseline answers add nothing; examples count as presence evidence. `zeroOrEmptySeen`: some
-  * answer that is neither a baseline nor an example held the key, under the rows, in an element
-  * with a seeded state (the state an absence would be recorded with), with the value 0 or "", the
-  * value an `optionalId` or a text field reads as none; an example is never evidence of none.
+  * answer holds the key, the union of the props of the holding answers with the fewest values,
+  * among those that sent any (an answer that sent none gives no evidence of a value). Baseline
+  * answers add nothing; examples count as presence evidence. `zeroOrEmptySeen`: some answer that is
+  * neither a baseline nor an example held the key, under the rows, in an element with a seeded
+  * state (the state an absence would be recorded with), with the value 0 or "", the value an
+  * `optionalId` or a text field reads as none; an example is never evidence of none.
   */
 final case class KeyFacts(
     path: KeyPath,
@@ -67,13 +68,16 @@ object Observed:
   private def rowElements(rows: KeyPath): KeyPath =
     if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements
 
-  /** The values that single-value answers sent, else those of the answers with the fewest. */
+  /** The values that single-value answers sent, else those of the answers with the fewest; an
+    * answer that sent no value (an example without the prop parameter) gives no evidence of one.
+    */
   private def presentValues(sent: Seq[Set[String]]): Set[String] =
-    val single = sent.filter(_.size == 1).flatten.toSet
-    if single.nonEmpty || sent.isEmpty then single
+    val valued = sent.filter(_.nonEmpty)
+    val single = valued.filter(_.size == 1).flatten.toSet
+    if single.nonEmpty || valued.isEmpty then single
     else
-      val fewest = sent.map(_.size).min
-      sent.filter(_.size == fewest).flatten.toSet
+      val fewest = valued.map(_.size).min
+      valued.filter(_.size == fewest).flatten.toSet
 
   private def strictlyUnder(path: KeyPath, rows: Option[KeyPath]): Boolean =
     rows.forall(r => r.isPrefixOf(path) && path.segments.size > r.segments.size)

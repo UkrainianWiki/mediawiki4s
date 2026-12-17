@@ -134,6 +134,18 @@ object OracleModules:
 
   private def identityOf(meta: ModuleMeta): Set[String] = Identity.getOrElse(meta.path, Set.empty)
 
+  /** The separator of the values of a recorded default. */
+  private val DefaultSeparator = '|'
+
+  /** The prop parameter's recorded default values. */
+  private def defaultsOf(path: String): Vector[String] =
+    CoreSnapshot
+      .info(path)
+      .parameters
+      .find(_.name == PropName)
+      .flatMap(_.default)
+      .fold(Vector.empty[String])(_.split(DefaultSeparator).toVector.filter(_.nonEmpty))
+
   private def excludedOf(meta: ModuleMeta): Set[String] = Excluded.getOrElse(meta.path, Set.empty)
 
   /** A request and the binding's decoder over a whole answer body. */
@@ -214,6 +226,7 @@ object OracleModules:
       restrictedValues = restrictedOf(meta),
       excludedValues = excludedOf(meta),
       identityValues = identityOf(meta),
+      propDefaults = defaultsOf(meta.path),
       targets = targets,
       targetParams = targetParams,
       exampleTarget = exampleTargetOf(meta)
@@ -241,6 +254,7 @@ object OracleModules:
       restrictedValues = Set.empty,
       excludedValues = Set.empty,
       identityValues = Set.empty,
+      propDefaults = Vector.empty,
       targets = targets,
       targetParams = targetParams,
       exampleTarget = exampleTargetOf(meta)

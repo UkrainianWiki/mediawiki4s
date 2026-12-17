@@ -51,12 +51,17 @@ final class Observer(
     * The seeded rows are kept in one of two ways:
     *   - a request that sends every [[OracleModule.identityValues]] value (or a module without any)
     *     is kept by `seeded.keep(body, rows)`, each row by its own keys;
-    *   - any other request (but a baseline) also goes out as its shadow ([[shadowOf]]); the rows of
-    *     both answers under `rows` are paired by position, a row is kept when its shadow's row has
-    *     a seeded state, and that state's name is written into it under [[Seeded.StateKey]]
-    *     ([[labelled]]). When the two answers hold different counts of rows, nothing is kept and
-    *     the request is a [[Refusal]] with the code [[Observer.Unaligned]]. The shadow's answer is
-    *     not returned.
+    *   - any other request (but a baseline) also goes out as its shadow ([[shadowOf]], which
+    *     explains a request without the prop parameter); the rows of both answers under `rows` are
+    *     paired by position, a row is kept when its shadow's row has a seeded state, and that
+    *     state's name is written into it under [[Seeded.StateKey]] ([[labelled]]). When the rows do
+    *     not pair (another count, or a key of a row that its shadow's row lacks or holds with
+    *     another value), nothing is kept and the request is a [[Refusal]] with the code
+    *     [[Observer.Unaligned]]. The shadow's answer is not returned; its refusal is the request's,
+    *     its code after [[Observer.ShadowPrefix]].
+    *
+    * A failed assertion or an internal error of the server ([[Observer.fatal]]) is thrown: it fails
+    * the observation and is never a refusal.
     *
     * An answer's body therefore may hold [[Seeded.StateKey]]: [[Observed]] ignores it, and a body
     * given to [[Probe]] (which strips its samples) or read as the server's goes through
@@ -80,27 +85,41 @@ final class Observer(
       reader: Reader,
       planned: Planned
   ): Either[Refusal, Answer] =
-    def refused(code: String): Either[Refusal, Answer] =
-      Left(Refusal(module.path, reader, planned.shape, planned.request, code))
-    try
-      val merged = Answer.merge(Observer.fragments(wiki, planned.request))
-      val kept = (module.rows, Observer.shadowOf(module, planned)) match
+    def answered(request: ApiRequest, prefix: String): Either[String, ujson.Value] =
+      try Right(Answer.merge(Observer.fragments(wiki, request)))
+      catch case error: ApiError if !Observer.fatal(error) => Left(prefix + error.code)
+    val outcome = for
+      merged <- answered(planned.request, "")
+      body <- (module.rows, Observer.shadowOf(module, planned)) match
         case (Some(rows), Some(shadow)) =>
-          Observer.labelled(merged, Answer.merge(Observer.fragments(wiki, shadow)), rows, seeded)
-        case (Some(rows), None) => Some(seeded.keep(merged, rows))
-        case (None, _)          => Some(merged)
-      kept.fold(refused(Observer.Unaligned))(body =>
-        Right(Answer(module.path, reader, planned.shape, planned.request, planned.props, body))
-      )
-    catch case error: ApiError => refused(error.code)
+          answered(shadow, Observer.ShadowPrefix).flatMap(
+            Observer.labelled(merged, _, rows, seeded).toRight(Observer.Unaligned)
+          )
+        case (Some(rows), None) => Right(seeded.keep(merged, rows))
+        case (None, _)          => Right(merged)
+    yield Answer(module.path, reader, planned.shape, planned.request, planned.props, body)
+    outcome.left.map(Refusal(module.path, reader, planned.shape, planned.request, _))
 
 object Observer:
 
   /** The most answers one request's continuation may take; past it the observation fails. */
   val MaxSteps = 50
 
-  /** The code of a [[Refusal]] whose request and shadow hold different counts of rows. */
+  /** The code of a [[Refusal]] whose shadow's rows do not pair with its own ([[labelled]]). */
   val Unaligned = "unaligned"
+
+  /** What precedes the code of a [[Refusal]] of a shadow request (`shadow:permissiondenied`). */
+  val ShadowPrefix = "shadow:"
+
+  /** The prefixes of the codes that fail the observation rather than refuse one request: a failed
+    * assertion (`assertuserfailed`, `assertnameduserfailed`: the reader's session is lost, and
+    * every later request would be refused, its goals passing on nothing) and an internal error of
+    * the server.
+    */
+  val FatalPrefixes: Vector[String] = Vector("assert", "internal_api_error")
+
+  /** Whether the error fails the observation ([[FatalPrefixes]]). */
+  def fatal(error: ApiError): Boolean = FatalPrefixes.exists(error.code.startsWith)
 
   /** The props of an answer of a module without a prop parameter (a fixed row): one value. */
   val FixedProps: Set[String] = Set("")
@@ -151,29 +170,39 @@ object Observer:
 
   /** The values of the parameter `wire` in the request, in order; none when it is absent. */
   private def sentValues(request: ApiRequest, wire: String): Vector[String] =
-    request.params.collectFirst { case (`wire`, value) => sent(value) }.getOrElse(Vector.empty)
+    sentParameter(request, wire).fold(Vector.empty[String])(sent)
+
+  private def sentParameter(request: ApiRequest, wire: String): Option[ParamValue] =
+    request.params.collectFirst { case (`wire`, value) => value }
 
   private def sent(value: ParamValue): Vector[String] = value match
     case Multi(values) => values.toVector.filter(_.nonEmpty)
     case Single(text)  => text.split(ValueSeparator).toVector.filter(_.nonEmpty)
     case Flag          => Vector.empty
 
-  /** The shadow of a planned request: the same request with the module's identity values its prop
-    * parameter lacks added after the values it sends. None for a request that sends them all, for a
-    * module without rows or a prop parameter, and for a baseline, which asks no module.
+  /** The shadow of a planned request: the same request with the prop parameter set to the values it
+    * sends, then the module's identity values it lacks. A request without the prop parameter (an
+    * example's) gets from the server the parameter's defaults ([[OracleModule.propDefaults]]), so
+    * those stand for what it sends: its shadow sends them with the identity values, which brings
+    * the same rows with the same keys and the identity's besides; when the defaults hold every
+    * identity value it gets none. None also for a request that sends them all, for a module without
+    * rows or a prop parameter, and for a baseline, which asks no module.
     */
   def shadowOf(module: OracleModule, planned: Planned): Option[ApiRequest] =
-    val missing = module.identityValues.filterNot(planned.props).toVector.sorted
     for
       wire <- module.propParameter
       _ <- module.rows
+      sends = sentParameter(planned.request, wire).fold(module.propDefaults)(sent)
+      missing = module.identityValues.filterNot(sends.contains).toVector.sorted
       if missing.nonEmpty && planned.shape != Shape.Baseline
-    yield planned.request.param(wire, Multi(sentValues(planned.request, wire) ++ missing))
+    yield planned.request.param(wire, Multi(sends ++ missing))
 
   /** The body with each row under `rows` paired with the shadow's row at the same position: kept,
     * with the shadow row's seeded state under [[Seeded.StateKey]], when that state is defined, else
-    * dropped; an element that is not an object is kept. None when the two hold different counts of
-    * rows.
+    * dropped; an element that is not an object is kept. None (unaligned) when the two hold
+    * different counts of rows, or when a pair differs: the shadow's row must hold every key of the
+    * body's row with the same value (a superset), and an element that is not an object must equal
+    * its shadow's.
     */
   def labelled(
       body: ujson.Value,
@@ -182,13 +211,20 @@ object Observer:
       seeded: Seeded
   ): Option[ujson.Value] =
     val elements = rowElements(rows)
-    val states = KeyPath.at(shadow, elements).map {
+    val own = KeyPath.at(body, elements)
+    val shadows = KeyPath.at(shadow, elements)
+    val aligned = own.size == shadows.size && own.zip(shadows).forall(pairs)
+    val states = shadows.map {
       case row: ujson.Obj => seeded.stateOf(row)
       case _              => None
     }
-    Option.when(states.size == KeyPath.at(body, elements).size)(
-      relabel(ujson.copy(body), elements.segments, states.iterator)
-    )
+    Option.when(aligned)(relabel(ujson.copy(body), elements.segments, states.iterator))
+
+  /** Whether the shadow's row holds every key of the row with the same value. */
+  private def pairs(row: ujson.Value, shadow: ujson.Value): Boolean = (row, shadow) match
+    case (ujson.Obj(fields), ujson.Obj(shadowFields)) =>
+      fields.forall((key, value) => shadowFields.get(key).contains(value))
+    case _ => row == shadow
 
   private def rowElements(rows: KeyPath): KeyPath =
     if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements

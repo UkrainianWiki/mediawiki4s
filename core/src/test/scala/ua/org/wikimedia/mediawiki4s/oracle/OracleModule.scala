@@ -39,6 +39,9 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue
   *   their `logid` in `loginfo`, and whose title would give the page's state); a request that sends
   *   none of them gets a shadow, the same request with them added, whose rows label its own by
   *   position. Empty for a module whose rows always carry their title or name, and for a fixed row
+  * @param propDefaults
+  *   the prop parameter's default values as the snapshot records them, which the server sends for a
+  *   request without the parameter (an example's); empty for a fixed row
   * @param targets
   *   the parameters that name the seeded pages, revisions or users, as an example gets them
   * @param exampleTarget
@@ -59,6 +62,7 @@ final case class OracleModule(
     restrictedValues: Set[String],
     excludedValues: Set[String],
     identityValues: Set[String],
+    propDefaults: Vector[String],
     targets: Seeded => Vector[(String, ParamValue)],
     targetParams: Set[String],
     exampleTarget: Seeded => String

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.util.concurrent.TimeUnit
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Container
@@ -27,7 +29,7 @@ class ObserverContainerSpec extends AnyFlatSpec with Matchers:
   private def observe(path: String): Observation =
     val started = System.nanoTime
     val observation = observer.observe(module(path), seeded)
-    val millis = (System.nanoTime - started) / 1_000_000
+    val millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime - started)
     info(
       s"$path: ${observation.answers.size} answers, ${observation.refusals.size} refusals " +
         s"in $millis ms"
@@ -40,15 +42,10 @@ class ObserverContainerSpec extends AnyFlatSpec with Matchers:
     case Shape.Unit(_) => true
     case _             => false
 
-  /** A revision row of an answer with the state of its page, if the run seeded the page. */
-  private final case class Row(row: ujson.Obj, page: Option[StateId])
-
-  private def revisionRows(answer: Answer): Vector[Row] =
-    for
-      page <- KeyPath.at(answer.body, KeyPath.parse("query.pages[]"))
-      revisions <- page.obj.get("revisions").toVector
-      row <- revisions.arr.toVector.collect { case row: ujson.Obj => row }
-    yield Row(row, seeded.stateOf(page.obj))
+  private def revisionRows(answer: Answer): Vector[ujson.Obj] =
+    KeyPath.at(answer.body, KeyPath.parse("query.pages[].revisions[]")).collect {
+      case row: ujson.Obj => row
+    }
 
   /** The page of a state: its only target. */
   private def page(state: StateId): String = seeded.targets.get(state) match
@@ -69,8 +66,10 @@ class ObserverContainerSpec extends AnyFlatSpec with Matchers:
       .collect {
         case row: ujson.Obj if row.value.get("userhidden").contains(ujson.True) => row
       } match
-      case Vector(row) => row
-      case other       => fail(s"not one hidden row of ${state.name} for $reader: $other")
+      case Vector(row) =>
+        row.value.get(Seeded.StateKey) shouldBe Some(ujson.Str(state.name))
+        row
+      case other => fail(s"not one hidden row of ${state.name} for $reader: $other")
 
   "Observer" should "give the oversighter's reader the suppress group's read rights" taggedAs
     Container in {
@@ -107,7 +106,7 @@ class ObserverContainerSpec extends AnyFlatSpec with Matchers:
       withClue(s"${answer.reader} ${answer.shape}: ") {
         val rows = revisionRows(answer)
         rows should not be empty
-        rows.filter(row => seeded.stateOf(row.row).orElse(row.page).isEmpty) shouldBe empty
+        rows.filter(seeded.stateOf(_).isEmpty) shouldBe empty
       }
     }
   }

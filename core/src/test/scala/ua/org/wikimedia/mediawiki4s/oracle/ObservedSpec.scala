@@ -258,3 +258,14 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     observed.keys.keySet.filter(_.segments.contains(Seeded.StateKey)) shouldBe empty
     observed.own.filter(_.segments.contains(Seeded.StateKey)) shouldBe empty
   }
+
+  "Observed" should "take presentWith from a multi-value answer, not from one that sent no value" in {
+    val body = ujson.read(
+      """{"query":{"pages":[{"title":"Oracle 1/A","revisions":[{"revid":5,"sha1":"x"}]}]}}"""
+    )
+    val observed = revisionFacts(
+      answer(body, Shape.Example(0), props = Set.empty),
+      answer(body, Shape.AllValues, props = Set("ids", "sha1"))
+    )
+    observed.keys(path("query.pages[].revisions[].sha1")).presentWith shouldBe Set("ids", "sha1")
+  }
