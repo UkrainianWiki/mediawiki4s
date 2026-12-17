@@ -123,7 +123,7 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
   @deprecated("Deprecated in the MediaWiki API.", "")
   def oldkey(value: String): SamplesParams = withParam("smoldkey", ParamValue.Single(value))
 
-  /** Which properties to get:
+  /** Which properties to get.
     *
     * `smprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `ids|title`.

@@ -75,7 +75,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
 
   it should "write a setter's description, then its type line, then each info note" in {
     docOf(out("query+samples").source, "@varargs\n  def prop(") shouldBe
-      "/** Which properties to get:\n    *\n" +
+      "/** Which properties to get.\n    *\n" +
       "    * `smprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default\n" +
       "    * `ids|title`.\n    *\n    * May only be used with a single page.\n    */\n  "
     docOf(out("sampleedit").source, "def expiry(value: String)") shouldBe

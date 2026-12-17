@@ -128,19 +128,29 @@ object Main:
     val manifest = ujson.read(
       Files.readString(directory.resolve("manifest.json"), StandardCharsets.UTF_8)
     )
+    // The crawl's one line of output, at the command line's edge.
+    println(
+      recordedLine(set, crawl.mediawiki, manifest, changed)
+    ) // scalafix:ok DisableSyntax.println
+    changed
+
+  /** The crawl's line of output: the counts of the manifest it wrote and whether anything changed.
+    */
+  def recordedLine(
+      set: String,
+      mediawiki: String,
+      manifest: ujson.Value,
+      changed: Boolean
+  ): String =
     val modules = manifest("modules").arr.size
     val dropped = manifest("droppedKeys").arr.map(_.str)
     val unpaired = manifest("unpairedHelp").arr.size
     val droppedExamples = manifest("droppedExamples").arr.size
-    // The crawl's one line of output, at the command line's edge.
-    println(
-      s"snapshots/$set: $modules modules of MediaWiki ${crawl.mediawiki}; " +
-        s"help: $modules files, $unpaired texts unpaired, $droppedExamples examples dropped; " +
-        "dropped keys: " +
-        s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
-        (if changed then "changed" else "unchanged")
-    ) // scalafix:ok DisableSyntax.println
-    changed
+    s"snapshots/$set: $modules modules of MediaWiki $mediawiki; " +
+      s"help: $modules files, $unpaired texts unpaired, $droppedExamples examples dropped; " +
+      "dropped keys: " +
+      s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
+      (if changed then "changed" else "unchanged")
 
   /** One set's generated files and the directories its main and test files and its docs resource go
     * to.

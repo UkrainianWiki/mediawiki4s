@@ -176,3 +176,13 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
       s should not include "*/"
       s should not include "/*"
   }
+
+  "endingWithFullStop" should "turn a colon that ends the text into a full stop, only there" in {
+    def ended(text: String) = HelpText.endingWithFullStop(HelpText.parse(text))
+    ended("Which properties to get:") shouldBe HelpText.parse("Which properties to get.")
+    ended("First.\n\nThen these: ") shouldBe HelpText.parse("First.\n\nThen these.")
+    ended("Values: <code>a</code>, <code>b</code>") shouldBe
+      HelpText.parse("Values: <code>a</code>, <code>b</code>")
+    ended("No colon here.") shouldBe HelpText.parse("No colon here.")
+    ended("* An item:") shouldBe HelpText.parse("* An item.")
+  }

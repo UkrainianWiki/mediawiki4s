@@ -215,8 +215,15 @@ private[codegen] final class ScalaParam(
     * help's notes, each a paragraph of its own.
     */
   private def describe: String =
-    (api.description.toVector.map(help) ++ Vector(typeLine) ++ api.info.map(i => help(i.text)))
+    (description.toVector.map(help) ++ Vector(typeLine) ++ api.info.map(i => help(i.text)))
       .mkString("\n\n")
+
+  /** The help's description; when the values' texts go to the enum's cases, a description that
+    * ended by introducing them (`Which properties to get:`) ends with a full stop instead.
+    */
+  private def description: Option[DocText] =
+    if api.valueText.isEmpty then api.description
+    else api.description.map(HelpText.endingWithFullStop)
 
   private def help(text: DocText): String = HelpText.scaladoc(text, classOf)
 
@@ -264,7 +271,7 @@ private[codegen] final class ScalaParam(
     * The name is the argument's without backticks, as scaladoc names it.
     */
   private def paramDoc: Option[String] =
-    api.description.flatMap(_.blocks.headOption).map { block =>
+    description.flatMap(_.blocks.headOption).map { block =>
       s"@param ${argumentIdent.stripPrefix("`").stripSuffix("`")} ${help(DocText(Vector(block)))}"
     }
 

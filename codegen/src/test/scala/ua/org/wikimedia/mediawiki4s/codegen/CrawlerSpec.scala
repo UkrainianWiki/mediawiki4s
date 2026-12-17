@@ -580,3 +580,19 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
     idle.requests shouldBe empty
   }
+
+  "recordedLine" should "give the counts of the manifest, the dropped examples included" in {
+    val manifest = ujson.Obj(
+      "modules" -> ujson.Arr("main", "query", "query+samples"),
+      "droppedKeys" -> ujson.Arr("module:newkey"),
+      "unpairedHelp" -> ujson.Arr("main", "query:prop"),
+      "droppedExamples" -> ujson.Arr("query#1")
+    )
+    Main.recordedLine("core", "1.43.13", manifest, changed = true) shouldBe
+      "snapshots/core: 3 modules of MediaWiki 1.43.13; help: 3 files, 2 texts unpaired, " +
+      "1 examples dropped; dropped keys: module:newkey; changed"
+    manifest("droppedKeys") = ujson.Arr()
+    Main.recordedLine("core", "1.43.13", manifest, changed = false) should endWith(
+      "dropped keys: none; unchanged"
+    )
+  }

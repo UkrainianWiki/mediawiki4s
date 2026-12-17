@@ -38,6 +38,8 @@ object HelpText:
   private val TagPattern =
     Pattern.compile("<(?<slash>/?)(?<name>[A-Za-z][A-Za-z0-9]*)[^<>]*>")
   private val Definition = Pattern.compile("(?<term>(?:<[^<>]*>|[^:<]|<)*+):(?<rest>.*)")
+  private val Colon = ":"
+  private val FullStop = "."
   private val Slash = "slash"
   private val Name = "name"
   private val Body = 1
@@ -252,6 +254,21 @@ object HelpText:
     * could form together. The build reads comments as Scala 3 Markdown: a module link is
     * `[[Class]]`, an external link `[label](url)`, emphasis `*...*`.
     */
+  /** The text with a colon that ends it (the last piece of text of its last block, spaces after it
+    * ignored) made a full stop: a description that introduced a list of values its own text no
+    * longer holds. Any other text is returned as it is.
+    */
+  def endingWithFullStop(text: DocText): DocText =
+    def ended(parts: Vector[Inline]): Vector[Inline] = parts.lastOption match
+      case Some(Inline.Text(t)) if t.stripTrailing.endsWith(Colon) =>
+        parts.init :+ Inline.Text(t.stripTrailing.stripSuffix(Colon) + FullStop)
+      case _ => parts
+    text.blocks.lastOption match
+      case Some(DocBlock.Paragraph(parts)) =>
+        DocText(text.blocks.init :+ DocBlock.Paragraph(ended(parts)))
+      case Some(DocBlock.Item(parts)) => DocText(text.blocks.init :+ DocBlock.Item(ended(parts)))
+      case None                       => text
+
   def scaladoc(text: DocText, classOf: String => Option[String]): String =
     val blocks = text.blocks
     val body = blocks.zipWithIndex.map { (block, index) =>
