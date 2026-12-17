@@ -18,6 +18,10 @@ import ua.org.wikimedia.mediawiki4s.query.PropModule
   *   whether the module's AllValues answers are samples of the unit beside its own: true for a unit
   *   of the binding's main form, whose decoder reads them; false for another entry point of the
   *   binding (`AllUsers.active`, `Search.answers`), whose decoder expects its own request's answer
+  * @param form
+  *   which of its module's requests the unit is asked in: [[Shape.MainForm]], or the name of
+  *   another form (a side of `compare` given as a text, an entry point); its answers' shape is
+  *   `Shape.Unit(label, form)`
   */
 final case class ClaimUnit(
     module: String,
@@ -25,7 +29,8 @@ final case class ClaimUnit(
     gate: Option[Gate],
     request: ApiRequest,
     decode: ujson.Value => Any,
-    withAllValues: Boolean
+    withAllValues: Boolean,
+    form: String = Shape.MainForm
 )
 
 object ClaimUnit:

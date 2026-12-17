@@ -25,6 +25,8 @@ import ua.org.wikimedia.mediawiki4s.query.PropModule
   *     accounts) and namespaces, so no other filter selects them. They are read back to the
   *     seeding's start (`{prefix}end`, `Seeded.since`), so a container seeded many times answers
   *     them no longer; `Seeded.keep` drops the rows of other specs written meanwhile.
+  *   - `query+usercontribs` and `query+alldeletedrevisions` list the editor's rows, an account
+  *     every run edits as, back to the seeding's start likewise (`ucend`, `adrend`).
   *   - `query+allrevisions` and `query+alldeletedrevisions` claim `Revisions`' selections, which
   *     its binding reads.
   *   - A composite selection (`default`, `recordFields`) is skipped as `Claims.Composites` says,
@@ -175,6 +177,11 @@ object OracleModules:
   /** A request and the binding's decoder over a whole answer body. */
   private final case class Form(request: ApiRequest, decode: ujson.Value => Any)
 
+  /** A form of a binding's selections besides its main one: its name ([[ClaimUnit.form]]) and its
+    * request for a selection.
+    */
+  private final case class Named(name: String)(val build: (Seeded, Selection) => Form)
+
   /** A module with the binding whose selections it claims; None for a fixed row. */
   private final case class Entry(module: OracleModule, binding: Option[AnyRef])
 
@@ -310,30 +317,34 @@ object OracleModules:
       form: Seeded => Form
   ): Seeded => Vector[ClaimUnit] = seeded =>
     val built = form(seeded)
-    Vector(ClaimUnit(meta.path, label, None, built.request, built.decode, withAllValues = false))
+    Vector(
+      ClaimUnit(meta.path, label, None, built.request, built.decode, withAllValues = false, label)
+    )
 
   /** The binding's selections once more for each of `forms`, each unit under its selection's label
     * and gate: the same decoder over answers of other requests (another state, a side given as a
     * text).
     */
   private def moreForms(meta: ModuleMeta, binding: AnyRef)(
-      forms: ((Seeded, Selection) => Form)*
+      forms: Named*
   ): Seeded => Vector[ClaimUnit] = moreFormsOf(meta, binding, _ => true)(forms*)
 
   /** [[moreForms]] for the selections whose label `only` keeps. */
   private def moreFormsOf(meta: ModuleMeta, binding: AnyRef, only: String => Boolean)(
-      forms: ((Seeded, Selection) => Form)*
+      forms: Named*
   ): Seeded => Vector[ClaimUnit] = seeded =>
     for
       form <- forms.toVector
       single <- selectionsOf(binding) if only(Claims.label(single))
-      built = form(seeded, single)
+      built = form.build(seeded, single)
     yield ClaimUnit(
       meta.path,
       Claims.label(single),
       Some(Claims.gate(single)),
       built.request,
-      built.decode
+      built.decode,
+      withAllValues = true,
+      form.name
     )
 
   extension (entry: Entry)
@@ -452,6 +463,22 @@ object OracleModules:
   val ParamInfoModules: Vector[String] =
     Vector("main", RevisionsParams.meta.path, InfoParams.meta.path, LoginParams.meta.path)
 
+  /** The names of the forms besides the main ones ([[ClaimUnit.form]]), which [[OracleRefusals]]
+    * names too: `compare` of the ordinary revisions reversed and of a side given as a text, `parse`
+    * of a text, `alldeletedrevisions` of the run's pages by title.
+    */
+  val ReversedForm = "ordinary reversed"
+  val TextFromForm = "text as the from side"
+  val TextToForm = "text as the to side"
+  val WikitextForm = "wikitext"
+  val RunPrefixForm = "the run's prefix"
+
+  /** The form of `compare` of the first revision of `from` against the first of `to`. */
+  def comparedForm(from: StateId, to: StateId): String = s"${from.name} against ${to.name}"
+
+  /** The form of `parse` of the first revision of `state` by its `oldid`. */
+  def oldidForm(state: StateId): String = s"oldid of ${state.name}"
+
   /** The labels of `Parse.visibility`. */
   val ParsedVisibility: Set[String] = Set("textdeleted", "textsuppressed")
 
@@ -476,14 +503,21 @@ object OracleModules:
     * of a pair), a deleted revision's `archive`, and `next` of a hidden revision (its page's
     * current revision follows it).
     */
-  private def compared(from: StateId, to: StateId): (Seeded, Selection) => Form =
-    (seeded, fields) =>
+  private def compared(from: StateId, to: StateId): Named =
+    Named(comparedForm(from, to)) { (seeded, fields) =>
       callForm(
         Compare(
           fields,
           CompareParams().fromrev(revisionOf(seeded, from)).torev(revisionOf(seeded, to))
         )
       )
+    }
+
+  /** `parse` of the first revision of `state` by its `oldid`. */
+  private def parsedOldid(state: StateId): Named =
+    Named(oldidForm(state)) { (seeded, fields) =>
+      callForm(Parse(fields, ParseParams().oldid(revisionOf(seeded, state))))
+    }
 
   /** The first revision of `state`. */
   private def revisionOf(seeded: Seeded, state: StateId): Long =
@@ -572,7 +606,11 @@ object OracleModules:
       NoBaseline,
       single(UserContribsParams.meta, "user")(editor),
       wires(UserContribsParams.meta, "user", "userids", "userprefix", "iprange")
-    )((seeded, fields) => listForm(UserContribs.byUser(editor(seeded), fields))),
+    )((seeded, fields) =>
+      listForm(
+        UserContribs(fields, UserContribsParams().user(editor(seeded)).end(seeded.since))
+      )
+    ),
     selected(
       AllDeletedRevisionsParams.meta,
       // its rows are Revisions' rows, selected by Revisions' fields
@@ -581,7 +619,21 @@ object OracleModules:
       NoBaseline,
       single(AllDeletedRevisionsParams.meta, "user")(editor),
       wires(AllDeletedRevisionsParams.meta, "user")
-    )((seeded, fields) => listForm(AllDeletedRevisions.byUser(editor(seeded), fields))),
+    )((seeded, fields) =>
+      listForm(
+        AllDeletedRevisions(
+          fields,
+          AllDeletedRevisionsParams().user(editor(seeded)).end(seeded.since)
+        )
+      )
+    ).plus(
+      // Every deleted revision of the run's pages, whoever made it (an IP address's `anon`): the
+      // editor's alone lack it, and an example reaches the run's rows only on a fresh container.
+      moreForms(AllDeletedRevisionsParams.meta, Revisions)(Named(RunPrefixForm) {
+        (seeded, fields) =>
+          listForm(AllDeletedRevisions(fields, AllDeletedRevisionsParams().prefix(seeded.prefix)))
+      })
+    ),
     selected(
       SearchParams.meta,
       Search,
@@ -639,11 +691,11 @@ object OracleModules:
       wires(ParseParams.meta, "page", "pageid", "oldid")
     )((seeded, fields) => callForm(Parse.page(target(seeded, Catalogue.Linking), fields)))
       .plus(
-        moreForms(ParseParams.meta, Parse)((seeded, fields) =>
+        moreForms(ParseParams.meta, Parse)(Named(WikitextForm) { (seeded, fields) =>
           callForm(
             Parse.fromWikitext(parsedText(seeded), target(seeded, Catalogue.Missing), fields)
           )
-        )
+        })
       )
       .plus(
         moreFormsOf(ParseParams.meta, Parse, ParsedVisibility)(
@@ -651,10 +703,8 @@ object OracleModules:
           // textsuppressed, for a reader who may see the text. Only the visibility's units: the
           // others' answers would hold the flags with their own prop alone, and the gate check
           // would read Gate.Always as a gate on those props.
-          (seeded, fields) =>
-            callForm(Parse(fields, ParseParams().oldid(revisionOf(seeded, Catalogue.TextHidden)))),
-          (seeded, fields) =>
-            callForm(Parse(fields, ParseParams().oldid(revisionOf(seeded, Catalogue.Suppressed))))
+          parsedOldid(Catalogue.TextHidden),
+          parsedOldid(Catalogue.Suppressed)
         )
       ),
     selected(
@@ -690,28 +740,18 @@ object OracleModules:
         compared(Catalogue.DeletedPage, Catalogue.DeletedTextHidden),
         compared(Catalogue.DeletedTextHidden, Catalogue.DeletedPage),
         // The later ordinary revision against the earlier: `prev` of the one, `next` of the other.
-        (seeded, fields) =>
+        Named(ReversedForm) { (seeded, fields) =>
           val sides = ordinaryRevisions(seeded)
           callForm(Compare.revisions(sides.to, sides.from, fields))
-        ,
-        (seeded, fields) =>
-          callForm(
-            Compare(
-              fields,
-              textSide(CompareParams().fromslots(MainSlot), From).torev(
-                ordinaryRevisions(seeded).to
-              )
-            )
-          ),
-        (seeded, fields) =>
-          callForm(
-            Compare(
-              fields,
-              textSide(CompareParams().toslots(MainSlot), To).fromrev(
-                ordinaryRevisions(seeded).from
-              )
-            )
-          )
+        },
+        Named(TextFromForm) { (seeded, fields) =>
+          val params = textSide(CompareParams().fromslots(MainSlot), From)
+          callForm(Compare(fields, params.torev(ordinaryRevisions(seeded).to)))
+        },
+        Named(TextToForm) { (seeded, fields) =>
+          val params = textSide(CompareParams().toslots(MainSlot), To)
+          callForm(Compare(fields, params.fromrev(ordinaryRevisions(seeded).from)))
+        }
       )
     ),
     // calls of a fixed row

@@ -145,7 +145,7 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     result.samples shouldBe 3
     result.failures should have size 1
     val failure = result.failures.head
-    failure should startWith(s"sample 1 (Anonymous, Unit(editcount), $groupsRequest): ")
+    failure should startWith(s"sample 1 (Anonymous, Unit(editcount,main), $groupsRequest): ")
   }
 
   "OracleRun.located" should "leave a failure without a known sample as it is" in {
@@ -270,7 +270,7 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     run.verdict.failing.collect { case omitted: Finding.PlainOmitted => omitted } shouldBe empty
     val omitted = Finding.PlainOmitted(Module, "editcount", editsPath, Gone, Reader.Anonymous)
     run.verdict.notes.collect { case Note.Tolerated(`omitted`, sample) => sample } match
-      case Vector(sample) => sample should startWith(s"${Reader.Anonymous}, Unit(editcount), ")
+      case Vector(sample) => sample should startWith(s"${Reader.Anonymous}, Unit(editcount,main), ")
       case other          => fail(s"not one tolerated finding of editcount: $other")
   }
 
@@ -290,6 +290,28 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     )
     OracleRun.unexpected(Seq(permission.copy(reader = Reader.Sysop)), expected) shouldBe
       Vector(Finding.Refused(Module, Reader.Sysop, Shape.AllValues, "permissiondenied"))
+  }
+
+  it should "fail the refusal of a label in another form than the entry's" in {
+    val textForm = Shape.Unit("editcount", "text")
+    val entry = ExpectedRefusal(Module, Reader.Anonymous, textForm, "missingcontent", "a reason")
+    val inForm = Refusal(Module, Reader.Anonymous, textForm, editsRequest, "missingcontent")
+    val inMain = inForm.copy(shape = Shape.Unit("editcount"))
+    OracleRun.unexpected(Seq(inForm, inMain), Seq(entry)) shouldBe Vector(
+      Finding.Refused(
+        Module,
+        Reader.Anonymous,
+        Shape.Unit("editcount", Shape.MainForm),
+        "missingcontent"
+      )
+    )
+  }
+
+  "OracleRun.samples" should "tell the units of one label and request apart by their form" in {
+    val other = edits.copy(form = "other")
+    val otherAnswer = anonymousUnit.copy(shape = Shape.Unit("editcount", "other"))
+    OracleRun.samples(other, Vector(anonymousUnit, otherAnswer, anonymousAll)) shouldBe
+      Vector(otherAnswer, anonymousAll)
   }
 
   "OracleRun.judge" should "fail the module of a refusal no entry expects" in {

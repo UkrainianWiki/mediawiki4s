@@ -131,6 +131,24 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     compare.map(_.label).distinct.size * ComparedForms shouldBe compare.size
   }
 
+  it should "name every form of a unit, and give each label its own request in each form" in {
+    for module <- OracleModules.all do
+      withClue(module.path) {
+        val units = module.units(seeded)
+        units.map(unit => (unit.label, unit.form)).distinct.size shouldBe units.size
+        units.groupBy(_.form).foreach { (_, inForm) =>
+          inForm.map(_.label).distinct.size shouldBe inForm.size
+        }
+      }
+    byPath("compare").units(seeded).map(_.form).distinct should contain allOf (
+      Shape.MainForm,
+      OracleModules.ReversedForm,
+      OracleModules.TextFromForm,
+      OracleModules.TextToForm,
+      OracleModules.comparedForm(Catalogue.TextHidden, Catalogue.Suppressed)
+    )
+  }
+
   it should "parse a page, a text, and a revision whose text is hidden or suppressed" in {
     val parse = byPath("parse").units(seeded)
     parse.exists(_.request.params.toMap.contains("page")) shouldBe true
@@ -279,16 +297,29 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     val bounds = Map(
       "query+logevents" -> "leend",
       "query+recentchanges" -> "rcend",
-      "query+allrevisions" -> "arvend"
+      "query+allrevisions" -> "arvend",
+      "query+usercontribs" -> "ucend",
+      "query+alldeletedrevisions" -> "adrend"
     )
     val since = Some(Single(ParamsSupport.instant(seeded.since)))
     for (path, end) <- bounds do
       val module = byPath(path)
       withClue(path) {
-        for unit <- module.units(seeded) do unit.request.params.toMap.get(end) shouldBe since
+        for unit <- module.units(seeded) if unit.form == Shape.MainForm do
+          unit.request.params.toMap.get(end) shouldBe since
         for reader <- Reader.values do
           module.allValues(seeded, reader).flatMap(_.params.toMap.get(end)) shouldBe since
       }
+  }
+
+  it should "read the run's deleted revisions by its prefix in the other form" in {
+    val byPrefix =
+      byPath("query+alldeletedrevisions")
+        .units(seeded)
+        .filter(_.form == OracleModules.RunPrefixForm)
+    byPrefix should not be empty
+    byPrefix.map(_.request.params.toMap.get("adrprefix")).distinct shouldBe
+      Vector(Some(Single(seeded.prefix)))
   }
 
   it should "give a list or a call no baseline" in {

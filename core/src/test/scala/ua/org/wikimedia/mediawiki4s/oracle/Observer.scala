@@ -168,7 +168,8 @@ object Observer:
   ): Vector[Planned] =
     def planned(shape: Shape, request: ApiRequest): Planned =
       Planned(shape, request, propsOf(module, request))
-    val units = module.units(seeded).map(unit => planned(Shape.Unit(unit.label), unit.request))
+    val units =
+      module.units(seeded).map(unit => planned(Shape.Unit(unit.label, unit.form), unit.request))
     val all = module.allValues(seeded, reader)
     val alone = for
       request <- all.toVector

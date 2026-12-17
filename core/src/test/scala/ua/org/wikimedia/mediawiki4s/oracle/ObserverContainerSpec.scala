@@ -39,8 +39,8 @@ class ObserverContainerSpec extends AnyFlatSpec with Matchers:
   private lazy val revisions = observe(RevisionsParams.meta.path)
 
   private def isUnit(shape: Shape): Boolean = shape match
-    case Shape.Unit(_) => true
-    case _             => false
+    case Shape.Unit(_, _) => true
+    case _                => false
 
   private def revisionRows(answer: Answer): Vector[ujson.Obj] =
     KeyPath.at(answer.body, KeyPath.parse("query.pages[].revisions[]")).collect {

@@ -117,12 +117,13 @@ object OracleTable:
 
   private val allDeletedRevisions: Vector[Accepted] =
     val rows = "query.alldeletedrevisions[].revisions[]"
-    Vector("user", "userid", "comment", "parsedcomment").map { label =>
+    Vector("comment", "parsedcomment").map { label =>
       OmissionNotSeeded(
         "query+alldeletedrevisions",
         label,
         s"$rows.$label",
-        "a deleted revision whose user or comment is hidden",
+        "a deleted revision whose comment is hidden from a reader allowed to list it (the " +
+          "anonymous reader, who may list deleted revisions, is refused the comment)",
         RevisionInfo
       )
     } ++ Vector(

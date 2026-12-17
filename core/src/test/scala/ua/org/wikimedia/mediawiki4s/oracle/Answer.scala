@@ -6,8 +6,11 @@ enum Reader:
   case Anonymous, Sysop, Suppressor
 
 enum Shape:
-  /** The binding's own request for one claim unit. */
-  case Unit(label: String)
+  /** The binding's own request for one claim unit of one form of its module: [[Shape.MainForm]], or
+    * another request the same unit is asked in ([[ClaimUnit.form]]), so that a refusal names the
+    * form it came from.
+    */
+  case Unit(label: String, form: String = Shape.MainForm)
 
   /** The prop parameter with this value alone. */
   case PropValue(value: String)
@@ -18,6 +21,11 @@ enum Shape:
 
   /** MediaWiki's example, targets replaced. */
   case Example(index: Int)
+
+object Shape:
+
+  /** The form of a binding's main request. */
+  val MainForm = "main"
 
 /** One request's answer: its continuation fragments merged, rows the run did not seed removed. */
 final case class Answer(

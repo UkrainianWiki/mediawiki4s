@@ -20,7 +20,7 @@ object OracleRun:
 
   /** Whether the answer is the unit's own: its Unit shape and its request. */
   def isUnitAnswer(unit: ClaimUnit, answer: Answer): Boolean =
-    answer.module == unit.module && answer.shape == Shape.Unit(unit.label) &&
+    answer.module == unit.module && answer.shape == Shape.Unit(unit.label, unit.form) &&
       answer.request == unit.request
 
   /** The answers a unit's probe takes, reader by reader: the unit's own Unit answers and, for a

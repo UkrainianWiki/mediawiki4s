@@ -99,8 +99,8 @@ object Observed:
     val own = seen
       .filter(s =>
         s.answer.shape match
-          case Shape.AllValues | Shape.Unit(_) | Shape.PropValue(_) => true
-          case _                                                    => false
+          case Shape.AllValues | Shape.Unit(_, _) | Shape.PropValue(_) => true
+          case _                                                       => false
       )
       .flatMap(_.paths)
       .toSet

@@ -3,7 +3,8 @@ package ua.org.wikimedia.mediawiki4s.oracle
 import ua.org.wikimedia.mediawiki4s.modules.Compare
 
 /** A request the server is expected to refuse: its module, reader, shape and the `ApiError` code,
-  * with the reason.
+  * with the reason. A unit's shape names its form ([[Shape.Unit]]), so an entry expects the refusal
+  * of one form only: the same label refused in another form (the main one) is unexpected.
   */
 final case class ExpectedRefusal(
     module: String,
@@ -80,16 +81,30 @@ object OracleRefusals:
   private val ParsedHidden =
     "the revision's text is hidden from the reader (TextHidden, Suppressed)"
 
-  private val compared: Vector[Shape] = OracleModules.labelsOf(Compare).map(Shape.Unit(_))
+  /** Every unit of `compare` in the form of `from` against `to`, and the reverse. */
+  private def compared(from: StateId, to: StateId): Vector[Shape] =
+    for
+      form <- Vector(OracleModules.comparedForm(from, to), OracleModules.comparedForm(to, from))
+      label <- OracleModules.labelsOf(Compare)
+    yield Shape.Unit(label, form)
 
-  private val parsedVisibility: Vector[Shape] =
-    OracleModules.ParsedVisibility.toVector.sorted.map(Shape.Unit(_))
+  /** The visibility units of `parse` in the form of the `oldid` of `state`'s revision. */
+  private def parsedVisibility(state: StateId): Vector[Shape] =
+    OracleModules.ParsedVisibility.toVector.sorted
+      .map(Shape.Unit(_, OracleModules.oldidForm(state)))
 
   val entries: Vector[ExpectedRefusal] = Vector(
-    each("compare", MissingContent, HiddenText)(Reader.Anonymous, Reader.Sysop)(compared*),
-    each("compare", NoSuchRevId, Archived)(Reader.Anonymous)(compared*),
+    each("compare", MissingContent, HiddenText)(Reader.Anonymous, Reader.Sysop)(
+      compared(Catalogue.TextHidden, Catalogue.Suppressed)*
+    ),
+    each("compare", NoSuchRevId, Archived)(Reader.Anonymous)(
+      compared(Catalogue.DeletedPage, Catalogue.DeletedTextHidden)*
+    ),
+    each("parse", PermissionDenied, ParsedHidden)(Reader.Anonymous)(
+      parsedVisibility(Catalogue.TextHidden)*
+    ),
     each("parse", PermissionDenied, ParsedHidden)(Reader.Anonymous, Reader.Sysop)(
-      parsedVisibility*
+      parsedVisibility(Catalogue.Suppressed)*
     ),
     each("query+alldeletedrevisions", PermissionDenied, DeletedHistory)(Reader.Anonymous)(
       Shape.AllValues,
@@ -97,13 +112,22 @@ object OracleRefusals:
       Shape.Example(1),
       Shape.PropValue("comment"),
       Shape.PropValue("content"),
-      Shape.PropValue("parsedcomment"),
-      Shape.Unit("comment"),
-      Shape.Unit("commenthidden"),
-      Shape.Unit("content"),
-      Shape.Unit("parsedcomment"),
-      Shape.Unit("slots"),
-      Shape.Unit("texthidden")
+      Shape.PropValue("parsedcomment")
+    ),
+    // The units that ask for a deleted revision's comment or content, in both forms (the editor's
+    // rows and the run's pages).
+    each("query+alldeletedrevisions", PermissionDenied, DeletedHistory)(Reader.Anonymous)(
+      (for
+        form <- Vector(Shape.MainForm, OracleModules.RunPrefixForm)
+        label <- Vector(
+          "comment",
+          "commenthidden",
+          "content",
+          "parsedcomment",
+          "slots",
+          "texthidden"
+        )
+      yield Shape.Unit(label, form))*
     ),
     each("query+alldeletedrevisions", InvalidParamMix, ParseTree)(AllReaders*)(
       Shape.PropValue("parsetree")
