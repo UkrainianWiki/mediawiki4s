@@ -167,6 +167,18 @@ class HelpSpec extends AnyFlatSpec with Matchers:
       include("other"))
   }
 
+  it should "refuse an info item without a name, naming the help file and the item" in {
+    for side <- Vector("raw", "wikitext") do
+      val reply = replyOf("query+revisions")
+      val module = if side == "raw" then reply.raw else reply.wikitext
+      parameter(module, "limit")("info")(0).obj.remove("name"): Unit
+      val message = intercept[IllegalArgumentException](fromRaw(reply)).getMessage
+      withClue(side) {
+        message should (include("help/query+revisions.json") and include("\"limit\"") and
+          include(s"info item 0 of the $side reply") and include("no name"))
+      }
+  }
+
   it should "give the parameters, templated ones included, in the module's order" in {
     val (help, _) = fromRaw(replyOf("query+revisions"))
     help.parameters.map((name, _) => name) shouldBe

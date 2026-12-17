@@ -258,7 +258,8 @@ object Help:
 
   /** The info items of a parameter by name, paired by position, and whether every item's text has
     * as many paragraphs as messages. Two replies whose items differ in names or in order are
-    * refused: an item is never given a text of another name.
+    * refused: an item is never given a text of another name; so is an item without a name, by the
+    * help file, the parameter and the item's place in its reply.
     */
   private def infoOf(
       path: String,
@@ -268,17 +269,24 @@ object Help:
   ): (Vector[(String, HelpEntry)], Boolean) =
     val raws = raw.obj.get("info").map(_.arr.toVector).getOrElse(Vector.empty)
     val texts = text.obj.get("info").map(_.arr.toVector).getOrElse(Vector.empty)
-    def names(items: Vector[ujson.Value]) = items.map(_("name").str)
-    if names(raws) != names(texts) then
+    def names(items: Vector[ujson.Value], side: String) = items.zipWithIndex.map { (item, index) =>
+      item.objOpt.flatMap(_.get("name")).flatMap(_.strOpt).getOrElse {
+        throw IllegalArgumentException(
+          s"help/${Shown(path)}.json: parameter ${Shown.quoted(param)}: info item $index of the " +
+            s"$side reply has no name"
+        )
+      }
+    }
+    val rawNames = names(raws, "raw")
+    val textNames = names(texts, "wikitext")
+    if rawNames != textNames then
       throw IllegalArgumentException(
         s"help of ${Shown.quoted(path)}: parameter ${Shown.quoted(param)}: the raw and wikitext " +
-          s"replies give other info items (${Shown.list(names(raws))} against " +
-          s"${Shown.list(names(texts))})"
+          s"replies give other info items (${Shown.list(rawNames)} against " +
+          s"${Shown.list(textNames)})"
       )
-    val items = raws.zip(texts).map { (r, t) =>
-      val messages = messagesOf(r.obj.get("text"))
-      val string = stringOf(t.obj.get("text"))
-      (r("name").str, messages, string)
+    val items = raws.zip(texts).zip(rawNames).map { case ((r, t), name) =>
+      (name, messagesOf(r.obj.get("text")), stringOf(t.obj.get("text")))
     }
     (
       items.map((name, messages, string) => name -> HelpEntry(string, messages.map(_.message))),
