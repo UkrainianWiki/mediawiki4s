@@ -179,6 +179,11 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     doc("[[mw:Manual:Caf\u00e9 \u0410|y]]") shouldBe
       "[y](https://www.mediawiki.org/wiki/Manual:Caf%C3%A9_%D0%90)"
     doc("[[mw:Q\ud83d\ude00|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Q%F0%9F%98%80)"
+    doc("[[mw:Foo%20bar|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Foo%20bar)"
+    doc("[[mw:Caf%c3%a9 100%|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Caf%C3%A9_100%25)"
+    doc("[[mw:A%2|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/A%252)"
+    doc("[[mw:A%FF|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/A%FF)"
+    doc("[[mw:A%3fb%2Fc|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/A%3Fb/c)"
   }
 
   it should "escape a paragraph that would read as a list item, and keep a parsed item one" in {
@@ -193,6 +198,11 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     doc("+ not a list") shouldBe "&#43; not a list"
     doc("1.5 or more") shouldBe "1.5 or more"
     doc("e.g. this") shouldBe "e.g. this"
+    HelpText.lineStart("#") shouldBe "&#35;"
+    HelpText.lineStart("######") shouldBe "&#35;#####"
+    HelpText.lineStart(">quoted") shouldBe "&#62;quoted"
+    HelpText.lineStart("#1") shouldBe "#1"
+    HelpText.lineStart("#######") shouldBe "#######"
   }
 
   "ScalaText.doc" should "escape a dash that a wrapped line would start with" in {
@@ -210,6 +220,8 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     ScalaText.doc("", s"$long + b") shouldBe s"/** $long\n  * &#43; b\n  */"
     ScalaText.doc("", s"$long 1.5 b") shouldBe s"/** $long\n  * 1.5 b\n  */"
     ScalaText.doc("", s"$long b. c") shouldBe s"/** $long\n  * b. c\n  */"
+    ScalaText.doc("", s"$long # b") shouldBe s"/** $long\n  * &#35; b\n  */"
+    ScalaText.doc("", s"$long >b") shouldBe s"/** $long\n  * &#62;b\n  */"
   }
 
   "guard" should "break every comment terminator and opener of a whole text" in {

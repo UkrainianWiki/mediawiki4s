@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.regex.Matcher
@@ -106,6 +107,12 @@ object HelpText:
   private val AsciiControl = 0x20
   private val AsciiDelete = 0x7f
   private val ByteMask = 0xff
+
+  /** A run of well-formed percent escapes. */
+  private val PercentRun = "(?:%[0-9A-Fa-f]{2})+".r
+
+  /** The characters a decoded escape is encoded again for, since they would change the address. */
+  private val AddressChars = Set('?', '#', '&', '=', '+').map(_.toInt)
 
   def parse(wikitext: String): DocText =
     val blocks = Vector.newBuilder[DocBlock]
@@ -301,10 +308,11 @@ object HelpText:
   /** A list item's marker in a comment. */
   private val ListItem = "- "
 
-  /** A word that starts a list item at the start of a comment line: a bullet (`-`, `+`, `*`), a
-    * Markdown ordered marker (`1.`, `2)`) or a Scaladoc one (`a.`, `A.`, `i.`, `I.`).
+  /** A word that starts a block at the start of a comment line: a bullet (`-`, `+`, `*`), a
+    * Markdown ordered marker (`1.`, `2)`), a Scaladoc one (`a.`, `A.`, `i.`, `I.`), a Markdown
+    * heading (`#` to `######`) or a block quote (`>`, whatever follows it).
     */
-  private val ListMarkerWord = Pattern.compile("[-+*]|[0-9]{1,9}[.)]|[aAiI]\\.")
+  private val ListMarkerWord = Pattern.compile("[-+*]|[0-9]{1,9}[.)]|[aAiI]\\.|#{1,6}|>.*")
 
   /** A paragraph whose first word would read as a list marker (`- ...`, `1. ...`, or the marker
     * alone) with that word escaped.
@@ -348,13 +356,34 @@ object HelpText:
       else target
     externalUrl(address)
 
-  /** A page name with each character `SafeUrl` refuses (`(` as `%28`), a `%`, a control character
-    * and every character outside ASCII percent-encoded as its UTF-8 bytes.
+  /** A page name percent-encoded for a link address: each run of well-formed escapes that is UTF-8
+    * decoded first (`%20` stays `%20`, `%c3%a9` becomes `%C3%A9`; a run that is not UTF-8 is kept,
+    * in upper case), then each character `SafeUrl` refuses (`(` as `%28`), a `%` (a lone one as
+    * `%25`), a control character and every character outside ASCII encoded as its UTF-8 bytes, and
+    * in a decoded run also the characters that would change the address (`?`, `#`, `&`, `=`, `+`).
     */
   private def percentEncoded(page: String): String =
-    page.codePoints.toArray.toVector.map { cp =>
+    val runs = PercentRun.findAllMatchIn(page).toVector
+    val starts = 0 +: runs.map(_.end)
+    val gaps =
+      starts.zip(runs.map(_.start) :+ page.length).map((from, to) => page.substring(from, to))
+    val encodedRuns = runs.map(run => decodedRun(run.matched))
+    gaps.map(encoded(_, Set.empty)).zipAll(encodedRuns, "", "").map(_ + _).mkString
+
+  /** A run of escapes decoded as UTF-8 and encoded again, or as it is, in upper case, if it is not
+    * UTF-8.
+    */
+  private def decodedRun(run: String): String =
+    val bytes = run.split('%').toVector.drop(1).map(h => Integer.parseInt(h, HexRadix).toByte)
+    Try(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toArray)).toString)
+      .fold(_ => run.toUpperCase(Locale.ROOT), encoded(_, AddressChars))
+
+  /** A text with the characters `percentEncoded` names, and those of `also`, percent-encoded. */
+  private def encoded(text: String, also: Set[Int]): String =
+    text.codePoints.toArray.toVector.map { cp =>
       val char = Character.toString(cp)
-      if cp > AsciiControl && cp < AsciiDelete && cp != '%' && !UnsafeInUrl.matcher(char).matches()
+      if cp > AsciiControl && cp < AsciiDelete && cp != '%' && !also(cp) &&
+        !UnsafeInUrl.matcher(char).matches()
       then char
       else
         char
