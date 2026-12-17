@@ -62,18 +62,21 @@ object Aliases:
     * file does not exist.
     */
   def load(env: Map[String, String], home: Path): Either[UsageError, Map[String, String]] =
-    val config =
-      env
-        .get(ConfigVariable)
-        .filter(_.nonEmpty)
-        .map(Path.of(_))
-        .getOrElse(home.resolve(ConfigFolder))
-    val file = config.resolve(ToolFolder).resolve(FileName)
-    if !Files.exists(file) then Right(Map.empty)
-    else
-      Try(Files.readString(file, StandardCharsets.UTF_8)).toEither.left
-        .map(e => UsageError(s"cannot read the aliases file $file: ${e.getClass.getSimpleName}"))
-        .flatMap(read)
+    load(env, Some(home))
+
+  /** [[load]] with the home folder unknown: only `$XDG_CONFIG_HOME` is read then. */
+  def load(env: Map[String, String], home: Option[Path]): Either[UsageError, Map[String, String]] =
+    val config = env
+      .get(ConfigVariable)
+      .filter(_.nonEmpty)
+      .map(Path.of(_))
+      .orElse(home.map(_.resolve(ConfigFolder)))
+    config.map(_.resolve(ToolFolder).resolve(FileName)).filter(Files.exists(_)) match
+      case None       => Right(Map.empty)
+      case Some(file) =>
+        Try(Files.readString(file, StandardCharsets.UTF_8)).toEither.left
+          .map(e => UsageError(s"cannot read the aliases file $file: ${e.getClass.getSimpleName}"))
+          .flatMap(read)
 
   private def refused(number: Int, problem: String): UsageError =
     UsageError(s"aliases file line $number: $problem")

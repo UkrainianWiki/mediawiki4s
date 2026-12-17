@@ -1,12 +1,15 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.io.IOException
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.logging.Logger
 
 import scala.jdk.CollectionConverters.*
 
+import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.capabilities.Effect
@@ -15,6 +18,7 @@ import sttp.client4.GenericRequest
 import sttp.client4.Response
 import sttp.client4.wrappers.DelegateBackend
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
@@ -25,7 +29,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.TestSession
 import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
 import ua.org.wikimedia.mediawiki4s.testkit.VirtualTime
 
-class RunSpec extends AnyFlatSpec with Matchers:
+class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   // The retries' waits pass on a virtual clock.
   private given ApiRuntime[Identity] = VirtualTime[Identity]
@@ -45,6 +49,12 @@ class RunSpec extends AnyFlatSpec with Matchers:
     def outText: Vector[String] = outLines.asScala.toVector
     def errText: Vector[String] = errLines.asScala.toVector
 
+    /** The lines of stderr but the library's notices. */
+    def errors: Vector[String] = errText.filterNot(_.startsWith(Notices.Prefix))
+
+    /** The library's notices on stderr. */
+    def notices: Vector[String] = errText.filter(_.startsWith(Notices.Prefix))
+
   /** A backend that calls `seen` before each request it passes on. */
   private final class Probe(delegate: Backend[Identity], seen: () => Unit)
       extends DelegateBackend[Identity, Any](delegate)
@@ -53,7 +63,10 @@ class RunSpec extends AnyFlatSpec with Matchers:
       seen()
       delegate.send(request)
 
-  private val home = Files.createTempDirectory("mwx-run-home").toString
+  private val homeFolder = Files.createTempDirectory("mwx-run-home")
+  private val home = homeFolder.toString
+
+  override def afterAll(): Unit = TempFolders.delete(homeFolder)
 
   /** A neutral environment: the wiki, a User-Agent with a contact, an empty home. */
   private val anonymous = Map(
@@ -294,7 +307,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
     val ran = run(anonymous, backend, "query", "list=allpages")
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Transport
-    ran.io.errText shouldBe Vector(
+    ran.io.errors shouldBe Vector(
       "transport: RetriesExhausted: gave up after 10 attempts; " +
         "the last: ReadException: IOException: connection reset"
     )
@@ -321,8 +334,35 @@ class RunSpec extends AnyFlatSpec with Matchers:
     val ran = run(anonymous, backend, "query", "list=allpages")
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Transport
-    ran.io.errText shouldBe Vector(
+    ran.io.errors shouldBe Vector(
       "transport: RetriesExhausted: gave up after 10 attempts; the last: HttpError: HTTP 503"
+    )
+  }
+
+  it should "print the library's notices as single lines of stderr, and restore its logger" in {
+    val backend = ScriptedBackend.sync(Vector.fill(Attempts)(readStep(Reply.status(503)))*)
+    val logger = Logger.getLogger(WikiConfig.LoggerName)
+    val handlers = logger.getHandlers.toVector
+    val ran = run(anonymous, backend, "query", "list=allpages")
+    ran.io.notices should have size (Attempts - 1).toLong
+    ran.io.notices.head shouldBe
+      "notice: query: attempt 1 of 10 failed with HTTP 503; retrying in 5 s"
+    ran.io.errText.foreach(line => line should not include "\n")
+    logger.getHandlers.toVector shouldBe handlers
+    logger.getUseParentHandlers shouldBe true
+  }
+
+  it should "say that a confirmed write was not sent when its token cannot be fetched" in {
+    val backend = ScriptedBackend.sync(
+      (TestSession.login() ++
+        Vector.fill(Attempts)(TestSession.csrf().copy(reply = Reply.status(503))))*
+    )
+    val ran = run(withCredentials, backend, "edit", "title=Sandbox", "text=hello", "--confirm")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Transport
+    ran.io.errors shouldBe Vector(
+      "transport: RetriesExhausted: gave up after 10 attempts; the last: HttpError: HTTP 503",
+      Run.NotSent
     )
   }
 
@@ -362,7 +402,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
   it should "refuse an unknown wiki alias" in {
     val ran = run(anonymous, ScriptedBackend.sync(), "--wiki", "nowhere", "query", "list=allpages")
     ran.status shouldBe ExitStatus.Usage
-    ran.io.errText shouldBe Vector("mwx: unknown wiki alias nowhere")
+    ran.io.errText.head should startWith("mwx: unknown wiki alias nowhere; ")
   }
 
   it should "print the request as code without a wiki" in {
@@ -411,4 +451,104 @@ class RunSpec extends AnyFlatSpec with Matchers:
     val ran = run(anonymous, ScriptedBackend.sync(), "query", "--bogus")
     ran.status shouldBe ExitStatus.Usage
     ran.io.errText.head should startWith("mwx: unknown option --bogus")
+  }
+
+  it should "refuse a login over plain http to a host that is not loopback" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      withCredentials,
+      backend,
+      "--wiki",
+      "http://example.org/w/api.php",
+      "query",
+      "list=allpages"
+    )
+    ran.status shouldBe ExitStatus.Usage
+    ran.io.errText.head should include("in clear over http")
+    backend.sent shouldBe empty
+  }
+
+  it should "log in over plain http to a loopback host" in {
+    val backend = ScriptedBackend.sync(
+      (TestSession.login() :+
+        Step.user("action" -> "query", "list" -> "allpages", "maxlag" -> "5")(
+          Reply.json(allPages)
+        ))*
+    )
+    val ran = run(
+      withCredentials,
+      backend,
+      "--wiki",
+      "http://localhost:8080/api.php",
+      "query",
+      "list=allpages"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+  }
+
+  it should "show a secret read from the environment as <redacted> on the dry-run line" in {
+    val backend = ScriptedBackend.sync(TestSession.login()*)
+    val ran = run(
+      withCredentials + ("MWX_CREATETOKEN" -> "t0ken-from-env"),
+      backend,
+      "createaccount",
+      "createreturnurl=https://example.org/"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText shouldBe Vector(
+      "dry run, not sent: createaccount createreturnurl=https://example.org/ " +
+        "createtoken=<redacted>"
+    )
+    ran.io.errText.mkString should not include "t0ken-from-env"
+  }
+
+  it should "redact the environment's secret of a replayed action no set knows" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      anonymous + ("MWX_PASSWORD" -> "v4lue-from-env"),
+      backend,
+      "request",
+      "action=foo&password=%3Credacted%3E&x=1"
+    )
+    ran.status shouldBe ExitStatus.Ok
+    backend.sent shouldBe empty
+    ran.io.errText shouldBe Vector("dry run, not sent: foo password=<redacted> x=1")
+  }
+
+  it should "resolve an alias of the aliases file in the home folder" in {
+    val folder = Files.createTempDirectory("mwx-run-alias-home")
+    try
+      val file = folder.resolve(".config").resolve("mwx").resolve("wikis")
+      Files.createDirectories(file.getParent)
+      Files.writeString(file, "ex = https://example.org/w/api.php\n", StandardCharsets.UTF_8)
+      val backend = ScriptedBackend.sync(readStep(Reply.json(allPages)))
+      val ran = run(
+        anonymous + ("HOME" -> folder.toString) - "MWX_WIKI",
+        backend,
+        "--wiki",
+        "ex",
+        "query",
+        "list=allpages"
+      )
+      backend.assertExhausted()
+      ran.status shouldBe ExitStatus.Ok
+      backend.sent.map(_.uri.takeWhile(_ != '?')) shouldBe Vector("https://example.org/w/api.php")
+    finally TempFolders.delete(folder)
+  }
+
+  it should "send a read to a Wikimedia host without an operator contact" in {
+    val backend = ScriptedBackend.sync(readStep(Reply.json(allPages)))
+    val ran = run(
+      anonymous - "MEDIAWIKI4S_USER_AGENT",
+      backend,
+      "--wiki",
+      "commons.wikimedia.org",
+      "query",
+      "list=allpages"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe Vector(ujson.write(ujson.read(allPages)))
   }

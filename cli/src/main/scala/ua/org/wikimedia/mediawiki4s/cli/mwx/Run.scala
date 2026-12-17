@@ -6,7 +6,6 @@ import java.nio.file.Path
 
 import scala.util.control.NonFatal
 
-import cats.syntax.all.*
 import sttp.client4.Backend
 import sttp.client4.SttpClientException
 import sttp.model.Uri
@@ -45,6 +44,9 @@ object Run:
 
   /** Said after a transport failure of a write that was sent. */
   val UnknownOutcome: String = "the outcome of this write is unknown"
+
+  /** Said after a failure before a confirmed write went out (its token's fetch). */
+  val NotSent: String = "the write was not sent"
 
   /** The prefix of the line a dry run prints instead of sending a write. */
   val DryRunPrefix: String = "dry run, not sent: "
@@ -87,6 +89,16 @@ object Run:
       facts: Facts,
       stop: StopSignal
   )(using ApiRuntime[Identity]): ExitStatus =
+    Notices.routed(io)(dispatch(invocation, env, io, backend, facts, stop))
+
+  private def dispatch(
+      invocation: Invocation,
+      env: Map[String, String],
+      io: Io,
+      backend: Backend[Identity],
+      facts: Facts,
+      stop: StopSignal
+  )(using ApiRuntime[Identity]): ExitStatus =
     val options = invocation.options
     val run = Running(options, env, io, backend, facts, stop)
     val outcome: Either[UsageError, ExitStatus] = invocation.command match
@@ -115,7 +127,9 @@ object Run:
         for
           text <- query.fold(stdinQuery(io))(Right(_))
           replayed <- Replay.read(text, facts, env)
-          maxLag <- replayed.maxLag.traverse(seconds => wholeSeconds(seconds.toString))
+          maxLag <- replayed.maxLag.fold(Right(None))(seconds =>
+            wholeSeconds(seconds.toString).map(Some(_))
+          )
           _ = leftOut(io, replayed.dropped)
           status <- run.request(
             replayed.action,
@@ -154,9 +168,9 @@ object Run:
 
   /** The `maxlag` of the words, which configures the wiki instead of going out as a parameter. */
   private def maxLagOf(params: Vector[(String, ParamValue)]): Either[UsageError, Option[Int]] =
-    params
-      .collectFirst { case (MaxLagName, value) => Replay.wire(value) }
-      .traverse(wholeSeconds)
+    params.collectFirst { case (MaxLagName, value) => Replay.wire(value) } match
+      case None       => Right(None)
+      case Some(text) => wholeSeconds(text).map(Some(_))
 
   private def wholeSeconds(text: String): Either[UsageError, Int] =
     text.toIntOption
@@ -212,12 +226,17 @@ object Run:
       findings.foreach(finding => io.err(finding.summary))
       if findings.exists(_.severity == Severity.Refused) then ExitStatus.Failed else ExitStatus.Ok
 
-    /** The home folder of the aliases file: `HOME`, else the JVM's. */
-    private def home: Path =
-      Path.of(env.get(HomeVariable).orElse(Option(System.getProperty(HomeProperty))).getOrElse(""))
+    /** The home folder of the aliases file: `HOME`, else the JVM's; none when neither is set. */
+    private def home: Option[Path] =
+      env
+        .get(HomeVariable)
+        .orElse(Option(System.getProperty(HomeProperty)))
+        .filter(_.nonEmpty)
+        .map(Path.of(_))
 
-    /** Why a write may not go out: `--confirm` without a login, or a Wikimedia wiki asked without
-      * an operator contact.
+    /** Why the request may not go out: a login over plain http to a host that is not loopback (the
+      * credentials would cross in clear); for a write, `--confirm` without a login, or a Wikimedia
+      * wiki asked without an operator contact.
       */
     private def refusal(
         request: ApiRequest,
@@ -225,7 +244,13 @@ object Run:
         userAgent: UserAgent,
         endpoint: Uri
     ): Either[UsageError, Unit] =
-      if !request.write then Right(())
+      if credentials.isDefined && !Endpoints.secure(endpoint) then
+        Left(
+          UsageError(
+            "a login sends its credentials in clear over http: use https, or --no-login"
+          )
+        )
+      else if !request.write then Right(())
       else if options.confirm && options.noLogin then
         Left(UsageError(s"--${Options.Confirm.long} sends a write logged in: leave out --no-login"))
       else if options.confirm && credentials.isEmpty then
@@ -246,8 +271,9 @@ object Run:
         )
       else Right(())
 
-    /** Logs in, then sends the request, a write that goes out inside a write window; the answer
-      * printed as one row.
+    /** Logs in, then sends the request; the answer printed as one row. A confirmed write goes out
+      * inside a write window, its token fetched first in a step of its own, so a failure there is
+      * known to have sent nothing.
       */
     private def send(
         wiki: Wiki[Identity],
@@ -255,23 +281,30 @@ object Run:
         credentials: Option[Credentials],
         writing: Boolean
     ): ExitStatus =
-      val loggedIn = guarded(writing = false) {
+      def answer(note: Option[String]) = guarded(note) {
+        val response = wiki.request(request)
+        if !response.isDryRun then io.out(ujson.write(response.body))
+        ExitStatus.Ok
+      }
+      val loggedIn = guarded(None) {
         credentials.foreach(c => wiki.session.login(c): Unit)
         ExitStatus.Ok
       }
       if loggedIn != ExitStatus.Ok then loggedIn
+      else if !writing then answer(None)
       else
-        guarded(writing) {
-          val response =
-            if writing then stop.duringWrites(wiki.request(request)) else wiki.request(request)
-          if !response.isDryRun then io.out(ujson.write(response.body))
-          ExitStatus.Ok
+        stop.duringWrites {
+          val fetched = guarded(Some(NotSent)) {
+            request.token.foreach(tokenType => wiki.session.token(tokenType): Unit)
+            ExitStatus.Ok
+          }
+          if fetched != ExitStatus.Ok then fetched else answer(Some(UnknownOutcome))
         }
 
     /** `body`'s status, or the status of its failure: an API error or a refused login 1, a
-      * transport failure or exhausted retries 3 (for a write, with [[UnknownOutcome]]).
+      * transport failure or exhausted retries 3, followed by `note` (what it means for a write).
       */
-    private def guarded(writing: Boolean)(body: => ExitStatus): ExitStatus =
+    private def guarded(note: Option[String])(body: => ExitStatus): ExitStatus =
       try body
       catch
         case e: ApiError =>
@@ -282,7 +315,7 @@ object Run:
           ExitStatus.Failed
         case NonFatal(e) if transport(e) =>
           io.err(s"transport: ${describe(e)}")
-          if writing then io.err(UnknownOutcome)
+          note.foreach(io.err)
           ExitStatus.Transport
         case NonFatal(e) =>
           io.err(s"failed: ${name(e)}")

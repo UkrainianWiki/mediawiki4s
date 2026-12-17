@@ -20,6 +20,17 @@ object Endpoints:
   /** What an alias may be called: a word without a dot. */
   private val AliasName = "[A-Za-z0-9_-]+".r
 
+  /** A host of one label with a port (`localhost:8080`), which needs its address. */
+  private val SingleLabel = "[A-Za-z0-9-]+:[0-9]{1,5}".r
+
+  private val OneLabel =
+    "a host without a dot is given as its address, such as http://localhost:8080/api.php"
+
+  private val Http = "http"
+  private val Localhost = "localhost"
+  private val LoopbackV4 = "127."
+  private val LoopbackV6 = Set("::1", "[::1]")
+
   private val Forms = "give a host (example.org), an api.php address or an alias"
 
   /** The endpoint of `wiki`: the value of the alias of that name first (read by the rules below);
@@ -39,7 +50,7 @@ object Endpoints:
       case None if AliasName.matches(wiki) =>
         Left(
           UsageError(
-            s"unknown wiki alias $wiki",
+            s"unknown wiki alias $wiki; $OneLabel",
             Suggest.nearest(wiki, aliases.keys.toVector.sorted)
           )
         )
@@ -49,9 +60,10 @@ object Endpoints:
   private def direct(text: String): Either[UsageError, Uri] =
     val trimmed = text.strip.stripSuffix(Slash)
     trimmed.indexOf(SchemeEnd) match
-      case -1 if Host.matches(trimmed) => parse(s"https://$trimmed/w/api.php")
-      case -1                          => Left(UsageError(s"cannot read the wiki: $Forms"))
-      case at                          =>
+      case -1 if Host.matches(trimmed)        => parse(s"https://$trimmed/w/api.php")
+      case -1 if SingleLabel.matches(trimmed) => Left(UsageError(OneLabel))
+      case -1                                 => Left(UsageError(s"cannot read the wiki: $Forms"))
+      case at                                 =>
         if !Schemes(trimmed.substring(0, at).toLowerCase(Locale.ROOT)) then
           Left(UsageError("a wiki address starts with http or https"))
         else
@@ -67,3 +79,11 @@ object Endpoints:
 
   private def parse(text: String): Either[UsageError, Uri] =
     Uri.parse(text).left.map(_ => UsageError(s"cannot read the wiki: $Forms"))
+
+  /** Whether a login may go to `endpoint`: over https, or over http to a loopback host. */
+  def secure(endpoint: Uri): Boolean =
+    !endpoint.scheme.exists(_.equalsIgnoreCase(Http)) ||
+      endpoint.host.exists { host =>
+        val lower = host.toLowerCase(Locale.ROOT)
+        lower == Localhost || lower.startsWith(LoopbackV4) || LoopbackV6(lower)
+      }

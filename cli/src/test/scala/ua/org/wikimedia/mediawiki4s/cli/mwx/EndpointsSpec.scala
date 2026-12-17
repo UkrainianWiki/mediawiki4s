@@ -45,7 +45,7 @@ class EndpointsSpec extends AnyFlatSpec with Matchers with EitherValues:
 
   it should "refuse an unknown alias, with the nearest aliases" in {
     val refused = error("locl")
-    refused.message shouldBe "unknown wiki alias locl"
+    refused.message should startWith("unknown wiki alias locl; ")
     refused.suggestions shouldBe Vector("local")
   }
 
@@ -60,13 +60,34 @@ class EndpointsSpec extends AnyFlatSpec with Matchers with EitherValues:
     refused.message should include("user name or password")
   }
 
-  it should "refuse a host followed by a path, without showing it" in {
+  it should "refuse a host with a user name and password but no scheme, without showing them" in {
     val refused = error("ExampleUser:s3cret@example.org")
     refused.message should not include "s3cret"
     refused.message should include("a host (example.org), an api.php address or an alias")
   }
 
-  it should "refuse an address with a query" in {
+  it should "refuse a host followed by a path, which needs its scheme" in {
+    error("example.org/w/api.php").message should include(
+      "a host (example.org), an api.php address or an alias"
+    )
+  }
+
+  it should "say that a host of one label is given as its address" in {
+    error("localhost").message should include("http://localhost:8080/api.php")
+    error("localhost:8080").message should include("http://localhost:8080/api.php")
+    error("wiki:8080").message should not include "wiki:8080"
+  }
+
+  "Endpoints.secure" should "allow https, and http only to a loopback host" in {
+    def secure(address: String) = Endpoints.secure(Endpoints.resolve(address, Map.empty).value)
+    secure("https://example.org/w/api.php") shouldBe true
+    secure("http://localhost:8080/api.php") shouldBe true
+    secure("http://127.0.0.1:8080/api.php") shouldBe true
+    secure("http://[::1]:8080/api.php") shouldBe true
+    secure("http://example.org/w/api.php") shouldBe false
+  }
+
+  "Endpoints.resolve" should "refuse an address with a query" in {
     error("https://example.org/w/api.php?action=query").message should include("query")
   }
 
