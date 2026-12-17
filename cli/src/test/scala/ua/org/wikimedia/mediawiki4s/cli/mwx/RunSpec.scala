@@ -902,6 +902,19 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     }
   }
 
+  it should "end a read stopped during its last answer with the signal's status and no token" in {
+    Vector(ExitStatus.Interrupted, ExitStatus.Terminated).foreach { signal =>
+      val stop = StopSignal()
+      val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, None)))
+      val probe = Probe(scripted, () => stop.stopIfWriting(signal) shouldBe true)
+      val ran = runWith(anonymous, probe, stop, Vector.empty, "query", "list=allpages", "--all")
+      scripted.assertExhausted()
+      ran.status shouldBe signal
+      ran.io.outText shouldBe Vector(row(1), row(2))
+      ran.io.errText shouldBe Vector("2 rows")
+    }
+  }
+
   it should "end a read that SIGTERM stopped with 143" in {
     val stop = StopSignal()
     val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))

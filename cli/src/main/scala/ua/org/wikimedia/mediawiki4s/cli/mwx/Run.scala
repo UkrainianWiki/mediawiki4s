@@ -509,8 +509,9 @@ private[mediawiki4s] object Run:
     /** The rows of the request on stdout, their count on stderr, then the resume token of a read
       * that did not reach its end: the run's status that of its failure (`note` said after a
       * transport failure, an API error explained by `explained`), that of the signal when `signal`
-      * stopped it, else 0. A write reads its one answer and prints neither a count nor a token; a
-      * read prints no token that would start it over.
+      * stopped it (also during the read's last answer, which leaves no token to print), else 0. A
+      * write reads its one answer and prints neither a count nor a token; a read prints no token
+      * that would start it over.
       */
     private def rows(
         wiki: Wiki[Identity],
@@ -541,7 +542,9 @@ private[mediawiki4s] object Run:
       def told(token: ResumeToken): Unit =
         if !request.write && token != ResumeToken.at(None, 0) then io.err(resumeLine(token))
       outcome match
-        case Right(None)        => ExitStatus.Ok
+        // A signal during the last answer: the read is complete (no token), yet it was stopped.
+        case Right(None) =>
+          if !request.write && signal.requested then stopped(signal) else ExitStatus.Ok
         case Right(Some(token)) =>
           told(token)
           if signal.requested then stopped(signal) else ExitStatus.Ok
