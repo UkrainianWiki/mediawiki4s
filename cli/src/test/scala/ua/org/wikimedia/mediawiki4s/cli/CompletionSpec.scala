@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.cli
 
 import java.nio.file.{Files, Path}
+import java.util.Locale
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.sys.process.*
@@ -26,7 +27,7 @@ class CompletionSpec extends AnyFlatSpec with Matchers:
   "Completion.stub" should "call __complete with the shell name" in {
     for shell <- Shell.values do
       val stub = Completion.stub(shell, "mwx")
-      stub should include("mwx __complete " + shell.toString.toLowerCase)
+      stub should include("mwx __complete " + shell.toString.toLowerCase(Locale.ROOT))
   }
 
   it should "be valid bash" in {

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.cli
 
+import java.util.Locale
+
 /** Did-you-mean: the names closest to a word that was typed. */
 object Suggest:
 
@@ -17,11 +19,11 @@ object Suggest:
     * most [[Most]].
     */
   def nearest(word: String, candidates: Iterable[String]): Vector[String] =
-    val typed = word.toLowerCase
+    val typed = word.toLowerCase(Locale.ROOT)
     val limit = math.max(MinDistance, typed.length / CharsPerEdit)
     candidates.toVector.distinct
       .map { name =>
-        val lower = name.toLowerCase
+        val lower = name.toLowerCase(Locale.ROOT)
         Candidate(name, distance(typed, lower), typed.nonEmpty && lower.startsWith(typed))
       }
       .filter(c => c.prefix || c.distance <= limit)
