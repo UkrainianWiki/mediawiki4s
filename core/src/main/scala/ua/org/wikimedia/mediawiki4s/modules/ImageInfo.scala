@@ -21,6 +21,7 @@ import ua.org.wikimedia.mediawiki4s.record.Visibility
 import ua.org.wikimedia.mediawiki4s.title.Title
 
 import BindingSupport.SelectedRows
+import BindingSupport.optionalText
 import BindingSupport.propParameter
 import BindingSupport.sized
 
@@ -129,8 +130,14 @@ object ImageInfo:
   val bitdepth: Fields["bitdepth" *: EmptyTuple, Option[Int] *: EmptyTuple] =
     optional[Int]("bitdepth")
 
+  /** `iiprop=uploadwarning`: the HTML of the warning an upload under this file's name would give,
+    * `None` when it would give none. The server sends it under the key `html`, always when the prop
+    * is asked for and `""` for no warning (`ApiQueryImageInfo::getInfo`:
+    * `$vals['html'] = SpecialUpload::getExistsWarning(...)`), so the label is the prop's name and
+    * `""` reads as `None`.
+    */
   val uploadwarning: Fields["uploadwarning" *: EmptyTuple, Option[String] *: EmptyTuple] =
-    optional[String]("uploadwarning")
+    optionalText("uploadwarning", Gate.anyOf("uploadwarning"), "html")
 
   /** The uploader is suppressed: `user` and `userid` are then `None`. */
   val userhidden: Fields["userhidden" *: EmptyTuple, Boolean *: EmptyTuple] =

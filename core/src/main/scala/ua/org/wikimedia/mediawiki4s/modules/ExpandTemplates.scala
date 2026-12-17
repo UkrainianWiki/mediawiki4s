@@ -8,7 +8,7 @@ import ua.org.wikimedia.mediawiki4s.query.Fields.required
 import ua.org.wikimedia.mediawiki4s.query.Gate
 import ua.org.wikimedia.mediawiki4s.query.RowOf
 
-import BindingSupport.objectOf
+import BindingSupport.answerObjectOf
 import BindingSupport.propParameter
 
 /** The parameters of `action=expandtemplates`, generated from the snapshot.
@@ -42,7 +42,8 @@ object ExpandTemplates:
 
   /** `prop=ttl`: the seconds after which the expansion is out of date, `None` when the output keeps
     * the default expiry (the server sends it only when the frame's TTL is set,
-    * `ApiExpandTemplates::execute`).
+    * `ApiExpandTemplates::execute`). Selected alone without it, the answer is `[]`, read as an
+    * empty object (`BindingSupport.answerObjectOf`).
     */
   val ttl: Fields["ttl" *: EmptyTuple, Option[Long] *: EmptyTuple] =
     optional[Long]("ttl", Gate.anyOf("ttl"))
@@ -66,5 +67,5 @@ object ExpandTemplates:
   ): ApiCall[RowOf[N, V]] =
     val meta = ExpandTemplatesParams.meta
     ApiCall(meta.request(propParameter(meta, fields, params.toParams)))(response =>
-      fields.decode(objectOf(response.body("expandtemplates"), meta.name))
+      fields.decode(answerObjectOf(response.body("expandtemplates"), meta.name))
     )
