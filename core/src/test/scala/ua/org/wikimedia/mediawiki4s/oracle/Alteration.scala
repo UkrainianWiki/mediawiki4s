@@ -1,13 +1,20 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
 enum Alteration:
-  case Remove, SetNull, SetZero, SetEmpty, OtherType
+  case Remove, SetNull, SetZero, SetEmpty, OtherType, Change
 
 object Alteration:
 
+  /** What [[Change]] appends to a string. */
+  val Changed = "x"
+
   /** A copy of body with the alteration applied at every match of path; None when nothing matches.
     * SetEmpty: "" for a string, [] for an array, {} for an object, 0 otherwise. OtherType: a string
-    * becomes 1, a number true, a boolean "x", an array {}, an object [].
+    * becomes 1, a number true, a boolean "x", an array {}, an object []. Change: a scalar gets
+    * another value of its own type (a number plus one, a boolean negated, a string with [[Changed]]
+    * appended), so a key whose every sample holds 0, false or one text is still seen read by a
+    * decoder that reads the other alterations as that same value; null, an array and an object stay
+    * as they are.
     */
   def apply(body: ujson.Value, path: KeyPath, alteration: Alteration): Option[ujson.Value] =
     if path.segments.isEmpty then None
@@ -57,12 +64,20 @@ object Alteration:
       case SetZero   => Some(ujson.Num(0))
       case SetEmpty  => Some(emptied(value))
       case OtherType => Some(otherType(value))
+      case Change    => Some(changed(value))
 
   private def emptied(value: ujson.Value): ujson.Value = value match
     case ujson.Str(_) => ujson.Str("")
     case ujson.Arr(_) => ujson.Arr()
     case ujson.Obj(_) => ujson.Obj()
     case _            => ujson.Num(0)
+
+  private def changed(value: ujson.Value): ujson.Value = value match
+    case ujson.Str(text)   => ujson.Str(text + Changed)
+    case ujson.Num(number) => ujson.Num(number + 1)
+    case ujson.True        => ujson.False
+    case ujson.False       => ujson.True
+    case other             => other
 
   private def otherType(value: ujson.Value): ujson.Value = value match
     case ujson.Str(_)             => ujson.Num(1)

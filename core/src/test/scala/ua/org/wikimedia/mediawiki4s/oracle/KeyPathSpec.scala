@@ -60,6 +60,17 @@ class KeyPathSpec extends AnyFlatSpec with Matchers:
     Alteration(body, KeyPath.parse("ns{}.name"), Alteration.Remove) shouldBe None
   }
 
+  "Alteration.Change" should "give a scalar another value of its type, and leave the rest" in {
+    val body = ujson.read("""{"n":0,"b":false,"s":"a","z":null,"o":{"k":1},"a":[1]}""")
+    def changed(key: String) = Alteration(body, KeyPath.parse(key), Alteration.Change).map(_(key))
+    changed("n") shouldBe Some(ujson.Num(1))
+    changed("b") shouldBe Some(ujson.True)
+    changed("s") shouldBe Some(ujson.Str("ax"))
+    changed("z") shouldBe Some(ujson.Null)
+    changed("o") shouldBe Some(ujson.read("""{"k":1}"""))
+    changed("a") shouldBe Some(ujson.read("[1]"))
+  }
+
   "JsonType.of" should "tell whole numbers from others" in {
     JsonType.of(ujson.Num(1)) shouldBe JsonType.Integer
     JsonType.of(ujson.Num(1.5)) shouldBe JsonType.Number

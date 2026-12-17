@@ -109,6 +109,27 @@ class ProbeSpec extends AnyFlatSpec with Matchers:
     result.zeroOrEmptyAsNone shouldBe empty
   }
 
+  it should "find a read of a key whose every sample holds 0 or false" in {
+    // Lenient readers, as ParamInfo's flags and AllDeletedRevisions' pageid are: a value of
+    // another type or none reads as the 0 or false the samples hold.
+    val lenient = Fields.computed("pageid", Gate.Always) { obj =>
+      obj.value.get("pageid").flatMap(_.numOpt).filter(_ != 0)
+    } ++ Fields.computed("required", Gate.Always) { obj =>
+      obj.value.get("required").exists(_.boolOpt.contains(true))
+    }
+    val sample = ujson.read(
+      """{"query":{"pages":[{"revisions":[{"revid":5,"pageid":0,"required":false}]}]}}"""
+    )
+    def reads(label: String): Set[KeyPath] =
+      val single = Claims.labels(lenient).find(Claims.label(_) == label).get
+      val unit = ClaimUnit("query+revisions", label, None, request, Claims.pages(rows(single)))
+      Probe(unit, Seq(sample), KeyPath.of(sample)).reads
+    // Removing, nulling, zeroing, emptying or retyping gives the same None or false: only another
+    // value of the key's own type shows that the field reads it.
+    reads("pageid") should contain(path("query.pages[].revisions[].pageid"))
+    reads("required") should contain(path("query.pages[].revisions[].required"))
+  }
+
   it should "find the nested key a computed field reads" in {
     probe("content").reads should contain(path("query.pages[].revisions[].slots.main.content"))
   }
