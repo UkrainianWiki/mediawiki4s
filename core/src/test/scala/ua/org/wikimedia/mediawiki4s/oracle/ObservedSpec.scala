@@ -107,6 +107,53 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
     observed.own should contain(path("query.pages[].touched"))
   }
 
+  private def revisionsBody(rows: String*) =
+    ujson.read(
+      s"""{"query":{"pages":[{"title":"Oracle 1/A","revisions":[${rows.mkString(",")}]}]}}"""
+    )
+
+  private val AllProps = Set("ids", "user", "timestamp")
+
+  private def perValue(all: ujson.Value) = Seq(
+    answer(all, Shape.AllValues, props = AllProps),
+    answer(revisionsBody("""{"revid":5}"""), Shape.PropValue("ids"), props = Set("ids")),
+    answer(
+      revisionsBody("""{"user":"ExampleOracle"}"""),
+      Shape.PropValue("user"),
+      props = Set("user")
+    ),
+    answer(
+      revisionsBody("""{"timestamp":"t"}"""),
+      Shape.PropValue("timestamp"),
+      props = Set("timestamp")
+    )
+  )
+
+  it should "take presentWith from the single-value answers, not from an all-values one" in {
+    val all = revisionsBody("""{"revid":5,"user":"ExampleOracle","timestamp":"t"}""")
+    val user = facts(perValue(all)*).keys(path("query.pages[].revisions[].user"))
+    user.presentWith shouldBe Set("user")
+    user.absentIn shouldBe empty
+  }
+
+  it should "record an absence in a row of the all-values answer" in {
+    val all = revisionsBody(
+      """{"revid":5,"user":"ExampleOracle","timestamp":"t"}""",
+      """{"revid":6,"timestamp":"t"}"""
+    )
+    facts(perValue(all)*).keys(path("query.pages[].revisions[].user")).absentIn shouldBe
+      Set(Hidden -> Reader.Anonymous)
+  }
+
+  it should "take the smallest prop sets when no answer sent one value" in {
+    val body = revisionsBody("""{"revid":5,"user":"ExampleOracle"}""")
+    val observed = facts(
+      answer(body, Shape.AllValues, props = Set("a", "b", "c")),
+      answer(body, Shape.AllValues, props = Set("a", "b"))
+    )
+    observed.keys(path("query.pages[].revisions[].user")).presentWith shouldBe Set("a", "b")
+  }
+
   it should "leave baseline keys out of own" in {
     val baseline = answer(
       ujson.read("""{"query":{"pages":[{"title":"Oracle 1/A"}]}}"""),

@@ -1,6 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
-/** What the answers show of one key path. */
+/** What the answers show of one key path. `presentWith`: a prop value v is in it when some answer
+  * holding the key sent exactly `{v}` (a fixed row's `{""}` is one value); when no single-value
+  * answer holds the key, the union of the props of the holding answers with the fewest values.
+  * Baseline answers add nothing; examples count as presence evidence.
+  */
 final case class KeyFacts(
     path: KeyPath,
     types: Set[JsonType],
@@ -26,7 +30,7 @@ object Observed:
     val all = seen.flatMap(_.paths).toSet
     val keys = all.iterator.map { path =>
       val held = seen.filter(_.paths.contains(path))
-      val presentWith = held.flatMap(_.answer.props).toSet
+      val presentWith = presentValues(held.filterNot(_.answer.isBaseline).map(_.answer.props))
       val facts = KeyFacts(
         path,
         held.flatMap(s => KeyPath.at(s.answer.body, path).map(JsonType.of)).toSet,
@@ -49,6 +53,14 @@ object Observed:
 
   private def rowElements(rows: KeyPath): KeyPath =
     if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements
+
+  /** The values that single-value answers sent, else those of the answers with the fewest. */
+  private def presentValues(sent: Seq[Set[String]]): Set[String] =
+    val single = sent.filter(_.size == 1).flatten.toSet
+    if single.nonEmpty || sent.isEmpty then single
+    else
+      val fewest = sent.map(_.size).min
+      sent.filter(_.size == fewest).flatten.toSet
 
   private def strictlyUnder(path: KeyPath, rows: Option[KeyPath]): Boolean =
     rows.forall(r => r.isPrefixOf(path) && path.segments.size > r.segments.size)
