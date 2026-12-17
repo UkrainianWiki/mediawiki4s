@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
-import ScalaText.{code, define}
+import ScalaText.code
+import ScalaText.define
 
 final class GenerationError(message: String) extends RuntimeException(message)
 
@@ -230,7 +231,7 @@ object Renderer:
         s"  /** No parameter set yet. */\n  def apply(): $cls = new $cls(Vector.empty$empty)"
       else
         val entries = arguments.map(a => s"        ${a._2}").mkString(",\n")
-        s"  /** The required parameters; the others are set by the methods of the class. */\n" +
+        "  /** The required parameters; the others are set by the methods of the class. */\n" +
           s"  def apply(${arguments.map(_._1).mkString(", ")}): $cls =\n" +
           s"    new $cls(\n      Vector(\n$entries\n      )" +
           (if empty.nonEmpty then ",\n      Vector.empty\n    )" else "\n    )")

@@ -7,9 +7,9 @@ package ua.org.wikimedia.mediawiki4s.codegen
   */
 private[codegen] object ScalaText:
 
-  val MaxColumn = 100
+  val MaxColumn: Int = 100
 
-  val Deprecated = "@deprecated(\"Deprecated in the MediaWiki API.\", \"\")"
+  val Deprecated: String = "@deprecated(\"Deprecated in the MediaWiki API.\", \"\")"
 
   private def invisible(codePoint: Int): Boolean = Naming.invisible(codePoint)
 

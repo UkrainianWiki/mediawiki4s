@@ -1,9 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, Path}
+import java.nio.file.Files
+import java.nio.file.Path
 import java.time.LocalDate
-
 import scala.collection.immutable.TreeSet
 import scala.jdk.CollectionConverters.*
 

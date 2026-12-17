@@ -191,6 +191,7 @@ lazy val codegen = project
   .in(file("codegen"))
   .settings(
     compatNotPublished,
+    styleChecks,
     name := "mediawiki4s-codegen",
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.codegen.Main"),
@@ -264,8 +265,14 @@ lazy val styleChecks = Seq(
     "-Wnonunit-statement",
     "-Wsafe-init",
     "-Wtostring-interpolated"
-  )
+  ),
+  // Scalafix: the shared .scalafix.conf on main code, .scalafix-test.conf on tests.
+  Test / scalafixConfig := Some((ThisBuild / baseDirectory).value / ".scalafix-test.conf")
 )
+
+// The bots' own Scalafix rules on their main code: the shared file and two more.
+lazy val botsScalafix =
+  Compile / scalafixConfig := Some((ThisBuild / baseDirectory).value / "bots" / ".scalafix.conf")
 
 // The unpublished bots: shared helpers, and the oversight bot, which reads and writes global accounts
 // through the Wikimedia pack. Nothing published depends on them.
@@ -276,6 +283,7 @@ lazy val botsCommon = project
     compatNotPublished,
     integrationSettings,
     styleChecks,
+    botsScalafix,
     name := "mediawiki4s-bots-common",
     publish / skip := true,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
@@ -288,6 +296,7 @@ lazy val botsOversight = project
     compatNotPublished,
     integrationSettings,
     styleChecks,
+    botsScalafix,
     name := "mediawiki4s-bots-oversight",
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.oversight.Main"),

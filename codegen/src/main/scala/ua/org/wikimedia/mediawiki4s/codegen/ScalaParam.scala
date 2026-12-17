@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
-import ScalaText.{code, define}
+import ScalaText.code
+import ScalaText.define
 
 /** The Scala form of one parameter of a generated class `cls`: its setters (or its argument of
   * `apply`), its line in `meta`, its enum and its sample call. "Types of setters" in the plan.
