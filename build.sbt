@@ -224,8 +224,9 @@ lazy val codegen = project
 // sbt "snapshotParamInfo core" records snapshots/core from its source (see snapshots/core/set.json).
 addCommandAlias("snapshotParamInfo", "codegen/run snapshot")
 
-// sbt generateModules writes every set under snapshots/ to its output directories, then formats.
-addCommandAlias("generateModules", "codegen/run generate; scalafmtAll")
+// sbt generateModules writes every set under snapshots/ to its output directories, then the sets'
+// examples as code (apidocsGen), then formats.
+addCommandAlias("generateModules", "codegen/run generate; apidocsGen/run; scalafmtAll")
 
 // sbt coverageReport writes docs/coverage.md: modules reachable, with generated parameters, typed.
 addCommandAlias("coverageReport", "codegen/run coverage")
@@ -238,12 +239,30 @@ addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 // text as plain text or Markdown. Not published yet.
 lazy val apidocs = project
   .in(file("apidocs"))
-  .dependsOn(core % "compile->compile;test->test")
+  // The packs only for the tests: the generated examples of their sets build their classes.
+  .dependsOn(core % "compile->compile;test->test", extWikibase % Test, extWikimedia % Test)
   .settings(
     compatNotPublished,
     styleChecks,
     name := "mediawiki4s-apidocs",
     publish / skip := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
+// Unpublished: writes MediaWiki's examples of every set, as code through apidocs' Snippet, to
+// apidocs' test sources (generated/{Set}Examples.scala), where ExamplesSpec compiles and checks
+// them. sbt generateModules runs it after the generator has written the docs resources.
+lazy val apidocsGen = project
+  .in(file("apidocs/gen"))
+  .dependsOn(apidocs)
+  .settings(
+    compatNotPublished,
+    styleChecks,
+    name := "mediawiki4s-apidocs-gen",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.apidocs.gen.WriteExamples"),
+    Compile / run / fork := true,
+    Compile / run / baseDirectory := (ThisBuild / baseDirectory).value,
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
@@ -357,6 +376,7 @@ lazy val root = project
     extWikibase,
     extWikimedia,
     apidocs,
+    apidocsGen,
     codegen,
     examples,
     bots
