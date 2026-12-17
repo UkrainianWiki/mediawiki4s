@@ -129,13 +129,14 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
           found("editcount").num.toLong
         }
     )
-    val result = OracleRun.probe(strict, Vector(sysopUnit.copy(body = labelled)), Set.empty)
+    val result =
+      OracleRun.probe(strict, Vector(sysopUnit.copy(body = labelled)), Set.empty, Set.empty)
     result.failures shouldBe empty
     result.samples shouldBe 1
   }
 
   it should "name the reader, shape and request of a failing sample" in {
-    val result = OracleRun.probe(editsElsewhere, answers, Set.empty)
+    val result = OracleRun.probe(editsElsewhere, answers, Set.empty, Set.empty)
     result.samples shouldBe 3
     result.failures should have size 1
     val failure = result.failures.head

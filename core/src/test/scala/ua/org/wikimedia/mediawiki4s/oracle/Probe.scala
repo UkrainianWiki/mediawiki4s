@@ -19,6 +19,9 @@ import scala.util.control.NonFatal
   *   the decode failures of the unaltered samples, `sample {index}: {error}`
   * @param samples
   *   how many samples were given
+  * @param lookups
+  *   the paths the decoder looked up in the unaltered samples it decoded, found or not
+  *   ([[Lookups]]); none for a decoder that walks its objects rather than looking keys up
   */
 final case class ProbeResult(
     unit: ClaimUnit,
@@ -27,18 +30,20 @@ final case class ProbeResult(
     absentAsNone: Set[KeyPath],
     zeroOrEmptyAsNone: Set[KeyPath],
     failures: Vector[String],
-    samples: Int
+    samples: Int,
+    lookups: Set[KeyPath]
 )
 
 object Probe:
 
   /** Runs `unit.decode` on each sample, [[Seeded.strip]]ped of the observer's state key, and on
-    * each alteration of each key path in `region` that the sample holds. An alteration that matches
-    * nothing, and a sample whose own decoding fails, give no evidence. Only a leaf of `reads` can
-    * read as none: a path with a read key below it holds what is read (the rows, a nested object),
-    * and removing or emptying it empties a collection or reads its keys as absent, which is no
-    * reading of the path itself as none. Its own scalar elements read (`tags[]` of a list of
-    * strings) are its value, not a key below it; elements that are rows are not.
+    * each alteration of each key path in `region` that the sample holds, and records the keys it
+    * looks up in each sample it decodes ([[Lookups]]). An alteration that matches nothing, and a
+    * sample whose own decoding fails, give no evidence. Only a leaf of `reads` can read as none: a
+    * path with a read key below it holds what is read (the rows, a nested object), and removing or
+    * emptying it empties a collection or reads its keys as absent, which is no reading of the path
+    * itself as none. Its own scalar elements read (`tags[]` of a list of strings) are its value,
+    * not a key below it; elements that are rows are not.
     */
   def apply(unit: ClaimUnit, samples: Seq[ujson.Value], region: Set[KeyPath]): ProbeResult =
     val decoded = samples.toVector.map(Seeded.strip).zipWithIndex.map { case (sample, index) =>
@@ -86,7 +91,11 @@ object Probe:
       zeroOrEmptyAsNone =
         asNone(Alteration.SetZero, denotesNone) ++ asNone(Alteration.SetEmpty, denotesNone),
       failures = failures,
-      samples = samples.size
+      samples = samples.size,
+      lookups = decoded.flatMap {
+        case Decoded(_, sample, Right(_)) => Lookups.of(unit.decode, sample)
+        case Decoded(_, _, Left(_))       => Set.empty
+      }.toSet
     )
 
   /** Whether the path names a key: an array's elements (`x[]`) or a map's values (`x{}`) name none,

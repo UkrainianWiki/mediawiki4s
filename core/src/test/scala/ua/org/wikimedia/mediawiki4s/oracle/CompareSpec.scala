@@ -39,7 +39,8 @@ class CompareSpec extends AnyFlatSpec with Matchers:
       absentAsNone: Set[KeyPath] = Set.empty,
       zeroOrEmptyAsNone: Set[KeyPath] = Set.empty,
       failures: Vector[String] = Vector.empty,
-      samples: Int = 1
+      samples: Int = 1,
+      lookups: Set[KeyPath] = Set.empty
   ) = ProbeResult(
     unit(label, gate),
     Containers.toSet ++ keys,
@@ -47,7 +48,8 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     absentAsNone,
     zeroOrEmptyAsNone,
     failures,
-    samples
+    samples,
+    lookups
   )
 
   private def facts(
@@ -309,6 +311,24 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     Compare(containerOnly, probes, Nil).failing shouldBe empty
   }
 
+  it should "fail a key the decoder looked up that no answer held, and only that one" in {
+    val misspelt = Rows / "revidd"
+    val seen = observed(facts(revidPath, Set("ids")))
+    val probes = Seq(
+      probe("revid", Set(revidPath), lookups = Set(path("query"), revidPath, misspelt))
+    )
+    Compare(seen, probes, Nil).failing shouldBe Vector(Finding.NeverSent(m, "revid", misspelt))
+  }
+
+  it should "name the missed lookup, not the rows, of a field whose key never came" in {
+    val temp = Rows / "temp"
+    val seen = observed()
+    val probes = Seq(probe("temp", Set.empty, lookups = Set(temp)))
+    Compare(seen, probes, Nil).failing shouldBe Vector(Finding.NeverSent(m, "temp", temp))
+    Compare(seen, Seq(probe("temp", Set.empty)), Nil).failing shouldBe
+      Vector(Finding.NeverSent(m, "temp", Rows))
+  }
+
   it should "fail a decode failure" in {
     val seen = observed(facts(revidPath, Set("ids")))
     val probes = Seq(probe("revid", Set(revidPath), failures = Vector("sample 0: boom")))
@@ -326,7 +346,8 @@ class CompareSpec extends AnyFlatSpec with Matchers:
         Set.empty,
         Set.empty,
         Vector.empty,
-        0
+        0,
+        Set.empty
       )
     )
     Compare(Observed(m, Map.empty, Set.empty), probes, Nil).failing shouldBe
@@ -359,10 +380,11 @@ class CompareSpec extends AnyFlatSpec with Matchers:
       Vector(Finding.NeverSent(m, "content", slots.elements))
   }
 
-  it should "find a read key no answer held" in {
+  it should "find no read key no answer held: the probe alters only the keys answers hold" in {
+    // A read path outside the observed keys cannot arise (the probe's region is the observed
+    // keys); a key looked up and never held is found through the lookups instead.
     val probes = Seq(probe("sha1", Set(Rows / "sha1"), Some(Gate.anyOf("sha1"))))
-    Compare(observed(), probes, Nil).failing shouldBe
-      Vector(Finding.NeverSent(m, "sha1", Rows / "sha1"))
+    Compare(observed(), probes, Nil).failing shouldBe empty
   }
 
   it should "find a field whose key no sample held, acceptable through the table" in {
@@ -430,7 +452,8 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     Set.empty,
     Set.empty,
     Vector.empty,
-    1
+    1,
+    Set.empty
   )
 
   private val aliasesObserved =

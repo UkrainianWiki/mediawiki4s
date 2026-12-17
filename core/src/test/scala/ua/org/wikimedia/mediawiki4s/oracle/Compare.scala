@@ -33,9 +33,11 @@ object Compare:
     *   - goal 2: an `absentAsNone` path never seen absent (no `absentIn`), and a
     *     `zeroOrEmptyAsNone` path seen neither absent nor 0 or "" (`zeroOrEmptySeen`); a path
     *     without facts is goal 3;
-    *   - goal 3: a read path no answer held, and, when the reads hold no key leaf (a leaf that does
-    *     not end in "[]"), the deepest read path (the root when nothing was read): the field's key
-    *     never appeared;
+    *   - goal 3: a key the decoder looked up that no answer held (`lookups`, [[Lookups]]: the probe
+    *     alters only keys an answer holds, so its reads never show one); else, when the reads hold
+    *     no key leaf (a leaf that does not end in "[]"), the deepest read path (the root when
+    *     nothing was read): the field's key never appeared, and a decoder whose lookups cannot be
+    *     recorded (one that walks its objects) is named by that path;
     *   - goal 4, on the key leaves only (containers carry no gate) and not for a fixed row: for
     *     `Gate.AnyOf(ps)` a value of `ps` the key did not come with (the selection may send that
     *     value alone, and the field would be missing; other values bringing the key too is fine);
@@ -107,11 +109,12 @@ object Compare:
 
   /** Goal 3. */
   private def neverSent(observed: Observed, probe: ProbeResult): Vector[Finding] =
-    val missing = sorted(probe.reads.filterNot(observed.keys.contains))
+    val missed = sorted(probe.lookups.filterNot(observed.keys.contains))
     val noKey =
-      if keyLeaves(observed, probe.reads).isEmpty then Vector(deepest(probe.reads))
+      if keyLeaves(observed, probe.reads).isEmpty && missed.isEmpty then
+        Vector(deepest(probe.reads))
       else Vector.empty
-    (missing ++ noKey).distinct.map(Finding.NeverSent(probe.unit.module, probe.unit.label, _))
+    (missed ++ noKey).distinct.map(Finding.NeverSent(probe.unit.module, probe.unit.label, _))
 
   /** Goal 4. */
   private def gates(observed: Observed, probe: ProbeResult): Vector[Finding] =

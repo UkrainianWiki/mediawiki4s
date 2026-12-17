@@ -36,12 +36,21 @@ object OracleRun:
     }
 
   /** The unit probed on its [[samples]] (the server's bodies) over `region`, each failure naming
-    * the reader, the shape and the request of its sample.
+    * the reader, the shape and the request of its sample, each lookup with the keys of the `maps`
+    * written as "{}" ([[KeyPath.generalise]]), as the observed paths are.
     */
-  def probe(unit: ClaimUnit, answers: Seq[Answer], region: Set[KeyPath]): ProbeResult =
+  def probe(
+      unit: ClaimUnit,
+      answers: Seq[Answer],
+      region: Set[KeyPath],
+      maps: Set[KeyPath]
+  ): ProbeResult =
     val taken = samples(unit, answers)
     val result = Probe(unit, taken.map(_.serverBody), region)
-    result.copy(failures = result.failures.map(located(_, taken)))
+    result.copy(
+      failures = result.failures.map(located(_, taken)),
+      lookups = result.lookups.map(KeyPath.generalise(_, maps))
+    )
 
   /** `sample {i}: {error}` with the sample's reader, shape and request after its index. */
   def located(failure: String, taken: Vector[Answer]): String = failure match
@@ -68,7 +77,7 @@ object OracleRun:
   ): ModuleRun =
     val observed = Observed(module.path, module.rows, observation.answers, seeded, module.maps)
     val region = observed.keys.keySet
-    val probes = units.map(probe(_, observation.answers, region))
+    val probes = units.map(probe(_, observation.answers, region, module.maps))
     val verdict = Compare(observed, probes, table)
     val tolerance = verdict.failing.map(finding =>
       finding -> tolerated(module, units, observation.answers, seeded)(finding)

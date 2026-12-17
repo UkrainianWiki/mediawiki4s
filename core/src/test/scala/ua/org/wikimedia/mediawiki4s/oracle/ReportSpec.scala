@@ -53,7 +53,16 @@ class ReportSpec extends AnyFlatSpec with Matchers:
   private val unit = ClaimUnit("query+revisions", "user", None, request, _ => ())
   private val userPath = KeyPath.parse("query.pages[].revisions[].user")
   private val probe =
-    ProbeResult(unit, Set(userPath), Set.empty, Set(userPath), Set.empty, Vector.empty, 1)
+    ProbeResult(
+      unit,
+      Set(userPath),
+      Set.empty,
+      Set(userPath),
+      Set.empty,
+      Vector.empty,
+      1,
+      Set.empty
+    )
   private val schema = SchemaRenderer(observed, Seq(probe), Seq.empty)
   private val revisions =
     schema("properties")("query")("properties")("pages")("items")("properties")("revisions")
@@ -169,7 +178,8 @@ class ReportSpec extends AnyFlatSpec with Matchers:
   it should "omit x-gate for a fixed row's empty value and name 0-or-empty" in {
     val o = single(ujson.read("""{"a":0}"""), props = Set(""))
     val k = KeyPath.parse("a")
-    val zeroProbe = ProbeResult(unit, Set(k), Set.empty, Set.empty, Set(k), Vector.empty, 1)
+    val zeroProbe =
+      ProbeResult(unit, Set(k), Set.empty, Set.empty, Set(k), Vector.empty, 1, Set.empty)
     val out = SchemaRenderer(o, Seq(zeroProbe), Seq.empty)
     out("properties")("a").obj.contains("x-gate") shouldBe false
     out("properties")("a")("x-none").arr.map(_.str) shouldBe Seq("0-or-empty")
