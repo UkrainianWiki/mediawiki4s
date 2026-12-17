@@ -239,6 +239,10 @@ lazy val examples = project
   .dependsOn(core % "compile->compile;test->test", cats, extWikibase, extWikimedia)
   .settings(
     compatNotPublished,
+    styleChecks,
+    // The compiler's checks only: the snippets are the documents' code, which Scalafix's rules
+    // (named numbers, explicit result types) would make harder to read; the spec is checked.
+    Compile / scalafix / unmanagedSources := Seq.empty,
     name := "mediawiki4s-examples",
     publish / skip := true,
     Test / fork := true,

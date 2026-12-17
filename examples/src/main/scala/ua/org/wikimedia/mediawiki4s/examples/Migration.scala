@@ -15,7 +15,8 @@ object Migration:
 
   def login(): Unit =
     val wiki = Wiki("commons.wikimedia.org")
-    wiki.session.login(Credentials.fromEnv.get)
+    val me = wiki.session.login(Credentials.fromEnv.get)
+    println(s"Logged in as ${me.name}")
 
   def generatorWithProps(): Unit =
     val rows = wiki.query

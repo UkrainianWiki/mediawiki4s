@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.examples
 import java.nio.file.{Files, Path, Paths}
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 import scala.util.matching.Regex
 
@@ -26,17 +27,16 @@ class DocSnippetsSpec extends AnyFlatSpec with Matchers:
   /** The text between a line "```scala" and the next "```", for each block. */
   private def blocks(path: Path): Vector[Vector[String]] =
     val all = lines(path)
-    val result = Vector.newBuilder[Vector[String]]
-    var i = 0
-    while i < all.length do
-      if all(i).trim == "```scala" then
+    @tailrec def from(i: Int, found: Vector[Vector[String]]): Vector[Vector[String]] =
+      if i >= all.length then found
+      else if all(i).trim != "```scala" then from(i + 1, found)
+      else
         val body = all.drop(i + 1).takeWhile(_.trim != "```")
         if i + 1 + body.length >= all.length then
           fail(s"$path: unclosed fence at line ${i + 1}: ${all(i + 1 min (all.length - 1))}")
-        result += normalised(body)
-        i += body.length + 1
-      i += 1
-    result.result()
+        // On past the closing fence.
+        from(i + body.length + 2, found :+ normalised(body))
+    from(0, Vector.empty)
 
   private lazy val sources: Vector[Vector[String]] =
     Files
