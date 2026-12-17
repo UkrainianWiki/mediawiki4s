@@ -131,10 +131,12 @@ object Main:
     val modules = manifest("modules").arr.size
     val dropped = manifest("droppedKeys").arr.map(_.str)
     val unpaired = manifest("unpairedHelp").arr.size
+    val droppedExamples = manifest("droppedExamples").arr.size
     // The crawl's one line of output, at the command line's edge.
     println(
       s"snapshots/$set: $modules modules of MediaWiki ${crawl.mediawiki}; " +
-        s"help: $modules files, $unpaired texts unpaired; dropped keys: " +
+        s"help: $modules files, $unpaired texts unpaired, $droppedExamples examples dropped; " +
+        "dropped keys: " +
         s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
         (if changed then "changed" else "unchanged")
     ) // scalafix:ok DisableSyntax.println
