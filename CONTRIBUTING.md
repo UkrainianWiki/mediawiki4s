@@ -134,7 +134,8 @@ Tools check what they can, on the whole build;
 
 The request classes under `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated` and
 their examples under `core/src/test/scala/ua/org/wikimedia/mediawiki4s/modules/generated` are
-generated from the snapshots in `snapshots/`. A generated file is never edited by hand: change the
+generated from the snapshots in `snapshots/`, and so are the docs resources under
+`apidocs/src/main/resources/`. A generated file is never edited by hand: change the
 snapshot or the generator, run `sbt generateModules`, and open the result as a pull request of its
 own, apart from the hand-written change ([Pull requests](#pull-requests)). A snapshot file is never edited by hand either: it is what the
 crawl recorded.
@@ -142,20 +143,48 @@ crawl recorded.
 `sbt generateModules` runs the `codegen` project (`codegen/run generate`), then `scalafmtAll`. For
 every `snapshots/{set}/` that has a `set.json` it writes one `{Module}Params.scala` per module that
 is neither internal nor a format, the set's registry (`ModuleRegistry` for `core`) and, under the
-set's `testOutput`, `{registry}Examples.scala`. Each file starts with a header that names its
-snapshot file. Everything is checked before anything is written: the generator changes only `.scala`
-files in its output directories, removes the ones it no longer generates, and stops on a `.scala`
+set's `testOutput`, `{registry}Examples.scala`; when `set.json` names a `docsOutput`, it also
+writes the set's docs resource `docs.json` there. Each `.scala` file starts with a header that names
+its snapshot file. The scaladoc of a generated class (the class, its setters, its enum cases and the
+`@param` lines of its `apply`) is the module's recorded help, beside the generated facts (wire name,
+type, limits, default); a set recorded without help has the facts only. `docs.json` holds, for each
+generated module, its code names (class, setters, enum cases), the facts of its parameters and the
+text of its help, in a form a program reads; it is the resource of the project `apidocs`
+(`mediawiki4s-apidocs`), which has no code yet and is not published. Everything is checked before
+anything is written: the generator changes only `.scala` files in its output directories and
+`docs.json` in a `docsOutput`, removes the ones it no longer generates, and stops on a `.scala`
 file there without its header, on a symbolic link and on file names that differ only in case. The
 same snapshot, name files and generator give byte-identical files.
 
-`snapshots/{set}/` holds `set.json` (hand-kept), `manifest.json` (the set, its source, the MediaWiki
-version, the date, the module paths and `droppedKeys`) and one normalised `modules/{path}.json` per
-module, with sorted keys and without help texts. The crawl that writes them,
+`snapshots/{set}/` holds `set.json` (hand-kept), `manifest.json`, one normalised
+`modules/{path}.json` per module, with sorted keys and without help texts, and one
+`help/{path}.json` per module with its help. The manifest names the set, its source, the MediaWiki
+version, the date, the module paths, `droppedKeys`, `help` (`true` when every module has a help
+file; a set recorded before the help was kept has neither the key nor the files), `unpairedHelp` and
+`droppedExamples`. The help is recorded in the same crawl as the modules, never written or edited by
+hand: two more `paraminfo` passes with `helpformat=wikitext` and `helpformat=raw`, in English
+(`uselang=en`), give each text in wikitext and the messages it was rendered from, kept together. A
+text is split into its parts (a parameter's description, its notes, each value's text) only where
+the split is certain; a text kept whole is listed in `unpairedHelp`, as `{path}` for a module's
+description or examples and `{path}:{param}` for a parameter's texts. The recording filters the help
+before it is written:
+
+- an example whose query names an account in a parameter of type `user` of its own module is left
+  out unless every account it names is a placeholder (`Example`, `ExampleUser`, `Alice`, `Bob`,
+  `FooBot`, `WikiSysop`) or an address of the documentation ranges (RFC 5737, RFC 3849); an
+  example `set.json` lists in `excludedExamples` is left out too;
+- a parameter recorded as a plain string (`enumsAsString`) keeps no text of its values;
+- the text of a module whose help is under a licence the project cannot carry (`licensetag` not in
+  `HelpFilter.CompatibleLicences`) is left out; its help file keeps the licence and the help links.
+
+Every example left out is listed in `droppedExamples` as `{path}#{index}` (its position in the
+module's help, from 0), a module's text left out as `{path}#licence`. The crawl that writes them,
 `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotParamInfo core"`, reads `paraminfo` anonymously from the stock
 container (`scripts/mediawiki-container.sh up`; the endpoint from `MEDIAWIKI4S_CONTAINER_URL`, by
 default `http://localhost:8080/api.php`), refuses an endpoint that is not on a loopback host,
 follows no redirect, and fails when the wiki's version does not match the `mediawiki` of `set.json`.
-An unchanged wiki leaves the tree unchanged.
+An unchanged wiki leaves the tree unchanged. Its one line of output gives the module count, the
+version, the help files, the unpaired texts, the dropped examples and the dropped keys.
 
 The `generated` job of the `Build` workflow runs `sbt generateModules` on the pull request and fails
 when `git status` then shows any modified or untracked file: generated sources that differ from the
@@ -222,7 +251,11 @@ and a blank line are skipped; an error names the line number.
 
 1. `scripts/mediawiki-container.sh up`, then `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotParamInfo core"`,
    then `scripts/mediawiki-container.sh down`. Read `git diff snapshots/`: it is the upstream
-   change. A non-empty `droppedKeys` in the manifest means that MediaWiki added a key the snapshot
+   change, the help files' diff included. Read `unpairedHelp` and `droppedExamples` in the manifest:
+   an example left out because it names an account that is not a placeholder is right, but an
+   account name that reached a help file is a bug of `HelpFilter` (in
+   `codegen/src/main/scala/ua/org/wikimedia/mediawiki4s/codegen/Help.scala`): fix the filter and
+   record again, never the file. A non-empty `droppedKeys` in the manifest means that MediaWiki added a key the snapshot
    does not know (`module:{key}` or `parameter:{key}`): decide in
    `codegen/src/main/scala/ua/org/wikimedia/mediawiki4s/codegen/Snapshot.scala` whether it is kept
    (`ModuleKeys`, `ParameterKeys`) or dropped, and record again.
@@ -256,7 +289,14 @@ Create `snapshots/{set}/set.json` with:
 - `registry`: the name of the registry object, which must not be a module's class name.
 - `enumsAsString` (optional): unprefixed parameter names whose values people define on the wiki
   (tag names, wiki ids, language codes, global group names): the crawl records an enumeration of
-  such a name as a plain string, so the snapshot stores none of its values.
+  such a name as a plain string, so the snapshot stores none of its values, and its help keeps no
+  text of them;
+- `excludedExamples` (optional): examples of the help to leave out, as `{path}#{index}` (the
+  example's position in the module's help, from 0), for one the filter would keep but that must
+  not be recorded;
+- `docsOutput` (optional): the directory, inside the repository, of the set's `docs.json`, one per
+  set, under `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}`; without it no
+  docs resource is written.
 
 Then run `sbt "snapshotParamInfo {set} {endpoint}"` (its User-Agent names the project page as
 the contact; `MEDIAWIKI4S_USER_AGENT` overrides it), then `sbt generateModules`. The generator and the `generated` job pick the set up without a change; the
@@ -278,7 +318,7 @@ module's generated metadata lists, or the binding refuses it.
 `snapshots/` holds three sets: `core` (the stock container), `wikibase` (recorded from
 `www.wikidata.org`) and `wikimedia` (recorded from `commons.wikimedia.org`); the packs
 `ext-wikibase` and `ext-wikimedia` generate their request sides from the last two. What a set's
-`set.json` holds (`moduleSources`, `enumsAsString`) is under
+`set.json` holds (`moduleSources`, `enumsAsString`, `excludedExamples`, `docsOutput`) is under
 [A second snapshot set](#a-second-snapshot-set).
 
 Only a maintainer refreshes a Wikimedia set, by hand, never from a workflow or CI: one wiki at a
@@ -291,9 +331,10 @@ sbt "snapshotParamInfo wikimedia https://commons.wikimedia.org/w/api.php"
 sbt generateModules
 ```
 
-Review `git diff snapshots/` before committing: no account name, wiki id, tag or language code may
-appear among the recorded values (add the parameter to `enumsAsString` and record again if one
-does), and a removed value or parameter is a break for callers, which the `compat` job names.
+Review `git diff snapshots/` before committing, the help files included: no account name, wiki
+id, tag or language code may appear among the recorded values or in the help (add the parameter to
+`enumsAsString`, or an example to `excludedExamples`, and record again if one does; an account
+name in an example that the filter kept is a bug of `HelpFilter`, fixed there), and a removed value or parameter is a break for callers, which the `compat` job names.
 Open the snapshot and the generated files as one pull request, apart from hand-written changes. A snapshot
 file is never edited by hand. A pack describes the wiki on the day it was recorded.
 
