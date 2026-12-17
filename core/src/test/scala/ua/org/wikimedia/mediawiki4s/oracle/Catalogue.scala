@@ -56,6 +56,13 @@ object Catalogue:
   /** A deleted page whose deletion log entry has its performer hidden. */
   val PerformerHidden: StateId = StateId("performer hidden")
 
+  /** A deleted page whose deletion log entry has its action (the title and the parameters) hidden.
+    */
+  val ActionHidden: StateId = StateId("action hidden")
+
+  /** A deleted page whose deletion log entry has its comment hidden. */
+  val LogCommentHidden: StateId = StateId("log comment hidden")
+
   /** A title without a page. */
   val Missing: StateId = StateId("missing")
 
@@ -95,6 +102,8 @@ object Catalogue:
     FileTwoVersions,
     OldVersionDeleted,
     PerformerHidden,
+    ActionHidden,
+    LogCommentHidden,
     Missing,
     Invalid,
     Special,

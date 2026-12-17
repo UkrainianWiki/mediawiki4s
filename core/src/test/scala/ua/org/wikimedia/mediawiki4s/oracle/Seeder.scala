@@ -89,7 +89,9 @@ final class Seeder(
         Suppress.Yes
       ),
       deletedPage(page("Deleted")),
-      performerHidden(page("Performer hidden"))
+      hiddenLogEntry(PerformerHidden, page("Performer hidden"), Hide.User),
+      hiddenLogEntry(ActionHidden, page("Action hidden"), Hide.Content),
+      hiddenLogEntry(LogCommentHidden, page("Log comment hidden"), Hide.Comment)
     )
     val accounts = Vector(
       account(Editor, editor),
@@ -171,19 +173,21 @@ final class Seeder(
     val log = deleted(title)
     made(DeletedPage, title, revisions) ++ Made.log(log, DeletedPage)
 
-  /** A deleted page whose deletion entry has its performer hidden. */
-  private def performerHidden(title: String): Made =
-    val revision = save(editor, title, "A page whose deletion hides its performer.")
+  /** A deleted page whose deletion entry has `hide` hidden: the performer ([[Hide.User]]), the
+    * action ([[Hide.Content]], the title and the parameters of a log entry) or the comment.
+    */
+  private def hiddenLogEntry(state: StateId, title: String, hide: Hide): Made =
+    val revision = save(editor, title, "A page whose deletion entry hides a part.")
     val log = deleted(title)
     done(
       s"log entry $log",
       admin.call(
         RevisionDelete(
-          RevisionDeleteParams(Type.Logging, Seq(log.toString)).hide(Hide.User).reason(Reason)
+          RevisionDeleteParams(Type.Logging, Seq(log.toString)).hide(hide).reason(Reason)
         )
       )
     )
-    made(PerformerHidden, title, Vector(revision)) ++ Made.log(log, PerformerHidden)
+    made(state, title, Vector(revision)) ++ Made.log(log, state)
 
   private def upload(fileName: String, text: String): Unit =
     admin.pages.upload(
@@ -230,8 +234,8 @@ final class Seeder(
     */
   private def logsOf(titles: Map[String, StateId])(title: String): Made =
     // An entry of a page whose state hides something hides nothing itself (a creation, the revision
-    // deletion's own entry): it is an ordinary entry. The one entry that hides its performer is
-    // the one the deletion reported, which wins over this read.
+    // deletion's own entry): it is an ordinary entry. The one entry that hides its performer,
+    // action or comment is the one the deletion reported, which wins over this read.
     val state = titles(title) match
       case hiding if HidingStates(hiding) => OrdinaryPage
       case other                          => other
@@ -323,7 +327,9 @@ object Seeder:
     Catalogue.CommentHidden,
     Catalogue.TextHidden,
     Catalogue.Suppressed,
-    Catalogue.PerformerHidden
+    Catalogue.PerformerHidden,
+    Catalogue.ActionHidden,
+    Catalogue.LogCommentHidden
   )
 
   /** The logs a block entry is written to: `block`, or `suppress` for a block that hides the name.

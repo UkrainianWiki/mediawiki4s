@@ -74,32 +74,51 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
       seeded.revisions.get(current) shouldBe Some(Catalogue.OrdinaryPage)
       seeded.revisions.collect { case (id, `state`) => id }.toVector should have size 1
     }
-    // Only the entry whose performer the seeding hid is in PerformerHidden; every other entry of
-    // the five pages where something is hidden (creations, the hidings' own entries) is ordinary.
-    seeded.logs.values.count(_ == Catalogue.PerformerHidden) shouldBe 1
+    // Only the entry whose part the seeding hid is in its state (the performer, the action or the
+    // comment); every other entry of the pages where something is hidden (creations, the hidings'
+    // own entries) is ordinary.
+    val hiddenEntries = Vector(
+      Catalogue.PerformerHidden -> "userhidden",
+      Catalogue.ActionHidden -> "actionhidden",
+      Catalogue.LogCommentHidden -> "commenthidden"
+    )
+    hiddenEntries.foreach { case (state, _) =>
+      seeded.logs.values.count(_ == state) shouldBe 1
+    }
     seeded.logs.values.filter(hiddenStates.contains) shouldBe empty
-    (hiddenStates :+ Catalogue.PerformerHidden).foreach { state =>
+    val hiddenFlags = hiddenEntries.map { case (_, flag) => flag }
+    (hiddenStates ++ hiddenEntries.map { case (state, _) => state }).foreach { state =>
       val entries = query(
         reader,
         "list" -> Multi(Seq("logevents")),
         "letitle" -> Single(only(state)),
-        "leprop" -> Multi(Seq("ids", "user"))
+        "leprop" -> Multi(Seq("ids", "user", "comment"))
       )("logevents").arr.toVector
       entries should not be empty
       entries.foreach { entry =>
-        val expected =
-          if entry.obj.contains("userhidden") then Catalogue.PerformerHidden
-          else Catalogue.OrdinaryPage
+        val expected = hiddenEntries
+          .collectFirst { case (hiding, flag) if entry.obj.contains(flag) => hiding }
+          .getOrElse(Catalogue.OrdinaryPage)
         seeded.logs.get(entry("logid").num.toLong) shouldBe Some(expected)
       }
     }
-    val performerHidden = query(
+    // A reader without `deletedhistory` gets no entry whose action is hidden when it asks by title,
+    // so the hidden entries are read among the newest deletions, by id.
+    val deletions = query(
       reader,
       "list" -> Multi(Seq("logevents")),
-      "letitle" -> Single(only(Catalogue.PerformerHidden)),
-      "leprop" -> Multi(Seq("ids", "user"))
-    )("logevents").arr.count(_.obj.contains("userhidden"))
-    performerHidden shouldBe 1
+      "letype" -> Single("delete"),
+      "leprop" -> Multi(Seq("ids", "user", "comment")),
+      "lelimit" -> Single("max")
+    )("logevents").arr.toVector.map(entry => entry("logid").num.toLong -> entry.obj).toMap
+    hiddenEntries.foreach { case (state, flag) =>
+      val id = seeded.logs.collect { case (logid, `state`) => logid }.toVector match
+        case Vector(logid) => logid
+        case other         => fail(s"not one entry of $state: $other")
+      // The one hidden part, and no other.
+      deletions.get(id).map(entry => hiddenFlags.filter(entry.contains)) shouldBe
+        Some(Vector(flag))
+    }
 
     val hiddenUser =
       seeded.revisions.collect { case (id, Catalogue.UserHidden) => id }.toVector match
