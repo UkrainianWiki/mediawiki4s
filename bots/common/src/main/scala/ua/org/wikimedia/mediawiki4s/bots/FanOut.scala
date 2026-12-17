@@ -1,8 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots
 
 import java.util.concurrent.Semaphore
-import sttp.monad.MonadError
-import sttp.shared.Identity
 
 /** Runs one job per site, each on its own virtual thread.
   *
@@ -51,19 +49,18 @@ object FanOut:
     results.toVector
 
 /** Runs independent jobs and gives their results in job order. */
-trait Parallel[F[_]]:
-  def all[A](jobs: Vector[() => F[A]]): F[Vector[A]]
+trait Parallel:
+  def all[A](jobs: Vector[() => A]): Vector[A]
 
 object Parallel:
 
   /** One job after another, in order. */
-  def sequential[F[_]](using m: MonadError[F]): Parallel[F] = new Parallel[F]:
-    def all[A](jobs: Vector[() => F[A]]): F[Vector[A]] =
-      Effects.each(jobs)(job => m.suspend(job()))
+  val sequential: Parallel = new Parallel:
+    def all[A](jobs: Vector[() => A]): Vector[A] = jobs.map(_())
 
   /** Every job at once, one virtual thread each ([[FanOut.each]]); once all have ended, the first
     * failure in job order is thrown, else the results are given.
     */
-  val threads: Parallel[Identity] = new Parallel[Identity]:
-    def all[A](jobs: Vector[() => Identity[A]]): Identity[Vector[A]] =
+  val threads: Parallel = new Parallel:
+    def all[A](jobs: Vector[() => A]): Vector[A] =
       FanOut.each(jobs, None)(_()).map(_.fold(e => throw e, identity))

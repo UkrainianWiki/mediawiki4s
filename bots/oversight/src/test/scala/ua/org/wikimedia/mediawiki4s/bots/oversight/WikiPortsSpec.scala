@@ -21,7 +21,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   private def at(time: String) = Instant.parse(s"2026-01-01T${time}Z")
 
   /** A reader on a wiki that never logged in (no assertions), its requests checked at the end. */
-  private def read[A](steps: Step*)(use: WikiSiteReader[Identity] => A): A =
+  private def read[A](steps: Step*)(use: WikiSiteReader => A): A =
     val backend = ScriptedBackend.sync(steps*)
     val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[Identity])
     try use(WikiSiteReader(site, wiki))
@@ -737,7 +737,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   private val Summary = "Removing personal data"
 
   /** A writer on a wiki logged in as `ExampleAdmin`; `steps` follow the login. */
-  private def write[A](steps: Step*)(use: WikiSiteWriter[Identity] => A): A =
+  private def write[A](steps: Step*)(use: WikiSiteWriter => A): A =
     val fx = TestSession.loggedIn(steps*)
     try use(WikiSiteWriter(site, fx.wiki))
     finally fx.backend.assertExhausted()
@@ -1190,7 +1190,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-  private def central[A](steps: Step*)(use: WikiCentral[Identity] => A): A =
+  private def central[A](steps: Step*)(use: WikiCentral => A): A =
     val fx = TestSession.loggedIn(steps*)
     try use(WikiCentral(fx.wiki))
     finally fx.backend.assertExhausted()

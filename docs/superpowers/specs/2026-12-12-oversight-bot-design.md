@@ -408,6 +408,8 @@ The plan's own decisions, and those taken while it was carried out, recorded her
   alternatives) and the batching of history reads.
 - The run's effect (`Identity` in the CLI, chosen; the core stays polymorphic). Parallelism across
   wikis is decided: every wiki at once by default, one virtual thread per wiki, with an optional cap.
+  Since then the engine is in direct style, with no effect type at all
+  ([the bots in direct style](2026-12-15-bots-direct-style-and-ox-design.md)).
 - The CLI's argument syntax and the plan file's format (ids and actions only).
 - Packaging for operators (a runnable jar or `sbt botsOversight/run` at first).
 - The look-alike folding table.

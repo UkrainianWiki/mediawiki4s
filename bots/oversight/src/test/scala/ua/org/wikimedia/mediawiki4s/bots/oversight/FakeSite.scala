@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import scala.collection.mutable
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
@@ -244,9 +243,9 @@ final class FakeSite(val site: Site):
   /** Reads of one method: calls, or revision ids for `content` and `revisions`. */
   def reads(method: String): Int = readCounts(method)
 
-  def reader(anonymous: Boolean = false): SiteReader[Identity] = View(anonymous)
+  def reader(anonymous: Boolean = false): SiteReader = View(anonymous)
 
-  val writer: SiteWriter[Identity] = Writer()
+  val writer: SiteWriter = Writer()
 
   // ---- internals ----
 
@@ -281,7 +280,7 @@ final class FakeSite(val site: Site):
     !(h.text || h.comment || h.user) ||
       (!anonymous && rights("suppressrevision") && (h.suppressed || rights("deletedtext")))
 
-  private final class View(anonymous: Boolean) extends SiteReader[Identity]:
+  private final class View(anonymous: Boolean) extends SiteReader:
     def site: Site = FakeSite.this.site
 
     private def count(method: String, n: Int = 1): Unit = readCounts(method) += n
@@ -389,7 +388,7 @@ final class FakeSite(val site: Site):
         .sortBy(_.timestamp)
         .map(logEntry)
         .toVector
-    def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => Identity[S]): S =
+    def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => S): S =
       count("window")
       val rows =
         changes.toVector.filter(!_.timestamp.isBefore(since)).sortBy(_.timestamp).map { c =>
@@ -477,7 +476,7 @@ final class FakeSite(val site: Site):
       FakeSite.this.pages.values.toVector.flatMap(pid => live.findLast(_.pageId == pid))
     private def ref(r: RevRec): PageRef = PageRef(r.pageId, r.ns, r.title)
 
-  private final class Writer extends SiteWriter[Identity]:
+  private final class Writer extends SiteWriter:
     def site: Site = FakeSite.this.site
 
     def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
@@ -699,7 +698,7 @@ object FakeSite:
     out.result()
 
 /** An in-memory CentralAuth: global accounts, the operator's global rights and the locks asked. */
-final class FakeCentral extends Central[Identity]:
+final class FakeCentral extends Central:
   private final class Rec(
       var locked: Boolean,
       var hidden: Boolean,

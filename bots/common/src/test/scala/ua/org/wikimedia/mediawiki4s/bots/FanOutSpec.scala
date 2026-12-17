@@ -5,8 +5,6 @@ import java.util.concurrent.atomic.AtomicInteger
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import sttp.monad.IdentityMonad
-import sttp.shared.Identity
 
 /** The gates are observable: a job waits on a latch or a permit the test gives, never on a clock. A
   * latch's timeout only keeps a broken run from hanging; a passing run never reaches it.
@@ -82,7 +80,7 @@ class FanOutSpec extends AnyFlatSpec with Matchers:
 
   it should "throw the first failure in job order once every job has ended" in {
     val ended = AtomicInteger(0)
-    val jobs = Vector[() => Identity[Int]](
+    val jobs = Vector[() => Int](
       () => { ended.incrementAndGet(); 1 },
       () => { ended.incrementAndGet(); throw IllegalStateException("first") },
       () => { ended.incrementAndGet(); throw IllegalArgumentException("second") }
@@ -93,9 +91,8 @@ class FanOutSpec extends AnyFlatSpec with Matchers:
   }
 
   "Parallel.sequential" should "run the jobs one after another in order" in {
-    given sttp.monad.MonadError[Identity] = IdentityMonad
     val order = Vector.newBuilder[Int]
     val jobs = Vector.tabulate(3)(i => () => { order += i; i * 10 })
-    Parallel.sequential[Identity].all(jobs) shouldBe Vector(0, 10, 20)
+    Parallel.sequential.all(jobs) shouldBe Vector(0, 10, 20)
     order.result() shouldBe Vector(0, 1, 2)
   }

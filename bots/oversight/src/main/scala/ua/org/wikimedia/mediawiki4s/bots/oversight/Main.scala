@@ -121,12 +121,12 @@ object Main:
       credentials: Credentials,
       config: WikiConfig,
       backend: Backend[Identity]
-  ) extends Central[Identity]:
+  ) extends Central:
     // Constructing a wiki sends nothing, and logging out one that never logged in sends nothing.
     private val wiki = Wiki(config, backend)
 
     // A failed login leaves it unset, so the next use logs in again.
-    private lazy val central: WikiCentral[Identity] =
+    private lazy val central: WikiCentral =
       val _ = wiki.session.login(credentials)
       WikiCentral(wiki)
 

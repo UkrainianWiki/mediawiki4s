@@ -8,8 +8,6 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import sttp.monad.IdentityMonad
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki}
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Parallel, Site, Terminal}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
@@ -17,8 +15,6 @@ import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestW
 class RunSpec extends AnyFlatSpec with Matchers:
   import RunScene.*
   import RunSpec.*
-
-  private given sttp.monad.MonadError[Identity] = IdentityMonad
 
   /** What the console bot exits with after `result`. */
   private def exitOf(result: RunResult): ExitCode = ExitCode.of(result)
@@ -33,9 +29,9 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   private final class Harness(
       val scenes: Vector[RunScene],
-      central: Option[Central[Identity]] = None,
-      readers: Map[String, SiteReader[Identity]] = Map.empty,
-      writers: Map[String, SiteWriter[Identity]] = Map.empty,
+      central: Option[Central] = None,
+      readers: Map[String, SiteReader] = Map.empty,
+      writers: Map[String, SiteWriter] = Map.empty,
       open: Site => OpenSite = site => OpenSite(site, idle, TestSession.user, Vector(idle))
   ):
     private def scene(id: String) = scenes.find(_.site.id == id).get
@@ -51,7 +47,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         central,
         o => Vector(readers.getOrElse(o.site.id, scene(o.site.id).fake.reader())),
         o => Vector(writers.getOrElse(o.site.id, scene(o.site.id).fake.writer)),
-        Parallel.sequential[Identity],
+        Parallel.sequential,
         () => startedAt
       )
 
@@ -131,7 +127,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       None,
       _ => Vector(fake.reader()),
       _ => Vector(fake.writer),
-      Parallel.sequential[Identity],
+      Parallel.sequential,
       () => startedAt
     )
     terminal.text should include("wiki a: clean")
@@ -213,7 +209,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
     val fakeCentral = FakeCentral()
     fakeCentral.register(Vandal, 5, attached = Vector(siteA, siteB), unplaced = Vector("xxwiki"))
     fakeCentral.grant("centralauth-lock")
-    val central = new Central[Identity]:
+    val central = new Central:
       def account(name: String) = fakeCentral.account(name)
       def rights = fakeCentral.rights
       def lock(name: String, hide: Boolean, reason: String) =
@@ -311,7 +307,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       None,
       _ => Vector(fake.reader()),
       _ => Vector(fake.writer),
-      Parallel.sequential[Identity],
+      Parallel.sequential,
       () => startedAt
     )
     val printed = terminal.text.toLowerCase(Locale.ROOT)
@@ -328,7 +324,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       fakes: Map[String, FakeSite],
       args: Seq[String],
       terminal: Terminal,
-      central: Option[Central[Identity]]
+      central: Option[Central]
   ): ExitCode =
     exitOf(
       Run(
@@ -339,7 +335,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
         central,
         o => Vector(fakes(o.site.id).reader()),
         o => Vector(fakes(o.site.id).writer),
-        Parallel.sequential[Identity],
+        Parallel.sequential,
         () => startedAt
       )
     )
@@ -582,7 +578,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   it should "keep a refused hide of the stop first's log entry in the final report" in {
     val scene = RunScene(siteA)
-    val noEntry = new SiteWriter[Identity]:
+    val noEntry = new SiteWriter:
       private val inner = scene.fake.writer
       def site: Site = inner.site
       def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
@@ -711,12 +707,12 @@ object RunSpec:
     def text: String = (prompts ++ lines).mkString("\n")
 
   /** `inner` whose contributions fail with `error`. */
-  final class Throwing(inner: SiteReader[Identity], error: Throwable) extends Forwarding(inner):
+  final class Throwing(inner: SiteReader, error: Throwable) extends Forwarding(inner):
     override def contributions(name: String) = throw error
 
   /** `inner`, adding `write` to `events` before each write. */
-  final class Recording(inner: SiteWriter[Identity], events: ConcurrentLinkedQueue[String])
-      extends SiteWriter[Identity]:
+  final class Recording(inner: SiteWriter, events: ConcurrentLinkedQueue[String])
+      extends SiteWriter:
     def site: Site = inner.site
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       events.add("write")

@@ -4,12 +4,10 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import sttp.monad.IdentityMonad
 import ua.org.wikimedia.mediawiki4s.bots.Site
 
 class HistorySpec extends AnyFlatSpec with Matchers:
 
-  private given sttp.monad.MonadError[sttp.shared.Identity] = IdentityMonad
   private val site = Site("example", uri"http://localhost/api.php")
   private val t0 = Instant.parse("2026-01-01T00:00:00Z")
   private def t(n: Long): Instant = t0.plusSeconds(n)

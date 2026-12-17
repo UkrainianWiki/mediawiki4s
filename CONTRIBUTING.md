@@ -99,7 +99,8 @@ what remains before the library can be checked too:
 - **Scalafix** (`.scalafix.conf`): `DisableSyntax` (no `var`, `null`, `return`, XML or pattern in a
   `val`, no tuple accessor `._N`, no `println(` outside the console's edge, no raw request:
   `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`,
-  `.copy(post`), `RedundantSyntax`,
+  `.copy(post`, no `sttp.monad`, `MonadError` or `F[_]`: the bots are plain blocking code),
+  `RedundantSyntax`,
   `OrganizeImports` (java and javax, scala, the rest, in one block), `ExplicitResultTypes`, and two
   rules of this repository in `scalafix-rules/`, loaded from source: `NestedFlatMap` (a `flatMap`
   whose lambda ends in another `flatMap`) and `NoMagicNumber` (a number other than -1, 0 and 1

@@ -7,12 +7,10 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import sttp.monad.IdentityMonad
 import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
 
 class FinderSpec extends AnyFlatSpec with Matchers:
 
-  private given sttp.monad.MonadError[sttp.shared.Identity] = IdentityMonad
   private val site = Site("example", uri"http://localhost/api.php")
   private val t0 = Instant.parse("2026-01-01T00:00:00Z")
   private def t(n: Long): Instant = t0.plusSeconds(n)
@@ -533,7 +531,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       bot: Boolean,
       text: String,
       base: String = "intro\nend",
-      wrap: SiteReader[sttp.shared.Identity] => SiteReader[sttp.shared.Identity] = identity
+      wrap: SiteReader => SiteReader = identity
   ): (Long, PageState) =
     val fake = FakeSite(site)
     fake.grant("suppressrevision", "deletedtext")
@@ -606,7 +604,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
   }
 
   /** `inner` whose diffs the reader may not see. */
-  private final class NoDiff(inner: SiteReader[sttp.shared.Identity]) extends Forwarding(inner):
+  private final class NoDiff(inner: SiteReader) extends Forwarding(inner):
     override def diff(from: Long, to: Long) = None
 
   /** `inner` for one worker of several: every read runs under `lock`, since the fake is not safe
@@ -614,11 +612,11 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     * lock.
     */
   private final class Worker(
-      inner: SiteReader[sttp.shared.Identity],
+      inner: SiteReader,
       lock: ReentrantLock,
       index: Int,
       entered: (Int, Long) => Unit
-  ) extends SiteReader[sttp.shared.Identity]:
+  ) extends SiteReader:
     private def locked[A](read: => A): A =
       lock.lock()
       try read
@@ -634,7 +632,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def logsAbout(title: String) = locked(inner.logsAbout(title))
     // The step may read through the other workers: it runs outside the lock.
     def window[S](since: Instant, zero: S)(
-        step: (S, Vector[Change]) => sttp.shared.Identity[S]
+        step: (S, Vector[Change]) => S
     ): S = step(zero, locked(Forwarding.rows(inner, since)))
     def history(pageId: Long, since: Instant) =
       entered(index, pageId)
@@ -656,7 +654,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val fake = scene.fake
     val sequential = Finder.find(
       Vector.fill(3)(fake.reader()),
-      Parallel.sequential[sttp.shared.Identity],
+      Parallel.sequential,
       sensitive,
       defaults,
       t(100)

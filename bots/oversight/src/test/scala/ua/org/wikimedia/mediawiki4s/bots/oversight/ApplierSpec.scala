@@ -6,13 +6,10 @@ import scala.jdk.CollectionConverters.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import sttp.monad.IdentityMonad
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.{Parallel, Site}
 
 class ApplierSpec extends AnyFlatSpec with Matchers:
 
-  private given sttp.monad.MonadError[Identity] = IdentityMonad
   private val site = Site("a", uri"http://localhost/a/api.php")
   private val t0 = Instant.parse("2026-01-01T00:00:00Z")
   private val Street = "1 Example Street"
@@ -130,7 +127,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     fake.writes.count(_.isInstanceOf[FakeWrite.Suppressed]) shouldBe 1
   }
 
-  private class Failing(inner: SiteWriter[Identity], raise: Boolean) extends SiteWriter[Identity]:
+  private class Failing(inner: SiteWriter, raise: Boolean) extends SiteWriter:
     def site: Site = inner.site
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       inner.block(n, h, rb, r)
@@ -253,7 +250,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
 
   it should "turn a raised error from suppress into a failure for each id" in {
     val (fake, r1, r2) = newFake()
-    val boom = new SiteWriter[Identity]:
+    val boom = new SiteWriter:
       def site: Site = fake.writer.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
       def blockEntry(n: String): Option[Long] = None
@@ -343,7 +340,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
 
   /** A writer that answers `Done` to everything and records what it was asked. */
   private final class Recording(val index: Int, log: ConcurrentLinkedQueue[(Int, String, String)])
-      extends SiteWriter[Identity]:
+      extends SiteWriter:
     def site: Site = ApplierSpec.this.site
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       log.add((index, "block", ""))
@@ -390,7 +387,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val writers = Vector.tabulate(2)(Recording(_, log))
     val out = Applier.site(
       writers,
-      Parallel.sequential[Identity],
+      Parallel.sequential,
       "ExampleVandal",
       spreadPlan,
       matcher,
@@ -423,7 +420,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val events = ConcurrentLinkedQueue[String]()
     val cleaning = CountDownLatch(writers)
     val together = ConcurrentLinkedQueue[Boolean]()
-    final class Gated extends SiteWriter[Identity]:
+    final class Gated extends SiteWriter:
       def site: Site = ApplierSpec.this.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
       def blockEntry(n: String): Option[Long] = None

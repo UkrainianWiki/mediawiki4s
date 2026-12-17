@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import sttp.monad.MonadError
-import sttp.monad.syntax.*
+import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.ModuleError
 import ua.org.wikimedia.mediawiki4s.PageOps
@@ -17,38 +16,34 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
 
 /** The [[SiteWriter]] of one wiki, on the library's typed writes. A typed refusal (a `ModuleError`)
   * is `Outcome.Refused` with its code only ([[WikiSiteWriter.refusal]]); any other failure
-  * (transport, HTTP, an unreadable answer) fails in `F`, for the applier to report.
+  * (transport, HTTP, an unreadable answer) is thrown, for the applier to report.
   */
-final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWriter[F]:
+final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWriter:
   import WikiSiteWriter.*
-
-  private given m: MonadError[F] = wiki.monad
 
   /** An infinite block of the account, its name hidden when `hideName`, replacing the account's
     * block when `reblock` (one that does not stop it; without `reblock` the wiki answers
     * `alreadyblocked`).
     */
-  def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): F[Outcome] =
+  def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
     val params = BlockParams().user(name).expiry("infinite").reason(reason)
     val named = if hideName then params.hidename() else params
-    refused(wiki.call(Block(if reblock then named.reblock() else named)).map {
+    refused(wiki.call(Block(if reblock then named.reblock() else named)) match
       case BlockResult.Blocked(_, _, _, _) => Outcome.Done
-      case BlockResult.DryRun(_)           => DryRunOutcome
-    })
+      case BlockResult.DryRun(_)           => DryRunOutcome)
 
   /** The latest block log entry the session's user made for `User:{name}` (`list=logevents`,
     * `letype=block`, `letitle`, `leuser`, newest first, one row).
     */
-  def blockEntry(name: String): F[Option[Long]] =
-    wiki.session.userInfo.flatMap { me =>
-      val params = LogEventsParams()
-        .`type`(LogEventsParams.Type.Block)
-        .title(AccountPages(name).user.title)
-        .user(me.name)
-        .dir(LogEventsParams.Dir.Older)
-        .limit(1)
-      wiki.pager(LogEvents(LogEvents.ids, params)).take(1).map(_.headOption.map(_.logid))
-    }
+  def blockEntry(name: String): Option[Long] =
+    val me = wiki.session.userInfo
+    val params = LogEventsParams()
+      .`type`(LogEventsParams.Type.Block)
+      .title(AccountPages(name).user.title)
+      .user(me.name)
+      .dir(LogEventsParams.Dir.Older)
+      .limit(1)
+    wiki.pager(LogEvents(LogEvents.ids, params)).take(1).headOption.map(_.logid)
 
   /** One `revisiondelete` with suppression for the suppression's ids: `Text` and `Target` hide the
     * content (a log entry's action and target), `Summary` the comment, `Author` the user. The
@@ -67,64 +62,52 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
     * A refused read of the deleted revisions (an `ApiError`, such as `permissiondenied`) refuses
     * every id with its code; nothing is sent.
     */
-  def suppress(s: Suppression, reason: String): F[Vector[ItemOutcome]] =
+  def suppress(s: Suppression, reason: String): Vector[ItemOutcome] =
     def ref(id: Long) = ItemRef(site, s.itemType, id, None, s.target)
     if s.itemType != ItemType.Archive then
-      revisionDelete(s, s.ids.map(_.toString), reason).map { answer =>
-        s.ids.map(id => ItemOutcome(ref(id), answer.fold(Outcome.Refused(_), _(id))))
-      }
+      val answer = revisionDelete(s, s.ids.map(_.toString), reason)
+      s.ids.map(id => ItemOutcome(ref(id), answer.fold(Outcome.Refused(_), _(id))))
     else
-      archived(s.target).flatMap {
-        case Left(code)   => m.unit(s.ids.map(id => ItemOutcome(ref(id), Outcome.Refused(code))))
+      archived(s.target) match
+        case Left(code)   => s.ids.map(id => ItemOutcome(ref(id), Outcome.Refused(code)))
         case Right(found) =>
           val stamps = found.map(a => a.revId -> a.timestamp).toMap
           val planned = s.ids.toSet
           val shared = found.collect { case Stamped(id, at) if !planned(id) => at }.toSet
           val (sendable, held) = s.ids.partition(id => stamps.get(id).exists(t => !shared(t)))
           def key(id: Long) = TsMw.format(stamps(id)).toLong
-          val sent =
-            if sendable.isEmpty then m.unit(Right(Map.empty[Long, Outcome]))
+          val answer =
+            if sendable.isEmpty then Right(Map.empty[Long, Outcome])
             else revisionDelete(s, sendable.map(key).distinct.map(_.toString), reason)
-          sent.map { answer =>
-            s.ids.map { id =>
-              val outcome =
-                if !stamps.contains(id) then Outcome.Refused(NotArchived)
-                else if held.contains(id) then Outcome.Refused(SameTimestamp)
-                else answer.fold(Outcome.Refused(_), _(key(id)))
-              ItemOutcome(ref(id), outcome)
-            }
+          s.ids.map { id =>
+            val outcome =
+              if !stamps.contains(id) then Outcome.Refused(NotArchived)
+              else if held.contains(id) then Outcome.Refused(SameTimestamp)
+              else answer.fold(Outcome.Refused(_), _(key(id)))
+            ItemOutcome(ref(id), outcome)
           }
-      }
 
   /** The deleted revisions of the page `target` (prefixed), with their timestamps; `Left` the code
     * of a refused read.
     */
   private def archived(
       target: Option[String]
-  ): F[Either[String, Vector[Stamped]]] =
+  ): Either[String, Vector[Stamped]] =
     target match
-      case None        => m.unit(Right(Vector.empty))
+      case None        => Right(Vector.empty)
       case Some(title) =>
-        def read: F[Either[String, Vector[Stamped]]] =
-          wiki.site.titleCodec.flatMap { codec =>
-            codec.parse(title) match
-              case Left(_)       => m.unit(Right(Vector.empty))
-              case Right(parsed) =>
-                val list = AllDeletedRevisions.ofPage(
-                  parsed.ns,
-                  title,
-                  Revisions.ids ++ Revisions.timestamp
-                )
-                wiki
-                  .pager(list)
-                  .all
-                  .map(pages =>
-                    Right(pages.flatMap(_.revisions).map(r => Stamped(r.revid, r.timestamp)))
-                  )
-          }
-        m.handleError(read) { case ApiError(code, _, _, _, _) =>
-          m.unit(Left(SafeError.code(code)))
-        }
+        try
+          wiki.site.titleCodec.parse(title) match
+            case Left(_)       => Right(Vector.empty)
+            case Right(parsed) =>
+              val list = AllDeletedRevisions.ofPage(
+                parsed.ns,
+                title,
+                Revisions.ids ++ Revisions.timestamp
+              )
+              val pages = wiki.pager(list).all
+              Right(pages.flatMap(_.revisions).map(r => Stamped(r.revid, r.timestamp)))
+        catch case ApiError(code, _, _, _, _) => Left(SafeError.code(code))
 
   /** One `revisiondelete` of `ids` (revision or log ids, or deleted revisions' timestamps): the
     * outcome of each id the answer names (`Refused("notinanswer")` for any other), or `Left` the
@@ -134,7 +117,7 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
       s: Suppression,
       ids: Vector[String],
       reason: String
-  ): F[Either[String, Long => Outcome]] =
+  ): Either[String, Long => Outcome] =
     val base = RevisionDeleteParams(typeOf(s.itemType), ids)
     val targeted =
       s.target.filter(_ => s.itemType != ItemType.Logging).fold(base)(base.target)
@@ -142,18 +125,19 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
       .hide(s.hide.toVector.map(hideOf).distinct.sortBy(_.ordinal)*)
       .suppress(RevisionDeleteParams.Suppress.Yes)
       .reason(reason)
-    def sent = wiki.call(RevisionDelete(params)).map {
-      case RevisionDeleteResult.Done(items) =>
-        val byId = items.map(i => i.id -> i).toMap
-        Right((id: Long) =>
-          byId.get(id) match
-            case Some(item) if item.ok => Outcome.Done
-            case Some(item) => Outcome.Refused(item.errors.headOption.fold(NoCode)(SafeError.code))
-            case None       => Outcome.Refused(NotInAnswer)
-        ): Either[String, Long => Outcome]
-      case RevisionDeleteResult.DryRun(_) => Right((_: Long) => DryRunOutcome)
-    }
-    m.handleError(sent) { case e: ModuleError => m.unit(Left(refusal(e))) }
+    try
+      wiki.call(RevisionDelete(params)) match
+        case RevisionDeleteResult.Done(items) =>
+          val byId = items.map(i => i.id -> i).toMap
+          Right((id: Long) =>
+            byId.get(id) match
+              case Some(item) if item.ok => Outcome.Done
+              case Some(item)            =>
+                Outcome.Refused(item.errors.headOption.fold(NoCode)(SafeError.code))
+              case None => Outcome.Refused(NotInAnswer)
+          )
+        case RevisionDeleteResult.DryRun(_) => Right((_: Long) => DryRunOutcome)
+    catch case e: ModuleError => Left(refusal(e))
 
   /** `Restore`: the clean revision's text (which must belong to the page) saved over the page,
     * guarded by `baseRevId`. `Undo`: an undo of each revision, newest first (the server undoes a
@@ -175,47 +159,41 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
     * before the last are read back (one request) and those that `matcher` matches, or that cannot
     * be read, are `carrying`.
     */
-  def clean(edit: CleanEdit, summary: String, matcher: Matcher): F[CleanResult] =
-    val done: F[Saved] = edit.kind match
-      case CleanKind.Restore(revId) => restore(edit, revId, summary).map(_.all)
+  def clean(edit: CleanEdit, summary: String, matcher: Matcher): CleanResult =
+    val result = edit.kind match
+      case CleanKind.Restore(revId) => restore(edit, revId, summary).all
       case CleanKind.Undo(revIds)   =>
-        undoAll(edit, revIds.distinct.sorted.reverse, summary).flatMap {
+        undoAll(edit, revIds.distinct.sorted.reverse, summary) match
           case Right(saved) =>
-            redact(edit, summary, matcher, wroteBefore = saved.nonEmpty).map(step =>
-              Saved(step.outcome, saved ++ step.revId)
-            )
-          case Left(refusal) => m.unit(refusal)
-        }
-      case CleanKind.Redact => redact(edit, summary, matcher, wroteBefore = false).map(_.all)
-    for
-      result <- done
-      carrying <- stillCarrying(result.revIds.dropRight(1), matcher)
-    yield CleanResult(result.outcome, result.revIds, carrying)
+            val step = redact(edit, summary, matcher, wroteBefore = saved.nonEmpty)
+            Saved(step.outcome, saved ++ step.revId)
+          case Left(refusal) => refusal
+      case CleanKind.Redact => redact(edit, summary, matcher, wroteBefore = false).all
+    val carrying = stillCarrying(result.revIds.dropRight(1), matcher)
+    CleanResult(result.outcome, result.revIds, carrying)
 
   /** Those of `revIds` whose text `matcher` matches or this reader cannot read. */
-  private def stillCarrying(revIds: Vector[Long], matcher: Matcher): F[Vector[Long]] =
-    if revIds.isEmpty then m.unit(Vector.empty)
+  private def stillCarrying(revIds: Vector[Long], matcher: Matcher): Vector[Long] =
+    if revIds.isEmpty then Vector.empty
     else
       val read = wiki.query.revIds(revIds).prop(Revisions(Revisions.ids ++ Revisions.content))
-      read.pages.all.map { pages =>
-        val texts = pages.flatMap {
-          case PageResult.Found(_, _, _, props, _) => props.revisions.map(r => r.revid -> r.content)
-          case _                                   => Vector.empty
-        }.toMap
-        revIds.filter(id => texts.get(id).flatten.forall(matcher.matches))
-      }
+      val texts = read.pages.all.flatMap {
+        case PageResult.Found(_, _, _, props, _) => props.revisions.map(r => r.revid -> r.content)
+        case _                                   => Vector.empty
+      }.toMap
+      revIds.filter(id => texts.get(id).flatten.forall(matcher.matches))
 
-  private def restore(edit: CleanEdit, revId: Long, summary: String): F[EditStep] =
+  private def restore(edit: CleanEdit, revId: Long, summary: String): EditStep =
     val text = wiki.query.revIds(Seq(revId)).prop(Revisions(Revisions.ids ++ Revisions.content))
-    refusedStep(text.pages.all.flatMap { pages =>
-      val found = pages.collectFirst {
+    refusedStep {
+      val found = text.pages.all.collectFirst {
         case PageResult.Found(pageId, _, _, props, _) if props.revisions.exists(_.revid == revId) =>
           pageId -> props.revisions.find(_.revid == revId).flatMap(_.content)
       }
       found match
-        case None                                       => m.unit(EditStep.refused(NoText))
-        case Some((pageId, _)) if pageId != edit.pageId => m.unit(EditStep.refused(OtherPage))
-        case Some((_, None))                            => m.unit(EditStep.refused(NoText))
+        case None                                       => EditStep.refused(NoText)
+        case Some((pageId, _)) if pageId != edit.pageId => EditStep.refused(OtherPage)
+        case Some((_, None))                            => EditStep.refused(NoText)
         case Some((_, Some(content)))                   =>
           val params = EditParams()
             .pageid(edit.pageId)
@@ -223,8 +201,8 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
             .summary(summary)
             .baserevid(edit.baseRevId)
             .nocreate()
-          wiki.call(Edit(params)).map(saved)
-    })
+          saved(wiki.call(Edit(params)))
+    }
 
   /** Each undo in turn; `Right` the revisions saved, `Left` the first refusal with the revisions
     * saved before it.
@@ -233,21 +211,19 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
       edit: CleanEdit,
       newestFirst: Vector[Long],
       summary: String
-  ): F[Either[Saved, Vector[Long]]] =
+  ): Either[Saved, Vector[Long]] =
     val start: Either[Saved, Vector[Long]] = Right(Vector.empty)
-    newestFirst.foldLeft(m.unit(start)) { (acc, revId) =>
-      acc.flatMap {
-        case Right(wrote) =>
-          val params = EditParams().pageid(edit.pageId).undo(revId).summary(summary).nocreate()
-          refusedStep(wiki.call(Edit(params)).map(saved)).map { step =>
-            step.outcome match
-              case Outcome.Done                        => Right(wrote ++ step.revId)
-              case Outcome.Refused(NoChange)           => Right(wrote)
-              case Outcome.Refused(c) if Unundoable(c) => Right(wrote)
-              case other                               => Left(Saved(other, wrote))
-          }
-        case refusal => m.unit(refusal)
-      }
+    // Once an undo is refused, the rest are not sent.
+    newestFirst.foldLeft(start) {
+      case (Right(wrote), revId) =>
+        val params = EditParams().pageid(edit.pageId).undo(revId).summary(summary).nocreate()
+        val step = refusedStep(saved(wiki.call(Edit(params))))
+        step.outcome match
+          case Outcome.Done                        => Right(wrote ++ step.revId)
+          case Outcome.Refused(NoChange)           => Right(wrote)
+          case Outcome.Refused(c) if Unundoable(c) => Right(wrote)
+          case other                               => Left(Saved(other, wrote))
+      case (refusal, _) => refusal
     }
 
   private def redact(
@@ -255,14 +231,14 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
       summary: String,
       matcher: Matcher,
       wroteBefore: Boolean
-  ): F[EditStep] =
-    def once: F[EditStep] = wiki.withWriteSlot { pacing =>
-      current(edit).flatMap {
-        case Left(code)  => m.unit(EditStep.refused(code))
+  ): EditStep =
+    def once: EditStep = wiki.withWriteSlot { pacing =>
+      current(edit) match
+        case Left(code)  => EditStep.refused(code)
         case Right(page) =>
           val text = matcher.redact(page.content)
           if text == page.content then
-            m.unit(EditStep(if wroteBefore then Outcome.Done else Outcome.Refused(NoChange), None))
+            EditStep(if wroteBefore then Outcome.Done else Outcome.Refused(NoChange), None)
           else
             val params = EditParams()
               .pageid(edit.pageId)
@@ -271,41 +247,42 @@ final class WikiSiteWriter[F[_]](val site: Site, wiki: Wiki[F]) extends SiteWrit
               .baserevid(page.revId)
               .starttimestamp(page.timestamp)
               .nocreate()
-            wiki.callWith(Edit(params), pacing).map(saved)
-      }
+            saved(wiki.callWith(Edit(params), pacing))
     }
-    def attempt(retriesLeft: Int): F[EditStep] =
+    def attempt(retriesLeft: Int): EditStep =
       if retriesLeft == 0 then once
-      else m.handleError(once) { case _: EditError.Conflict => attempt(retriesLeft - 1) }
+      else
+        try once
+        catch case _: EditError.Conflict => attempt(retriesLeft - 1)
     refusedStep(attempt(PageOps.ConflictRetries))
 
   /** The page's current revision, read by its id; `Left` a refusal code when it is missing, has
     * another title than the plan's, or its text cannot be read.
     */
-  private def current(edit: CleanEdit): F[Either[String, Current]] =
+  private def current(edit: CleanEdit): Either[String, Current] =
     val read = wiki.query
       .pageIds(Seq(edit.pageId))
       .prop(Revisions(Revisions.ids ++ Revisions.timestamp ++ Revisions.content))
-    read.pages.all.map { pages =>
-      val found = pages.collectFirst { case PageResult.Found(pageId, _, title, props, _) =>
-        (pageId, title, props.revisions.headOption)
-      }
-      found match
-        case None => Left(MissingTitle)
-        case Some((pageId, title, _)) if pageId != edit.pageId || title != edit.title =>
-          Left(Moved)
-        case Some((_, _, Some(r))) =>
-          r.content.fold(Left(NoText))(c => Right(Current(r.revid, r.timestamp, c)))
-        case Some(_) => Left(NoText)
+    val found = read.pages.all.collectFirst { case PageResult.Found(pageId, _, title, props, _) =>
+      (pageId, title, props.revisions.headOption)
     }
+    found match
+      case None => Left(MissingTitle)
+      case Some((pageId, title, _)) if pageId != edit.pageId || title != edit.title =>
+        Left(Moved)
+      case Some((_, _, Some(r))) =>
+        r.content.fold(Left(NoText))(c => Right(Current(r.revid, r.timestamp, c)))
+      case Some(_) => Left(NoText)
 
-  /** A typed refusal as `Outcome.Refused`; anything else stays a failure in `F`. */
-  private def refused(action: => F[Outcome]): F[Outcome] =
-    m.handleError(action) { case e: ModuleError => m.unit(Outcome.Refused(refusal(e))) }
+  /** A typed refusal as `Outcome.Refused`; anything else is thrown. */
+  private def refused(action: => Outcome): Outcome =
+    try action
+    catch case e: ModuleError => Outcome.Refused(refusal(e))
 
   /** [[refused]] of a step that may name the revision it saved. */
-  private def refusedStep(action: => F[EditStep]): F[EditStep] =
-    m.handleError(action) { case e: ModuleError => m.unit(EditStep.refused(refusal(e))) }
+  private def refusedStep(action: => EditStep): EditStep =
+    try action
+    catch case e: ModuleError => EditStep.refused(refusal(e))
 
 object WikiSiteWriter:
 

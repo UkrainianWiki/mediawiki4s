@@ -5,9 +5,6 @@ import java.nio.file.Files
 import java.time.Instant
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
-import sttp.monad.IdentityMonad
-import sttp.monad.MonadError
-import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.*
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 
@@ -35,11 +32,11 @@ object Run:
       options: Options,
       operator: Operator,
       open: Site => OpenSite,
-      anonymous: Site => SiteReader[Identity],
-      central: Option[Central[Identity]],
-      readersOf: OpenSite => Vector[SiteReader[Identity]],
-      writersOf: OpenSite => Vector[SiteWriter[Identity]],
-      parallel: Parallel[Identity],
+      anonymous: Site => SiteReader,
+      central: Option[Central],
+      readersOf: OpenSite => Vector[SiteReader],
+      writersOf: OpenSite => Vector[SiteWriter],
+      parallel: Parallel,
       clock: () => Instant
   ): RunResult =
     val run = RunSession(
@@ -76,14 +73,13 @@ private final class RunSession(
     options: Options,
     operator: Operator,
     open: Site => OpenSite,
-    anonymous: Site => SiteReader[Identity],
-    central: Option[Central[Identity]],
-    readersOf: OpenSite => Vector[SiteReader[Identity]],
-    writersOf: OpenSite => Vector[SiteWriter[Identity]],
-    parallel: Parallel[Identity],
+    anonymous: Site => SiteReader,
+    central: Option[Central],
+    readersOf: OpenSite => Vector[SiteReader],
+    writersOf: OpenSite => Vector[SiteWriter],
+    parallel: Parallel,
     clock: () => Instant
 ):
-  private given MonadError[Identity] = IdentityMonad
   private val name = options.account
   private val texts = options.texts
 
