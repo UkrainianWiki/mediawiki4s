@@ -6,10 +6,10 @@ import sun.misc.Signal
   *
   * Outside a write window nothing is lost by quitting, so the process exits at once with 128 plus
   * the signal's number, as the JVM does by default: [[QuitCode]] for SIGINT, [[TermCode]] for
-  * SIGTERM. The first press inside a window requests the stop
-  * ([[StopSignal.stopIfWriting]]) and calls `onFirst` (the front end tells the operator): the
-  * writes already started finish, no new one starts, and the run ends with its report. A second
-  * press quits at once, its writes in flight unreported.
+  * SIGTERM. The first press inside a window requests the stop ([[StopSignal.stopIfWriting]]) and
+  * calls `onFirst` (the front end tells the operator): the writes already started finish, no new
+  * one starts, and the run ends with its report. A second press quits at once, its writes in flight
+  * unreported.
   */
 object CtrlC:
 

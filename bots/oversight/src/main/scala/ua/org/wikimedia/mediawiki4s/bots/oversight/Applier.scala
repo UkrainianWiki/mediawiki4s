@@ -106,7 +106,8 @@ object Applier:
     * in two: the other parts in the summaries' step, the text in the last one. Within a step, the
     * halves with the same type, target, page and parts are sent as one request (ids ascending, at
     * most the plan's `idsPerRequest` a request, the operator's multi-value limit). Each planned
-    * id's outcome is the first refusal or failure among its requests, else `Done`, so there is one
+    * id's outcome is `NotSent` when a request of it was not sent (a stop: the rerun sends the whole
+    * id again), else the first refusal or failure among its requests, else `Done`, so there is one
     * outcome per planned id, in plan order. A deleted revision refused as sharing its timestamp
     * with an unplanned one (`WikiSiteWriter.SameTimestamp`) is also handed off
     * (`HandOffReason.SameTimestamp`) with its planned parts.
@@ -277,7 +278,7 @@ object Applier:
   /** The suppressions in two steps, each through `send`: the summaries' step (log entries whole,
     * the other parts of the rest) and the text step, each step's halves merged by type, target,
     * page and parts, at most `limit` ids a request; then one outcome per id of each suppression, in
-    * plan order.
+    * plan order: `NotSent` if any of its requests was not sent, else the first that is not `Done`.
     */
   private def suppressAll(
       send: Vector[Suppression] => Vector[Vector[ItemOutcome]],
@@ -331,7 +332,11 @@ object Applier:
       s.ids.map { id =>
         byId
           .get(id)
-          .fold(missing(s, id))(os => os.find(_.outcome != Outcome.Done).getOrElse(os.head))
+          .fold(missing(s, id))(os =>
+            os.find(_.outcome == Outcome.NotSent)
+              .orElse(os.find(_.outcome != Outcome.Done))
+              .getOrElse(os.head)
+          )
       }
     }
 
