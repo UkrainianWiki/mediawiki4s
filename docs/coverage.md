@@ -3,7 +3,7 @@
 
 | Set | Snapshot of | MediaWiki | Modules reachable | With generated parameters | Typed responses |
 |---|---|---|---|---|---|
-| core | stock-container | 1.43.13 | 122 | 112 | 36 |
+| core | stock-container | 1.47.1 | 123 | 115 | 36 |
 | wikibase | www.wikidata.org | 1.48.0-wmf.8 | 44 | 35 | 2 |
 | wikimedia | commons.wikimedia.org | 1.48.0-wmf.8 | 28 | 28 | 7 |
 
