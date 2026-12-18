@@ -114,3 +114,43 @@ class RedactSpec extends AnyFlatSpec with Matchers:
       """{"z":1,"query":{"tokens":{"csrftoken":"<redacted>","logintoken":"<redacted>"},""" +
       """"pages":[{"title":"A"}]},"list":[{"centralauthtoken":"<redacted>","n":2}],"a":"keep"}"""
   }
+
+  it should "show the value of a key that names a kind of token, any name ending in type" in {
+    val body = ujson.read(
+      """{"tokentype":"csrf","passwordtype":"plain","TokenType":"login","csrftoken":"t1"}"""
+    )
+    ujson.write(Redact.json(body)) shouldBe
+      """{"tokentype":"csrf","passwordtype":"plain","TokenType":"login","csrftoken":"<redacted>"}"""
+  }
+
+  it should "walk an object under a secret key, showing what its own keys do not hide" in {
+    val fields = ujson.read(
+      """{"fields":{"password":{"type":"password","label":"Password","help":"Your password.",""" +
+        """"optional":false,"sensitive":true},"retype":{"type":"password","label":"Again",""" +
+        """"value":""}},"logintoken":"t2"}"""
+    )
+    ujson.write(Redact.json(fields)) shouldBe
+      """{"fields":{"password":{"type":"password","label":"Password","help":"Your password.",""" +
+      """"optional":false,"sensitive":true},"retype":{"type":"password","label":"Again",""" +
+      """"value":""}},"logintoken":"<redacted>"}"""
+  }
+
+  it should "hide every scalar under a secret key: a string, a number, a boolean" in {
+    val body = ujson.read(
+      """{"csrftoken":"t1","logintoken":"t2","centralauthtoken":"t3","password":"p1",""" +
+        """"retype":"p2","lgpassword":7,"edittoken":true,"tokens":"t4","watchtoken":null}"""
+    )
+    ujson.write(Redact.json(body)) shouldBe
+      """{"csrftoken":"<redacted>","logintoken":"<redacted>","centralauthtoken":"<redacted>",""" +
+      """"password":"<redacted>","retype":"<redacted>","lgpassword":"<redacted>",""" +
+      """"edittoken":"<redacted>","tokens":"<redacted>","watchtoken":null}"""
+  }
+
+  it should "hide the scalars of a list under a secret key and walk its objects" in {
+    val body = ujson.read(
+      """{"tokens":["t1",2,{"label":"shown","csrftoken":"t3"},["t4"]],"titles":["A"]}"""
+    )
+    ujson.write(Redact.json(body)) shouldBe
+      """{"tokens":["<redacted>","<redacted>",{"label":"shown","csrftoken":"<redacted>"},""" +
+      """["<redacted>"]],"titles":["A"]}"""
+  }

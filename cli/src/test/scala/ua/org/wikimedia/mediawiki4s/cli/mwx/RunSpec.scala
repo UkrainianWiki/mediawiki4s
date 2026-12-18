@@ -794,6 +794,53 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     }
   }
 
+  it should "show a field's description and a token's type but no token, in each format" in {
+    val described =
+      s"""{"query":{"tokens":{"logintoken":"$SentToken"},"authmanagerinfo":{"requests":[""" +
+        """{"id":"PasswordAuthenticationRequest","fields":{"password":{"type":"password",""" +
+        """"label":"Your password","sensitive":true}}}]}}}"""
+    val typed =
+      """{"paraminfo":{"modules":[{"name":"edit","tokentype":"csrf","mustbeposted":true}]}}"""
+    val cases = Vector(
+      (
+        Vector("query", "meta=authmanagerinfo|tokens", "amirequestsfor=login", "type=login"),
+        Step.api(
+          "action" -> "query",
+          "meta" -> "authmanagerinfo|tokens",
+          "amirequestsfor" -> "login",
+          "type" -> "login"
+        )(Reply.json(described)),
+        "Your password"
+      ),
+      (
+        Vector("paraminfo", "modules=edit"),
+        Step.api("action" -> "paraminfo", "modules" -> "edit")(Reply.json(typed)),
+        "csrf"
+      )
+    )
+    for
+      (line, step, shown) <- cases
+      output <- Output.values
+    do
+      val backend = ScriptedBackend.sync(step)
+      // Wide enough that a table shows its JSON cells whole.
+      val io = RecordingIo(terminal = false, width = 10000)
+      val status = Run.line(
+        line :+ "-o" :+ output.name,
+        anonymous,
+        io,
+        backend,
+        Facts.default,
+        StopSignal()
+      )
+      backend.assertExhausted()
+      withClue(s"${line.head} ${output.name}: ${io.outText.mkString(" / ")}: ") {
+        status shouldBe ExitStatus.Ok
+        io.outText.mkString("\n") should include(shown)
+        io.outText.exists(_.contains(ShownToken)) shouldBe false
+      }
+  }
+
   it should "read the first answer by default and print the token of the next" in {
     val backend = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
     val ran = run(anonymous, backend, "query", "list=allpages")

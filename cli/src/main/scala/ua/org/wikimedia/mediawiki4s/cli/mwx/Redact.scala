@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 
 import scala.util.Try
 
@@ -77,22 +78,37 @@ private[mediawiki4s] object Redact:
       }
       .mkString(PairSeparator)
 
-  /** A JSON value with every value under a key that is a secret by name (`ApiRequest.isSecret`, at
-    * any depth) as `<redacted>`: a scalar replaced, an object or a list kept with each scalar
-    * inside it replaced (`tokens` keeps its keys, `csrftoken` among them, and hides their values).
-    * The rows of a read and the bodies of a trace go through it.
+  /** A JSON value with the value of each secret key as `<redacted>`, keeping every key and their
+    * order. The rule: a value is hidden when the key that holds it is a secret by name
+    * (`ApiRequest.isSecret`) and the value is a scalar (a string, a number, a boolean); a list's
+    * elements are held by the list's key. An object or a list under a secret key is not replaced
+    * but walked with the same rule, so a description of an input (`authmanagerinfo`'s `password`
+    * field, its `type`, `label` and `help`) is shown, and the members of `tokens` (`csrftoken`, …)
+    * are hidden by their own names. A key that names a kind of token rather than a token, any name
+    * ending in `type` but not in `retype` (`tokentype`, in any case), is not a secret. `null` hides
+    * nothing and is kept. The rows of a read and the bodies of a trace go through it.
     */
-  def json(value: ujson.Value): ujson.Value = json(value, hidden = false)
+  def json(value: ujson.Value): ujson.Value = json(value, secret = false)
 
-  private def json(value: ujson.Value, hidden: Boolean): ujson.Value = value match
+  private def json(value: ujson.Value, secret: Boolean): ujson.Value = value match
     case ujson.Obj(items) =>
       // Through an iterator: the map of `items` would not keep the keys' order.
-      ujson.Obj.from(items.iterator.map { (key, inner) =>
-        key -> json(inner, hidden || ApiRequest.isSecret(key))
-      })
-    case ujson.Arr(items) => ujson.Arr.from(items.map(json(_, hidden)))
-    case _ if hidden      => ujson.Str(ApiRequest.Redacted)
+      ujson.Obj.from(items.iterator.map((key, inner) => key -> json(inner, secretKey(key))))
+    case ujson.Arr(items) => ujson.Arr.from(items.map(json(_, secret)))
+    case ujson.Null       => ujson.Null
+    case _ if secret      => ujson.Str(ApiRequest.Redacted)
     case other            => other
+
+  /** A name ending so names a kind of token (`tokentype`), not a token... */
+  private val KindSuffix = "type"
+
+  /** ...unless it ends so: `retype`, a password typed again. */
+  private val RetypeSuffix = "retype"
+
+  /** Whether the value of a JSON key is hidden ([[json]]'s rule). */
+  private def secretKey(key: String): Boolean =
+    val lower = key.toLowerCase(Locale.ROOT)
+    ApiRequest.isSecret(key) && !(lower.endsWith(KindSuffix) && !lower.endsWith(RetypeSuffix))
 
   /** A failure shown by its class alone (its message may name a request's address or values): the
     * simple name, or the full name of a class that has none (an anonymous one).
