@@ -22,6 +22,7 @@ private[mediawiki4s] object Complete:
   private val WikiFlag = Options.Wiki.flag
   private val OutputFlag = Options.OutputFormat.flag
   private val BodiesFlag = Options.LongMark + Options.Trace.long + ValueMark + "bodies"
+  private val RawCodeFlag = Options.PrintCode.flag + ValueMark + Options.RawCode
 
   /** The candidates for `current`, the word being typed, after the typed `words` (the program's own
     * name first), one per entry and each starting with `current`:
@@ -90,7 +91,7 @@ private[mediawiki4s] object Complete:
         whole.substring(0, at + 1) + bare
 
   private def optionNames: Vector[String] =
-    Options.Tool.map(_.flag) :+ BodiesFlag
+    Options.Tool.map(_.flag) :+ BodiesFlag :+ RawCodeFlag
 
   /** The typed words as the command line reads them.
     *
