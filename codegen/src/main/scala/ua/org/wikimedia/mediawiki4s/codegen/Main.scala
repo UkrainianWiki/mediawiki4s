@@ -14,10 +14,13 @@ import sttp.client4.DefaultSyncBackend
 import sttp.client4.SyncBackend
 import sttp.model.Uri
 
-/** The generator's commands: `snapshot {set} [{endpoint}]`, `generate` and `coverage`. */
+/** The generator's commands: `snapshot {set} [{endpoint}]`, `generate`, `coverage` and the version
+  * scan's `scan-crawl {version} [{endpoint}]`.
+  */
 object Main:
 
-  private val Usage = "usage: snapshot {set} [{endpoint}] | generate | coverage"
+  private val Usage =
+    "usage: snapshot {set} [{endpoint}] | generate | coverage | scan-crawl {version} [{endpoint}]"
 
   def main(args: Array[String]): Unit =
     val status = execute(args.toList, Path.of("").toAbsolutePath, System.err)
@@ -47,6 +50,12 @@ object Main:
         snapshot(root, set, endpoint, sys.env, backend, LocalDate.now()): Unit
       finally backend.close()
     }
+    def scan(version: String, endpoint: Option[String]) = failing {
+      ScanPaths.requireVersion(version): Unit
+      val backend = DefaultSyncBackend()
+      try scanCrawl(root, version, endpoint, sys.env, backend, LocalDate.now())
+      finally backend.close()
+    }
     args match
       case List("snapshot", set)           => crawl(set, None)
       case List("snapshot", set, endpoint) => crawl(set, Some(endpoint))
@@ -58,7 +67,9 @@ object Main:
         )
       case List("coverage") =>
         failing(Coverage.write(root, ModuleNames.load()))
-      case _ =>
+      case List("scan-crawl", version)           => scan(version, None)
+      case List("scan-crawl", version, endpoint) => scan(version, Some(endpoint))
+      case _                                     =>
         err.println(Usage) // scalafix:ok DisableSyntax.println
         UsageExit
 
@@ -160,6 +171,49 @@ object Main:
       "dropped keys: " +
       s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
       (if changed then "changed" else "unchanged")
+
+  /** The scan's container: one wiki on the loopback port `MEDIAWIKI4S_SCAN_PORT` (8090). */
+  private val DefaultScanEndpoint = "http://localhost:8090/api.php"
+
+  /** Crawls the scan's container for `version` (`1.27` to `1.48`) and writes
+    * `target/version-scan/{version}/paraminfo/`, replacing it whole, never under `snapshots/`. The
+    * endpoint is the argument, else `MEDIAWIKI4S_CONTAINER_URL`, else the scan's port, and must be
+    * on a loopback host. The crawl goes on past a module the wiki will not describe
+    * (`Crawler.crawlTolerant`); a wiki that reports another version is refused and nothing is
+    * written. When `siteinfo` fails, `scan.json` alone is written, with the failure and no version.
+    */
+  def scanCrawl(
+      root: Path,
+      version: String,
+      endpoint: Option[String],
+      env: Map[String, String],
+      backend: SyncBackend,
+      today: LocalDate
+  ): Unit =
+    val directory = ScanPaths.of(root, version).resolve(ScanPaths.ParamInfo)
+    val target = parse(
+      endpoint.orElse(env.get("MEDIAWIKI4S_CONTAINER_URL")).getOrElse(DefaultScanEndpoint)
+    )
+    if !target.host.exists(loopback) then
+      throw CrawlError(s"the scan reads a local container, but $target is not on a loopback host")
+    val agent = env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent)
+    val crawl = Crawler.crawlTolerant(target, agent, backend, CrawlLimits.Scan)
+    crawl.mediawiki.foreach { reported =>
+      if !reported.startsWith(s"$version.") then
+        throw CrawlError(s"the wiki reports MediaWiki $reported, not $version")
+    }
+    ScanSnapshot.write(directory, version, crawl, today)
+    val set = ScanSnapshot.read(directory)
+    // The crawl's one line of output, at the command line's edge.
+    println(scanLine(version, set)) // scalafix:ok DisableSyntax.println
+
+  /** The scan crawl's line of output: the counts of what it wrote. */
+  private def scanLine(version: String, set: ScanSet): String =
+    val unreadable =
+      if set.unreadable.isEmpty then "" else s"; ${set.unreadable.size} unreadable"
+    s"target/version-scan/$version/${ScanPaths.ParamInfo}: ${set.modules.size} modules of " +
+      s"MediaWiki ${set.mediawiki.getOrElse("(unknown)")}; ${set.failures.size} failures; " +
+      s"${set.repairs.size} repairs$unreadable"
 
   /** One set's generated files and the directories its main and test files and its docs resource go
     * to.

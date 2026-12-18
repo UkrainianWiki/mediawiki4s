@@ -23,6 +23,21 @@ final case class Crawl(
     help: Map[String, HelpReply]
 )
 
+/** A step of a tolerant crawl that failed: `siteinfo`, `paraminfo of main` or `paraminfo of
+  * {path}`, and why (the reason alone, without the step's name).
+  */
+final case class CrawlFailure(what: String, message: String)
+
+/** What a tolerant crawl read (`Crawler.crawlTolerant`): the version the wiki reports (`None` when
+  * `siteinfo` failed), every module object it could read (each path once) and the steps that
+  * failed.
+  */
+final case class TolerantCrawl(
+    mediawiki: Option[String],
+    modules: Vector[ujson.Value],
+    failures: Vector[CrawlFailure]
+)
+
 /** The bounds of one crawl; exceeding one fails the crawl, and nothing is written.
   *
   * @param maxRequests
@@ -41,6 +56,12 @@ final case class CrawlLimits(maxRequests: Int, maxModules: Int, maxBodyBytes: In
 object CrawlLimits:
   val Default: CrawlLimits =
     CrawlLimits(maxRequests = 100, maxModules = 5000, maxBodyBytes = 32 * 1024 * 1024)
+
+  /** The bounds of a version scan's crawl (`Crawler.crawlTolerant`): more requests, since a batch
+    * that fails is asked again module by module, on a local container only.
+    */
+  val Scan: CrawlLimits =
+    CrawlLimits(maxRequests = 1000, maxModules = 5000, maxBodyBytes = 32 * 1024 * 1024)
 
 /** A crawl or snapshot that cannot go on; the command prints the message alone. */
 final class CrawlError(message: String) extends RuntimeException(message)
@@ -87,86 +108,22 @@ object Crawler:
       limits: CrawlLimits,
       helpFor: ujson.Value => Boolean
   ): Crawl =
-    def get(what: String, params: (String, String)*): ujson.Value =
-      val uri = endpoint.addParams((params :+ ("format" -> "json") :+ ("formatversion" -> "2"))*)
-      val response =
-        try
-          basicRequest
-            .get(uri)
-            .header("User-Agent", userAgent)
-            .followRedirects(false)
-            .response(asInputStreamAlways(readLimited(_, limits.maxBodyBytes)))
-            .send(backend)
-        catch
-          case e: SttpClientException =>
-            val reason = Option(e.cause).fold(e.getClass.getSimpleName)(c =>
-              s"${c.getClass.getSimpleName}: ${c.getMessage}"
-            )
-            throw CrawlError(
-              s"$what: cannot reach $endpoint: ${Shown(reason, Shown.ListLength)}"
-            )
-      if response.code.isRedirect then
-        // only the host: a redirect's path or query may carry anything
-        val target = response.header("Location").flatMap(Uri.parse(_).toOption).flatMap(_.host)
-        throw CrawlError(
-          s"$what: HTTP ${response.code.code}, a redirect" +
-            target.fold("")(host => s" to host ${Shown(host)}") + " (not followed)"
-        )
-      if !response.code.isSuccess then throw CrawlError(s"$what: HTTP ${response.code.code}")
-      val json =
-        try ujson.read(response.body)
-        catch case _: Exception => throw CrawlError(s"$what: the reply is not JSON")
-      errors(json).foreach(codes =>
-        throw CrawlError(s"$what: the wiki answered with ${Shown(codes, Shown.ListLength)}")
-      )
-      json
+    val wiki = Requests(endpoint, userAgent, backend, limits)
+    def stop(what: String)(reason: String): Nothing = throw CrawlError(s"$what: $reason")
 
-    val general = get("siteinfo", "action" -> "query", "meta" -> "siteinfo", "siprop" -> "general")
-    val generator = general.objOpt
-      .flatMap(_.get("query"))
-      .flatMap(_.objOpt)
-      .flatMap(_.get("general"))
-      .flatMap(_.objOpt)
-      .flatMap(_.get("generator"))
-      .collect { case ujson.Str(s) => s }
-    val mediawiki = generator match
-      case Some(g) if g.startsWith(GeneratorPrefix) =>
-        val rest = g.stripPrefix(GeneratorPrefix)
-        if !isVersion(rest) then
-          throw CrawlError(s"siteinfo: the generator string is not a version: ${Shown(rest)}")
-        rest
-      case other =>
-        throw CrawlError(
-          s"siteinfo: no MediaWiki version in generator ${Shown(other.getOrElse("(none)"))}"
-        )
-
-    val requests = AtomicInteger(0)
+    val mediawiki =
+      wiki.get(SiteInfo*).flatMap(versionOf).fold(stop(SiteInfoStep), identity)
     val held = mutable.LinkedHashMap.empty[String, ujson.Value]
 
     /** Asks `paraminfo` for `modules` in `format`; the module objects of the reply, with its raw
       * body for the warnings. Counts against `maxRequests`.
       */
     def ask(modules: Seq[String], format: String): (ujson.Value, Vector[ujson.Value]) =
-      val list = modules.mkString("|")
-      val shownList = Shown(list, Shown.ListLength)
-      if requests.incrementAndGet() > limits.maxRequests then
-        throw CrawlError(
-          s"the crawl needs more than ${limits.maxRequests} paraminfo requests " +
-            s"(cap maxRequests = ${limits.maxRequests}); the wiki keeps naming modules"
-        )
-      val query = Seq("action" -> "paraminfo", "modules" -> list, "helpformat" -> format) ++
-        (if format == NoHelp then Seq.empty else Seq("uselang" -> HelpLanguage))
-      val reply = get(s"paraminfo of $shownList", query*)
-      val returned = reply.objOpt
-        .flatMap(_.get("paraminfo"))
-        .flatMap(_.objOpt)
-        .flatMap(_.get("modules"))
-        .flatMap(_.arrOpt)
-        .fold(Vector.empty[ujson.Value])(_.toVector)
-      (reply, returned)
+      val shownList = Shown(modules.mkString("|"), Shown.ListLength)
+      wiki.paraminfo(modules, format).fold(stop(s"paraminfo of $shownList"), identity)
 
     def pathOf(module: ujson.Value, shownList: String): String =
-      module.objOpt.flatMap(_.get("path")).collect { case ujson.Str(p) => p }.getOrElse {
+      Requests.pathOf(module).getOrElse {
         throw CrawlError(s"paraminfo of $shownList: a module without a path")
       }
 
@@ -176,24 +133,14 @@ object Crawler:
       val shownList = Shown(modules.mkString("|"), Shown.ListLength)
       val paths = returned.map { module =>
         val path = pathOf(module, shownList)
-        if !held.contains(path) then
-          if held.size >= limits.maxModules then
-            throw CrawlError(
-              s"the wiki has more than ${limits.maxModules} modules (cap maxModules = " +
-                s"${limits.maxModules})"
-            )
-          held(path) = module
+        hold(held, path, module, limits)
         path
       }.toSet
       val missing = expected.filterNot(paths.contains)
       if missing.nonEmpty then
-        val warnings =
-          reply.objOpt
-            .flatMap(_.get("warnings"))
-            .fold("")(w => s" (warnings: ${Shown(ujson.write(w), Shown.ListLength)})")
-        throw CrawlError(s"paraminfo did not return ${Shown.list(missing)}$warnings")
+        throw CrawlError(s"paraminfo did not return ${Shown.list(missing)}${warnings(reply)}")
 
-    paraminfo(Seq("main", "main+**"), expected = Seq("main"))
+    paraminfo(MainModules, expected = Seq(MainModule))
     Iterator
       .continually(absent(held))
       .takeWhile(_.nonEmpty)
@@ -206,6 +153,197 @@ object Crawler:
     val wikitext = helpPass(paths, WikitextHelp, ask, pathOf)
     val help = paths.map(path => path -> HelpReply(raw(path), wikitext(path))).toMap
     Crawl(mediawiki, held.values.toVector, help)
+
+  /** The version of the wiki, then `main` and every module reachable through `submodules`, without
+    * help, going on past a module the wiki will not describe.
+    *
+    * A failed `siteinfo` (no answer, or no MediaWiki version in it) fails the whole crawl: no
+    * version, no modules and that one failure. So does a failed `paraminfo` of `main`, but the
+    * crawl keeps the version it read, so that its caller can still refuse a wiki of another
+    * version. A batch that fails, or whose reply leaves a module out, is asked again module by
+    * module, and each module that still fails is a `CrawlFailure("paraminfo of {path}", why)`. The
+    * caps stop the crawl as they stop `crawl`, with a `CrawlError`.
+    */
+  def crawlTolerant(
+      endpoint: Uri,
+      userAgent: String,
+      backend: SyncBackend,
+      limits: CrawlLimits
+  ): TolerantCrawl =
+    val wiki = Requests(endpoint, userAgent, backend, limits)
+    wiki.get(SiteInfo*).flatMap(versionOf) match
+      case Left(reason) =>
+        TolerantCrawl(None, Vector.empty, Vector(CrawlFailure(SiteInfoStep, reason)))
+      case Right(mediawiki) =>
+        val held = mutable.LinkedHashMap.empty[String, ujson.Value]
+        val failed = mutable.LinkedHashMap.empty[String, String]
+
+        /** Asks for `modules` and holds what the reply has of them; the reason of each one asked
+          * and not held.
+          */
+        def attempt(modules: Seq[String]): Map[String, String] =
+          wiki.paraminfo(modules, NoHelp) match
+            case Left(reason)             => modules.map(_ -> reason).toMap
+            case Right((reply, returned)) =>
+              returned.foreach { module =>
+                Requests.pathOf(module).foreach(path => hold(held, path, module, limits))
+              }
+              val why = s"the reply does not hold it${warnings(reply)}"
+              modules.filterNot(held.contains).map(_ -> why).toMap
+
+        /** A batch, then each module of a failed batch alone. */
+        def batch(modules: Seq[String]): Unit =
+          val missing = attempt(modules)
+          if modules.size == 1 then failed ++= missing
+          else
+            modules.filter(missing.contains).foreach { path =>
+              failed ++= attempt(Seq(path))
+            }
+
+        val main = attempt(MainModules).get(MainModule)
+        main match
+          case Some(reason) =>
+            TolerantCrawl(
+              Some(mediawiki),
+              Vector.empty,
+              Vector(CrawlFailure(s"paraminfo of $MainModule", reason))
+            )
+          case None =>
+            Iterator
+              .continually(absent(held).filterNot(failed.contains))
+              .takeWhile(_.nonEmpty)
+              .foreach(_.grouped(BatchSize).foreach(batch))
+            val failures = failed.toVector.map((path, reason) =>
+              CrawlFailure(s"paraminfo of ${Shown(path)}", reason)
+            )
+            TolerantCrawl(Some(mediawiki), held.values.toVector, failures)
+
+  /** The step that reads the version, as a failure names it. */
+  private val SiteInfoStep = "siteinfo"
+  private val SiteInfo =
+    Seq("action" -> "query", "meta" -> "siteinfo", "siprop" -> "general")
+  private val MainModule = "main"
+  private val MainModules = Seq(MainModule, "main+**")
+
+  /** Holds a module under its path, unless one is held already; past `maxModules`, stops. */
+  private def hold(
+      held: mutable.LinkedHashMap[String, ujson.Value],
+      path: String,
+      module: ujson.Value,
+      limits: CrawlLimits
+  ): Unit =
+    if !held.contains(path) then
+      if held.size >= limits.maxModules then
+        throw CrawlError(
+          s"the wiki has more than ${limits.maxModules} modules (cap maxModules = " +
+            s"${limits.maxModules})"
+        )
+      held(path) = module
+
+  /** ` (warnings: …)` when the reply has warnings, else nothing. */
+  private def warnings(reply: ujson.Value): String =
+    reply.objOpt
+      .flatMap(_.get("warnings"))
+      .fold("")(w => s" (warnings: ${Shown(ujson.write(w), Shown.ListLength)})")
+
+  /** The version in `siteinfo`'s generator string, or why there is none. */
+  private def versionOf(general: ujson.Value): Either[String, String] =
+    val generator = general.objOpt
+      .flatMap(_.get("query"))
+      .flatMap(_.objOpt)
+      .flatMap(_.get("general"))
+      .flatMap(_.objOpt)
+      .flatMap(_.get("generator"))
+      .collect { case ujson.Str(s) => s }
+    generator match
+      case Some(g) if g.startsWith(GeneratorPrefix) =>
+        val rest = g.stripPrefix(GeneratorPrefix)
+        if isVersion(rest) then Right(rest)
+        else Left(s"the generator string is not a version: ${Shown(rest)}")
+      case other =>
+        Left(s"no MediaWiki version in generator ${Shown(other.getOrElse("(none)"))}")
+
+  /** The GET requests of one crawl: each gives the reply's JSON or why it failed (without the
+    * step's name), and a cap exceeded throws a `CrawlError`. `paraminfo` counts against
+    * `maxRequests`.
+    */
+  private final class Requests(
+      endpoint: Uri,
+      userAgent: String,
+      backend: SyncBackend,
+      limits: CrawlLimits
+  ):
+    private val requests = AtomicInteger(0)
+
+    def get(params: (String, String)*): Either[String, ujson.Value] =
+      val uri = endpoint.addParams((params :+ ("format" -> "json") :+ ("formatversion" -> "2"))*)
+      val sent =
+        try
+          Right(
+            basicRequest
+              .get(uri)
+              .header("User-Agent", userAgent)
+              .followRedirects(false)
+              .response(asInputStreamAlways(readLimited(_, limits.maxBodyBytes)))
+              .send(backend)
+          )
+        catch
+          case e: SttpClientException =>
+            val reason = Option(e.cause).fold(e.getClass.getSimpleName)(c =>
+              s"${c.getClass.getSimpleName}: ${c.getMessage}"
+            )
+            Left(s"cannot reach $endpoint: ${Shown(reason, Shown.ListLength)}")
+      for
+        response <- sent
+        body <- answered(response)
+        json <- parsed(body)
+        _ <- errors(json)
+          .map(codes => s"the wiki answered with ${Shown(codes, Shown.ListLength)}")
+          .toLeft(())
+      yield json
+
+    private def answered(response: Response[String]): Either[String, String] =
+      if response.code.isRedirect then
+        // only the host: a redirect's path or query may carry anything
+        val target = response.header("Location").flatMap(Uri.parse(_).toOption).flatMap(_.host)
+        Left(
+          s"HTTP ${response.code.code}, a redirect" +
+            target.fold("")(host => s" to host ${Shown(host)}") + " (not followed)"
+        )
+      else if !response.code.isSuccess then Left(s"HTTP ${response.code.code}")
+      else Right(response.body)
+
+    private def parsed(body: String): Either[String, ujson.Value] =
+      try Right(ujson.read(body))
+      catch case _: Exception => Left("the reply is not JSON")
+
+    /** Asks `paraminfo` for `modules` in `format`: the reply and its module objects. */
+    def paraminfo(
+        modules: Seq[String],
+        format: String
+    ): Either[String, (ujson.Value, Vector[ujson.Value])] =
+      if requests.incrementAndGet() > limits.maxRequests then
+        throw CrawlError(
+          s"the crawl needs more than ${limits.maxRequests} paraminfo requests " +
+            s"(cap maxRequests = ${limits.maxRequests}); the wiki keeps naming modules"
+        )
+      val query =
+        Seq("action" -> "paraminfo", "modules" -> modules.mkString("|"), "helpformat" -> format) ++
+          (if format == NoHelp then Seq.empty else Seq("uselang" -> HelpLanguage))
+      get(query*).map { reply =>
+        val returned = reply.objOpt
+          .flatMap(_.get("paraminfo"))
+          .flatMap(_.objOpt)
+          .flatMap(_.get("modules"))
+          .flatMap(_.arrOpt)
+          .fold(Vector.empty[ujson.Value])(_.toVector)
+        (reply, returned)
+      }
+
+  private object Requests:
+    /** The `path` of a module object, if it is a string. */
+    def pathOf(module: ujson.Value): Option[String] =
+      module.objOpt.flatMap(_.get("path")).collect { case ujson.Str(p) => p }
 
   private val NoHelp = "none"
   private val RawHelp = "raw"
