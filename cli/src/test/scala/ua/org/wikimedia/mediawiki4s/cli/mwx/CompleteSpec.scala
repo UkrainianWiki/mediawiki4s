@@ -118,6 +118,7 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "offer the tool options for a word starting with -" in {
     candidates(Vector.empty, "--tr") should contain allOf ("--trace", "--trace=bodies")
+    candidates(inQuery, "--print") shouldBe Vector("--print-code", "--print-code=raw")
     candidates(inQuery, "--tr") should contain("--trace")
     candidates(inQuery, "--wi") shouldBe Vector("--wiki")
     candidates(Vector.empty, "--ve") shouldBe Vector("--version")

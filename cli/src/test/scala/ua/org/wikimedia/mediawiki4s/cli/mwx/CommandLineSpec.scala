@@ -62,7 +62,7 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
       explain = true,
       check = true,
       highLimits = true,
-      printCode = true,
+      printCode = Some(Help.CodeOptions),
       confirm = true,
       noLogin = true,
       unknown = true,
@@ -80,6 +80,17 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
     parsed("query", "--trace=bodies").options.trace shouldBe TraceLevel.Bodies
     parsed("query", "--trace").options.trace shouldBe TraceLevel.Exchanges
     parse("query", "--trace=all").isLeft shouldBe true
+  }
+
+  it should "read --print-code as the typed form, and --print-code=raw as the raw one" in {
+    parsed("query", "--print-code").options.printCode shouldBe Some(Help.CodeOptions)
+    parsed("query", "--print-code=raw").options.printCode shouldBe Some(Help.RawCodeOptions)
+    Help.CodeOptions.typed shouldBe true
+    Help.RawCodeOptions.typed shouldBe false
+    parsed("query").options.printCode shouldBe None
+    val other = error("query", "--print-code=other")
+    other.message should include("--print-code")
+    other.message should include("raw")
   }
 
   it should "take the wiki from MWX_WIKI when --wiki is not given" in {

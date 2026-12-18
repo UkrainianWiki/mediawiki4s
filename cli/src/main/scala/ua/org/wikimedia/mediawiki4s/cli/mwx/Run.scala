@@ -304,11 +304,18 @@ private[mediawiki4s] object Run:
       */
     def request(action: String, built: Built, maxLag: Option[Int]): Either[UsageError, ExitStatus] =
       val request = Requests.build(action, built, facts)
-      if options.printCode then
-        Right(
-          print(io)(Snippet.render(request, facts.docs, Help.CodeOptions).linesIterator.toVector)
-        )
-      else if options.check then Right(check(request))
+      options.printCode match
+        case Some(code) =>
+          Right(print(io)(Snippet.render(request, facts.docs, code).linesIterator.toVector))
+        case None => sendOrCheck(request, built, maxLag)
+
+    /** The request checked with `--check`, or sent. */
+    private def sendOrCheck(
+        request: ApiRequest,
+        built: Built,
+        maxLag: Option[Int]
+    ): Either[UsageError, ExitStatus] =
+      if options.check then Right(check(request))
       else
         // A write without --confirm is not sent; the dry run and the http refusal share this value.
         val dryRun = request.write && !options.confirm
@@ -333,7 +340,7 @@ private[mediawiki4s] object Run:
     def whoami(): Either[UsageError, ExitStatus] =
       for
         _ <- Either.cond(
-          !options.check && !options.printCode,
+          !options.check && options.printCode.isEmpty,
           (),
           UsageError(
             s"${CommandLine.WhoAmIName} does not take --${Options.Check.long} or " +

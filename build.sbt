@@ -241,8 +241,9 @@ addCommandAlias("compatCheck", "mimaReportBinaryIssues; tastyMiMaReportIssues")
 // against the recorded parameters.
 lazy val apidocs = project
   .in(file("apidocs"))
-  // The packs only for the tests: the generated examples of their sets build their classes.
-  .dependsOn(core, extWikibase % Test, extWikimedia % Test)
+  // core's tests for TypedBindingsSpec, which finds the bindings through core's BindingStyle; the
+  // packs only for the tests: the generated examples of their sets build their classes.
+  .dependsOn(core % "compile->compile;test->test", extWikibase % Test, extWikimedia % Test)
   .settings(
     compatSettings,
     styleChecks,

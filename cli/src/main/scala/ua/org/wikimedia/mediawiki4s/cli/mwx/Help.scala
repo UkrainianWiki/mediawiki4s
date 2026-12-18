@@ -26,10 +26,17 @@ private[mediawiki4s] object Help:
   private val FactSeparator = "; "
   private val SentenceEnd = ". "
 
-  /** How `--print-code` writes a request, here and in `Run`: each call on its own line with its
-    * help's first sentence, secrets redacted.
+  /** How `--print-code` writes a request, here and in `Run`: as a call of the typed bindings where
+    * one expresses it, else over the params classes, each call on its own line with its help's
+    * first sentence, secrets redacted.
     */
-  val CodeOptions: SnippetOptions = SnippetOptions(comments = true)
+  val CodeOptions: SnippetOptions =
+    SnippetOptions(comments = true, redactSecrets = true, typed = true)
+
+  /** How `--print-code=raw` writes a request: always over the params classes, laid out and redacted
+    * as `CodeOptions`.
+    */
+  val RawCodeOptions: SnippetOptions = SnippetOptions(comments = true)
   private val LineEnd = '\n'
   private val UploadMark = "@"
 
@@ -263,16 +270,17 @@ private[mediawiki4s] object Help:
     }
 
   /** The recorded examples of the module at `path`, each as a command line (values quoted for a
-    * POSIX shell when needed) with its description and, with `printCode`, the request as Scala code
-    * (`Snippet.render`, secrets redacted). The parameters the library sets itself are left out, and
-    * a secret is named with its variable instead of its value. An example of an action that a
-    * command of the tool shadows (`help`), or without an action, is a replay of its query (`mwx
-    * request '…'`). An unknown path is refused with the nearest paths.
+    * POSIX shell when needed) with its description and, with `code`, the request as Scala code
+    * written with those options (`Snippet.render`; [[CodeOptions]] or [[RawCodeOptions]]). The
+    * parameters the library sets itself are left out, and a secret is named with its variable
+    * instead of its value. An example of an action that a command of the tool shadows (`help`), or
+    * without an action, is a replay of its query (`mwx request '…'`). An unknown path is refused
+    * with the nearest paths.
     */
   def examples(
       path: String,
       facts: Facts,
-      printCode: Boolean,
+      code: Option[SnippetOptions],
       width: Int
   ): Either[UsageError, Vector[String]] =
     facts.docs.module(path) match
@@ -284,14 +292,14 @@ private[mediawiki4s] object Help:
       case Some(doc)                         =>
         Right(
           doc.examples
-            .map(example(_, facts, printCode, width))
+            .map(example(_, facts, code, width))
             .reduce((before, next) => before ++ Vector("") ++ next)
         )
 
   private def example(
       doc: ExampleDoc,
       facts: Facts,
-      printCode: Boolean,
+      code: Option[SnippetOptions],
       width: Int
   ): Vector[String] =
     val params = Query.parse(doc.query, facts.docs)
@@ -319,14 +327,13 @@ private[mediawiki4s] object Help:
           if shadowed(action) then Vector.empty
           else
             secrets.map((name, _) => s"$Indent$CommentMark$name: set ${ParamReader.variable(name)}")
-        val code =
-          if printCode then
-            Snippet
-              .render(ApiRequest(action, kept), facts.docs, CodeOptions)
-              .linesIterator
-              .map(Indent + _)
-          else Iterator.empty
-        (command +: about) ++ notes ++ code
+        val lines = code.toVector.flatMap(options =>
+          Snippet
+            .render(ApiRequest(action, kept), facts.docs, options)
+            .linesIterator
+            .map(Indent + _)
+        )
+        (command +: about) ++ notes ++ lines
 
   /** The example as a replay of its query, a secret by name's value redacted. */
   private def replay(query: String): String =

@@ -142,7 +142,7 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
   }
 
   "Help.examples" should "show each example as a command line" in {
-    val lines = Help.examples("query+allpages", facts, printCode = false, width).value
+    val lines = Help.examples("query+allpages", facts, None, width).value
     lines.head should startWith("mwx query list=allpages")
     lines.head shouldBe "mwx query list=allpages apfrom=B"
     lines should contain("mwx query generator=allpages gaplimit=4 gapfrom=T prop=info")
@@ -150,7 +150,7 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
   }
 
   it should "quote a value for a POSIX shell when it needs it" in {
-    val lines = Help.examples("edit", facts, printCode = false, width).value
+    val lines = Help.examples("edit", facts, None, width).value
     lines.head shouldBe
       "mwx edit title=Test summary='test summary' text='article content' baserevid=1234567"
     lines should contain(
@@ -160,7 +160,7 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
   }
 
   it should "leave out the token and name a secret's variable instead of its value" in {
-    val lines = Help.examples("login", facts, printCode = true, width).value
+    val lines = Help.examples("login", facts, Some(Help.CodeOptions), width).value
     lines.head shouldBe "mwx login lgname=user"
     lines should contain("  # lgpassword: set MWX_LGPASSWORD")
     lines should contain("  # lgtoken: set MWX_LGTOKEN")
@@ -170,20 +170,27 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     text should not include "123ABC"
   }
 
-  it should "show the code of each example with --print-code" in {
-    val lines = Help.examples("query+allpages", facts, printCode = true, width).value
+  it should "show the raw code of each example with --print-code=raw" in {
+    val lines = Help.examples("query+allpages", facts, Some(Help.RawCodeOptions), width).value
     lines.mkString("\n") should include("AllPagesParams")
     lines should contain("      .from(\"B\") // The page title to start enumerating from.")
   }
 
+  it should "show the typed code of an example with --print-code where a binding writes it" in {
+    val text =
+      Help.examples("query+categorymembers", facts, Some(Help.CodeOptions), width).value
+    text.mkString("\n") should include("wiki.pager(CategoryMembers(")
+    text.mkString("\n") should not include "QueryParams.meta.request("
+  }
+
   it should "refuse an unknown module with the nearest paths" in {
-    Help.examples("query+allpage", facts, printCode = false, width).left.value.suggestions should
+    Help.examples("query+allpage", facts, None, width).left.value.suggestions should
       contain("query+allpages")
   }
 
   it should "show an example of an action a command shadows as a replay" in {
     val commands = Help
-      .examples("help", facts, printCode = false, width)
+      .examples("help", facts, None, width)
       .value
       .filter(_.startsWith("mwx "))
     commands should not be empty
@@ -197,6 +204,6 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
   }
 
   it should "say when a module has no recorded examples" in {
-    Help.examples("wbgetentities", facts, printCode = false, width).value shouldBe
+    Help.examples("wbgetentities", facts, None, width).value shouldBe
       Vector("no recorded examples for wbgetentities")
   }
