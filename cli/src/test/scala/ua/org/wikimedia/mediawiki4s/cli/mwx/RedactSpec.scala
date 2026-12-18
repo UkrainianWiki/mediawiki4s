@@ -114,3 +114,111 @@ class RedactSpec extends AnyFlatSpec with Matchers:
       """{"z":1,"query":{"tokens":{"csrftoken":"<redacted>","logintoken":"<redacted>"},""" +
       """"pages":[{"title":"A"}]},"list":[{"centralauthtoken":"<redacted>","n":2}],"a":"keep"}"""
   }
+
+  it should "show the value of tokentype alone, no other name ending in type" in {
+    val body = ujson.read(
+      """{"tokentype":"csrf","passwordtype":"plain","TokenType":"login","csrftoken":"t1"}"""
+    )
+    ujson.write(Redact.json(body)) shouldBe
+      """{"tokentype":"csrf","passwordtype":"<redacted>","TokenType":"<redacted>",""" +
+      """"csrftoken":"<redacted>"}"""
+    ujson.write(Redact.json(ujson.read("""{"tokentype":{"value":"t1"}}"""))) shouldBe
+      """{"tokentype":{"value":"<redacted>"}}"""
+  }
+
+  it should "show the description of an input under a secret key, and nothing else of it" in {
+    val fields = ujson.read(
+      """{"fields":{"password":{"type":"password","label":"Password","help":"Your password.",""" +
+        """"optional":false,"sensitive":true,"skippable":false},"retype":{"type":"password",""" +
+        """"label":"Again","value":"","help":{"text":"h1"}}},"logintoken":"t2"}"""
+    )
+    ujson.write(Redact.json(fields)) shouldBe
+      """{"fields":{"password":{"type":"password","label":"Password","help":"Your password.",""" +
+      """"optional":false,"sensitive":true,"skippable":false},"retype":{"type":"password",""" +
+      """"label":"Again","value":"<redacted>","help":{"text":"<redacted>"}}},""" +
+      """"logintoken":"<redacted>"}"""
+  }
+
+  /** Bodies whose secrets sit in an object under a secret key, each with its secret value. */
+  private val nestedSecrets = Vector(
+    """{"tokens":{"csrf":"abc"}}""" -> "abc",
+    """{"passwords":{"ExampleUser":"x7Secret"}}""" -> "x7Secret",
+    """{"token":{"value":"abc"}}""" -> "abc",
+    """{"tokens":[{"type":"csrf","value":"abc"}]}""" -> "abc",
+    """{"resetpassword":{"status":"success","passwords":{"ExampleUser":"T3mpPass"}}}""" ->
+      "T3mpPass",
+    """{"passwords":{"note":["n0te"]}}""" -> "n0te",
+    // Under a secret key a description key is one of AuthManager's, exactly as it spells it: a
+    // name a person chose (a user name) that looks like one is data.
+    """{"passwords":{"Help":"T3mpHelp"}}""" -> "T3mpHelp",
+    """{"passwords":{"Prototype":"T3mpProto"}}""" -> "T3mpProto",
+    """{"resetpassword":{"passwords":{"Prototype":"T3mpReset"}}}""" -> "T3mpReset",
+    """{"tokens":{"Type":"abcType"}}""" -> "abcType",
+    """{"tokens":{"Archetype":"abcArch"}}""" -> "abcArch",
+    // A secret name ending in `type` names a kind only when it holds a scalar.
+    """{"passwordtype":{"value":"T3mpKind"}}""" -> "T3mpKind",
+    // Outside an AuthManager field descriptor (a `type` of its field types and a `label`) no key
+    // under a secret key is a description.
+    """{"password":{"type":"x7Kind","value":"s3cr"}}""" -> "x7Kind",
+    """{"password":{"type":"password","value":"s3cr"}}""" -> "s3cr",
+    """{"password":{"type":"password","help":"s3crHelp"}}""" -> "s3crHelp",
+    """{"password":{"type":"secret","label":"s3crLabel"}}""" -> "s3crLabel",
+    """{"tokens":{"label":"s3crTok"}}""" -> "s3crTok",
+    """{"passwordtype":"s3crKind"}""" -> "s3crKind",
+    """{"TokenType":"s3crType"}""" -> "s3crType"
+  )
+
+  it should "show an AuthManager field descriptor under a secret key, in every format" in {
+    val descriptor =
+      """{"fields":{"password":{"type":"password","label":"Y0ur password","help":"H3lp text",""" +
+        """"optional":false,"sensitive":true,"skippable":false,"value":"s3cr"}},""" +
+        """"tokentype":"cs7rf"}"""
+    val redacted = Redact.json(ujson.read(descriptor))
+    Output.values.foreach { output =>
+      val io = RecordingIo(terminal = false, width = 10000)
+      Formats.write(output, Iterator(redacted), io) shouldBe 1
+      val text = io.outText.mkString("\n")
+      withClue(s"${output.name}: $text: ") {
+        text should include("cs7rf")
+        // A table and a CSV show the row's scalar columns alone; JSON the nested object too.
+        if Set(Output.Json, Output.Jsonl)(output) then
+          Vector("Y0ur password", "H3lp text").foreach(shown => text should include(shown))
+        text should not include "s3cr"
+      }
+    }
+  }
+
+  it should "hide every scalar at any depth under a secret key, in every format" in {
+    nestedSecrets.foreach { (text, secret) =>
+      val redacted = Redact.json(ujson.read(text))
+      Output.values.foreach { output =>
+        val io = RecordingIo(terminal = false, width = 10000)
+        Formats.write(output, Iterator(redacted), io) shouldBe 1
+        withClue(s"$text as ${output.name}: ${io.outText.mkString(" / ")}: ") {
+          io.outText.mkString("\n") should not include secret
+        }
+      }
+      ujson.write(redacted) should include(ApiRequest.Redacted)
+    }
+  }
+
+  it should "hide every scalar under a secret key: a string, a number, a boolean" in {
+    val body = ujson.read(
+      """{"csrftoken":"t1","logintoken":"t2","centralauthtoken":"t3","password":"p1",""" +
+        """"retype":"p2","lgpassword":7,"edittoken":true,"tokens":"t4","watchtoken":null}"""
+    )
+    ujson.write(Redact.json(body)) shouldBe
+      """{"csrftoken":"<redacted>","logintoken":"<redacted>","centralauthtoken":"<redacted>",""" +
+      """"password":"<redacted>","retype":"<redacted>","lgpassword":"<redacted>",""" +
+      """"edittoken":"<redacted>","tokens":"<redacted>","watchtoken":null}"""
+  }
+
+  it should "hide the scalars of a list under a secret key, at any depth" in {
+    val body = ujson.read(
+      """{"tokens":["t1",2,{"label":"t6","csrftoken":"t3","other":"t5"},["t4"]],""" +
+        """"titles":["A"]}"""
+    )
+    ujson.write(Redact.json(body)) shouldBe
+      """{"tokens":["<redacted>","<redacted>",{"label":"<redacted>","csrftoken":"<redacted>",""" +
+      """"other":"<redacted>"},["<redacted>"]],"titles":["A"]}"""
+  }

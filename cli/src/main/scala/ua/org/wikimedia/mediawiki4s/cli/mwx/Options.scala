@@ -42,7 +42,8 @@ private[mediawiki4s] final case class Options(
     confirm: Boolean,
     noLogin: Boolean,
     unknown: Boolean,
-    help: Boolean
+    help: Boolean,
+    version: Boolean
 )
 
 /** A tool option as help and completion show it: its long name, its short one, the form of its
@@ -79,7 +80,8 @@ private[mediawiki4s] object Options:
     confirm = false,
     noLogin = false,
     unknown = false,
-    help = false
+    help = false,
+    version = false
   )
 
   val Wiki: ToolOption = ToolOption(
@@ -144,6 +146,8 @@ private[mediawiki4s] object Options:
   )
   val Help: ToolOption =
     ToolOption("help", None, None, "show help; after an action, its parameters")
+  val Version: ToolOption =
+    ToolOption("version", None, None, "print the version of mwx; send nothing")
 
   /** Every tool option, in the order help lists them. */
   val Tool: Vector[ToolOption] = Vector(
@@ -161,7 +165,8 @@ private[mediawiki4s] object Options:
     Confirm,
     NoLogin,
     Unknown,
-    Help
+    Help,
+    Version
   )
 
   /** The hidden flag that `--trace=bodies` becomes before the options are parsed. */

@@ -142,15 +142,24 @@ private[mediawiki4s] object Run:
   )(using ApiRuntime[Identity]): ExitStatus =
     val options = invocation.options
     val run = Running(options, env, io, backend, facts, stop)
-    nearLacking(invocation.command, options.unknown, io, facts)
+    if !options.version then nearLacking(invocation.command, options.unknown, io, facts)
     val outcome: Either[UsageError, ExitStatus] = invocation.command match
+      case _ if options.version => Right(print(io)(Vector(Version.line(Version.current))))
       case Command.Action(name, words) if options.help =>
         Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
       case Command.Help(words) =>
-        words.headOption.fold(Right(print(io)(Help.root(facts, io.width)))) { action =>
+        words.headOption.fold(Right(print(io)(Help.root(facts, io.width)))) { first =>
+          // A command's own help, unless it shadows an action and words follow (`help help
+          // modules=main`): those are the action's.
           Help
-            .forLine(action, words.tail.map(Word.of), facts, io.width, options.unknown)
-            .map(print(io))
+            .forCommand(first, facts, io.width)
+            .filter(_ => words.tail.isEmpty || facts.action(first).isEmpty)
+            .map(lines => Right(print(io)(lines)))
+            .getOrElse(
+              Help
+                .forLine(first, words.tail.map(Word.of), facts, io.width, options.unknown)
+                .map(print(io))
+            )
         }
       case _ if options.help      => Right(print(io)(Help.root(facts, io.width)))
       case Command.Examples(path) =>
@@ -193,8 +202,9 @@ private[mediawiki4s] object Run:
   private def nearLacking(command: Command, unknown: Boolean, io: Io, facts: Facts): Unit =
     val named = command match
       case Command.Action(name, _)        => Some(name)
-      case Command.Help(words) if unknown => words.headOption
-      case _                              => None
+      case Command.Help(words) if unknown =>
+        words.headOption.filterNot(CommandLine.Commands.contains)
+      case _ => None
     named.filter(facts.action(_).isEmpty).foreach { name =>
       val nearest = Suggest.nearest(name, CommandLine.Commands ++ facts.actions)
       if nearest.nonEmpty then
@@ -300,17 +310,21 @@ private[mediawiki4s] object Run:
         )
       else if options.check then Right(check(request))
       else
+        // A write without --confirm is not sent; the dry run and the http refusal share this value.
+        val dryRun = request.write && !options.confirm
         for
           name <- wikiName
-          resume <- pagingOf(request)
+          asked <- pagingOf(request)
           endpoint <- endpointOf(name)
           _ <- loginRefusal(endpoint)
-          _ <- secretRefusal(request, built.secrets, endpoint)
+          _ <- secretRefusal(request, built.secrets, endpoint, sent = !dryRun)
           _ <- writeRefusal(request, endpoint)
         yield
-          val dryRun = request.write && !options.confirm
           val config = configOf(endpoint, dryRun, built.secrets, maxLag)
-          send(Wiki[Identity](config, traced), request, dryRun, resume)
+          val secrets = Redact.secretsOf(request, facts, built.secrets).toSet
+          val readAs: Option[String] => ResumeToken.Read =
+            ResumeToken.Read(request, Rows.mode(request, options.raw), secrets, endpoint, _)
+          send(Wiki[Identity](config, traced), request, dryRun, asked, readAs)
 
     /** `whoami`: logs in when credentials are set (else says so on stderr) and prints the account
       * the session is ([[WhoAmI]]) on stdout. It always asks a wiki, so `--check` and
@@ -398,8 +412,9 @@ private[mediawiki4s] object Run:
       findings.foreach(finding => io.err(finding.summary))
       if Diagnose.refused(findings) then ExitStatus.Failed else ExitStatus.Ok
 
-    /** The token of `--resume`. A write is never paged: it reads one answer, so `--resume`,
-      * `--rows` and `--all` are refused with it (a continued write would be another write).
+    /** The token of `--resume`, decoded. A write is never paged: it reads one answer, so
+      * `--resume`, `--rows` and `--all` are refused with it (a continued write would be another
+      * write).
       */
     private def pagingOf(request: ApiRequest): Either[UsageError, Option[ResumeToken]] =
       val paging = Vector(
@@ -411,6 +426,13 @@ private[mediawiki4s] object Run:
         case Some(option) =>
           Left(UsageError(s"--${option.long} pages a read; a write sends one request"))
         case None => options.resume.fold(Right(None))(ResumeToken.decode(_).map(Some(_)))
+
+    /** `token`, refused unless `read` printed it: another read (other words, another wiki or
+      * another account) would skip rows of its own. Checked once the login has said who the read
+      * runs as, before the read is sent.
+      */
+    private def owned(token: ResumeToken, read: ResumeToken.Read): Either[UsageError, ResumeToken] =
+      Either.cond(read.owns(token), token, ResumeToken.OtherRead)
 
     /** The home folder of the aliases file: `HOME`, else the JVM's; none when neither is set. */
     private def home: Option[Path] = homeOf(env)
@@ -430,15 +452,18 @@ private[mediawiki4s] object Run:
     /** Why a request may not go out: it carries a secret (a name `ApiRequest.isSecret` holds, one
       * the docs mark sensitive, or one of `secrets`, read from the environment), which over plain
       * http to a host that is not loopback would cross in clear; the message names the parameters,
-      * never their values.
+      * never their values. Only a request that is `sent` is refused: a dry-run write (a write
+      * without `--confirm`, the `dryRun` of [[request]]) sends nothing, and its line shows the
+      * secret as `<redacted>`.
       */
     private def secretRefusal(
         request: ApiRequest,
         secrets: Set[String],
-        endpoint: Uri
+        endpoint: Uri,
+        sent: Boolean
     ): Either[UsageError, Unit] =
-      val carried = Redact.secretsOf(request, facts, secrets)
-      if carried.nonEmpty && !Endpoints.secure(endpoint) then
+      lazy val carried = Redact.secretsOf(request, facts, secrets)
+      if sent && !Endpoints.secure(endpoint) && carried.nonEmpty then
         Left(
           UsageError(
             s"a request with a secret (${carried.mkString(", ")}) sends it in clear over http: " +
@@ -484,11 +509,18 @@ private[mediawiki4s] object Run:
         wiki: Wiki[Identity],
         request: ApiRequest,
         dryRun: Boolean,
-        resume: Option[ResumeToken]
+        asked: Option[ResumeToken],
+        readAs: Option[String] => ResumeToken.Read
     ): ExitStatus =
-      attempt(None, Diagnose.hint)(credentials.map(wiki.session.login)) match
-        case Left(status) => status
-        case Right(user)  =>
+      val loggedIn = for
+        user <- attempt(None, Diagnose.hint)(credentials.map(wiki.session.login))
+        read = readAs(user.map(_.name))
+        // The account is the one the wiki reported: checked after the login, before the read.
+        resume <- asked.fold(Right(None))(owned(_, read).map(Some(_))).left.map(usage(io, _))
+      yield (user, read, resume)
+      loggedIn match
+        case Left(status)                => status
+        case Right((user, read, resume)) =>
           val limits = Diagnose.limits(options.highLimits, user)
           // A later page's error is explained against this first request: its continuation keys,
           // which the recorded parameters do not check, make no difference to the findings.
@@ -500,7 +532,7 @@ private[mediawiki4s] object Run:
               ExitStatus.Ok
             }
           else if !request.write then
-            stop.duringWrites(rows(wiki, request, resume, stop, None, explained))
+            stop.duringWrites(rows(wiki, request, resume, read, stop, None, explained))
           else
             stop.duringWrites {
               val fetched = guarded(None, Diagnose.hint) {
@@ -513,7 +545,7 @@ private[mediawiki4s] object Run:
               if fetched != ExitStatus.Ok then
                 io.err(NotSent)
                 fetched
-              else rows(wiki, request, None, StopSignal(), Some(UnknownOutcome), explained)
+              else rows(wiki, request, None, read, StopSignal(), Some(UnknownOutcome), explained)
             }
 
     /** The rows of the request on stdout, their count on stderr, then the resume token of a read
@@ -527,6 +559,7 @@ private[mediawiki4s] object Run:
         wiki: Wiki[Identity],
         request: ApiRequest,
         resume: Option[ResumeToken],
+        read: ResumeToken.Read,
         signal: StopSignal,
         note: Option[String],
         explained: ApiError => Vector[String]
@@ -543,7 +576,7 @@ private[mediawiki4s] object Run:
         sink.emit(row)
         if io.outFailed then throw OutputBroken
       val outcome =
-        try Rows.read(wiki, request, mode, extent, resume, signal, emit)
+        try Rows.read(wiki, request, mode, extent, resume, read, signal, emit)
         catch case OutputBroken => Right(None)
       val count = sink.finish()
       // A write's answer is its one response: its count says nothing.
@@ -553,8 +586,7 @@ private[mediawiki4s] object Run:
       // short table held until the end): it would skip rows that never reached stdout. The run's
       // status stays the outcome's; `apply` fails a run that would have succeeded.
       def told(token: ResumeToken): Unit =
-        if !request.write && !io.outFailed && token != ResumeToken.at(None, 0) then
-          io.err(resumeLine(token))
+        if !request.write && !io.outFailed && !token.atStart then io.err(resumeLine(token))
       outcome match
         // A signal during the last answer: the read is complete (no token), yet it was stopped.
         case Right(None) =>

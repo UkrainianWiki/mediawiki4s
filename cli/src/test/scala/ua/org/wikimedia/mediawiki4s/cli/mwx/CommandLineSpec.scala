@@ -48,7 +48,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
       "--confirm",
       "--no-login",
       "--unknown",
-      "--help"
+      "--help",
+      "--version"
     ).options
     options shouldBe Options(
       wiki = Some("example.org"),
@@ -65,7 +66,8 @@ class CommandLineSpec extends AnyFlatSpec with Matchers with EitherValues:
       confirm = true,
       noLogin = true,
       unknown = true,
-      help = true
+      help = true,
+      version = true
     )
     parsed("query", "--all").options.all shouldBe true
   }

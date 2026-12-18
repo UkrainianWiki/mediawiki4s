@@ -13,8 +13,8 @@ import java.util.concurrent.atomic.AtomicReference
 final class StopSignal:
   // A press and the closing of a window take the same lock, so a press is either inside the
   // window (and the run sees the stop when the window closes) or after it (and quits). Every change
-  // of `stopping` takes it too, so a press checks and sets it in one step, and a press's exit code
-  // is published before the stop becomes visible: a run that reads `requested` reads the code.
+  // of `stopping` takes it too, so a press checks and sets it in one step, and a press's exit
+  // status is published before the stop becomes visible: a run that reads `requested` reads it.
   private val guard = Object()
   private val stopping = AtomicBoolean(false)
   private val writing = AtomicBoolean(false)
@@ -46,7 +46,7 @@ final class StopSignal:
   }
 
   /** The exit status of the signal whose press requested the stop; none when no press did (or one
-    * through [[stopIfWriting]] without a code, or [[requestStop]]).
+    * through [[stopIfWriting]] without an [[ExitStatus]], or [[requestStop]]).
     */
   def stoppedWith: Option[ExitStatus] = pressedWith.get
 

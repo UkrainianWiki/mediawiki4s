@@ -36,27 +36,55 @@ private[mediawiki4s] object Help:
   /** The characters a word may hold unquoted in a POSIX shell. */
   private val Plain = "[A-Za-z0-9_@%+=:,./-]+".r
 
+  private val UsageStart = "usage: "
+
+  /** A command of the tool as help shows it: its name, the words after `mwx` it takes, its name in
+    * the list of commands and what it does.
+    */
+  private final case class CommandDoc(name: String, line: String, cell: String, about: String)
+
+  /** The tool's commands, in the order help lists them ([[CommandLine.Commands]]). */
+  private val CommandDocs: Vector[CommandDoc] = Vector(
+    CommandDoc(
+      CommandLine.RequestName,
+      s"${CommandLine.RequestName} {'query string' | -}",
+      CommandLine.RequestName,
+      "replay a request from its query string, as a log shows it; - reads it from stdin"
+    ),
+    CommandDoc(
+      CommandLine.WhoAmIName,
+      CommandLine.WhoAmIName,
+      CommandLine.WhoAmIName,
+      "show the account the session is: groups, rights and limits"
+    ),
+    CommandDoc(
+      CommandLine.HelpName,
+      s"${CommandLine.HelpName} [{action} [name=value]...]",
+      CommandLine.HelpName,
+      "this help; with an action and its words, the parameters they accept"
+    ),
+    CommandDoc(
+      CommandLine.ExamplesName,
+      s"${CommandLine.ExamplesName} {module path}",
+      CommandLine.ExamplesName,
+      s"MediaWiki's examples of a module as commands (with ${Options.PrintCode.flag}, as Scala)"
+    ),
+    CommandDoc(
+      CommandLine.CompletionName,
+      s"${CommandLine.CompletionName} ${CommandLine.InstallName} {bash|zsh|fish}",
+      s"${CommandLine.CompletionName} ${CommandLine.InstallName}",
+      "write the completion stub of a shell where the shell loads it"
+    )
+  )
+
   /** The usage lines, then the commands, the tool options and the actions of each set. */
   def root(facts: Facts, width: Int): Vector[String] =
-    val usage = Vector(
-      s"usage: $Program {action} [name=value | name]... [--option]...",
-      s"       $Program ${CommandLine.RequestName} {'query string' | -}",
-      s"       $Program ${CommandLine.WhoAmIName}",
-      s"       $Program ${CommandLine.HelpName} [{action} [name=value]...]",
-      s"       $Program ${CommandLine.ExamplesName} {module path}",
-      s"       $Program ${CommandLine.CompletionName} ${CommandLine.InstallName} {bash|zsh|fish}"
-    )
-    val commands = Vector(
-      "{action}" -> "send a request of the action, its parameters as name=value words",
-      CommandLine.RequestName ->
-        "replay a request from its query string, as a log shows it; - reads it from stdin",
-      CommandLine.WhoAmIName -> "show the account the session is: groups, rights and limits",
-      CommandLine.HelpName -> "this help; with an action and its words, the parameters they accept",
-      CommandLine.ExamplesName ->
-        s"MediaWiki's examples of a module as commands (with ${Options.PrintCode.flag}, as Scala)",
-      s"${CommandLine.CompletionName} ${CommandLine.InstallName}" ->
-        "write the completion stub of a shell where the shell loads it"
-    )
+    val usage =
+      s"$UsageStart$Program {action} [name=value | name]... [--option]..." +:
+        CommandDocs.map(doc => s"${" " * UsageStart.length}$Program ${doc.line}")
+    val commands =
+      ("{action}" -> "send a request of the action, its parameters as name=value words") +:
+        CommandDocs.map(doc => doc.cell -> doc.about)
     val options = Options.Tool.map(option => optionCell(option) -> option.help)
     val inner = width - Indent.length
     val sets = facts.actions.flatMap(facts.action).groupBy(_.set)
@@ -74,6 +102,29 @@ private[mediawiki4s] object Help:
     }
     usage ++ Vector("") ++ HelpLayout.section("commands", HelpLayout.columns(commands, inner)) ++
       Vector("") ++ HelpLayout.section("options", HelpLayout.columns(options, inner)) ++ actions
+
+  /** The help of `name` when it is a command of the tool ([[CommandLine.Commands]]): its usage line
+    * and what it does, and for a command that shadows an action of the docs (`help`), the replay
+    * that reaches the action and the line that lists its parameters (`help help` with a word, which
+    * [[forLine]] reads); none for any other word.
+    */
+  def forCommand(name: String, facts: Facts, width: Int): Option[Vector[String]] =
+    CommandDocs.find(_.name == name).map { doc =>
+      val reach =
+        if facts.action(name).isDefined then
+          HelpLayout.wrap(
+            s"the action $name of the API: run it ${replayOf(name)}; its parameters: " +
+              s"$Program ${CommandLine.HelpName} $name $ShadowedWord",
+            width
+          )
+        else Vector.empty
+      (s"$UsageStart$Program ${doc.line}" +: HelpLayout.wrap(doc.about, width)) ++ reach
+    }
+
+  /** A word that makes `help {command}` the help of the action a command shadows: `help`'s own
+    * `modules`, naming the main module.
+    */
+  private val ShadowedWord = s"modules=${Layout.MainPath}"
 
   /** Whether a command of the tool has the action's name, so that only a replay reaches it. */
   private def shadowed(action: String): Boolean = CommandLine.Commands.contains(action)

@@ -220,6 +220,19 @@ class TraceBackendSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     lines.text should not include "n0te"
   }
 
+  it should "print the description of an input and a token's type, not a token" in {
+    val body =
+      """{"password":{"type":"password","label":"Your password","value":"p4ss"},""" +
+        """"tokentype":"csrf"}"""
+    val clock = Clock()
+    val scripted = ScriptedBackend.sync(Step.exact("action" -> "query")(Reply.json(body)))
+    val (trace, lines) = traced(scripted, TraceLevel.Bodies, clock)
+    trace.send(basicRequest.get(uri"$endpoint?action=query").response(asStringAlways)): Unit
+    lines.text should include("\"label\": \"Your password\"")
+    lines.text should include("\"tokentype\": \"csrf\"")
+    lines.text should not include "p4ss"
+  }
+
   it should "print only the length and type of a body that is not JSON" in {
     val page = "<html><body>error s3cret</body></html>"
     val clock = Clock()

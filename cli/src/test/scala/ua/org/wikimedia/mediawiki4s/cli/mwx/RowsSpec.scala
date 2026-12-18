@@ -18,6 +18,7 @@ import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
@@ -94,9 +95,29 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     val rows = mutable.ArrayBuffer.empty[ujson.Value]
     val wiki = Wiki[Identity](TestWiki.config.copy(retry = OneAttempt), backend)
     val mode = Rows.mode(request, raw = false)
-    val ended =
-      Rows.read(wiki, request, mode, extent, resume, stop, row => { rows += row; onRow(row) })
+    val ended = Rows.read(
+      wiki,
+      request,
+      mode,
+      extent,
+      resume,
+      readOf(request),
+      stop,
+      row => { rows += row; onRow(row) }
+    )
     Read(rows.toVector, ended)
+
+  private def readOf(request: ApiRequest): ResumeToken.Read =
+    TestReads.anonymous(request, Rows.mode(request, raw = false), Set.empty)
+
+  /** The token of `request`'s read at `continue`, `skip` rows given. */
+  private def at(continue: ujson.Obj, skip: Int, request: ApiRequest = allPages): ResumeToken =
+    readOf(request).at(
+      Option.when(continue.value.nonEmpty)(
+        Continuation(continue.value.iterator.map((key, value) => key -> value.str).toMap)
+      ),
+      skip
+    )
 
   private def items(range: Range): String =
     range.map(n => s"""{"pageid":$n,"title":"P$n"}""").mkString("[", ",", "]")
@@ -116,7 +137,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     val got = read(backend, allPages, Extent.Rows(3))
     backend.assertExhausted()
     titles(got) shouldBe Vector("P1", "P2", "P3")
-    got.ended.value.value shouldBe ResumeToken(ujson.Obj(), 3)
+    got.ended.value.value shouldBe at(ujson.Obj(), 3)
   }
 
   it should "resume a token by asking its answer again, skipping its rows, then go on" in {
@@ -124,7 +145,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
       listStep(listAnswer(1 to 5, Some("P6"))),
       listStep(listAnswer(6 to 7, None), Some("P6"))
     )
-    val got = read(backend, allPages, Extent.All, Some(ResumeToken(ujson.Obj(), 3)))
+    val got = read(backend, allPages, Extent.All, Some(at(ujson.Obj(), 3)))
     backend.assertExhausted()
     titles(got) shouldBe Vector("P4", "P5", "P6", "P7")
     got.ended.value shouldBe None
@@ -132,7 +153,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
 
   it should "resume a token with continue keys" in {
     val backend = ScriptedBackend.sync(listStep(listAnswer(6 to 7, None), Some("P6")))
-    val token = ResumeToken(ujson.Obj("apcontinue" -> "P6", "continue" -> "-||"), 1)
+    val token = at(ujson.Obj("apcontinue" -> "P6", "continue" -> "-||"), 1)
     titles(read(backend, allPages, Extent.All, Some(token))) shouldBe Vector("P7")
     backend.assertExhausted()
   }
@@ -143,7 +164,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     backend.assertExhausted()
     titles(got) shouldBe Vector("P1", "P2")
     got.ended.value.value shouldBe
-      ResumeToken(ujson.Obj("apcontinue" -> "P3", "continue" -> "-||"), 0)
+      at(ujson.Obj("apcontinue" -> "P3", "continue" -> "-||"), 0)
   }
 
   it should "give no token when --rows ends with the last answer" in {
@@ -154,7 +175,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
   it should "give the next request's token when --rows ends with an answer that is not the last" in {
     val backend = ScriptedBackend.sync(listStep(listAnswer(1 to 2, Some("P3"))))
     read(backend, allPages, Extent.Rows(2)).ended.value.value shouldBe
-      ResumeToken(ujson.Obj("apcontinue" -> "P3", "continue" -> "-||"), 0)
+      at(ujson.Obj("apcontinue" -> "P3", "continue" -> "-||"), 0)
   }
 
   it should "stop before the next request once a stop is requested, with its token" in {
@@ -164,7 +185,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     backend.assertExhausted()
     titles(got) shouldBe Vector("P1", "P2")
     got.ended.value.value shouldBe
-      ResumeToken(ujson.Obj("apcontinue" -> "P3", "continue" -> "-||"), 0)
+      at(ujson.Obj("apcontinue" -> "P3", "continue" -> "-||"), 0)
   }
 
   it should "return a failure with the token of the request that failed, the rows kept" in {
@@ -179,14 +200,14 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     got.ended.left.value match
       case (failure, token) =>
         failure shouldBe a[ApiError]
-        token shouldBe ResumeToken(ujson.Obj("apcontinue" -> "P3", "continue" -> "-||"), 0)
+        token shouldBe at(ujson.Obj("apcontinue" -> "P3", "continue" -> "-||"), 0)
   }
 
   it should "return a transport failure of the first request with the token it resumed" in {
     val backend = ScriptedBackend.sync(
       listStep(Reply.fail(IOException("connection reset")), Some("P6"))
     )
-    val token = ResumeToken(ujson.Obj("apcontinue" -> "P6", "continue" -> "-||"), 1)
+    val token = at(ujson.Obj("apcontinue" -> "P6", "continue" -> "-||"), 1)
     read(backend, allPages, Extent.All, Some(token)).ended.left.value match
       case (_, failed) => failed shouldBe token
   }
@@ -257,7 +278,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     )
     val cut = read(backend, generator, Extent.Rows(1))
     titles(cut) shouldBe Vector("A")
-    cut.ended.value.value shouldBe ResumeToken(ujson.Obj(), 1)
+    cut.ended.value.value shouldBe at(ujson.Obj(), 1, generator)
   }
 
   it should "stop inside a batch with the token of its first request, nothing of it given" in {
@@ -270,7 +291,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
       read(AfterEach(scripted, () => stop.requestStop()), generator, Extent.All, stop = stop)
     scripted.assertExhausted()
     got.rows shouldBe empty
-    got.ended.value.value shouldBe ResumeToken(ujson.Obj(), 0)
+    got.ended.value.value shouldBe at(ujson.Obj(), 0, generator)
   }
 
   it should "merge a missing title that every response of a batch repeats into one row" in {
@@ -310,7 +331,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     val cut = read(cutBackend, generator, Extent.Rows(2))
     cutBackend.assertExhausted()
     val token = cut.ended.value.value
-    token shouldBe ResumeToken(ujson.Obj(), 2)
+    token shouldBe at(ujson.Obj(), 2, generator)
     val restBackend = ScriptedBackend.sync(batchSteps :+ thirdStep(third)*)
     val rest =
       read(restBackend, generator, Extent.All, Some(ResumeToken.decode(token.encode).value))
