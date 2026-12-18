@@ -275,12 +275,12 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
     written shouldBe typed.toSet
   }
 
-  it should "run on a scripted wiki and decode its minimal answer" in {
+  it should "run on a scripted wiki, send one request and decode its minimal answer" in {
     val failed = runs.collect {
-      case example if example.run.outcome.isFailure || example.run.sent.isEmpty =>
+      case example if example.run.outcome.isFailure || example.run.sent.size != 1 =>
         val reason = example.run.outcome match
           case Failure(error) => error.toString
-          case Success(_)     => "nothing sent"
+          case Success(_)     => s"${example.run.sent.size} requests sent"
         s"${example.key} (${example.query}): $reason"
     }
     failed shouldBe empty

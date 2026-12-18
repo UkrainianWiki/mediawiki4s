@@ -277,7 +277,9 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
   )
 
   /** One parameter of each binding, not in its `refused`, with a value its call sends as it is;
-    * `None` with the reason where the binding takes none.
+    * `None` with the reason where the binding takes none. That every other parameter is taken
+    * without a refusal is the check of `notRefused`; this one checks that the value goes out
+    * unchanged.
     */
   private val PassThrough: Map[String, Either[String, (String, String)]] = Map(
     "Revisions" -> Right("rvsection" -> "1"),
@@ -323,7 +325,8 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
   private val ActionName = "action"
   private val PropName = "prop"
   private val PropSeparator = '|'
-  private val Selectors = Set("prop", "list", "meta", "generator", "titles")
+  private val QueryModule = "query+"
+  private val Sample = "1"
 
   private def paramsOf(binding: String): AnyRef =
     SmallestParams.get(binding) match
@@ -369,7 +372,8 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
 
   /** The selection a form is run with: none for a fixed binding, the default for `Empty`, else the
     * default or the first selection, and the first selection that carries each value an addition
-    * waits for.
+    * waits for; in the binding's fields form (`B(fields)`, or `B(fields, params)` for a binding
+    * without it) outside a generator, every selection once.
     */
   private def selectionsFor(
       entry: TypedBinding,
@@ -385,7 +389,12 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
           entry.additions
             .flatMap(_.whenSelected)
             .flatMap(value => entry.selections.find(_.values(value)).map(_.member))
-      (base +: waited.map(Some(_))).distinct
+      val fieldsForm =
+        if entry.forms(EntryForm.Fields) then EntryForm.Fields else EntryForm.FieldsParams
+      val every =
+        if form == fieldsForm && place != Place.Generator then entry.selections.map(_.member)
+        else Vector.empty
+      (base +: (waited ++ every).map(Some(_))).distinct
 
   /** Every form of every entry, with its place: the call forms, then the generator form. */
   private def runs: Vector[(TypedBinding, Place, EntryForm)] =
@@ -398,6 +407,17 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
   /** The values of a prop as sent, joined by `|`; none for an empty prop. */
   private def propValues(wire: String): Set[String] =
     wire.split(PropSeparator).toSet.filter(_.nonEmpty)
+
+  /** The parameters that select the entry's module at its place, which its run sends beside the
+    * module's own: `prop` and the page set's `titles` for a prop module, `generator` at a
+    * generator, `list` for a list module and `meta` for a meta module's call; none for an action.
+    */
+  private def selectorsOf(entry: TypedBinding, place: Place): Set[String] = place match
+    case Place.Prop                                       => Set(PropName, "titles")
+    case Place.Generator                                  => Set("generator")
+    case Place.List                                       => Set("list")
+    case Place.Call if entry.path.startsWith(QueryModule) => Set("meta")
+    case Place.Call | Place.Write                         => Set.empty
 
   private def prefixOf(place: Place): String =
     if place == Place.Generator then GeneratorPrefix else ""
@@ -416,7 +436,7 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       selecting = entry.selections.nonEmpty
       added = sent.collect {
         case (name, value)
-            if name != ActionName && !Selectors(name) && !own(name) &&
+            if name != ActionName && !selectorsOf(entry, place)(name) && !own(name) &&
               !Typed.LibraryParams(name) && !(selecting && name == propWire) &&
               !(name == prefix + "limit" && value == Max) =>
           name.stripPrefix(prefix) -> value
@@ -505,6 +525,39 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       if !refusedBy(run, wire) || run.sent.nonEmpty
     yield s"${entry.binding} $wire: ${run.outcome}, sent ${run.sent.size}"
     sent shouldBe empty
+  }
+
+  /** A value of the parameter's kind that its module takes: the flag for a boolean, an
+    * enumeration's first value, the least value of a bound, else a short text.
+    */
+  private def accepted(entry: TypedBinding, doc: ParamDoc): ParamValue =
+    doc.kind match
+      case ParamKind.Bool => ParamValue.Flag
+      case _              =>
+        val bound = entry.bounds.find(_.wire == doc.name).map(_.min.toString)
+        val listed = doc.enumeration.flatMap(_.values.headOption).map(_.wire)
+        ParamValue.Single(bound.orElse(listed).getOrElse(Sample))
+
+  /** The parameters of an entry's module that its params form must take without refusing: all but
+    * those the table says it refuses, the prop parameter of a selection, a templated one, the
+    * session's token, a file part and those its read rules hold.
+    */
+  private def notRefused(entry: TypedBinding): Vector[ParamDoc] =
+    val held = entry.reads.map(_.wire).toSet
+    docs.module(entry.path).toVector.flatMap(_.parameters).filterNot { doc =>
+      entry.refused(doc.name) || (entry.selections.nonEmpty && doc.name == PropName) ||
+      doc.templateVars.nonEmpty || doc.role == ParamRole.Session ||
+      doc.kind == ParamKind.Upload || held(doc.name)
+    }
+
+  it should "take, when run, every parameter of its module the table does not say it refuses" in {
+    val refused = for
+      entry <- TypedBindings.all
+      doc <- notRefused(entry)
+      run <- runWith(entry, doc.wireName, accepted(entry, doc)).toVector
+      if run.sent.isEmpty || refusedBy(run, doc.wireName)
+    yield s"${entry.binding} ${doc.wireName}: ${run.outcome}, sent ${run.sent.size}"
+    refused shouldBe empty
   }
 
   it should "send, when run, a parameter it does not refuse, as it is" in {
