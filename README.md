@@ -280,7 +280,7 @@ Credentials come only from the environment, never from the command line: `MEDIAW
 
 ## Compatibility
 
-The artifacts follow `early-semver`, and CI compares each release's binary and TASTy interfaces with the previous one. The policy, and what a snapshot refresh may change, is in [docs/compatibility.md](docs/compatibility.md).
+The artifacts follow `early-semver`, and CI compares each release's binary and TASTy interfaces with the previous one. `core` supports MediaWiki 1.35 and later. The policy, the MediaWiki versions and what a snapshot refresh may change are in [docs/compatibility.md](docs/compatibility.md).
 
 ## Not in scope
 
