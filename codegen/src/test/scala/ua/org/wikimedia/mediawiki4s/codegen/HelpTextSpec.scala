@@ -10,8 +10,18 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
 
   private def doc(wikitext: String): String = HelpText.scaladoc(HelpText.parse(wikitext), _ => None)
 
-  /** Far above what a linear reading of the texts below takes, far below a quadratic one. */
-  private val LinearLimitSeconds = 5.0
+  /** How many times longer than plain text of its length a pathological text may take to parse, and
+    * the slack added for a short run: far above a linear reading, far below a quadratic one at the
+    * sizes of `Pathological`.
+    */
+  private val PlainRatio = 20.0
+  private val SlackSeconds = 1.0
+  private val NanosPerSecond = 1e9
+
+  private def seconds(work: => Any): Double =
+    val started = System.nanoTime()
+    work: Unit
+    (System.nanoTime() - started) / NanosPerSecond
 
   /** Every string of the recorded wikitext help pass (`help/wikitext.json`). */
   private lazy val recordedTexts: Vector[String] =
@@ -174,19 +184,55 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     HelpText.parse("a <!-- never closed\n\nb").blocks should have size 2
   }
 
-  it should "read runs of unclosed comments and links in linear time" in {
-    // Each opener used to look for its closer to the end of the text: quadratic in their number.
-    val runs = 200000
-    Vector("<!--", "[[", "[https://").foreach { opener =>
+  it should "keep its reading of emphasis runs and code tags" in {
+    val read = Vector(
+      "''a'''b'''c''" ->
+        "Paragraph(Vector(Emphasis(Vector(Text(a), Emphasis(Vector(Text(b))), Text(c)))))",
+      "'''''x'''''" -> "Paragraph(Vector(Emphasis(Vector(Emphasis(Vector(Text(x)))))))",
+      "''''x''y" -> "Paragraph(Vector(Text(''''x''y)))",
+      "''a''''b''" -> "Paragraph(Vector(Emphasis(Vector(Text(a''''b)))))",
+      "'''a''b'''''c" -> "Paragraph(Vector(Text('''a''b'''''c)))",
+      "x'''''''y'''''z" ->
+        "Paragraph(Vector(Text(x''), Emphasis(Vector(Emphasis(Vector(Text(y))))), Text(z)))",
+      "''a'''" -> "Paragraph(Vector(Text(''a''')))",
+      "<CODE>a</code >b<kbd>c</KBD>" -> "Paragraph(Vector(Code(a), Text(b), Code(c)))",
+      "<code>a<code>b</code>" -> "Paragraph(Vector(Code(ab)))",
+      "<tt>a</tt\n>b" -> "Paragraph(Vector(Code(a), Text(b)))",
+      "<var>a</samp>b</var>" -> "Paragraph(Vector(Code(ab)))",
+      "<code>a</code><code>b</code>" -> "Paragraph(Vector(Code(ab)))",
+      "a<br>b<br/>c" -> "Paragraph(Vector(Text(a b c)))",
+      "''<code>x</code>''" -> "Paragraph(Vector(Emphasis(Vector(Code(x)))))"
+    )
+    read.foreach { (wikitext, blocks) =>
+      withClue(wikitext)(HelpText.parse(wikitext).blocks.mkString shouldBe blocks)
+    }
+  }
+
+  /** Runs that a scan which searches to the end of the text for each closer, or copies it at each
+    * piece, reads in quadratic time; each with whether it reads as one paragraph (else as nothing).
+    */
+  private val Pathological = Vector(
+    ("unclosed comments", "<!--" * 250000, true),
+    ("unclosed wiki links", "[[" * 300000, true),
+    ("unclosed external links", "[https://" * 200000, true),
+    ("apostrophe runs of four", "''''x" * 20000, true),
+    ("apostrophe runs of six", "''''''x" * 20000, true),
+    ("unclosed code tags", "<code>" * 40000, false),
+    ("single apostrophes", "a'" * 200000, true),
+    ("line breaks between words", "a<br>" * 200000, true)
+  )
+
+  Pathological.foreach { (name, text, paragraph) =>
+    it should s"read $name in about the time of plain text of the same length" in {
+      val plain = "a" * text.length
+      HelpText.parse(plain): Unit
+      val plainSeconds = seconds(HelpText.parse(plain))
       val started = System.nanoTime()
-      val parsed = HelpText.parse(opener * runs)
-      val seconds = (System.nanoTime() - started) / 1e9
-      withClue(s"$opener: $seconds s") {
-        parsed.blocks.map {
-          case DocBlock.Paragraph(parts) => parts
-          case DocBlock.Item(parts)      => parts
-        } shouldBe Vector(Vector(Inline.Text(opener * runs)))
-        seconds should be < LinearLimitSeconds
+      val parsed = HelpText.parse(text)
+      val textSeconds = (System.nanoTime() - started) / NanosPerSecond
+      parsed.blocks.size shouldBe (if paragraph then 1 else 0)
+      withClue(s"$name: $textSeconds s against $plainSeconds s for plain text: ") {
+        textSeconds should be < PlainRatio * plainSeconds + SlackSeconds
       }
     }
   }

@@ -7,6 +7,7 @@ import java.util.regex.Matcher
 import java.util.regex.Pattern
 
 import scala.annotation.tailrec
+import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
 /** A piece of running text of a help string. */
@@ -89,11 +90,26 @@ object HelpText:
   private val MediaWikiSites = Set("mw", "mediawikiwiki")
   private val Comment = "<!--"
   private val CommentEnd = "-->"
+  private val LinkStart = "[["
+  private val LinkEnd = "]]"
+  private val ExternalStarts = Vector("[http://", "[https://")
+  private val ExternalEnd = "]"
+
+  /** The closing tag of any code tag (`</code >`), its name as the one group. */
+  private val CodeClose =
+    Pattern.compile(
+      CodeTags.toVector.sorted.mkString("</(", "|", ")\\s*>"),
+      Pattern.CASE_INSENSITIVE
+    )
+  private val Apostrophes = Pattern.compile("'+")
   private val LineBreak = "br"
   private val HexRadix = 16
   private val EmphasisRun = 2
   private val StrongRun = 3
   private val BothRun = 5
+
+  /** The widths of an apostrophe run that open emphasis. */
+  private val EmphasisWidths = Set(EmphasisRun, StrongRun, BothRun)
 
   /** The characters a link address of a comment cannot carry (`SafeUrl`), percent-encoded in a
     * mediawiki.org page name.
@@ -183,11 +199,7 @@ object HelpText:
       val done = if raw.isEmpty then acc else acc :+ Inline.Text(decode(raw.toString))
       raw.clear()
       done
-    val closers = Closers(
-      comment = text.lastIndexOf(CommentEnd),
-      link = text.lastIndexOf(LinkEnd),
-      bracket = text.lastIndexOf(ExternalEnd)
-    )
+    val closers = Closers(text)
     @tailrec def scan(i: Int, raw: StringBuilder, acc: Vector[Inline]): Vector[Inline] =
       if i >= text.length then withText(acc, raw)
       else
@@ -196,37 +208,75 @@ object HelpText:
           case None                     => scan(i + 1, raw.append(text.charAt(i)), acc)
     merge(scan(0, new StringBuilder, Vector.empty))
 
-  /** Where the last closer of each kind starts in a text, -1 for none: a construct opened at `i` is
-    * closed only when its closer starts at `i` or later, which is asked without searching, so a run
-    * of unclosed openers is read in linear time.
+  /** What a scan of one text asks about the closers after a position, answered without searching
+    * the rest of the text, so that a run of unclosed openers is read in linear time: where the last
+    * comment end (`-->`), wiki link end (`]]`) and bracket start (-1 for none: a construct opened
+    * at `i` is closed only when its closer starts at `i` or later), the closing tags of code by
+    * name, and the apostrophe runs of each width that opens emphasis, each list in text order. A
+    * nested text (an emphasis's) has its own.
     */
-  private final case class Closers(comment: Int, link: Int, bracket: Int)
+  private final class Closers(text: String):
+    val comment: Int = text.lastIndexOf(CommentEnd)
+    val link: Int = text.lastIndexOf(LinkEnd)
+    val bracket: Int = text.lastIndexOf(ExternalEnd)
 
-  private val LinkEnd = "]]"
-  private val ExternalEnd = "]"
+    private val closingTags: Map[String, Vector[Int]] =
+      CodeClose
+        .matcher(text)
+        .results()
+        .iterator()
+        .asScala
+        .toVector
+        .groupMap(_.group(1).toLowerCase(Locale.ROOT))(_.start())
+
+    /** The maximal runs of apostrophes of exactly 2, 3 or 5, by length. */
+    private val runs: Map[Int, Vector[Int]] =
+      Apostrophes
+        .matcher(text)
+        .results()
+        .iterator()
+        .asScala
+        .toVector
+        .filter(r => EmphasisWidths(r.end() - r.start()))
+        .groupMap(r => r.end() - r.start())(_.start())
+
+    /** Where the first closing tag of `name` (`</name>`, any case, spaces before `>`) starts at or
+      * after `from`; -1 for none.
+      */
+    def closingTag(name: String, from: Int): Int = firstFrom(closingTags.get(name), from)
+
+    /** Where the first run of exactly `width` apostrophes starts at or after `from`; -1 for none.
+      */
+    def run(width: Int, from: Int): Int = firstFrom(runs.get(width), from)
+
+    private def firstFrom(starts: Option[Vector[Int]], from: Int): Int =
+      starts.fold(-1) { all =>
+        val at = all.search(from).insertionPoint
+        if at < all.size then all(at) else -1
+      }
 
   /** The construct that starts at `i`, `None` when the character is plain text. */
   private def step(text: String, i: Int, closers: Closers): Option[Step] =
     val c = text.charAt(i)
-    val tag = TagPattern.matcher(text).region(i, text.length)
+    lazy val tag = TagPattern.matcher(text).region(i, text.length)
     if text.startsWith(Comment, i) && closers.comment >= i then
       Some(Step(text.indexOf(CommentEnd, i) + CommentEnd.length, Vector.empty))
     else if c == '<' && tag.lookingAt() then
-      Some(tagStep(text, tag.group(Slash), tag.group(Name), tag.end()))
-    else if text.startsWith("[[", i) && closers.link >= i + Brackets then
+      Some(tagStep(text, tag.group(Slash), tag.group(Name), tag.end(), closers))
+    else if text.startsWith(LinkStart, i) && closers.link >= i + Brackets then
       val end = text.indexOf(LinkEnd, i + Brackets)
       Some(Step(end + Brackets, Vector(wikiLink(text.substring(i + Brackets, end)))))
-    else if c == '[' && (text.startsWith("[http://", i) || text.startsWith("[https://", i))
-      && closers.bracket >= i
+    else if c == '[' && ExternalStarts.exists(text.startsWith(_, i)) && closers.bracket >= i
     then
       val end = text.indexOf(ExternalEnd, i)
       Some(Step(end + 1, Vector(externalLink(text.substring(i + 1, end)))))
-    else if c == '\'' then Some(quoteStep(text, i))
+    else if c == '\'' then Some(quoteStep(text, i, closers))
     else None
 
-  private def tagStep(text: String, slash: String, name: String, end: Int): Step =
+  private def tagStep(text: String, slash: String, name: String, end: Int, closers: Closers): Step =
     val lower = name.toLowerCase(Locale.ROOT)
-    val closing = if slash.isEmpty && CodeTags(lower) then closeOf(text, lower, end) else -1
+    val closing =
+      if slash.isEmpty && CodeTags(lower) then closers.closingTag(lower, end) else -1
     if lower == LineBreak then Step(end, Vector(Inline.Text(" ")))
     else if closing < 0 then Step(end, Vector.empty)
     else
@@ -236,29 +286,44 @@ object HelpText:
         if code.isEmpty then Vector.empty else Vector(Inline.Code(code))
       )
 
-  /** A run of apostrophes: emphasis when the same run closes it later, else the apostrophes. */
-  private def quoteStep(text: String, i: Int): Step =
-    val run = text.drop(i).takeWhile(_ == '\'').length
+  /** A run of apostrophes: emphasis when a run of the same width (exactly) closes it later, else
+    * the apostrophes.
+    */
+  private def quoteStep(text: String, i: Int, closers: Closers): Step =
+    val after = text.indexWhere(_ != '\'', i)
+    val run = (if after < 0 then text.length else after) - i
     val width = if run >= BothRun then BothRun else if run > StrongRun then StrongRun else run
     val start = i + run - width
-    val m = Pattern.compile(s"(?<!')'{$width}(?!')").matcher(text)
-    if width >= EmphasisRun && m.find(start + width) then
-      val inner = Inline.Emphasis(readInline(text.substring(start + width, m.start())))
+    val close = if width >= EmphasisRun then closers.run(width, start + width) else -1
+    if close >= 0 then
+      val inner = Inline.Emphasis(readInline(text.substring(start + width, close)))
       val emphasis = if width == BothRun then Inline.Emphasis(Vector(inner)) else inner
-      Step(m.start() + width, Vector(Inline.Text("'" * (run - width)), emphasis))
+      Step(close + width, Vector(Inline.Text("'" * (run - width)), emphasis))
     else Step(i + run, Vector(Inline.Text("'" * run)))
 
-  private def closeOf(text: String, name: String, from: Int): Int =
-    val m = Pattern.compile(s"</$name\\s*>", Pattern.CASE_INSENSITIVE).matcher(text)
-    if m.find(from) then m.start() else -1
-
+  /** Parts with every empty text dropped and neighbouring texts, or neighbouring code, joined. */
   private def merge(parts: Vector[Inline]): Vector[Inline] =
-    parts.foldLeft(Vector.empty[Inline]) {
-      case (done :+ Inline.Text(a), Inline.Text(b)) => done :+ Inline.Text(a + b)
-      case (done :+ Inline.Code(a), Inline.Code(b)) => done :+ Inline.Code(a + b)
-      case (done, Inline.Text(""))                  => done
-      case (done, part)                             => done :+ part
-    }
+    val kept = parts.filterNot(_ == Inline.Text(""))
+    def isText(part: Inline): Boolean = part match
+      case _: Inline.Text => true
+      case _              => false
+    def isCode(part: Inline): Boolean = part match
+      case _: Inline.Code => true
+      case _              => false
+    @tailrec def runEnd(i: Int, same: Inline => Boolean): Int =
+      if i < kept.size && same(kept(i)) then runEnd(i + 1, same) else i
+    @tailrec def joined(at: Int, out: Vector[Inline]): Vector[Inline] =
+      if at >= kept.size then out
+      else if isText(kept(at)) then
+        val end = runEnd(at, isText)
+        val text = kept.slice(at, end).collect { case Inline.Text(t) => t }.mkString
+        joined(end, out :+ Inline.Text(text))
+      else if isCode(kept(at)) then
+        val end = runEnd(at, isCode)
+        val code = kept.slice(at, end).collect { case Inline.Code(t) => t }.mkString
+        joined(end, out :+ Inline.Code(code))
+      else joined(at + 1, out :+ kept(at))
+    joined(0, Vector.empty)
 
   /** A module link, a link to a mediawiki.org page (`mw:X`) or, for any other page, its text; the
     * target's entities decoded.
