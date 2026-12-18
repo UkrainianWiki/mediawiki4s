@@ -181,11 +181,12 @@ own example leaves out).
 `modules/{path}.json` per module, with sorted keys and without help texts, and one
 `help/{path}.json` per module with its help. The manifest names the set, its source, the MediaWiki
 version, the date, the module paths, `droppedKeys`, `help` (`true` when every module has a help
-file; a set recorded before the help was kept has neither the key nor the files), `unpairedHelp` and
-`droppedExamples`. The help is recorded in the same crawl as the modules, never written or edited by
-hand: two more `paraminfo` passes with `helpformat=wikitext` and `helpformat=raw`, in English
-(`uselang=en`), give each text in wikitext and the messages it was rendered from, kept together. A
-text is split into its parts (a parameter's description, its notes, each value's text) only where
+file; a set recorded before the help was kept has neither the key nor the files), `unpairedHelp`,
+`droppedExamples` and, when the recording dropped a value the set excludes, `excludedValues`. The
+help is recorded in the same crawl as the modules, never written or edited by hand: two more
+`paraminfo` passes with `helpformat=wikitext` and `helpformat=raw`, in English (`uselang=en`), give
+each text in wikitext and the messages it was rendered from, kept together. A text is split into
+its parts (a parameter's description, its notes, each value's text) only where
 the split is certain; a text kept whole is listed in `unpairedHelp`, as `{path}` for a module's
 description or examples and `{path}:{param}` for a parameter's texts. The recording filters the help
 before it is written:
@@ -303,7 +304,9 @@ and a blank line are skipped; an error names the line number.
 
 1. `scripts/mediawiki-container.sh up`, then `MEDIAWIKI4S_CONTAINER=1 sbt "snapshotParamInfo core"`,
    then `scripts/mediawiki-container.sh down`. Read `git diff snapshots/`: it is the upstream
-   change, the help files' diff included. Read `unpairedHelp` and `droppedExamples` in the manifest:
+   change, the help files' diff included. Read `unpairedHelp`, `droppedExamples` and
+   `excludedValues` in the manifest (each entry of `excludedValues` must be a value the recording
+   wiki defines for its own tests, such as the container's group `oracle`, never a stock one):
    an example left out because it names an account that is not a placeholder is right, but an
    account name that reached a help file is a bug of `HelpFilter` (in
    `codegen/src/main/scala/ua/org/wikimedia/mediawiki4s/codegen/Help.scala`): fix the filter and
