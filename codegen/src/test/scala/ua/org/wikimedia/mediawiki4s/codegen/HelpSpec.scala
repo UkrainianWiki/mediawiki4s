@@ -40,11 +40,13 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     edit(reply)
     reply
 
-  /** A reply whose wikitext description of `param` has one more paragraph than its raw messages. */
+  /** A reply whose wikitext description of `param` has a stray line at the start of its value
+    * block, so that no paragraph after the plain text starts with a value's line.
+    */
   private def replyWithBlankLineIn(path: String, param: String): HelpReply =
     changed(path) { reply =>
       val text = parameter(reply.wikitext, param)
-      text("description") = text("description").str.replaceFirst(" ", "\n\n")
+      text("description") = text("description").str.replaceFirst("\n\n;", "\n\nA stray line.\n;")
     }
 
   "fromReply" should "pair each value of cmprop with its own text" in {
@@ -175,8 +177,46 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     unpaired shouldBe empty
   }
 
-  it should "keep the whole text when the value block starts with a paragraph of no value" in {
-    val reply = withPropText("Which pieces of information to include:", "\n\nA stray paragraph.")
+  it should "pair one plain message whose text runs over paragraphs before the value block" in {
+    // expandtemplates' prop: the plain message's own note is a second paragraph before the values.
+    val reply = withPropText(
+      "Which pieces of information to include:",
+      "\n\nNote that if no values are selected, some are."
+    )
+    val (help, unpaired) = fromRaw(reply)
+    val prop = help.parameters.toMap.apply("prop")
+    prop.description.get.text shouldBe
+      "Which pieces of information to include:\n\nNote that if no values are selected, some are."
+    prop.description.get.messages.map(_.key) shouldBe
+      Vector("apihelp-query+categorymembers-param-prop")
+    prop.values.toMap.apply("ids").text shouldBe "Adds the page ID."
+    prop.values should have size 6
+    unpaired shouldBe empty
+  }
+
+  /** `query+samples` whose `prop` has a second plain message, `second` its wikitext. */
+  private def withTwoPlainMessages(second: String): HelpReply =
+    changed("query+samples") { reply =>
+      val raw = parameter(reply.raw, "prop")
+      raw("description").arr.insert(1, raw("description")(0))
+      val text = parameter(reply.wikitext, "prop")
+      val description = text("description").str
+      val plainEnd = description.indexOf("\n\n")
+      text("description") =
+        description.take(plainEnd) + "\n\n" + second + description.drop(plainEnd)
+    }
+
+  it should "pair two plain messages in as many paragraphs before the value block" in {
+    val (help, unpaired) = fromRaw(withTwoPlainMessages("The second message."))
+    val prop = help.parameters.toMap.apply("prop")
+    prop.description.get.text should endWith(":\n\nThe second message.")
+    prop.description.get.messages should have size 2
+    prop.values should have size 6
+    unpaired shouldBe empty
+  }
+
+  it should "keep the whole text when two plain messages have a paragraph more" in {
+    val reply = withTwoPlainMessages("The second message.\n\nA stray paragraph.")
     val (help, unpaired) = fromRaw(reply)
     help.parameters.toMap.apply("prop").values shouldBe empty
     help.parameters.toMap.apply("prop").description.get.text should include("A stray paragraph.")

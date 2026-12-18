@@ -782,7 +782,8 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val dir = tempDir()
     val reply = helpOf(ujson.read(raw))
     val prop = reply.wikitext("parameters").arr.find(_("name").str == "prop").get
-    prop("description") = prop("description").str.replace("Text of", "Text\n\nof")
+    // A line of the value block that is not a value's: the parts cannot be told apart.
+    prop("description") = prop("description").str + "\nOne more line."
     Snapshot.write(
       dir,
       config,

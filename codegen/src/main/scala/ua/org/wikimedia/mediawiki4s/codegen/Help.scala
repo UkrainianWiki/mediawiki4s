@@ -68,12 +68,14 @@ final case class ModuleHelp(
   *   - a text of several messages without value messages pairs when it has as many paragraphs as
   *     messages;
   *   - a parameter with value messages pairs when no plain message follows the first value message,
-  *     the plain messages are as many as the paragraphs before the value block (all the paragraphs
-  *     after them), the block's first paragraph starts with a value's line, and the values' lines
-  *     name exactly the values of the raw messages, each a value of the parameter's type list. In
-  *     the block a paragraph that starts with a value's line holds only values' lines; any other
-  *     paragraph holds none and continues the text of the value before it, which is then its line's
-  *     text, a blank line and the continuation, as the reply has them.
+  *     the plain text before the value block pairs with the plain messages, the block's first
+  *     paragraph starts with a value's line, and the values' lines name exactly the values of the
+  *     raw messages, each a value of the parameter's type list. With one plain message the block
+  *     starts at the first paragraph that starts with a value's line, and every paragraph before it
+  *     is that message's text; with several, the block is all the paragraphs after as many as there
+  *     are plain messages. In the block a paragraph that starts with a value's line holds only
+  *     values' lines; any other paragraph holds none and continues the text of the value before it,
+  *     which is then its line's text, a blank line and the continuation, as the reply has them.
   *
   * Anything else keeps the whole text, with all its messages, and is listed as unpaired:
   * `{path}:{param}` for a parameter (its description or info texts), `{path}` for the module's
@@ -248,12 +250,17 @@ object Help:
   ): Option[(Option[HelpEntry], Vector[(String, HelpEntry)])] =
     val (plainMessages, valueMessages) = messages.span(_.forValue.isEmpty)
     val forValues = valueMessages.flatMap(_.forValue)
-    val (before, block) = paragraphs(whole).splitAt(plainMessages.size)
+    val parts = paragraphs(whole)
+    val (before, block) =
+      if plainMessages.size == 1 then parts.splitAt(parts.indexWhere(startsWithValue))
+      else parts.splitAt(plainMessages.size)
+    val plainPaired =
+      if plainMessages.size == 1 then before.nonEmpty else before.size == plainMessages.size
     for
       named <- valueBlock(block)
       names = named.map((name, _) => name)
       if forValues.size == valueMessages.size && // every message after the first value's is one
-        before.size == plainMessages.size &&
+        plainPaired &&
         names.distinct.size == names.size &&
         forValues.distinct.size == forValues.size &&
         names.toSet == forValues.toSet &&
@@ -266,6 +273,10 @@ object Help:
           value -> HelpEntry(texts(value), Vector(byValue(value)))
       }
       (entry(plainMessages, before.mkString(Paragraph)), values)
+
+  /** Whether a paragraph's first line is a value's line. */
+  private def startsWithValue(part: String): Boolean =
+    part.split(LineBreak, -1).headOption.exists(ValueLine.matches)
 
   /** Each value a block of value lines names, with its text, in the block's order: a paragraph that
     * starts with a value's line must hold only values' lines, and any other paragraph, which must
