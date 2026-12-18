@@ -17,6 +17,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.oracle.{
   Catalogue,
   ModuleRun,
+  Observed,
   Observer,
   OracleContainer,
   OracleModule,
@@ -69,11 +70,14 @@ object ScanOracle:
 
   private val NoTime = FiniteDuration(0, NANOSECONDS)
 
-  /** One module's outcome and how long its observation and its judgement took. */
+  /** One module's outcome, how long its observation and its judgement took, and its newer prop
+    * values ([[NewerValues]]; none for a module not observed).
+    */
   private final case class Judged(
       outcome: ModuleOutcome,
       observing: FiniteDuration,
-      probing: FiniteDuration
+      probing: FiniteDuration,
+      newer: Vector[NewerValue]
   )
 
   /** The seeding and every module's outcome. */
@@ -122,7 +126,7 @@ object ScanOracle:
     val file = directory.resolve(FileName)
     // Kept here, so that a run blocked after the seeding started still writes the gaps it recorded.
     val attempts = SeedAttempts.tolerant(log)
-    scan(log, attempts, runId) match
+    scan(log, attempts, runId, directory) match
       case Left(blocked) =>
         remove(report)
         ScanJson.write(
@@ -141,7 +145,7 @@ object ScanOracle:
         s"target/version-scan/$version/$FileName: blocked at ${blocked.layer} (${blocked.step})"
       case Right(scanned) =>
         val seeded = scanned.seeded
-        val runs = scanned.modules.collect { case Judged(ModuleOutcome.Observed(run), _, _) =>
+        val runs = scanned.modules.collect { case Judged(ModuleOutcome.Observed(run), _, _, _) =>
           run
         }
         val outcome = OracleRun.conclude(
@@ -160,6 +164,15 @@ object ScanOracle:
             scanned.modules.map(_.probing).foldLeft(NoTime)(_ + _),
             seeded.waits
           )
+        )
+        // After the report, which clears its folder.
+        NewerValues.write(
+          report.resolve(NewerValues.FileName),
+          ScanPropValues.available(directory),
+          scanned.modules.collect {
+            case Judged(ModuleOutcome.Observed(run), _, _, newer) if newer.nonEmpty =>
+              run.module.path -> newer
+          }.toMap
         )
         ScanJson.write(
           file,
@@ -190,23 +203,26 @@ object ScanOracle:
       s"findings, $stale stale entries; seeding ${scanned.seeding.toSeconds} s"
 
   /** The readers, the seeder and the tolerant seeding, each a step whose failure blocks the run;
-    * then every module judged on its own.
+    * then every module judged on its own, the prop values the version in `directory` lists beyond
+    * 1.43's asked too ([[ScanPropValues.newer]]).
     */
   private def scan(
       log: ExchangeLog,
       attempts: SeedAttempts,
-      runId: String
+      runId: String,
+      directory: Path
   ): Either[Blocked, Scanned] =
     for
       readers <- step(log, ReadersStep)(OracleContainer.readers(log))
       seeder <- step(log, SeederStep)(OracleContainer.seeder(log, attempts))
       seeding <- step(log, SeedingStep)(timed(seeder.seed(runId)))
     yield
-      val observer = Observer(readers)
+      val newer = ScanPropValues.newer(directory)
+      val observer = Observer.forScan(readers, newer)
       Scanned(
         seeding.value,
         seeding.took,
-        OracleModules.all.map(judged(log, observer, seeding.value))
+        OracleModules.all.map(judged(log, observer, newer, seeding.value))
       )
 
   private def step[A](log: ExchangeLog, name: String)(work: => A): Either[Blocked, A] =
@@ -226,11 +242,15 @@ object ScanOracle:
         )
 
   /** The module's units, its observation and its judgement against the unchanged tables, as in the
-    * strict run ([[OracleRun.judge]]); any non-fatal failure is the module's alone.
+    * strict run ([[OracleRun.judge]]); any non-fatal failure is the module's alone. The judgement
+    * takes the observation without the newer prop values ([[NewerValues.split]]), so the verdict is
+    * what it would be without them; the run's facts are then taken from every answer, so the module
+    * files and schemas carry the keys the newer values brought.
     */
   private def judged(
       log: ExchangeLog,
       observer: Observer,
+      newer: OracleModule => Vector[String],
       seeded: Seeded
   )(module: OracleModule): Judged =
     val before = log.last
@@ -238,17 +258,25 @@ object ScanOracle:
     Try {
       val units = module.units(seeded)
       val observing = timed(observer.observe(module, seeded))
+      val split = NewerValues.split(observing.value)
       val probing = timed(
         OracleRun.judge(
           module,
           units,
-          observing.value,
+          split.rated,
           seeded,
           OracleTable.entries,
           OracleRefusals.entries
         )
       )
-      Judged(ModuleOutcome.Observed(probing.value), observing.took, probing.took)
+      val observed =
+        Observed(module.path, module.rows, observing.value.answers, seeded, module.maps)
+      Judged(
+        ModuleOutcome.Observed(probing.value.copy(observed = observed)),
+        observing.took,
+        probing.took,
+        NewerValues.of(newer(module), split.newerRefusals, observed)
+      )
     }.recover { case error =>
       val exchange = log.since(before)
       Judged(
@@ -259,7 +287,8 @@ object ScanOracle:
           exchange
         ),
         FiniteDuration(System.nanoTime - started, NANOSECONDS),
-        NoTime
+        NoTime,
+        Vector.empty
       )
     }.get
 
