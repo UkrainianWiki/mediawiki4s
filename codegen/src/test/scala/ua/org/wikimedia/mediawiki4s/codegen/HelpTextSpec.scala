@@ -10,19 +10,6 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
 
   private def doc(wikitext: String): String = HelpText.scaladoc(HelpText.parse(wikitext), _ => None)
 
-  /** How many times longer than plain text of its length a pathological text may take to parse, and
-    * the slack added for a short run: far above a linear reading, far below a quadratic one at the
-    * sizes of `Pathological`.
-    */
-  private val PlainRatio = 20.0
-  private val SlackSeconds = 1.0
-  private val NanosPerSecond = 1e9
-
-  private def seconds(work: => Any): Double =
-    val started = System.nanoTime()
-    work: Unit
-    (System.nanoTime() - started) / NanosPerSecond
-
   /** Every string of the recorded wikitext help pass (`help/wikitext.json`). */
   private lazy val recordedTexts: Vector[String] =
     val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
@@ -226,13 +213,11 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     it should s"read $name in about the time of plain text of the same length" in {
       val plain = "a" * text.length
       HelpText.parse(plain): Unit
-      val plainSeconds = seconds(HelpText.parse(plain))
-      val started = System.nanoTime()
-      val parsed = HelpText.parse(text)
-      val textSeconds = (System.nanoTime() - started) / NanosPerSecond
+      val (_, plainSeconds) = Timing.timed(HelpText.parse(plain))
+      val (parsed, seconds) = Timing.timed(HelpText.parse(text))
       parsed.blocks.size shouldBe (if paragraph then 1 else 0)
-      withClue(s"$name: $textSeconds s against $plainSeconds s for plain text: ") {
-        textSeconds should be < PlainRatio * plainSeconds + SlackSeconds
+      withClue(s"$name: $seconds s against $plainSeconds s for plain text: ") {
+        seconds should be < Timing.bound(plainSeconds)
       }
     }
   }
