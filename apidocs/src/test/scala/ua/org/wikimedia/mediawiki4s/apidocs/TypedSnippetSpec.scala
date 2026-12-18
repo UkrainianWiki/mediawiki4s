@@ -16,6 +16,8 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   private val kept = SnippetOptions(comments = false, redactSecrets = false, typed = true)
   private val ImportCategoryMembers =
     "// import ua.org.wikimedia.mediawiki4s.modules.CategoryMembers"
+  private val ImportEdit = "// import ua.org.wikimedia.mediawiki4s.modules.Edit"
+  private val ImportPurge = "// import ua.org.wikimedia.mediawiki4s.modules.Purge"
 
   private def request(query: String): ApiRequest = Query.request(query, docs).get
 
@@ -29,7 +31,8 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
 
   private val listQuery = "action=query&list=categorymembers&cmtitle=Category:Physics"
   private val revisionsQuery =
-    "action=query&prop=revisions&titles=API|Main%20Page&rvslots=*&rvprop=timestamp|user|comment|content"
+    "action=query&prop=revisions&titles=API|Main%20Page&rvslots=*" +
+      "&rvprop=timestamp|user|comment|content"
   private val generatorQuery =
     "action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info"
   private val redirectsQuery = "action=query&prop=langlinks&titles=Main%20Page&redirects="
@@ -88,7 +91,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       "wiki.query.pageIds(Seq(1L, 2L)).prop(Info()).pages.all"
     call("action=query&prop=categories&revids=7") shouldBe
       "wiki.query.revIds(Seq(7L)).prop(Categories()).pages.all"
-    typed("action=query&prop=info&pageids=x") shouldBe Left(NotTyped.QueryParameter("pageids"))
+    typed("action=query&prop=info&pageids=x") shouldBe Left(NotTyped.StrayParameter("pageids"))
   }
 
   it should "include the selections without a prop value beside the chosen ones" in {
@@ -162,7 +165,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
 
   it should "have no typed form for an empty page set" in {
     for wire <- Vector("titles", "pageids", "revids") do
-      typed(s"action=query&prop=info&$wire=") shouldBe Left(NotTyped.QueryParameter(wire))
+      typed(s"action=query&prop=info&$wire=") shouldBe Left(NotTyped.StrayParameter(wire))
   }
 
   it should "leave out the library's own parameters" in {
@@ -201,7 +204,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     typed(unknownPropQuery) shouldBe
       Left(NotTyped.NoSelection("query+revisions", Set("ids", "nosuchprop")))
     typed(pageSetGeneratorQuery) shouldBe Left(NotTyped.PageSetWithGenerator)
-    typed(listRedirectsQuery) shouldBe Left(NotTyped.QueryParameter("redirects"))
+    typed(listRedirectsQuery) shouldBe Left(NotTyped.StrayParameter("redirects"))
     typed(mixedQuery) shouldBe Left(NotTyped.Mixed)
     typed(unreadableQuery) shouldBe Left(NotTyped.Unreadable("query+siteinfo"))
     typed(packQuery) shouldBe Left(NotTyped.NoBinding("wbgetentities"))
@@ -215,12 +218,12 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     typed("action=query&prop=pageimages&titles=X") shouldBe
       Left(NotTyped.NoBinding("query+pageimages"))
     typed("action=query&list=allpages&uselang=en") shouldBe
-      Left(NotTyped.QueryParameter("uselang"))
+      Left(NotTyped.StrayParameter("uselang"))
     typed("action=query&prop=info&titles=X&indexpageids=") shouldBe
-      Left(NotTyped.QueryParameter("indexpageids"))
-    typed("action=query&prop=&titles=X") shouldBe Left(NotTyped.QueryParameter("prop"))
+      Left(NotTyped.StrayParameter("indexpageids"))
+    typed("action=query&prop=&titles=X") shouldBe Left(NotTyped.StrayParameter("prop"))
     typed("action=query&prop=info&titles=X&redirects=no") shouldBe
-      Left(NotTyped.QueryParameter("redirects"))
+      Left(NotTyped.StrayParameter("redirects"))
     typed("action=query&list=search") shouldBe Left(NotTyped.NotBuildable("query+search"))
     typed(
       "action=query&prop=revisions&titles=X&rvprop=content&rvcontentformat-main=text/x-wiki"
@@ -253,9 +256,8 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     ) shouldBe
       "wiki.call(Edit(EditParams().title(\"Test\").summary(\"test summary\")" +
       ".text(\"article content\").baserevid(1234567L)))"
-    typed(
-      "action=edit&title=Test&text=x&token=123ABC"
-    ).toOption.get.linesIterator.toVector.head shouldBe "// import ua.org.wikimedia.mediawiki4s.modules.Edit"
+    typed("action=edit&title=Test&text=x&token=123ABC").map(_.linesIterator.toVector.head) shouldBe
+      Right(ImportEdit)
     call(
       "action=move&from=Badtitle&to=Goodtitle&token=123ABC&reason=Misspelled%20title&movetalk="
     ) shouldBe
@@ -263,7 +265,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       ".movetalk()))"
   }
 
-  it should "write a purge of titles with the variadic setter, and no typed form with a generator" in {
+  it should "write a purge's titles with the variadic setter, and no typed generator" in {
     call("action=purge&titles=Main%20Page|API") shouldBe
       "wiki.call(Purge(PurgeParams().titles(\"Main Page\", \"API\")))"
     typed("action=purge&generator=allpages&gapnamespace=0&gaplimit=10") shouldBe
@@ -294,6 +296,13 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       "ExpandTemplatesParams(\"{{Example}}\")))"
   }
 
+  it should "carry a name the docs lack in an action's request with param, not drop it" in {
+    call("action=edit&title=X&foo=bar&token=123ABC") shouldBe
+      "wiki.call(Edit(EditParams().title(\"X\").param(\"foo\", ParamValue.Single(\"bar\"))))"
+    typed("action=edit&title=X&foo=bar").map(_.linesIterator.toVector.head) shouldBe
+      Right(ImportEdit)
+  }
+
   it should "give the reason an action's call stays raw" in {
     typed("action=parse&page=Example") shouldBe Left(NotTyped.NoDefault("parse"))
     typed("action=expandtemplates&text=x") shouldBe Left(NotTyped.NoDefault("expandtemplates"))
@@ -302,7 +311,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     typed("action=compare&fromrev=1&torev=2&slots=main") shouldBe
       Left(NotTyped.Refused("compare", "slots"))
     typed("action=edit&title=Test&text=x&uselang=en&token=123ABC") shouldBe
-      Left(NotTyped.QueryParameter("uselang"))
+      Left(NotTyped.StrayParameter("uselang"))
     typed("action=login&lgname=ExampleUser&lgpassword=x&lgtoken=x") shouldBe
       Left(NotTyped.NoBinding("login"))
     typed("action=emailuser&target=ExampleUser&text=x&token=123ABC") shouldBe
@@ -352,11 +361,10 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       .get
       .linesIterator
       .toVector
-    lines shouldBe Vector(
-      "// import ua.org.wikimedia.mediawiki4s.modules.Purge",
-      lines.last
-    )
+    lines should have size 2
+    lines.head shouldBe ImportPurge
     lines.last should startWith("wiki.call(Purge(PurgeParams().titles(\"Main Page\"))) // ")
+    lines.last.length should be > "wiki.call(Purge(PurgeParams().titles(\"Main Page\"))) // ".length
   }
 
   "NotTyped" should "say each reason in one line" in {
@@ -364,7 +372,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       NotTyped.UnknownAction("x"),
       NotTyped.NoBinding("query+x"),
       NotTyped.Mixed,
-      NotTyped.QueryParameter("x"),
+      NotTyped.StrayParameter("x"),
       NotTyped.PageSetWithGenerator,
       NotTyped.NoSelection("query+x", Set("a", "b")),
       NotTyped.NoDefault("query+x"),

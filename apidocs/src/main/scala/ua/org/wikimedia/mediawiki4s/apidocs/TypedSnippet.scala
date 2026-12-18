@@ -116,18 +116,13 @@ private[apidocs] object TypedSnippet:
       pairs: Pairs,
       options: SnippetOptions
   ): Either[NotTyped, String] =
-    def owned(owner: Owner): Pairs = pairs.filter((name, _) => layout.ownerOf(name).contains(owner))
-    val actionPairs = owned(actionOwner)
+    val actionPairs = owned(layout, pairs)(actionOwner)
     // A parameter that selects submodules (`purge`'s `generator`) brings modules the call's params
     // do not carry.
     val selecting =
       actionPairs.exists((name, _) => actionOwner.lookup(name).exists(_.doc.submodules))
     for
-      _ <- layout.main.toVector
-        .flatMap(owned)
-        .headOption
-        .map((name, _) => NotTyped.QueryParameter(name))
-        .toLeft(())
+      _ <- stray(mainPairs(layout, pairs)).toLeft(())
       _ <- Either.cond(!selecting && layout.selected.isEmpty, (), NotTyped.Mixed)
       written <- module(actionOwner, Place.Action, actionPairs)
     yield header(Vector(written)) + callCode(written, options)
@@ -145,11 +140,11 @@ private[apidocs] object TypedSnippet:
       pairs: Pairs,
       options: SnippetOptions
   ): Either[NotTyped, String] =
-    def owned(owner: Owner): Pairs = pairs.filter((name, _) => layout.ownerOf(name).contains(owner))
     def selected(by: String): Vector[Owner] = layout.selected.filter(_.selectedBy.contains(by))
-    val actionPairs = owned(actionOwner)
+    val ownedBy = owned(layout, pairs)
+    val actionPairs = ownedBy(actionOwner)
     // A selecting parameter that selects nothing, and `redirects` with a value, would be dropped.
-    val stray = layout.main.toVector.flatMap(owned) ++ actionPairs.filterNot((name, value) =>
+    val strays = mainPairs(layout, pairs) ++ actionPairs.filterNot((name, value) =>
       (Selecting(name) && valuesOf(value).nonEmpty) || PageSets.contains(name) ||
         (name == RedirectsName && value == ParamValue.Flag)
     )
@@ -159,17 +154,17 @@ private[apidocs] object TypedSnippet:
     val singles = selected(MetaName) ++ selected(ListName)
     val generator = selected(GeneratorName).headOption
     for
-      _ <- stray.headOption.map((name, _) => NotTyped.QueryParameter(name)).toLeft(())
+      _ <- stray(strays).toLeft(())
       _ <- unknownModule(layout, actionPairs).toLeft(())
       written <-
         if singles.nonEmpty then
           singles match
             case Vector(single) if props.isEmpty && generator.isEmpty && pageSet.isEmpty =>
-              alone(single, owned(single), redirects, options)
+              alone(single, ownedBy(single), redirects, options)
             case _ => Left(NotTyped.Mixed)
         else if pageSet.nonEmpty && generator.nonEmpty then Left(NotTyped.PageSetWithGenerator)
         else if pageSet.isEmpty && generator.isEmpty then Left(NotTyped.Mixed)
-        else pages(pageSet, generator, props, redirects, owned, options)
+        else pages(pageSet, generator, props, redirects, ownedBy, options)
     yield written
 
   /** The first value of a selecting parameter (`prop`, `list`, `meta`, `generator`) that selects no
@@ -191,17 +186,16 @@ private[apidocs] object TypedSnippet:
       redirects: Boolean,
       options: SnippetOptions
   ): Either[NotTyped, String] =
-    val place = if owner.selectedBy.contains(MetaName) then Place.Call else Place.List
+    val meta = owner.selectedBy.contains(MetaName)
     for
-      _ <- Either.cond(!redirects, (), NotTyped.QueryParameter(RedirectsName))
-      written <- module(owner, place, pairs)
+      _ <- Either.cond(!redirects, (), NotTyped.StrayParameter(RedirectsName))
+      written <- module(owner, if meta then Place.Call else Place.List, pairs)
     yield
       val help = if options.comments then Snippet.comment(written.help) else ""
-      val code = place match
-        case Place.Call            => callCode(written, options)
-        case _ if options.comments => s"wiki.pager(${written.text})$help\n${Snippet.Indent}.all"
-        case Place.List | Place.Prop | Place.Generator | Place.Action =>
-          s"wiki.pager(${written.text}).all"
+      val code =
+        if meta then callCode(written, options)
+        else if options.comments then s"wiki.pager(${written.text})$help\n${Snippet.Indent}.all"
+        else s"wiki.pager(${written.text}).all"
       header(Vector(written)) + code
 
   /** A query of pages: its page set or generator, its prop modules, `.redirects()`, `.pages.all`.
@@ -255,9 +249,9 @@ private[apidocs] object TypedSnippet:
             Vector.empty
           )
         )
-        .toRight(NotTyped.QueryParameter(name))
+        .toRight(NotTyped.StrayParameter(name))
     case _ =>
-      Left(NotTyped.QueryParameter(pageSet.drop(1).headOption.fold(Titles)((name, _) => name)))
+      Left(NotTyped.StrayParameter(pageSet.drop(1).headOption.fold(Titles)((name, _) => name)))
 
   // A module as its binding's call
 
@@ -442,6 +436,18 @@ private[apidocs] object TypedSnippet:
     case EntryForm.Empty | EntryForm.Params | EntryForm.Named(_) => false
 
   // Shared pieces
+
+  /** The pairs of `owner` in the request's layout. */
+  private def owned(layout: Layout, pairs: Pairs)(owner: Owner): Pairs =
+    pairs.filter((name, _) => layout.ownerOf(name).contains(owner))
+
+  /** The pairs of the main module (`uselang`), which no typed call carries. */
+  private def mainPairs(layout: Layout, pairs: Pairs): Pairs =
+    layout.main.toVector.flatMap(owned(layout, pairs))
+
+  /** The first of `strays`, as the parameter the typed call has no place for. */
+  private def stray(strays: Pairs): Option[NotTyped] =
+    strays.headOption.map((name, _) => NotTyped.StrayParameter(name))
 
   /** A parameter's unprefixed name in its module. */
   private def unprefixed(owner: Owner, wire: String): String =

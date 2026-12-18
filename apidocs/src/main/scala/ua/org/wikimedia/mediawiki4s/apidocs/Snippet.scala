@@ -99,12 +99,13 @@ object Snippet:
       */
     case Mixed
 
-    /** A parameter of the `query` action or of the main module (`uselang`, in a query or in an
-      * action's call) that the typed call has no place for: one other than the page set, the
-      * modules it selects and `redirects` (which only a query of pages takes), a second page set,
-      * or a page id that is not a number.
+    /** A parameter the typed call has no place for: a parameter of the main module (`uselang`), in
+      * a query or in an action's call; or one of the `query` action other than the page set, the
+      * modules it selects and `redirects` (which only a query of pages takes), such as
+      * `indexpageids`, a selecting parameter that selects nothing, an empty page set, a second page
+      * set, or a page id that is not a number.
       */
-    case QueryParameter(wire: String)
+    case StrayParameter(wire: String)
 
     /** A generator beside an explicit page set (`titles`, `pageids` or `revids`). */
     case PageSetWithGenerator
@@ -147,7 +148,7 @@ object Snippet:
       case UnknownAction(action)     => s"the docs do not know the action ${literal(action)}"
       case NoBinding(path)           => s"no typed binding of core takes ${literal(path)} here"
       case Mixed                     => "the request's modules do not join in one typed call"
-      case QueryParameter(wire)      => s"a typed call has no place for ${literal(wire)}"
+      case StrayParameter(wire)      => s"a typed call has no place for ${literal(wire)}"
       case PageSetWithGenerator      => "a generator beside an explicit page set"
       case NoSelection(path, values) =>
         s"no selection of $path sends exactly ${values.toVector.sorted.map(literal).mkString(", ")}"
