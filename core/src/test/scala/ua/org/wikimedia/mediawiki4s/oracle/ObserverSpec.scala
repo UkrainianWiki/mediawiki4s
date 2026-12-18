@@ -93,6 +93,35 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
       .map(_.shape) should not contain Shape.NewerPropValue(Restricted)
   }
 
+  it should "ask a fixed row's newer value alone on its unit's request, by its prop parameter" in {
+    Observer.plan(
+      siteInfo,
+      seeded,
+      Reader.Anonymous,
+      Vector.empty,
+      Vector(Sbom),
+      Vector.empty
+    ) shouldBe
+      Vector(
+        Planned(Shape.Unit(Claims.Row), siteInfoRequest, Observer.FixedProps),
+        Planned(
+          Shape.NewerPropValue(Sbom),
+          siteInfoRequest.param(SiProp, Multi(Seq(Sbom))),
+          Set(Sbom)
+        )
+      )
+  }
+
+  it should "ask no newer value of a fixed row whose 1.43 snapshot has no prop parameter" in {
+    val paramInfo = siteInfo.copy(
+      path = ParamInfoPath,
+      units = _ => Vector(ClaimUnit(ParamInfoPath, Claims.Row, None, siteInfoRequest, _ => ()))
+    )
+    Observer
+      .plan(paramInfo, seeded, Reader.Sysop, Vector.empty, Vector(Sbom), Vector.empty)
+      .map(_.shape) shouldBe Vector(Shape.Unit(Claims.Row))
+  }
+
   it should "give a fixed row's answers one empty value and a baseline none" in {
     val planned =
       Observer.plan(fixed, seeded, Reader.Anonymous, Vector.empty, Vector.empty, Documented)
@@ -259,6 +288,54 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
       )
       error.code shouldBe code
       backend.assertExhausted()
+  }
+
+  it should "refuse, never fail on, a newer value's internal error or failed read" in {
+    val stuck = """{"continue":{"sicontinue":"1"},"query":{}}"""
+    val cases = Seq(
+      Vector(Step.api(SiteInfoNewer*)(Reply.json(failure("internal_api_error_TypeError")))) ->
+        "internal_api_error_TypeError",
+      // A continuation that does not advance: the observer's IllegalStateException.
+      Vector(
+        Step.api(SiteInfoNewer*)(Reply.json(stuck)),
+        Step.api(SiteInfoNewer :+ ("sicontinue" -> "1")*)(Reply.json(stuck))
+      ) -> "IllegalStateException"
+    )
+    for (steps, code) <- cases do
+      val backend = ScriptedBackend.sync(Step.api(SiteInfoUnit*)(Reply.json(Answered)) +: steps*)
+      val observation = scanObserver(Reader.Anonymous -> wiki(backend)).observe(siteInfo, seeded)
+      observation.answers.map(_.shape) shouldBe Vector(Shape.Unit(Claims.Row))
+      observation.refusals shouldBe Vector(
+        Refusal(
+          SiteInfoPath,
+          Reader.Anonymous,
+          Shape.NewerPropValue(Sbom),
+          siteInfoRequest.param(SiProp, Multi(Seq(Sbom))),
+          code
+        )
+      )
+      backend.assertExhausted()
+  }
+
+  it should "still fail on a newer value's failed assertion" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(SiteInfoUnit*)(Reply.json(Answered)),
+      Step.api(SiteInfoNewer*)(Reply.json(failure("assertnameduserfailed")))
+    )
+    val error = intercept[ApiError](
+      scanObserver(Reader.Anonymous -> wiki(backend)).observe(siteInfo, seeded)
+    )
+    error.code shouldBe "assertnameduserfailed"
+    backend.assertExhausted()
+  }
+
+  it should "still fail on an internal error of a request that is not a newer value's" in {
+    val backend =
+      ScriptedBackend.sync(Step.api(SiteInfoUnit*)(Reply.json(failure("internal_api_error_X"))))
+    intercept[ApiError](
+      scanObserver(Reader.Anonymous -> wiki(backend)).observe(siteInfo, seeded)
+    ).code shouldBe "internal_api_error_X"
+    backend.assertExhausted()
   }
 
   "Observer.shadowOf" should "send no shadow for a baseline, which asks no module" in {
@@ -430,6 +507,34 @@ object ObserverSpec:
     units = _ => Vector(ClaimUnit(Path, Claims.Row, None, unitRequest, _ => ())),
     baseline = _ => None
   )
+
+  private val SiteInfoPath = "query+siteinfo"
+  private val ParamInfoPath = "paraminfo"
+
+  /** siteinfo's prop parameter, as its 1.43 snapshot names it. */
+  private val SiProp = "siprop"
+  private val Sbom = "sbom"
+
+  private val siteInfoRequest =
+    ApiRequest("query", "meta" -> Multi(Seq("siteinfo")), SiProp -> Multi(Seq("general")))
+
+  /** A fixed row of a call, siteinfo's: one unit and nothing else. */
+  private val siteInfo = fixed.copy(
+    path = SiteInfoPath,
+    rows = None,
+    units = _ => Vector(ClaimUnit(SiteInfoPath, Claims.Row, None, siteInfoRequest, _ => ())),
+    baseline = _ => None
+  )
+
+  private val SiteInfoUnit = Vector("action" -> "query", "meta" -> "siteinfo", SiProp -> "general")
+  private val SiteInfoNewer = Vector("action" -> "query", "meta" -> "siteinfo", SiProp -> Sbom)
+
+  private def failure(code: String): String =
+    s"""{"errors":[{"code":"$code","text":"Failed.","module":"main"}]}"""
+
+  /** An observer that asks [[Sbom]] as a newer value of every module. */
+  private def scanObserver(readers: (Reader, Wiki[Identity])*): Observer =
+    new Observer(readers.toMap, _ => Vector.empty, _ => Vector(Sbom), _ => Vector.empty)
 
   private def wiki(backend: ScriptedBackend[Identity]): Wiki[Identity] =
     Wiki(TestWiki.config, backend)

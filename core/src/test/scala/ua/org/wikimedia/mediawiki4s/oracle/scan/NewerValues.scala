@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.oracle.scan
 
 import java.nio.file.Path
 
+import scala.util.control.NonFatal
+
 import ua.org.wikimedia.mediawiki4s.api.Pipeline
 import ua.org.wikimedia.mediawiki4s.oracle.{
   Accepted,
@@ -59,7 +61,9 @@ object NewerValues:
   /** The module judged as in the strict run ([[OracleRun.judge]]) on the observation without the
     * newer values ([[split]]), so its verdict, its refusals and its `observation` are what they
     * would be without them; its `observed` is then taken from every answer, so the module files and
-    * schemas carry the keys the newer values brought. Beside it, each of `newer` ([[of]]).
+    * schemas carry the keys the newer values brought. Beside it, each of `newer` ([[of]]). Building
+    * these two is [[reported]]: should it throw, the module keeps its rated run and records no
+    * newer value.
     */
   def rate(
       module: OracleModule,
@@ -72,11 +76,22 @@ object NewerValues:
   ): (run: ModuleRun, newer: Vector[NewerValue]) =
     val parts = split(observation)
     val judged = OracleRun.judge(module, units, parts.rated, seeded, table, expected)
-    val observed = Observed(module.path, module.rows, observation.answers, seeded, module.maps)
-    (
-      run = judged.copy(observed = observed),
-      newer = of(newer, parts.newerAnswers, parts.newerRefusals, observed)
-    )
+    reported(judged) {
+      val observed = Observed(module.path, module.rows, observation.answers, seeded, module.maps)
+      (
+        run = judged.copy(observed = observed),
+        newer = of(newer, parts.newerAnswers, parts.newerRefusals, observed)
+      )
+    }
+
+  /** `build`, the run with every answer's keys and the newer values; the rated `judged` with no
+    * newer value when building them throws, so that they never change a module's outcome.
+    */
+  def reported(judged: ModuleRun)(
+      build: => (run: ModuleRun, newer: Vector[NewerValue])
+  ): (run: ModuleRun, newer: Vector[NewerValue]) =
+    try build
+    catch case NonFatal(_) => (run = judged, newer = Vector.empty)
 
   /** Whether the answer carries an [[Unrecognized]] warning, read by its code alone, as
     * [[ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable]] reads it; never its text.
@@ -86,8 +101,9 @@ object NewerValues:
       .messages(answer.serverBody.objOpt.flatMap(_.get("warnings")))
       .exists(_.code == Unrecognized)
 
-  /** Each of `newer`, in its order, with its codes by reader (a refusal's, or [[Unrecognized]] for
-    * an answer that carried that warning) and the keys it brought.
+  /** Each of `newer` that was asked (it has an answer or a refusal; a value never sent is left out,
+    * never read as answered by every reader), in its order, with its codes by reader (a refusal's,
+    * or [[Unrecognized]] for an answer that carried that warning) and the keys it brought.
     */
   def of(
       newer: Vector[String],
@@ -95,7 +111,8 @@ object NewerValues:
       newerRefusals: Seq[Refusal],
       observed: Observed
   ): Vector[NewerValue] =
-    newer.map { value =>
+    val asked = (newerAnswers.map(_.shape) ++ newerRefusals.map(_.shape)).toSet
+    newer.filter(value => asked(Shape.NewerPropValue(value))).map { value =>
       val shape = Shape.NewerPropValue(value)
       val warned = newerAnswers
         .filter(answer => answer.shape == shape && unrecognized(answer))

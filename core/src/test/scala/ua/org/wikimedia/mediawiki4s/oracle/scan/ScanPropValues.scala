@@ -4,6 +4,8 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 
+import scala.util.Try
+
 import ua.org.wikimedia.mediawiki4s.oracle.OracleModule
 import ua.org.wikimedia.mediawiki4s.oracle.OracleModules
 
@@ -24,11 +26,29 @@ object ScanPropValues:
     Files.isRegularFile(directory.resolve(Paraminfo).resolve(Manifest))
 
   /** The module's prop values in the version's crawl, without its internal ones, that 1.43's lack,
-    * in the file's order; empty without a file, a prop parameter or a binding.
+    * in the file's order. 1.43's are, for a module of a selection, those the oracle asks
+    * ([[OracleModules.propValues]]); for a fixed row, its 1.43 snapshot's
+    * ([[OracleModules.snapshotPropValues]]). Empty without a file, and for a module whose 1.43
+    * snapshot has no prop parameter.
     */
   def newer(directory: Path)(module: OracleModule): Vector[String] =
-    val known = OracleModules.propValues(module).toSet
-    scanned(directory, module.path).filterNot(known.contains)
+    val known =
+      if module.propParameter.isDefined then Some(OracleModules.propValues(module))
+      else OracleModules.snapshotPropValues(module.path)
+    known.fold(Vector.empty[String])(values =>
+      scanned(directory, module.path).filterNot(values.toSet.contains)
+    )
+
+  /** Every module's newer values ([[newer]]) by path, read once before the modules are observed;
+    * None when the crawl's manifest is missing or a file cannot be read (a malformed file), so the
+    * run asks no newer value and its `newer-values.json` says `paraminfo: false`.
+    */
+  def read(
+      directory: Path,
+      modules: Vector[OracleModule]
+  ): Option[Map[String, Vector[String]]] =
+    if !available(directory) then None
+    else Try(modules.map(module => module.path -> newer(directory)(module)).toMap).toOption
 
   private def scanned(directory: Path, path: String): Vector[String] =
     val file = directory.resolve(Paraminfo).resolve(Modules).resolve(s"$path.json")

@@ -82,7 +82,8 @@ class NewerValuesSpec extends AnyFlatSpec with Matchers:
       refusal(Reader.Sysop, Shape.NewerPropValue("gone"), Unrecognized),
       refusal(Reader.Suppressor, Shape.NewerPropValue("gone"), Denied)
     )
-    NewerValues.of(Vector("b", "gone", "roles"), Vector.empty, refusals, observed) shouldBe Vector(
+    val answers = Vector(answer(Shape.NewerPropValue("roles"), Set("roles")))
+    NewerValues.of(Vector("b", "gone", "roles"), answers, refusals, observed) shouldBe Vector(
       NewerValue(
         "b",
         Map(Reader.Anonymous -> Denied),
@@ -98,6 +99,14 @@ class NewerValuesSpec extends AnyFlatSpec with Matchers:
         Vector.empty
       ),
       NewerValue("roles", Map.empty, Vector("query.pages[].revisions[].roles"))
+    )
+  }
+
+  it should "not record a value that was never asked: neither answered nor refused" in {
+    val observed = Observed(Path, Map(facts("query.general.sbom", Set("sbom"))), Set.empty)
+    val answers = Vector(answer(Shape.NewerPropValue("asked"), Set("asked")))
+    NewerValues.of(Vector("asked", "sbom"), answers, Vector.empty, observed) shouldBe Vector(
+      NewerValue("asked", Map.empty, Vector.empty)
     )
   }
 
@@ -238,6 +247,58 @@ class NewerValuesSpec extends AnyFlatSpec with Matchers:
       ),
       NewerValue("gone", Map(Reader.Sysop -> Unrecognized), Vector.empty)
     )
+  }
+
+  it should "leave the verdict as it is when a newer value's request failed" in {
+    val unit = Answer(
+      Users,
+      Reader.Anonymous,
+      Shape.Unit("editcount"),
+      edits.request,
+      Set("editcount"),
+      users("editcount" -> ujson.Num(3))
+    )
+    // What the observer makes of a newer value's internal error and of an unreadable answer.
+    val failed = Vector("internal_api_error_DBQueryError", "DecodeError", "IllegalStateException")
+      .map(code =>
+        Refusal(Users, Reader.Sysop, Shape.NewerPropValue(code), usersRequest(code), code)
+      )
+    val without = Observation(Vector(unit), Vector.empty)
+    val rated = NewerValues.rate(
+      usersModule,
+      Vector(edits),
+      Observation(Vector(unit), failed),
+      failed.map(_.code),
+      seeded,
+      Seq.empty,
+      Seq.empty
+    )
+    val plain = OracleRun.judge(usersModule, Vector(edits), without, seeded, Seq.empty, Seq.empty)
+    rated.run.verdict shouldBe plain.verdict
+    rated.run.observation shouldBe without
+    rated.newer.map(_.refused) shouldBe failed.map(refusal => Map(refusal.reader -> refusal.code))
+  }
+
+  "reported" should "keep the rated run and record no newer values when building them throws" in {
+    val unit = Answer(
+      Users,
+      Reader.Anonymous,
+      Shape.Unit("editcount"),
+      edits.request,
+      Set("editcount"),
+      users("editcount" -> ujson.Num(3))
+    )
+    val plain = OracleRun.judge(
+      usersModule,
+      Vector(edits),
+      Observation(Vector(unit), Vector.empty),
+      seeded,
+      Seq.empty,
+      Seq.empty
+    )
+    val reported = NewerValues.reported(plain)(throw IllegalStateException("malformed answer"))
+    reported.run shouldBe plain
+    reported.newer shouldBe empty
   }
 
   "write" should "write sorted modules and values, and the paraminfo flag" in {

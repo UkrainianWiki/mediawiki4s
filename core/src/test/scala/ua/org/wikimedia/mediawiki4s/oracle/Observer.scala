@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
 import scala.annotation.tailrec
+import scala.util.control.NonFatal
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.ApiError
@@ -65,7 +66,8 @@ final class Observer(
     *     request's, its code after [[Observer.ShadowPrefix]].
     *
     * A failed assertion or an internal error of the server ([[Observer.fatal]]) is thrown: it fails
-    * the observation and is never a refusal.
+    * the observation and is never a refusal. A newer prop value's request is the exception: only
+    * its failed assertion is thrown, and any other failure is its refusal ([[Observer.tolerant]]).
     *
     * An answer's body therefore may hold [[Seeded.StateKey]]: [[Observed]] ignores it, and a body
     * given to [[Probe]] (which strips its samples) or read as the server's goes through
@@ -116,11 +118,15 @@ final class Observer(
         first <- pair(rows, shadow)
         body <- first.fold(again(rows, shadow))(Right(_))
       yield body
-    val outcome = for body <- (module.rows, Observer.shadowOf(module, planned)) match
+    def body: Either[String, ujson.Value] =
+      (module.rows, Observer.shadowOf(module, planned)) match
         case (Some(rows), Some(shadow)) => aligned(rows, shadow)
         case (Some(rows), None)         => answered(planned.request, "").map(seeded.keep(_, rows))
         case (None, _)                  => answered(planned.request, "")
-    yield Answer(module.path, reader, planned.shape, planned.request, planned.props, body)
+    val outcome = for kept <- planned.shape match
+        case Shape.NewerPropValue(_) => Observer.tolerant(body)
+        case _                       => body
+    yield Answer(module.path, reader, planned.shape, planned.request, planned.props, kept)
     outcome.left.map(Refusal(module.path, reader, planned.shape, planned.request, _))
 
 object Observer:
@@ -144,15 +150,30 @@ object Observer:
   /** What precedes the code of a [[Refusal]] of a shadow request (`shadow:permissiondenied`). */
   val ShadowPrefix = "shadow:"
 
+  /** The prefix of a failed assertion's code, which fails the observation in every request. */
+  private val AssertPrefix = "assert"
+
   /** The prefixes of the codes that fail the observation rather than refuse one request: a failed
     * assertion (`assertuserfailed`, `assertnameduserfailed`: the reader's session is lost, and
     * every later request would be refused, its goals passing on nothing) and an internal error of
     * the server.
     */
-  val FatalPrefixes: Vector[String] = Vector("assert", "internal_api_error")
+  val FatalPrefixes: Vector[String] = Vector(AssertPrefix, "internal_api_error")
 
   /** Whether the error fails the observation ([[FatalPrefixes]]). */
   def fatal(error: ApiError): Boolean = FatalPrefixes.exists(error.code.startsWith)
+
+  /** A newer prop value's outcome, which never fails the observation but by a failed assertion (the
+    * reader's session is lost): any other [[ApiError]] is a refusal with its code, an internal
+    * error's too, and any other non-fatal throw (an unreadable answer, a continuation past
+    * [[MaxSteps]]) a refusal with the exception class's simple name.
+    */
+  def tolerant(outcome: => Either[String, ujson.Value]): Either[String, ujson.Value] =
+    try outcome
+    catch
+      case error: ApiError if !error.code.startsWith(AssertPrefix) => Left(error.code)
+      case error: ApiError                                         => throw error
+      case NonFatal(error) => Left(error.getClass.getSimpleName)
 
   /** The props of an answer of a module without a prop parameter (a fixed row): one value. */
   val FixedProps: Set[String] = Set("")
@@ -182,7 +203,9 @@ object Observer:
 
   /** The requests of one reader, in order: the units, the AllValues request, each prop value alone
     * (on the AllValues request, so the binding's other parameters stay), the newer values alone
-    * (after them), the baseline and the examples. A `restrictedValues` value is not asked alone by
+    * (after them; a fixed row's on its unit's request, its prop parameter as its 1.43 snapshot
+    * names it, [[OracleModules.snapshotPropParameter]], set to the value, which is the answer's one
+    * prop value), the baseline and the examples. A `restrictedValues` value is not asked alone by
     * the anonymous reader (the server refuses it outright, and the AllValues request leaves it out
     * too); an `excludedValues` value is asked alone, and the server's refusal becomes a line of the
     * report.
@@ -197,24 +220,39 @@ object Observer:
   ): Vector[Planned] =
     def planned(shape: Shape, request: ApiRequest): Planned =
       Planned(shape, request, propsOf(module, request))
-    val units =
-      module.units(seeded).map(unit => planned(Shape.Unit(unit.label, unit.form), unit.request))
+    val claimUnits = module.units(seeded)
+    val units = claimUnits.map(unit => planned(Shape.Unit(unit.label, unit.form), unit.request))
     val all = module.allValues(seeded, reader)
     val alone = for
       request <- all.toVector
       wire <- module.propParameter.toVector
       value <- values.filterNot(restricted(module, reader))
     yield planned(Shape.PropValue(value), request.param(wire, Multi(Seq(value))))
-    val newerAlone = for
-      request <- all.toVector
-      wire <- module.propParameter.toVector
-      value <- newer.filterNot(restricted(module, reader))
-    yield planned(Shape.NewerPropValue(value), request.param(wire, Multi(Seq(value))))
+    val newerAlone = module.propParameter match
+      case Some(wire) =>
+        for
+          request <- all.toVector
+          value <- newer.filterNot(restricted(module, reader))
+        yield planned(Shape.NewerPropValue(value), request.param(wire, Multi(Seq(value))))
+      case None =>
+        for
+          unit <- claimUnits.find(rowUnit).toVector
+          wire <- OracleModules.snapshotPropParameter(module.path).toVector
+          value <- newer.filterNot(restricted(module, reader))
+        yield Planned(
+          Shape.NewerPropValue(value),
+          unit.request.param(wire, Multi(Seq(value))),
+          Set(value)
+        )
     val baseline = module.baseline(seeded).map(Planned(Shape.Baseline, _, Set.empty))
     val documented = examples.flatMap((index, example) =>
       Examples.request(module, seeded, example).map(planned(Shape.Example(index), _))
     )
     units ++ all.map(planned(Shape.AllValues, _)) ++ alone ++ newerAlone ++ baseline ++ documented
+
+  /** Whether the unit is a fixed row's own, of its main form. */
+  private def rowUnit(unit: ClaimUnit): Boolean =
+    unit.label == Claims.Row && unit.form == Shape.MainForm
 
   /** Whether the server refuses the value to the reader outright. */
   private def restricted(module: OracleModule, reader: Reader)(value: String): Boolean =

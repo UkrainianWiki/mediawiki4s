@@ -79,11 +79,14 @@ object ScanOracle:
       newer: Vector[NewerValue]
   )
 
-  /** The seeding and every module's outcome. */
+  /** The seeding, every module's outcome, and whether the version's crawl gave its newer prop
+    * values ([[ScanPropValues.read]]).
+    */
   private final case class Scanned(
       seeded: Seeded,
       seeding: FiniteDuration,
-      modules: Vector[Judged]
+      modules: Vector[Judged],
+      paraminfo: Boolean
   )
 
   def main(args: Array[String]): Unit =
@@ -167,7 +170,7 @@ object ScanOracle:
         // After the report, which clears its folder.
         NewerValues.write(
           report.resolve(NewerValues.FileName),
-          ScanPropValues.available(directory),
+          scanned.paraminfo,
           scanned.modules.collect {
             case Judged(ModuleOutcome.Observed(run), _, _, newer) if newer.nonEmpty =>
               run.module.path -> newer
@@ -203,7 +206,8 @@ object ScanOracle:
 
   /** The readers, the seeder and the tolerant seeding, each a step whose failure blocks the run;
     * then every module judged on its own, the prop values the version in `directory` lists beyond
-    * 1.43's asked too ([[ScanPropValues.newer]]).
+    * 1.43's asked too, read once before the modules are observed ([[ScanPropValues.read]]; none
+    * when they cannot be read).
     */
   private def scan(
       log: ExchangeLog,
@@ -216,12 +220,15 @@ object ScanOracle:
       seeder <- step(log, SeederStep)(OracleContainer.seeder(log, attempts))
       seeding <- step(log, SeedingStep)(timed(seeder.seed(runId)))
     yield
-      val newer = ScanPropValues.newer(directory)
+      val read = ScanPropValues.read(directory, OracleModules.all)
+      val newer: OracleModule => Vector[String] =
+        module => read.flatMap(_.get(module.path)).getOrElse(Vector.empty)
       val observer = Observer.forScan(readers, newer)
       Scanned(
         seeding.value,
         seeding.took,
-        OracleModules.all.map(judged(log, observer, newer, seeding.value))
+        OracleModules.all.map(judged(log, observer, newer, seeding.value)),
+        read.isDefined
       )
 
   private def step[A](log: ExchangeLog, name: String)(work: => A): Either[Blocked, A] =
