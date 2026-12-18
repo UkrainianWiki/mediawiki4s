@@ -10,6 +10,9 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
 
   private def doc(wikitext: String): String = HelpText.scaladoc(HelpText.parse(wikitext), _ => None)
 
+  /** Far above what a linear reading of the texts below takes, far below a quadratic one. */
+  private val LinearLimitSeconds = 5.0
+
   /** Every string of the recorded wikitext help pass (`help/wikitext.json`). */
   private lazy val recordedTexts: Vector[String] =
     val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
@@ -169,6 +172,23 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
       )
     )
     HelpText.parse("a <!-- never closed\n\nb").blocks should have size 2
+  }
+
+  it should "read runs of unclosed comments and links in linear time" in {
+    // Each opener used to look for its closer to the end of the text: quadratic in their number.
+    val runs = 200000
+    Vector("<!--", "[[", "[https://").foreach { opener =>
+      val started = System.nanoTime()
+      val parsed = HelpText.parse(opener * runs)
+      val seconds = (System.nanoTime() - started) / 1e9
+      withClue(s"$opener: $seconds s") {
+        parsed.blocks.map {
+          case DocBlock.Paragraph(parts) => parts
+          case DocBlock.Item(parts)      => parts
+        } shouldBe Vector(Vector(Inline.Text(opener * runs)))
+        seconds should be < LinearLimitSeconds
+      }
+    }
   }
 
   "withoutComments" should "drop closed comments left to right, an unclosed one only when asked" in {

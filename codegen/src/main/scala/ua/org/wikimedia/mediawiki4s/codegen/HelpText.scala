@@ -183,29 +183,43 @@ object HelpText:
       val done = if raw.isEmpty then acc else acc :+ Inline.Text(decode(raw.toString))
       raw.clear()
       done
+    val closers = Closers(
+      comment = text.lastIndexOf(CommentEnd),
+      link = text.lastIndexOf(LinkEnd),
+      bracket = text.lastIndexOf(ExternalEnd)
+    )
     @tailrec def scan(i: Int, raw: StringBuilder, acc: Vector[Inline]): Vector[Inline] =
       if i >= text.length then withText(acc, raw)
       else
-        step(text, i) match
+        step(text, i, closers) match
           case Some(Step(next, pieces)) => scan(next, raw, withText(acc, raw) ++ pieces)
           case None                     => scan(i + 1, raw.append(text.charAt(i)), acc)
     merge(scan(0, new StringBuilder, Vector.empty))
 
+  /** Where the last closer of each kind starts in a text, -1 for none: a construct opened at `i` is
+    * closed only when its closer starts at `i` or later, which is asked without searching, so a run
+    * of unclosed openers is read in linear time.
+    */
+  private final case class Closers(comment: Int, link: Int, bracket: Int)
+
+  private val LinkEnd = "]]"
+  private val ExternalEnd = "]"
+
   /** The construct that starts at `i`, `None` when the character is plain text. */
-  private def step(text: String, i: Int): Option[Step] =
+  private def step(text: String, i: Int, closers: Closers): Option[Step] =
     val c = text.charAt(i)
     val tag = TagPattern.matcher(text).region(i, text.length)
-    if text.startsWith(Comment, i) && text.indexOf(CommentEnd, i) >= 0 then
+    if text.startsWith(Comment, i) && closers.comment >= i then
       Some(Step(text.indexOf(CommentEnd, i) + CommentEnd.length, Vector.empty))
     else if c == '<' && tag.lookingAt() then
       Some(tagStep(text, tag.group(Slash), tag.group(Name), tag.end()))
-    else if text.startsWith("[[", i) && text.indexOf("]]", i + Brackets) >= 0 then
-      val end = text.indexOf("]]", i + Brackets)
+    else if text.startsWith("[[", i) && closers.link >= i + Brackets then
+      val end = text.indexOf(LinkEnd, i + Brackets)
       Some(Step(end + Brackets, Vector(wikiLink(text.substring(i + Brackets, end)))))
     else if c == '[' && (text.startsWith("[http://", i) || text.startsWith("[https://", i))
-      && text.indexOf(']', i) >= 0
+      && closers.bracket >= i
     then
-      val end = text.indexOf(']', i)
+      val end = text.indexOf(ExternalEnd, i)
       Some(Step(end + 1, Vector(externalLink(text.substring(i + 1, end)))))
     else if c == '\'' then Some(quoteStep(text, i))
     else None
