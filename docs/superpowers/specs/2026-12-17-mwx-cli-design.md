@@ -216,6 +216,9 @@ mwx edit title=Sandbox text="test" summary="mwx test" --confirm
   `continue` object of the request whose answer was being read, plus the number of its rows already
   given (`{"continue": {...}, "skip": k}`), so a resume asks that answer again and skips `k`. *(My
   call: the whole `continue` object alone would lose the rest of a response cut by `--rows`.)*
+  *(Amended: the token also carries `read`, a digest of the wiki, the account, the action, the
+  parameters and the row mode, `{"continue": {...}, "read": "…", "skip": k}`, so a token of another
+  read is refused before anything is sent: issue #36.)*
 - Errors and diagnostics go to stderr; stdout holds only rows, so `mwx … | jq` works.
 
 ### Troubleshooting tools
