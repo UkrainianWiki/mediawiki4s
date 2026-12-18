@@ -102,9 +102,10 @@ object Snippet:
     /** A parameter the typed call has no place for: a parameter of the main module (`uselang`), in
       * a query or in an action's call; or one of the `query` action other than the page set, the
       * modules it selects and `redirects` (which only a query of pages takes), such as
-      * `indexpageids`, a selecting parameter that selects nothing, an empty page set, a page set
-      * that names a page twice (the engine sends each once), a second page set, or a page id that
-      * is not a number.
+      * `indexpageids`, a selecting parameter that selects nothing or names a module twice
+      * (`list=allpages|allpages`; the call selects each once), an empty page set, a page set that
+      * names a page twice (the engine sends each once), a second page set, or a page id that is not
+      * a number.
       */
     case StrayParameter(wire: String)
 

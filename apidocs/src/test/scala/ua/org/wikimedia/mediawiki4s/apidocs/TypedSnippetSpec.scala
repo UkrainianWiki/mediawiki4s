@@ -174,6 +174,14 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       typed(s"action=query&prop=info&$wire=$value") shouldBe Left(NotTyped.StrayParameter(wire))
   }
 
+  it should "have no typed form for a selector that names a module twice, which the call sends once" in {
+    typed("action=query&list=allpages|allpages") shouldBe Left(NotTyped.StrayParameter("list"))
+    typed("action=query&meta=siteinfo|siteinfo") shouldBe Left(NotTyped.StrayParameter("meta"))
+    typed("action=query&titles=A&prop=info|info") shouldBe Left(NotTyped.StrayParameter("prop"))
+    typed("action=query&list=allpages").isRight shouldBe true
+    typed("action=query&titles=A&prop=info").isRight shouldBe true
+  }
+
   it should "compare an addition's value as sent, its values in order" in {
     typed("action=query&meta=userinfo&uiprop=ratelimits|groups|rights") shouldBe
       Left(NotTyped.Changed("query+userinfo", "uiprop"))

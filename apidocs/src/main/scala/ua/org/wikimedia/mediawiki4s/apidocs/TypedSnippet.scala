@@ -143,9 +143,11 @@ private[apidocs] object TypedSnippet:
     def selected(by: String): Vector[Owner] = layout.selected.filter(_.selectedBy.contains(by))
     val ownedBy = owned(layout, pairs)
     val actionPairs = ownedBy(actionOwner)
-    // A selecting parameter that selects nothing, and `redirects` with a value, would be dropped.
+    // A selecting parameter that selects nothing, and `redirects` with a value, would be dropped;
+    // one that names a module twice would be sent with each once (`Layout` keeps one owner each).
     val strays = mainPairs(layout, pairs) ++ actionPairs.filterNot((name, value) =>
-      (Selecting(name) && valuesOf(value).nonEmpty) || PageSets.contains(name) ||
+      (Selecting(name) && valuesOf(value).nonEmpty &&
+        valuesOf(value).distinct == valuesOf(value)) || PageSets.contains(name) ||
         (name == RedirectsName && value == ParamValue.Flag)
     )
     val pageSet = actionPairs.filter((name, _) => PageSets.contains(name))
