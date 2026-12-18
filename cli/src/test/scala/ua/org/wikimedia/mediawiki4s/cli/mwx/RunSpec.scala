@@ -1251,6 +1251,52 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     }
   }
 
+  /** A stream whose every write fails, calling `onWrite` first. */
+  private def failingWith(onWrite: () => Unit): PrintStream =
+    PrintStream(
+      new OutputStream:
+        def write(b: Int): Unit =
+          onWrite()
+          throw IOException("closed")
+      ,
+      true,
+      StandardCharsets.UTF_8
+    )
+
+  it should "exit with the signal's status when a stop and a failed stdout come together" in {
+    // The press before stdout fails (as the request goes out), or after it (on the failed write,
+    // still inside the read's window): at a JSON-lines row, or at the end, where a table writes
+    // the rows it held.
+    val orders = Vector("signal first", "stdout first")
+    for
+      signal <- Vector(ExitStatus.Interrupted, ExitStatus.Terminated)
+      order <- orders
+      format <- Vector("jsonl", "table")
+    do
+      val stop = StopSignal()
+      val pressed = AtomicBoolean(false)
+      def press(): Unit =
+        if !pressed.getAndSet(true) then stop.stopIfWriting(signal) shouldBe true
+      val err = ByteArrayOutputStream()
+      val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, None)))
+      val backend = if order == orders.head then Probe(scripted, () => press()) else scripted
+      val out = if order == orders.head then failing else failingWith(() => press())
+      val status = Run.line(
+        Vector("query", "list=allpages", "--all", "-o", format),
+        anonymous,
+        streams(out, PrintStream(err, true, StandardCharsets.UTF_8)),
+        backend,
+        Facts.default,
+        stop
+      )
+      scripted.assertExhausted()
+      withClue(s"$signal, $order, $format: ") {
+        pressed.get shouldBe true
+        status shouldBe signal
+        lines(err) shouldBe Vector("0 rows", Run.OutputLost)
+      }
+  }
+
   it should "keep a failed read's status and print no token when stdout fails at the end" in {
     val err = ByteArrayOutputStream()
     val backend = ScriptedBackend.sync(
