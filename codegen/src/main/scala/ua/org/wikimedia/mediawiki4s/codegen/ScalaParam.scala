@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
-import ScalaText.code
-import ScalaText.define
+import ScalaText.{code, define}
 
 /** A required argument of `apply`: its declaration, its entry in the initial parameters, and its
   * `@param` line for the scaladoc of `apply` when the help describes it.

@@ -781,17 +781,23 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     val bare = render(action("bare")).source
     bare should not include "ParamMeta"
     bare should include("parameters = Vector.empty")
-    // One import a line, as OrganizeImports has them.
+    // One line a package, as OrganizeImports (groupedImports = Merge) has them.
     bare should include(
-      "import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup\n" +
-        "import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta\n" +
-        "import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport\n"
+      "import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamsSupport}\n"
     )
-    bare.linesIterator.filter(_.startsWith("import")).filter(_.contains("{")) shouldBe empty
     out("query+oldlist").source should include(
-      "import ua.org.wikimedia.mediawiki4s.modules.ParamMeta\n" +
-        "import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport\n"
+      "import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, " +
+        "ParamsSupport}\n"
     )
+  }
+
+  it should "import one name plainly, several in braces and more than five as a wildcard" in {
+    val pkg = "ua.org.wikimedia.mediawiki4s.api"
+    Renderer.importOf(pkg, Vector.empty) shouldBe None
+    Renderer.importOf(pkg, Vector("ApiRequest")) shouldBe Some(s"import $pkg.ApiRequest")
+    Renderer.importOf(pkg, Vector("A", "B", "C", "D", "E")) shouldBe
+      Some(s"import $pkg.{A, B, C, D, E}")
+    Renderer.importOf(pkg, Vector("A", "B", "C", "D", "E", "F")) shouldBe Some(s"import $pkg.*")
   }
 
   it should "sample every setter once in the example" in {

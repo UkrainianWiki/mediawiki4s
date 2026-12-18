@@ -1,17 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
-import java.io.IOException
-import java.io.UncheckedIOException
+import java.io.{IOException, UncheckedIOException}
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import java.time.LocalDate
-import java.util.Arrays
-import java.util.Locale
 import java.util.regex.Pattern
+import java.util.{Arrays, Locale}
 
-import scala.collection.immutable.SortedMap
-import scala.collection.immutable.TreeSet
+import scala.collection.immutable.{SortedMap, TreeSet}
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 

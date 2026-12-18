@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
-import java.net.URI
-import java.net.URLDecoder
+import java.net.{URI, URLDecoder}
 import java.nio.charset.StandardCharsets
 import java.util.Locale
 

@@ -2,9 +2,7 @@ package ua.org.wikimedia.mediawiki4s.codegen
 
 import java.io.IOException
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.Path
-import java.nio.file.StandardCopyOption
+import java.nio.file.{Files, Path, StandardCopyOption}
 import java.time.LocalDate
 
 import scala.jdk.CollectionConverters.*

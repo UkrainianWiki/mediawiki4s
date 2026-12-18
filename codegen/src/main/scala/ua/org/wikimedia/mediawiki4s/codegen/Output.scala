@@ -1,11 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.LinkOption
-import java.nio.file.Path
-import java.util.Arrays
-import java.util.Locale
+import java.nio.file.{Files, LinkOption, Path}
+import java.util.{Arrays, Locale}
 
 import scala.collection.immutable.SortedMap
 import scala.jdk.CollectionConverters.*
