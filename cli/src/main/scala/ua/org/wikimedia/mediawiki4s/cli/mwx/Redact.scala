@@ -77,22 +77,63 @@ private[mediawiki4s] object Redact:
       }
       .mkString(PairSeparator)
 
-  /** A JSON value with every value under a key that is a secret by name (`ApiRequest.isSecret`, at
-    * any depth) as `<redacted>`: a scalar replaced, an object or a list kept with each scalar
-    * inside it replaced (`tokens` keeps its keys, `csrftoken` among them, and hides their values).
-    * The rows of a read and the bodies of a trace go through it.
+  /** A JSON value with every secret value as `<redacted>`, keeping every key and their order. A key
+    * that is a secret by name (`ApiRequest.isSecret`) makes everything under it secret, at any
+    * depth: a scalar (a string, a number, a boolean) there is hidden, an object or a list walked, a
+    * list's elements held by the list's key. Under a secret key one thing is shown: inside an
+    * AuthManager field descriptor ([[fieldDescriptor]]: an object whose `type` is one of
+    * AuthManager's field types and that has a `label`), the scalar values of its description keys
+    * ([[Describing]], exactly so spelt), so the description of `authmanagerinfo`'s `password` field
+    * reads and its `value` does not; any other object under a secret key shows nothing. Outside a
+    * secret key, `tokentype` (exactly so) holding a scalar names a kind of token and is shown;
+    * every other secret name is a secret key. `null` hides nothing and is kept. The rows of a read
+    * and the bodies of a trace go through it.
     */
-  def json(value: ujson.Value): ujson.Value = json(value, hidden = false)
+  def json(value: ujson.Value): ujson.Value = json(value, secret = false)
 
-  private def json(value: ujson.Value, hidden: Boolean): ujson.Value = value match
-    case ujson.Obj(items) =>
+  private def json(value: ujson.Value, secret: Boolean): ujson.Value = value match
+    case obj @ ujson.Obj(items) =>
+      val descriptor = secret && fieldDescriptor(obj)
       // Through an iterator: the map of `items` would not keep the keys' order.
       ujson.Obj.from(items.iterator.map { (key, inner) =>
-        key -> json(inner, hidden || ApiRequest.isSecret(key))
+        val shown =
+          if secret then descriptor && Describing(key) && !isContainer(inner)
+          else !secretKey(key, inner)
+        key -> json(inner, !shown)
       })
-    case ujson.Arr(items) => ujson.Arr.from(items.map(json(_, hidden)))
-    case _ if hidden      => ujson.Str(ApiRequest.Redacted)
+    case ujson.Arr(items) => ujson.Arr.from(items.map(json(_, secret)))
+    case ujson.Null       => ujson.Null
+    case _ if secret      => ujson.Str(ApiRequest.Redacted)
     case other            => other
+
+  private def isContainer(value: ujson.Value): Boolean = value match
+    case _: ujson.Obj | _: ujson.Arr => true
+    case _                           => false
+
+  /** The keys of an AuthManager field descriptor whose scalar values describe the input. */
+  private val Describing = Set("type", "label", "help", "optional", "sensitive", "skippable")
+
+  /** AuthManager's field types (`AuthenticationRequest::getFieldInfo`), a descriptor's `type`. */
+  private val FieldTypes =
+    Set("string", "password", "select", "checkbox", "multibutton", "button", "hidden", "null")
+
+  private val TypeKey = "type"
+  private val LabelKey = "label"
+
+  /** Whether an object under a secret key is an AuthManager field descriptor: its `type` is one of
+    * [[FieldTypes]] and it has a `label`.
+    */
+  private def fieldDescriptor(obj: ujson.Obj): Boolean =
+    obj.value.get(TypeKey).flatMap(_.strOpt).exists(FieldTypes) && obj.value.contains(LabelKey)
+
+  /** The one secret name outside a secret key that names a kind of token, not a token. */
+  private val KindName = "tokentype"
+
+  /** Whether a JSON key outside a secret key is a secret by name ([[json]]'s rule): `tokentype`
+    * holding a scalar is not.
+    */
+  private def secretKey(key: String, inner: ujson.Value): Boolean =
+    ApiRequest.isSecret(key) && !(key == KindName && !isContainer(inner))
 
   /** A failure shown by its class alone (its message may name a request's address or values): the
     * simple name, or the full name of a class that has none (an anonymous one).

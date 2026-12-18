@@ -120,6 +120,7 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     candidates(Vector.empty, "--tr") should contain allOf ("--trace", "--trace=bodies")
     candidates(inQuery, "--tr") should contain("--trace")
     candidates(inQuery, "--wi") shouldBe Vector("--wiki")
+    candidates(Vector.empty, "--ve") shouldBe Vector("--version")
   }
 
   it should "offer the aliases after --wiki and the formats after -o" in {

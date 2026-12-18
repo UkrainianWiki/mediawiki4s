@@ -756,9 +756,39 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     HelpFilter.namesAccount("Special:Contributions/Example?target=SomeRealName") shouldBe true
   }
 
-  it should "read a link opener before many log pages in linear time" in {
+  it should "read a log page after an interwiki or language prefix or a space as inside the link" in {
+    val named = Vector(
+      "[[w:Special:Log/block SomeRealName]]",
+      "[[:w:en:Special:Log/block SomeRealName]]",
+      "[[ w : Special:Log/block SomeRealName|the log]]",
+      "[[zh-min-nan:Special:Log/block SomeRealName]]",
+      "[[_Special:Log/block SomeRealName]]",
+      "[[w:_Special:Log/block SomeRealName]]",
+      "[[\u00a0Special:Log/block SomeRealName]]",
+      "[[w:\u00a0Special:Log/block SomeRealName]]",
+      "[[w_:+Special:Log/block SomeRealName]]"
+    )
+    val placeholders = Vector(
+      "[[w:Special:Log/block]]",
+      "[[w:en:Special:Log/block|the log]]",
+      "see w:Special:Log/block for details",
+      "[[w:Example]] Special:Log/block for details",
+      "[[w:Special:Log/block/Example]]"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
+  it should "read a link opener before many log pages in about the time of plain text" in {
     val text = "x " * 50000 + "[[Special:Log/block]] " * 4000
-    HelpFilter.namesAccount(text) shouldBe false
+    val plain = "x " * (text.length / 2)
+    HelpFilter.namesAccount(plain) shouldBe false
+    val (_, plainSeconds) = Timing.timed(HelpFilter.namesAccount(plain))
+    val (named, seconds) = Timing.timed(HelpFilter.namesAccount(text))
+    named shouldBe false
+    withClue(s"$seconds s against $plainSeconds s for plain text: ") {
+      seconds should be < Timing.bound(plainSeconds)
+    }
   }
 
   it should "drop an example whose query holds an entity the filter does not know" in {

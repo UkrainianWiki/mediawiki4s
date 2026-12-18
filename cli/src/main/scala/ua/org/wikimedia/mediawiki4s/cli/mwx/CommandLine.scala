@@ -65,6 +65,7 @@ private[mediawiki4s] object CommandLine:
       noLogin: Boolean,
       unknown: Boolean,
       help: Boolean,
+      version: Boolean,
       words: List[String]
   )
 
@@ -104,6 +105,7 @@ private[mediawiki4s] object CommandLine:
         flag(Options.NoLogin),
         flag(Options.Unknown),
         flag(Options.Help),
+        flag(Options.Version),
         words
       ).mapN(Given.apply)
     )
@@ -205,7 +207,8 @@ private[mediawiki4s] object CommandLine:
       confirm = read.confirm,
       noLogin = read.noLogin,
       unknown = read.unknown,
-      help = read.help
+      help = read.help,
+      version = read.version
     )
 
   private def commandOf(

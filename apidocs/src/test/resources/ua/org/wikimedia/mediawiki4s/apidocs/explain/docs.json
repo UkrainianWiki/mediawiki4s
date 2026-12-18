@@ -19,7 +19,7 @@
      "argumentPosition": null,
      "default": "plain",
      "deprecated": false,
-     "description": null,
+     "description": [{"p": [{"t": "How to list, I.E. Plain or fancy. The rest is not shown."}]}],
      "enum": {
       "internalValues": [
        "internal"
@@ -68,7 +68,7 @@
      "argumentPosition": null,
      "default": null,
      "deprecated": false,
-     "description": null,
+     "description": [{"p": [{"t": "How many to list, e.g. Ten or fewer. The rest is not shown."}]}],
      "enum": null,
      "highLimit": null,
      "highMax": 100,

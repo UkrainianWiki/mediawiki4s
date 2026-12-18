@@ -71,7 +71,8 @@ private[mediawiki4s] object Rows:
   /** Reads the rows of `request` in `mode`, giving each to `emit` once its answer is complete (a
     * response; for [[RowMode.Pages]] the responses up to `batchcomplete`), as far as `extent` says.
     *
-    * With `resume` the read starts at its `continue` keys and skips its first `skip` rows. It ends:
+    * With `resume` the read starts at its `continue` keys and skips its first `skip` rows; every
+    * token is one of `tokens`, which names the read. It ends:
     *   - at the end of the result: `Right(None)`;
     *   - at the extent: the token of the answer cut, with the rows of it given, or of the next
     *     request when the answer was given whole: `Right(Some(token))`;
@@ -87,6 +88,7 @@ private[mediawiki4s] object Rows:
       mode: RowMode,
       extent: Extent,
       resume: Option[ResumeToken],
+      tokens: ResumeToken.Read,
       stop: StopSignal,
       emit: ujson.Value => Unit
   ): Either[(Throwable, ResumeToken), Option[ResumeToken]] =
@@ -124,7 +126,7 @@ private[mediawiki4s] object Rows:
 
     @tailrec
     def loop(start: Option[Continuation], skip: Int, emitted: Int): Ended =
-      val token = ResumeToken.at(start, skip)
+      val token = tokens.at(start, skip)
       if stop.requested then Right(Some(token))
       else
         answer(start) match
@@ -135,12 +137,12 @@ private[mediawiki4s] object Rows:
             val shown = fresh.take(room - emitted)
             shown.foreach(emit)
             val total = emitted + shown.size
-            if shown.size < fresh.size then Right(Some(ResumeToken.at(start, skip + shown.size)))
+            if shown.size < fresh.size then Right(Some(tokens.at(start, skip + shown.size)))
             else
               next match
                 case None                                                     => Right(None)
                 case Some(_) if extent == Extent.FirstAnswer || total >= room =>
-                  Right(Some(ResumeToken.at(next, 0)))
+                  Right(Some(tokens.at(next, 0)))
                 case Some(_) => loop(next, 0, total)
 
     val start = resume.flatMap(_.continuation)
