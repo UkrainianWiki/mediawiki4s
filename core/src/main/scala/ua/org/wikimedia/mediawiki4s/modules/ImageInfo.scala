@@ -6,7 +6,7 @@ import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.imageinfo.{ExtMetadataValue, MetadataItem}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{FileVersionRecord, Sha1, Visibility}
 import ua.org.wikimedia.mediawiki4s.title.Title
 
@@ -107,9 +107,19 @@ object ImageInfo:
       : Fields["commonmetadata" *: EmptyTuple, Option[Vector[MetadataItem]] *: EmptyTuple] =
     optional[Vector[MetadataItem]]("commonmetadata")
 
+  /** A file's extended metadata, by name. Older versions write an empty one as `[]`, PHP's empty
+    * array not marked as a map (the version scan saw it on MediaWiki 1.31 and 1.35, not from 1.39
+    * on), which is read as an empty map, as [[BindingSupport.answerObjectOf]] reads it.
+    */
   val extmetadata
       : Fields["extmetadata" *: EmptyTuple, Option[Map[String, ExtMetadataValue]] *: EmptyTuple] =
-    optional[Map[String, ExtMetadataValue]]("extmetadata")
+    optional[Map[String, ExtMetadataValue]]("extmetadata")(using extmetadataEntries)
+
+  private def extmetadataEntries: FieldReader[Map[String, ExtMetadataValue]] = value =>
+    upickle.default.read[Map[String, ExtMetadataValue]](
+      BindingSupport.answerObjectOf(value, "extmetadata"),
+      trace = false
+    )
 
   val archivename: Fields["archivename" *: EmptyTuple, Option[String] *: EmptyTuple] =
     optional[String]("archivename")

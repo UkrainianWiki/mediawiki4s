@@ -174,6 +174,27 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     read[MetadataItem](ujson.read("""{"name": "n"}""")) shouldBe MetadataItem("n", ujson.Null)
   }
 
+  it should "read an empty extmetadata sent as [] (MediaWiki 1.31 and 1.35) as an empty map" in {
+    val backend = ScriptedBackend.sync(
+      ii("File:A.jpg", "iiprop" -> "extmetadata")(
+        Reply.json(
+          """{"batchcomplete":true,"query":{"pages":[{"pageid":1001,"ns":6,""" +
+            """"title":"File:A.jpg","imageinfo":[{"extmetadata":[]}]}]}}"""
+        )
+      )
+    )
+    wiki(backend).query
+      .titles(Seq("File:A.jpg"))
+      .prop(ImageInfo(ImageInfo.extmetadata))
+      .pages
+      .all
+      .match
+        case Vector(Found(_, _, _, p, _)) =>
+          p.imageinfo.map(_.extmetadata) shouldBe Vector(Some(Map.empty))
+        case other => fail(s"not one found file: $other")
+    backend.assertExhausted()
+  }
+
   it should "give None, never a sentinel, for what the server leaves out" in {
     val i = first(ImageInfo.archivename ++ ImageInfo.uploadwarning, "archivename|uploadwarning")
     i.archivename shouldBe None
