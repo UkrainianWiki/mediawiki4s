@@ -49,6 +49,15 @@ object RevisionDelete:
 
   private val OnlyRestricted = "revdelete-only-restricted"
 
+  /** A revision's hidden text. */
+  private val TextHidden = "texthidden"
+
+  /** A file version's hidden file. */
+  private val ContentHidden = "contenthidden"
+
+  /** A log entry's hidden action. */
+  private val ActionHidden = "actionhidden"
+
   private def flag(item: ujson.Value, key: String): Boolean =
     item.obj.get(key).exists(_.boolOpt.contains(true))
 
@@ -59,7 +68,7 @@ object RevisionDelete:
       item("id").num.toLong,
       ok,
       errors,
-      flag(item, "texthidden"),
+      flag(item, TextHidden) || flag(item, ContentHidden) || flag(item, ActionHidden),
       flag(item, "commenthidden"),
       flag(item, "userhidden")
     )

@@ -12,7 +12,8 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
   *   the message codes of the refusal (such as `revdelete-hide-current`); the messages' text is not
   *   kept, since it may quote the item
   * @param textHidden
-  *   the item's text (or file) is hidden now
+  *   the item's content is hidden now: a revision's text (`texthidden`), a file version's file
+  *   (`contenthidden`) or a log entry's action (`actionhidden`)
   * @param commentHidden
   *   the item's edit summary is hidden now
   * @param userHidden
