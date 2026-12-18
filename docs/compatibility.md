@@ -47,7 +47,7 @@ These wait for a breaking version: a removed or renamed module, method or enum c
 - Some optional parameters of the writes are newer than 1.35, and fail only when a caller sets them: `delete`'s `deletetalk` (1.38), `undelete`'s `undeletetalk` (1.39), and `edit`'s `returnto`, `returntoquery` and `returntoanchor` (1.41).
 - Differences the bindings absorb: `imageinfo` sends an empty `extmetadata` as `[]` on 1.35 (read as an empty map); `logevents` never sends `revid` on 1.35 and 1.39 (the field is an `Option`); `imageinfo`'s `iiurlwidth` has a maximum of 2560 from 1.45; 1.47 and 1.48 send keys that no field reads, which are ignored.
 - Below 1.35 the bindings break: on 1.32 to 1.34 `compare` has no `prop=timestamp` and `alldeletedrevisions` is refused on 1.32 and 1.33; before 1.32 there are no `rvslots`, `arvslots` and `adrslots`, so revisions' content is not read; 1.27 and 1.28 have no `errorformat`, and 1.27 has no `assertuser`, which the pipeline and the session send with every request.
-- W3Techs counted at least 76.5% of MediaWiki sites on 1.35 or later on 18 December 2026. It is a lower bound: W3Techs' per-site versions lag the sites' upgrades (a site it lists on 1.32 runs 1.35), and wikis upgrade but do not go back. `docs/version-scan/census.md` has the sources.
+- W3Techs (<https://w3techs.com/technologies/details/cm-mediawiki/1>) counted at least 76.5% of MediaWiki sites on 1.35 or later on 18 December 2026. It is a lower bound: W3Techs' per-site versions lag the sites' upgrades (it lists UESP on 1.32, <https://w3techs.com/sites/info/uesp.net>, which runs 1.35, <https://en.uesp.net/wiki/Special:Version>), and wikis upgrade but do not go back. `docs/version-scan/census.md` has the sources.
 
 ## Platforms
 
