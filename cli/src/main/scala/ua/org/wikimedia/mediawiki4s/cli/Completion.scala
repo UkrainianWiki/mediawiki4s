@@ -33,20 +33,40 @@ object Completion:
       case Shell.Fish => fish(fn, program)
 
   /** Bash splits the line at `=`, `|` and `:` (but not inside quotes), so the stub reads the words
-    * again from the line up to the cursor, from the program's own word on (after a `;`, `&&`, `||`,
-    * `|` or `&`), and takes from each candidate what precedes the last of those marks in the word:
-    * what bash replaces is only the part after it. A word that starts with a quote is one word to
-    * bash, so its candidates keep the quote and nothing is trimmed. In a word with a quote that
-    * opens later (`rvprop='ids|con`), bash replaces what follows the quote, where `=`, `|` and `:`
-    * break nothing: each candidate loses what precedes the quote (`rvprop=`), the program having
-    * read the word without it. No candidate is expanded as a pattern.
+    * again from the line up to the cursor, split at a space or a tab outside quotes and not escaped
+    * by a backslash (a quoted value keeps its blanks, and each word its quotes and backslashes as
+    * typed), from the program's own word on (after a `;`, `&&`, `||`, `|` or `&`), and takes from
+    * each candidate what precedes the last of those marks in the word: what bash replaces is only
+    * the part after it. A word that starts with a quote is one word to bash, so its candidates keep
+    * the quote and nothing is trimmed. In a word with a quote that opens later (`rvprop='ids|con`),
+    * bash replaces what follows the quote, where `=`, `|` and `:` break nothing: each candidate
+    * loses what precedes the quote (`rvprop=`), the program having read the word without it. No
+    * candidate is expanded as a pattern.
     */
   private def bash(fn: String, program: String): String =
     s"""$fn() {
-       |  local line="$${COMP_LINE:0:COMP_POINT}" all words cur trim quote candidate prev i
-       |  local start=0 noglob=
-       |  IFS=' ' read -ra all <<< "$$line"
-       |  [[ "$$line" == *[[:space:]] ]] && all+=("")
+       |  local line="$${COMP_LINE:0:COMP_POINT}" all=() words cur trim quote candidate prev i
+       |  local start=0 noglob= word= open= inquote= c
+       |  for ((i = 0; i < $${#line}; i++)); do
+       |    c="$${line:i:1}"
+       |    if [[ "$$c" == '\\' && "$$inquote" != "'" ]]; then
+       |      word+="$${line:i:2}"
+       |      open=1
+       |      i=$$((i + 1))
+       |    elif [[ -n "$$inquote" ]]; then
+       |      [[ "$$c" == "$$inquote" ]] && inquote=
+       |      word+="$$c"
+       |    elif [[ "$$c" == [[:blank:]] ]]; then
+       |      [[ -n "$$open" ]] && all+=("$$word")
+       |      word=
+       |      open=
+       |    else
+       |      [[ "$$c" == [\\'\\"] ]] && inquote="$$c"
+       |      word+="$$c"
+       |      open=1
+       |    fi
+       |  done
+       |  all+=("$$word")
        |  for ((i = 1; i < $${#all[@]}; i++)); do
        |    prev="$${all[i-1]}"
        |    if [[ "$${all[i]}" == "$program" ]] && [[ "$$prev" == "&&" || "$$prev" == "||" ||

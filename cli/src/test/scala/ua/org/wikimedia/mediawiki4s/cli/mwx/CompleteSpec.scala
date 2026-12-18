@@ -302,6 +302,20 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "call:__complete bash 3 mwx query title=mwx qu\n"
   }
 
+  it should "split the line at a tab as at a space, but not inside quotes" in {
+    needBash()
+    bashRun("mwx\tqu", "query") shouldBe
+      BashRun("call:__complete bash 1 mwx qu\n", Vector("query"))
+    bashRun("mwx query\tlist=categorymembers\t", "x").call shouldBe
+      "call:__complete bash 3 mwx query list=categorymembers \n"
+    bashRun("mwx query cmtitle='a\tb", "x").call shouldBe
+      "call:__complete bash 2 mwx query cmtitle='a\tb\n"
+    bashRun("mwx query cmtitle=\"a b", "x").call shouldBe
+      "call:__complete bash 2 mwx query cmtitle=\"a b\n"
+    bashRun("mwx query cmtitle=it\\'s cm", "x").call shouldBe
+      "call:__complete bash 3 mwx query cmtitle=it\\'s cm\n"
+  }
+
   it should "not expand a candidate as a pattern" in {
     needBash()
     bashRun("mwx ", "*").replies shouldBe Vector("*")
