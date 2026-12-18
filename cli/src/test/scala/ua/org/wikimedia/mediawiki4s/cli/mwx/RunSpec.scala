@@ -1058,6 +1058,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val none = ScriptedBackend.sync()
     val refused = run(anonymous, none, "validatepassword", "--resume", token)
     refused.status shouldBe ExitStatus.Usage
+    refused.io.errText shouldBe Vector("mwx: " + ResumeToken.OtherRead.message)
     none.sent shouldBe empty
   }
 
@@ -1320,11 +1321,15 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   /** A stream whose every write fails, calling `onWrite` first. */
-  private def failingWith(onWrite: () => Unit): PrintStream =
+  /** A stdout every write to which fails, calling `onWrite` at its `at`-th write (1 is the first):
+    * a failing line ends at its first byte, so that is the `at`-th line written.
+    */
+  private def failingWith(at: Int, onWrite: () => Unit): PrintStream =
+    val writes = AtomicInteger(0)
     PrintStream(
       new OutputStream:
         def write(b: Int): Unit =
-          onWrite()
+          if writes.incrementAndGet() == at then onWrite()
           throw IOException("closed")
       ,
       true,
@@ -1332,14 +1337,16 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
 
   it should "exit with the signal's status when a stop and a failed stdout come together" in {
-    // The press before stdout fails (as the request goes out), or after it (on the failed write,
-    // still inside the read's window): at a JSON-lines row, or at the end, where a table writes
-    // the rows it held.
+    // The press before stdout fails (as the request goes out), or after it has failed: on the
+    // second failed line, still inside the read's window (a CSV's header then its first row, a
+    // table's header then its rule at the end, where it writes the rows it held).
     val orders = Vector("signal first", "stdout first")
+    val formats =
+      Map(orders.head -> Vector("jsonl", "table"), orders.last -> Vector("csv", "table"))
     for
       signal <- Vector(ExitStatus.Interrupted, ExitStatus.Terminated)
       order <- orders
-      format <- Vector("jsonl", "table")
+      format <- formats(order)
     do
       val stop = StopSignal()
       val pressed = AtomicBoolean(false)
@@ -1348,7 +1355,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       val err = ByteArrayOutputStream()
       val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, None)))
       val backend = if order == orders.head then Probe(scripted, () => press()) else scripted
-      val out = if order == orders.head then failing else failingWith(() => press())
+      val out = if order == orders.head then failing else failingWith(2, () => press())
       val status = Run.line(
         Vector("query", "list=allpages", "--all", "-o", format),
         anonymous,
