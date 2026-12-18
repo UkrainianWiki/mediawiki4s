@@ -310,7 +310,9 @@ and a blank line are skipped; an error names the line number.
    an example left out because it names an account that is not a placeholder is right, but an
    account name that reached a help file is a bug of `HelpFilter` (in
    `codegen/src/main/scala/ua/org/wikimedia/mediawiki4s/codegen/Help.scala`): fix the filter and
-   record again, never the file. A non-empty `droppedKeys` in the manifest means that MediaWiki added a key the snapshot
+   record again, never the file. A new entry of `unpairedHelp` fails `UnpairedHelpSpec`, and an
+   entry it lists that the recording paired fails it as stale: fix the pairing in `Help.scala`, or
+   give the entry its reason in the spec's table. A non-empty `droppedKeys` in the manifest means that MediaWiki added a key the snapshot
    does not know (`module:{key}` or `parameter:{key}`): decide in
    `codegen/src/main/scala/ua/org/wikimedia/mediawiki4s/codegen/Snapshot.scala` whether it is kept
    (`ModuleKeys`, `ParameterKeys`) or dropped, and record again.

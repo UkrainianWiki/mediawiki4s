@@ -40,11 +40,13 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     edit(reply)
     reply
 
-  /** A reply whose wikitext description of `param` has one more paragraph than its raw messages. */
+  /** A reply whose wikitext description of `param` has a stray line at the start of its value
+    * block, so that no paragraph after the plain text starts with a value's line.
+    */
   private def replyWithBlankLineIn(path: String, param: String): HelpReply =
     changed(path) { reply =>
       val text = parameter(reply.wikitext, param)
-      text("description") = text("description").str.replaceFirst(" ", "\n\n")
+      text("description") = text("description").str.replaceFirst("\n\n;", "\n\nA stray line.\n;")
     }
 
   "fromReply" should "pair each value of cmprop with its own text" in {
@@ -100,12 +102,234 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     unpaired shouldBe Vector("query+samples:prop")
   }
 
-  it should "list a plain parameter whose message holds several paragraphs" in {
+  it should "pair a plain parameter's one message with its whole text, whatever its paragraphs" in {
     val (help, unpaired) = fromRaw(replyOf("edit"))
-    unpaired shouldBe Vector("edit:summary", "edit:appendtext")
+    unpaired shouldBe empty
     val summary = help.parameters.toMap.apply("summary").description.get
     summary.text should startWith("Edit summary.\n\n")
     summary.messages.map(_.key) shouldBe Vector("apihelp-edit-param-summary")
+  }
+
+  it should "list a plain parameter of two messages whose text has three paragraphs" in {
+    val reply = changed("query+samples") { reply =>
+      val raw = parameter(reply.raw, "title")
+      raw("description") = ujson.Arr(raw("description")(0), raw("description")(0))
+      parameter(reply.wikitext, "title")("description") = "One.\n\nTwo.\n\nThree."
+    }
+    val (help, unpaired) = fromRaw(reply)
+    help.parameters.toMap.apply("title").description.get.text shouldBe "One.\n\nTwo.\n\nThree."
+    unpaired shouldBe Vector("query+samples:title")
+  }
+
+  it should "pair a module description of one message, whatever its paragraphs" in {
+    val reply = changed("query+samples") { reply =>
+      reply.raw("description") = ujson.Arr(reply.raw("description")(0))
+      reply.wikitext("description") = "One.\n\nTwo."
+    }
+    val (help, unpaired) = fromRaw(reply)
+    help.description.get.text shouldBe "One.\n\nTwo."
+    help.description.get.messages should have size 1
+    unpaired shouldBe empty
+  }
+
+  it should "pair an info item of one message, whatever its paragraphs" in {
+    val reply = replyOf("query+revisions")
+    parameter(reply.wikitext, "limit")("info")(0)("text") = "One.\n\nTwo."
+    val (help, unpaired) = fromRaw(reply)
+    help.parameters.toMap.apply("limit").info.map((_, entry) => entry.text) shouldBe
+      Vector("One.\n\nTwo.")
+    unpaired shouldBe empty
+  }
+
+  /** `query+samples` with `insert` put into the wikitext of `prop` right after `after`. */
+  private def withPropText(after: String, insert: String): HelpReply =
+    changed("query+samples") { reply =>
+      val text = parameter(reply.wikitext, "prop")
+      val description = text("description").str
+      description should include(after)
+      text("description") = description.replace(after, after + insert)
+    }
+
+  it should "pair a value's text that runs over several paragraphs, keeping them" in {
+    val reply = withPropText("(hexadecimal string).", "\n\nMore on the sort key.\n")
+    val (help, unpaired) = fromRaw(reply)
+    val prop = help.parameters.toMap.apply("prop")
+    prop.values.toMap.apply("sortkey").text shouldBe
+      "Adds the sortkey used for sorting in the category (hexadecimal string).\n\n" +
+      "More on the sort key."
+    prop.values.toMap.apply("sortkeyprefix").text should startWith("Adds the sortkey prefix")
+    prop.values.map((value, _) => value) shouldBe
+      Vector("ids", "sortkey", "sortkeyprefix", "timestamp", "title", "type")
+    prop.description.get.text shouldBe "Which pieces of information to include:"
+    unpaired shouldBe empty
+  }
+
+  it should "pair a value's text whose last paragraph ends the block" in {
+    val reply = changed("query+samples") { reply =>
+      val text = parameter(reply.wikitext, "prop")
+      text("description") = text("description").str + "\n\nThe last value's second paragraph."
+    }
+    val (help, unpaired) = fromRaw(reply)
+    val prop = help.parameters.toMap.apply("prop")
+    val continued = prop.values.map((_, entry) => entry.text).filter(_.contains("\n\n"))
+    continued should have size 1
+    continued.foreach(_ should endWith(".\n\nThe last value's second paragraph."))
+    unpaired shouldBe empty
+  }
+
+  it should "pair one plain message whose text runs over paragraphs before the value block" in {
+    // expandtemplates' prop: the plain message's own note is a second paragraph before the values.
+    val reply = withPropText(
+      "Which pieces of information to include:",
+      "\n\nNote that if no values are selected, some are."
+    )
+    val (help, unpaired) = fromRaw(reply)
+    val prop = help.parameters.toMap.apply("prop")
+    prop.description.get.text shouldBe
+      "Which pieces of information to include:\n\nNote that if no values are selected, some are."
+    prop.description.get.messages.map(_.key) shouldBe
+      Vector("apihelp-query+categorymembers-param-prop")
+    prop.values.toMap.apply("ids").text shouldBe "Adds the page ID."
+    prop.values should have size 6
+    unpaired shouldBe empty
+  }
+
+  /** `query+samples` whose `prop` has a second plain message, `second` its wikitext. */
+  private def withTwoPlainMessages(second: String): HelpReply =
+    changed("query+samples") { reply =>
+      val raw = parameter(reply.raw, "prop")
+      raw("description").arr.insert(1, raw("description")(0))
+      val text = parameter(reply.wikitext, "prop")
+      val description = text("description").str
+      val plainEnd = description.indexOf("\n\n")
+      text("description") =
+        description.take(plainEnd) + "\n\n" + second + description.drop(plainEnd)
+    }
+
+  it should "pair two plain messages in as many paragraphs before the value block" in {
+    val (help, unpaired) = fromRaw(withTwoPlainMessages("The second message."))
+    val prop = help.parameters.toMap.apply("prop")
+    prop.description.get.text should endWith(":\n\nThe second message.")
+    prop.description.get.messages should have size 2
+    prop.values should have size 6
+    unpaired shouldBe empty
+  }
+
+  it should "keep the whole text when the plain paragraphs are one short of the plain messages" in {
+    // Two plain messages, one plain paragraph: the count takes the first value paragraph as the
+    // second message's text, and the names of the rest of the block miss its value.
+    val reply = changed("query+samples") { reply =>
+      val raw = parameter(reply.raw, "prop")
+      raw("description").arr.insert(1, raw("description")(0))
+      val text = parameter(reply.wikitext, "prop")
+      val description = text("description").str
+      description should include("Adds the page ID.\n;")
+      text("description") = description.replace("Adds the page ID.\n;", "Adds the page ID.\n\n;")
+    }
+    val (help, unpaired) = fromRaw(reply)
+    help.parameters.toMap.apply("prop").values shouldBe empty
+    help.parameters.toMap.apply("prop").description.get.text should include("Adds the page ID.")
+    unpaired shouldBe Vector("query+samples:prop")
+  }
+
+  it should "keep the whole text when two plain messages have a paragraph more" in {
+    val reply = withTwoPlainMessages("The second message.\n\nA stray paragraph.")
+    val (help, unpaired) = fromRaw(reply)
+    help.parameters.toMap.apply("prop").values shouldBe empty
+    help.parameters.toMap.apply("prop").description.get.text should include("A stray paragraph.")
+    unpaired shouldBe Vector("query+samples:prop")
+  }
+
+  it should "keep the whole text when a continuation paragraph holds a value's line" in {
+    val reply = withPropText(
+      "(hexadecimal string).",
+      "\n\nMore on the sort key.\n;<span dir=\"ltr\" lang=\"en\">other</span>:Other.\n"
+    )
+    val (_, unpaired) = fromRaw(reply)
+    unpaired shouldBe Vector("query+samples:prop")
+  }
+
+  it should "keep the whole text when a plain message follows the value messages" in {
+    // opensearch's redirects: the paragraph after the block is a plain message's, not a value's.
+    val reply = changed("query+samples") { reply =>
+      val raw = parameter(reply.raw, "prop")
+      raw("description").arr += ujson.Obj(
+        "key" -> "apihelp-example-append",
+        "params" -> ujson.Arr()
+      )
+      val text = parameter(reply.wikitext, "prop")
+      text("description") = text("description").str + "\n\nFor historical reasons, more."
+    }
+    val (help, unpaired) = fromRaw(reply)
+    help.parameters.toMap.apply("prop").values shouldBe empty
+    unpaired shouldBe Vector("query+samples:prop")
+  }
+
+  /** A reply of `query+imageinfo` reduced from the 1.47 recording: four values of `prop`, the text
+    * of `extmetadata` with the note of its own second paragraph.
+    */
+  private val imageInfoReply: HelpReply =
+    val values = Vector("timestamp", "extmetadata", "archivename", "bitdepth")
+    val params = ujson.Arr("ii", "prop", "imageinfo", "query+imageinfo")
+    def line(value: String, text: String) = s";<span dir=\"ltr\" lang=\"en\">$value</span>:$text"
+    val hidden = "If the file has been revision deleted, a <samp>filehidden</samp> property will " +
+      "be returned."
+    val raw = ujson.Obj(
+      "path" -> "query+imageinfo",
+      "parameters" -> ujson.Arr(
+        ujson.Obj(
+          "name" -> "prop",
+          "type" -> ujson.Arr.from(values :+ "url"),
+          "description" -> ujson.Arr.from(
+            ujson.Obj("key" -> "apihelp-query+imageinfo-param-prop", "params" -> params) +:
+              values.map(v =>
+                ujson.Obj(
+                  "key" -> s"apihelp-query+imageinfo-paramvalue-prop-$v",
+                  "params" -> ujson.Arr.from(params.value :+ ujson.Str(v)),
+                  "forvalue" -> v
+                )
+              )
+          )
+        )
+      )
+    )
+    val text = Vector(
+      "Which file information to get:",
+      line("timestamp", "Adds timestamp for the uploaded version.") + "\n" +
+        line(
+          "extmetadata",
+          "Lists formatted metadata combined from multiple sources. Results are HTML " +
+            s"formatted. $hidden"
+        ),
+      "<strong>Note:</strong> This is an expensive property to request, and should be avoided " +
+        "unless you need it. When using it, you should request only a few results at a time to " +
+        "avoid too much load.",
+      line(
+        "archivename",
+        s"Adds the filename of the archive version for non-latest versions. $hidden"
+      ) + "\n" + line("bitdepth", s"Adds the bit depth of the version. $hidden")
+    ).mkString("\n\n")
+    val wikitext = ujson.Obj(
+      "path" -> "query+imageinfo",
+      "parameters" -> ujson.Arr(ujson.Obj("name" -> "prop", "description" -> text))
+    )
+    HelpReply(raw, wikitext)
+
+  it should "pair the values of iiprop as MediaWiki 1.47 writes them, extmetadata's note kept" in {
+    val (help, unpaired) = fromRaw(imageInfoReply)
+    val prop = help.parameters.toMap.apply("prop")
+    prop.values.map((value, _) => value) shouldBe
+      Vector("timestamp", "extmetadata", "archivename", "bitdepth")
+    val extmetadata = prop.values.toMap.apply("extmetadata")
+    extmetadata.text should startWith("Lists formatted metadata combined from multiple sources.")
+    extmetadata.text should include("will be returned.\n\n<strong>Note:</strong> This is an")
+    extmetadata.text should endWith("avoid too much load.")
+    extmetadata.messages.map(_.key) shouldBe
+      Vector("apihelp-query+imageinfo-paramvalue-prop-extmetadata")
+    prop.values.toMap.apply("archivename").text should startWith("Adds the filename")
+    prop.values.toMap.apply("timestamp").text shouldBe "Adds timestamp for the uploaded version."
+    prop.description.get.text shouldBe "Which file information to get:"
+    unpaired shouldBe empty
   }
 
   it should "list the module when its description does not pair" in {

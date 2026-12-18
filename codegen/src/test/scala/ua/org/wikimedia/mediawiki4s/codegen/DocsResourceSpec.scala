@@ -132,6 +132,28 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
       ("ids" -> "Only the id.")
   }
 
+  it should "carry a value's text of two paragraphs as two blocks" in {
+    val help = sample.help("query+samples")
+    val twoParagraphs = help.copy(parameters = help.parameters.map { (name, p) =>
+      name -> (if name != "prop" then p
+               else
+                 p.copy(values = p.values.map { (value, entry) =>
+                   value -> (if value != "ids" then entry
+                             else entry.copy(text = "Only the id.\n\nNever the title."))
+                 }))
+    })
+    val generated =
+      Generator.generate(
+        sample.copy(help = sample.help + ("query+samples" -> twoParagraphs)),
+        names,
+        open
+      )
+    val prop = paramOf(moduleOf(docs(generated), "query+samples"), "prop")
+    val ids = prop("enum")("values").arr.find(_("wire").str == "ids").get("description")
+    ids.arr.map(_.obj.keys.toVector) shouldBe Vector(Vector("p"), Vector("p"))
+    plain(ids) shouldBe "Only the id.\nNever the title."
+  }
+
   it should "give each parameter its role, its members and its facts" in {
     val samples = moduleOf(docs(g), "query+samples")
     val limit = paramOf(samples, "limit")

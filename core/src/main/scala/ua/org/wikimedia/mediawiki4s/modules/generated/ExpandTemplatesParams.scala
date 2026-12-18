@@ -49,28 +49,6 @@ final class ExpandTemplatesParams private (private val underlying: Vector[(Strin
     * Note that if no values are selected, the result will contain the wikitext, but the output will
     * be in a deprecated format.
     *
-    * `wikitext`: The expanded wikitext.
-    *
-    * `categories`: Any categories present in the input that are not represented in the wikitext
-    * output.
-    *
-    * `properties`: Page properties defined by expanded magic words in the wikitext.
-    *
-    * `volatile`: Whether the output is volatile and should not be reused elsewhere within the page.
-    *
-    * `ttl`: The maximum time after which caches of the result should be invalidated.
-    *
-    * `modules`: Any ResourceLoader modules that parser functions have requested be added to the
-    * output. Either `jsconfigvars` or `encodedjsconfigvars` must be requested jointly with
-    * `modules`.
-    *
-    * `jsconfigvars`: Gives the JavaScript configuration variables specific to the page.
-    *
-    * `encodedjsconfigvars`: Gives the JavaScript configuration variables specific to the page as a
-    * JSON string.
-    *
-    * `parsetree`: The XML parse tree of the input.
-    *
     * `prop`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
@@ -182,14 +160,33 @@ object ExpandTemplatesParams:
 
   /** Values of `prop`. */
   enum Prop extends WireValue:
+    /** Any categories present in the input that are not represented in the wikitext output. */
     case Categories
+
+    /** Gives the JavaScript configuration variables specific to the page as a JSON string. */
     case Encodedjsconfigvars
+
+    /** Gives the JavaScript configuration variables specific to the page. */
     case Jsconfigvars
+
+    /** Any ResourceLoader modules that parser functions have requested be added to the output.
+      * Either `jsconfigvars` or `encodedjsconfigvars` must be requested jointly with `modules`.
+      */
     case Modules
+
+    /** The XML parse tree of the input. */
     case Parsetree
+
+    /** Page properties defined by expanded magic words in the wikitext. */
     case Properties
+
+    /** The maximum time after which caches of the result should be invalidated. */
     case Ttl
+
+    /** Whether the output is volatile and should not be reused elsewhere within the page. */
     case Volatile
+
+    /** The expanded wikitext. */
     case Wikitext
     def wire: String = ExpandTemplatesParams.Prop.wires(ordinal)
 

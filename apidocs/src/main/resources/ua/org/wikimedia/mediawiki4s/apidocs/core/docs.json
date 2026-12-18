@@ -7631,114 +7631,6 @@
          "t": "Note that if no values are selected, the result will contain the wikitext, but the output will be in a deprecated format."
         }
        ]
-      },
-      {
-       "p": [
-        {
-         "c": "wikitext"
-        },
-        {
-         "t": ": The expanded wikitext."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "categories"
-        },
-        {
-         "t": ": Any categories present in the input that are not represented in the wikitext output."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "properties"
-        },
-        {
-         "t": ": Page properties defined by expanded magic words in the wikitext."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "volatile"
-        },
-        {
-         "t": ": Whether the output is volatile and should not be reused elsewhere within the page."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "ttl"
-        },
-        {
-         "t": ": The maximum time after which caches of the result should be invalidated."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "modules"
-        },
-        {
-         "t": ": Any ResourceLoader modules that parser functions have requested be added to the output. Either "
-        },
-        {
-         "c": "jsconfigvars"
-        },
-        {
-         "t": " or "
-        },
-        {
-         "c": "encodedjsconfigvars"
-        },
-        {
-         "t": " must be requested jointly with "
-        },
-        {
-         "c": "modules"
-        },
-        {
-         "t": "."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "jsconfigvars"
-        },
-        {
-         "t": ": Gives the JavaScript configuration variables specific to the page."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "encodedjsconfigvars"
-        },
-        {
-         "t": ": Gives the JavaScript configuration variables specific to the page as a JSON string."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "parsetree"
-        },
-        {
-         "t": ": The XML parse tree of the input."
-        }
-       ]
       }
      ],
      "enum": {
@@ -7749,55 +7641,145 @@
        {
         "case": "Categories",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Any categories present in the input that are not represented in the wikitext output."
+           }
+          ]
+         }
+        ],
         "wire": "categories"
        },
        {
         "case": "Encodedjsconfigvars",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Gives the JavaScript configuration variables specific to the page as a JSON string."
+           }
+          ]
+         }
+        ],
         "wire": "encodedjsconfigvars"
        },
        {
         "case": "Jsconfigvars",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Gives the JavaScript configuration variables specific to the page."
+           }
+          ]
+         }
+        ],
         "wire": "jsconfigvars"
        },
        {
         "case": "Modules",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Any ResourceLoader modules that parser functions have requested be added to the output. Either "
+           },
+           {
+            "c": "jsconfigvars"
+           },
+           {
+            "t": " or "
+           },
+           {
+            "c": "encodedjsconfigvars"
+           },
+           {
+            "t": " must be requested jointly with "
+           },
+           {
+            "c": "modules"
+           },
+           {
+            "t": "."
+           }
+          ]
+         }
+        ],
         "wire": "modules"
        },
        {
         "case": "Parsetree",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "The XML parse tree of the input."
+           }
+          ]
+         }
+        ],
         "wire": "parsetree"
        },
        {
         "case": "Properties",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Page properties defined by expanded magic words in the wikitext."
+           }
+          ]
+         }
+        ],
         "wire": "properties"
        },
        {
         "case": "Ttl",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "The maximum time after which caches of the result should be invalidated."
+           }
+          ]
+         }
+        ],
         "wire": "ttl"
        },
        {
         "case": "Volatile",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Whether the output is volatile and should not be reused elsewhere within the page."
+           }
+          ]
+         }
+        ],
         "wire": "volatile"
        },
        {
         "case": "Wikitext",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "The expanded wikitext."
+           }
+          ]
+         }
+        ],
         "wire": "wikitext"
        }
       ]
@@ -25003,277 +24985,6 @@
          "t": "Which file information to get:"
         }
        ]
-      },
-      {
-       "p": [
-        {
-         "c": "timestamp"
-        },
-        {
-         "t": ": Adds timestamp for the uploaded version."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "user"
-        },
-        {
-         "t": ": Adds the user who uploaded each file version. If the user has been revision deleted, a "
-        },
-        {
-         "c": "userhidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "userid"
-        },
-        {
-         "t": ": Add the ID of the user that uploaded each file version. If the user has been revision deleted, a "
-        },
-        {
-         "c": "userhidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "comment"
-        },
-        {
-         "t": ": Comment on the version. If the comment has been revision deleted, a "
-        },
-        {
-         "c": "commenthidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "parsedcomment"
-        },
-        {
-         "t": ": Parse the comment on the version. If the comment has been revision deleted, a "
-        },
-        {
-         "c": "commenthidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "canonicaltitle"
-        },
-        {
-         "t": ": Adds the canonical title of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "url"
-        },
-        {
-         "t": ": Gives URL to the file and the description page. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "size"
-        },
-        {
-         "t": ": Adds the size of the file in bytes and the height, width and page count (if applicable)."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "dimensions"
-        },
-        {
-         "t": ": Alias for size."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "sha1"
-        },
-        {
-         "t": ": Adds SHA-1 hash for the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "mime"
-        },
-        {
-         "t": ": Adds MIME type of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "thumburls"
-        },
-        {
-         "t": ": Adds thumbnail URLs of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "mediatype"
-        },
-        {
-         "t": ": Adds the media type of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "metadata"
-        },
-        {
-         "t": ": Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "commonmetadata"
-        },
-        {
-         "t": ": Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "extmetadata"
-        },
-        {
-         "t": ": Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "t": "Note: This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "bitdepth"
-        },
-        {
-         "t": ": Adds the bit depth of the version. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "badfile"
-        },
-        {
-         "t": ": Adds whether the file is on the MediaWiki:Bad image list"
-        }
-       ]
       }
      ],
      "enum": {
@@ -25284,109 +24995,344 @@
        {
         "case": "Badfile",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds whether the file is on the MediaWiki:Bad image list"
+           }
+          ]
+         }
+        ],
         "wire": "badfile"
        },
        {
         "case": "Bitdepth",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the bit depth of the version. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "bitdepth"
        },
        {
         "case": "Canonicaltitle",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the canonical title of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "canonicaltitle"
        },
        {
         "case": "Comment",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Comment on the version. If the comment has been revision deleted, a "
+           },
+           {
+            "c": "commenthidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "comment"
        },
        {
         "case": "Commonmetadata",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "commonmetadata"
        },
        {
         "case": "Dimensions",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Alias for size."
+           }
+          ]
+         }
+        ],
         "wire": "dimensions"
        },
        {
         "case": "Extmetadata",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         },
+         {
+          "p": [
+           {
+            "t": "Note: This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load."
+           }
+          ]
+         }
+        ],
         "wire": "extmetadata"
        },
        {
         "case": "Mediatype",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the media type of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "mediatype"
        },
        {
         "case": "Metadata",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "metadata"
        },
        {
         "case": "Mime",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds MIME type of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "mime"
        },
        {
         "case": "Parsedcomment",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Parse the comment on the version. If the comment has been revision deleted, a "
+           },
+           {
+            "c": "commenthidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "parsedcomment"
        },
        {
         "case": "Sha1",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds SHA-1 hash for the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "sha1"
        },
        {
         "case": "Size",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the size of the file in bytes and the height, width and page count (if applicable)."
+           }
+          ]
+         }
+        ],
         "wire": "size"
        },
        {
         "case": "Thumburls",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds thumbnail URLs of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "thumburls"
        },
        {
         "case": "Timestamp",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds timestamp for the uploaded version."
+           }
+          ]
+         }
+        ],
         "wire": "timestamp"
        },
        {
         "case": "Url",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Gives URL to the file and the description page. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "url"
        },
        {
         "case": "User",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the user who uploaded each file version. If the user has been revision deleted, a "
+           },
+           {
+            "c": "userhidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "user"
        },
        {
         "case": "Userid",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Add the ID of the user that uploaded each file version. If the user has been revision deleted, a "
+           },
+           {
+            "c": "userhidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "userid"
        }
       ]
@@ -42939,319 +42885,6 @@
          "t": "Which file information to get:"
         }
        ]
-      },
-      {
-       "p": [
-        {
-         "c": "timestamp"
-        },
-        {
-         "t": ": Adds timestamp for the uploaded version."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "user"
-        },
-        {
-         "t": ": Adds the user who uploaded each file version. If the user has been revision deleted, a "
-        },
-        {
-         "c": "userhidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "userid"
-        },
-        {
-         "t": ": Add the ID of the user that uploaded each file version. If the user has been revision deleted, a "
-        },
-        {
-         "c": "userhidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "comment"
-        },
-        {
-         "t": ": Comment on the version. If the comment has been revision deleted, a "
-        },
-        {
-         "c": "commenthidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "parsedcomment"
-        },
-        {
-         "t": ": Parse the comment on the version. If the comment has been revision deleted, a "
-        },
-        {
-         "c": "commenthidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "canonicaltitle"
-        },
-        {
-         "t": ": Adds the canonical title of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "url"
-        },
-        {
-         "t": ": Gives URL to the file and the description page. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "size"
-        },
-        {
-         "t": ": Adds the size of the file in bytes and the height, width and page count (if applicable)."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "dimensions"
-        },
-        {
-         "t": ": Alias for size."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "sha1"
-        },
-        {
-         "t": ": Adds SHA-1 hash for the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "mime"
-        },
-        {
-         "t": ": Adds MIME type of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "thumbmime"
-        },
-        {
-         "t": ": Adds MIME type of the image thumbnail (requires url and param iiurlwidth). If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "thumburls"
-        },
-        {
-         "t": ": Adds thumbnail URLs of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "mediatype"
-        },
-        {
-         "t": ": Adds the media type of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "metadata"
-        },
-        {
-         "t": ": Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "commonmetadata"
-        },
-        {
-         "t": ": Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "extmetadata"
-        },
-        {
-         "t": ": Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "t": "Note: This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "archivename"
-        },
-        {
-         "t": ": Adds the filename of the archive version for non-latest versions. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "bitdepth"
-        },
-        {
-         "t": ": Adds the bit depth of the version. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "uploadwarning"
-        },
-        {
-         "t": ": Used by the Special:Upload page to get information about an existing file. Not intended for use outside MediaWiki core."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "badfile"
-        },
-        {
-         "t": ": Adds whether the file is on the MediaWiki:Bad image list"
-        }
-       ]
       }
      ],
      "enum": {
@@ -43262,127 +42895,398 @@
        {
         "case": "Archivename",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the filename of the archive version for non-latest versions. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "archivename"
        },
        {
         "case": "Badfile",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds whether the file is on the MediaWiki:Bad image list"
+           }
+          ]
+         }
+        ],
         "wire": "badfile"
        },
        {
         "case": "Bitdepth",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the bit depth of the version. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "bitdepth"
        },
        {
         "case": "Canonicaltitle",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the canonical title of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "canonicaltitle"
        },
        {
         "case": "Comment",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Comment on the version. If the comment has been revision deleted, a "
+           },
+           {
+            "c": "commenthidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "comment"
        },
        {
         "case": "Commonmetadata",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "commonmetadata"
        },
        {
         "case": "Dimensions",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Alias for size."
+           }
+          ]
+         }
+        ],
         "wire": "dimensions"
        },
        {
         "case": "Extmetadata",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         },
+         {
+          "p": [
+           {
+            "t": "Note: This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load."
+           }
+          ]
+         }
+        ],
         "wire": "extmetadata"
        },
        {
         "case": "Mediatype",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the media type of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "mediatype"
        },
        {
         "case": "Metadata",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "metadata"
        },
        {
         "case": "Mime",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds MIME type of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "mime"
        },
        {
         "case": "Parsedcomment",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Parse the comment on the version. If the comment has been revision deleted, a "
+           },
+           {
+            "c": "commenthidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "parsedcomment"
        },
        {
         "case": "Sha1",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds SHA-1 hash for the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "sha1"
        },
        {
         "case": "Size",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the size of the file in bytes and the height, width and page count (if applicable)."
+           }
+          ]
+         }
+        ],
         "wire": "size"
        },
        {
         "case": "Thumbmime",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds MIME type of the image thumbnail (requires url and param iiurlwidth). If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "thumbmime"
        },
        {
         "case": "Thumburls",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds thumbnail URLs of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "thumburls"
        },
        {
         "case": "Timestamp",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds timestamp for the uploaded version."
+           }
+          ]
+         }
+        ],
         "wire": "timestamp"
        },
        {
         "case": "Uploadwarning",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Used by the Special:Upload page to get information about an existing file. Not intended for use outside MediaWiki core."
+           }
+          ]
+         }
+        ],
         "wire": "uploadwarning"
        },
        {
         "case": "Url",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Gives URL to the file and the description page. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "url"
        },
        {
         "case": "User",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the user who uploaded each file version. If the user has been revision deleted, a "
+           },
+           {
+            "c": "userhidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "user"
        },
        {
         "case": "Userid",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Add the ID of the user that uploaded each file version. If the user has been revision deleted, a "
+           },
+           {
+            "c": "userhidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "userid"
        }
       ]
@@ -56306,213 +56210,6 @@
          "t": "Which file information to get:"
         }
        ]
-      },
-      {
-       "p": [
-        {
-         "c": "timestamp"
-        },
-        {
-         "t": ": Adds timestamp for the uploaded version."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "canonicaltitle"
-        },
-        {
-         "t": ": Adds the canonical title of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "url"
-        },
-        {
-         "t": ": Gives URL to the file and the description page. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "size"
-        },
-        {
-         "t": ": Adds the size of the file in bytes and the height, width and page count (if applicable)."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "dimensions"
-        },
-        {
-         "t": ": Alias for size."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "sha1"
-        },
-        {
-         "t": ": Adds SHA-1 hash for the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "mime"
-        },
-        {
-         "t": ": Adds MIME type of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "thumbmime"
-        },
-        {
-         "t": ": Adds MIME type of the image thumbnail (requires url and param siiurlwidth). If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "thumburls"
-        },
-        {
-         "t": ": Adds thumbnail URLs of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "metadata"
-        },
-        {
-         "t": ": Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "commonmetadata"
-        },
-        {
-         "t": ": Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "extmetadata"
-        },
-        {
-         "t": ": Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "t": "Note: This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "bitdepth"
-        },
-        {
-         "t": ": Adds the bit depth of the version. If the file has been revision deleted, a "
-        },
-        {
-         "c": "filehidden"
-        },
-        {
-         "t": " property will be returned."
-        }
-       ]
-      },
-      {
-       "p": [
-        {
-         "c": "badfile"
-        },
-        {
-         "t": ": Adds whether the file is on the MediaWiki:Bad image list"
-        }
-       ]
       }
      ],
      "enum": {
@@ -56523,85 +56220,264 @@
        {
         "case": "Badfile",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds whether the file is on the MediaWiki:Bad image list"
+           }
+          ]
+         }
+        ],
         "wire": "badfile"
        },
        {
         "case": "Bitdepth",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the bit depth of the version. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "bitdepth"
        },
        {
         "case": "Canonicaltitle",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the canonical title of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "canonicaltitle"
        },
        {
         "case": "Commonmetadata",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "commonmetadata"
        },
        {
         "case": "Dimensions",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Alias for size."
+           }
+          ]
+         }
+        ],
         "wire": "dimensions"
        },
        {
         "case": "Extmetadata",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         },
+         {
+          "p": [
+           {
+            "t": "Note: This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load."
+           }
+          ]
+         }
+        ],
         "wire": "extmetadata"
        },
        {
         "case": "Metadata",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "metadata"
        },
        {
         "case": "Mime",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds MIME type of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "mime"
        },
        {
         "case": "Sha1",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds SHA-1 hash for the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "sha1"
        },
        {
         "case": "Size",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the size of the file in bytes and the height, width and page count (if applicable)."
+           }
+          ]
+         }
+        ],
         "wire": "size"
        },
        {
         "case": "Thumbmime",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds MIME type of the image thumbnail (requires url and param siiurlwidth). If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "thumbmime"
        },
        {
         "case": "Thumburls",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds thumbnail URLs of the file. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "thumburls"
        },
        {
         "case": "Timestamp",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds timestamp for the uploaded version."
+           }
+          ]
+         }
+        ],
         "wire": "timestamp"
        },
        {
         "case": "Url",
         "deprecated": false,
-        "description": null,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Gives URL to the file and the description page. If the file has been revision deleted, a "
+           },
+           {
+            "c": "filehidden"
+           },
+           {
+            "t": " property will be returned."
+           }
+          ]
+         }
+        ],
         "wire": "url"
        }
       ]

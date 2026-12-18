@@ -61,13 +61,25 @@ final case class ModuleHelp(
   *
   * The wikitext reply joins the texts of a list of messages by a blank line, and the lines of the
   * values' messages (`;<span ...>{value}</span>:{text}`) by a line break, as one block after the
-  * other messages. A text is split into its messages only where the split is certain: a parameter
-  * without value messages when it has as many paragraphs as messages; a parameter with value
-  * messages when the plain messages are as many as the paragraphs before the last, every line of
-  * the last is a value's line and the lines name exactly the values of the raw messages, each a
-  * value of the parameter's type list. Anything else keeps the whole text, with all its messages,
-  * and is listed as unpaired: `{path}:{param}` for a parameter (its description or info texts),
-  * `{path}` for the module's description or examples. Nothing is ever paired by guess.
+  * other messages. A text is split into its messages only where the split is certain:
+  *
+  *   - a text of one message, without value messages, is that message's whole text, whatever its
+  *     paragraphs;
+  *   - a text of several messages without value messages pairs when it has as many paragraphs as
+  *     messages;
+  *   - a parameter with value messages pairs when no plain message follows the first value message,
+  *     the plain text before the value block pairs with the plain messages, the block's first
+  *     paragraph starts with a value's line, and the values' lines name exactly the values of the
+  *     raw messages, each a value of the parameter's type list. With one plain message the block
+  *     starts at the first paragraph that starts with a value's line, and every paragraph before it
+  *     is that message's text; with several, the block is all the paragraphs after as many as there
+  *     are plain messages. In the block a paragraph that starts with a value's line holds only
+  *     values' lines; any other paragraph holds none and continues the text of the value before it,
+  *     which is then its line's text, a blank line and the continuation, as the reply has them.
+  *
+  * Anything else keeps the whole text, with all its messages, and is listed as unpaired:
+  * `{path}:{param}` for a parameter (its description or info texts), `{path}` for the module's
+  * description or examples. Nothing is ever paired by guess.
   *
   * A value's text is kept only for a value of the type list the module file records
   * (`fromReply(reply, written)`): a parameter recorded as a plain string (`enumsAsString`) keeps
@@ -135,9 +147,11 @@ object Help:
     */
   private def paragraphs(text: String): Vector[String] = text.split(Paragraph, -1).toVector
 
-  /** Whether a text holds as many paragraphs as there are messages. */
+  /** Whether a text pairs with its messages: one message is the whole text, whatever its
+    * paragraphs; more must be as many as the text's paragraphs.
+    */
   private def agrees(count: Int, text: String): Boolean =
-    if count == 0 then text.isEmpty else paragraphs(text).size == count
+    if count == 0 then text.isEmpty else count == 1 || paragraphs(text).size == count
 
   private def entry(messages: Vector[RawMessage], text: String): Option[HelpEntry] =
     Option.when(messages.nonEmpty || text.nonEmpty)(HelpEntry(text, messages.map(_.message)))
@@ -237,30 +251,56 @@ object Help:
     val (plainMessages, valueMessages) = messages.span(_.forValue.isEmpty)
     val forValues = valueMessages.flatMap(_.forValue)
     val parts = paragraphs(whole)
-    val lines = parts.lastOption.toVector.flatMap(_.split(LineBreak, -1).toVector)
-    val named = lines.collect { case ValueLine(name, line) => name -> line }
-    val pairs =
-      forValues.size == valueMessages.size && // every message after the first value's is one
-        parts.size == plainMessages.size + 1 &&
-        named.size == lines.size &&
-        named.map((name, _) => name).distinct.size == named.size &&
+    val (before, block) =
+      if plainMessages.size == 1 then parts.splitAt(parts.indexWhere(startsWithValue))
+      else parts.splitAt(plainMessages.size)
+    val plainPaired =
+      if plainMessages.size == 1 then before.nonEmpty else before.size == plainMessages.size
+    for
+      named <- valueBlock(block)
+      names = named.map((name, _) => name)
+      if forValues.size == valueMessages.size && // every message after the first value's is one
+        plainPaired &&
+        names.distinct.size == names.size &&
         forValues.distinct.size == forValues.size &&
-        named.map((name, _) => name).toSet == forValues.toSet &&
+        names.toSet == forValues.toSet &&
         forValues.forall(types.contains)
-    Option.when(pairs) {
+    yield
       val texts = named.toMap
       val byValue = valueMessages.flatMap(m => m.forValue.map(_ -> m.message)).toMap
       val values = types.collect {
         case value if byValue.contains(value) =>
           value -> HelpEntry(texts(value), Vector(byValue(value)))
       }
-      (entry(plainMessages, parts.dropRight(1).mkString(Paragraph)), values)
+      (entry(plainMessages, before.mkString(Paragraph)), values)
+
+  /** Whether a paragraph's first line is a value's line. */
+  private def startsWithValue(part: String): Boolean =
+    part.split(LineBreak, -1).headOption.exists(ValueLine.matches)
+
+  /** Each value a block of value lines names, with its text, in the block's order: a paragraph that
+    * starts with a value's line must hold only values' lines, and any other paragraph, which must
+    * hold none and not be blank, continues the text of the value before it after a blank line.
+    * `None` for an empty block, one that starts with a continuation, or a paragraph that mixes
+    * values' lines with other lines.
+    */
+  private def valueBlock(block: Vector[String]): Option[Vector[(String, String)]] =
+    val start: Option[Vector[(String, String)]] = Option.when(block.nonEmpty)(Vector.empty)
+    block.foldLeft(start) { (named, part) =>
+      val lines = part.split(LineBreak, -1).toVector
+      val values = lines.collect { case ValueLine(name, line) => name -> line }
+      named.flatMap { sofar =>
+        if values.size == lines.size then Some(sofar ++ values)
+        else if values.isEmpty && !part.isBlank then
+          sofar.lastOption.map((name, text) => sofar.init :+ (name -> s"$text$Paragraph$part"))
+        else None
+      }
     }
 
-  /** The info items of a parameter by name, paired by position, and whether every item's text has
-    * as many paragraphs as messages. Two replies whose items differ in names or in order are
-    * refused: an item is never given a text of another name; so is an item without a name, by the
-    * help file, the parameter and the item's place in its reply.
+  /** The info items of a parameter by name, paired by position, and whether every item's text pairs
+    * with its messages (`agrees`). Two replies whose items differ in names or in order are refused:
+    * an item is never given a text of another name; so is an item without a name, by the help file,
+    * the parameter and the item's place in its reply.
     */
   private def infoOf(
       path: String,
