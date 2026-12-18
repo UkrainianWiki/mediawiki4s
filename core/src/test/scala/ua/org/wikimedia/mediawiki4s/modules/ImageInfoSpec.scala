@@ -395,6 +395,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     row.thumburl shouldBe Some("https://example.org/thumb/Example.png/320px-Example.png")
     row.thumbwidth shouldBe Some(320)
     row.thumbheight shouldBe Some(240)
+    row.thumbattribs shouldBe None // the answer of MediaWiki 1.43 to 1.46
   }
 
   it should "leave the thumbnail empty when none was asked for" in {
@@ -404,6 +405,33 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     row.thumburl shouldBe None
     row.thumbwidth shouldBe None
     row.thumbheight shouldBe None
+    row.thumbattribs shouldBe None
+  }
+
+  it should "read the thumbnail's HTML attributes of MediaWiki 1.47, an empty array as no attribute" in {
+    // The second file's media handler gives an output that keeps the base `getAttribs`.
+    val titles = Seq("File:Example.png", "File:Example.ogg")
+    val backend = ScriptedBackend.sync(
+      ii(titles.mkString("|"), "iiprop" -> "url", "iiurlwidth" -> "320")(fixture("thumb_1_47"))
+    )
+    val module = ImageInfo(ImageInfo.thumb, ImageInfoParams().urlwidth(320))
+    val found = wiki(backend).query.titles(titles).prop(module).pages.all
+    val thumbs = found.collect { case Found(_, _, _, p, _) => p.imageinfo }.flatten
+    val thumb = "https://example.org/images/thumb/7/70/Example.png/"
+    thumbs.map(_.thumbattribs) shouldBe Vector(
+      Some(
+        ujson.Obj(
+          "src" -> s"${thumb}320px-Example.png",
+          "decoding" -> "async",
+          "width" -> 320,
+          "height" -> 200,
+          "srcset" -> s"${thumb}480px-Example.png 1.5x, ${thumb}640px-Example.png 2x"
+        )
+      ),
+      Some(ujson.Obj())
+    )
+    thumbs.map(_.thumbwidth) shouldBe Vector(Some(320), Some(320))
+    backend.assertExhausted()
   }
 
   it should "run through a query with the width and height asked for" in {

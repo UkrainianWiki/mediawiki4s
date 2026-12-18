@@ -70,7 +70,10 @@ object Users:
   val gender: Fields["gender" *: EmptyTuple, String *: EmptyTuple] =
     required[String]("gender", Gate.anyOf("gender"))
 
-  /** `prop=blockinfo`: the block the user is under, `None` for a user who is not blocked. */
+  /** `prop=blockinfo`: the block the user is under, `None` for a user who is not blocked. Its
+    * `autoblocking` (since 1.46) and `hidden` (since 1.47) are read from keys older wikis do not
+    * send ([[UserBlock]]).
+    */
   val block: Fields["block" *: EmptyTuple, Option[UserBlock] *: EmptyTuple] =
     computed("block", Gate.anyOf("blockinfo"))(readBlock)
 
@@ -152,6 +155,8 @@ object Users:
     }
 
   /** A block is present when the item has `blockexpiry`; `blockid` may be null, `blockedby` empty.
+    * `blockautoblocking` (since 1.46) and `blockhidden` (since 1.47) are absent from older answers:
+    * [[UserBlock]] says how each reads then.
     */
   private def readBlock(obj: ujson.Obj): Option[UserBlock] =
     obj.value.get("blockexpiry").filter(_ != ujson.Null).map { expiry =>
@@ -160,6 +165,8 @@ object Users:
         obj.value.get("blockedby").collect { case ujson.Str(by) if by.nonEmpty => by },
         obj("blockreason").str,
         Instant.parse(obj("blockedtimestamp").str),
-        expiry.str
+        expiry.str,
+        obj.value.get("blockautoblocking").collect { case ujson.Bool(on) => on },
+        present(obj, "blockhidden")
       )
     }

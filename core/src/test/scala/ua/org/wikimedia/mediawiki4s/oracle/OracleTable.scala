@@ -175,7 +175,7 @@ object OracleTable:
     // missing still sends them while it has a database record, `OldLocalFile::hasDbRecord`); the
     // other keys a missing file omits are seen omitted from the hidden old versions of `old
     // version hidden` and `old version suppressed`.
-    omitted("a file version whose file is missing (in 1.47, an old one without a database record)")(
+    omitted("a file version whose file is missing (in 1.47, a version without a database record)")(
       "timestamp" -> "timestamp",
       "bytes" -> "size",
       "width" -> "width",

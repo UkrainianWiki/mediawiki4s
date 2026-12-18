@@ -703,7 +703,10 @@ class HelpSpec extends AnyFlatSpec with Matchers:
   it should "take every log type of the core snapshot's letype as a type (MediaWiki 1.47)" in {
     val file = Path.of(getClass.getResource("/core/modules/query+logevents.json").toURI)
     val module = ujson.read(Files.readString(file, StandardCharsets.UTF_8))
-    val types = module("parameters").arr.find(_("name").str == "type").get("type").arr
+    val parameter = module("parameters").arr
+      .find(_("name").str == "type")
+      .getOrElse(fail("query+logevents has no parameter named type (renamed in the snapshot?)"))
+    val types = parameter("type").arr
     val core = types.map(_.str).filter(_.nonEmpty).toSet
     core should contain("interwiki")
     (core -- HelpFilter.LogTypes) shouldBe empty
