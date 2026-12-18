@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.util.Locale
 
+import ua.org.wikimedia.mediawiki4s.apidocs.SnippetOptions
+
 /** How rows are written to stdout. */
 private[mediawiki4s] enum Output:
   case Jsonl, Json, Table, Csv
@@ -26,6 +28,9 @@ private[mediawiki4s] enum TraceLevel:
   *   `-o`; `None` chooses by whether stdout is a terminal
   * @param rows
   *   `--rows`, at least 1; never set with `all`
+  * @param printCode
+  *   how `--print-code` writes the request: `Help.CodeOptions` (typed where a binding can), with
+  *   `=raw` `Help.RawCodeOptions`; `None` without it
   */
 private[mediawiki4s] final case class Options(
     wiki: Option[String],
@@ -38,7 +43,7 @@ private[mediawiki4s] final case class Options(
     explain: Boolean,
     check: Boolean,
     highLimits: Boolean,
-    printCode: Boolean,
+    printCode: Option[SnippetOptions],
     confirm: Boolean,
     noLogin: Boolean,
     unknown: Boolean,
@@ -76,7 +81,7 @@ private[mediawiki4s] object Options:
     explain = false,
     check = false,
     highLimits = false,
-    printCode = false,
+    printCode = None,
     confirm = false,
     noLogin = false,
     unknown = false,
@@ -128,8 +133,17 @@ private[mediawiki4s] object Options:
     None,
     "check with the limits of an account that has apihighlimits"
   )
-  val PrintCode: ToolOption =
-    ToolOption("print-code", None, None, "print the request as Scala code; send nothing")
+  val PrintCode: ToolOption = ToolOption(
+    "print-code",
+    None,
+    None,
+    "print the request as Scala code, typed where a binding can (=raw: over the params classes); " +
+      "send nothing"
+  )
+
+  /** The one value `--print-code=` takes: the raw form, over the params classes. */
+  val RawCode: String = "raw"
+
   val Confirm: ToolOption = ToolOption(
     "confirm",
     None,

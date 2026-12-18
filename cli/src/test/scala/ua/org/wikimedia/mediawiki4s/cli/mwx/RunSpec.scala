@@ -541,9 +541,39 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "print the request as code without a wiki" in {
     val backend = ScriptedBackend.sync()
-    val ran = run(anonymous - "MWX_WIKI", backend, "query", "list=allpages", "--print-code")
+    val ran = run(anonymous - "MWX_WIKI", backend, "query", "list=allpages", "--print-code=raw")
     ran.status shouldBe ExitStatus.Ok
     ran.io.outText.mkString("\n") should include("QueryParams")
+    backend.sent shouldBe empty
+  }
+
+  it should "print the typed form with --print-code, the raw form with --print-code=raw" in {
+    val members = Vector("query", "list=categorymembers", "cmtitle=Category:Physics")
+    val backend = ScriptedBackend.sync()
+    val typed = run(anonymous - "MWX_WIKI", backend, ("--print-code" +: members)*)
+    typed.status shouldBe ExitStatus.Ok
+    typed.io.outText.mkString("\n") should include("wiki.pager(CategoryMembers(")
+    val raw = run(anonymous - "MWX_WIKI", backend, ("--print-code=raw" +: members)*)
+    raw.status shouldBe ExitStatus.Ok
+    raw.io.outText.mkString("\n") should include("QueryParams.meta.request(")
+    backend.sent shouldBe empty
+  }
+
+  it should "print the raw form of a request no typed binding writes, as before" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous - "MWX_WIKI", backend, "--print-code", "wbgetentities", "ids=Q42")
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText.mkString("\n") should include("WbGetEntitiesParams")
+    ran.io.outText.mkString("\n") should not include "wiki."
+    backend.sent shouldBe empty
+  }
+
+  it should "print the examples of a module in the typed form with --print-code" in {
+    val backend = ScriptedBackend.sync()
+    val ran =
+      run(anonymous - "MWX_WIKI", backend, "examples", "query+categorymembers", "--print-code")
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText.mkString("\n") should include("wiki.pager(CategoryMembers(")
     backend.sent shouldBe empty
   }
 

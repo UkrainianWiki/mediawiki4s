@@ -60,7 +60,7 @@ private[mediawiki4s] object CommandLine:
       explain: Boolean,
       check: Boolean,
       highLimits: Boolean,
-      printCode: Boolean,
+      printCode: Option[Option[String]],
       confirm: Boolean,
       noLogin: Boolean,
       unknown: Boolean,
@@ -86,6 +86,8 @@ private[mediawiki4s] object CommandLine:
       .orNone
     val rows = Opts.option[Int](Options.Rows.long, Options.Rows.help).orNone
     val traceBodies = Opts.flag(Options.TraceBodies, Options.Trace.help).orFalse
+    // A flag whose value comes only after `=`: `--print-code` or `--print-code=raw`.
+    val printCode = Opts.flagOption[String](Options.PrintCode.long, Options.PrintCode.help).orNone
     val words = Opts.arguments[String]().orEmpty
     DeclineCommand(Program, "a raw MediaWiki API explorer", helpFlag = false)(
       (
@@ -100,7 +102,7 @@ private[mediawiki4s] object CommandLine:
         flag(Options.Explain),
         flag(Options.Check),
         flag(Options.HighLimits),
-        flag(Options.PrintCode),
+        printCode,
         flag(Options.Confirm),
         flag(Options.NoLogin),
         flag(Options.Unknown),
@@ -189,6 +191,16 @@ private[mediawiki4s] object CommandLine:
         case Some(n) if n < MinRows => Left(UsageError("--rows takes a number of 1 or more"))
         case Some(_) if read.all    => Left(UsageError("--rows and --all exclude each other"))
         case other                  => Right(other)
+      printCode <- read.printCode.traverse {
+        case None                  => Right(Help.CodeOptions)
+        case Some(Options.RawCode) => Right(Help.RawCodeOptions)
+        case Some(_)               =>
+          Left(
+            UsageError(
+              s"${Options.PrintCode.flag} takes no value, or $ValueMark${Options.RawCode}"
+            )
+          )
+      }
     yield Options(
       wiki = read.wiki.filter(_.nonEmpty),
       output = output,
@@ -203,7 +215,7 @@ private[mediawiki4s] object CommandLine:
       explain = read.explain,
       check = read.check,
       highLimits = read.highLimits,
-      printCode = read.printCode,
+      printCode = printCode,
       confirm = read.confirm,
       noLogin = read.noLogin,
       unknown = read.unknown,
