@@ -348,6 +348,13 @@ grows by one edit per seeding, and MediaWiki refuses `hidename` above `$wgHideUs
 60 s, which the container keeps), so a run takes 4 of the 8: two seedings fit in a minute, and a
 third waits out `ratelimited` retries; the specs of one JVM share one seeding, as above.
 
+**Deleted revisions with hidden parts.** Beside a deleted page whose first revision had its user
+and comment hidden before the deletion, the catalogue has the same with them suppressed (both made
+by the oracle's editor, so no anonymous edit is added): `alldeletedrevisions`' `suppressed` is
+sent beside the hidden flag of each prop it is gated on (`user`, `userid`, `comment`,
+`parsedcomment`, `content`, `sha1`, `slotsha1`), and only a suppressed user or comment shows it for
+the first four.
+
 **Forms.** A unit names the form of its module it is asked in (`main`, or another form's name), and
 its answers' and refusals' shape carries it, so an expected refusal names its form and the same
 label refused in another form is unexpected. `alldeletedrevisions` has a second form, the run's

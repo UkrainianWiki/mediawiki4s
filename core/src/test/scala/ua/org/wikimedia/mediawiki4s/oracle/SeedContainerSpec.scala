@@ -165,10 +165,11 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
       }
 
     // The deleted pages whose first revision is an IP address's edit, or has its user and comment
-    // hidden: the archive keeps both.
+    // hidden (or suppressed): the archive keeps both.
     for (state, flags) <- Vector(
         Catalogue.DeletedIpEdit -> Vector("anon"),
-        Catalogue.DeletedPartsHidden -> Vector("userhidden", "commenthidden")
+        Catalogue.DeletedPartsHidden -> Vector("userhidden", "commenthidden"),
+        Catalogue.DeletedPartsSuppressed -> Vector("userhidden", "commenthidden", "suppressed")
       )
     do
       withClue(state) {

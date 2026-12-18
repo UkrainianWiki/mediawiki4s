@@ -121,6 +121,13 @@ final class Seeder(
         editor,
         Seq(Hide.User, Hide.Comment)
       ),
+      deletedFirst(
+        DeletedPartsSuppressed,
+        page("Deleted parts suppressed"),
+        editor,
+        Seq(Hide.User, Hide.Comment),
+        Suppress.Yes
+      ),
       hiddenLogEntry(PerformerHidden, page("Performer hidden"), Seq(Hide.User), Suppress.No),
       hiddenLogEntry(ActionHidden, page("Action hidden"), Seq(Hide.Content), Suppress.No),
       hiddenLogEntry(LogCommentHidden, page("Log comment hidden"), Seq(Hide.Comment), Suppress.No),
@@ -258,7 +265,8 @@ final class Seeder(
     * suppressed with `suppress`; nothing is hidden when `hide` is empty), then deleted: only the
     * first revision is in `state` ([[Catalogue.DeletedTextHidden]],
     * [[Catalogue.DeletedTextSuppressed]], [[Catalogue.DeletedIpEdit]] or
-    * [[Catalogue.DeletedPartsHidden]]), the other one in [[Catalogue.DeletedPage]].
+    * [[Catalogue.DeletedPartsHidden]] or [[Catalogue.DeletedPartsSuppressed]]), the other one in
+    * [[Catalogue.DeletedPage]].
     */
   private def deletedFirst(
       state: StateId,

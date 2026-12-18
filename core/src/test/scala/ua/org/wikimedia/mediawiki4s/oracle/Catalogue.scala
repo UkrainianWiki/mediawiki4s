@@ -68,6 +68,11 @@ object Catalogue:
     */
   val DeletedPartsHidden: StateId = StateId("deleted parts hidden")
 
+  /** The same as [[DeletedPartsHidden]] with the user and comment suppressed (`suppressed`): a
+    * reader with `deletedhistory` but without `viewsuppressed` sees neither.
+    */
+  val DeletedPartsSuppressed: StateId = StateId("deleted parts suppressed")
+
   /** A file with two versions. */
   val FileTwoVersions: StateId = StateId("file with two versions")
 
@@ -144,6 +149,7 @@ object Catalogue:
     DeletedTextSuppressed,
     DeletedIpEdit,
     DeletedPartsHidden,
+    DeletedPartsSuppressed,
     FileTwoVersions,
     OldVersionDeleted,
     PerformerHidden,
