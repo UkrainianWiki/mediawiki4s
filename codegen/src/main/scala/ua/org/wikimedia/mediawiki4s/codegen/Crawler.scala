@@ -158,11 +158,12 @@ object Crawler:
     * help, going on past a module the wiki will not describe.
     *
     * A failed `siteinfo` (no answer, or no MediaWiki version in it) fails the whole crawl: no
-    * version, no modules and that one failure. So does a failed `paraminfo` of `main`, but the
-    * crawl keeps the version it read, so that its caller can still refuse a wiki of another
-    * version. A batch that fails, or whose reply leaves a module out, is asked again module by
-    * module, and each module that still fails is a `CrawlFailure("paraminfo of {path}", why)`. The
-    * caps stop the crawl as they stop `crawl`, with a `CrawlError`.
+    * version, no modules and that one failure. When `main|main+**` fails or leaves `main` out,
+    * `main` is asked alone; only when that fails too does the crawl fail, keeping the version it
+    * read, so that its caller can still refuse a wiki of another version. A batch that fails, or
+    * whose reply leaves a module out, is asked again module by module, and each module that still
+    * fails is a `CrawlFailure("paraminfo of {path}", why)`. The caps stop the crawl as they stop
+    * `crawl`, with a `CrawlError`.
     */
   def crawlTolerant(
       endpoint: Uri,
@@ -200,7 +201,11 @@ object Crawler:
               failed ++= attempt(Seq(path))
             }
 
-        val main = attempt(MainModules).get(MainModule)
+        // A module that fails while the wiki describes it fails the whole wildcard request, so
+        // `main` is asked again alone; the walk below then reaches the other modules.
+        val main = attempt(MainModules)
+          .get(MainModule)
+          .flatMap(_ => attempt(Seq(MainModule)).get(MainModule))
         main match
           case Some(reason) =>
             TolerantCrawl(

@@ -257,14 +257,11 @@ class ScanSnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         )).getMessage should include("loopback")
       }
     }
-    val fromEnv = Map("MEDIAWIKI4S_CONTAINER_URL" -> "http://192.0.2.1/api.php")
-    (the[CrawlError] thrownBy scanCrawl(root, "1.35", None, fromEnv, idle)).getMessage should
-      include("loopback")
     idle.requests shouldBe empty
     Files.exists(root.resolve("target")) shouldBe false
   }
 
-  it should "take the endpoint from the argument, else the environment, else port 8090" in {
+  it should "take the endpoint from the argument, else the scan's port, never the container's URL" in {
     val root = tempRepo()
     val default = stub("MediaWiki 1.35.14")
     scanCrawl(root, "1.35", None, Map.empty, default)
@@ -273,21 +270,42 @@ class ScanSnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     default.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
       Seq(Seq(Main.ProjectAgent))
 
-    val env = Map(
-      "MEDIAWIKI4S_CONTAINER_URL" -> "http://127.0.0.1:9090/api.php",
+    // the everyday wiki's URL, as the container's `env` sets it, is ignored
+    val everyday = Map(
+      "MEDIAWIKI4S_CONTAINER_URL" -> "http://127.0.0.1:8080/api.php",
       "MEDIAWIKI4S_USER_AGENT" -> Agent
     )
-    val fromEnv = stub("MediaWiki 1.35.14")
-    scanCrawl(root, "1.35", None, env, fromEnv)
-    fromEnv.requests.map(r => (r.uri.host, r.uri.port)).distinct shouldBe
-      Seq((Some("127.0.0.1"), Some(9090)))
-    fromEnv.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
+    val ignored = stub("MediaWiki 1.35.14")
+    scanCrawl(root, "1.35", None, everyday, ignored)
+    ignored.requests.map(r => (r.uri.host, r.uri.port)).distinct shouldBe
+      Seq((Some("localhost"), Some(8090)))
+    ignored.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
       Seq(Seq(Agent))
 
+    val port = everyday + ("MEDIAWIKI4S_SCAN_PORT" -> "9090")
+    val fromPort = stub("MediaWiki 1.35.14")
+    scanCrawl(root, "1.35", None, port, fromPort)
+    fromPort.requests.map(r => (r.uri.host, r.uri.port)).distinct shouldBe
+      Seq((Some("localhost"), Some(9090)))
+
     val fromArgument = stub("MediaWiki 1.35.14")
-    scanCrawl(root, "1.35", Some("http://localhost:8181/api.php"), env, fromArgument)
+    scanCrawl(root, "1.35", Some("http://localhost:8181/api.php"), port, fromArgument)
     fromArgument.requests.map(r => (r.uri.host, r.uri.port)).distinct shouldBe
       Seq((Some("localhost"), Some(8181)))
+
+    val idle = stub("MediaWiki 1.35.14")
+    Seq("", "0", "65536", "80a", "8090/x", "example.org:80").foreach { bad =>
+      withClue(bad) {
+        (the[CrawlError] thrownBy scanCrawl(
+          root,
+          "1.35",
+          None,
+          Map("MEDIAWIKI4S_SCAN_PORT" -> bad),
+          idle
+        )).getMessage should include("MEDIAWIKI4S_SCAN_PORT")
+      }
+    }
+    idle.requests shouldBe empty
   }
 
   "crawlTolerant" should "record a module paraminfo refuses and read the rest" in {
@@ -349,6 +367,35 @@ class ScanSnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       CrawlLimits.Scan
     ) shouldBe
       TolerantCrawl(None, Vector.empty, Vector(CrawlFailure("siteinfo", "HTTP 503")))
+  }
+
+  it should "ask main alone when the wildcard request fails, and read on from it" in {
+    val byPath = Seq(main, query, allpages, broken).map(m => m("path").str -> m).toMap
+    val wildcardFails = FakeWiki { params =>
+      (params.get("action"), params.get("modules")) match
+        case (Some("query"), _)                        => json(siteinfo("MediaWiki 1.35.14"))
+        case (Some("paraminfo"), Some("main|main+**")) => json(BadValue)
+        case (Some("paraminfo"), Some(list))           =>
+          json(paraminfo(list.split('|').toSeq.flatMap(byPath.get)*))
+        case _ => json(ujson.Obj(), StatusCode.BadRequest)
+    }
+    val crawl = Crawler.crawlTolerant(
+      uri"http://localhost:8090/api.php",
+      Agent,
+      wildcardFails.backend,
+      CrawlLimits.Scan
+    )
+    crawl.mediawiki shouldBe Some("1.35.14")
+    crawl.modules.map(_("path").str) shouldBe
+      Vector("main", "query", "query+allpages", "query+broken")
+    crawl.failures shouldBe empty
+    wildcardFails.recorded.map(_.get("modules")) shouldBe Vector(
+      None,
+      Some("main|main+**"),
+      Some("main"),
+      Some("query"),
+      Some("query+allpages|query+broken")
+    )
   }
 
   it should "fail the whole crawl, keeping the version, when paraminfo of main fails" in {

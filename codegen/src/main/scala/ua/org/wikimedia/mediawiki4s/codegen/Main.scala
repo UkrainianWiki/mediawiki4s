@@ -172,15 +172,29 @@ object Main:
       s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
       (if changed then "changed" else "unchanged")
 
-  /** The scan's container: one wiki on the loopback port `MEDIAWIKI4S_SCAN_PORT` (8090). */
-  private val DefaultScanEndpoint = "http://localhost:8090/api.php"
+  /** The scan's container: one wiki on the loopback port `MEDIAWIKI4S_SCAN_PORT`, by default 8090.
+    */
+  private val ScanPortVariable = "MEDIAWIKI4S_SCAN_PORT"
+  private val DefaultScanPort = 8090
+  private val MaxPort = 65535
+  private val PortPattern = "[1-9][0-9]{0,4}".r
+
+  /** The endpoint of the scan's container on its port. */
+  private def scanEndpoint(env: Map[String, String]): String =
+    val port = env.get(ScanPortVariable) match
+      case None                                                    => DefaultScanPort
+      case Some(p) if PortPattern.matches(p) && p.toInt <= MaxPort => p.toInt
+      case Some(p) => throw CrawlError(s"$ScanPortVariable is not a port: ${Shown(p)}")
+    s"http://localhost:$port/api.php"
 
   /** Crawls the scan's container for `version` (`1.27` to `1.48`) and writes
     * `target/version-scan/{version}/paraminfo/`, replacing it whole, never under `snapshots/`. The
-    * endpoint is the argument, else `MEDIAWIKI4S_CONTAINER_URL`, else the scan's port, and must be
-    * on a loopback host. The crawl goes on past a module the wiki will not describe
-    * (`Crawler.crawlTolerant`); a wiki that reports another version is refused and nothing is
-    * written. When `siteinfo` fails, `scan.json` alone is written, with the failure and no version.
+    * endpoint is the argument, else `http://localhost:{MEDIAWIKI4S_SCAN_PORT}/api.php` (8090), and
+    * must be on a loopback host; `MEDIAWIKI4S_CONTAINER_URL` is never read, since after the
+    * container's `env` it names the everyday wiki. The crawl goes on past a module the wiki will
+    * not describe (`Crawler.crawlTolerant`); a wiki that reports another version is refused and
+    * nothing is written. When `siteinfo` fails, `scan.json` alone is written, with the failure and
+    * no version.
     */
   def scanCrawl(
       root: Path,
@@ -191,9 +205,7 @@ object Main:
       today: LocalDate
   ): Unit =
     val directory = ScanPaths.of(root, version).resolve(ScanPaths.ParamInfo)
-    val target = parse(
-      endpoint.orElse(env.get("MEDIAWIKI4S_CONTAINER_URL")).getOrElse(DefaultScanEndpoint)
-    )
+    val target = parse(endpoint.getOrElse(scanEndpoint(env)))
     if !target.host.exists(loopback) then
       throw CrawlError(s"the scan reads a local container, but $target is not on a loopback host")
     val agent = env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent)
