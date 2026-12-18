@@ -1,5 +1,6 @@
 {
   "docsOutput": "apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/core",
+  "excludedValues": ["oracle"],
   "mediawiki": "1.47",
   "moduleSources": ["MediaWiki"],
   "output": "core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/generated",

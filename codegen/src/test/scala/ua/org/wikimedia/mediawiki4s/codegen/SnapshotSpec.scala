@@ -519,6 +519,103 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     storedModule(writtenWith("limit")()) shouldBe storedModule(writtenWith()())
   }
 
+  "readConfig" should "read excludedValues and default it to empty" in {
+    val dir = tempDir().resolve("demo")
+    Files.createDirectories(dir)
+    Files.writeString(
+      dir.resolve("set.json"),
+      """{"excludedValues":["oracle"],"moduleSources":["MediaWiki"],"output":"o","package":"p.q","registry":"R","source":"live","testOutput":"t"}"""
+    )
+    Snapshot.readConfig(dir).excludedValues shouldBe Vector("oracle")
+    val plain = tempDir().resolve("plain")
+    Files.createDirectories(plain)
+    Files.writeString(plain.resolve("set.json"), setJson)
+    Snapshot.readConfig(plain).excludedValues shouldBe Vector.empty
+  }
+
+  /** The sample module with a `group` enumeration of the wiki's groups, the test wiki's own among
+    * them, as deprecated and internal values and as submodules too.
+    */
+  private def withGroups(module: ujson.Value): Unit =
+    val prop = module("parameters").arr.find(_("name").str == "prop").get
+    prop("type") = ujson.Arr("bot", "oracle", "sysop")
+    prop("deprecatedvalues") = ujson.Arr("oracle")
+    prop("internalvalues") = ujson.Arr("oracle", "bot")
+    prop("submodules") =
+      ujson.Obj("bot" -> "query+bot", "oracle" -> "query+oracle", "sysop" -> "query+sysop")
+
+  /** The set directory that `write` leaves for the sample module with these values excluded. */
+  private def writtenExcluding(values: String*)(edit: ujson.Value => Unit): Path =
+    val dir = tempDir()
+    Files.writeString(dir.resolve("set.json"), setJson)
+    val module = ujson.read(raw)
+    edit(module)
+    written(
+      dir,
+      config.copy(excludedValues = values.toVector),
+      "1.43.5",
+      Seq(module),
+      LocalDate.parse("2026-11-30")
+    ): Unit
+    dir
+
+  "write" should "drop an excluded value from every enumeration, its lists and its help" in {
+    val dir = writtenExcluding("oracle", "text/x-wiki", "absent")(withGroups)
+    Files.writeString(
+      dir.resolve("set.json"),
+      """{"excludedValues":["oracle","text/x-wiki","absent"],"moduleSources":["MediaWiki"],"output":"o","package":"p","registry":"R","source":"stock-container","testOutput":"t"}"""
+    )
+    val set = Snapshot.read(dir)
+    val prop = set.modules.head.parameters.find(_.name == "prop").get
+    prop.values shouldBe Vector("bot", "sysop")
+    prop.deprecatedValues shouldBe empty
+    prop.internalValues shouldBe Set("bot")
+    set.modules.head.templated.head.values shouldBe empty
+    storedModule(dir) should (not include "oracle" and include("query+sysop"))
+    set.help("query+samples").parameters.toMap.apply("prop").values.map((v, _) => v) shouldBe
+      Vector("bot", "sysop")
+    Files.readString(helpFile(dir, "query+samples"), StandardCharsets.UTF_8) should
+      (not include "oracle" and not include "text/x-wiki")
+    manifest(dir)("excludedValues").arr.map(_.str) shouldBe Vector(
+      "query+samples:contentformat-{slot}=text/x-wiki",
+      "query+samples:prop=oracle"
+    )
+    set.manifest.excludedValues shouldBe Vector(
+      "query+samples:contentformat-{slot}=text/x-wiki",
+      "query+samples:prop=oracle"
+    )
+  }
+
+  it should "record no excludedValues when no excluded value was there, and keep a set as it is" in {
+    val dir = writtenExcluding("absent")(withGroups)
+    manifest(dir).obj.contains("excludedValues") shouldBe false
+    Snapshot.read(dir).manifest.excludedValues shouldBe empty
+    storedModule(dir) should include("oracle")
+
+    val again = writtenExcluding("oracle")(withGroups)
+    val module = ujson.read(raw)
+    withGroups(module)
+    written(
+      again,
+      config.copy(excludedValues = Vector("oracle")),
+      "1.43.5",
+      Seq(module),
+      LocalDate.parse("2026-12-07")
+    ) shouldBe false
+    manifest(again)("date").str shouldBe "2026-11-30"
+  }
+
+  "read" should "refuse a module file that holds a value the set excludes" in {
+    val dir = writtenExcluding()(withGroups)
+    Files.writeString(
+      dir.resolve("set.json"),
+      """{"excludedValues":["oracle"],"moduleSources":["MediaWiki"],"output":"o","package":"p","registry":"R","source":"stock-container","testOutput":"t"}"""
+    )
+    val message = readFailure(dir)
+    message should (include("modules/query+samples.json") and include("\"prop\"") and
+      include("\"oracle\"") and include("excludedValues"))
+  }
+
   "the recorded core set" should "read, with one file per listed module, named by its path" in {
     val dir = Path.of(getClass.getResource("/core/set.json").toURI).getParent
     val set = Snapshot.read(dir)

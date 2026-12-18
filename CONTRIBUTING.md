@@ -350,6 +350,12 @@ Create `snapshots/{set}/set.json` with:
   per query, the wikitext pass's queries first, then the raw pass's not seen yet, and the index is
   the place in that list), for one the filter would keep but that must not be recorded; an entry that names no example of a module the set keeps fails the recording,
   naming the entry;
+- `excludedValues` (optional): wire values the recording wiki defines for its own tests (the core
+  container's user group `oracle`): the crawl drops them from every enumeration (its values,
+  deprecated and internal values and submodules) and their texts from the help, and the manifest
+  lists each drop under `excludedValues` as `{path}:{param}={value}` (the key only when one was
+  dropped); `Snapshot.read` refuses a module file that still holds one, naming the file, the
+  parameter and the value;
 - `docsOutput` (optional): the directory, inside the repository, of the set's `docs.json`, one per
   set, under `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}`; without it no
   docs resource is written.
@@ -387,7 +393,8 @@ module's generated metadata lists, or the binding refuses it.
 `snapshots/` holds three sets: `core` (the stock container), `wikibase` (recorded from
 `www.wikidata.org`) and `wikimedia` (recorded from `commons.wikimedia.org`); the packs
 `ext-wikibase` and `ext-wikimedia` generate their request sides from the last two. What a set's
-`set.json` holds (`moduleSources`, `enumsAsString`, `excludedExamples`, `docsOutput`) is under
+`set.json` holds (`moduleSources`, `enumsAsString`, `excludedExamples`, `excludedValues`,
+`docsOutput`) is under
 [A second snapshot set](#a-second-snapshot-set).
 
 Only a maintainer refreshes a Wikimedia set, by hand, never from a workflow or CI: one wiki at a
