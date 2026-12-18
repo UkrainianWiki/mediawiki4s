@@ -1,0 +1,16 @@
+{
+  "blocked": null,
+  "gaps": [],
+  "mediawiki": "1.35.14",
+  "modules": [
+    {
+      "findings": [],
+      "observed": true,
+      "path": "parse",
+      "refusals": []
+    }
+  ],
+  "stale": [],
+  "stateGaps": [],
+  "version": "1.35"
+}

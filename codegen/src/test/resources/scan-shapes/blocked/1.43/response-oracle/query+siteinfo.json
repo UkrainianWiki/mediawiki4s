@@ -1,0 +1,21 @@
+{
+  "keys": [
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "query.general.sitename",
+      "presentWith": [
+        ""
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    }
+  ],
+  "module": "query+siteinfo",
+  "own": [
+    "query.general.sitename"
+  ],
+  "probes": []
+}

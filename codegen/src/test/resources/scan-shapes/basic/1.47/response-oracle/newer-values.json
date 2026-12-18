@@ -1,0 +1,14 @@
+{
+  "modules": {
+    "parse": [
+      {
+        "keys": [],
+        "refused": {
+          "Anonymous": "permissiondenied"
+        },
+        "value": "parsoidhtml"
+      }
+    ]
+  },
+  "paraminfo": true
+}

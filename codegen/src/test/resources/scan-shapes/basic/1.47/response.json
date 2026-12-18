@@ -1,0 +1,30 @@
+{
+  "blocked": null,
+  "gaps": [],
+  "mediawiki": "1.47.1",
+  "modules": [
+    {
+      "findings": [],
+      "observed": true,
+      "path": "parse",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": false,
+      "path": "query+info",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+siteinfo",
+      "refusals": []
+    }
+  ],
+  "stale": [],
+  "stateGaps": [
+    "no kept row of 'comment hidden'"
+  ],
+  "version": "1.47"
+}

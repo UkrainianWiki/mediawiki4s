@@ -1,0 +1,34 @@
+{
+  "keys": [
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "query.pages[].lastrevid",
+      "presentWith": [
+        ""
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    },
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "query.pages[].touched",
+      "presentWith": [
+        ""
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    }
+  ],
+  "module": "query+info",
+  "own": [
+    "query.pages[].lastrevid",
+    "query.pages[].touched"
+  ],
+  "probes": []
+}

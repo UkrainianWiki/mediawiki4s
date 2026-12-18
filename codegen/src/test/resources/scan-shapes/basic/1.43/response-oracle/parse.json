@@ -1,0 +1,72 @@
+{
+  "keys": [
+    {
+      "absentIn": [],
+      "fromExamplesOnly": true,
+      "path": "parse.headhtml",
+      "presentWith": [],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    },
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "parse.subtitle",
+      "presentWith": [
+        "notaprop"
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    },
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "parse.text",
+      "presentWith": [
+        "text"
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    },
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "parse.title",
+      "presentWith": [
+        "text",
+        "tocdata"
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    },
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "parse.tocdata",
+      "presentWith": [
+        "tocdata"
+      ],
+      "types": [
+        "object"
+      ],
+      "zeroOrEmptySeen": false
+    }
+  ],
+  "module": "parse",
+  "own": [
+    "parse.headhtml",
+    "parse.subtitle",
+    "parse.text",
+    "parse.title",
+    "parse.tocdata"
+  ],
+  "probes": []
+}
