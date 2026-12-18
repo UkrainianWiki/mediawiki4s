@@ -242,9 +242,12 @@ mwx whoami
 mwx query list=allpages aplimt=5 --unknown --explain
 mwx query list=allpages aplimit=5 --check
 
-# the request as Scala code over the generated classes, with each call's help as a comment
+# the request as Scala code, with each call's help as a comment: a call of the typed bindings
+# where one expresses it, here wiki.pager(AllPages(AllPagesParams().limit(5))).all
 mwx query list=allpages aplimit=5 --print-code
 mwx examples query+allpages --print-code
+# always over the generated params classes: QueryParams.meta.request(…)
+mwx query list=allpages aplimit=5 --print-code=raw
 
 # replay a request from a log's query string
 mwx request 'action=query&list=allpages&aplimit=5'
@@ -260,6 +263,8 @@ mwx edit title=Sandbox text='Hello' --wiki=example.org --confirm
 ```
 
 Credentials come only from the environment, never from the command line: `MEDIAWIKI4S_BOT_USER` with `MEDIAWIKI4S_BOT_PASSWORD`, `MEDIAWIKI4S_OAUTH2_TOKEN`, or `MEDIAWIKI4S_ACCOUNT_USER` with `MEDIAWIKI4S_ACCOUNT_PASSWORD`; `--no-login` ignores them, and a login over plain `http` to a host that is not loopback is refused. A secret parameter of a module (a password, for one) is given as the variable `MWX_{NAME}` of its upper-cased name, and a word that names one on the line is refused; a request that carries a secret (from `MWX_{NAME}`, or a replay's) is refused over plain `http` to a host that is not loopback, as a login is, when it would be sent (a read, or a write with `--confirm`; a dry run sends nothing and shows the secret as `<redacted>`). `token`, `format`, `formatversion`, `errorformat`, `assert` and `assertuser` are the library's own and are refused as words; `maxlag=` sets the configuration's `maxlag`. `--trace=bodies` shows the bodies too, and `mwx request` is the way to reach MediaWiki's own `action=help`, whose name the tool's `help` takes.
+
+`--print-code` sends nothing and needs no wiki. It writes the request as a call of the library's typed bindings (`wiki.call(…)`, `wiki.pager(…)` or a `wiki.query` chain) when one sends that request, else, and always with `--print-code=raw`, over the generated params classes; a request of an extension pack's module is always written so. A secret's value is written as `<redacted>`.
 
 `mwx completion install {bash|zsh|fish}` writes the shell's completion stub, which asks the tool for the words by running `mwx __complete` (a TAB starts a JVM), so the `mwx` launcher above must be on the `PATH`. The facts the tool checks against, the parameters, their kinds, limits and values, are those recorded in the docs of `mediawiki4s-apidocs`, not those of the wiki you ask; `--unknown` sends what the docs do not know. The command line may change before 1.0.
 

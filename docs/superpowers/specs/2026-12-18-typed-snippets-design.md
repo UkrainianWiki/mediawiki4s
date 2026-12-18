@@ -98,7 +98,7 @@ The check runs each typed snippet and compares what it sends with the example's 
 - the continuation keys the engine or the pager adds after the first request;
 - the query engine's split of a page set (only if an example names more titles than one request takes; none does today).
 
-Any other difference fails the spec, naming the example and the parameter. A declared addition that no example uses fails as stale, as `RawOnly` does.
+Any other difference fails the spec, naming the example and the parameter. A declared addition that no example uses fails as stale, as `RawOnly` does, unless the spec's `Unexercised` table names it with its reason (an addition no MediaWiki example reaches, such as `SiteInfo()`'s `siprop`, which `TypedBindingsSpec`'s runs prove); that table must match the unused additions exactly, so an addition that falls out of use, or one an example starts to send, fails it.
 
 ### API
 
