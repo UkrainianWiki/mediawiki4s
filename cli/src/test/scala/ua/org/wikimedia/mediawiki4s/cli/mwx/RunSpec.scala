@@ -498,6 +498,17 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   it should "say in the help of the command help how to reach the action help" in {
     val ran = run(anonymous, ScriptedBackend.sync(), "help", "help")
     ran.io.outText.mkString(" ") should include("mwx request 'action=help&...'")
+    ran.io.outText.mkString(" ") should include("mwx help help modules=main")
+  }
+
+  it should "give the parameters of the action help to help help with words" in {
+    val ran = run(anonymous, ScriptedBackend.sync(), "help", "help", "modules=main")
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText.head should not startWith "usage:"
+    ran.io.outText.mkString("\n") should include("recursivesubmodules")
+    // A command that is no action keeps its own help, whatever words follow.
+    run(anonymous, ScriptedBackend.sync(), "help", "whoami", "x=1").io.outText.head should
+      startWith("usage: mwx whoami")
   }
 
   it should "keep the help of an action the docs lack a usage error without --unknown" in {

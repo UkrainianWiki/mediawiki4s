@@ -105,16 +105,26 @@ private[mediawiki4s] object Help:
 
   /** The help of `name` when it is a command of the tool ([[CommandLine.Commands]]): its usage line
     * and what it does, and for a command that shadows an action of the docs (`help`), the replay
-    * that reaches the action; none for any other word.
+    * that reaches the action and the line that lists its parameters (`help help` with a word, which
+    * [[forLine]] reads); none for any other word.
     */
   def forCommand(name: String, facts: Facts, width: Int): Option[Vector[String]] =
     CommandDocs.find(_.name == name).map { doc =>
       val reach =
         if facts.action(name).isDefined then
-          HelpLayout.wrap(s"the action $name of the API: run it ${replayOf(name)}", width)
+          HelpLayout.wrap(
+            s"the action $name of the API: run it ${replayOf(name)}; its parameters: " +
+              s"$Program ${CommandLine.HelpName} $name $ShadowedWord",
+            width
+          )
         else Vector.empty
       (s"$UsageStart$Program ${doc.line}" +: HelpLayout.wrap(doc.about, width)) ++ reach
     }
+
+  /** A word that makes `help {command}` the help of the action a command shadows: `help`'s own
+    * `modules`, naming the main module.
+    */
+  private val ShadowedWord = s"modules=${Layout.MainPath}"
 
   /** Whether a command of the tool has the action's name, so that only a replay reaches it. */
   private def shadowed(action: String): Boolean = CommandLine.Commands.contains(action)

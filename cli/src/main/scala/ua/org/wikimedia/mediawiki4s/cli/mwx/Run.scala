@@ -149,8 +149,11 @@ private[mediawiki4s] object Run:
         Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
       case Command.Help(words) =>
         words.headOption.fold(Right(print(io)(Help.root(facts, io.width)))) { first =>
+          // A command's own help, unless it shadows an action and words follow (`help help
+          // modules=main`): those are the action's.
           Help
             .forCommand(first, facts, io.width)
+            .filter(_ => words.tail.isEmpty || facts.action(first).isEmpty)
             .map(lines => Right(print(io)(lines)))
             .getOrElse(
               Help
