@@ -92,6 +92,7 @@
         "revisions": "query+revisions",
         "search": "query+search",
         "templates": "query+templates",
+        "trackingcategories": "query+trackingcategories",
         "transcludedin": "query+transcludedin",
         "watchlist": "query+watchlist",
         "watchlistraw": "query+watchlistraw"
@@ -130,6 +131,7 @@
         "revisions",
         "search",
         "templates",
+        "trackingcategories",
         "transcludedin",
         "watchlist",
         "watchlistraw"

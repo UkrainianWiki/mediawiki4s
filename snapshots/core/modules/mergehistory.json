@@ -37,7 +37,7 @@
       "multi": false,
       "name": "timestamp",
       "required": false,
-      "type": "timestamp"
+      "type": "string"
     },
     {
       "default": "",
@@ -49,6 +49,13 @@
     },
     {
       "index": 7,
+      "multi": false,
+      "name": "starttimestamp",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 8,
       "multi": false,
       "name": "token",
       "required": true,

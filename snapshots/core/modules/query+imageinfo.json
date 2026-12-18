@@ -63,6 +63,8 @@
     {
       "default": -1,
       "index": 5,
+      "max": 2560,
+      "min": -1,
       "multi": false,
       "name": "urlwidth",
       "required": false,
@@ -71,6 +73,7 @@
     {
       "default": -1,
       "index": 6,
+      "min": -1,
       "multi": false,
       "name": "urlheight",
       "required": false,

@@ -319,6 +319,24 @@
             "text": "Lists rights that the user has."
           },
           "value": "rights"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+allusers-paramvalue-prop-tempexpired",
+                "params": [
+                  "au",
+                  "prop",
+                  "allusers",
+                  "query+allusers",
+                  "tempexpired"
+                ]
+              }
+            ],
+            "text": "Indicates whether the temporary account has expired or not. If account isn't temporary, null is returned."
+          },
+          "value": "tempexpired"
         }
       ]
     },

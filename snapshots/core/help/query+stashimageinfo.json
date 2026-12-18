@@ -108,266 +108,153 @@
               "stashimageinfo",
               "query+stashimageinfo"
             ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-timestamp",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "timestamp"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-canonicaltitle",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "canonicaltitle"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-url",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "url"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-size",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "size"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-dimensions",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "dimensions"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-sha1",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "sha1"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-mime",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "mime"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-thumbmime",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "thumbmime"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-thumburls",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "thumburls"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-metadata",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "metadata"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-commonmetadata",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "commonmetadata"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-extmetadata",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "extmetadata"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-bitdepth",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "bitdepth"
+            ]
+          },
+          {
+            "key": "apihelp-query+imageinfo-paramvalue-prop-badfile",
+            "params": [
+              "sii",
+              "prop",
+              "stashimageinfo",
+              "query+stashimageinfo",
+              "badfile"
+            ]
           }
         ],
-        "text": "Which file information to get:"
+        "text": "Which file information to get:\n\n;<span dir=\"ltr\" lang=\"en\">timestamp</span>:Adds timestamp for the uploaded version.\n;<span dir=\"ltr\" lang=\"en\">canonicaltitle</span>:Adds the canonical title of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">url</span>:Gives URL to the file and the description page. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">size</span>:Adds the size of the file in bytes and the height, width and page count (if applicable).\n;<span dir=\"ltr\" lang=\"en\">dimensions</span>:Alias for size.\n;<span dir=\"ltr\" lang=\"en\">sha1</span>:Adds SHA-1 hash for the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">mime</span>:Adds MIME type of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">thumbmime</span>:Adds MIME type of the image thumbnail (requires url and param siiurlwidth). If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">thumburls</span>:Adds thumbnail URLs of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">metadata</span>:Lists Exif metadata for the version of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">commonmetadata</span>:Lists file format generic metadata for the version of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">extmetadata</span>:Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n\n<strong>Note:</strong> This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load.\n\n;<span dir=\"ltr\" lang=\"en\">bitdepth</span>:Adds the bit depth of the version. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned.\n;<span dir=\"ltr\" lang=\"en\">badfile</span>:Adds whether the file is on the [[MediaWiki:Bad image list]]"
       },
       "info": [],
       "name": "prop",
-      "values": [
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-badfile",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "badfile"
-                ]
-              }
-            ],
-            "text": "Adds whether the file is on the [[MediaWiki:Bad image list]]"
-          },
-          "value": "badfile"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-bitdepth",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "bitdepth"
-                ]
-              }
-            ],
-            "text": "Adds the bit depth of the version. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "bitdepth"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-canonicaltitle",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "canonicaltitle"
-                ]
-              }
-            ],
-            "text": "Adds the canonical title of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "canonicaltitle"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-commonmetadata",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "commonmetadata"
-                ]
-              }
-            ],
-            "text": "Lists file format generic metadata for the version of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "commonmetadata"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-dimensions",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "dimensions"
-                ]
-              }
-            ],
-            "text": "Alias for size."
-          },
-          "value": "dimensions"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-extmetadata",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "extmetadata"
-                ]
-              }
-            ],
-            "text": "Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "extmetadata"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-metadata",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "metadata"
-                ]
-              }
-            ],
-            "text": "Lists Exif metadata for the version of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "metadata"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-mime",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "mime"
-                ]
-              }
-            ],
-            "text": "Adds MIME type of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "mime"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-sha1",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "sha1"
-                ]
-              }
-            ],
-            "text": "Adds SHA-1 hash for the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "sha1"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-size",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "size"
-                ]
-              }
-            ],
-            "text": "Adds the size of the file in bytes and the height, width and page count (if applicable)."
-          },
-          "value": "size"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-thumbmime",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "thumbmime"
-                ]
-              }
-            ],
-            "text": "Adds MIME type of the image thumbnail (requires url and param siiurlwidth). If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "thumbmime"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-thumburls",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "thumburls"
-                ]
-              }
-            ],
-            "text": "Adds thumbnail URLs of the file. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "thumburls"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-timestamp",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "timestamp"
-                ]
-              }
-            ],
-            "text": "Adds timestamp for the uploaded version."
-          },
-          "value": "timestamp"
-        },
-        {
-          "text": {
-            "messages": [
-              {
-                "key": "apihelp-query+imageinfo-paramvalue-prop-url",
-                "params": [
-                  "sii",
-                  "prop",
-                  "stashimageinfo",
-                  "query+stashimageinfo",
-                  "url"
-                ]
-              }
-            ],
-            "text": "Gives URL to the file and the description page. If the file has been revision deleted, a <samp>filehidden</samp> property will be returned."
-          },
-          "value": "url"
-        }
-      ]
+      "values": []
     },
     {
       "description": {

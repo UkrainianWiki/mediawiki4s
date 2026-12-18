@@ -52,6 +52,22 @@
         "text": "Return page info about two random pages from the main namespace."
       },
       "query": "action=query&generator=random&grnnamespace=0&grnlimit=2&prop=info"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-example-minsize",
+            "params": [
+              "rn",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "Return page info about one random page from the main namespace that has at least 500 bytes of text."
+      },
+      "query": "action=query&list=random&rnnamespace=0&rnlimit=1&minsize=500"
     }
   ],
   "helpurls": [
@@ -95,6 +111,63 @@
       },
       "info": [],
       "name": "filterredir",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-param-minsize",
+            "params": [
+              "rn",
+              "minsize",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "Limit to pages with at least this many bytes."
+      },
+      "info": [],
+      "name": "minsize",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-param-maxsize",
+            "params": [
+              "rn",
+              "maxsize",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "Limit to pages with at most this many bytes."
+      },
+      "info": [],
+      "name": "maxsize",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+random-param-contentmodel",
+            "params": [
+              "rn",
+              "contentmodel",
+              "random",
+              "query+random"
+            ]
+          }
+        ],
+        "text": "Filter pages that have the specified content model."
+      },
+      "info": [],
+      "name": "contentmodel",
       "values": []
     },
     {

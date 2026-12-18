@@ -30,13 +30,20 @@
     {
       "index": 3,
       "multi": false,
+      "name": "reauthenticate",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 4,
+      "multi": false,
       "name": "mergerequestfields",
       "required": false,
       "type": "boolean"
     },
     {
       "default": "wikitext",
-      "index": 4,
+      "index": 5,
       "multi": false,
       "name": "messageformat",
       "required": false,

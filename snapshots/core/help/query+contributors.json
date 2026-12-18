@@ -18,7 +18,7 @@
         ]
       }
     ],
-    "text": "Get the list of logged-in contributors and the count of logged-out contributors to a page.\n\n"
+    "text": "Get the list of registered contributors and the count of anonymous contributors to a page.\n\n"
   },
   "examples": [
     {

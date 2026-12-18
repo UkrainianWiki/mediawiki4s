@@ -258,6 +258,24 @@
             "text": "Lists all the rights each user has."
           },
           "value": "rights"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+users-paramvalue-prop-tempexpired",
+                "params": [
+                  "us",
+                  "prop",
+                  "users",
+                  "query+users",
+                  "tempexpired"
+                ]
+              }
+            ],
+            "text": "Indicates whether the temporary account has expired or not. If account isn't temporary, null is returned."
+          },
+          "value": "tempexpired"
         }
       ]
     },

@@ -47,6 +47,25 @@
       "description": {
         "messages": [
           {
+            "key": "apihelp-block-param-id",
+            "params": [
+              "",
+              "id",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "ID of the block to modify (obtained through <kbd>list=blocks</kbd>). Cannot be used together with <var>user</var>, <var>reblock</var>, or <var>newblock</var>."
+      },
+      "info": [],
+      "name": "id",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
             "key": "apihelp-block-param-user",
             "params": [
               "",
@@ -56,7 +75,7 @@
             ]
           }
         ],
-        "text": "User to block."
+        "text": "User to block. Cannot be used together with <var>id</var>."
       },
       "info": [],
       "name": "user",
@@ -246,10 +265,29 @@
             ]
           }
         ],
-        "text": "If the user is already blocked, overwrite the existing block."
+        "text": "If the user is already blocked by a single block, overwrite the existing block. If the user is blocked more than once, this will fail—use the <var>id</var> parameter instead to specify which block to overwrite. Cannot be used together with <var>id</var> or <var>newblock</var>."
       },
       "info": [],
       "name": "reblock",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-newblock",
+            "params": [
+              "",
+              "newblock",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "Add another block even if the user is already blocked. Cannot be used together with <var>id</var> or <var>reblock</var>."
+      },
+      "info": [],
+      "name": "newblock",
       "values": []
     },
     {
@@ -345,6 +383,44 @@
       },
       "info": [],
       "name": "namespacerestrictions",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-createpagenamespacerestrictions",
+            "params": [
+              "",
+              "createpagenamespacerestrictions",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "List of namespace IDs to block the user from creating pages in. Only applies when <var>partial</var> is set to true."
+      },
+      "info": [],
+      "name": "createpagenamespacerestrictions",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-block-param-actionrestrictions",
+            "params": [
+              "",
+              "actionrestrictions",
+              "block",
+              "block"
+            ]
+          }
+        ],
+        "text": "List of actions to block the user from performing. Only applies when <var>partial</var> is set to true."
+      },
+      "info": [],
+      "name": "actionrestrictions",
       "values": []
     },
     {

@@ -139,6 +139,21 @@
     {
       "index": 18,
       "multi": false,
+      "name": "autotext",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "default": "",
+      "index": 19,
+      "multi": false,
+      "name": "license",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 20,
+      "multi": false,
       "name": "token",
       "required": true,
       "sensitive": true,

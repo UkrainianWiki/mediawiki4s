@@ -1,0 +1,215 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+trackingcategories-summary",
+        "params": [
+          "tc",
+          "trackingcategories",
+          "query+trackingcategories"
+        ]
+      },
+      {
+        "key": "apihelp-query+trackingcategories-extended-description",
+        "params": [
+          "tc",
+          "trackingcategories",
+          "query+trackingcategories"
+        ]
+      }
+    ],
+    "text": "Enumerate all existing tracking categories defined in [[Special:TrackingCategories]]. A tracking category exists if it contains pages or if its category page exists.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+trackingcategories-example-size",
+            "params": [
+              "tc",
+              "trackingcategories",
+              "query+trackingcategories"
+            ]
+          }
+        ],
+        "text": "List tracking categories with information on the number of pages in each."
+      },
+      "query": "action=query&list=trackingcategories&tcprop=size"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+trackingcategories-example-generator",
+            "params": [
+              "tc",
+              "trackingcategories",
+              "query+trackingcategories"
+            ]
+          }
+        ],
+        "text": "Retrieve info about the tracking category pages representing the broken-file-category themselves, if they exist"
+      },
+      "query": "action=query&generator=trackingcategories&gtctrackingcatname=broken-file-category&prop=info"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Trackingcategories"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "api-help-param-continue",
+            "params": [
+              "tc",
+              "continue",
+              "trackingcategories",
+              "query+trackingcategories"
+            ]
+          }
+        ],
+        "text": "When more results are available, use this to continue. More detailed information on how to continue queries [[mw:Special:MyLanguage/API:Continue|can be found on mediawiki.org]]."
+      },
+      "info": [],
+      "name": "continue",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+trackingcategories-param-trackingcatname",
+            "params": [
+              "tc",
+              "trackingcatname",
+              "trackingcategories",
+              "query+trackingcategories"
+            ]
+          }
+        ],
+        "text": "Search for all existing tracking category titles that match the provided tracking category name (as defined by \"message name\" on [[Special:TrackingCategories]].)"
+      },
+      "info": [],
+      "name": "trackingcatname",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+trackingcategories-param-min",
+            "params": [
+              "tc",
+              "min",
+              "trackingcategories",
+              "query+trackingcategories"
+            ]
+          }
+        ],
+        "text": "Only return existing tracking categories with at least this many members."
+      },
+      "info": [],
+      "name": "min",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+trackingcategories-param-max",
+            "params": [
+              "tc",
+              "max",
+              "trackingcategories",
+              "query+trackingcategories"
+            ]
+          }
+        ],
+        "text": "Only return existing tracking categories with at most this many members."
+      },
+      "info": [],
+      "name": "max",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+trackingcategories-param-limit",
+            "params": [
+              "tc",
+              "limit",
+              "trackingcategories",
+              "query+trackingcategories"
+            ]
+          }
+        ],
+        "text": "How many tracking categories to return."
+      },
+      "info": [],
+      "name": "limit",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+trackingcategories-param-prop",
+            "params": [
+              "tc",
+              "prop",
+              "trackingcategories",
+              "query+trackingcategories"
+            ]
+          }
+        ],
+        "text": "Which properties to get:"
+      },
+      "info": [],
+      "name": "prop",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+trackingcategories-paramvalue-prop-hidden",
+                "params": [
+                  "tc",
+                  "prop",
+                  "trackingcategories",
+                  "query+trackingcategories",
+                  "hidden"
+                ]
+              }
+            ],
+            "text": "Tags tracking categories that are hidden with <code>_&#95;HIDDENCAT_&#95;</code>."
+          },
+          "value": "hidden"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+trackingcategories-paramvalue-prop-size",
+                "params": [
+                  "tc",
+                  "prop",
+                  "trackingcategories",
+                  "query+trackingcategories",
+                  "size"
+                ]
+              }
+            ],
+            "text": "Adds number of pages in the tracking category."
+          },
+          "value": "size"
+        }
+      ]
+    }
+  ],
+  "path": "query+trackingcategories"
+}

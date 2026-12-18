@@ -41,6 +41,22 @@
       "description": {
         "messages": [
           {
+            "key": "apihelp-watch-example-watch-labels",
+            "params": [
+              "",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "Watch the page [[Main Page]] with labels 1 and 2."
+      },
+      "query": "action=watch&titles=Main%20Page&labels=1%7C2&token=123ABC"
+    },
+    {
+      "description": {
+        "messages": [
+          {
             "key": "apihelp-watch-example-unwatch",
             "params": [
               "",
@@ -92,6 +108,25 @@
       },
       "info": [],
       "name": "title",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-watch-param-labels",
+            "params": [
+              "",
+              "labels",
+              "watch",
+              "watch"
+            ]
+          }
+        ],
+        "text": "Label IDs to assign to the pages being watched. This will replace all existing labels on the pages with the ones specified."
+      },
+      "info": [],
+      "name": "labels",
       "values": []
     },
     {
@@ -236,8 +271,8 @@
               {
                 "list": [
                   "ban",
-                  "en",
                   "crh",
+                  "en",
                   "gan",
                   "iu",
                   "ku",
@@ -261,7 +296,7 @@
             ]
           }
         ],
-        "text": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+        "text": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, crh, en, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
       },
       "info": [],
       "name": "converttitles",

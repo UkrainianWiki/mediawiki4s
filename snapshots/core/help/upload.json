@@ -18,7 +18,7 @@
         ]
       }
     ],
-    "text": "Upload a file, or get the status of pending uploads.\n\nSeveral methods are available:\n* Upload file contents directly, using the <var>file</var> parameter.\n* Upload the file in pieces, using the <var>filesize</var>, <var>chunk</var>, and <var>offset</var> parameters.\n* Have the MediaWiki server fetch a file from a URL, using the <var>url</var> parameter.\n* Complete an earlier upload that failed due to warnings, using the <var>filekey</var> parameter.\nNote that the HTTP POST must be done as a file upload (i.e. using <code>multipart/form-data</code>) when sending the <var>file</var>."
+    "text": "Upload a file, or get the status of pending uploads.\n\nSeveral methods are available:\n* Upload file contents directly, using the <var>file</var> parameter.\n* Upload the file in pieces, using the <var>filesize</var>, <var>chunk</var>, and <var>offset</var> parameters.\n* Have the MediaWiki server fetch a file from a URL, using the <var>url</var> parameter.\n* Complete an earlier upload that failed due to warnings, was uploaded in pieces, or stored otherwise in the upload stash, using the <var>filekey</var> parameter.\nNote that the HTTP POST must be done as a file upload (i.e. using <code>multipart/form-data</code>) when sending the <var>file</var> or <var>chunk</var>."
   },
   "examples": [
     {
@@ -72,7 +72,7 @@
             ]
           }
         ],
-        "text": "Target filename."
+        "text": "Target filename. If not set, and <var>file</var> is used, then the filename from that will be used."
       },
       "info": [],
       "name": "filename",
@@ -91,7 +91,7 @@
             ]
           }
         ],
-        "text": "Upload comment. Also used as the initial page text for new files if <var>text</var> is not specified."
+        "text": "Upload comment. Also used as the initial page text for new files if <var>text</var> is not set."
       },
       "info": [],
       "name": "comment",
@@ -205,7 +205,7 @@
             ]
           }
         ],
-        "text": "File contents."
+        "text": "File contents and other details. You must supply either this or <var>filekey</var> or <var>url</var>."
       },
       "info": [],
       "name": "file",
@@ -224,7 +224,7 @@
             ]
           }
         ],
-        "text": "URL to fetch the file from."
+        "text": "URL to fetch the file from. You must supply either this or <var>file</var> or <var>filekey</var>."
       },
       "info": [],
       "name": "url",
@@ -243,7 +243,7 @@
             ]
           }
         ],
-        "text": "Key that identifies a previous upload that was stashed temporarily."
+        "text": "Key that identifies a previous upload that was stashed temporarily. You must supply either this or <var>file</var> or <var>url</var>."
       },
       "info": [],
       "name": "filekey",
@@ -380,6 +380,44 @@
       },
       "info": [],
       "name": "checkstatus",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-upload-param-autotext",
+            "params": [
+              "",
+              "autotext",
+              "upload",
+              "upload"
+            ]
+          }
+        ],
+        "text": "Generate the file description page wikitext server-side from <var>comment</var>, <var>license</var>, <var>copystatus</var> and <var>source</var>, overriding the <var>text</var> parameter. Extensions may alter the generated text via the UploadForm:getInitialPageText hook. <var>autotext</var> exists to allow <kbd>action=upload</kbd> to match the behavior of [[Special:Upload]] and the importImages maintenance script."
+      },
+      "info": [],
+      "name": "autotext",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-upload-param-license",
+            "params": [
+              "",
+              "license",
+              "upload",
+              "upload"
+            ]
+          }
+        ],
+        "text": "License selected for the upload. This is a template name. Only used together with <var>autotext</var> to generate the file description page wikitext."
+      },
+      "info": [],
+      "name": "license",
       "values": []
     },
     {

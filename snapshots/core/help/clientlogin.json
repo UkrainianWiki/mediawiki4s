@@ -188,6 +188,25 @@
       "description": {
         "messages": [
           {
+            "key": "apihelp-clientlogin-param-reauthenticate",
+            "params": [
+              "login",
+              "reauthenticate",
+              "clientlogin",
+              "clientlogin"
+            ]
+          }
+        ],
+        "text": "Instead of logging in, reauthenticate for getting temporary access to a security-sensitive operation. This must be done when already logged in, using the fields suplied by <kbd>action=query&meta=authmanagerinfo</kbd> when called with the <var>amireauthenticate</var> parameter. The value of the parameter should be the same as that of <var>amireauthenticate</var>."
+      },
+      "info": [],
+      "name": "reauthenticate",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
             "key": "api-help-param-token",
             "params": [
               "login",

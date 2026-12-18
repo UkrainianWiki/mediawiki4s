@@ -67,7 +67,7 @@
         ],
         "text": "All help in one page."
       },
-      "query": "action=help&recursivesubmodules=1"
+      "query": "action=help&recursivesubmodules=1&toc"
     },
     {
       "description": {

@@ -87,7 +87,7 @@
           {
             "key": "apihelp-query-param-list",
             "params": [
-              "query+",
+              "",
               "list",
               "query",
               "query"
@@ -106,7 +106,7 @@
           {
             "key": "apihelp-query-param-meta",
             "params": [
-              "query+",
+              "",
               "meta",
               "query",
               "query"
@@ -125,7 +125,7 @@
           {
             "key": "apihelp-query-param-indexpageids",
             "params": [
-              "query+",
+              "",
               "indexpageids",
               "query",
               "query"
@@ -144,7 +144,7 @@
           {
             "key": "apihelp-query-param-export",
             "params": [
-              "query+",
+              "",
               "export",
               "query",
               "query"
@@ -163,14 +163,14 @@
           {
             "key": "apihelp-query-param-exportnowrap",
             "params": [
-              "query+",
+              "",
               "exportnowrap",
               "query",
               "query"
             ]
           }
         ],
-        "text": "Return the export XML without wrapping it in an XML result (same format as [[Special:Export]]). Can only be used with query+export."
+        "text": "Return the export XML without wrapping it in an XML result (same format as [[Special:Export]]). Can only be used with export."
       },
       "info": [],
       "name": "exportnowrap",
@@ -182,14 +182,14 @@
           {
             "key": "apihelp-query-param-exportschema",
             "params": [
-              "query+",
+              "",
               "exportschema",
               "query",
               "query"
             ]
           }
         ],
-        "text": "Target the given version of the XML dump format when exporting. Can only be used with <var>query+export</var>."
+        "text": "Target the given version of the XML dump format when exporting. Can only be used with <var>export</var>."
       },
       "info": [],
       "name": "exportschema",
@@ -201,7 +201,7 @@
           {
             "key": "apihelp-query-param-iwurl",
             "params": [
-              "query+",
+              "",
               "iwurl",
               "query",
               "query"
@@ -220,7 +220,7 @@
           {
             "key": "api-help-param-continue",
             "params": [
-              "query+",
+              "",
               "continue",
               "query",
               "query"
@@ -239,7 +239,7 @@
           {
             "key": "apihelp-query-param-rawcontinue",
             "params": [
-              "query+",
+              "",
               "rawcontinue",
               "query",
               "query"
@@ -258,7 +258,7 @@
           {
             "key": "api-pageset-param-titles",
             "params": [
-              "query+",
+              "",
               "titles",
               "query",
               "query"
@@ -277,7 +277,7 @@
           {
             "key": "api-pageset-param-pageids",
             "params": [
-              "query+",
+              "",
               "pageids",
               "query",
               "query"
@@ -296,7 +296,7 @@
           {
             "key": "api-pageset-param-revids",
             "params": [
-              "query+",
+              "",
               "revids",
               "query",
               "query"
@@ -315,7 +315,7 @@
           {
             "key": "api-pageset-param-generator",
             "params": [
-              "query+",
+              "",
               "generator",
               "query",
               "query"
@@ -334,14 +334,14 @@
           {
             "key": "api-pageset-param-redirects-generator",
             "params": [
-              "query+",
+              "",
               "redirects",
               "query",
               "query"
             ]
           }
         ],
-        "text": "Automatically resolve redirects in <var>query+titles</var>, <var>query+pageids</var>, and <var>query+revids</var>, and in pages returned by <var>query+generator</var>."
+        "text": "Automatically resolve redirects in <var>titles</var>, <var>pageids</var>, and <var>revids</var>, and in pages returned by <var>generator</var>."
       },
       "info": [],
       "name": "redirects",
@@ -356,8 +356,8 @@
               {
                 "list": [
                   "ban",
-                  "en",
                   "crh",
+                  "en",
                   "gan",
                   "iu",
                   "ku",
@@ -374,14 +374,14 @@
                 ],
                 "type": "text"
               },
-              "query+",
+              "",
               "converttitles",
               "query",
               "query"
             ]
           }
         ],
-        "text": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+        "text": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, crh, en, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
       },
       "info": [],
       "name": "converttitles",

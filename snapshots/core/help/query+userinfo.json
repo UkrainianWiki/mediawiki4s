@@ -397,7 +397,7 @@
                 ]
               }
             ],
-            "text": "Lists all rate limits that would apply to the current user if they were not exempt from all ratelimits based on user rights or ip"
+            "text": "Lists all rate limits that would apply to the current user if they were not exempt from all ratelimits based on user rights or ip."
           },
           "value": "theoreticalratelimits"
         },
@@ -420,6 +420,24 @@
             "text": "Adds the count of unread pages on the user's watchlist (maximum 999; returns <samp>1000+</samp> if more)."
           },
           "value": "unreadcount"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+userinfo-paramvalue-prop-watchlistlabels",
+                "params": [
+                  "ui",
+                  "prop",
+                  "userinfo",
+                  "query+userinfo",
+                  "watchlistlabels"
+                ]
+              }
+            ],
+            "text": "Adds watchlist labels the user has set up."
+          },
+          "value": "watchlistlabels"
         }
       ]
     },

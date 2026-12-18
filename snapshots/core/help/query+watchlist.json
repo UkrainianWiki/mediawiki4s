@@ -422,6 +422,24 @@
           "text": {
             "messages": [
               {
+                "key": "apihelp-query+watchlist-paramvalue-prop-labels",
+                "params": [
+                  "wl",
+                  "prop",
+                  "watchlist",
+                  "query+watchlist",
+                  "labels"
+                ]
+              }
+            ],
+            "text": "Adds watchlist labels associated with the entry."
+          },
+          "value": "labels"
+        },
+        {
+          "text": {
+            "messages": [
+              {
                 "key": "apihelp-query+watchlist-paramvalue-prop-loginfo",
                 "params": [
                   "wl",
@@ -728,6 +746,25 @@
           "value": "new"
         }
       ]
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+watchlist-param-labels",
+            "params": [
+              "wl",
+              "labels",
+              "watchlist",
+              "query+watchlist"
+            ]
+          }
+        ],
+        "text": "Only list changes with these watchlist label IDs."
+      },
+      "info": [],
+      "name": "labels",
+      "values": []
     },
     {
       "description": {

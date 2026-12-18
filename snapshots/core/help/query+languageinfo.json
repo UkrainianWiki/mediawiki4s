@@ -165,6 +165,42 @@
           "text": {
             "messages": [
               {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-digitgroupingpattern",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "digitgroupingpattern"
+                ]
+              }
+            ],
+            "text": "The grouping pattern for formatting numbers in this language."
+          },
+          "value": "digitgroupingpattern"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-digittransforms",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "digittransforms"
+                ]
+              }
+            ],
+            "text": "The digit transforms for formatting numbers in this language."
+          },
+          "value": "digittransforms"
+        },
+        {
+          "text": {
+            "messages": [
+              {
                 "key": "apihelp-query+languageinfo-paramvalue-prop-dir",
                 "params": [
                   "li",
@@ -201,6 +237,24 @@
           "text": {
             "messages": [
               {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-minimumgroupingdigits",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "minimumgroupingdigits"
+                ]
+              }
+            ],
+            "text": "The number of digits below which grouping of numerals is suppressed."
+          },
+          "value": "minimumgroupingdigits"
+        },
+        {
+          "text": {
+            "messages": [
+              {
                 "key": "apihelp-query+languageinfo-paramvalue-prop-name",
                 "params": [
                   "li",
@@ -214,6 +268,42 @@
             "text": "The name of the language in the language specified by the <var>uselang</var> parameter, with language fallbacks applied if necessary."
           },
           "value": "name"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-namespacealiases",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "namespacealiases"
+                ]
+              }
+            ],
+            "text": "The aliases for the namespace names in this wiki in this language."
+          },
+          "value": "namespacealiases"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+languageinfo-paramvalue-prop-namespacenames",
+                "params": [
+                  "li",
+                  "prop",
+                  "languageinfo",
+                  "query+languageinfo",
+                  "namespacenames"
+                ]
+              }
+            ],
+            "text": "The names of this wiki's namespaces in this language."
+          },
+          "value": "namespacenames"
         },
         {
           "text": {

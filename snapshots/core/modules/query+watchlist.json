@@ -98,6 +98,7 @@
         "expiry",
         "flags",
         "ids",
+        "labels",
         "loginfo",
         "notificationtimestamp",
         "parsedcomment",
@@ -149,7 +150,16 @@
       ]
     },
     {
+      "highlimit": 500,
       "index": 12,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "labels",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 13,
       "multi": false,
       "name": "owner",
       "required": false,
@@ -159,7 +169,7 @@
       "type": "user"
     },
     {
-      "index": 13,
+      "index": 14,
       "multi": false,
       "name": "token",
       "required": false,
@@ -167,7 +177,7 @@
       "type": "string"
     },
     {
-      "index": 14,
+      "index": 15,
       "multi": false,
       "name": "continue",
       "required": false,

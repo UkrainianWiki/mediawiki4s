@@ -167,7 +167,7 @@
             ]
           }
         ],
-        "text": "What to do if the option was set globally using the GlobalPreferences extension.\n\n* <kbd>ignore</kbd>: Do nothing. The option remains with its previous value.\n* <kbd>override</kbd>: Add a local override.\n* <kbd>update</kbd>: Update the option globally."
+        "text": "What to do if the option was set globally using the GlobalPreferences extension.\n\n* <kbd>ignore</kbd>: Do nothing. The option remains with its previous value.\n* <kbd>override</kbd>: Add a local override.\n* <kbd>update</kbd>: Update the option globally.\n* <kbd>create</kbd>: Set the option globally, overriding any local value."
       },
       "info": [],
       "name": "global",

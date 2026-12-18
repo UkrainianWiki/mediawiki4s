@@ -72,7 +72,7 @@
             ]
           }
         ],
-        "text": "The format of the feed."
+        "text": "The format of the feed. This parameter overrides the <code>format</code> parameter."
       },
       "info": [],
       "name": "feedformat",

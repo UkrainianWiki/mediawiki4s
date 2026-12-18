@@ -364,7 +364,7 @@
                 ]
               }
             ],
-            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. The XML parse tree of revision content (requires content model <code>wikitext</code>). For performance reasons, if this option is used, <var>arvlimit</var> is enforced to 50."
+            "text": "<span class='apihelp-deprecated'>Deprecated.</span> Use <kbd>[[Special:ApiHelp/expandtemplates|action=expandtemplates]]</kbd> or <kbd>[[Special:ApiHelp/parse|action=parse]]</kbd> instead. The XML parse tree of revision content (requires content model <code>wikitext</code>). For performance reasons, if this option is used, <var>arvlimit</var> is enforced to 50."
           },
           "value": "parsetree"
         }
@@ -481,7 +481,7 @@
             ]
           }
         ],
-        "text": "Only retrieve the content of the section with this identifier."
+        "text": "Only retrieve the content of the section with this identifier. A section identifier is either an integer section number (0 = lead, 1 = section starting with the first heading, etc.), or a string like T-1, in which case the section number is counted as if the page was being transcluded (e.g. a section wrapped in <code>&lt;includeonly&gt;</code> can only be identified in this mode)."
       },
       "info": [],
       "name": "section",
