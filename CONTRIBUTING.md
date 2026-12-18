@@ -456,6 +456,24 @@ The output of `env` contains a generated password: do not print or save it. The 
 
 A pull request that changes a typed core read binding, its model, `snapshots/core/` or `docker/` runs the response oracle locally, with the container up and its variables set (`sbt "core/testOnly *oracle.ResponseOracleSpec"`), and says so in its description: a new difference is fixed in the binding or entered in `OracleTable` with its reason, and a new refusal of the server in `OracleRefusals` with its reason.
 
+## The version scan
+
+The version scan measures how far the Action API of each MediaWiki release from 1.27 to 1.48 is from 1.43's, the version the library is built against, and writes a dated report with the evidence ([the design](docs/superpowers/specs/2026-12-18-version-scan-design.md)). It is local and on demand: no CI job runs it.
+
+```bash
+scripts/version-scan.sh image                    # build mediawiki4s-scan/mediawiki:1.48 from the pinned commits (docker/mediawiki/scan/1.48/commits.env)
+scripts/version-scan.sh request [{version}…]     # every minor version 1.27 to 1.48 when none is given
+scripts/version-scan.sh response [{version}…]    # 1.27, 1.31, 1.35, 1.39, 1.43, 1.47 and 1.48 when none is given
+scripts/version-scan.sh report [{date}]          # today when no date is given
+scripts/version-scan.sh all [{version}…]         # request, response and report; 1.43 always included
+```
+
+- **Docker must be on.** Each version runs on a fresh container of the compose project `mediawiki4s-version-scan`, one wiki on the loopback port `MEDIAWIKI4S_SCAN_PORT` (8090), so the everyday container (`scripts/mediawiki-container.sh up`, port 8080) may run beside it and is never touched. The scan refuses to start while its own project has a container left from an earlier run (remove it with `scripts/mediawiki-container.sh --scan down`), and takes down only the containers it started.
+- **The request layer** records each version's `paraminfo` with the tolerant crawler, diffs it with `snapshots/core/` (what the typed bindings send is marked) and sends each typed read binding's requests once, anonymously and without seeding. Writes are never sent there; they are judged from the diff alone. **The response layer** runs the response oracle in its reporting mode: its findings, the seeding steps that failed and the refusals become data, and the strict oracle against 1.43 is unchanged. Where the library's own session or pipeline fails on a version, that version's response layer stops there and reports the layer.
+- **Its output** stays under `target/version-scan/{version}/` (never `snapshots/`, and never read by `sbt generateModules`). `report` writes `docs/version-scan/{date}-report.md` and copies each version's `setup-findings.tsv`, `request-diff.json`, `request-probe.json` and `response.json` to `docs/version-scan/{date}/{version}/`; those are committed, in a pull request of their own, after `scripts/check-private-strings.py` and a read of the JSON for anything but `Example…` names and the container's texts. The report rates each finding by the fixed table `ScanTiers.Rules`, printed at its end; a finding whose cause the evidence cannot settle is "undetermined", with its evidence. A second run on the same versions gives the same report.
+- **A full run takes about 2 hours:** the request layer 22 × about 3.5 min, the response layer 7 × about 6 min, the report under a minute; about 2.5 hours on a machine without the images (21 pulls of about 250 MB and the 1.48 build of 10 to 20 min). A version whose install fails gets `up-failed.txt` and the run goes on with the next.
+- **The census** (`docs/version-scan/census.md`) is no part of the tool: it is refreshed by hand, with one read-only request per site and the project's User-Agent, and copied into each report verbatim. The report's "Conclusions" section is written empty: the conclusions are a person's.
+
 ## Private strings
 
 Commits must not carry personal data or local paths: names of people, account names, personal

@@ -15,13 +15,13 @@ import sttp.client4.SyncBackend
 import sttp.model.Uri
 
 /** The generator's commands: `snapshot {set} [{endpoint}]`, `generate`, `coverage` and the version
-  * scan's `scan-crawl {version} [{endpoint}]` and `scan-diff {version}`.
+  * scan's `scan-crawl {version} [{endpoint}]`, `scan-diff {version}` and `scan-report [{date}]`.
   */
 object Main:
 
   private val Usage =
     "usage: snapshot {set} [{endpoint}] | generate | coverage | scan-crawl {version} [{endpoint}]" +
-      " | scan-diff {version}"
+      " | scan-diff {version} | scan-report [{date}]"
 
   def main(args: Array[String]): Unit =
     val status = execute(args.toList, Path.of("").toAbsolutePath, System.err)
@@ -71,7 +71,10 @@ object Main:
       case List("scan-crawl", version)           => scan(version, None)
       case List("scan-crawl", version, endpoint) => scan(version, Some(endpoint))
       case List("scan-diff", version)            => failing(scanDiff(root, version))
-      case _                                     =>
+      case List("scan-report")                   => failing(scanReport(root, LocalDate.now()))
+      case List("scan-report", date)             =>
+        failing(scanReport(root, LocalDate.parse(date)))
+      case _ =>
         err.println(Usage) // scalafix:ok DisableSyntax.println
         UsageExit
 
@@ -263,6 +266,14 @@ object Main:
       s"${diff.removed.size} removed, ${diff.changed.size} changed modules; " +
       s"${diff.library.size} library marks; " +
       s"${diff.failures.size + diff.unreadable.size} failures"
+
+  /** Writes the version scan's report of `date` (`docs/version-scan/{date}-report.md`) and its
+    * copies of the layers' files from `target/version-scan/` ([[ScanReport.write]]).
+    */
+  def scanReport(root: Path, date: LocalDate): Unit =
+    val report = ScanReport.write(root, date)
+    // The report's one line of output, at the command line's edge.
+    println(s"${root.relativize(report)}") // scalafix:ok DisableSyntax.println
 
   /** One set's generated files and the directories its main and test files and its docs resource go
     * to.

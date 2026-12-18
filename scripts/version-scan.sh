@@ -20,6 +20,17 @@
 #           target/version-scan/{version}/response.json and response-oracle/. The container's env,
 #           which holds its passwords, is evaluated in a subshell around that one sbt only, and
 #           never printed or saved. Exits 1 when any version failed.
+#   report [{date}]
+#           the dated report from what target/version-scan/ holds (sbt "codegen/run scan-report
+#           {date}", today when no date is given): docs/version-scan/{date}-report.md, and each
+#           version's setup findings and layers' JSON copied to docs/version-scan/{date}/{version}/
+#           (never paraminfo/ or response-oracle/). It needs 1.43's request layer, the control,
+#           and docs/version-scan/census.md, which is kept by hand. Sends no request.
+#   all [{version}…]
+#           request, then response (of the versions given, those of the response layer; every
+#           version of each layer when none is given), then report. 1.43, the control, is always
+#           included. Each layer runs as its own invocation, so a failed version or layer does not
+#           stop the next; exits 1 when any failed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -268,8 +279,53 @@ response() {
   fi
 }
 
+# A report's date, as scan-report reads it.
+DATE_PATTERN='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+
+report() {
+  if [ "$#" -gt 1 ]; then usage; fi
+  if [ "$#" -eq 1 ]; then
+    if ! [[ "$1" =~ $DATE_PATTERN ]]; then
+      echo "version-scan: not a date (yyyy-mm-dd): $1" >&2
+      exit 2
+    fi
+    sbt "codegen/run scan-report $1"
+  else
+    sbt "codegen/run scan-report"
+  fi
+}
+
+all() {
+  local v status=0 self="$ROOT/scripts/version-scan.sh"
+  local request_versions=("$@") response_versions=()
+  for v in "${request_versions[@]}"; do
+    if ! one_of "$v" "${ALL_VERSIONS[@]}"; then
+      echo "version-scan: $v is not a version of the scan (${ALL_VERSIONS[*]})" >&2
+      exit 2
+    fi
+  done
+  if [ "${#request_versions[@]}" -eq 0 ]; then
+    request_versions=("${ALL_VERSIONS[@]}")
+  elif ! one_of 1.43 "${request_versions[@]}"; then
+    # The control: the report rates every version against 1.43's probe.
+    request_versions+=(1.43)
+  fi
+  for v in "${request_versions[@]}"; do
+    if one_of "$v" "${RESPONSE_VERSIONS[@]}"; then response_versions+=("$v"); fi
+  done
+  # Each layer is an invocation of its own, with its own errexit, traps and leftover check.
+  "$self" request "${request_versions[@]}" || status=1
+  "$self" response "${response_versions[@]}" || status=1
+  "$self" report || status=1
+  if [ "$status" -ne 0 ]; then
+    echo "version-scan: all: a layer or the report failed; see above" >&2
+  fi
+  exit "$status"
+}
+
 usage() {
-  echo "usage: scripts/version-scan.sh image | request [{version}…] | response [{version}…]" >&2
+  echo "usage: scripts/version-scan.sh image | request [{version}…] | response [{version}…]" \
+    "| report [{date}] | all [{version}…]" >&2
   exit 2
 }
 
@@ -285,6 +341,14 @@ case "${1:-}" in
   response)
     shift
     response "$@"
+    ;;
+  report)
+    shift
+    report "$@"
+    ;;
+  all)
+    shift
+    all "$@"
     ;;
   *) usage ;;
 esac
