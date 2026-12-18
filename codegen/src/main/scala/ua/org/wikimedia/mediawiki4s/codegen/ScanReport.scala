@@ -136,14 +136,18 @@ object ScanReport:
   private def notInstalled: Vector[Rating] =
     Vector(Rating(None, NotInstalledKind, Some(Main), NotInstalled))
 
-  private def rate(e: VersionEvidence, baseline: Option[ujson.Value]): Rated =
+  private def rate(
+      e: VersionEvidence,
+      baseline: Option[ujson.Value],
+      baseResponse: Option[ujson.Value]
+  ): Rated =
     val requestRan = e.diff.isDefined || e.probe.isDefined
     val request =
       if requestRan then Some(ScanTiers.request(e.diff, e.probe, baseline))
       else Option.when(e.upFailed)(notInstalled)
     val inResponse = ResponseVersions.contains(e.version)
     val response = e.response match
-      case Some(json)                       => Some(ScanTiers.response(json, e.setup))
+      case Some(json)                       => Some(ScanTiers.response(json, e.setup, baseResponse))
       case None if inResponse && e.upFailed => Some(notInstalled)
       case None                             => None
     Rated(e, request, response)
@@ -198,8 +202,8 @@ object ScanReport:
       bindings: BindingRequests
   ): String =
     val sorted = evidence.sortBy(e => minor(e.version))
-    val baseline = sorted.find(_.version == ScanTiers.Baseline).flatMap(_.probe)
-    val rated = sorted.map(rate(_, baseline))
+    val control = sorted.find(_.version == ScanTiers.Baseline)
+    val rated = sorted.map(rate(_, control.flatMap(_.probe), control.flatMap(_.response)))
     val byVersion = rated.map(r => r.evidence.version -> r).toMap
     val reads = bindings.requests.map(_.module).distinct.sorted
     val writes = bindings.writes.distinct.sorted
@@ -319,7 +323,11 @@ object ScanReport:
       (r.request.toVector.flatten ++ r.response.toVector.flatten).map(r.evidence.version -> _)
     }
     val all = ratings.map((_, rating) => rating)
-    val perBinding = bindings.map(b => b -> of(all, b))
+    // the version's own pipeline and session changes reach every binding; its undetermined gaps
+    // are the version's, counted once under "undetermined"
+    val shared =
+      versionLevel(all).filter(_.tier.exists(t => t == Tier.Pipeline || t == Tier.Session))
+    val perBinding = bindings.map(b => b -> (of(all, b) ++ shared))
     def bindingsAt(pick: Vector[Rating] => Boolean): String =
       val named = perBinding.collect {
         case (b, rs) if pick(rs) =>
@@ -365,7 +373,15 @@ object ScanReport:
       else s"- **$name** (${listedChanges.size}):" +: listedChanges
     }
     Vector(s"### $first to 1.48", "", evidence, "") ++
-      table(Vector("Tier", "Distinct changes", "Bindings at this tier"), rows) ++
+      table(
+        Vector(
+          "Tier",
+          "Distinct changes",
+          "Bindings whose highest tier this is (the version's pipeline and session changes " +
+            "included)"
+        ),
+        rows
+      ) ++ Vector("", "A binding appears only under its highest tier.") ++
       (if bullets.isEmpty then Vector.empty else "" +: bullets) ++ Vector("")
 
   // the matrices
@@ -603,12 +619,17 @@ object ScanReport:
         case (None, _) => head ++ Vector("Not run.", "")
         case (Some(rs), _) if rs.exists(_.kind == NotInstalledKind) =>
           head ++ Vector("Not installed.", "")
-        case (Some(rs), Some(json)) => head ++ responseBody(e.version, json, rs)
+        case (Some(rs), Some(json)) => head ++ responseBody(e.version, json, rs, e.setup)
         case (Some(_), None)        => head ++ Vector("Not run.", "")
 
   private def tierOf(r: Rating): String = r.tier.fold("undetermined")(_.shown)
 
-  private def responseBody(version: String, json: ujson.Value, rs: Vector[Rating]): Vector[String] =
+  private def responseBody(
+      version: String,
+      json: ujson.Value,
+      rs: Vector[Rating],
+      setup: Vector[(String, String)]
+  ): Vector[String] =
     val blocked = rs.filter(_.kind == ScanTiers.BlockedKind).map { b =>
       s"Blocked (${tierOf(b)}): ${b.detail}. Every binding of the version is rated so."
     }
@@ -617,15 +638,14 @@ object ScanReport:
       if gaps.isEmpty then Vector("No seeding gaps.", "")
       else
         val rows = items(json, "gaps").map { g =>
-          val rating = ScanTiers.response(
-            ujson.Obj("version" -> version, "gaps" -> ujson.Arr(g)),
-            Vector.empty
-          )
+          val rating = ScanTiers
+            .response(ujson.Obj("version" -> version, "gaps" -> ujson.Arr(g)), setup)
+            .headOption
           Vector(
             text(g, "step").getOrElse(""),
             strings(g, "states").sorted.mkString(", "),
-            rating.headOption.fold("undetermined")(tierOf),
-            rs.find(x => x.kind == ScanTiers.GapKind && sameGap(x, g)).fold("")(_.detail)
+            rating.fold("undetermined")(tierOf),
+            rating.fold("")(_.detail)
           )
         }
         Vector("Seeding gaps:", "") ++
@@ -654,11 +674,19 @@ object ScanReport:
     val findingLines =
       if findings.isEmpty then Vector("No findings.", "")
       else
-        Vector("Findings (an accepted one with the entry whose reason holds):", "") ++
+        Vector(
+          "Findings (an accepted one with the entry whose reason holds; samples: how many " +
+            "findings of the oracle give the same change):",
+          ""
+        ) ++
           table(
-            Vector("Module", "Kind", "Tier", "Detail"),
+            Vector("Module", "Kind", "Tier", "Samples", "Detail"),
             findings
-              .map(f => Vector(f.module.getOrElse(Dash), f.kind, tierOf(f), f.detail))
+              .groupBy(identity)
+              .toVector
+              .map((f, same) =>
+                Vector(f.module.getOrElse(Dash), f.kind, tierOf(f), same.size.toString, f.detail)
+              )
               .sortBy(_.mkString("\u0000"))
           ) ++ Vector("")
     val refusals = rs.filter(_.kind == ScanTiers.RefusedKind)
@@ -691,10 +719,6 @@ object ScanReport:
          else Vector("Table entries not seen there, undetermined:", "") ++ notSeen ++ Vector(""))
     (if blocked.isEmpty then Vector.empty else blocked.sorted ++ Vector("")) ++ gapLines ++
       stateLines ++ notObservedLines ++ findingLines ++ refusalLines ++ staleLines
-
-  private def sameGap(rating: Rating, gap: ujson.Value): Boolean =
-    text(gap, "detail").exists(d => rating.detail.contains(d)) &&
-      text(gap, "step").forall(s => rating.detail.contains(s"step $s"))
 
   private def rules: Vector[String] =
     Vector("## Rules", "", "The fixed table that rates each finding (`ScanTiers.Rules`):", "") ++

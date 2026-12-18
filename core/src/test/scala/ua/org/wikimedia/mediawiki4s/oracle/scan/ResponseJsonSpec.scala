@@ -113,6 +113,25 @@ class ResponseJsonSpec extends AnyFlatSpec with Matchers:
     current("modules")(0)("findings")(0)("legacyForm").bool shouldBe false
   }
 
+  it should "write a decode failure's error apart from the sample that met it" in {
+    val sample = s"sample 1 (Anonymous, Unit(ids,main), ApiRequest(query,Vector((titles," +
+      s"Multi(Vector(Oracle $Run/Ordinary (a))))),Vector(),false,false,None))"
+    val located = Finding.DecodeFailed(
+      Path,
+      "ids",
+      s"$sample: java.util.NoSuchElementException: key not found: revid"
+    )
+    def written(found: Finding) = json(modules =
+      Vector(ModuleOutcome.Observed(run(Vector(answer(ujson.Obj())), Vector(found))))
+    )("modules")(0)("findings")(0)
+
+    written(located)("error").str shouldBe
+      "java.util.NoSuchElementException: key not found: revid"
+    written(located)("sample").str shouldBe sample.replace(Run, "{run}")
+    written(decodeFailed)("error").str shouldBe "missing key revid"
+    written(decodeFailed)("sample") shouldBe ujson.Null
+  }
+
   it should "tell the older forms of an answer" in {
     ResponseJson.legacyForm(
       ujson.read("""{"query":{"pages":[{"revisions":[{"*":"x"}]}]}}""")

@@ -287,6 +287,19 @@ class ScanReportSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Files.exists(root.resolve("docs/version-scan/2026-12-18-report.md")) shouldBe false
   }
 
+  it should "count the version's pipeline and session changes into every binding's tier" in {
+    val range = section(render(evidence), "### 1.27 to 1.48").takeWhile(!_.startsWith("- **"))
+    def row(tier: String) = range.find(_.startsWith(s"| $tier |")).getOrElse("")
+
+    range.mkString("\n") should include(
+      "Bindings whose highest tier this is (the version's pipeline and session changes included)"
+    )
+    range.mkString("\n") should include("A binding appears only under its highest tier.")
+    row("works") should not include "`edit`"
+    row("pipeline or session") should include("`edit`")
+    row("pipeline or session") should include("`query+users`")
+  }
+
   it should "be Main's scan-report, which refuses a date it cannot read" in {
     val root = temp.create("scan-report-main")
     val out = ByteArrayOutputStream()

@@ -101,6 +101,28 @@ object ResponseJson:
     case ujson.Arr(items)  => items.exists(starred)
     case _                 => false
 
+  private val SampleLocated: Regex = """(?s)(sample \d+) (\(.*)""".r
+  private val SampleBare: Regex = """(?s)(sample \d+): (.*)""".r
+  private val Introduces = ": "
+
+  /** A decode failure's message (`sample {i} ({reader}, {shape}, {request}): {error}`, as
+    * `OracleRun.located` writes it, or `sample {i}: {error}`) as its sample and its error apart, so
+    * that the report can rate the error alone: the locator's parentheses are balanced (the
+    * request's `toString`), and the error starts after the one that closes them. A message of
+    * another form is all error.
+    */
+  def located(message: String): (Option[String], String) = message match
+    case SampleBare(index, error)      => (Some(index), error)
+    case SampleLocated(index, locator) =>
+      val depths = locator.scanLeft(0) { (depth, c) =>
+        if c == '(' then depth + 1 else if c == ')' then depth - 1 else depth
+      }
+      val end = depths.indexWhere(_ == 0, 1)
+      if end > 0 && locator.startsWith(Introduces, end) then
+        (Some(s"$index ${locator.take(end)}"), locator.drop(end + Introduces.length))
+      else (None, message)
+    case _ => (None, message)
+
   def apply(
       version: String,
       mediawiki: String,
@@ -224,9 +246,11 @@ object ResponseJson:
         case f: Finding.Refused           => (None, None, None, Some(f.reader.toString))
         case _: Finding.Stale             => (None, None, None, None)
         case f: Finding.StaleRefusal      => (None, None, None, Some(f.entry.reader.toString))
-      val decodeFailed = value match
-        case _: Finding.DecodeFailed => true
-        case _                       => false
+      val (decodeFailed, sample, error) = value match
+        case f: Finding.DecodeFailed =>
+          val (sample, error) = located(f.message)
+          (true, sample, Some(error))
+        case _ => (false, None, None)
       ujson.Obj(
         "kind" -> value.productPrefix,
         "label" -> optional(label),
@@ -235,6 +259,8 @@ object ResponseJson:
         "reader" -> optional(reader),
         "detail" -> text(Report.describe(value)),
         "legacyForm" -> (decodeFailed && legacy),
+        "error" -> optional(error.map(text)),
+        "sample" -> optional(sample.map(text)),
         "accepted" -> optional(entry.map(accepted => text(accepted.toString)))
       )
 

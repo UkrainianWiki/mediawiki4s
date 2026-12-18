@@ -137,7 +137,6 @@ object ScanTiers:
 
   private val Main = "main"
   private val Action = "action"
-  private val Anonymous = "Anonymous"
   private val ParamInfoOf = "paraminfo of "
   private val ModuleFile = "modules/"
   private val JsonSuffix = ".json"
@@ -169,6 +168,7 @@ object ScanTiers:
     ),
     Rule(Request, "probe `accepted`", None_, "works"),
     Rule(Request, "probe `warned`", "warning codes", Request),
+    Rule(Request, "probe `warned`", "neither a code nor an older-form warning", Undetermined),
     Rule(
       Request,
       "probe `warned`",
@@ -179,15 +179,17 @@ object ScanTiers:
     Rule(
       Request,
       "probe `refused`",
-      "`permissiondenied` or its older form `{prefix}permissiondenied` (a right the anonymous " +
-        "probe lacks)",
+      "`permissiondenied` or its older form `{prefix}permissiondenied`, or a code of TargetMissing " +
+        s"(${TargetMissing.toVector.sorted.map(c => s"`$c`").mkString(", ")}): $Baseline refused " +
+        "the unit with a code of the same family, or has no result for it",
       "works"
     ),
+    Rule(Request, "probe `refused`", s"the same families: $Baseline answered the unit", Request),
     Rule(
       Request,
       "probe `refused`",
-      s"a code of TargetMissing (${TargetMissing.toVector.sorted.map(c => s"`$c`").mkString(", ")})",
-      "works"
+      s"the same families: $Baseline refused the unit otherwise, or could not read it",
+      Undetermined
     ),
     Rule(
       Request,
@@ -256,6 +258,13 @@ object ScanTiers:
     Rule(Response, "`DecodeFailed`", "otherwise", "binding"),
     Rule(
       Response,
+      "any failure quoted (a gap, a block, a module not observed, a decode failure)",
+      "by its layer, step, class or code and request; its message cut before any seeded title, " +
+        "never an answer's body or the sample that met it",
+      "(evidence only)"
+    ),
+    Rule(
+      Response,
       "`NeverSent`, `OptionNeverAbsent`",
       "the version has no seed gap",
       "binding"
@@ -276,8 +285,9 @@ object ScanTiers:
     Rule(
       Response,
       "`Refused` (unexpected)",
-      "`{prefix}permissiondenied` to the anonymous reader (the older form of the expected code)",
-      "works"
+      s"a code of the permission or missing-target family: as the probe's, against $Baseline's " +
+        "refusals of the same unit (module, reader, shape); one rating per code, whichever reader",
+      "works / request / undetermined"
     ),
     Rule(
       Response,
@@ -426,7 +436,8 @@ object ScanTiers:
       .map(o => o.unit -> o)
       .toMap
     items(probe, "results").map(outcome).flatMap { o =>
-      if base.get(o.unit).exists(_.same(o)) then
+      val before = base.get(o.unit)
+      if before.exists(_.same(o)) then
         Vector(
           Rating(
             Some(Tier.Works),
@@ -435,20 +446,56 @@ object ScanTiers:
             s"${describe(o)}, as on $Baseline"
           )
         )
-      else probeRating(o, marked)
+      else probeRating(o, marked, before)
     }
 
   private def describe(o: Outcome): String =
     val codes = if o.codes.isEmpty then "" else s" (${o.codes.mkString(", ")})"
     s"${o.outcome}$codes"
 
-  private def probeRating(o: Outcome, marked: Set[String]): Vector[Rating] =
+  /** A refusal's family: [[Permission]]'s codes, [[TargetMissing]]'s, or none. */
+  private def family(code: String): Option[String] =
+    if Permission.matches(code) then Some(PermissionFamily)
+    else Option.when(TargetMissing(code))(TargetFamily)
+
+  private val PermissionFamily = "permission"
+  private val TargetFamily = "missing target"
+
+  /** How a refusal of a family rates against 1.43's result for the same unit (ruling T11b): works
+    * when 1.43 refused it in the same family or has no result for it; a request change when 1.43
+    * answered it; undetermined when 1.43 refused it otherwise or could not read it.
+    */
+  private def againstBaseline(
+      fam: String,
+      before: Option[Outcome]
+  ): (Option[Tier], String) =
+    before match
+      case None => (Some(Tier.Works), s"$fam, and $Baseline has no result for the unit")
+      case Some(b) if b.outcome == Refused =>
+        if b.codes.headOption.flatMap(family).contains(fam) then
+          (Some(Tier.Works), s"$fam, as $Baseline refused the unit")
+        else (None, s"$fam, where $Baseline refused the unit otherwise")
+      case Some(b) if b.outcome == Accepted || b.outcome == Warned =>
+        (Some(Tier.Request), s"$fam, where $Baseline answered the unit")
+      case Some(b) => (None, s"$fam, where $Baseline's outcome was ${b.outcome}")
+
+  private val Refused = "refused"
+  private val Accepted = "accepted"
+  private val Warned = "warned"
+
+  private def probeRating(
+      o: Outcome,
+      marked: Set[String],
+      before: Option[Outcome]
+  ): Vector[Rating] =
     val module = Some(o.unit.module)
     def rated(tier: Option[Tier], why: String) =
       Rating(tier, s"$ProbeKind${o.outcome}", module, s"${describe(o)}: $why")
     o.outcome match
-      case "accepted" => Vector(rated(Some(Tier.Works), "accepted"))
-      case "warned"   =>
+      case Accepted => Vector(rated(Some(Tier.Works), "accepted"))
+      case Warned if o.codes.isEmpty && o.legacy.isEmpty =>
+        Vector(rated(None, "warned, with neither a code nor an older-form warning"))
+      case Warned =>
         Vector(
           Option.when(o.codes.nonEmpty)(rated(Some(Tier.Request), "warning codes")),
           Option.when(o.legacy.nonEmpty)(
@@ -458,16 +505,18 @@ object ScanTiers:
             )
           )
         ).flatten
-      case "refused" =>
+      case Refused =>
         val code = o.codes.headOption.getOrElse("")
         Vector(
-          if Permission.matches(code) then
-            rated(Some(Tier.Works), "a right the anonymous probe lacks")
-          else if TargetMissing(code) then rated(Some(Tier.Works), "a target the probe lacks")
-          else if isValidation(code) then rated(Some(Tier.Request), "a validation code")
-          else if module.exists(marked) then
-            rated(Some(Tier.Request), "the diff marks a parameter or value of the module")
-          else rated(None, "a code no rule explains")
+          family(code).fold(
+            if isValidation(code) then rated(Some(Tier.Request), "a validation code")
+            else if module.exists(marked) then
+              rated(Some(Tier.Request), "the diff marks a parameter or value of the module")
+            else rated(None, "a code no rule explains")
+          ) { fam =>
+            val (tier, why) = againstBaseline(fam, before)
+            rated(tier, why)
+          }
         )
       case "unreadable" =>
         Vector(
@@ -481,7 +530,18 @@ object ScanTiers:
     * (`setup-findings.tsv`) as the evidence of its gaps.
     */
   def response(response: ujson.Value, setup: Vector[(String, String)]): Vector[Rating] =
+    this.response(response, setup, None)
+
+  /** The ratings of a version's response layer, an unexpected refusal of a family read against
+    * `baseline`, [[Baseline]]'s `response.json`, when it is given (ruling T11b).
+    */
+  def response(
+      response: ujson.Value,
+      setup: Vector[(String, String)],
+      baseline: Option[ujson.Value]
+  ): Vector[Rating] =
     val version = text(response, "version").getOrElse("")
+    val before = baseline.map(BaseRefusals(_))
     response.obj.get("blocked") match
       case Some(blocked: ujson.Obj) => Vector(blockedRating(blocked))
       case _                        =>
@@ -490,7 +550,7 @@ object ScanTiers:
         items(response, "gaps").map(gapRating(_, setup)) ++
           items(response, "modules")
             .sortBy(text(_, "path"))
-            .flatMap(moduleRatings(_, version, hasGap)) ++
+            .flatMap(moduleRatings(_, version, hasGap, before)) ++
           items(response, "stale").flatMap(staleRating(_, hasGap, seen)).distinct
 
   /** Whether a version's response layer has a seed gap: a seeding step that failed, or a state of
@@ -513,6 +573,52 @@ object ScanTiers:
   private val UnobservedEntries = "the module was not observed"
   private val GapEntries = "the version has a seed gap"
 
+  /** A failure's line (`{Class}: {message}`) as the report may quote it (ruling F22): a quoted text
+    * that names a seeded title written `"{title}"`, and the message cut before the first seeded
+    * title or name it still holds (a list of them, whose items vary from run to run), at the `: `
+    * that introduces it; the class alone when no such `: ` is left.
+    */
+  def failure(detail: String): String =
+    val unquoted = QuotedSeeded.replaceAllIn(detail, Regex.quoteReplacement(TitlePlaceholder))
+    val at = unquoted.indexOf(Seeded)
+    if at < 0 then unquoted
+    else
+      val cut = unquoted.lastIndexOf(Introduces, at)
+      if cut < 0 then SeededOnly else unquoted.substring(0, cut)
+
+  private val Seeded = "{run}"
+  private val QuotedSeeded: Regex = "\"[^\"]*\\{run\\}[^\"]*\"".r
+  private val TitlePlaceholder = "\"{title}\""
+  private val Introduces = ": "
+  private val SeededOnly = "a failure that names only seeded titles"
+
+  /** A DecodeFailed detail (`{module}: {label}: decode failed: sample {i} ({locator}): {error}`,
+    * from a `response.json` written before the error was kept apart) cut to its error: the
+    * locator's parentheses are balanced, so the error starts after the one that closes them.
+    */
+  private def withoutSample(detail: String): String =
+    val failed = detail.indexOf(DecodeFailedAt)
+    val rest = if failed < 0 then detail else detail.substring(failed + DecodeFailedAt.length)
+    rest match
+      case SampleAt(_, tail) if tail.startsWith(Open) =>
+        val located = tail.drop(1)
+        val close = closing(located)
+        if close < 0 || !located.startsWith(Introduces, close + 1) then rest
+        else located.substring(close + 1 + Introduces.length)
+      case SampleAt(_, tail) if tail.startsWith(Introduces) => tail.stripPrefix(Introduces)
+      case _                                                => rest
+
+  /** The index of the parenthesis that closes the one `text` starts with; -1 when none does. */
+  private def closing(text: String): Int =
+    val depths = text.scanLeft(0) { (depth, c) =>
+      if c == '(' then depth + 1 else if c == ')' then depth - 1 else depth
+    }
+    depths.indexWhere(_ == 0, 1) - 1
+
+  private val DecodeFailedAt = "decode failed: "
+  private val SampleAt: Regex = "(?s)sample (\\d+)( .*|:.*)".r
+  private val Open = " ("
+
   /** The step, the code and the request's parameters of a failure; never the answer's body. */
   def evidence(failure: ujson.Value): String =
     val step = text(failure, "step").map(s => s"step $s").toVector
@@ -530,13 +636,13 @@ object ScanTiers:
       case "session"  => Some(Tier.Session)
       case "pipeline" => Some(Tier.Pipeline)
       case _          => None
-    val detail = text(blocked, "detail").getOrElse("")
+    val detail = failure(text(blocked, "detail").getOrElse(""))
     Rating(tier, BlockedKind, None, s"blocked at the $layer layer: $detail; ${evidence(blocked)}")
 
   private def gapRating(gap: ujson.Value, setup: Vector[(String, String)]): Rating =
     val layer = text(gap, "layer").getOrElse("")
     val code = text(gap, "code")
-    val detail = s"$layer layer: ${text(gap, "detail").getOrElse("")}; ${evidence(gap)}"
+    val detail = s"$layer layer: ${failure(text(gap, "detail").getOrElse(""))}; ${evidence(gap)}"
     val action = gap.obj.get("exchange").collect { case e: ujson.Obj => e }.flatMap { e =>
       items(e, "params").map(_.arr.toVector).collectFirst {
         case Vector(ujson.Str(Action), ujson.Str(value)) => value
@@ -550,11 +656,16 @@ object ScanTiers:
         if quoted.isEmpty then "" else s"; setup findings: ${quoted.mkString(", ")}"
       Rating(None, GapKind, None, s"$detail$explained")
 
-  private def moduleRatings(module: ujson.Value, version: String, hasGap: Boolean): Vector[Rating] =
+  private def moduleRatings(
+      module: ujson.Value,
+      version: String,
+      hasGap: Boolean,
+      before: Option[BaseRefusals]
+  ): Vector[Rating] =
     val path = text(module, "path")
     if !flag(module, "observed") then
       val layer = text(module, "layer").getOrElse("")
-      val reason = text(module, "reason").getOrElse("")
+      val reason = failure(text(module, "reason").getOrElse(""))
       val sent = module.obj.get("exchange").collect { case e: ujson.Obj => e }
       val request = sent.map(e => s"; ${evidence(ujson.Obj("exchange" -> e))}").getOrElse("")
       Vector(
@@ -564,7 +675,7 @@ object ScanTiers:
       items(module, "findings").flatMap(findingRating(_, path, version, hasGap)) ++
         items(module, "refusals")
           .filterNot(flag(_, "expected"))
-          .map(refusalRating(_, path))
+          .map(refusalRating(_, path, before))
 
   private def findingRating(
       finding: ujson.Value,
@@ -583,8 +694,13 @@ object ScanTiers:
         kind match
           case "PlainOmitted" | "GateMismatch" => rated(Some(Tier.Binding))
           case "DecodeFailed"                  =>
-            if flag(finding, "legacyForm") then rated(None, "an answer in the older format")
-            else rated(Some(Tier.Binding))
+            val error = text(finding, "error").getOrElse(withoutSample(detail))
+            val label = text(finding, "label").getOrElse("")
+            val cause = s"${module.getOrElse("")}: $label: decode failed: ${failure(error)}"
+            def decoded(tier: Option[Tier], why: String) =
+              Some(Rating(tier, kind, module, if why.isEmpty then cause else s"$cause ($why)"))
+            if flag(finding, "legacyForm") then decoded(None, "an answer in the older format")
+            else decoded(Some(Tier.Binding), "")
           case "NeverSent" | "OptionNeverAbsent" =>
             if hasGap then rated(None, "the version has a seed gap")
             else rated(Some(Tier.Binding))
@@ -595,15 +711,61 @@ object ScanTiers:
           case RefusedKind => None
           case _           => rated(None, "a finding the rules do not know")
 
-  private def refusalRating(refusal: ujson.Value, module: Option[String]): Rating =
+  /** An unexpected refusal's rating, by its code and not its reader, so that one cause met by
+    * several readers is one change: a code of a family by 1.43's refusals of the same unit
+    * ([[againstBaseline]]'s rule), a validation code a request change.
+    */
+  private def refusalRating(
+      refusal: ujson.Value,
+      module: Option[String],
+      before: Option[BaseRefusals]
+  ): Rating =
     val code = text(refusal, "code").getOrElse("")
-    val reader = text(refusal, "reader").getOrElse("")
     def rated(tier: Option[Tier], why: String) =
-      Rating(tier, RefusedKind, module, s"$reader: refused ($code): $why")
-    if reader == Anonymous && Permission.matches(code) && code != "permissiondenied" then
-      rated(Some(Tier.Works), "the older form of permissiondenied, to the anonymous reader")
-    else if isValidation(code) then rated(Some(Tier.Request), "a validation code")
-    else rated(None, "no entry expects it, and no rule explains the code")
+      Rating(tier, RefusedKind, module, s"refused ($code): $why")
+    family(code) match
+      case Some(fam) =>
+        val unit = ResponseUnit(
+          module.getOrElse(""),
+          text(refusal, "reader").getOrElse(""),
+          text(refusal, "shape").getOrElse("")
+        )
+        val result = before.flatMap(_.of(unit)).map { codes =>
+          val outcome = if codes.nonEmpty then Refused else Accepted
+          Outcome(ProbeUnit(unit.module, "", ""), outcome, codes, Vector.empty, None)
+        }
+        val (tier, why) = againstBaseline(fam, result)
+        rated(tier, why)
+      case None =>
+        if isValidation(code) then rated(Some(Tier.Request), "a validation code")
+        else rated(None, "no entry expects it, and no rule explains the code")
+
+  /** A unit of the response layer: its module, its reader and its shape. */
+  private final case class ResponseUnit(module: String, reader: String, shape: String)
+
+  /** [[Baseline]]'s refusals per unit of the modules it observed. */
+  private final class BaseRefusals(response: ujson.Value):
+    private val seen = observed(response)
+    private val byUnit: Map[ResponseUnit, Vector[String]] =
+      items(response, "modules")
+        .flatMap { m =>
+          val path = text(m, "path").getOrElse("")
+          items(m, "refusals").map { r =>
+            val unit = ResponseUnit(
+              path,
+              text(r, "reader").getOrElse(""),
+              text(r, "shape").getOrElse("")
+            )
+            unit -> text(r, "code").getOrElse("")
+          }
+        }
+        .groupMap((unit, _) => unit)((_, code) => code)
+
+    /** The codes 1.43 refused the unit with, empty when it answered it; `None` when it has no
+      * result for it (the module not observed, or the run blocked).
+      */
+    def of(unit: ResponseUnit): Option[Vector[String]] =
+      Option.when(seen(unit.module))(byUnit.getOrElse(unit, Vector.empty).sorted)
 
   /** A stale entry's rating: one per kind for the entries of a module not observed, whose one cause
     * that is (the report lists the entries).

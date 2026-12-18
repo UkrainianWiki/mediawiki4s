@@ -84,6 +84,40 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
     ratings.head.detail should include("1.43")
   }
 
+  it should "rate permissiondenied and a missing target as works only where 1.43 refused alike" in {
+    val baseline = probeJson(
+      "1.43",
+      result("query+recentchanges", "patrolled", "refused", codes = Vector("permissiondenied")),
+      result("query+users", "row", "accepted"),
+      result("compare", "body", "accepted"),
+      result("query+info", "row", "refused", codes = Vector("badvalue"))
+    )
+    val probe = probeJson(
+      "1.35",
+      result("query+recentchanges", "patrolled", "refused", codes = Vector("rcpermissiondenied")),
+      result("query+users", "row", "refused", codes = Vector("permissiondenied")),
+      result("compare", "body", "refused", codes = Vector("nosuchrevid")),
+      result("query+info", "row", "refused", codes = Vector("permissiondenied")),
+      result("query+allpages", "row", "refused", codes = Vector("permissiondenied"))
+    )
+
+    ScanTiers
+      .request(Some(diffJson("1.35")), Some(probe), Some(baseline))
+      .map(r => (r.module, r.tier)) shouldBe Vector(
+      (Some("query+recentchanges"), Some(Tier.Works)),
+      (Some("query+users"), Some(Tier.Request)),
+      (Some("compare"), Some(Tier.Request)),
+      (Some("query+info"), None),
+      (Some("query+allpages"), Some(Tier.Works))
+    )
+  }
+
+  it should "rate a warned outcome with neither codes nor older-form warnings as undetermined" in {
+    val probe = probeJson("1.35", result("query+info", "row", "warned"))
+
+    tiersOf(ScanTiers.request(Some(diffJson("1.35")), Some(probe), None)) shouldBe Vector(None)
+  }
+
   it should "rate warning codes as a request change and an unreadable answer as pipeline" in {
     val probe = probeJson(
       "1.32",
@@ -221,6 +255,94 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
     ScanTiers
       .response(responseJson("1.27", modules = Vector(current)), Vector.empty)
       .map(_.tier) shouldBe Vector(Some(Tier.Binding))
+  }
+
+  it should "rate a decode failure by its error alone, without the sample that met it" in {
+    def located(index: Int, reader: String) = ujson.Obj(
+      "kind" -> "DecodeFailed",
+      "label" -> "row",
+      "path" -> ujson.Null,
+      "state" -> ujson.Null,
+      "reader" -> ujson.Null,
+      "detail" -> (s"paraminfo: row: decode failed: sample $index ($reader, Unit(row,main), " +
+        "ApiRequest(paraminfo,Vector((modules,Multi(Vector(main, query+info)))),Vector(),false," +
+        "false,None)): java.util.NoSuchElementException: key not found: index"),
+      "legacyForm" -> false,
+      "accepted" -> ujson.Null
+    )
+    val withError = located(2, "Suppressor")
+    withError("error") = "java.util.NoSuchElementException: key not found: index"
+    val module =
+      observed("paraminfo", located(0, "Anonymous"), located(1, "Sysop"), withError)
+
+    val ratings =
+      ScanTiers.response(responseJson("1.35", modules = Vector(module)), Vector.empty)
+
+    ratings.map(_.detail).distinct shouldBe Vector(
+      "paraminfo: row: decode failed: java.util.NoSuchElementException: key not found: index"
+    )
+  }
+
+  it should "rate a refusal by its code, whichever reader met it" in {
+    val module = observed("query+users").copy(refusals =
+      Vector("Anonymous", "Sysop", "Suppressor").map(refusal(_, "unaligned"))
+    )
+
+    val ratings = ScanTiers.response(responseJson("1.35", modules = Vector(module)), Vector.empty)
+
+    ScanTiers.undetermined(ratings) shouldBe 1
+  }
+
+  it should "quote a gap by its layer, step, class and request, never its listed titles" in {
+    def awaited(titles: String) =
+      val failed = gap("await purge", "seeding")
+      failed("detail") = "IllegalStateException: rows of recentchanges of deleted pages still " +
+        s"left after PT30S: $titles"
+      failed
+    def detail(titles: String) = ScanTiers
+      .response(responseJson("1.35", gaps = Vector(awaited(titles))), Vector.empty)
+      .map(_.detail)
+
+    detail("Oracle {run}/B, Oracle {run}/A") shouldBe detail("Oracle {run}/A")
+    detail("Oracle {run}/A").head should include("seeding layer")
+    detail("Oracle {run}/A").head should include("step await purge")
+    detail("Oracle {run}/A").head should include("IllegalStateException")
+    detail("Oracle {run}/A").head should not include "Oracle {run}/A"
+  }
+
+  it should "keep of a failure's message what names no seeded title" in {
+    ScanTiers.failure(
+      "IllegalStateException: rows still left after PT30S: Oracle {run}/B, Oracle {run}/A"
+    ) shouldBe "IllegalStateException: rows still left after PT30S"
+    ScanTiers.failure(
+      "DecodeError: page \"Oracle {run}/Ordinary\": the main slot has no readable text"
+    ) shouldBe "DecodeError: page \"{title}\": the main slot has no readable text"
+    ScanTiers.failure("IllegalStateException: no target in state ordinary page") shouldBe
+      "IllegalStateException: no target in state ordinary page"
+    ScanTiers.failure("IllegalStateException: Oracle {run}/A") shouldBe "IllegalStateException"
+  }
+
+  it should "rate an anonymous older permissiondenied by 1.43's refusal of the unit" in {
+    val refused = observed("query+alldeletedrevisions").copy(refusals =
+      Vector(refusal("Anonymous", "adrpermissiondenied"))
+    )
+    val response = responseJson("1.27", modules = Vector(refused))
+    val refusedOn143 = responseJson(
+      "1.43",
+      modules = Vector(
+        observed("query+alldeletedrevisions").copy(refusals =
+          Vector(refusal("Anonymous", "permissiondenied", expected = true))
+        )
+      )
+    )
+    val acceptedOn143 =
+      responseJson("1.43", modules = Vector(observed("query+alldeletedrevisions")))
+
+    ScanTiers.response(response, Vector.empty, Some(refusedOn143)).map(_.tier) shouldBe
+      Vector(Some(Tier.Works))
+    ScanTiers.response(response, Vector.empty, Some(acceptedOn143)).map(_.tier) shouldBe
+      Vector(Some(Tier.Request))
+    ScanTiers.response(response, Vector.empty, None).map(_.tier) shouldBe Vector(Some(Tier.Works))
   }
 
   it should "rate a stale entry whose state was not seeded as undetermined" in {
