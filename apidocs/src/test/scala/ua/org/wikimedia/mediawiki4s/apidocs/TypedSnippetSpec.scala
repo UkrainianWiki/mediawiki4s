@@ -154,6 +154,21 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       "wiki.query.titles(Seq(\"X\")).prop(Revisions(Revisions.content)).pages.all"
   }
 
+  it should "have no typed form for slots without the main slot, which content reads alone" in {
+    typed("action=query&prop=revisions&titles=X&rvprop=content&rvslots=aux") shouldBe
+      Left(NotTyped.Unreadable("query+revisions"))
+    call("action=query&prop=revisions&titles=X&rvprop=content&rvslots=*") should
+      startWith("wiki.query.titles(Seq(\"X\")).prop(Revisions(")
+    call("action=query&prop=revisions&titles=X&rvprop=content&rvslots=aux|main") should
+      startWith("wiki.query.titles(Seq(\"X\")).prop(Revisions(")
+    typed("action=query&list=allrevisions&arvprop=content&arvslots=aux") shouldBe
+      Left(NotTyped.Unreadable("query+allrevisions"))
+    call("action=query&list=allrevisions&arvprop=content&arvslots=main") should
+      startWith("wiki.pager(AllRevisions(")
+    typed("action=query&list=alldeletedrevisions&adruser=X&adrprop=content&adrslots=aux") shouldBe
+      Left(NotTyped.Unreadable("query+alldeletedrevisions"))
+  }
+
   it should "compare an addition's value as sent, its values in order" in {
     typed("action=query&meta=userinfo&uiprop=ratelimits|groups|rights") shouldBe
       Left(NotTyped.Changed("query+userinfo", "uiprop"))

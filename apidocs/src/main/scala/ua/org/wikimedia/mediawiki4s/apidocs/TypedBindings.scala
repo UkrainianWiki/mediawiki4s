@@ -79,6 +79,9 @@ private[apidocs] enum Condition:
   /** The request does not set `wire`, or sets it holding every value of `values`. */
   case AbsentOrHolding(wire: String, values: Set[String])
 
+  /** The request does not set `wire`, or sets it holding at least one value of `values`. */
+  case AbsentOrHoldingAny(wire: String, values: Set[String])
+
 /** One typed binding of `core`, imported as `ua.org.wikimedia.mediawiki4s.modules.{binding}`.
   *
   * @param path
@@ -144,6 +147,12 @@ private[apidocs] object TypedBindings:
 
   /** `{prefix}slots=main` when content is selected (`BindingSupport.mainSlot`). */
   private val MainSlot = Addition("slots", "main", Some("content"), None)
+
+  /** The rows of revisions read content from the main slot alone (`Revisions.content`), and
+    * `mainSlot` keeps a caller's `{prefix}slots`: a request whose slots hold neither `main` nor `*`
+    * would read no content.
+    */
+  private val ReadsMainSlot = Condition.AbsentOrHoldingAny("slots", Set("main", "*"))
 
   /** The name of a binding object (`Revisions`), so that the table names each binding through the
     * object itself and a renamed one fails compilation.
@@ -218,6 +227,7 @@ private[apidocs] object TypedBindings:
       None
     ).copy(
       additions = Vector(MainSlot),
+      reads = Vector(ReadsMainSlot),
       // The enumeration-only parameters `Revisions.propForm` refuses in the prop form (CLAUDE.md,
       // "Refused inside `F`"; `Revisions.EnumerationOnly` is private, so they are listed here).
       refused = PropRefused ++
@@ -376,7 +386,11 @@ private[apidocs] object TypedBindings:
       Some(EntryForm.FieldsParams),
       revisionSelections,
       None
-    ).copy(fieldsFrom = nameOf(Revisions), additions = Vector(MainSlot)),
+    ).copy(
+      fieldsFrom = nameOf(Revisions),
+      additions = Vector(MainSlot),
+      reads = Vector(ReadsMainSlot)
+    ),
     selected(
       "query+recentchanges",
       RecentChanges,
@@ -521,7 +535,11 @@ private[apidocs] object TypedBindings:
       None,
       revisionSelections,
       None
-    ).copy(fieldsFrom = nameOf(Revisions), additions = Vector(MainSlot))
+    ).copy(
+      fieldsFrom = nameOf(Revisions),
+      additions = Vector(MainSlot),
+      reads = Vector(ReadsMainSlot)
+    )
   )
 
   private val calls: Vector[TypedBinding] = Vector(

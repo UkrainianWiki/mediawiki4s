@@ -380,6 +380,8 @@ private[apidocs] object TypedSnippet:
       case Condition.Absent(_)                  => value.isEmpty
       case Condition.AbsentOrHolding(_, values) =>
         value.forall(v => values.subsetOf(valuesOf(v).toSet))
+      case Condition.AbsentOrHoldingAny(_, values) =>
+        value.forall(v => valuesOf(v).exists(values))
 
   /** The shortest form that carries the selection and the params, with the params it carries (less
     * those an addition of that form sends as they are); a generator's own form; else the first
