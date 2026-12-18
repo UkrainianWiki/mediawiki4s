@@ -144,7 +144,16 @@ class RedactSpec extends AnyFlatSpec with Matchers:
     """{"tokens":[{"type":"csrf","value":"abc"}]}""" -> "abc",
     """{"resetpassword":{"status":"success","passwords":{"ExampleUser":"T3mpPass"}}}""" ->
       "T3mpPass",
-    """{"passwords":{"note":["n0te"]}}""" -> "n0te"
+    """{"passwords":{"note":["n0te"]}}""" -> "n0te",
+    // Under a secret key a description key is one of AuthManager's, exactly as it spells it: a
+    // name a person chose (a user name) that looks like one is data.
+    """{"passwords":{"Help":"T3mpHelp"}}""" -> "T3mpHelp",
+    """{"passwords":{"Prototype":"T3mpProto"}}""" -> "T3mpProto",
+    """{"resetpassword":{"passwords":{"Prototype":"T3mpReset"}}}""" -> "T3mpReset",
+    """{"tokens":{"Type":"abcType"}}""" -> "abcType",
+    """{"tokens":{"Archetype":"abcArch"}}""" -> "abcArch",
+    // A secret name ending in `type` names a kind only when it holds a scalar.
+    """{"passwordtype":{"value":"T3mpKind"}}""" -> "T3mpKind"
   )
 
   it should "hide every scalar at any depth under a secret key, in every format" in {

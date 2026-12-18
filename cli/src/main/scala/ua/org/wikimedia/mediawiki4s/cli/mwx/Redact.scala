@@ -82,12 +82,13 @@ private[mediawiki4s] object Redact:
     * that is a secret by name (`ApiRequest.isSecret`) makes everything under it secret, at any
     * depth: a scalar (a string, a number, a boolean) there is hidden, an object or a list walked, a
     * list's elements held by the list's key. Under a secret key one thing is shown: the scalar
-    * value of a key that describes an input ([[Describing]]: `type`, `label`, `help`, `optional`,
-    * `sensitive`, `skippable`, and any name ending in `type` but not in `retype`), so the
-    * description of `authmanagerinfo`'s `password` field reads, its `value` does not. A key ending
-    * in `type` but not in `retype` (`tokentype`, in any case) names a kind of token and is not
-    * itself a secret. `null` hides nothing and is kept. The rows of a read and the bodies of a
-    * trace go through it.
+    * value of a key that describes an input, one of AuthManager's field keys exactly as it spells
+    * them ([[Describing]]: `type`, `label`, `help`, `optional`, `sensitive`, `skippable`), so the
+    * description of `authmanagerinfo`'s `password` field reads, its `value` does not, and a name a
+    * person chose that only looks like one (`Help`, `Prototype`, a user name in a map) stays
+    * hidden. Outside a secret key, a key ending in `type` but not in `retype` (`tokentype`, in any
+    * case) that holds a scalar names a kind of token and is not itself a secret. `null` hides
+    * nothing and is kept. The rows of a read and the bodies of a trace go through it.
     */
   def json(value: ujson.Value): ujson.Value = json(value, secret = false)
 
@@ -95,8 +96,8 @@ private[mediawiki4s] object Redact:
     case ujson.Obj(items) =>
       // Through an iterator: the map of `items` would not keep the keys' order.
       ujson.Obj.from(items.iterator.map { (key, inner) =>
-        val shownDescription = describing(key) && !isContainer(inner)
-        key -> json(inner, secretKey(key) || (secret && !shownDescription))
+        val shown = if secret then describing(key, inner) else !secretKey(key, inner)
+        key -> json(inner, !shown)
       })
     case ujson.Arr(items) => ujson.Arr.from(items.map(json(_, secret)))
     case ujson.Null       => ujson.Null
@@ -108,7 +109,7 @@ private[mediawiki4s] object Redact:
     case _                           => false
 
   /** The keys whose scalar value describes an input (AuthManager's field descriptions), shown under
-    * a secret key.
+    * a secret key when spelled exactly so.
     */
   private val Describing = Set("type", "label", "help", "optional", "sensitive", "skippable")
 
@@ -123,11 +124,15 @@ private[mediawiki4s] object Redact:
     val lower = key.toLowerCase(Locale.ROOT)
     lower.endsWith(KindSuffix) && !lower.endsWith(RetypeSuffix)
 
-  private def describing(key: String): Boolean =
-    Describing(key.toLowerCase(Locale.ROOT)) || kindName(key)
+  /** Whether `key`, under a secret key, describes an input: an AuthManager key holding a scalar. */
+  private def describing(key: String, inner: ujson.Value): Boolean =
+    Describing(key) && !isContainer(inner)
 
-  /** Whether a JSON key is a secret by name ([[json]]'s rule). */
-  private def secretKey(key: String): Boolean = ApiRequest.isSecret(key) && !kindName(key)
+  /** Whether a JSON key outside a secret key is a secret by name ([[json]]'s rule): a name that
+    * names a kind (`tokentype`) is one only when it holds an object or a list.
+    */
+  private def secretKey(key: String, inner: ujson.Value): Boolean =
+    ApiRequest.isSecret(key) && !(kindName(key) && !isContainer(inner))
 
   /** A failure shown by its class alone (its message may name a request's address or values): the
     * simple name, or the full name of a class that has none (an anonymous one).
