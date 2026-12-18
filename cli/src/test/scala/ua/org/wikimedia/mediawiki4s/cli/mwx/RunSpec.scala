@@ -25,6 +25,8 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.api.Continuation
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
@@ -704,7 +706,16 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   private def row(n: Int): String = s"""{"pageid":$n,"ns":0,"title":"P$n"}"""
 
-  private val nextToken = """resume: '{"continue":{"apcontinue":"P3","continue":"-||"},"skip":0}'"""
+  /** The tokens of `mwx query list=allpages`, whatever its output and its row limit. */
+  private val allPagesRead = ResumeToken.Read(
+    ApiRequest("query", Vector("list" -> ParamValue.Single("allpages"))),
+    RowMode.ListItems("allpages"),
+    Set.empty
+  )
+
+  private val nextToken = Run.resumeLine(
+    allPagesRead.at(Some(Continuation(Map("apcontinue" -> "P3", "continue" -> "-||"))), 0)
+  )
 
   it should "print no row of an empty result in each format but json's [], and 0 rows" in {
     val empty = """{"batchcomplete":true,"query":{"allpages":[]}}"""
@@ -788,7 +799,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Ok
     ran.io.outText shouldBe Vector(row(1), row(2), row(3))
-    ran.io.errText shouldBe Vector("3 rows", """resume: '{"continue":{},"skip":3}'""")
+    ran.io.errText shouldBe Vector("3 rows", Run.resumeLine(allPagesRead.at(None, 3)))
   }
 
   it should "resume a token: ask its answer again, skip its rows, then follow the next" in {
@@ -796,11 +807,86 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       pagesStep(pagesAnswer(1 to 5, Some("P6"))),
       pagesStep(pagesAnswer(6 to 6, None), Some("P6"))
     )
-    val token = """{"continue":{},"skip":3}"""
+    val token = allPagesRead.at(None, 3).encode
     val ran = run(anonymous, backend, "query", "list=allpages", "--resume", token, "--all")
     backend.assertExhausted()
     ran.io.outText shouldBe Vector(row(4), row(5), row(6))
     ran.io.errText shouldBe Vector("3 rows")
+  }
+
+  /** The token a run printed on its resume line, as `--resume` takes it. */
+  private def printedToken(ran: Ran): String =
+    ran.io.errText
+      .collectFirst { case line if line.startsWith("resume: '") => line }
+      .map(_.stripPrefix("resume: '").stripSuffix("'"))
+      .getOrElse(fail(s"no resume line in ${ran.io.errText}"))
+
+  it should "resume the token a read printed with another output format and row limit" in {
+    val first = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 5, Some("P6"))))
+    val cut = run(anonymous, first, "query", "list=allpages", "--rows", "3")
+    first.assertExhausted()
+    val token = printedToken(cut)
+    Vector(
+      Vector("-o", "csv", "--all") -> "3 rows",
+      Vector("-o", "json", "--rows", "2") -> "2 rows"
+    ).foreach { (options, count) =>
+      val backend = ScriptedBackend.sync(
+        pagesStep(pagesAnswer(1 to 5, Some("P6"))),
+        pagesStep(pagesAnswer(6 to 6, None), Some("P6"))
+      )
+      val ran = run(
+        anonymous,
+        backend,
+        (Vector("query", "list=allpages", "--resume", token) ++ options)*
+      )
+      withClue(options.mkString(" ")) {
+        ran.status shouldBe ExitStatus.Ok
+        ran.io.errText.head shouldBe count
+      }
+    }
+  }
+
+  it should "refuse a token of another read before sending anything" in {
+    val token = allPagesRead.at(None, 3).encode
+    Vector(
+      Vector("query", "list=allpages", "apfrom=B"),
+      Vector("query", "list=allusers"),
+      Vector("query", "list=allpages", "--raw"),
+      Vector("parse", "page=A")
+    ).foreach { line =>
+      val backend = ScriptedBackend.sync()
+      val ran = run(anonymous, backend, (line ++ Vector("--resume", token))*)
+      withClue(line.mkString(" ")) {
+        ran.status shouldBe ExitStatus.Usage
+        ran.io.errText shouldBe Vector(
+          "mwx: the resume token belongs to another read: resume with the same action and " +
+            "parameters"
+        )
+        backend.sent shouldBe empty
+      }
+    }
+  }
+
+  it should "resume a read whose secret changed its value, not one that lost the secret" in {
+    val read = ResumeToken.Read(
+      ApiRequest("validatepassword", Vector("password" -> ParamValue.Single("first-v4lue"))),
+      RowMode.Responses,
+      Set("password")
+    )
+    val token = read.at(None, 1).encode
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "validatepassword", "password" -> "v4lue-from-env", "maxlag" -> "5")(
+        Reply.json(validated)
+      )
+    )
+    val resumed = run(withPassword, backend, "validatepassword", "--resume", token)
+    backend.assertExhausted()
+    resumed.status shouldBe ExitStatus.Ok
+    resumed.io.errText shouldBe Vector("0 rows")
+    val none = ScriptedBackend.sync()
+    val refused = run(anonymous, none, "validatepassword", "--resume", token)
+    refused.status shouldBe ExitStatus.Usage
+    none.sent shouldBe empty
   }
 
   it should "refuse a resume token it cannot read, showing nothing of it and sending nothing" in {
@@ -814,7 +900,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "refuse --resume with a write" in {
     val backend = ScriptedBackend.sync()
-    val token = """{"continue":{},"skip":1}"""
+    val token = allPagesRead.at(None, 1).encode
     val ran = run(anonymous, backend, "edit", "title=Sandbox", "text=hello", "--resume", token)
     ran.status shouldBe ExitStatus.Usage
     backend.sent shouldBe empty
@@ -863,8 +949,10 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "write a quote of the token for a shell" in {
-    Run.resumeLine(ResumeToken(ujson.Obj("apcontinue" -> "O'Brien"), 0)) shouldBe
-      """resume: '{"continue":{"apcontinue":"O'\''Brien"},"skip":0}'"""
+    Run.resumeLine(
+      ResumeToken(ujson.Obj("apcontinue" -> "O'Brien"), "0123456789abcdef", 0)
+    ) shouldBe
+      """resume: '{"continue":{"apcontinue":"O'\''Brien"},"read":"0123456789abcdef","skip":0}'"""
   }
 
   it should "merge the pages of a batch and print them as a table" in {

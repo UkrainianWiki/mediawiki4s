@@ -300,9 +300,14 @@ private[mediawiki4s] object Run:
         )
       else if options.check then Right(check(request))
       else
+        val read = ResumeToken.Read(
+          request,
+          Rows.mode(request, options.raw),
+          Redact.secretsOf(request, facts, built.secrets).toSet
+        )
         for
           name <- wikiName
-          resume <- pagingOf(request)
+          resume <- pagingOf(request, read)
           endpoint <- endpointOf(name)
           _ <- loginRefusal(endpoint)
           _ <- secretRefusal(request, built.secrets, endpoint)
@@ -310,7 +315,7 @@ private[mediawiki4s] object Run:
         yield
           val dryRun = request.write && !options.confirm
           val config = configOf(endpoint, dryRun, built.secrets, maxLag)
-          send(Wiki[Identity](config, traced), request, dryRun, resume)
+          send(Wiki[Identity](config, traced), request, dryRun, resume, read)
 
     /** `whoami`: logs in when credentials are set (else says so on stderr) and prints the account
       * the session is ([[WhoAmI]]) on stdout. It always asks a wiki, so `--check` and
@@ -398,10 +403,14 @@ private[mediawiki4s] object Run:
       findings.foreach(finding => io.err(finding.summary))
       if Diagnose.refused(findings) then ExitStatus.Failed else ExitStatus.Ok
 
-    /** The token of `--resume`. A write is never paged: it reads one answer, so `--resume`,
-      * `--rows` and `--all` are refused with it (a continued write would be another write).
+    /** The token of `--resume`, refused unless `read` printed it (another read would skip rows of
+      * its own). A write is never paged: it reads one answer, so `--resume`, `--rows` and `--all`
+      * are refused with it (a continued write would be another write).
       */
-    private def pagingOf(request: ApiRequest): Either[UsageError, Option[ResumeToken]] =
+    private def pagingOf(
+        request: ApiRequest,
+        read: ResumeToken.Read
+    ): Either[UsageError, Option[ResumeToken]] =
       val paging = Vector(
         Options.Resume -> options.resume.isDefined,
         Options.Rows -> options.rows.isDefined,
@@ -410,7 +419,13 @@ private[mediawiki4s] object Run:
       paging.filter(_ => request.write) match
         case Some(option) =>
           Left(UsageError(s"--${option.long} pages a read; a write sends one request"))
-        case None => options.resume.fold(Right(None))(ResumeToken.decode(_).map(Some(_)))
+        case None =>
+          options.resume.fold(Right(None)) { text =>
+            for
+              token <- ResumeToken.decode(text)
+              owned <- Either.cond(read.owns(token), token, ResumeToken.OtherRead)
+            yield Some(owned)
+          }
 
     /** The home folder of the aliases file: `HOME`, else the JVM's; none when neither is set. */
     private def home: Option[Path] = homeOf(env)
@@ -484,7 +499,8 @@ private[mediawiki4s] object Run:
         wiki: Wiki[Identity],
         request: ApiRequest,
         dryRun: Boolean,
-        resume: Option[ResumeToken]
+        resume: Option[ResumeToken],
+        read: ResumeToken.Read
     ): ExitStatus =
       attempt(None, Diagnose.hint)(credentials.map(wiki.session.login)) match
         case Left(status) => status
@@ -500,7 +516,7 @@ private[mediawiki4s] object Run:
               ExitStatus.Ok
             }
           else if !request.write then
-            stop.duringWrites(rows(wiki, request, resume, stop, None, explained))
+            stop.duringWrites(rows(wiki, request, resume, read, stop, None, explained))
           else
             stop.duringWrites {
               val fetched = guarded(None, Diagnose.hint) {
@@ -513,7 +529,7 @@ private[mediawiki4s] object Run:
               if fetched != ExitStatus.Ok then
                 io.err(NotSent)
                 fetched
-              else rows(wiki, request, None, StopSignal(), Some(UnknownOutcome), explained)
+              else rows(wiki, request, None, read, StopSignal(), Some(UnknownOutcome), explained)
             }
 
     /** The rows of the request on stdout, their count on stderr, then the resume token of a read
@@ -527,6 +543,7 @@ private[mediawiki4s] object Run:
         wiki: Wiki[Identity],
         request: ApiRequest,
         resume: Option[ResumeToken],
+        read: ResumeToken.Read,
         signal: StopSignal,
         note: Option[String],
         explained: ApiError => Vector[String]
@@ -543,7 +560,7 @@ private[mediawiki4s] object Run:
         sink.emit(row)
         if io.outFailed then throw OutputBroken
       val outcome =
-        try Rows.read(wiki, request, mode, extent, resume, signal, emit)
+        try Rows.read(wiki, request, mode, extent, resume, read, signal, emit)
         catch case OutputBroken => Right(None)
       val count = sink.finish()
       // A write's answer is its one response: its count says nothing.
@@ -553,8 +570,7 @@ private[mediawiki4s] object Run:
       // short table held until the end): it would skip rows that never reached stdout. The run's
       // status stays the outcome's; `apply` fails a run that would have succeeded.
       def told(token: ResumeToken): Unit =
-        if !request.write && !io.outFailed && token != ResumeToken.at(None, 0) then
-          io.err(resumeLine(token))
+        if !request.write && !io.outFailed && !token.atStart then io.err(resumeLine(token))
       outcome match
         // A signal during the last answer: the read is complete (no token), yet it was stopped.
         case Right(None) =>
