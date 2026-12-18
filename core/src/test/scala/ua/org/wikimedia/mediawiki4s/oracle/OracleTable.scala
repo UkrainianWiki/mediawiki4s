@@ -170,36 +170,15 @@ object OracleTable:
       }
     def absent(state: String)(labels: String*): Vector[Accepted] =
       labels.toVector.map(label => PresenceNotSeeded(module, label, s"$rows.$label", state))
+    // A hidden old version still sends these four (`getInfo` writes them before it checks what the
+    // reader may see), so only a missing file omits them; the other keys a missing file omits are
+    // seen omitted from the hidden old versions of `old version hidden` and `old version
+    // suppressed`.
     omitted("a file version whose file is missing")(
       "timestamp" -> "timestamp",
       "bytes" -> "size",
       "width" -> "width",
-      "height" -> "height",
-      "sha1" -> "sha1",
-      "mime" -> "mime",
-      "mediatype" -> "mediatype",
-      "bitdepth" -> "bitdepth",
-      "commonmetadata" -> "commonmetadata",
-      "url" -> "url"
-    ) ++ omitted(
-      "a file version whose uploader is hidden from the reader, or whose file is missing"
-    )(
-      "user" -> "user",
-      "userid" -> "userid"
-    ) ++ omitted(
-      "a file version whose comment is hidden from the reader, or whose file is missing"
-    )(
-      "comment" -> "comment",
-      "parsedcomment" -> "parsedcomment"
-    ) ++ omitted("a file version whose file is hidden (filehidden: the answer ends there)")(
-      "canonicaltitle" -> "canonicaltitle",
-      "descriptionurl" -> "descriptionurl"
-    ) ++ omitted("a file whose thumbnail cannot be made")(
-      "thumburl" -> "thumburl",
-      "thumbwidth" -> "thumbwidth",
-      "thumbheight" -> "thumbheight"
-    ) ++ omitted("a file without a short description URL (getDescriptionShortUrl null)")(
-      "descriptionshorturl" -> "descriptionshorturl"
+      "height" -> "height"
     ) ++ Vector("value", "source").map { key =>
       OmissionNotSeeded(
         module,
@@ -209,15 +188,13 @@ object OracleTable:
         "FormatMetadata::fetchExtendedMetadata, through the GetExtendedMetadata hook"
       )
     } ++ Vector(NoneByValue(module, "uploadwarning", s"$rows.html", ImageInfo)) ++
-      absent("a file version whose file is hidden")("filehidden") ++
-      absent("a file version whose comment is hidden")("commenthidden") ++
-      absent("a file version whose uploader is hidden")("userhidden") ++
       absent("a file uploaded by an IP")("anon") ++
       absent("a file uploaded by a temporary account (temporary accounts are off)")("temp") ++
       unread(module, NoField)(
         "query.pages[].badfile",
         "query.pages[].imagerepository",
-        s"$rows.thumburls"
+        s"$rows.thumburls",
+        s"$rows.suppressed"
       )
 
   private val info: Vector[Accepted] =
