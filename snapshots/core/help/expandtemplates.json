@@ -111,103 +111,176 @@
               "expandtemplates",
               "expandtemplates"
             ]
-          },
-          {
-            "key": "apihelp-expandtemplates-paramvalue-prop-wikitext",
-            "params": [
-              "",
-              "prop",
-              "expandtemplates",
-              "expandtemplates",
-              "wikitext"
-            ]
-          },
-          {
-            "key": "apihelp-expandtemplates-paramvalue-prop-categories",
-            "params": [
-              "",
-              "prop",
-              "expandtemplates",
-              "expandtemplates",
-              "categories"
-            ]
-          },
-          {
-            "key": "apihelp-expandtemplates-paramvalue-prop-properties",
-            "params": [
-              "",
-              "prop",
-              "expandtemplates",
-              "expandtemplates",
-              "properties"
-            ]
-          },
-          {
-            "key": "apihelp-expandtemplates-paramvalue-prop-volatile",
-            "params": [
-              "",
-              "prop",
-              "expandtemplates",
-              "expandtemplates",
-              "volatile"
-            ]
-          },
-          {
-            "key": "apihelp-expandtemplates-paramvalue-prop-ttl",
-            "params": [
-              "",
-              "prop",
-              "expandtemplates",
-              "expandtemplates",
-              "ttl"
-            ]
-          },
-          {
-            "key": "apihelp-expandtemplates-paramvalue-prop-modules",
-            "params": [
-              "",
-              "prop",
-              "expandtemplates",
-              "expandtemplates",
-              "modules"
-            ]
-          },
-          {
-            "key": "apihelp-expandtemplates-paramvalue-prop-jsconfigvars",
-            "params": [
-              "",
-              "prop",
-              "expandtemplates",
-              "expandtemplates",
-              "jsconfigvars"
-            ]
-          },
-          {
-            "key": "apihelp-expandtemplates-paramvalue-prop-encodedjsconfigvars",
-            "params": [
-              "",
-              "prop",
-              "expandtemplates",
-              "expandtemplates",
-              "encodedjsconfigvars"
-            ]
-          },
-          {
-            "key": "apihelp-expandtemplates-paramvalue-prop-parsetree",
-            "params": [
-              "",
-              "prop",
-              "expandtemplates",
-              "expandtemplates",
-              "parsetree"
-            ]
           }
         ],
-        "text": "Which pieces of information to get.\n\nNote that if no values are selected, the result will contain the wikitext, but the output will be in a deprecated format.\n\n;<span dir=\"ltr\" lang=\"en\">wikitext</span>:The expanded wikitext.\n;<span dir=\"ltr\" lang=\"en\">categories</span>:Any categories present in the input that are not represented in the wikitext output.\n;<span dir=\"ltr\" lang=\"en\">properties</span>:Page properties defined by expanded magic words in the wikitext.\n;<span dir=\"ltr\" lang=\"en\">volatile</span>:Whether the output is volatile and should not be reused elsewhere within the page.\n;<span dir=\"ltr\" lang=\"en\">ttl</span>:The maximum time after which caches of the result should be invalidated.\n;<span dir=\"ltr\" lang=\"en\">modules</span>:Any ResourceLoader modules that parser functions have requested be added to the output. Either <kbd>jsconfigvars</kbd> or <kbd>encodedjsconfigvars</kbd> must be requested jointly with <kbd>modules</kbd>.\n;<span dir=\"ltr\" lang=\"en\">jsconfigvars</span>:Gives the JavaScript configuration variables specific to the page.\n;<span dir=\"ltr\" lang=\"en\">encodedjsconfigvars</span>:Gives the JavaScript configuration variables specific to the page as a JSON string.\n;<span dir=\"ltr\" lang=\"en\">parsetree</span>:The XML parse tree of the input."
+        "text": "Which pieces of information to get.\n\nNote that if no values are selected, the result will contain the wikitext, but the output will be in a deprecated format."
       },
       "info": [],
       "name": "prop",
-      "values": []
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-expandtemplates-paramvalue-prop-categories",
+                "params": [
+                  "",
+                  "prop",
+                  "expandtemplates",
+                  "expandtemplates",
+                  "categories"
+                ]
+              }
+            ],
+            "text": "Any categories present in the input that are not represented in the wikitext output."
+          },
+          "value": "categories"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-expandtemplates-paramvalue-prop-encodedjsconfigvars",
+                "params": [
+                  "",
+                  "prop",
+                  "expandtemplates",
+                  "expandtemplates",
+                  "encodedjsconfigvars"
+                ]
+              }
+            ],
+            "text": "Gives the JavaScript configuration variables specific to the page as a JSON string."
+          },
+          "value": "encodedjsconfigvars"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-expandtemplates-paramvalue-prop-jsconfigvars",
+                "params": [
+                  "",
+                  "prop",
+                  "expandtemplates",
+                  "expandtemplates",
+                  "jsconfigvars"
+                ]
+              }
+            ],
+            "text": "Gives the JavaScript configuration variables specific to the page."
+          },
+          "value": "jsconfigvars"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-expandtemplates-paramvalue-prop-modules",
+                "params": [
+                  "",
+                  "prop",
+                  "expandtemplates",
+                  "expandtemplates",
+                  "modules"
+                ]
+              }
+            ],
+            "text": "Any ResourceLoader modules that parser functions have requested be added to the output. Either <kbd>jsconfigvars</kbd> or <kbd>encodedjsconfigvars</kbd> must be requested jointly with <kbd>modules</kbd>."
+          },
+          "value": "modules"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-expandtemplates-paramvalue-prop-parsetree",
+                "params": [
+                  "",
+                  "prop",
+                  "expandtemplates",
+                  "expandtemplates",
+                  "parsetree"
+                ]
+              }
+            ],
+            "text": "The XML parse tree of the input."
+          },
+          "value": "parsetree"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-expandtemplates-paramvalue-prop-properties",
+                "params": [
+                  "",
+                  "prop",
+                  "expandtemplates",
+                  "expandtemplates",
+                  "properties"
+                ]
+              }
+            ],
+            "text": "Page properties defined by expanded magic words in the wikitext."
+          },
+          "value": "properties"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-expandtemplates-paramvalue-prop-ttl",
+                "params": [
+                  "",
+                  "prop",
+                  "expandtemplates",
+                  "expandtemplates",
+                  "ttl"
+                ]
+              }
+            ],
+            "text": "The maximum time after which caches of the result should be invalidated."
+          },
+          "value": "ttl"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-expandtemplates-paramvalue-prop-volatile",
+                "params": [
+                  "",
+                  "prop",
+                  "expandtemplates",
+                  "expandtemplates",
+                  "volatile"
+                ]
+              }
+            ],
+            "text": "Whether the output is volatile and should not be reused elsewhere within the page."
+          },
+          "value": "volatile"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-expandtemplates-paramvalue-prop-wikitext",
+                "params": [
+                  "",
+                  "prop",
+                  "expandtemplates",
+                  "expandtemplates",
+                  "wikitext"
+                ]
+              }
+            ],
+            "text": "The expanded wikitext."
+          },
+          "value": "wikitext"
+        }
+      ]
     },
     {
       "description": {
