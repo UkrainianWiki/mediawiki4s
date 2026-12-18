@@ -1,0 +1,1 @@
+run docker compose -p mediawiki4s-mediawiki -f docker/mediawiki/compose.yml --profile more down --volumes
