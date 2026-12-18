@@ -69,14 +69,14 @@ final class ImageInfoParams private (private val underlying: Vector[(String, Par
   /** If iiprop=url is set, a URL to an image scaled to this width will be returned. For performance
     * reasons if this option is used, no more than 50 scaled images will be returned.
     *
-    * `iiurlwidth`: integer; default `-1`.
+    * `iiurlwidth`: integer; from -1 to 2560; default `-1`.
     */
   def urlwidth(value: Long): ImageInfoParams =
     withParam("iiurlwidth", ParamValue.Single(value.toString))
 
   /** Similar to iiurlwidth.
     *
-    * `iiurlheight`: integer; default `-1`.
+    * `iiurlheight`: integer; at least -1; default `-1`.
     */
   def urlheight(value: Long): ImageInfoParams =
     withParam("iiurlheight", ParamValue.Single(value.toString))
@@ -262,6 +262,9 @@ object ImageInfoParams:
 
     /** Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the
       * file has been revision deleted, a `filehidden` property will be returned.
+      *
+      * Note: This is an expensive property to request, and should be avoided unless you need it.
+      * When using it, you should request only a few results at a time to avoid too much load.
       */
     case Extmetadata
 

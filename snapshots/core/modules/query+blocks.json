@@ -84,6 +84,7 @@
         "expiry",
         "flags",
         "id",
+        "parsedreason",
         "range",
         "reason",
         "restrictions",

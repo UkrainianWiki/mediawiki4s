@@ -76,6 +76,14 @@ final class LogEventsParams private (private val underlying: Vector[(String, Par
   def dir(value: LogEventsParams.Dir): LogEventsParams =
     withParam("ledir", ParamValue.Single(value.wire))
 
+  /** Filter entries to those matching the given log ID(s).
+    *
+    * `leids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
+  @varargs
+  def ids(values: Long*): LogEventsParams =
+    withParam("leids", ParamValue.Multi(values.map(_.toString)))
+
   /** Filter entries to those made by the given user.
     *
     * `leuser`: user; subtypes `name`, `ip`, `temp`, `interwiki`, `id`.
@@ -186,6 +194,7 @@ object LogEventsParams:
           "create",
           "delete",
           "import",
+          "interwiki",
           "managetags",
           "merge",
           "move",
@@ -219,11 +228,15 @@ object LogEventsParams:
           "delete/revision",
           "import/interwiki",
           "import/upload",
+          "interwiki/iw_add",
+          "interwiki/iw_delete",
+          "interwiki/iw_edit",
           "managetags/activate",
           "managetags/create",
           "managetags/deactivate",
           "managetags/delete",
           "merge/merge",
+          "merge/merge-into",
           "move/move",
           "move/move_redir",
           "newusers/autocreate",
@@ -255,6 +268,7 @@ object LogEventsParams:
       ParamMeta("start", "lestart", "timestamp"),
       ParamMeta("end", "leend", "timestamp"),
       ParamMeta("dir", "ledir", "enum", values = Vector("newer", "older")),
+      ParamMeta("ids", "leids", "integer", multi = true),
       ParamMeta("user", "leuser", "user"),
       ParamMeta("title", "letitle", "string"),
       ParamMeta("namespace", "lenamespace", "namespace"),
@@ -331,6 +345,7 @@ object LogEventsParams:
     case Create
     case Delete
     case Import
+    case Interwiki
     case Managetags
     case Merge
     case Move
@@ -356,6 +371,7 @@ object LogEventsParams:
         "create",
         "delete",
         "import",
+        "interwiki",
         "managetags",
         "merge",
         "move",
@@ -376,6 +392,7 @@ object LogEventsParams:
         Create,
         Delete,
         Import,
+        Interwiki,
         Managetags,
         Merge,
         Move,
@@ -407,11 +424,15 @@ object LogEventsParams:
     case DeleteRevision
     case ImportInterwiki
     case ImportUpload
+    case InterwikiIwAdd
+    case InterwikiIwDelete
+    case InterwikiIwEdit
     case ManagetagsActivate
     case ManagetagsCreate
     case ManagetagsDeactivate
     case ManagetagsDelete
     case MergeMerge
+    case MergeMergeInto
     case MoveMove
     case MoveMoveRedir
     case NewusersAutocreate
@@ -459,11 +480,15 @@ object LogEventsParams:
         "delete/revision",
         "import/interwiki",
         "import/upload",
+        "interwiki/iw_add",
+        "interwiki/iw_delete",
+        "interwiki/iw_edit",
         "managetags/activate",
         "managetags/create",
         "managetags/deactivate",
         "managetags/delete",
         "merge/merge",
+        "merge/merge-into",
         "move/move",
         "move/move_redir",
         "newusers/autocreate",
@@ -506,11 +531,15 @@ object LogEventsParams:
         DeleteRevision,
         ImportInterwiki,
         ImportUpload,
+        InterwikiIwAdd,
+        InterwikiIwDelete,
+        InterwikiIwEdit,
         ManagetagsActivate,
         ManagetagsCreate,
         ManagetagsDeactivate,
         ManagetagsDelete,
         MergeMerge,
+        MergeMergeInto,
         MoveMove,
         MoveMoveRedir,
         NewusersAutocreate,

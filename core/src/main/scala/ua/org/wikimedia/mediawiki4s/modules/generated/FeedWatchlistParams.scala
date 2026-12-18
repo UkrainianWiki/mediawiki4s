@@ -32,7 +32,7 @@ final class FeedWatchlistParams private (private val underlying: Vector[(String,
   private def without(name: String): FeedWatchlistParams =
     new FeedWatchlistParams(ParamsSupport.drop(underlying, name))
 
-  /** The format of the feed.
+  /** The format of the feed. This parameter overrides the `format` parameter.
     *
     * `feedformat`: enum; default `rss`.
     */

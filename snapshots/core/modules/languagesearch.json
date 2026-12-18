@@ -1,0 +1,27 @@
+{
+  "classname": "MediaWiki\\Api\\ApiLanguageSearch",
+  "group": "action",
+  "name": "languagesearch",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": false,
+      "name": "search",
+      "required": true,
+      "type": "string"
+    },
+    {
+      "default": 1,
+      "index": 2,
+      "multi": false,
+      "name": "typos",
+      "required": false,
+      "type": "integer"
+    }
+  ],
+  "path": "languagesearch",
+  "prefix": "",
+  "readrights": true,
+  "source": "MediaWiki",
+  "templatedparameters": []
+}

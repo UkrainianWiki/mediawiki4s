@@ -154,6 +154,30 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     docOf(source, "case Bar") shouldBe "/** Bar. */\n    "
   }
 
+  it should "write a value's text of two paragraphs on its case as two paragraphs" in {
+    val prop = param(0, "prop", "enum", Vector("extmetadata", "url"))
+    val m = action("info", prop)
+    val help = helpOf(
+      "info",
+      Vector("prop" -> "Which information to get:"),
+      Map(
+        "prop" -> Vector(
+          "extmetadata" -> "Lists formatted metadata.\n\n<strong>Note:</strong> Expensive.",
+          "url" -> "Gives the URL."
+        )
+      )
+    )
+    val source = Renderer
+      .render("sample", "example.generated", ApiModel.module(m, open, Some(help)), names)
+      .source
+    docOf(source, "case Extmetadata") shouldBe
+      "/** Lists formatted metadata.\n      *\n      * Note: Expensive.\n      */\n    "
+    docOf(source, "case Url") shouldBe "/** Gives the URL. */\n    "
+    val setter = docOf(source, "def prop(value:")
+    setter should include("Which information to get.")
+    setter should not include "Expensive"
+  }
+
   it should "write an argument's @param without a list marker when its text starts with an item" in {
     val target = param(0, "target").copy(required = true)
     val m = action("doit", target)

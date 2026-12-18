@@ -14,7 +14,7 @@
 #                  container left from an earlier run, or cannot be listed
 #   --version {v}  (up only) the MediaWiki version, 1.27 to 1.48: the image mediawiki:{v}, or for
 #                  1.48 the local mediawiki4s-scan/mediawiki:1.48 (scripts/version-scan.sh image);
-#                  without it the image is MEDIAWIKI4S_CONTAINER_IMAGE, else mediawiki:1.43. Without
+#                  without it the image is MEDIAWIKI4S_CONTAINER_IMAGE, else mediawiki:1.47. Without
 #                  --scan, up refuses it while the everyday project has a container, or cannot be
 #                  listed, rather than replace that wiki with another version
 # MEDIAWIKI4S_CONTAINER_WIKIS (1 to 3, default 1) is how many wikis up starts: wiki n is the service

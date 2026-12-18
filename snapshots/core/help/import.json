@@ -246,7 +246,7 @@
             ]
           }
         ],
-        "text": "Change tags to apply to the entry in the import log and to the null revision on the imported pages."
+        "text": "Change tags to apply to the entry in the import log and to the dummy revision on the imported pages."
       },
       "info": [],
       "name": "tags",

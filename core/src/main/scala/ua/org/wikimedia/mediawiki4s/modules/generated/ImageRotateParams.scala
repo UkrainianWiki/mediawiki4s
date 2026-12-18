@@ -89,7 +89,7 @@ final class ImageRotateParams private (private val underlying: Vector[(String, P
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
 
   /** Convert titles to other variants if necessary. Only works if the wiki's content language
-    * supports variant conversion. Languages that support variant conversion include ban, en, crh,
+    * supports variant conversion. Languages that support variant conversion include ban, crh, en,
     * gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh.
     *
     * `converttitles`: boolean.
@@ -201,6 +201,7 @@ object ImageRotateParams:
           "revisions",
           "search",
           "templates",
+          "trackingcategories",
           "transcludedin",
           "watchlist",
           "watchlistraw"
@@ -271,6 +272,7 @@ object ImageRotateParams:
     case Revisions
     case Search
     case Templates
+    case Trackingcategories
     case Transcludedin
     case Watchlist
     case Watchlistraw
@@ -315,6 +317,7 @@ object ImageRotateParams:
         "revisions",
         "search",
         "templates",
+        "trackingcategories",
         "transcludedin",
         "watchlist",
         "watchlistraw"
@@ -354,6 +357,7 @@ object ImageRotateParams:
         Revisions,
         Search,
         Templates,
+        Trackingcategories,
         Transcludedin,
         Watchlist,
         Watchlistraw

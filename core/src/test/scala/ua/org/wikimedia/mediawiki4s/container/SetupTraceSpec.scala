@@ -36,14 +36,14 @@ object SetupTrace:
 
 class SetupTraceSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
 
-  "setup.sh on 1.43" should "trace exactly the golden actions" in {
-    SetupTrace.run("1.43") shouldBe Files.readString(
-      RepositoryRoot.find().resolve("core/src/test/resources/container/setup-1.43.trace")
+  "setup.sh on 1.47" should "trace exactly the golden actions" in {
+    SetupTrace.run("1.47") shouldBe Files.readString(
+      RepositoryRoot.find().resolve("core/src/test/resources/container/setup-1.47.trace")
     )
   }
 
   it should "print no generated password" in {
-    SetupTrace.run("1.43") should not include regex("[0-9a-f]{32}")
+    SetupTrace.run("1.47") should not include regex("[0-9a-f]{32}")
   }
 
   /** The lines that give a bot password its grants: createBotPassword's `--grants`, or the
@@ -130,8 +130,8 @@ class SetupTraceSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
     ) should have message "setup.sh exited 1: setup: the server http://x'y cannot go in LocalSettings.php"
   }
 
-  it should "write no findings file on 1.43" in {
-    SetupTrace.run("1.43") should not include ("mediawiki4s.findings")
+  it should "write no findings file on 1.47" in {
+    SetupTrace.run("1.47") should not include ("mediawiki4s.findings")
   }
 
   it should "write no findings file from 1.35 to 1.48" in {

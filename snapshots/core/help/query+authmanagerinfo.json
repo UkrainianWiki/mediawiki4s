@@ -117,6 +117,25 @@
       "description": {
         "messages": [
           {
+            "key": "apihelp-query+authmanagerinfo-param-reauthenticate",
+            "params": [
+              "ami",
+              "reauthenticate",
+              "authmanagerinfo",
+              "query+authmanagerinfo"
+            ]
+          }
+        ],
+        "text": "Add requests needed to reauthenticate for a security-sensitive operation. Must be used with <kbd>amirequestsfor=login</kbd> and while in a logged-in session. The value of the parameter is the operation name, which can be found in the <samp>reauthenticate</samp> error returned when trying the operation that needs reauthentication."
+      },
+      "info": [],
+      "name": "reauthenticate",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
             "key": "api-help-authmanagerhelper-mergerequestfields",
             "params": [
               "ami",

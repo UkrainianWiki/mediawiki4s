@@ -289,13 +289,13 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
     text should not include regex("docker (rm|stop|kill|system prune)")
   }
 
-  "compose.yml" should "take every service's image from MEDIAWIKI4S_CONTAINER_IMAGE, 1.43 by default" in {
+  "compose.yml" should "take every service's image from MEDIAWIKI4S_CONTAINER_IMAGE, 1.47 by default" in {
     val images = Files
       .readAllLines(RepositoryRoot.find().resolve("docker/mediawiki/compose.yml"))
       .asScala
       .map(_.trim)
       .filter(_.startsWith("image:"))
-    images shouldBe Seq.fill(3)("image: ${MEDIAWIKI4S_CONTAINER_IMAGE:-mediawiki:1.43}")
+    images shouldBe Seq.fill(3)("image: ${MEDIAWIKI4S_CONTAINER_IMAGE:-mediawiki:1.47}")
   }
 
   "version-scan.sh" should "unset MEDIAWIKI4S_CONTAINER_WIKIS and check the status of every eval" in {

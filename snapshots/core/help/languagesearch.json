@@ -1,0 +1,118 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-languagesearch-summary",
+        "params": [
+          "",
+          "languagesearch",
+          "languagesearch"
+        ]
+      },
+      {
+        "key": "apihelp-languagesearch-extended-description",
+        "params": [
+          "",
+          "languagesearch",
+          "languagesearch"
+        ]
+      }
+    ],
+    "text": "Search for language names in any script.\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-languagesearch-example-1",
+            "params": [
+              "",
+              "languagesearch",
+              "languagesearch"
+            ]
+          }
+        ],
+        "text": "Search for \"Te\""
+      },
+      "query": "action=languagesearch&search=Te"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-languagesearch-example-2",
+            "params": [
+              "",
+              "languagesearch",
+              "languagesearch"
+            ]
+          }
+        ],
+        "text": "Search for \"ഫി\""
+      },
+      "query": "action=languagesearch&search=ഫി"
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-languagesearch-example-3",
+            "params": [
+              "",
+              "languagesearch",
+              "languagesearch"
+            ]
+          }
+        ],
+        "text": "Search for \"ഫി\", allowing one typo"
+      },
+      "query": "action=languagesearch&search=ഫി&typos=1"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Languagesearch"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-languagesearch-param-search",
+            "params": [
+              "",
+              "search",
+              "languagesearch",
+              "languagesearch"
+            ]
+          }
+        ],
+        "text": "Search string."
+      },
+      "info": [],
+      "name": "search",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-languagesearch-param-typos",
+            "params": [
+              "",
+              "typos",
+              "languagesearch",
+              "languagesearch"
+            ]
+          }
+        ],
+        "text": "Number of spelling mistakes allowed in the search string."
+      },
+      "info": [],
+      "name": "typos",
+      "values": []
+    }
+  ],
+  "path": "languagesearch"
+}

@@ -123,6 +123,7 @@ object SetPageLanguageParams:
         values = Vector(
           "aae",
           "ab",
+          "abr",
           "abs",
           "ace",
           "acf",
@@ -133,6 +134,7 @@ object SetPageLanguageParams:
           "aeb-arab",
           "aeb-latn",
           "af",
+          "aig",
           "aln",
           "alt",
           "am",
@@ -182,6 +184,7 @@ object SetPageLanguageParams:
           "bm",
           "bn",
           "bo",
+          "bol",
           "bpy",
           "bqi",
           "br",
@@ -190,11 +193,14 @@ object SetPageLanguageParams:
           "btm",
           "bto",
           "bug",
+          "bug-bugi",
           "bxr",
           "ca",
           "cbk-zam",
           "ccp",
           "cdo",
+          "cdo-hant",
+          "cdo-latn",
           "ce",
           "ceb",
           "ch",
@@ -203,6 +209,7 @@ object SetPageLanguageParams:
           "chy",
           "ckb",
           "co",
+          "cop",
           "cps",
           "cpx",
           "cpx-hans",
@@ -227,6 +234,7 @@ object SetPageLanguageParams:
           "dga",
           "din",
           "diq",
+          "dlg",
           "dsb",
           "dtp",
           "dty",
@@ -259,7 +267,9 @@ object SetPageLanguageParams:
           "frc",
           "frp",
           "frr",
+          "frs",
           "fur",
+          "fvr",
           "fy",
           "ga",
           "gaa",
@@ -298,7 +308,9 @@ object SetPageLanguageParams:
           "hif",
           "hif-latn",
           "hil",
+          "hke",
           "hno",
+          "hoc-latn",
           "hr",
           "hrx",
           "hsb",
@@ -323,6 +335,7 @@ object SetPageLanguageParams:
           "inh",
           "io",
           "is",
+          "isv",
           "isv-cyrl",
           "isv-latn",
           "it",
@@ -332,10 +345,12 @@ object SetPageLanguageParams:
           "jbo",
           "jut",
           "jv",
+          "jv-java",
           "ka",
           "kaa",
           "kab",
           "kai",
+          "kaj",
           "kbd",
           "kbd-cyrl",
           "kbp",
@@ -390,7 +405,9 @@ object SetPageLanguageParams:
           "li",
           "lij",
           "liv",
+          "ljp",
           "lki",
+          "lkt",
           "lld",
           "lmo",
           "ln",
@@ -435,7 +452,6 @@ object SetPageLanguageParams:
           "my",
           "myv",
           "mzn",
-          "na",
           "nah",
           "nan",
           "nan-hant",
@@ -454,6 +470,7 @@ object SetPageLanguageParams:
           "nl-informal",
           "nmz",
           "nn",
+          "no",
           "nod",
           "nog",
           "nov",
@@ -477,6 +494,7 @@ object SetPageLanguageParams:
           "pag",
           "pam",
           "pap",
+          "pap-aw",
           "pcd",
           "pcm",
           "pdc",
@@ -488,6 +506,7 @@ object SetPageLanguageParams:
           "pms",
           "pnb",
           "pnt",
+          "ppl",
           "prg",
           "ps",
           "pt",
@@ -516,6 +535,7 @@ object SetPageLanguageParams:
           "ryu",
           "sa",
           "sah",
+          "sas",
           "sat",
           "sc",
           "scn",
@@ -621,6 +641,7 @@ object SetPageLanguageParams:
           "wal",
           "war",
           "wls",
+          "wlx",
           "wo",
           "wuu",
           "wuu-hans",
@@ -632,6 +653,7 @@ object SetPageLanguageParams:
           "yi",
           "yo",
           "yrl",
+          "yua",
           "yue",
           "yue-hans",
           "yue-hant",
@@ -661,6 +683,7 @@ object SetPageLanguageParams:
   enum Lang extends WireValue:
     case Aae
     case Ab
+    case Abr
     case Abs
     case Ace
     case Acf
@@ -671,6 +694,7 @@ object SetPageLanguageParams:
     case AebArab
     case AebLatn
     case Af
+    case Aig
     case Aln
     case Alt
     case Am
@@ -720,6 +744,7 @@ object SetPageLanguageParams:
     case Bm
     case Bn
     case Bo
+    case Bol
     case Bpy
     case Bqi
     case Br
@@ -728,11 +753,14 @@ object SetPageLanguageParams:
     case Btm
     case Bto
     case Bug
+    case BugBugi
     case Bxr
     case Ca
     case CbkZam
     case Ccp
     case Cdo
+    case CdoHant
+    case CdoLatn
     case Ce
     case Ceb
     case Ch
@@ -741,6 +769,7 @@ object SetPageLanguageParams:
     case Chy
     case Ckb
     case Co
+    case Cop
     case Cps
     case Cpx
     case CpxHans
@@ -765,6 +794,7 @@ object SetPageLanguageParams:
     case Dga
     case Din
     case Diq
+    case Dlg
     case Dsb
     case Dtp
     case Dty
@@ -797,7 +827,9 @@ object SetPageLanguageParams:
     case Frc
     case Frp
     case Frr
+    case Frs
     case Fur
+    case Fvr
     case Fy
     case Ga
     case Gaa
@@ -836,7 +868,9 @@ object SetPageLanguageParams:
     case Hif
     case HifLatn
     case Hil
+    case Hke
     case Hno
+    case HocLatn
     case Hr
     case Hrx
     case Hsb
@@ -861,6 +895,7 @@ object SetPageLanguageParams:
     case Inh
     case Io
     case Is
+    case Isv
     case IsvCyrl
     case IsvLatn
     case It
@@ -870,10 +905,12 @@ object SetPageLanguageParams:
     case Jbo
     case Jut
     case Jv
+    case JvJava
     case Ka
     case Kaa
     case Kab
     case Kai
+    case Kaj
     case Kbd
     case KbdCyrl
     case Kbp
@@ -928,7 +965,9 @@ object SetPageLanguageParams:
     case Li
     case Lij
     case Liv
+    case Ljp
     case Lki
+    case Lkt
     case Lld
     case Lmo
     case Ln
@@ -973,7 +1012,6 @@ object SetPageLanguageParams:
     case My
     case Myv
     case Mzn
-    case Na
     case Nah
     case Nan
     case NanHant
@@ -992,6 +1030,7 @@ object SetPageLanguageParams:
     case NlInformal
     case Nmz
     case Nn
+    case No
     case Nod
     case Nog
     case Nov
@@ -1015,6 +1054,7 @@ object SetPageLanguageParams:
     case Pag
     case Pam
     case Pap
+    case PapAw
     case Pcd
     case Pcm
     case Pdc
@@ -1026,6 +1066,7 @@ object SetPageLanguageParams:
     case Pms
     case Pnb
     case Pnt
+    case Ppl
     case Prg
     case Ps
     case Pt
@@ -1054,6 +1095,7 @@ object SetPageLanguageParams:
     case Ryu
     case Sa
     case Sah
+    case Sas
     case Sat
     case Sc
     case Scn
@@ -1159,6 +1201,7 @@ object SetPageLanguageParams:
     case Wal
     case War
     case Wls
+    case Wlx
     case Wo
     case Wuu
     case WuuHans
@@ -1170,6 +1213,7 @@ object SetPageLanguageParams:
     case Yi
     case Yo
     case Yrl
+    case Yua
     case Yue
     case YueHans
     case YueHant
@@ -1196,6 +1240,7 @@ object SetPageLanguageParams:
       Array(
         "aae",
         "ab",
+        "abr",
         "abs",
         "ace",
         "acf",
@@ -1206,6 +1251,7 @@ object SetPageLanguageParams:
         "aeb-arab",
         "aeb-latn",
         "af",
+        "aig",
         "aln",
         "alt",
         "am",
@@ -1255,6 +1301,7 @@ object SetPageLanguageParams:
         "bm",
         "bn",
         "bo",
+        "bol",
         "bpy",
         "bqi",
         "br",
@@ -1263,11 +1310,14 @@ object SetPageLanguageParams:
         "btm",
         "bto",
         "bug",
+        "bug-bugi",
         "bxr",
         "ca",
         "cbk-zam",
         "ccp",
         "cdo",
+        "cdo-hant",
+        "cdo-latn",
         "ce",
         "ceb",
         "ch",
@@ -1276,6 +1326,7 @@ object SetPageLanguageParams:
         "chy",
         "ckb",
         "co",
+        "cop",
         "cps",
         "cpx",
         "cpx-hans",
@@ -1300,6 +1351,7 @@ object SetPageLanguageParams:
         "dga",
         "din",
         "diq",
+        "dlg",
         "dsb",
         "dtp",
         "dty",
@@ -1332,7 +1384,9 @@ object SetPageLanguageParams:
         "frc",
         "frp",
         "frr",
+        "frs",
         "fur",
+        "fvr",
         "fy",
         "ga",
         "gaa",
@@ -1371,7 +1425,9 @@ object SetPageLanguageParams:
         "hif",
         "hif-latn",
         "hil",
+        "hke",
         "hno",
+        "hoc-latn",
         "hr",
         "hrx",
         "hsb",
@@ -1396,6 +1452,7 @@ object SetPageLanguageParams:
         "inh",
         "io",
         "is",
+        "isv",
         "isv-cyrl",
         "isv-latn",
         "it",
@@ -1405,10 +1462,12 @@ object SetPageLanguageParams:
         "jbo",
         "jut",
         "jv",
+        "jv-java",
         "ka",
         "kaa",
         "kab",
         "kai",
+        "kaj",
         "kbd",
         "kbd-cyrl",
         "kbp",
@@ -1463,7 +1522,9 @@ object SetPageLanguageParams:
         "li",
         "lij",
         "liv",
+        "ljp",
         "lki",
+        "lkt",
         "lld",
         "lmo",
         "ln",
@@ -1508,7 +1569,6 @@ object SetPageLanguageParams:
         "my",
         "myv",
         "mzn",
-        "na",
         "nah",
         "nan",
         "nan-hant",
@@ -1527,6 +1587,7 @@ object SetPageLanguageParams:
         "nl-informal",
         "nmz",
         "nn",
+        "no",
         "nod",
         "nog",
         "nov",
@@ -1550,6 +1611,7 @@ object SetPageLanguageParams:
         "pag",
         "pam",
         "pap",
+        "pap-aw",
         "pcd",
         "pcm",
         "pdc",
@@ -1561,6 +1623,7 @@ object SetPageLanguageParams:
         "pms",
         "pnb",
         "pnt",
+        "ppl",
         "prg",
         "ps",
         "pt",
@@ -1589,6 +1652,7 @@ object SetPageLanguageParams:
         "ryu",
         "sa",
         "sah",
+        "sas",
         "sat",
         "sc",
         "scn",
@@ -1694,6 +1758,7 @@ object SetPageLanguageParams:
         "wal",
         "war",
         "wls",
+        "wlx",
         "wo",
         "wuu",
         "wuu-hans",
@@ -1705,6 +1770,7 @@ object SetPageLanguageParams:
         "yi",
         "yo",
         "yrl",
+        "yua",
         "yue",
         "yue-hans",
         "yue-hant",
@@ -1726,6 +1792,7 @@ object SetPageLanguageParams:
       Vector(
         Aae,
         Ab,
+        Abr,
         Abs,
         Ace,
         Acf,
@@ -1736,6 +1803,7 @@ object SetPageLanguageParams:
         AebArab,
         AebLatn,
         Af,
+        Aig,
         Aln,
         Alt,
         Am,
@@ -1785,6 +1853,7 @@ object SetPageLanguageParams:
         Bm,
         Bn,
         Bo,
+        Bol,
         Bpy,
         Bqi,
         Br,
@@ -1793,11 +1862,14 @@ object SetPageLanguageParams:
         Btm,
         Bto,
         Bug,
+        BugBugi,
         Bxr,
         Ca,
         CbkZam,
         Ccp,
         Cdo,
+        CdoHant,
+        CdoLatn,
         Ce,
         Ceb,
         Ch,
@@ -1806,6 +1878,7 @@ object SetPageLanguageParams:
         Chy,
         Ckb,
         Co,
+        Cop,
         Cps,
         Cpx,
         CpxHans,
@@ -1830,6 +1903,7 @@ object SetPageLanguageParams:
         Dga,
         Din,
         Diq,
+        Dlg,
         Dsb,
         Dtp,
         Dty,
@@ -1862,7 +1936,9 @@ object SetPageLanguageParams:
         Frc,
         Frp,
         Frr,
+        Frs,
         Fur,
+        Fvr,
         Fy,
         Ga,
         Gaa,
@@ -1901,7 +1977,9 @@ object SetPageLanguageParams:
         Hif,
         HifLatn,
         Hil,
+        Hke,
         Hno,
+        HocLatn,
         Hr,
         Hrx,
         Hsb,
@@ -1926,6 +2004,7 @@ object SetPageLanguageParams:
         Inh,
         Io,
         Is,
+        Isv,
         IsvCyrl,
         IsvLatn,
         It,
@@ -1935,10 +2014,12 @@ object SetPageLanguageParams:
         Jbo,
         Jut,
         Jv,
+        JvJava,
         Ka,
         Kaa,
         Kab,
         Kai,
+        Kaj,
         Kbd,
         KbdCyrl,
         Kbp,
@@ -1993,7 +2074,9 @@ object SetPageLanguageParams:
         Li,
         Lij,
         Liv,
+        Ljp,
         Lki,
+        Lkt,
         Lld,
         Lmo,
         Ln,
@@ -2038,7 +2121,6 @@ object SetPageLanguageParams:
         My,
         Myv,
         Mzn,
-        Na,
         Nah,
         Nan,
         NanHant,
@@ -2057,6 +2139,7 @@ object SetPageLanguageParams:
         NlInformal,
         Nmz,
         Nn,
+        No,
         Nod,
         Nog,
         Nov,
@@ -2080,6 +2163,7 @@ object SetPageLanguageParams:
         Pag,
         Pam,
         Pap,
+        PapAw,
         Pcd,
         Pcm,
         Pdc,
@@ -2091,6 +2175,7 @@ object SetPageLanguageParams:
         Pms,
         Pnb,
         Pnt,
+        Ppl,
         Prg,
         Ps,
         Pt,
@@ -2119,6 +2204,7 @@ object SetPageLanguageParams:
         Ryu,
         Sa,
         Sah,
+        Sas,
         Sat,
         Sc,
         Scn,
@@ -2224,6 +2310,7 @@ object SetPageLanguageParams:
         Wal,
         War,
         Wls,
+        Wlx,
         Wo,
         Wuu,
         WuuHans,
@@ -2235,6 +2322,7 @@ object SetPageLanguageParams:
         Yi,
         Yo,
         Yrl,
+        Yua,
         Yue,
         YueHans,
         YueHant,

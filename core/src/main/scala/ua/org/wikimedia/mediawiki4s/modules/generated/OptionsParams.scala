@@ -81,6 +81,7 @@ final class OptionsParams private (private val underlying: Vector[(String, Param
     *   - `ignore`: Do nothing. The option remains with its previous value.
     *   - `override`: Add a local override.
     *   - `update`: Update the option globally.
+    *   - `create`: Set the option globally, overriding any local value.
     *
     * `global`: enum; default `ignore`.
     */
@@ -137,6 +138,7 @@ object OptionsParams:
         multi = true,
         values = Vector(
           "all",
+          "local-exception",
           "registered",
           "registered-checkmatrix",
           "registered-multiselect",
@@ -148,7 +150,12 @@ object OptionsParams:
       ParamMeta("change", "change", "string", multi = true),
       ParamMeta("optionname", "optionname", "string"),
       ParamMeta("optionvalue", "optionvalue", "string"),
-      ParamMeta("global", "global", "enum", values = Vector("ignore", "override", "update")),
+      ParamMeta(
+        "global",
+        "global",
+        "enum",
+        values = Vector("create", "ignore", "override", "update")
+      ),
       ParamMeta("token", "token", "string", required = true, sensitive = true)
     )
   )
@@ -156,6 +163,7 @@ object OptionsParams:
   /** Values of `resetkinds`. */
   enum Resetkinds extends WireValue:
     case All
+    case LocalException
     case Registered
     case RegisteredCheckmatrix
     case RegisteredMultiselect
@@ -168,6 +176,7 @@ object OptionsParams:
     private val wires: Array[String] =
       Array(
         "all",
+        "local-exception",
         "registered",
         "registered-checkmatrix",
         "registered-multiselect",
@@ -178,6 +187,7 @@ object OptionsParams:
 
   /** Values of `global`. */
   enum Global extends WireValue:
+    case Create
     case Ignore
     case Override
     case Update
@@ -185,4 +195,4 @@ object OptionsParams:
 
   object Global:
     private val wires: Array[String] =
-      Array("ignore", "override", "update")
+      Array("create", "ignore", "override", "update")

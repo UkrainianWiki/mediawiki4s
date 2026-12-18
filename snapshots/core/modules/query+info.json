@@ -29,6 +29,7 @@
         "visitingwatchers",
         "watched",
         "watchers",
+        "watchlistlabels",
         "preload",
         "readable"
       ]
@@ -43,8 +44,15 @@
       "type": "title"
     },
     {
-      "highlimit": 500,
       "index": 3,
+      "multi": false,
+      "name": "defaultlinkcaption",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "highlimit": 500,
+      "index": 4,
       "lowlimit": 50,
       "multi": true,
       "name": "testactions",
@@ -53,7 +61,7 @@
     },
     {
       "default": "boolean",
-      "index": 4,
+      "index": 5,
       "multi": false,
       "name": "testactionsdetail",
       "required": false,
@@ -64,14 +72,14 @@
       ]
     },
     {
-      "index": 5,
+      "index": 6,
       "multi": false,
       "name": "testactionsautocreate",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 6,
+      "index": 7,
       "multi": false,
       "name": "preloadcustom",
       "required": false,
@@ -79,7 +87,7 @@
     },
     {
       "highlimit": 500,
-      "index": 7,
+      "index": 8,
       "lowlimit": 50,
       "multi": true,
       "name": "preloadparams",
@@ -87,7 +95,7 @@
       "type": "string"
     },
     {
-      "index": 8,
+      "index": 9,
       "multi": false,
       "name": "preloadnewsection",
       "required": false,
@@ -95,7 +103,7 @@
     },
     {
       "default": "moreframes",
-      "index": 9,
+      "index": 10,
       "multi": false,
       "name": "editintrostyle",
       "required": false,
@@ -106,7 +114,7 @@
     },
     {
       "highlimit": 500,
-      "index": 10,
+      "index": 11,
       "lowlimit": 50,
       "multi": true,
       "name": "editintroskip",
@@ -114,14 +122,14 @@
       "type": "string"
     },
     {
-      "index": 11,
+      "index": 12,
       "multi": false,
       "name": "editintrocustom",
       "required": false,
       "type": "string"
     },
     {
-      "index": 12,
+      "index": 13,
       "multi": false,
       "name": "continue",
       "required": false,

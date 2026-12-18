@@ -379,6 +379,25 @@
       "description": {
         "messages": [
           {
+            "key": "apihelp-query+logevents-param-ids",
+            "params": [
+              "le",
+              "ids",
+              "logevents",
+              "query+logevents"
+            ]
+          }
+        ],
+        "text": "Filter entries to those matching the given log ID(s)."
+      },
+      "info": [],
+      "name": "ids",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
             "key": "apihelp-query+logevents-param-user",
             "params": [
               "le",

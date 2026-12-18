@@ -473,6 +473,11 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
     finally stream.close()
 
+  /** The release the core set is recorded from (`mediawiki` of its `set.json`): the crawl refuses a
+    * wiki of another.
+    */
+  private val CoreRelease: String = ujson.read(coreSet)("mediawiki").str
+
   /** A temporary repository root holding `snapshots/core/set.json`. */
   private def rootWith(setJson: String): Path =
     val root = temp.create("crawler-spec")
@@ -498,16 +503,18 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   "snapshot" should "refuse to run against the container unless enabled, and refuse another version" in {
     val root = rootWith(coreSet)
-    val idle = wiki("MediaWiki 1.43.5", twoModules)
+    val idle = wiki(s"MediaWiki $CoreRelease.5", twoModules)
     intercept[CrawlError](snapshot(root, None, Map.empty, idle)).getMessage should
       include("MEDIAWIKI4S_CONTAINER=1")
     idle.requests shouldBe empty
 
-    val newer = wiki("MediaWiki 1.44.0", twoModules)
-    intercept[CrawlError](snapshot(root, None, Enabled, newer)).getMessage should include("1.43")
-    val longer = wiki("MediaWiki 1.430.0", twoModules)
+    val other = wiki("MediaWiki 1.44.0", twoModules)
+    intercept[CrawlError](snapshot(root, None, Enabled, other)).getMessage should include(
+      CoreRelease
+    )
+    val longer = wiki(s"MediaWiki ${CoreRelease}0.0", twoModules)
     intercept[CrawlError](snapshot(root, None, Enabled, longer)).getMessage should include(
-      "1.430.0"
+      s"${CoreRelease}0.0"
     )
     Files.exists(root.resolve("snapshots/core/manifest.json")) shouldBe false
     Files.exists(root.resolve("snapshots/core/modules")) shouldBe false
@@ -515,7 +522,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "refuse a container endpoint that is not on a loopback host, before any request" in {
     val root = rootWith(coreSet)
-    val idle = wiki("MediaWiki 1.43.5", twoModules)
+    val idle = wiki(s"MediaWiki $CoreRelease.5", twoModules)
     intercept[CrawlError](
       snapshot(root, Some("https://example.org/w/api.php"), Enabled, idle)
     ).getMessage should include("loopback")
@@ -542,10 +549,12 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "write the set and report no change on a second run" in {
     val root = rootWith(coreSet)
-    val first = wiki("MediaWiki 1.43.5", twoModules)
+    val first = wiki(s"MediaWiki $CoreRelease.5", twoModules)
     val (changed, printed) = snapshot(root, None, Enabled, first)
     changed shouldBe true
-    printed should (include("2 modules") and include("1.43.5") and include("dropped keys: none"))
+    printed should (include("2 modules") and include(s"$CoreRelease.5") and include(
+      "dropped keys: none"
+    ))
     printed should (include("changed") and not include ("unchanged"))
     val modules = root.resolve("snapshots/core/modules")
     Using
@@ -557,7 +566,7 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     first.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
       Seq(Seq(ProjectAgent))
 
-    val second = wiki("MediaWiki 1.43.5", twoModules)
+    val second = wiki(s"MediaWiki $CoreRelease.5", twoModules)
     val (again, printedAgain) = snapshot(root, None, Enabled, second)
     again shouldBe false
     printedAgain should include("unchanged")
@@ -569,14 +578,14 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "MEDIAWIKI4S_CONTAINER_URL" -> "http://127.0.0.1:9090/api.php",
       "MEDIAWIKI4S_USER_AGENT" -> Agent
     )
-    val fromEnv = wiki("MediaWiki 1.43.5", twoModules)
+    val fromEnv = wiki(s"MediaWiki $CoreRelease.5", twoModules)
     snapshot(root, None, env, fromEnv)
     fromEnv.requests.map(r => (r.uri.host, r.uri.port)).distinct shouldBe
       Seq((Some("127.0.0.1"), Some(9090)))
     fromEnv.requests.map(_.headers.filter(_.is("User-Agent")).map(_.value)).distinct shouldBe
       Seq(Seq(Agent))
 
-    val fromArgument = wiki("MediaWiki 1.43.5", twoModules)
+    val fromArgument = wiki(s"MediaWiki $CoreRelease.5", twoModules)
     snapshot(root, Some("http://localhost:8181/api.php"), env, fromArgument)
     fromArgument.requests.map(r => (r.uri.host, r.uri.port)).distinct shouldBe
       Seq((Some("localhost"), Some(8181)))

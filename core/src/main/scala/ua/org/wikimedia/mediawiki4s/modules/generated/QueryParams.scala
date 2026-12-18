@@ -77,7 +77,7 @@ final class QueryParams private (private val underlying: Vector[(String, ParamVa
     if on then withParam("export", ParamValue.Flag) else without("export")
 
   /** Return the export XML without wrapping it in an XML result (same format as Special:Export).
-    * Can only be used with query+export.
+    * Can only be used with export.
     *
     * `exportnowrap`: boolean.
     */
@@ -88,7 +88,7 @@ final class QueryParams private (private val underlying: Vector[(String, ParamVa
     if on then withParam("exportnowrap", ParamValue.Flag) else without("exportnowrap")
 
   /** Target the given version of the XML dump format when exporting. Can only be used with
-    * `query+export`.
+    * `export`.
     *
     * `exportschema`: enum; default `0.11`.
     */
@@ -152,8 +152,8 @@ final class QueryParams private (private val underlying: Vector[(String, ParamVa
   def generator(value: String | QueryParams.Generator): QueryParams =
     withParam("generator", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** Automatically resolve redirects in `query+titles`, `query+pageids`, and `query+revids`, and in
-    * pages returned by `query+generator`.
+  /** Automatically resolve redirects in `titles`, `pageids`, and `revids`, and in pages returned by
+    * `generator`.
     *
     * `redirects`: boolean.
     */
@@ -164,7 +164,7 @@ final class QueryParams private (private val underlying: Vector[(String, ParamVa
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
 
   /** Convert titles to other variants if necessary. Only works if the wiki's content language
-    * supports variant conversion. Languages that support variant conversion include ban, en, crh,
+    * supports variant conversion. Languages that support variant conversion include ban, crh, en,
     * gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh.
     *
     * `converttitles`: boolean.
@@ -259,6 +259,7 @@ object QueryParams:
           "backlinks",
           "blocks",
           "categorymembers",
+          "codexicons",
           "embeddedin",
           "exturlusage",
           "filearchive",
@@ -276,6 +277,7 @@ object QueryParams:
           "recentchanges",
           "search",
           "tags",
+          "trackingcategories",
           "usercontribs",
           "users",
           "watchlist",
@@ -348,6 +350,7 @@ object QueryParams:
           "revisions",
           "search",
           "templates",
+          "trackingcategories",
           "transcludedin",
           "watchlist",
           "watchlistraw"
@@ -451,6 +454,7 @@ object QueryParams:
     case Backlinks
     case Blocks
     case Categorymembers
+    case Codexicons
     case Embeddedin
     case Exturlusage
     case Filearchive
@@ -468,6 +472,7 @@ object QueryParams:
     case Recentchanges
     case Search
     case Tags
+    case Trackingcategories
     case Usercontribs
     case Users
     case Watchlist
@@ -495,6 +500,7 @@ object QueryParams:
         "backlinks",
         "blocks",
         "categorymembers",
+        "codexicons",
         "embeddedin",
         "exturlusage",
         "filearchive",
@@ -512,6 +518,7 @@ object QueryParams:
         "recentchanges",
         "search",
         "tags",
+        "trackingcategories",
         "usercontribs",
         "users",
         "watchlist",
@@ -533,6 +540,7 @@ object QueryParams:
         Backlinks,
         Blocks,
         Categorymembers,
+        Codexicons,
         Embeddedin,
         Exturlusage,
         Filearchive,
@@ -550,6 +558,7 @@ object QueryParams:
         Recentchanges,
         Search,
         Tags,
+        Trackingcategories,
         Usercontribs,
         Users,
         Watchlist,
@@ -634,6 +643,7 @@ object QueryParams:
     case Revisions
     case Search
     case Templates
+    case Trackingcategories
     case Transcludedin
     case Watchlist
     case Watchlistraw
@@ -678,6 +688,7 @@ object QueryParams:
         "revisions",
         "search",
         "templates",
+        "trackingcategories",
         "transcludedin",
         "watchlist",
         "watchlistraw"
@@ -717,6 +728,7 @@ object QueryParams:
         Revisions,
         Search,
         Templates,
+        Trackingcategories,
         Transcludedin,
         Watchlist,
         Watchlistraw

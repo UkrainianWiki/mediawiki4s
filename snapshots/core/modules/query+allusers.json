@@ -88,7 +88,9 @@
         "confirmemail",
         "createaccount",
         "createpage",
+        "createpreviouslyrenamedaccount",
         "createtalk",
+        "createwithcontentmodel",
         "delete",
         "delete-redirect",
         "deletechangetags",
@@ -97,6 +99,7 @@
         "deletelogentry",
         "deleterevision",
         "edit",
+        "editalluserpages",
         "editcontentmodel",
         "editinterface",
         "editmyoptions",
@@ -115,11 +118,14 @@
         "edituserjs",
         "edituserjson",
         "hideuser",
+        "ignore-restricted-groups",
         "import",
         "importupload",
+        "interwiki",
         "ipblock-exempt",
         "linkpurge",
         "logentryimport",
+        "logout",
         "mailpassword",
         "managechangetags",
         "markbotedits",
@@ -140,6 +146,7 @@
         "purge",
         "read",
         "renameuser",
+        "renameuser-global",
         "renderfile",
         "renderfile-nonstandard",
         "reupload",
@@ -160,6 +167,7 @@
         "upload_by_url",
         "userrights",
         "userrights-interwiki",
+        "userrights-limited",
         "viewmyprivateinfo",
         "viewmywatchlist",
         "viewsuppressed"
@@ -179,7 +187,8 @@
         "groups",
         "implicitgroups",
         "registration",
-        "rights"
+        "rights",
+        "tempexpired"
       ]
     },
     {

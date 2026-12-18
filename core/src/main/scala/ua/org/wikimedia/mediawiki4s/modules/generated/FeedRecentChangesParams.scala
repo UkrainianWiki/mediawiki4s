@@ -32,7 +32,7 @@ final class FeedRecentChangesParams private (private val underlying: Vector[(Str
   private def without(name: String): FeedRecentChangesParams =
     new FeedRecentChangesParams(ParamsSupport.drop(underlying, name))
 
-  /** The format of the feed.
+  /** The format of the feed. This parameter overrides the `format` parameter.
     *
     * `feedformat`: enum; default `rss`.
     */

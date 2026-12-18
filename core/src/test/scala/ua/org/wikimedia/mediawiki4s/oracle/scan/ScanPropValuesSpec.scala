@@ -48,16 +48,16 @@ class ScanPropValuesSpec extends AnyFlatSpec with Matchers:
 
   "newer" should "give the version's values that 1.43's lack, in the file's order" in {
     val directory = Files.createTempDirectory("scan-prop")
-    val values = OracleModules.propValues(users) ++ Vector("tempexpired", "zz")
+    val values = OracleModules.propValues(users) ++ Vector("newerprop", "zz")
     write(directory, "query+users", usersFile(values, None))
-    ScanPropValues.newer(directory)(users) shouldBe Vector("tempexpired", "zz")
+    ScanPropValues.newer(directory)(users) shouldBe Vector("newerprop", "zz")
   }
 
   it should "leave out internal values" in {
     val directory = Files.createTempDirectory("scan-prop")
-    val values = OracleModules.propValues(users) ++ Vector("tempexpired", "zz")
+    val values = OracleModules.propValues(users) ++ Vector("newerprop", "zz")
     write(directory, "query+users", usersFile(values, Some(Vector("zz"))))
-    ScanPropValues.newer(directory)(users) shouldBe Vector("tempexpired")
+    ScanPropValues.newer(directory)(users) shouldBe Vector("newerprop")
   }
 
   it should "give nothing for a missing file, or for a module without a prop parameter" in {
@@ -69,10 +69,10 @@ class ScanPropValuesSpec extends AnyFlatSpec with Matchers:
 
   it should "give a fixed row's values that 1.43's snapshot lacks" in {
     val directory = Files.createTempDirectory("scan-prop")
-    val values = snapshotValues(siteInfo.path) ++ Vector("sbom", "doubleunderscores")
+    val values = snapshotValues(siteInfo.path) ++ Vector("newerinfo", "newerlist")
     snapshotValues(siteInfo.path) should not be empty
     write(directory, siteInfo.path, propFile(siteInfo.path, values))
-    ScanPropValues.newer(directory)(siteInfo) shouldBe Vector("sbom", "doubleunderscores")
+    ScanPropValues.newer(directory)(siteInfo) shouldBe Vector("newerinfo", "newerlist")
   }
 
   it should "give none for a module whose 1.43 snapshot has no prop parameter" in {
@@ -87,15 +87,15 @@ class ScanPropValuesSpec extends AnyFlatSpec with Matchers:
     write(
       directory,
       siteInfo.path,
-      propFile(siteInfo.path, snapshotValues(siteInfo.path) :+ "sbom")
+      propFile(siteInfo.path, snapshotValues(siteInfo.path) :+ "newerinfo")
     )
     val read = ScanPropValues.read(directory, Vector(siteInfo, users))
-    read shouldBe Some(Map(siteInfo.path -> Vector("sbom"), users.path -> Vector.empty))
+    read shouldBe Some(Map(siteInfo.path -> Vector("newerinfo"), users.path -> Vector.empty))
   }
 
   it should "give none without the crawl's manifest" in {
     val directory = Files.createTempDirectory("scan-prop")
-    write(directory, siteInfo.path, propFile(siteInfo.path, Vector("sbom")))
+    write(directory, siteInfo.path, propFile(siteInfo.path, Vector("newerinfo")))
     ScanPropValues.read(directory, Vector(siteInfo)) shouldBe None
   }
 

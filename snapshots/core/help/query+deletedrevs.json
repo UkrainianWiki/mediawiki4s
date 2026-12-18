@@ -720,7 +720,7 @@
                 ]
               }
             ],
-            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Gives the edit token."
+            "text": "<span class='apihelp-deprecated'>Deprecated.</span> Gives the edit token."
           },
           "value": "token"
         }

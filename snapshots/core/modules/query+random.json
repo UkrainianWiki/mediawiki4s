@@ -27,8 +27,37 @@
       ]
     },
     {
-      "deprecated": true,
       "index": 3,
+      "multi": false,
+      "name": "minsize",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 4,
+      "multi": false,
+      "name": "maxsize",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 5,
+      "multi": false,
+      "name": "contentmodel",
+      "required": false,
+      "type": [
+        "css",
+        "javascript",
+        "json",
+        "text",
+        "unknown",
+        "vue",
+        "wikitext"
+      ]
+    },
+    {
+      "deprecated": true,
+      "index": 6,
       "multi": false,
       "name": "redirect",
       "required": false,
@@ -37,7 +66,7 @@
     {
       "default": 1,
       "highmax": 5000,
-      "index": 4,
+      "index": 7,
       "max": 500,
       "min": 1,
       "multi": false,
@@ -46,7 +75,7 @@
       "type": "limit"
     },
     {
-      "index": 5,
+      "index": 8,
       "multi": false,
       "name": "continue",
       "required": false,

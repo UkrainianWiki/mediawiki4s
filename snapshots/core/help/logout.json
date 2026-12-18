@@ -47,6 +47,25 @@
       "description": {
         "messages": [
           {
+            "key": "apihelp-logout-param-global",
+            "params": [
+              "",
+              "global",
+              "logout",
+              "logout"
+            ]
+          }
+        ],
+        "text": "Log the user out from all their devices (rather than their current device only)."
+      },
+      "info": [],
+      "name": "global",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
             "key": "api-help-param-token",
             "params": [
               "csrf",

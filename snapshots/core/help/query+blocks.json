@@ -343,6 +343,24 @@
           "text": {
             "messages": [
               {
+                "key": "apihelp-query+blocks-paramvalue-prop-parsedreason",
+                "params": [
+                  "bk",
+                  "prop",
+                  "blocks",
+                  "query+blocks",
+                  "parsedreason"
+                ]
+              }
+            ],
+            "text": "Adds the parsed reason given for the block."
+          },
+          "value": "parsedreason"
+        },
+        {
+          "text": {
+            "messages": [
+              {
                 "key": "apihelp-query+blocks-paramvalue-prop-range",
                 "params": [
                   "bk",

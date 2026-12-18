@@ -437,7 +437,7 @@
                 ]
               }
             ],
-            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Ignored."
+            "text": "<span class='apihelp-deprecated'>Deprecated.</span> Ignored."
           },
           "value": "hasrelated"
         },
@@ -455,7 +455,7 @@
                 ]
               }
             ],
-            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Ignored."
+            "text": "<span class='apihelp-deprecated'>Deprecated.</span> Ignored."
           },
           "value": "score"
         }

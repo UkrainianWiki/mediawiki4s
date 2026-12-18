@@ -1,0 +1,67 @@
+{
+  "description": {
+    "messages": [
+      {
+        "key": "apihelp-query+codexicons-summary",
+        "params": [
+          "",
+          "codexicons",
+          "query+codexicons"
+        ]
+      },
+      {
+        "key": "apihelp-query+codexicons-extended-description",
+        "params": [
+          "",
+          "codexicons",
+          "query+codexicons"
+        ]
+      }
+    ],
+    "text": "Get Codex icons\n\n"
+  },
+  "examples": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+codexicons-example",
+            "params": [
+              "",
+              "codexicons",
+              "query+codexicons"
+            ]
+          }
+        ],
+        "text": "Get icons for cdxIconInfo and cdxIconTrash"
+      },
+      "query": "action=query&list=codexicons&names=cdxIconInfo|cdxIconTrash"
+    }
+  ],
+  "helpurls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:CodexIcons"
+  ],
+  "licensetag": "GPL-2.0-or-later",
+  "parameters": [
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+codexicons-param-names",
+            "params": [
+              "",
+              "names",
+              "codexicons",
+              "query+codexicons"
+            ]
+          }
+        ],
+        "text": "Names of icons"
+      },
+      "info": [],
+      "name": "names",
+      "values": []
+    }
+  ],
+  "path": "query+codexicons"
+}

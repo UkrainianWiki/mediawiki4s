@@ -169,6 +169,42 @@
           "text": {
             "messages": [
               {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-copyuploaddomains",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "copyuploaddomains"
+                ]
+              }
+            ],
+            "text": "Returns the list of allowed copy upload domains"
+          },
+          "value": "copyuploaddomains"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-crosssiteajaxdomains",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "crosssiteajaxdomains"
+                ]
+              }
+            ],
+            "text": "Returns the list of allowed CORS domains"
+          },
+          "value": "crosssiteajaxdomains"
+        },
+        {
+          "text": {
+            "messages": [
+              {
                 "key": "apihelp-query+siteinfo-paramvalue-prop-dbrepllag",
                 "params": [
                   "si",
@@ -200,6 +236,24 @@
             "text": "Returns the default values for user preferences."
           },
           "value": "defaultoptions"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-doubleunderscores",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "doubleunderscores"
+                ]
+              }
+            ],
+            "text": "Returns a list of magic word IDs for [[mw:Special:MyLanguage/Help:Magic_words#Behavior_switches|behavior switches]]."
+          },
+          "value": "doubleunderscores"
         },
         {
           "text": {
@@ -269,7 +323,7 @@
                 ]
               }
             ],
-            "text": "Returns a list of parser function hooks."
+            "text": "Returns a list of magic word IDs for [[mw:Special:MyLanguage/Help:Magic_words#Parser functions|parser functions]]."
           },
           "value": "functionhooks"
         },
@@ -475,6 +529,24 @@
           "text": {
             "messages": [
               {
+                "key": "apihelp-query+siteinfo-paramvalue-prop-sbom",
+                "params": [
+                  "si",
+                  "prop",
+                  "siteinfo",
+                  "query+siteinfo",
+                  "sbom"
+                ]
+              }
+            ],
+            "text": "Returns a Software Bill of Materials (SBOM) for the MediaWiki installation in the CycloneDX 1.6 format."
+          },
+          "value": "sbom"
+        },
+        {
+          "text": {
+            "messages": [
+              {
                 "key": "apihelp-query+siteinfo-paramvalue-prop-showhooks",
                 "params": [
                   "si",
@@ -593,7 +665,7 @@
                 ]
               }
             ],
-            "text": "Returns a list of variable IDs."
+            "text": "Returns a list of magic word IDs for [[mw:Special:MyLanguage/Help:Magic_words#Variables|magic variables]]."
           },
           "value": "variables"
         }

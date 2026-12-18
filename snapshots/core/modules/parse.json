@@ -62,10 +62,14 @@
     {
       "default": "text|langlinks|categories|links|templates|images|externallinks|sections|tocdata|revid|displaytitle|iwlinks|properties|parsewarnings",
       "deprecatedvalues": [
-        "headitems"
+        "headitems",
+        "sections"
       ],
       "highlimit": 500,
       "index": 9,
+      "internalvalues": [
+        "parseroutput"
+      ],
       "lowlimit": 50,
       "multi": true,
       "name": "prop",
@@ -86,18 +90,19 @@
         "limitreporthtml",
         "links",
         "modules",
+        "parseroutput",
         "parsetree",
         "parsewarnings",
         "parsewarningshtml",
         "properties",
         "revid",
-        "sections",
         "subtitle",
         "templates",
         "text",
         "tocdata",
         "wikitext",
-        "headitems"
+        "headitems",
+        "sections"
       ]
     },
     {
@@ -116,6 +121,7 @@
       "type": "boolean"
     },
     {
+      "deprecated": true,
       "index": 12,
       "multi": false,
       "name": "parsoid",
@@ -123,14 +129,26 @@
       "type": "boolean"
     },
     {
+      "default": "default",
       "index": 13,
+      "multi": false,
+      "name": "parser",
+      "required": false,
+      "type": [
+        "default",
+        "legacy",
+        "parsoid"
+      ]
+    },
+    {
+      "index": 14,
       "multi": false,
       "name": "pst",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 14,
+      "index": 15,
       "multi": false,
       "name": "onlypst",
       "required": false,
@@ -138,21 +156,21 @@
     },
     {
       "deprecated": true,
-      "index": 15,
+      "index": 16,
       "multi": false,
       "name": "effectivelanglinks",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 16,
+      "index": 17,
       "multi": false,
       "name": "section",
       "required": false,
       "type": "string"
     },
     {
-      "index": 17,
+      "index": 18,
       "multi": false,
       "name": "sectiontitle",
       "required": false,
@@ -160,35 +178,35 @@
     },
     {
       "deprecated": true,
-      "index": 18,
+      "index": 19,
       "multi": false,
       "name": "disablepp",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 19,
+      "index": 20,
       "multi": false,
       "name": "disablelimitreport",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 20,
+      "index": 21,
       "multi": false,
       "name": "disableeditsection",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 21,
+      "index": 22,
       "multi": false,
       "name": "disablestylededuplication",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 22,
+      "index": 23,
       "multi": false,
       "name": "showstrategykeys",
       "required": false,
@@ -196,35 +214,35 @@
     },
     {
       "deprecated": true,
-      "index": 23,
+      "index": 24,
       "multi": false,
       "name": "generatexml",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 24,
+      "index": 25,
       "multi": false,
       "name": "preview",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 25,
+      "index": 26,
       "multi": false,
       "name": "sectionpreview",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 26,
+      "index": 27,
       "multi": false,
       "name": "disabletoc",
       "required": false,
       "type": "boolean"
     },
     {
-      "index": 27,
+      "index": 28,
       "multi": false,
       "name": "useskin",
       "required": false,
@@ -241,7 +259,7 @@
       ]
     },
     {
-      "index": 28,
+      "index": 29,
       "multi": false,
       "name": "contentformat",
       "required": false,
@@ -249,6 +267,7 @@
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -259,7 +278,7 @@
       ]
     },
     {
-      "index": 29,
+      "index": 30,
       "multi": false,
       "name": "contentmodel",
       "required": false,
@@ -269,6 +288,7 @@
         "json",
         "text",
         "unknown",
+        "vue",
         "wikitext"
       ]
     }

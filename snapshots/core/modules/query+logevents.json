@@ -36,6 +36,7 @@
         "create",
         "delete",
         "import",
+        "interwiki",
         "managetags",
         "merge",
         "move",
@@ -69,11 +70,15 @@
         "delete/revision",
         "import/interwiki",
         "import/upload",
+        "interwiki/iw_add",
+        "interwiki/iw_delete",
+        "interwiki/iw_edit",
         "managetags/activate",
         "managetags/create",
         "managetags/deactivate",
         "managetags/delete",
         "merge/merge",
+        "merge/merge-into",
         "move/move",
         "move/move_redir",
         "newusers/autocreate",
@@ -127,7 +132,16 @@
       ]
     },
     {
+      "highlimit": 500,
       "index": 7,
+      "lowlimit": 50,
+      "multi": true,
+      "name": "ids",
+      "required": false,
+      "type": "integer"
+    },
+    {
+      "index": 8,
       "multi": false,
       "name": "user",
       "required": false,
@@ -141,7 +155,7 @@
       "type": "user"
     },
     {
-      "index": 8,
+      "index": 9,
       "multi": false,
       "name": "title",
       "required": false,
@@ -152,21 +166,21 @@
         -2,
         -1
       ],
-      "index": 9,
+      "index": 10,
       "multi": false,
       "name": "namespace",
       "required": false,
       "type": "namespace"
     },
     {
-      "index": 10,
+      "index": 11,
       "multi": false,
       "name": "prefix",
       "required": false,
       "type": "string"
     },
     {
-      "index": 11,
+      "index": 12,
       "multi": false,
       "name": "tag",
       "required": false,
@@ -175,7 +189,7 @@
     {
       "default": 10,
       "highmax": 5000,
-      "index": 12,
+      "index": 13,
       "max": 500,
       "min": 1,
       "multi": false,
@@ -184,7 +198,7 @@
       "type": "limit"
     },
     {
-      "index": 13,
+      "index": 14,
       "multi": false,
       "name": "continue",
       "required": false,

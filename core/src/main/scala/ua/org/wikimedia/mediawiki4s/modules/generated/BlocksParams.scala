@@ -160,6 +160,7 @@ object BlocksParams:
           "expiry",
           "flags",
           "id",
+          "parsedreason",
           "range",
           "reason",
           "restrictions",
@@ -209,6 +210,9 @@ object BlocksParams:
     /** Adds the ID of the block. */
     case Id
 
+    /** Adds the parsed reason given for the block. */
+    case Parsedreason
+
     /** Adds the range of IP addresses affected by the block. */
     case Range
 
@@ -236,6 +240,7 @@ object BlocksParams:
         "expiry",
         "flags",
         "id",
+        "parsedreason",
         "range",
         "reason",
         "restrictions",

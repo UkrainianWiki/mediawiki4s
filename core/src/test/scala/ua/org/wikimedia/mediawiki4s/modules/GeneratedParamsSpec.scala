@@ -33,7 +33,7 @@ class GeneratedParamsSpec
     CoreSnapshot.info("logout").parameters.find(_.name == "token").map(_.required) shouldBe
       Some(true)
     generated.LogoutParams.meta.parameters.map(p => (p.wireName, p.required)) shouldBe
-      Vector("token" -> true)
+      Vector("global" -> false, "token" -> true)
     // paraminfo says login and logout need write rights; the pipeline treats them as session actions
     CoreSnapshot.info("login").writerights shouldBe true
     CoreSnapshot.info("logout").writerights shouldBe true

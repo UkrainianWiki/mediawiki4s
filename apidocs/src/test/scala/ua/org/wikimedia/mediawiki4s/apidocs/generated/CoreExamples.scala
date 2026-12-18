@@ -226,8 +226,8 @@ object CoreExamples:
     (
       "help",
       2,
-      "action=help&recursivesubmodules=1",
-      () => HelpParams().recursivesubmodules().toRequest
+      "action=help&recursivesubmodules=1&toc",
+      () => HelpParams().recursivesubmodules().toc().toRequest
     ),
     (
       "help",
@@ -279,6 +279,24 @@ object CoreExamples:
           .toRequest
     ),
     (
+      "languagesearch",
+      0,
+      "action=languagesearch&search=Te",
+      () => LanguageSearchParams("Te").toRequest
+    ),
+    (
+      "languagesearch",
+      1,
+      "action=languagesearch&search=ഫി",
+      () => LanguageSearchParams("ഫി").toRequest
+    ),
+    (
+      "languagesearch",
+      2,
+      "action=languagesearch&search=ഫി&typos=1",
+      () => LanguageSearchParams("ഫി").typos(1L).toRequest
+    ),
+    (
       "linkaccount",
       0,
       "action=linkaccount&provider=Example&linkreturnurl=http://example.org/&linktoken=123ABC",
@@ -309,8 +327,8 @@ object CoreExamples:
     (
       "main",
       1,
-      "action=help&recursivesubmodules=1",
-      () => HelpParams().recursivesubmodules().toRequest
+      "action=help&recursivesubmodules=1&toc",
+      () => HelpParams().recursivesubmodules().toc().toRequest
     ),
     (
       "managetags",
@@ -374,7 +392,7 @@ object CoreExamples:
           .to("Newpage")
           .token("123ABC")
           .reason("Reason")
-          .timestamp(Instant.parse("2015-12-31T04:37:41Z"))
+          .timestamp("2015-12-31T04:37:41Z")
           .toRequest
     ),
     (
@@ -986,6 +1004,17 @@ object CoreExamples:
         )
     ),
     (
+      "query+codexicons",
+      0,
+      "action=query&list=codexicons&names=cdxIconInfo|cdxIconTrash",
+      () =>
+        QueryParams.meta.request(
+          QueryParams().list(QueryParams.List.Codexicons).toParams ++ CodexIconsParams(
+            Seq(CodexIconsParams.Names.CdxIconInfo, CodexIconsParams.Names.CdxIconTrash)
+          ).toParams
+        )
+    ),
+    (
       "query+contributors",
       0,
       "action=query&prop=contributors&titles=Main%20Page",
@@ -1513,6 +1542,18 @@ object CoreExamples:
         )
     ),
     (
+      "query+random",
+      2,
+      "action=query&list=random&rnnamespace=0&rnlimit=1&minsize=500",
+      () =>
+        QueryParams.meta.request(
+          QueryParams()
+            .list(QueryParams.List.Random)
+            .param("minsize", ParamValue.Single("500"))
+            .toParams ++ RandomParams().namespace(0).limit(1).toParams
+        )
+    ),
+    (
       "query+recentchanges",
       0,
       "action=query&list=recentchanges",
@@ -1782,6 +1823,30 @@ object CoreExamples:
           QueryParams().meta(QueryParams.Meta.Tokens).toParams ++ TokensParams()
             .`type`(TokensParams.Type.Watch, TokensParams.Type.Patrol)
             .toParams
+        )
+    ),
+    (
+      "query+trackingcategories",
+      0,
+      "action=query&list=trackingcategories&tcprop=size",
+      () =>
+        QueryParams.meta.request(
+          QueryParams()
+            .list(QueryParams.List.Trackingcategories)
+            .toParams ++ TrackingCategoriesParams()
+            .prop(TrackingCategoriesParams.Prop.Size)
+            .toParams
+        )
+    ),
+    (
+      "query+trackingcategories",
+      1,
+      "action=query&generator=trackingcategories&gtctrackingcatname=broken-file-category&prop=info",
+      () =>
+        QueryParams.meta.request(
+          QueryParams().prop(QueryParams.Prop.Info).toParams ++ TrackingCategoriesParams()
+            .trackingcatname("broken-file-category")
+            .toGeneratorParams
         )
     ),
     (
@@ -2198,12 +2263,18 @@ object CoreExamples:
     (
       "watch",
       1,
+      "action=watch&titles=Main%20Page&labels=1%7C2&token=123ABC",
+      () => WatchParams().titles("Main Page").labels(1L, 2L).token("123ABC").toRequest
+    ),
+    (
+      "watch",
+      2,
       "action=watch&titles=Main%20Page&unwatch=&token=123ABC",
       () => WatchParams().titles("Main Page").unwatch().token("123ABC").toRequest
     ),
     (
       "watch",
-      2,
+      3,
       "action=watch&generator=allpages&gapnamespace=0&token=123ABC",
       () =>
         WatchParams.meta.request(

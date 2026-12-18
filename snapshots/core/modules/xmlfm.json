@@ -13,13 +13,6 @@
     {
       "index": 2,
       "multi": false,
-      "name": "xslt",
-      "required": false,
-      "type": "string"
-    },
-    {
-      "index": 3,
-      "multi": false,
       "name": "includexmlnamespace",
       "required": false,
       "type": "boolean"

@@ -140,6 +140,7 @@ object ExtLinksParams:
           "tel",
           "telnet",
           "urn",
+          "wikipedia",
           "worldwind",
           "xmpp"
         ),
@@ -179,6 +180,7 @@ object ExtLinksParams:
     case Tel
     case Telnet
     case Urn
+    case Wikipedia
     case Worldwind
     case Xmpp
     case Other(value: String)
@@ -216,6 +218,7 @@ object ExtLinksParams:
         "tel",
         "telnet",
         "urn",
+        "wikipedia",
         "worldwind",
         "xmpp"
       )
@@ -248,6 +251,7 @@ object ExtLinksParams:
         Tel,
         Telnet,
         Urn,
+        Wikipedia,
         Worldwind,
         Xmpp
       )

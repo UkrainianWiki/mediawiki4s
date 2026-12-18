@@ -170,8 +170,8 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       propParameter(AllUsersParams.meta, Users.identity ++ Users.emailable, Vector.empty)
     e.getMessage shouldBe
       "query+allusers: auprop has no value emailable, which the selection needs; it takes " +
-      "blockinfo, centralids, editcount, groups, implicitgroups, registration, rights. Name a " +
-      "value the snapshot lacks (an extension's) in the params' own prop too: " +
+      "blockinfo, centralids, editcount, groups, implicitgroups, registration, rights, " +
+      "tempexpired. Name a value the snapshot lacks (an extension's) in the params' own prop too: " +
       "param(\"auprop\", ParamValue.Multi(Seq(\"emailable\")))"
   }
 

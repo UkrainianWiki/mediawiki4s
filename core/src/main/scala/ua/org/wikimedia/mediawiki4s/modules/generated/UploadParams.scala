@@ -20,10 +20,11 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   *   - Upload file contents directly, using the `file` parameter.
   *   - Upload the file in pieces, using the `filesize`, `chunk`, and `offset` parameters.
   *   - Have the MediaWiki server fetch a file from a URL, using the `url` parameter.
-  *   - Complete an earlier upload that failed due to warnings, using the `filekey` parameter.
+  *   - Complete an earlier upload that failed due to warnings, was uploaded in pieces, or stored
+  *     otherwise in the upload stash, using the `filekey` parameter.
   *
   * Note that the HTTP POST must be done as a file upload (i.e. using `multipart/form-data`) when
-  * sending the `file`.
+  * sending the `file` or `chunk`.
   *
   * Parameters of `upload`.
   *
@@ -45,13 +46,13 @@ final class UploadParams private (
   private def without(name: String): UploadParams =
     new UploadParams(ParamsSupport.drop(underlying, name), fileParts)
 
-  /** Target filename.
+  /** Target filename. If not set, and `file` is used, then the filename from that will be used.
     *
     * `filename`: string.
     */
   def filename(value: String): UploadParams = withParam("filename", ParamValue.Single(value))
 
-  /** Upload comment. Also used as the initial page text for new files if `text` is not specified.
+  /** Upload comment. Also used as the initial page text for new files if `text` is not set.
     *
     * `comment`: string; default empty.
     */
@@ -101,7 +102,7 @@ final class UploadParams private (
   def ignorewarnings(on: Boolean): UploadParams =
     if on then withParam("ignorewarnings", ParamValue.Flag) else without("ignorewarnings")
 
-  /** File contents.
+  /** File contents and other details. You must supply either this or `filekey` or `url`.
     *
     * `file`: upload.
     */
@@ -111,13 +112,14 @@ final class UploadParams private (
       fileParts.filterNot(_.name == "file") :+ FilePart("file", fileName, contentType, bytes)
     )
 
-  /** URL to fetch the file from.
+  /** URL to fetch the file from. You must supply either this or `file` or `filekey`.
     *
     * `url`: string.
     */
   def url(value: String): UploadParams = withParam("url", ParamValue.Single(value))
 
-  /** Key that identifies a previous upload that was stashed temporarily.
+  /** Key that identifies a previous upload that was stashed temporarily. You must supply either
+    * this or `file` or `url`.
     *
     * `filekey`: string.
     */
@@ -181,6 +183,26 @@ final class UploadParams private (
   /** `checkstatus` when `on`, else left out. */
   def checkstatus(on: Boolean): UploadParams =
     if on then withParam("checkstatus", ParamValue.Flag) else without("checkstatus")
+
+  /** Generate the file description page wikitext server-side from `comment`, `license`,
+    * `copystatus` and `source`, overriding the `text` parameter. Extensions may alter the generated
+    * text via the UploadForm:getInitialPageText hook. `autotext` exists to allow `action=upload` to
+    * match the behavior of Special:Upload and the importImages maintenance script.
+    *
+    * `autotext`: boolean.
+    */
+  def autotext(): UploadParams = withParam("autotext", ParamValue.Flag)
+
+  /** `autotext` when `on`, else left out. */
+  def autotext(on: Boolean): UploadParams =
+    if on then withParam("autotext", ParamValue.Flag) else without("autotext")
+
+  /** License selected for the upload. This is a template name. Only used together with `autotext`
+    * to generate the file description page wikitext.
+    *
+    * `license`: string; default empty.
+    */
+  def license(value: String): UploadParams = withParam("license", ParamValue.Single(value))
 
   /** A "csrf" token retrieved from [[TokensParams]]
     *
@@ -249,6 +271,8 @@ object UploadParams:
       ParamMeta("chunk", "chunk", "upload"),
       ParamMeta("async", "async", "boolean"),
       ParamMeta("checkstatus", "checkstatus", "boolean"),
+      ParamMeta("autotext", "autotext", "boolean"),
+      ParamMeta("license", "license", "string"),
       ParamMeta("token", "token", "string", required = true, sensitive = true)
     )
   )

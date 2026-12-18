@@ -333,6 +333,24 @@
           "text": {
             "messages": [
               {
+                "key": "apihelp-query+info-paramvalue-prop-watchlistlabels",
+                "params": [
+                  "in",
+                  "prop",
+                  "info",
+                  "query+info",
+                  "watchlistlabels"
+                ]
+              }
+            ],
+            "text": "List the watchlist labels for each page."
+          },
+          "value": "watchlistlabels"
+        },
+        {
+          "text": {
+            "messages": [
+              {
                 "key": "apihelp-query+info-paramvalue-prop-preload",
                 "params": [
                   "in",
@@ -343,7 +361,7 @@
                 ]
               }
             ],
-            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Gives the text returned by EditFormPreloadText. Use <kbd>preloadcontent</kbd> instead, which supports other kinds of preloaded text too."
+            "text": "<span class='apihelp-deprecated'>Deprecated.</span> Gives the text returned by EditFormPreloadText. Use <kbd>preloadcontent</kbd> instead, which supports other kinds of preloaded text too."
           },
           "value": "preload"
         },
@@ -361,7 +379,7 @@
                 ]
               }
             ],
-            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Whether the user can read this page. Use <kbd>intestactions=read</kbd> instead."
+            "text": "<span class='apihelp-deprecated'>Deprecated.</span> Whether the user can read this page. Use <kbd>intestactions=read</kbd> instead."
           },
           "value": "readable"
         }
@@ -384,6 +402,25 @@
       },
       "info": [],
       "name": "linkcontext",
+      "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-query+info-param-defaultlinkcaption",
+            "params": [
+              "in",
+              "defaultlinkcaption",
+              "info",
+              "query+info"
+            ]
+          }
+        ],
+        "text": "Whether to consider the links as having a default caption (caption is a suffix of link target and preceded by slash, colon or start-of-string). It can have impact on the returned link classes."
+      },
+      "info": [],
+      "name": "defaultlinkcaption",
       "values": []
     },
     {

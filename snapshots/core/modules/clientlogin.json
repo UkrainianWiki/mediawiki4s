@@ -58,6 +58,13 @@
     {
       "index": 7,
       "multi": false,
+      "name": "reauthenticate",
+      "required": false,
+      "type": "string"
+    },
+    {
+      "index": 8,
+      "multi": false,
       "name": "token",
       "required": true,
       "sensitive": true,

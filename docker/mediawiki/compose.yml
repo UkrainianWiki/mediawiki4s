@@ -1,25 +1,25 @@
 # Throw-away MediaWikis for the Container tests. All state lives in the containers.
 # `mediawiki` always runs; `mediawiki2` and `mediawiki3` (profile `more`) only when
 # scripts/mediawiki-container.sh up is asked for more wikis (MEDIAWIKI4S_CONTAINER_WIKIS).
-# The image is MEDIAWIKI4S_CONTAINER_IMAGE, mediawiki:1.43 when it is unset (the script's
+# The image is MEDIAWIKI4S_CONTAINER_IMAGE, mediawiki:1.47 when it is unset (the script's
 # --version sets it for one up).
 name: mediawiki4s-mediawiki
 services:
   mediawiki:
-    image: ${MEDIAWIKI4S_CONTAINER_IMAGE:-mediawiki:1.43}
+    image: ${MEDIAWIKI4S_CONTAINER_IMAGE:-mediawiki:1.47}
     ports:
       - "127.0.0.1:${MEDIAWIKI4S_CONTAINER_PORT:-8080}:80"
     volumes:
       - ./setup.sh:/setup.sh:ro
   mediawiki2:
-    image: ${MEDIAWIKI4S_CONTAINER_IMAGE:-mediawiki:1.43}
+    image: ${MEDIAWIKI4S_CONTAINER_IMAGE:-mediawiki:1.47}
     profiles: ["more"]
     ports:
       - "127.0.0.1:${MEDIAWIKI4S_CONTAINER_PORT2:-8081}:80"
     volumes:
       - ./setup.sh:/setup.sh:ro
   mediawiki3:
-    image: ${MEDIAWIKI4S_CONTAINER_IMAGE:-mediawiki:1.43}
+    image: ${MEDIAWIKI4S_CONTAINER_IMAGE:-mediawiki:1.47}
     profiles: ["more"]
     ports:
       - "127.0.0.1:${MEDIAWIKI4S_CONTAINER_PORT3:-8082}:80"

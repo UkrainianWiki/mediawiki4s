@@ -19,6 +19,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   *
   * Examples:
   *   - `action=watch&titles=Main%20Page&token=123ABC`
+  *   - `action=watch&titles=Main%20Page&labels=1%7C2&token=123ABC`
   *   - `action=watch&titles=Main%20Page&unwatch=&token=123ABC`
   *   - `action=watch&generator=allpages&gapnamespace=0&token=123ABC`
   *
@@ -39,6 +40,15 @@ final class WatchParams private (private val underlying: Vector[(String, ParamVa
     */
   @deprecated("Deprecated in the MediaWiki API.", "")
   def title(value: String): WatchParams = withParam("title", ParamValue.Single(value))
+
+  /** Label IDs to assign to the pages being watched. This will replace all existing labels on the
+    * pages with the ones specified.
+    *
+    * `labels`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
+  @varargs
+  def labels(values: Long*): WatchParams =
+    withParam("labels", ParamValue.Multi(values.map(_.toString)))
 
   /** If set the page will be unwatched rather than watched.
     *
@@ -99,7 +109,7 @@ final class WatchParams private (private val underlying: Vector[(String, ParamVa
     if on then withParam("redirects", ParamValue.Flag) else without("redirects")
 
   /** Convert titles to other variants if necessary. Only works if the wiki's content language
-    * supports variant conversion. Languages that support variant conversion include ban, en, crh,
+    * supports variant conversion. Languages that support variant conversion include ban, crh, en,
     * gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh.
     *
     * `converttitles`: boolean.
@@ -153,6 +163,7 @@ object WatchParams:
     tokenType = Some("watch"),
     parameters = Vector(
       ParamMeta("title", "title", "string", deprecated = true),
+      ParamMeta("labels", "labels", "integer", multi = true),
       ParamMeta("unwatch", "unwatch", "boolean"),
       ParamMeta("continue", "continue", "string"),
       ParamMeta("titles", "titles", "string", multi = true),
@@ -196,6 +207,7 @@ object WatchParams:
           "revisions",
           "search",
           "templates",
+          "trackingcategories",
           "transcludedin",
           "watchlist",
           "watchlistraw"
@@ -243,6 +255,7 @@ object WatchParams:
     case Revisions
     case Search
     case Templates
+    case Trackingcategories
     case Transcludedin
     case Watchlist
     case Watchlistraw
@@ -287,6 +300,7 @@ object WatchParams:
         "revisions",
         "search",
         "templates",
+        "trackingcategories",
         "transcludedin",
         "watchlist",
         "watchlistraw"
@@ -326,6 +340,7 @@ object WatchParams:
         Revisions,
         Search,
         Templates,
+        Trackingcategories,
         Transcludedin,
         Watchlist,
         Watchlistraw

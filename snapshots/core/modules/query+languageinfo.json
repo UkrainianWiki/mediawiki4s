@@ -15,9 +15,14 @@
         "autonym",
         "bcp47",
         "code",
+        "digitgroupingpattern",
+        "digittransforms",
         "dir",
         "fallbacks",
+        "minimumgroupingdigits",
         "name",
+        "namespacealiases",
+        "namespacenames",
         "variantnames",
         "variants"
       ]

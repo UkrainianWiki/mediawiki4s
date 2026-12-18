@@ -227,7 +227,7 @@
             ]
           }
         ],
-        "text": "Change tags to apply to the entry in the move log and to the null revision on the destination page."
+        "text": "Change tags to apply to the entry in the move log and to the dummy revision on the destination page."
       },
       "info": [],
       "name": "tags",

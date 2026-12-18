@@ -167,6 +167,7 @@ object ExtUrlUsageParams:
           "tel",
           "telnet",
           "urn",
+          "wikipedia",
           "worldwind",
           "xmpp"
         ),
@@ -224,6 +225,7 @@ object ExtUrlUsageParams:
     case Tel
     case Telnet
     case Urn
+    case Wikipedia
     case Worldwind
     case Xmpp
     case Other(value: String)
@@ -261,6 +263,7 @@ object ExtUrlUsageParams:
         "tel",
         "telnet",
         "urn",
+        "wikipedia",
         "worldwind",
         "xmpp"
       )
@@ -293,6 +296,7 @@ object ExtUrlUsageParams:
         Tel,
         Telnet,
         Urn,
+        Wikipedia,
         Worldwind,
         Xmpp
       )

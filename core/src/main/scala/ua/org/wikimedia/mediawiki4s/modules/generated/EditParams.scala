@@ -151,7 +151,7 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
   def recreate(on: Boolean): EditParams =
     if on then withParam("recreate", ParamValue.Flag) else without("recreate")
 
-  /** Don't edit the page if it exists already.
+  /** Don't edit the page if it already exists.
     *
     * `createonly`: boolean.
     */
@@ -368,6 +368,7 @@ object EditParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -382,7 +383,7 @@ object EditParams:
         "contentmodel",
         "contentmodel",
         "enum",
-        values = Vector("css", "javascript", "json", "text", "unknown", "wikitext"),
+        values = Vector("css", "javascript", "json", "text", "unknown", "vue", "wikitext"),
         open = true
       ),
       ParamMeta("token", "token", "string", required = true, sensitive = true),
@@ -421,6 +422,7 @@ object EditParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -439,6 +441,7 @@ object EditParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -452,6 +455,7 @@ object EditParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,
@@ -470,6 +474,7 @@ object EditParams:
     case Json
     case Text
     case Unknown
+    case Vue
     case Wikitext
     case Other(value: String)
     def wire: String = this match
@@ -478,8 +483,8 @@ object EditParams:
 
   object Contentmodel:
     private val wires: Array[String] =
-      Array("css", "javascript", "json", "text", "unknown", "wikitext")
+      Array("css", "javascript", "json", "text", "unknown", "vue", "wikitext")
     val known: Vector[Contentmodel] =
-      Vector(Css, Javascript, Json, Text, Unknown, Wikitext)
+      Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
     def of(value: String): Contentmodel =
       known.find(_.wire == value).getOrElse(Other(value))

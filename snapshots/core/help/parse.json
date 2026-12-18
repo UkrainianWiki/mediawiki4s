@@ -104,7 +104,7 @@
             ]
           }
         ],
-        "text": "Title of page the text belongs to. If omitted, <var>contentmodel</var> must be specified, and [[API]] will be used as the title."
+        "text": "Title of page the text belongs to. If omitted, <var>contentmodel</var> must be specified, and <kbd>API</kbd> will be used as the title."
       },
       "info": [],
       "name": "title",
@@ -535,6 +535,24 @@
           "text": {
             "messages": [
               {
+                "key": "apihelp-parse-paramvalue-prop-parseroutput",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "parseroutput"
+                ]
+              }
+            ],
+            "text": "<span class=\"apihelp-internal\">Internal.</span> Gives the JSON-serialized <code>ParserOutput</code> object for the parsed content. The format of this property may change at any time; [[mw:Manual:Parser cache/Serialization compatibility]] does not provide any guarantee of API stability."
+          },
+          "value": "parseroutput"
+        },
+        {
+          "text": {
+            "messages": [
+              {
                 "key": "apihelp-parse-paramvalue-prop-parsetree",
                 "params": [
                   "wikitext",
@@ -626,24 +644,6 @@
           "text": {
             "messages": [
               {
-                "key": "apihelp-parse-paramvalue-prop-sections",
-                "params": [
-                  "",
-                  "prop",
-                  "parse",
-                  "parse",
-                  "sections"
-                ]
-              }
-            ],
-            "text": "Gives the sections in the parsed wikitext."
-          },
-          "value": "sections"
-        },
-        {
-          "text": {
-            "messages": [
-              {
                 "key": "apihelp-parse-paramvalue-prop-subtitle",
                 "params": [
                   "",
@@ -708,7 +708,7 @@
                 ]
               }
             ],
-            "text": "Gives the table of contents information in the parsed wikitext."
+            "text": "Gives the table of contents information in the parsed wikitext. See [[mw:API:Parsing_wikitext/TOCData]] for schema."
           },
           "value": "tocdata"
         },
@@ -744,9 +744,27 @@
                 ]
               }
             ],
-            "text": "<span class=\"apihelp-deprecated\">Deprecated.</span> Gives items to put in the <code>&lt;head&gt;</code> of the page."
+            "text": "<div class='apihelp-deprecated'>Deprecated. <kbd>prop=headitems</kbd> is deprecated since MediaWiki 1.28. Use <kbd>prop=headhtml</kbd> when creating new HTML documents, or <kbd>prop=modules|jsconfigvars</kbd> when updating a document client-side.</div> Gives items to put in the <code>&lt;head&gt;</code> of the page."
           },
           "value": "headitems"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-prop-sections",
+                "params": [
+                  "",
+                  "prop",
+                  "parse",
+                  "parse",
+                  "sections"
+                ]
+              }
+            ],
+            "text": "<div class='apihelp-deprecated'>Deprecated. <kbd>prop=sections</kbd> has been deprecated. Please use <kbd>prop=tocdata</kbd> instead.</div> Gives the sections in the parsed wikitext."
+          },
+          "value": "sections"
         }
       ]
     },
@@ -801,11 +819,85 @@
             ]
           }
         ],
-        "text": "Generate HTML conforming to the [[mw:Specs/HTML|MediaWiki DOM spec]] using [[mw:Parsoid|Parsoid]]."
+        "text": "Generate HTML conforming to the [[mw:Specs/HTML|MediaWiki DOM spec]] using [[mw:Parsoid|Parsoid]]. Replaced by <kbd>parser=parsoid</kbd>."
       },
       "info": [],
       "name": "parsoid",
       "values": []
+    },
+    {
+      "description": {
+        "messages": [
+          {
+            "key": "apihelp-parse-param-parser",
+            "params": [
+              "",
+              "parser",
+              "parse",
+              "parse"
+            ]
+          }
+        ],
+        "text": "Which wikitext parser to use:"
+      },
+      "info": [],
+      "name": "parser",
+      "values": [
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-parser-default",
+                "params": [
+                  "",
+                  "parser",
+                  "parse",
+                  "parse",
+                  "default"
+                ]
+              }
+            ],
+            "text": "Generate HTML using this wiki's default parser."
+          },
+          "value": "default"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-parser-legacy",
+                "params": [
+                  "",
+                  "parser",
+                  "parse",
+                  "parse",
+                  "legacy"
+                ]
+              }
+            ],
+            "text": "Generate HTML using the legacy parser."
+          },
+          "value": "legacy"
+        },
+        {
+          "text": {
+            "messages": [
+              {
+                "key": "apihelp-parse-paramvalue-parser-parsoid",
+                "params": [
+                  "",
+                  "parser",
+                  "parse",
+                  "parse",
+                  "parsoid"
+                ]
+              }
+            ],
+            "text": "Generate HTML conforming to the [[mw:Specs/HTML|MediaWiki DOM spec]] using [[mw:Parsoid|Parsoid]]."
+          },
+          "value": "parsoid"
+        }
+      ]
     },
     {
       "description": {

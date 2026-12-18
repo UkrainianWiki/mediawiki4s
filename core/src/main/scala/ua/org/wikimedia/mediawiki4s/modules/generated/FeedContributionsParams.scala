@@ -31,7 +31,7 @@ final class FeedContributionsParams private (private val underlying: Vector[(Str
   private def without(name: String): FeedContributionsParams =
     new FeedContributionsParams(ParamsSupport.drop(underlying, name))
 
-  /** The format of the feed.
+  /** The format of the feed. This parameter overrides the `format` parameter.
     *
     * `feedformat`: enum; default `rss`.
     */
@@ -59,7 +59,7 @@ final class FeedContributionsParams private (private val underlying: Vector[(Str
   def month(value: Long): FeedContributionsParams =
     withParam("month", ParamValue.Single(value.toString))
 
-  /** Filter contributions that have these tags.
+  /** Only show contributions that have these tags.
     *
     * `tagfilter`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default empty.
     */
@@ -177,8 +177,12 @@ object FeedContributionsParams:
           "mw-blank",
           "mw-changed-redirect-target",
           "mw-contentmodelchange",
+          "mw-edited-other-users-css",
+          "mw-edited-other-users-js",
+          "mw-ipblock-appeal",
           "mw-manual-revert",
           "mw-new-redirect",
+          "mw-recreated",
           "mw-removed-redirect",
           "mw-replace",
           "mw-reverted",
@@ -211,8 +215,12 @@ object FeedContributionsParams:
     case MwBlank
     case MwChangedRedirectTarget
     case MwContentmodelchange
+    case MwEditedOtherUsersCss
+    case MwEditedOtherUsersJs
+    case MwIpblockAppeal
     case MwManualRevert
     case MwNewRedirect
+    case MwRecreated
     case MwRemovedRedirect
     case MwReplace
     case MwReverted
@@ -230,8 +238,12 @@ object FeedContributionsParams:
         "mw-blank",
         "mw-changed-redirect-target",
         "mw-contentmodelchange",
+        "mw-edited-other-users-css",
+        "mw-edited-other-users-js",
+        "mw-ipblock-appeal",
         "mw-manual-revert",
         "mw-new-redirect",
+        "mw-recreated",
         "mw-removed-redirect",
         "mw-replace",
         "mw-reverted",
@@ -244,8 +256,12 @@ object FeedContributionsParams:
         MwBlank,
         MwChangedRedirectTarget,
         MwContentmodelchange,
+        MwEditedOtherUsersCss,
+        MwEditedOtherUsersJs,
+        MwIpblockAppeal,
         MwManualRevert,
         MwNewRedirect,
+        MwRecreated,
         MwRemovedRedirect,
         MwReplace,
         MwReverted,

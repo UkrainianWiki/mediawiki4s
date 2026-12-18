@@ -56,7 +56,7 @@
             ]
           }
         ],
-        "text": "The format of the feed."
+        "text": "The format of the feed. This parameter overrides the <code>format</code> parameter."
       },
       "info": [],
       "name": "feedformat",
@@ -151,7 +151,7 @@
             ]
           }
         ],
-        "text": "Filter contributions that have these tags."
+        "text": "Only show contributions that have these tags."
       },
       "info": [],
       "name": "tagfilter",

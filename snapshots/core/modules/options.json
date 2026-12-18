@@ -21,6 +21,7 @@
       "required": false,
       "type": [
         "all",
+        "local-exception",
         "registered",
         "registered-checkmatrix",
         "registered-multiselect",
@@ -59,6 +60,7 @@
       "name": "global",
       "required": false,
       "type": [
+        "create",
         "ignore",
         "override",
         "update"

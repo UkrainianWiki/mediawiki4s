@@ -34,6 +34,7 @@
         "help": "help",
         "imagerotate": "imagerotate",
         "import": "import",
+        "languagesearch": "languagesearch",
         "linkaccount": "linkaccount",
         "login": "login",
         "logout": "logout",
@@ -86,6 +87,7 @@
         "help",
         "imagerotate",
         "import",
+        "languagesearch",
         "linkaccount",
         "login",
         "logout",
@@ -129,8 +131,6 @@
         "json": "json",
         "jsonfm": "jsonfm",
         "none": "none",
-        "php": "php",
-        "phpfm": "phpfm",
         "rawfm": "rawfm",
         "xml": "xml",
         "xmlfm": "xmlfm"
@@ -139,8 +139,6 @@
         "json",
         "jsonfm",
         "none",
-        "php",
-        "phpfm",
         "rawfm",
         "xml",
         "xmlfm"
@@ -229,15 +227,22 @@
       "type": "string"
     },
     {
-      "default": "user",
       "index": 13,
+      "multi": false,
+      "name": "crossorigin",
+      "required": false,
+      "type": "boolean"
+    },
+    {
+      "default": "user",
+      "index": 14,
       "multi": false,
       "name": "uselang",
       "required": false,
       "type": "string"
     },
     {
-      "index": 14,
+      "index": 15,
       "multi": false,
       "name": "variant",
       "required": false,
@@ -245,7 +250,7 @@
     },
     {
       "default": "bc",
-      "index": 15,
+      "index": 16,
       "multi": false,
       "name": "errorformat",
       "required": false,
@@ -260,14 +265,14 @@
     },
     {
       "default": "uselang",
-      "index": 16,
+      "index": 17,
       "multi": false,
       "name": "errorlang",
       "required": false,
       "type": "string"
     },
     {
-      "index": 17,
+      "index": 18,
       "multi": false,
       "name": "errorsuselocal",
       "required": false,

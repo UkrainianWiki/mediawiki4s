@@ -200,6 +200,7 @@
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -220,6 +221,7 @@
         "json",
         "text",
         "unknown",
+        "vue",
         "wikitext"
       ]
     },

@@ -23,6 +23,10 @@ import scala.util.control.NonFatal
   * @param docsOutput
   *   the directory, inside the repository, of the set's docs resource `docs.json`; `None` writes
   *   none (the optional key `docsOutput`)
+  * @param excludedValues
+  *   wire values the recording wiki defines for its own tests (a user group of the test container):
+  *   `write` drops them from every enumeration, so the snapshot and the generated code keep none,
+  *   and `read` refuses a module file that still holds one (the optional key `excludedValues`)
   */
 final case class SetConfig(
     name: String,
@@ -35,7 +39,8 @@ final case class SetConfig(
     registry: String,
     enumsAsString: Vector[String] = Vector.empty,
     excludedExamples: Vector[String] = Vector.empty,
-    docsOutput: Option[String] = None
+    docsOutput: Option[String] = None,
+    excludedValues: Vector[String] = Vector.empty
 )
 
 /** What a crawl wrote about a set, from `manifest.json`.
@@ -48,6 +53,9 @@ final case class SetConfig(
   *   description or examples, `{path}:{param}` for a parameter's texts
   * @param droppedExamples
   *   the examples left out of the help files
+  * @param excludedValues
+  *   the values the recording dropped because the set excludes them (`SetConfig.excludedValues`),
+  *   as `{path}:{param}={value}`, sorted; empty, and the key absent, when none was there
   */
 final case class Manifest(
     set: String,
@@ -58,7 +66,8 @@ final case class Manifest(
     droppedKeys: Vector[String],
     help: Boolean,
     unpairedHelp: Vector[String],
-    droppedExamples: Vector[String]
+    droppedExamples: Vector[String],
+    excludedValues: Vector[String]
 )
 
 final case class SnapshotParam(
@@ -242,6 +251,48 @@ object Snapshot:
         case other => other
       })
 
+  /** The kept module without the excluded values, and what was dropped as `{path}:{param}={value}`.
+    * A value goes from the `type` list of every parameter and templated parameter, from its
+    * `deprecatedvalues` and `internalvalues`, and from the keys of its `submodules`; nothing else
+    * changes.
+    */
+  private def excludeValues(module: ujson.Obj, values: Set[String]): (ujson.Obj, Vector[String]) =
+    if values.isEmpty then (module, Vector.empty)
+    else
+      val path = module.value.get("path").collect { case ujson.Str(p) => p }.getOrElse("")
+      val dropped = collection.mutable.Set.empty[String]
+      def excluded(value: ujson.Value): Option[String] = value match
+        case ujson.Str(v) if values(v)                                           => Some(v)
+        case o: ujson.Obj if o.value.get("name").exists(_.strOpt.exists(values)) =>
+          o.value.get("name").map(_.str)
+        case _ => None
+      def without(name: String, list: ujson.Arr): ujson.Arr =
+        ujson.Arr.from(list.value.filter { v =>
+          val hit = excluded(v)
+          hit.foreach(value => dropped += s"$path:$name=$value")
+          hit.isEmpty
+        })
+      def kept(parameter: ujson.Value): ujson.Value = parameter match
+        case p: ujson.Obj =>
+          val name = p.value.get("name").collect { case ujson.Str(n) => n }.getOrElse("")
+          ujson.Obj.from(p.value.toVector.map {
+            case (key @ ("type" | "deprecatedvalues" | "internalvalues"), list: ujson.Arr) =>
+              key -> without(name, list)
+            case ("submodules", map: ujson.Obj) =>
+              "submodules" -> ujson.Obj.from(map.value.toVector.filter { (value, _) =>
+                if values(value) then dropped += s"$path:$name=$value"
+                !values(value)
+              })
+            case other => other
+          })
+        case other => other
+      val result = ujson.Obj.from(module.value.toVector.map {
+        case (key @ ("parameters" | "templatedparameters"), list: ujson.Arr) =>
+          key -> ujson.Arr.from(list.value.map(kept))
+        case other => other
+      })
+      (result, TreeSet.from(dropped).toVector)
+
   /** Sorted keys at every level, two-space indent, UTF-8 characters as they are, a final newline.
     */
   def render(value: ujson.Value): String =
@@ -306,7 +357,9 @@ object Snapshot:
         json.obj.get("enumsAsString").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty),
       excludedExamples =
         json.obj.get("excludedExamples").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty),
-      docsOutput = json.obj.get("docsOutput").map(_.str)
+      docsOutput = json.obj.get("docsOutput").map(_.str),
+      excludedValues =
+        json.obj.get("excludedValues").map(_.arr.map(_.str).toVector).getOrElse(Vector.empty)
     )
   }
 
@@ -508,9 +561,11 @@ object Snapshot:
     twice.orElse(unknown).orElse(leftOut)
 
   /** Writes modules, their help files and the manifest; returns true when a file was written or
-    * removed. `help` holds the replies of every module the set keeps (it may hold others, of
-    * modules the set leaves out); an empty map, or a kept module without help, is refused before
-    * anything is written.
+    * removed. A value the set excludes (`SetConfig.excludedValues`) is dropped from every module
+    * before the help is paired, so the help keeps no text of it, and the manifest lists each drop
+    * under `excludedValues` (the key only when there is one). `help` holds the replies of every
+    * module the set keeps (it may hold others, of modules the set leaves out); an empty map, or a
+    * kept module without help, is refused before anything is written.
     */
   def write(
       directory: Path,
@@ -526,9 +581,12 @@ object Snapshot:
       .map(n => n.copy(kept = enumsAsString(n.kept, config.enumsAsString.toSet)))
       .sortBy(_.kept.value.get("path").collect { case ujson.Str(p) => p }.getOrElse(""))
     validatePaths(normalised.map(_.kept.value.get("path")))
-    val paths = normalised.map(_.kept("path").str).toVector
-    val helps = helpOf(normalised.map(_.kept).toVector, help, config)
-    val files = paths.zip(normalised.map(n => render(n.kept)))
+    val (kept, drops) =
+      normalised.map(n => excludeValues(n.kept, config.excludedValues.toSet)).toVector.unzip
+    val excluded = TreeSet.from(drops.flatten).toVector
+    val paths = kept.map(_("path").str)
+    val helps = helpOf(kept, help, config)
+    val files = paths.zip(kept.map(render))
     val helpFiles = paths.zip(helps.map((h, _, _) => render(Help.toJson(h))))
     val unpaired = helps.flatMap((_, u, _) => u)
     val droppedExamples = helps.flatMap((_, _, d) => d)
@@ -557,7 +615,8 @@ object Snapshot:
       m("mediawiki").str == mediawiki && m("droppedKeys").arr.map(_.str).toVector == dropped &&
       m.obj.get("help").contains(ujson.True) &&
       strings(m, "unpairedHelp").contains(unpaired) &&
-      strings(m, "droppedExamples").contains(droppedExamples)
+      strings(m, "droppedExamples").contains(droppedExamples) &&
+      strings(m, "excludedValues").getOrElse(Vector.empty) == excluded
     }
     if changed || !unchanged then
       val date = stored.filter(_ => !changed && unchanged).map(m => m("date").str)
@@ -572,6 +631,8 @@ object Snapshot:
         "source" -> config.source,
         "unpairedHelp" -> ujson.Arr.from(unpaired.map(ujson.Str(_)))
       )
+      if excluded.nonEmpty then
+        manifest("excludedValues") = ujson.Arr.from(excluded.map(ujson.Str(_)))
       writeIfChanged(manifestFile, render(manifest)): Unit
     changed || !unchanged
 
@@ -706,10 +767,12 @@ object Snapshot:
         droppedKeys = m("droppedKeys").arr.map(_.str).toVector,
         help = m.obj.get("help").exists(_.bool),
         unpairedHelp = optionalStrings(m, "unpairedHelp"),
-        droppedExamples = optionalStrings(m, "droppedExamples")
+        droppedExamples = optionalStrings(m, "droppedExamples"),
+        excludedValues = optionalStrings(m, "excludedValues")
       )
     }
     val modules = readModules(directory)
+    refuseExcluded(directory, config, modules)
     manifest.modules.groupBy(identity).collectFirst { case (p, l) if l.size > 1 => p }.foreach {
       p =>
         throw IllegalArgumentException(
@@ -729,6 +792,30 @@ object Snapshot:
         )
       }
     SnapshotSet(config, manifest, modules, readHelp(directory, manifest, modules))
+
+  /** A module file that still holds a value the set excludes (`SetConfig.excludedValues`), in a
+    * parameter's values, deprecated or internal values: a hand edit or a recording made before the
+    * value was excluded. The first found is refused, naming its file, parameter and value.
+    */
+  private def refuseExcluded(
+      directory: Path,
+      config: SetConfig,
+      modules: Vector[SnapshotModule]
+  ): Unit =
+    val values = config.excludedValues.toSet
+    val found = for
+      module <- modules.iterator
+      parameter <- (module.parameters ++ module.templated).iterator
+      value <- (parameter.values ++ parameter.deprecatedValues ++ parameter.internalValues)
+        .find(values)
+    yield (module.path, parameter.name, value)
+    found.nextOption().foreach { (path, name, value) =>
+      throw IllegalArgumentException(
+        s"snapshots/${Shown(directory.getFileName.toString)}/modules/${printable(path)}.json: " +
+          s"parameter ${Shown.quoted(name)} holds ${Shown.quoted(value)}, which set.json's " +
+          "excludedValues drops; a module file is never edited by hand (record the set again)"
+      )
+    }
 
   /** The module files of a set alone, as `read` reads them: sorted by path, the first file that
     * cannot be read failing with its place.
