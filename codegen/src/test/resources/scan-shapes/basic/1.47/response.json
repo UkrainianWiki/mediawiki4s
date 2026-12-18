@@ -1,6 +1,14 @@
 {
   "blocked": null,
-  "gaps": [],
+  "gaps": [
+    {
+      "detail": "a detail that names Example gap page",
+      "states": [
+        "comment hidden"
+      ],
+      "step": "await comment hidden"
+    }
+  ],
   "mediawiki": "1.47.1",
   "modules": [
     {

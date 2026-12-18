@@ -65,7 +65,8 @@ object ScanShapes:
     * @param blocked
     *   the step at which the run stopped, when it was blocked
     * @param gaps
-    *   the seeding's gaps: the entries of `response.json`'s `gaps` and `stateGaps`
+    *   the seeding's gaps, sorted: the `step` of each entry of `response.json`'s `gaps` (never its
+    *   `detail`, which can hold page titles and exchanges) and each string of its `stateGaps`
     * @param propValues
     *   by module, the values of its `prop` parameter the version knows (internal ones left out),
     *   for the modules whose `paraminfo` file could be read and has a prop parameter with values;
@@ -79,7 +80,7 @@ object ScanShapes:
       version: String,
       mediawiki: Option[String],
       blocked: Option[String],
-      gaps: Int,
+      gaps: Vector[String],
       propValues: Option[Map[String, Set[String]]],
       modules: Map[String, Map[String, Facts]],
       newer: Map[String, Vector[NewerValueIn]]
@@ -145,7 +146,7 @@ object ScanShapes:
   private final case class RunSummary(
       mediawiki: Option[String],
       blocked: Option[String],
-      gaps: Int,
+      gaps: Vector[String],
       observed: Vector[String]
   )
 
@@ -171,7 +172,7 @@ object ScanShapes:
     RunSummary(
       mediawiki = json("mediawiki").strOpt,
       blocked = stepOf(json("blocked")),
-      gaps = json("gaps").arr.size + json("stateGaps").arr.size,
+      gaps = (json("gaps").arr.toVector.map(_("step").str) ++ strings(json("stateGaps"))).sorted,
       observed = json("modules").arr.toVector.filter(_("observed").bool).map(_("path").str)
     )
 
@@ -298,7 +299,7 @@ object ScanShapes:
                   val known = input.propValues.flatMap(_.get(module))
                   if byProp && known.exists(values => !bringing.exists(values)) then
                     Cell.UnknownProp
-                  else Cell.Absent(input.gaps > 0)
+                  else Cell.Absent(input.gaps.nonEmpty)
           VersionCell(input.version, cell)
         }
         Row(module, path, cells)
@@ -487,10 +488,11 @@ object ScanShapes:
     ) ++ inputs.map(versionLine) ++ Vector("")
 
   private def versionLine(input: VersionInput): String =
-    val gapNote = input.gaps match
-      case 0 => None
-      case 1 => Some("1 seeding gap, so its absent cells read `—*`")
-      case n => Some(s"$n seeding gaps, so its absent cells read `—*`")
+    val gapNote = Option.when(input.gaps.nonEmpty) {
+      val count =
+        if input.gaps.sizeIs == 1 then "1 seeding gap" else s"${input.gaps.size} seeding gaps"
+      s"$count (${input.gaps.map(ScanReport.cell).mkString("; ")}), so its absent cells read `—*`"
+    }
     val notes = Vector(
       Option.when(input.version == Reference)("the reference"),
       input.blocked.map(step => s"blocked at ${ScanReport.code(step)}, so every cell reads `?`"),
@@ -670,7 +672,7 @@ object ScanShapes:
           "version" -> input.version,
           "mediawiki" -> optional(input.mediawiki),
           "blocked" -> optional(input.blocked),
-          "gaps" -> input.gaps,
+          "gaps" -> texts(input.gaps),
           "paraminfo" -> input.propValues.isDefined
         )
       }),

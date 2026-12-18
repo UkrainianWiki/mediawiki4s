@@ -6,7 +6,7 @@ Versions compared:
 
 - 1.35 (MediaWiki 1.35.14)
 - 1.43 (MediaWiki 1.43.6), the reference
-- 1.47 (MediaWiki 1.47.1), 1 seeding gap, so its absent cells read `—*`
+- 1.47 (MediaWiki 1.47.1), 2 seeding gaps (await comment hidden; no kept row of 'comment hidden'), so its absent cells read `—*`
 
 ## Against 1.43
 

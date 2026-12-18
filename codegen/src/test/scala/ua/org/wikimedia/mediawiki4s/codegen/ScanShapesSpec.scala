@@ -46,7 +46,11 @@ class ScanShapesSpec extends AnyFlatSpec with Matchers with EitherValues with Be
     basic.map(_.version) shouldBe Vector("1.35", "1.43", "1.47")
     basic.map(_.mediawiki) shouldBe Vector(Some("1.35.14"), Some("1.43.6"), Some("1.47.1"))
     basic.map(_.blocked) shouldBe Vector(None, None, None)
-    basic.map(_.gaps) shouldBe Vector(0, 0, 1)
+    basic.map(_.gaps) shouldBe Vector(
+      Vector.empty,
+      Vector.empty,
+      Vector("await comment hidden", "no kept row of 'comment hidden'")
+    )
   }
 
   it should "read the prop values without the internal ones, and the newer values" in {
@@ -239,7 +243,7 @@ class ScanShapesSpec extends AnyFlatSpec with Matchers with EitherValues with Be
       version = "1.43",
       mediawiki = Some("1.43.6"),
       blocked = None,
-      gaps = 0,
+      gaps = Vector.empty,
       propValues = Some(Map(Module -> Set("a", "b"))),
       modules = Map(
         Module -> Map(
@@ -264,7 +268,7 @@ class ScanShapesSpec extends AnyFlatSpec with Matchers with EitherValues with Be
       version = "1.47",
       mediawiki = Some("1.47.1"),
       blocked = None,
-      gaps = 0,
+      gaps = Vector.empty,
       propValues = Some(Map(Module -> Set("a", "c"))),
       modules = Map(
         Module -> Map(
@@ -346,7 +350,11 @@ class ScanShapesSpec extends AnyFlatSpec with Matchers with EitherValues with Be
   it should "name the versions in the header, the blocked ones and those without paraminfo" in {
     basicMarkdown should include("- 1.35 (MediaWiki 1.35.14)\n")
     basicMarkdown should include("- 1.43 (MediaWiki 1.43.6), the reference\n")
-    basicMarkdown should include("- 1.47 (MediaWiki 1.47.1), 1 seeding gap")
+    basicMarkdown should include(
+      "- 1.47 (MediaWiki 1.47.1), 2 seeding gaps (await comment hidden; " +
+        "no kept row of 'comment hidden'), so its absent cells read `—*`\n"
+    )
+    basicMarkdown should not include "Example gap page"
     val read = inputs("blocked")
     val text = ScanShapes.markdown(read, ScanShapes.rows(read))
     text should include("- 1.35 (MediaWiki 1.35.14), blocked at `login`")
@@ -365,6 +373,11 @@ class ScanShapesSpec extends AnyFlatSpec with Matchers with EitherValues with Be
     val json = ScanShapes.json(basic, basicRows)
     json("reference").str shouldBe "1.43"
     json("versions").arr.map(_("version").str) shouldBe Seq("1.35", "1.43", "1.47")
+    json("versions").arr.map(_("gaps").arr.map(_.str).toVector) shouldBe Seq(
+      Vector.empty,
+      Vector.empty,
+      Vector("await comment hidden", "no kept row of 'comment hidden'")
+    )
     val rows = json("rows").arr
     rows.size shouldBe basicRows.size
     val text = rows.find(_("path").str == "parse.text").getOrElse(fail("no parse.text"))
