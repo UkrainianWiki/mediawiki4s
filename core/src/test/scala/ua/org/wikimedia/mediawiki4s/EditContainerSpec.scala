@@ -8,7 +8,8 @@ import sttp.client4.{Backend, DefaultSyncBackend, GenericRequest, Response}
 import sttp.client4.wrappers.DelegateBackend
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.model.EditResult
-import ua.org.wikimedia.mediawiki4s.modules.{Edit, EditError, EditParams}
+import ua.org.wikimedia.mediawiki4s.modules.{Edit, EditError, EditParams, Revisions}
+import ua.org.wikimedia.mediawiki4s.query.PageResult
 
 /** `wiki.pages` writes against the disposable wiki. `wiki` and `other` are two sessions of the same
   * account; each case writes to a page of its own that no earlier run has used.
@@ -26,6 +27,33 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
     }
     wiki.pages.save(title, "line B", "s") should matchPattern { case EditResult.Unchanged(_, _) => }
     wiki.pages.text(title).map(_.content) shouldBe Some("line B")
+  }
+
+  "save" should "keep a Cyrillic title, text and summary, the title's first letter capitalised" taggedAs Container in {
+    val wiki = ContainerWiki.loggedIn()
+    val run = System.nanoTime
+    val text = "Текст українською: ґ, є, і, ї, апостроф ’ і «лапки»."
+    val summary = "Підсумок: ґ є і ї"
+    // Saved under a lower-case first letter, which the wiki capitalises (ґ to Ґ).
+    wiki.pages.save(s"ґанок $run", text, summary) should matchPattern {
+      case EditResult.Saved(_, title, None, _, _, true) if title == s"Ґанок $run" =>
+    }
+    wiki.pages.text(s"Ґанок $run").map(_.content) shouldBe Some(text)
+    wiki.query.titles(Seq(s"Ґанок $run")).prop(Revisions(Revisions.comment)).pages.all match
+      case Vector(PageResult.Found(_, _, title, props, _)) =>
+        title shouldBe s"Ґанок $run"
+        props.revisions.map(_.comment) shouldBe Vector(Some(summary))
+      case other => fail(s"not one found page: $other")
+  }
+
+  "edit" should "rewrite a page with a Cyrillic title" taggedAs Container in {
+    val wiki = ContainerWiki.loggedIn()
+    val title = ContainerWiki.uniqueTitle("Сторінка")
+    wiki.pages.save(title, "рядок ґ", "створено")
+    wiki.pages.edit(title, "ґ замінено на Ґ")(_.replace("ґ", "Ґ")) should matchPattern {
+      case EditResult.Saved(_, _, Some(_), _, _, false) =>
+    }
+    wiki.pages.text(title).map(_.content) shouldBe Some("рядок Ґ")
   }
 
   "an edit based on an old revision" should "fail with EditError.Conflict, also against the same account" taggedAs Container in {
