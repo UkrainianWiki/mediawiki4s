@@ -208,7 +208,6 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
               .namespace(0)
               .from(c)
               .to(c)
-              .slots(AllDeletedRevisionsParams.Slots.Main)
           )
         )
         .all
