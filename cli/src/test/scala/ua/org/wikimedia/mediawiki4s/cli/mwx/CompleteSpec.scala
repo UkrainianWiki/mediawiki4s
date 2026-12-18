@@ -100,6 +100,17 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     candidates(inQuery, "nosuchname=") shouldBe empty
   }
 
+  it should "offer no value for a parameter it would not offer by name" in {
+    candidates(Vector("query", "list=allpages", "apfilterredir=all"), "apfilterredir=r") shouldBe
+      empty
+    candidates(Vector("query"), "format=j") shouldBe empty
+    candidates(Vector("query"), "errorformat=") shouldBe empty
+    // A multi-valued parameter given once is still offered.
+    candidates(Vector("query", "prop=revisions", "rvprop=ids"), "rvprop=con") should contain(
+      "rvprop=content"
+    )
+  }
+
   it should "never offer a value for a secret parameter" in {
     candidates(Vector("login"), "lgpassword=") shouldBe empty
     candidates(Vector("login"), "lgpass") should not contain "lgpassword="

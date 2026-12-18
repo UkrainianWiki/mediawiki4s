@@ -34,8 +34,10 @@ private[mediawiki4s] object Complete:
     *   - after an action: `name=` for each parameter of its layout (the action, the modules the
     *     words select, the main module) not given yet and not secret, and the bare name of a flag;
     *   - `name=` and a part of a value: the parameter's enumeration values (of a multi-valued one
-    *     the part after the last `|`, what precedes kept), `max` for a limit. A secret parameter, a
-    *     flag, a name the docs do not know and a free value give none.
+    *     the part after the last `|`, what precedes kept), `max` for a limit, for a parameter that
+    *     would be offered by name (a single-valued one given already, the action, the token, one
+    *     the pipeline sets and a secret give none); a flag, a name the docs do not know and a free
+    *     value give none either.
     *
     * The tool options and their values, on either side of the command, are not words of the command
     * (an alias after `--wiki` is no parameter given); after `--` every word is one.
@@ -151,9 +153,9 @@ private[mediawiki4s] object Complete:
   ): Vector[String] =
     ParamReader.layout(action, before, facts, allowUnknown = true).toOption.toVector.flatMap {
       (layout: Layout) =>
+        val taken = before.collect { case Word.Param(name, _) => name }.toSet
         current.indexOf(ValueMark) match
           case -1 =>
-            val taken = before.collect { case Word.Param(name, _) => name }.toSet
             for
               owner <- layout.owners
               doc <- owner.module.parameters.filter(_.templateVars.isEmpty)
@@ -166,7 +168,11 @@ private[mediawiki4s] object Complete:
           case at =>
             val name = current.substring(0, at)
             val part = current.substring(at + 1)
-            layout.lookup(name).toVector.flatMap(found => values(name, part, found))
+            layout
+              .lookup(name)
+              .filter(found => offered(name, found.doc, taken))
+              .toVector
+              .flatMap(found => values(name, part, found))
     }
 
   /** Whether a parameter is offered: not the action, the token, a parameter the pipeline sets, a
@@ -182,15 +188,15 @@ private[mediawiki4s] object Complete:
       !ParamReader.secret(name, Some(doc)) &&
       (doc.multi || !taken.contains(name))
 
-  /** The `name=value` candidates for a part of a value. */
+  /** The `name=value` candidates for a part of a value of a parameter that is [[offered]] (so never
+    * a secret's).
+    */
   private def values(name: String, part: String, found: Found): Vector[String] =
     val doc = found.doc
-    if ParamReader.secret(name, Some(doc)) then Vector.empty
-    else
-      val kept = if doc.multi then part.substring(0, part.lastIndexOf(MultiMark) + 1) else ""
-      val typed = part.stripPrefix(kept)
-      val options = doc.kind match
-        case ParamKind.Limit => Vector(LimitMax)
-        case _               =>
-          doc.enumeration.toVector.flatMap(_.values.filterNot(_.deprecated).map(_.wire))
-      options.filter(_.startsWith(typed)).map(value => s"$name$ValueMark$kept$value")
+    val kept = if doc.multi then part.substring(0, part.lastIndexOf(MultiMark) + 1) else ""
+    val typed = part.stripPrefix(kept)
+    val options = doc.kind match
+      case ParamKind.Limit => Vector(LimitMax)
+      case _               =>
+        doc.enumeration.toVector.flatMap(_.values.filterNot(_.deprecated).map(_.wire))
+    options.filter(_.startsWith(typed)).map(value => s"$name$ValueMark$kept$value")
