@@ -19,10 +19,12 @@
 #   grant-missing\toversight.
 # - 1.27 to 1.30: no --json of sql.php (1.31), so the interwiki rows are not counted;
 #   check-skipped\tinterwiki-rows.
+# - 1.32 and 1.33: install.php has no --server (1.34) and refuses an option it does not register
+#   (1.27 to 1.31 accept one, and the installer reads it), so the server is set by a line of
+#   LocalSettings.php instead; no finding.
 #
-# The rest is the same on every version: install.php's options (--server, read from 1.34 and,
-# as an unregistered option, before), createAndPromote's --force, --sysop and --custom-groups, the
-# other grants and the suppression rights all exist from 1.27.
+# The rest is the same on every version: install.php's other options, createAndPromote's --force,
+# --sysop and --custom-groups, the other grants and the suppression rights all exist from 1.27.
 set -euo pipefail
 TRACE="${MEDIAWIKI4S_SETUP_TRACE:-}"
 VERSION="${MEDIAWIKI4S_SETUP_VERSION:-${MEDIAWIKI_MAJOR_VERSION:-}}"
@@ -171,10 +173,22 @@ PATROLLER_PASSWORD="$(secret)"
 ORACLE_PASSWORD="$(secret)"
 ORACLE_BLOCKED_PASSWORD="$(secret)"
 ORACLE_HIDDEN_PASSWORD="$(secret)"
+SERVER_OPTION=(--server="${MEDIAWIKI4S_SERVER:?}")
+SERVER_SETTING=""
+if at_least 1.32 && ! at_least 1.34; then
+  case "$MEDIAWIKI4S_SERVER" in
+    *"'"* | *'\'*)
+      echo "setup: the server $MEDIAWIKI4S_SERVER cannot go in LocalSettings.php" >&2
+      exit 1
+      ;;
+  esac
+  SERVER_OPTION=()
+  SERVER_SETTING="\$wgServer = '$MEDIAWIKI4S_SERVER';"
+fi
 # Passwords go on command lines, visible to local users for a moment: accepted for a disposable
 # loopback wiki (createBotPassword has no file option).
 mw install --dbtype=sqlite --dbpath=/var/www/data \
-  --server="${MEDIAWIKI4S_SERVER:?}" --scriptpath="" --lang=en --pass="$ADMIN_PASSWORD" \
+  "${SERVER_OPTION[@]}" --scriptpath="" --lang=en --pass="$ADMIN_PASSWORD" \
   "$SITENAME" ExampleAdmin
 append_to LocalSettings.php <<'PHP'
 $wgEnableUploads = true;
@@ -192,6 +206,7 @@ $wgGroupPermissions['suppress']['deletelogentry'] = true;
 // accounts keep the stock limits.
 $wgGroupPermissions['oracle']['noratelimit'] = true;
 PHP
+if [ -n "$SERVER_SETTING" ]; then echo "$SERVER_SETTING" | append_to LocalSettings.php; fi
 mw createAndPromote --force --custom-groups suppress ExampleAdmin > /dev/null
 create_bot_password ExampleAdmin \
   basic,highvolume,editpage,createeditmovepage,uploadfile,uploadeditmovefile,blockusers,viewdeleted,delete,protect,oversight \

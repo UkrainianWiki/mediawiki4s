@@ -98,6 +98,28 @@ class SetupTraceSpec extends AnyFlatSpec with Matchers:
     SetupTrace.run("1.31") should include("run php maintenance/sql.php --json")
   }
 
+  it should "set the server in LocalSettings.php on 1.32 and 1.33, whose install.php refuses --server" in {
+    Vector("1.32", "1.33").foreach { version =>
+      val trace = SetupTrace.run(version)
+      trace should not include ("--server")
+      trace should include(
+        "append LocalSettings.php\n$wgServer = 'http://localhost:8080';\nend\n"
+      )
+    }
+    Vector("1.27", "1.31", "1.34", "1.43").foreach { version =>
+      val trace = SetupTrace.run(version)
+      trace should include("--server=http://localhost:8080")
+      trace should not include ("$wgServer")
+    }
+  }
+
+  it should "refuse a server that cannot go in a PHP string on 1.32" in {
+    the[RuntimeException] thrownBy SetupTrace.run(
+      "1.32",
+      Map("MEDIAWIKI4S_SERVER" -> "http://x'y")
+    ) should have message "setup.sh exited 1: setup: the server http://x'y cannot go in LocalSettings.php"
+  }
+
   it should "write no findings file on 1.43" in {
     SetupTrace.run("1.43") should not include ("mediawiki4s.findings")
   }
