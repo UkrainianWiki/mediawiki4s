@@ -13,6 +13,7 @@
         "tocdata",
         "jsconfigvars",
         "parsoidhtml",
+        "displaytitle",
         "headitems"
       ]
     }
