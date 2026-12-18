@@ -17,10 +17,11 @@ import ua.org.wikimedia.mediawiki4s.{DecodeError, LoginFailed}
   * [[Answer.Submit]] with [[continueRequest]], counting the answers it submitted (`rounds`) and the
   * times it started over (`restarts`).
   *
-  * What the wiki sends is decided from MediaWiki 1.43 (`includes/api/ApiAuthManagerHelper.php`,
-  * `includes/auth/AuthenticationResponse.php`, `includes/auth/AuthManager.php`). Both requests ask
-  * for `loginmessageformat=wikitext`, for which `ApiAuthManagerHelper::formatMessage` always sets
-  * the key of a message as a string; so every message below is a plain `String`.
+  * What the wiki sends is decided from MediaWiki 1.43 and 1.47 (`ApiAuthManagerHelper.php`,
+  * `AuthenticationResponse.php` and `AuthManager.php`, under `includes/api/` and `includes/auth/`
+  * in 1.43, `includes/Api/` and `includes/Auth/` in 1.47). Both requests ask for
+  * `loginmessageformat=wikitext`, for which `ApiAuthManagerHelper::formatMessage` always sets the
+  * key of a message as a string; so every message below is a plain `String`.
   */
 object ClientLogin:
 
@@ -32,8 +33,9 @@ object ClientLogin:
     *   the field's `type`: `string`, `password`, `select`, `checkbox`, `multiselect`, `button`,
     *   `hidden` or `null` (`AuthenticationRequest::getFieldInfo`, which declares `type` required)
     * @param label
-    *   always sent: `formatFields` formats `$field['label']` unconditionally, and `getFieldInfo`
-    *   declares it required
+    *   always sent: `formatFields` formats `$field['label']` unconditionally; `getFieldInfo`
+    *   declares it required, but 1.47 lets a `null` field leave it out, and `formatFields` then
+    *   sends `""`
     * @param help
     *   always sent, for the same reason as `label`
     * @param optional
@@ -103,7 +105,8 @@ object ClientLogin:
       */
     case Fail(message: String, code: String)
 
-    /** The wiki asks for more input. `message` is always sent (`newUI` takes a message), and
+    /** The wiki asks for more input. `message` is always sent: 1.43's `newUI` takes a message, and
+      * 1.47's, whose message is optional, has `formatAuthenticationResponse` send `""` for none;
       * `requests` always for `UI`, `REDIRECT` and `RESTART`.
       */
     case Ui(message: String, requests: Vector[AuthRequest])

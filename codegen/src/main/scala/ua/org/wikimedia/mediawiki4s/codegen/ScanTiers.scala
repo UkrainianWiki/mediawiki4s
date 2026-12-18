@@ -87,9 +87,11 @@ object ScanTiers:
   val Permission: Regex = "[a-z]*permissiondenied".r
 
   /** The groups the scan's container adds (setup.sh): a value of a group enumeration that is one of
-    * them is the container's, not the API's.
+    * them is the container's, not the API's. `suppress`, which setup.sh also gives rights, is not
+    * among them: it is a stock group from MediaWiki 1.34 (`GroupPermissions`), and setup.sh makes
+    * it on the older versions too, so no version's group list differs from 1.47's by it.
     */
-  val ContainerGroups: Set[String] = Set("oracle", "suppress")
+  val ContainerGroups: Set[String] = Set("oracle")
 
   /** The setup findings that record how a step was made rather than something the version lacks;
     * they are listed but never quoted as a gap's evidence.

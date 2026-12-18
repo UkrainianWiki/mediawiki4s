@@ -502,6 +502,11 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
     ScanTiers.Rules.map(_.condition).mkString("\n") should not include "1.43"
   }
 
+  "ScanTiers.ContainerGroups" should "hold only the container's own group, not the stock suppress" in {
+    // `suppress` is a stock group from MediaWiki 1.34 (REL1_47's MainConfigSchema GroupPermissions)
+    ScanTiers.ContainerGroups shouldBe Set("oracle")
+  }
+
   "ScanTiers.Baseline" should "be 1.47, the control, which the shapes take as their reference" in {
     ScanTiers.Baseline shouldBe "1.47"
     ScanShapes.Reference shouldBe ScanTiers.Baseline

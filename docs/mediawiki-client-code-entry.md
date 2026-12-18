@@ -10,7 +10,7 @@ The template name and parameters in the block are a guess: before posting, check
  |url=https://github.com/UkrainianWiki/mediawiki4s
  |language=Scala 3
  |license=GPL-3.0-or-later
- |minimum MediaWiki version=1.43
+ |minimum MediaWiki version=1.35
  |description=A Scala 3 client for the MediaWiki Action API: every module is reachable, the most used are typed, and retries, continuation, sessions and write pacing are handled once.
 }}
 ```

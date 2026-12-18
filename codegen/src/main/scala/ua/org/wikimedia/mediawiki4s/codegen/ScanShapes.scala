@@ -54,7 +54,8 @@ object ScanShapes:
     case NotObserved
 
   /** A prop value newer than the reference's that a version's run asked: the error code per reader
-    * that was refused, and the key paths it brought.
+    * that was refused, and the key paths it brought. "Newer" is any value the version lists that
+    * the 1.47 snapshot lacks, whether newer than 1.47 or removed since.
     */
   final case class NewerValueIn(value: String, refused: Map[String, String], keys: Vector[String])
 

@@ -76,7 +76,7 @@ object OracleModules:
     * `rcprop=patrolled` and `ucprop=patrolled` need `patrol` or `patrolmarks`
     * (`ApiQueryRecentChanges::run`, `ApiQueryUserContribs::prepareQuery`: `useRCPatrol` or
     * `useNPPatrol`, else `apierror-permissiondenied-patrolflag`). No other prop value of the 27 is
-    * refused for want of a right in MediaWiki 1.43.
+    * refused for want of a right in MediaWiki 1.43 to 1.47.
     */
   private val Restricted: Map[String, Set[String]] = Map(
     RecentChangesParams.meta.path -> Set(Patrolled),

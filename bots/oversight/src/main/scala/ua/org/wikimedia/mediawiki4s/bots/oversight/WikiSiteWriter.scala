@@ -46,7 +46,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     * target is sent when the suppression has one (a revision's or an archived revision's page).
     *
     * A deleted revision is known to `revisiondelete` by its timestamp: `RevDelArchiveList`
-    * (MediaWiki 1.43) selects archived revisions of the target page by `ar_timestamp`, and
+    * (MediaWiki 1.43 to 1.47) selects archived revisions of the target page by `ar_timestamp`, and
     * `ApiRevisionDelete` names each item of its answer by that timestamp (`yyyyMMddHHmmss`), every
     * revision of one second being one item. So the target page's deleted revisions are read first
     * (`AllDeletedRevisions` by page, its namespace from the wiki's title codec), and then:
@@ -139,11 +139,12 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     * guarded by `baseRevId`. `Undo`: an undo of each revision, newest first (the server undoes a
     * revision against the one before it; an undo sends no guard, since later edits are what it
     * keeps), then the redaction of what still matches; an undo the wiki refuses with `nosuchrevid`
-    * (it does for a revision whose text is hidden, `ApiEditPage`, MediaWiki 1.43) or `undofailure`
-    * (later edits conflict with it) is passed over, and the redaction, which keeps the later edits,
-    * removes every match it would have. `Redact`: the page's current text, read by its id, with
-    * every match replaced, saved over that page guarded by the revision read (`baserevid`,
-    * `starttimestamp`); an edit conflict reads it again, at most `PageOps.ConflictRetries` times.
+    * (it does for a revision whose text is hidden, `ApiEditPage`, MediaWiki 1.43 to 1.47) or
+    * `undofailure` (later edits conflict with it) is passed over, and the redaction, which keeps
+    * the later edits, removes every match it would have. `Redact`: the page's current text, read by
+    * its id, with every match replaced, saved over that page guarded by the revision read
+    * (`baserevid`, `starttimestamp`); an edit conflict reads it again, at most
+    * `PageOps.ConflictRetries` times.
     *
     * `Done` only when something was saved: a page whose title is not the plan's any more is
     * `Refused("moved")` (its title may now be a redirect to it), a text with nothing to redact
