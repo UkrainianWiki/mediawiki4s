@@ -49,6 +49,19 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
       Set(Hidden -> Reader.Anonymous)
   }
 
+  it should "count a newer value's answer as the module's own and as presence evidence" in {
+    val observed = facts(
+      answer(
+        ujson.read("""{"query":{"pages":[{"a":{"b":1}}]}}"""),
+        shape = Shape.NewerPropValue("x"),
+        props = Set("x")
+      )
+    )
+    val newer = path("query.pages[].a.b")
+    observed.own should contain(newer)
+    observed.keys(newer).presentWith shouldBe Set("x")
+  }
+
   it should "merge continued fragments before facts" in {
     val f1 = ujson.read("""{"continue":{"rvcontinue":"x"},"query":{"pages":[
       |{"pageid":1,"title":"Oracle 1/A","touched":"t"}]}}""".stripMargin)

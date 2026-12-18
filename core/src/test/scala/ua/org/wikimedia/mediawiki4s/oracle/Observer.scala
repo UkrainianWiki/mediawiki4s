@@ -34,12 +34,15 @@ final case class Planned(shape: Shape, request: ApiRequest, props: Set[String])
   *   the wiki of each reader; the readers are asked in the order of [[Reader]]
   * @param propValues
   *   the prop parameter's values of a module ([[OracleModules.propValues]])
+  * @param newerValues
+  *   the prop values a scanned version lists and 1.43 lacks, asked alone ([[Shape.NewerPropValue]])
   * @param examples
   *   MediaWiki's examples of a module, with their indices ([[Examples.of]])
   */
 final class Observer(
     readers: Map[Reader, Wiki[Identity]],
     propValues: OracleModule => Vector[String],
+    newerValues: OracleModule => Vector[String],
     examples: OracleModule => Vector[(Int, Vector[(String, String)])]
 ):
 
@@ -72,7 +75,14 @@ final class Observer(
     val outcomes = for
       reader <- Reader.values.toVector
       wiki <- readers.get(reader).toVector
-      planned <- Observer.plan(module, seeded, reader, propValues(module), examples(module))
+      planned <- Observer.plan(
+        module,
+        seeded,
+        reader,
+        propValues(module),
+        newerValues(module),
+        examples(module)
+      )
     yield ask(wiki, module, seeded, reader, planned)
     Observation(
       outcomes.collect { case Right(answer) => answer },
@@ -151,19 +161,38 @@ object Observer:
 
   /** An observer of the 27 modules: their prop values and MediaWiki's examples. */
   def apply(readers: Map[Reader, Wiki[Identity]]): Observer =
-    new Observer(readers, OracleModules.propValues, module => Examples.of(module.path))
+    new Observer(
+      readers,
+      OracleModules.propValues,
+      _ => Vector.empty,
+      module => Examples.of(module.path)
+    )
+
+  /** An observer that also asks each of `newerValues` alone ([[Shape.NewerPropValue]]). */
+  def forScan(
+      readers: Map[Reader, Wiki[Identity]],
+      newerValues: OracleModule => Vector[String]
+  ): Observer =
+    new Observer(
+      readers,
+      OracleModules.propValues,
+      newerValues,
+      module => Examples.of(module.path)
+    )
 
   /** The requests of one reader, in order: the units, the AllValues request, each prop value alone
-    * (on the AllValues request, so the binding's other parameters stay), the baseline and the
-    * examples. A `restrictedValues` value is not asked alone by the anonymous reader (the server
-    * refuses it outright, and the AllValues request leaves it out too); an `excludedValues` value
-    * is asked alone, and the server's refusal becomes a line of the report.
+    * (on the AllValues request, so the binding's other parameters stay), the newer values alone
+    * (after them), the baseline and the examples. A `restrictedValues` value is not asked alone by
+    * the anonymous reader (the server refuses it outright, and the AllValues request leaves it out
+    * too); an `excludedValues` value is asked alone, and the server's refusal becomes a line of the
+    * report.
     */
   def plan(
       module: OracleModule,
       seeded: Seeded,
       reader: Reader,
       values: Vector[String],
+      newer: Vector[String],
       examples: Vector[(Int, Vector[(String, String)])]
   ): Vector[Planned] =
     def planned(shape: Shape, request: ApiRequest): Planned =
@@ -176,11 +205,16 @@ object Observer:
       wire <- module.propParameter.toVector
       value <- values.filterNot(restricted(module, reader))
     yield planned(Shape.PropValue(value), request.param(wire, Multi(Seq(value))))
+    val newerAlone = for
+      request <- all.toVector
+      wire <- module.propParameter.toVector
+      value <- newer.filterNot(restricted(module, reader))
+    yield planned(Shape.NewerPropValue(value), request.param(wire, Multi(Seq(value))))
     val baseline = module.baseline(seeded).map(Planned(Shape.Baseline, _, Set.empty))
     val documented = examples.flatMap((index, example) =>
       Examples.request(module, seeded, example).map(planned(Shape.Example(index), _))
     )
-    units ++ all.map(planned(Shape.AllValues, _)) ++ alone ++ baseline ++ documented
+    units ++ all.map(planned(Shape.AllValues, _)) ++ alone ++ newerAlone ++ baseline ++ documented
 
   /** Whether the server refuses the value to the reader outright. */
   private def restricted(module: OracleModule, reader: Reader)(value: String): Boolean =

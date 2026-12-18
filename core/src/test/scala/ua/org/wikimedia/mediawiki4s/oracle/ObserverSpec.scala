@@ -19,7 +19,9 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
   import ObserverSpec.*
 
   "Observer.plan" should "ask the units, all values, each value alone, the baseline and examples" in {
-    Observer.plan(selected, seeded, Reader.Sysop, Values, Documented).map(_.shape) shouldBe Vector(
+    Observer
+      .plan(selected, seeded, Reader.Sysop, Values, Vector.empty, Documented)
+      .map(_.shape) shouldBe Vector(
       Shape.Unit("user"),
       Shape.AllValues,
       Shape.PropValue("ids"),
@@ -33,19 +35,19 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
 
   it should "not ask an anonymous reader a restricted value alone" in {
     Observer
-      .plan(selected, seeded, Reader.Anonymous, Values, Documented)
+      .plan(selected, seeded, Reader.Anonymous, Values, Vector.empty, Documented)
       .map(_.shape) should not contain Shape.PropValue(Restricted)
   }
 
   it should "ask a value left out of every AllValues request alone, for the report" in {
     Observer
-      .plan(selected, seeded, Reader.Anonymous, Values, Documented)
+      .plan(selected, seeded, Reader.Anonymous, Values, Vector.empty, Documented)
       .map(_.shape) should contain(Shape.PropValue(Excluded))
   }
 
   it should "give each answer the prop values its request sent" in {
     val props = Observer
-      .plan(selected, seeded, Reader.Sysop, Values, Documented)
+      .plan(selected, seeded, Reader.Sysop, Values, Vector.empty, Documented)
       .map(planned => planned.shape -> planned.props)
       .toMap
     props(Shape.Unit("user")) shouldBe Set("user")
@@ -57,13 +59,43 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
 
   it should "send each value alone on the AllValues request" in {
     val alone = Observer
-      .plan(selected, seeded, Reader.Sysop, Values, Documented)
+      .plan(selected, seeded, Reader.Sysop, Values, Vector.empty, Documented)
       .collectFirst { case Planned(Shape.PropValue("ids"), request, _) => request }
     alone shouldBe Some(allValues(Values.filterNot(_ == Excluded)).param(Prop, Multi(Seq("ids"))))
   }
 
+  "plan" should "ask each newer value alone, in its own shape, after 1.43's values" in {
+    val planned = Observer.plan(selected, seeded, Reader.Sysop, Values, Newer, Documented)
+    planned.map(_.shape).filter(isNewer) shouldBe Vector(Shape.NewerPropValue(NewerValue))
+    val shapes = planned.map(_.shape)
+    shapes.indexOf(Shape.NewerPropValue(NewerValue)) should be > shapes.indexOf(
+      Shape.PropValue(Excluded)
+    )
+    val newer = planned.collectFirst { case Planned(Shape.NewerPropValue(_), request, props) =>
+      request -> props
+    }
+    newer shouldBe Some(
+      allValues(Values.filterNot(_ == Excluded)).param(Prop, Multi(Seq(NewerValue))) ->
+        Set(NewerValue)
+    )
+  }
+
+  it should "leave the AllValues request without the newer values" in {
+    def all(newer: Vector[String]) = Observer
+      .plan(selected, seeded, Reader.Sysop, Values, newer, Documented)
+      .collectFirst { case Planned(Shape.AllValues, request, _) => request }
+    all(Newer) shouldBe all(Vector.empty)
+  }
+
+  it should "not ask a newer value that is restricted, as the anonymous reader" in {
+    Observer
+      .plan(selected, seeded, Reader.Anonymous, Values, Vector(Restricted), Documented)
+      .map(_.shape) should not contain Shape.NewerPropValue(Restricted)
+  }
+
   it should "give a fixed row's answers one empty value and a baseline none" in {
-    val planned = Observer.plan(fixed, seeded, Reader.Anonymous, Vector.empty, Documented)
+    val planned =
+      Observer.plan(fixed, seeded, Reader.Anonymous, Vector.empty, Vector.empty, Documented)
     planned.map(_.shape) shouldBe
       Vector(Shape.Unit(Claims.Row), Shape.Baseline, Shape.Example(ExampleIndex))
     planned.map(_.props) shouldBe Vector(Observer.FixedProps, Set.empty, Observer.FixedProps)
@@ -279,7 +311,12 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
       )(Reply.json(FirstFragment))
     )
     val observation =
-      new Observer(Map(Reader.Anonymous -> wiki(backend)), _ => Vector.empty, _ => Documented)
+      new Observer(
+        Map(Reader.Anonymous -> wiki(backend)),
+        _ => Vector.empty,
+        _ => Vector.empty,
+        _ => Documented
+      )
         .observe(documented, seeded)
     observation.answers.map(_.shape) shouldBe Vector(Shape.Example(ExampleIndex))
     observation.refusals shouldBe empty
@@ -303,6 +340,11 @@ object ObserverSpec:
   private val Path = "query+revisions"
   private val Prop = "rvprop"
   private val Continue = "rvcontinue"
+  private val NewerValue = "tempexpired"
+  private val Newer = Vector(NewerValue)
+  private def isNewer(shape: Shape): Boolean = shape match
+    case Shape.NewerPropValue(_) => true
+    case _                       => false
   private val Restricted = "patrolled"
   private val Excluded = "preload"
   private val Values = Vector("ids", "user", Restricted, Excluded)
@@ -393,7 +435,7 @@ object ObserverSpec:
     Wiki(TestWiki.config, backend)
 
   private def observer(readers: (Reader, Wiki[Identity])*): Observer =
-    new Observer(readers.toMap, _ => Vector.empty, _ => Vector.empty)
+    new Observer(readers.toMap, _ => Vector.empty, _ => Vector.empty, _ => Vector.empty)
 
   /** The first fragment: the seeded page with its first revision, and a page not seeded. */
   private val FirstFragment =
