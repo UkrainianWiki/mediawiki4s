@@ -139,7 +139,9 @@ object ImageInfo:
   val uploadwarning: Fields["uploadwarning" *: EmptyTuple, Option[String] *: EmptyTuple] =
     optionalText("uploadwarning", Gate.anyOf("uploadwarning"), "html")
 
-  /** The uploader is suppressed: `user` and `userid` are then `None`. */
+  /** The uploader is hidden (revision deletion, suppressed or not): `user` and `userid` are then
+    * `None` to a reader who may not see it.
+    */
   val userhidden: Fields["userhidden" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("userhidden", Gate.anyOf("user", "userid"))
 
@@ -151,12 +153,14 @@ object ImageInfo:
   val temp: Fields["temp" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("temp", Gate.anyOf("user", "userid"))
 
-  /** The comment is suppressed: `comment` and `parsedcomment` are then `None`. */
+  /** The comment is hidden (revision deletion, suppressed or not): `comment` and `parsedcomment`
+    * are then `None` to a reader who may not see it.
+    */
   val commenthidden: Fields["commenthidden" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("commenthidden", Gate.anyOf("comment", "parsedcomment"))
 
-  /** The file's content is suppressed: `url`, `sha1` and the other content fields are then `None`.
-    * Not part of [[all]].
+  /** The file's content is hidden (revision deletion, suppressed or not): `url`, `sha1` and the
+    * other content fields are then `None`, to every reader. Not part of [[all]].
     */
   val filehidden: Fields["filehidden" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("filehidden", Gate.Always)

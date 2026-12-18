@@ -324,8 +324,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
         .toSet
 
   private def deleted(params: AllDeletedRevisionsParams): Vector[ArchivedRev] =
-    val list =
-      AllDeletedRevisions(ArchiveFields, params.slots(AllDeletedRevisionsParams.Slots.Main))
+    val list = AllDeletedRevisions(ArchiveFields, params)
     wiki
       .pager(list)
       .all
