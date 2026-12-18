@@ -29,14 +29,16 @@ private[mediawiki4s] object Formats:
   def chosen(output: Option[Output], io: Io): Output =
     output.getOrElse(if io.terminal then Output.Table else Output.Jsonl)
 
-  /** Writes `rows` in `output` and gives how many there were. */
+  /** Writes `rows` in `output` and gives how many reached stdout. */
   def write(output: Output, rows: Iterator[ujson.Value], io: Io): Int =
     val sink = Sink(output, io)
     rows.foreach(sink.emit)
     sink.finish()
 
   /** Rows written as they come: [[emit]] each, then [[finish]] once, which closes what the format
-    * needs closed (the array of `json`, a table shorter than its sample) and gives the count.
+    * needs closed (the array of `json`, a table shorter than its sample) and gives the count: the
+    * rows written to stdout, not those whose line was lost to a failed stdout ([[Io.outFailed]]),
+    * nor those a format still held when it failed.
     */
   trait Sink:
     def emit(row: ujson.Value): Unit
@@ -55,34 +57,43 @@ private[mediawiki4s] object Formats:
   val NoColumns: String = "no columns: the first row has no fields; -o jsonl shows the rows"
 
   /** A sink is used by one thread, the run's. */
-  private abstract class Counting extends Sink:
+  private abstract class Counting(io: Io) extends Sink:
     private var count = 0 // scalafix:ok DisableSyntax.var
-    final def emit(row: ujson.Value): Unit =
-      count += 1
-      write(row)
+    final def emit(row: ujson.Value): Unit = write(row)
     final def finish(): Int =
       close()
       count
     protected def write(row: ujson.Value): Unit
     protected def close(): Unit
 
+    /** Counts a row whose line was just given to stdout, unless stdout has failed: its line, or an
+      * earlier one, was lost. A row a table or CSV shows no column of counts as written.
+      */
+    protected final def wrote(): Unit = if !io.outFailed then count += 1
+
   /** One compact row per line; nothing for no rows. */
-  private final class JsonLines(io: Io) extends Counting:
-    protected def write(row: ujson.Value): Unit = io.out(ujson.write(row))
+  private final class JsonLines(io: Io) extends Counting(io):
+    protected def write(row: ujson.Value): Unit =
+      io.out(ujson.write(row))
+      wrote()
     protected def close(): Unit = ()
 
   /** One array, a row per line: each row is held until the next shows whether it takes a comma;
     * `[]` for no rows.
     */
-  private final class JsonArray(io: Io) extends Counting:
+  private final class JsonArray(io: Io) extends Counting(io):
     private val held = mutable.ArrayBuffer.empty[String]
     protected def write(row: ujson.Value): Unit =
-      if held.isEmpty then io.out("[") else io.out(held.remove(0) + Comma)
+      if held.isEmpty then io.out("[")
+      else
+        io.out(held.remove(0) + Comma)
+        wrote()
       held += ujson.write(row)
     protected def close(): Unit =
       if held.isEmpty then io.out("[]")
       else
         io.out(held.remove(0))
+        wrote()
         io.out("]")
 
   /** The columns of the first row and its cells, the same for a table and CSV. */
@@ -114,15 +125,17 @@ private[mediawiki4s] object Formats:
     * `-`, then a line per row, each cell cut to its column (marked by [[Cut]]); nothing for no
     * rows.
     */
-  private final class Table(io: Io) extends Counting:
+  private final class Table(io: Io) extends Counting(io):
     private val sample = mutable.ArrayBuffer.empty[ujson.Value]
     // Written once, when the sample is laid out: the columns and their widths.
     private val layout = mutable.ArrayBuffer.empty[(Columns, Vector[Int])]
 
     protected def write(row: ujson.Value): Unit =
       layout.headOption match
-        case Some((columns, widths)) => line(widths, columns.cells(row))
-        case None                    =>
+        case Some((columns, widths)) =>
+          line(widths, columns.cells(row))
+          wrote()
+        case None =>
           sample += row
           if sample.size >= SampleRows then flush()
 
@@ -140,7 +153,10 @@ private[mediawiki4s] object Formats:
       else
         line(widths, columns.names)
         io.out(widths.map(RuleChar.toString * _).mkString(Gap))
-        cells.foreach(line(widths, _))
+      cells.foreach { row =>
+        line(widths, row)
+        wrote()
+      }
       sample.clear()
 
     private def line(widths: Vector[Int], cells: Vector[String]): Unit =
@@ -155,7 +171,7 @@ private[mediawiki4s] object Formats:
 
   /** The same columns as a table, every value whole, quoted as RFC 4180 asks; nothing for no rows.
     */
-  private final class Csv(io: Io) extends Counting:
+  private final class Csv(io: Io) extends Counting(io):
     // Written once, at the first row: its columns.
     private val columns = mutable.ArrayBuffer.empty[Columns]
 
@@ -168,6 +184,7 @@ private[mediawiki4s] object Formats:
         first
       }
       if shape.names.nonEmpty then io.out(shape.cells(row).map(quoted).mkString(Comma))
+      wrote()
 
     protected def close(): Unit = ()
 

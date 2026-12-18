@@ -25,6 +25,8 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
+import ua.org.wikimedia.mediawiki4s.api.Continuation
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
@@ -464,6 +466,51 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     far.io.errText shouldBe empty
   }
 
+  it should "print its version on stdout and exit 0, unknown when run from classes" in {
+    Vector(Vector("--version"), Vector("query", "list=allpages", "--version")).foreach { line =>
+      val backend = ScriptedBackend.sync()
+      val ran = run(anonymous, backend, line*)
+      withClue(line.mkString(" ")) {
+        ran.status shouldBe ExitStatus.Ok
+        backend.sent shouldBe empty
+        ran.io.outText shouldBe Vector("mwx (version unknown)")
+        ran.io.errText shouldBe empty
+      }
+    }
+  }
+
+  it should "give the help of a command of the tool, with or without --unknown" in {
+    for
+      command <- CommandLine.Commands
+      unknown <- Vector(Vector.empty, Vector("--unknown"))
+    do
+      val backend = ScriptedBackend.sync()
+      val ran = run(anonymous, backend, (Vector("help", command) ++ unknown)*)
+      withClue(s"help $command ${unknown.mkString}: ") {
+        ran.status shouldBe ExitStatus.Ok
+        backend.sent shouldBe empty
+        ran.io.errText shouldBe empty
+        ran.io.outText.head should startWith(s"usage: mwx $command")
+        ran.io.outText.mkString(" ") should not include "an action the docs lack"
+      }
+  }
+
+  it should "say in the help of the command help how to reach the action help" in {
+    val ran = run(anonymous, ScriptedBackend.sync(), "help", "help")
+    ran.io.outText.mkString(" ") should include("mwx request 'action=help&...'")
+    ran.io.outText.mkString(" ") should include("mwx help help modules=main")
+  }
+
+  it should "give the parameters of the action help to help help with words" in {
+    val ran = run(anonymous, ScriptedBackend.sync(), "help", "help", "modules=main")
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText.head should not startWith "usage:"
+    ran.io.outText.mkString("\n") should include("recursivesubmodules")
+    // A command that is no action keeps its own help, whatever words follow.
+    run(anonymous, ScriptedBackend.sync(), "help", "whoami", "x=1").io.outText.head should
+      startWith("usage: mwx whoami")
+  }
+
   it should "keep the help of an action the docs lack a usage error without --unknown" in {
     val ran = run(anonymous, ScriptedBackend.sync(), "help", "qurey")
     ran.status shouldBe ExitStatus.Usage
@@ -594,6 +641,42 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.sent shouldBe empty
   }
 
+  it should "dry-run a write with a secret over plain http, which sends nothing" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      anonymous + ("MWX_CREATETOKEN" -> "t0ken-from-env"),
+      backend,
+      "--wiki",
+      "http://example.org/w/api.php",
+      "createaccount",
+      "createreturnurl=https://example.org/"
+    )
+    ran.status shouldBe ExitStatus.Ok
+    backend.sent shouldBe empty
+    ran.io.errText shouldBe Vector(
+      "dry run, not sent: createaccount createreturnurl=https://example.org/ " +
+        "createtoken=<redacted>"
+    )
+  }
+
+  it should "refuse a confirmed write with a secret over plain http before sending anything" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      anonymous + ("MWX_CREATETOKEN" -> "t0ken-from-env"),
+      backend,
+      "--wiki",
+      "http://example.org/w/api.php",
+      "createaccount",
+      "createreturnurl=https://example.org/",
+      "--confirm"
+    )
+    ran.status shouldBe ExitStatus.Usage
+    backend.sent shouldBe empty
+    ran.io.errText shouldBe Vector(
+      "mwx: a request with a secret (createtoken) sends it in clear over http: use https"
+    )
+  }
+
   it should "refuse a secret of a replay over plain http to a host that is not loopback" in {
     val backend = ScriptedBackend.sync()
     val ran = run(
@@ -704,7 +787,16 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   private def row(n: Int): String = s"""{"pageid":$n,"ns":0,"title":"P$n"}"""
 
-  private val nextToken = """resume: '{"continue":{"apcontinue":"P3","continue":"-||"},"skip":0}'"""
+  /** The tokens of `mwx query list=allpages`, whatever its output and its row limit. */
+  private val allPagesRequest =
+    ApiRequest("query", Vector("list" -> ParamValue.Single("allpages")))
+
+  private val allPagesRead =
+    TestReads.anonymous(allPagesRequest, RowMode.ListItems("allpages"), Set.empty)
+
+  private val nextToken = Run.resumeLine(
+    allPagesRead.at(Some(Continuation(Map("apcontinue" -> "P3", "continue" -> "-||"))), 0)
+  )
 
   it should "print no row of an empty result in each format but json's [], and 0 rows" in {
     val empty = """{"batchcomplete":true,"query":{"allpages":[]}}"""
@@ -762,6 +854,54 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     }
   }
 
+  it should "show a field's description and a token's type but no token, in each format" in {
+    val described =
+      s"""{"query":{"tokens":{"logintoken":"$SentToken"},"authmanagerinfo":{"requests":[""" +
+        """{"id":"PasswordAuthenticationRequest","fields":{"password":{"type":"password",""" +
+        """"label":"Your password","sensitive":true}}}]},""" +
+        s""""resetpassword":{"passwords":{"ExampleUser":"$SentToken"}}}}"""
+    val typed =
+      """{"paraminfo":{"modules":[{"name":"edit","tokentype":"csrf","mustbeposted":true}]}}"""
+    val cases = Vector(
+      (
+        Vector("query", "meta=authmanagerinfo|tokens", "amirequestsfor=login", "type=login"),
+        Step.api(
+          "action" -> "query",
+          "meta" -> "authmanagerinfo|tokens",
+          "amirequestsfor" -> "login",
+          "type" -> "login"
+        )(Reply.json(described)),
+        "Your password"
+      ),
+      (
+        Vector("paraminfo", "modules=edit"),
+        Step.api("action" -> "paraminfo", "modules" -> "edit")(Reply.json(typed)),
+        "csrf"
+      )
+    )
+    for
+      (line, step, shown) <- cases
+      output <- Output.values
+    do
+      val backend = ScriptedBackend.sync(step)
+      // Wide enough that a table shows its JSON cells whole.
+      val io = RecordingIo(terminal = false, width = 10000)
+      val status = Run.line(
+        line :+ "-o" :+ output.name,
+        anonymous,
+        io,
+        backend,
+        Facts.default,
+        StopSignal()
+      )
+      backend.assertExhausted()
+      withClue(s"${line.head} ${output.name}: ${io.outText.mkString(" / ")}: ") {
+        status shouldBe ExitStatus.Ok
+        io.outText.mkString("\n") should include(shown)
+        io.outText.exists(_.contains(ShownToken)) shouldBe false
+      }
+  }
+
   it should "read the first answer by default and print the token of the next" in {
     val backend = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
     val ran = run(anonymous, backend, "query", "list=allpages")
@@ -788,7 +928,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     ran.status shouldBe ExitStatus.Ok
     ran.io.outText shouldBe Vector(row(1), row(2), row(3))
-    ran.io.errText shouldBe Vector("3 rows", """resume: '{"continue":{},"skip":3}'""")
+    ran.io.errText shouldBe Vector("3 rows", Run.resumeLine(allPagesRead.at(None, 3)))
   }
 
   it should "resume a token: ask its answer again, skip its rows, then follow the next" in {
@@ -796,11 +936,195 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       pagesStep(pagesAnswer(1 to 5, Some("P6"))),
       pagesStep(pagesAnswer(6 to 6, None), Some("P6"))
     )
-    val token = """{"continue":{},"skip":3}"""
+    val token = allPagesRead.at(None, 3).encode
     val ran = run(anonymous, backend, "query", "list=allpages", "--resume", token, "--all")
     backend.assertExhausted()
     ran.io.outText shouldBe Vector(row(4), row(5), row(6))
     ran.io.errText shouldBe Vector("3 rows")
+  }
+
+  /** The token a run printed on its resume line, as `--resume` takes it. */
+  private def printedToken(ran: Ran): String =
+    ran.io.errText
+      .collectFirst { case line if line.startsWith("resume: '") => line }
+      .map(_.stripPrefix("resume: '").stripSuffix("'"))
+      .getOrElse(fail(s"no resume line in ${ran.io.errText}"))
+
+  it should "resume the token a read printed with another output format and row limit" in {
+    val first = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 5, Some("P6"))))
+    val cut = run(anonymous, first, "query", "list=allpages", "--rows", "3")
+    first.assertExhausted()
+    val token = printedToken(cut)
+    Vector(
+      Vector("-o", "csv", "--all") -> "3 rows",
+      Vector("-o", "json", "--rows", "2") -> "2 rows"
+    ).foreach { (options, count) =>
+      val backend = ScriptedBackend.sync(
+        pagesStep(pagesAnswer(1 to 5, Some("P6"))),
+        pagesStep(pagesAnswer(6 to 6, None), Some("P6"))
+      )
+      val ran = run(
+        anonymous,
+        backend,
+        (Vector("query", "list=allpages", "--resume", token) ++ options)*
+      )
+      withClue(options.mkString(" ")) {
+        ran.status shouldBe ExitStatus.Ok
+        ran.io.errText.head shouldBe count
+      }
+    }
+  }
+
+  it should "refuse a token of another read before sending anything" in {
+    val token = allPagesRead.at(None, 3).encode
+    Vector(
+      Vector("query", "list=allpages", "apfrom=B"),
+      Vector("query", "list=allusers"),
+      Vector("query", "list=allpages", "--raw"),
+      Vector("parse", "page=A")
+    ).foreach { line =>
+      val backend = ScriptedBackend.sync()
+      val ran = run(anonymous, backend, (line ++ Vector("--resume", token))*)
+      withClue(line.mkString(" ")) {
+        ran.status shouldBe ExitStatus.Usage
+        ran.io.errText shouldBe Vector(
+          "mwx: the resume token belongs to another read: resume with the same wiki, account, " +
+            "action and parameters"
+        )
+        backend.sent shouldBe empty
+      }
+    }
+  }
+
+  private val ListAllPages = RowMode.ListItems("allpages")
+
+  private val refusedRead =
+    "mwx: the resume token belongs to another read: resume with the same wiki, account, " +
+      "action and parameters"
+
+  /** The read of `list=allpages` as the logged-in `account`. */
+  private def accountRead(reply: Reply, account: String): Step =
+    Step.user("action" -> "query", "list" -> "allpages", "maxlag" -> "5", "assertuser" -> account)(
+      reply
+    )
+
+  /** The one request of an OAuth 2 login: the identity, answering `account`. */
+  private def bearerLogin(account: String): Step =
+    Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
+      Reply.json(TestSession.userInfoJson(TestSession.user.copy(name = account)))
+    )
+
+  private val withBearer = anonymous + ("MEDIAWIKI4S_OAUTH2_TOKEN" -> "example-access-t0ken")
+
+  it should "refuse a token of another wiki, or an account's without a login, sending nothing" in {
+    Vector(
+      ("another wiki", anonymous, allPagesRead, Vector("--wiki", "other.example.org")),
+      (
+        "--no-login, an account's token",
+        withCredentials,
+        TestReads.as(allPagesRequest, ListAllPages, TestSession.user.name),
+        Vector("--no-login")
+      )
+    ).foreach { (clue, env, read, options) =>
+      val backend = ScriptedBackend.sync()
+      val line = Vector("query", "list=allpages", "--resume", read.at(None, 3).encode) ++ options
+      val ran = run(env, backend, line*)
+      withClue(clue) {
+        ran.status shouldBe ExitStatus.Usage
+        ran.io.errText shouldBe Vector(refusedRead)
+        backend.sent shouldBe empty
+      }
+    }
+  }
+
+  it should "refuse a token of another account after the login, before the read is sent" in {
+    Vector(
+      "an anonymous token" -> allPagesRead,
+      "another account's" -> TestReads.as(allPagesRequest, ListAllPages, "ExampleOther")
+    ).foreach { (clue, read) =>
+      val backend = ScriptedBackend.sync(TestSession.login()*)
+      val ran =
+        run(withCredentials, backend, "query", "list=allpages", "--resume", read.at(None, 3).encode)
+      withClue(clue) {
+        backend.assertExhausted()
+        ran.status shouldBe ExitStatus.Usage
+        ran.io.errText shouldBe Vector(refusedRead)
+      }
+    }
+  }
+
+  it should "resume an OAuth 2 token as the account it was read as, and no other bearer's" in {
+    val first = ScriptedBackend.sync(
+      bearerLogin("ExampleOther"),
+      accountRead(pagesAnswer(1 to 3, None), "ExampleOther")
+    )
+    val cut = run(withBearer, first, "query", "list=allpages", "--rows", "1")
+    first.assertExhausted()
+    val token = printedToken(cut)
+    // Another bearer account: refused once its login says who it is, its read never sent.
+    val other = ScriptedBackend.sync(bearerLogin("ExampleAdmin"))
+    val refused = run(withBearer, other, "query", "list=allpages", "--resume", token)
+    other.assertExhausted()
+    refused.status shouldBe ExitStatus.Usage
+    refused.io.errText shouldBe Vector(refusedRead)
+    val same = ScriptedBackend.sync(
+      bearerLogin("ExampleOther"),
+      accountRead(pagesAnswer(1 to 3, None), "ExampleOther")
+    )
+    val resumed = run(withBearer, same, "query", "list=allpages", "--resume", token, "--all")
+    same.assertExhausted()
+    resumed.status shouldBe ExitStatus.Ok
+    resumed.io.outText shouldBe Vector(row(2), row(3))
+  }
+
+  it should "resume a token on the same wiki, however it is named, as the same account" in {
+    // Another bot password of the same account: the wiki reports the same name.
+    val otherBot = "ExampleAdmin@OtherBot"
+    val login = TestSession.login()
+    val token = TestReads.as(allPagesRequest, ListAllPages, TestSession.user.name).at(None, 1)
+    val backend = ScriptedBackend.sync(
+      login(0),
+      login(1).copy(expected = login(1).expected + ("lgname" -> otherBot)),
+      login(2),
+      accountRead(pagesAnswer(1 to 2, None), TestSession.user.name)
+    )
+    val ran = run(
+      withCredentials + ("MEDIAWIKI4S_BOT_USER" -> otherBot),
+      backend,
+      "query",
+      "list=allpages",
+      "--wiki",
+      "HTTPS://Example.org:443/w/api.php#top",
+      "--resume",
+      token.encode,
+      "--all"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe Vector(row(2))
+  }
+
+  it should "resume a read whose secret changed its value, not one that lost the secret" in {
+    val read = TestReads.anonymous(
+      ApiRequest("validatepassword", Vector("password" -> ParamValue.Single("first-v4lue"))),
+      RowMode.Responses,
+      Set("password")
+    )
+    val token = read.at(None, 1).encode
+    val backend = ScriptedBackend.sync(
+      Step.api("action" -> "validatepassword", "password" -> "v4lue-from-env", "maxlag" -> "5")(
+        Reply.json(validated)
+      )
+    )
+    val resumed = run(withPassword, backend, "validatepassword", "--resume", token)
+    backend.assertExhausted()
+    resumed.status shouldBe ExitStatus.Ok
+    resumed.io.errText shouldBe Vector("0 rows")
+    val none = ScriptedBackend.sync()
+    val refused = run(anonymous, none, "validatepassword", "--resume", token)
+    refused.status shouldBe ExitStatus.Usage
+    refused.io.errText shouldBe Vector("mwx: " + ResumeToken.OtherRead.message)
+    none.sent shouldBe empty
   }
 
   it should "refuse a resume token it cannot read, showing nothing of it and sending nothing" in {
@@ -814,7 +1138,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "refuse --resume with a write" in {
     val backend = ScriptedBackend.sync()
-    val token = """{"continue":{},"skip":1}"""
+    val token = allPagesRead.at(None, 1).encode
     val ran = run(anonymous, backend, "edit", "title=Sandbox", "text=hello", "--resume", token)
     ran.status shouldBe ExitStatus.Usage
     backend.sent shouldBe empty
@@ -863,8 +1187,10 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "write a quote of the token for a shell" in {
-    Run.resumeLine(ResumeToken(ujson.Obj("apcontinue" -> "O'Brien"), 0)) shouldBe
-      """resume: '{"continue":{"apcontinue":"O'\''Brien"},"skip":0}'"""
+    Run.resumeLine(
+      ResumeToken(ujson.Obj("apcontinue" -> "O'Brien"), "0123456789abcdef", 0)
+    ) shouldBe
+      """resume: '{"continue":{"apcontinue":"O'\''Brien"},"read":"0123456789abcdef","skip":0}'"""
   }
 
   it should "merge the pages of a batch and print them as a table" in {
@@ -996,7 +1322,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     status shouldBe ExitStatus.Failed
     // The emission of the first row fails, and the read ends there.
-    lines(err) shouldBe Vector("1 row", Run.OutputLost)
+    lines(err) shouldBe Vector("0 rows", Run.OutputLost)
   }
 
   /** A stream that takes its first line and fails every write after it, as a pipe closed by a
@@ -1032,9 +1358,83 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         backend.assertExhausted()
         withClue(format) {
           status shouldBe ExitStatus.Failed
-          lines(err) shouldBe Vector("1 row", Run.OutputLost)
+          lines(err) shouldBe Vector("0 rows", Run.OutputLost)
         }
     }
+  }
+
+  it should "count only the rows that reached stdout" in {
+    Vector("jsonl" -> 1, "csv" -> 0, "json" -> 0).foreach { (format, count) =>
+      val err = ByteArrayOutputStream()
+      val backend = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 3, None)))
+      val status = Run.line(
+        Vector("query", "list=allpages", "-o", format),
+        anonymous,
+        streams(failingAfterFirstLine, PrintStream(err, true, StandardCharsets.UTF_8)),
+        backend,
+        Facts.default,
+        StopSignal()
+      )
+      backend.assertExhausted()
+      withClue(format) {
+        status shouldBe ExitStatus.Failed
+        // jsonl: the first row's line went out, the second's failed; csv's and json's first line
+        // is the header or `[`.
+        lines(err) shouldBe Vector(Run.rowCount(count), Run.OutputLost)
+      }
+    }
+  }
+
+  /** A stream whose every write fails, calling `onWrite` first. */
+  /** A stdout every write to which fails, calling `onWrite` at its `at`-th write (1 is the first):
+    * a failing line ends at its first byte, so that is the `at`-th line written.
+    */
+  private def failingWith(at: Int, onWrite: () => Unit): PrintStream =
+    val writes = AtomicInteger(0)
+    PrintStream(
+      new OutputStream:
+        def write(b: Int): Unit =
+          if writes.incrementAndGet() == at then onWrite()
+          throw IOException("closed")
+      ,
+      true,
+      StandardCharsets.UTF_8
+    )
+
+  it should "exit with the signal's status when a stop and a failed stdout come together" in {
+    // The press before stdout fails (as the request goes out), or after it has failed: on the
+    // second failed line, still inside the read's window (a CSV's header then its first row, a
+    // table's header then its rule at the end, where it writes the rows it held).
+    val orders = Vector("signal first", "stdout first")
+    val formats =
+      Map(orders.head -> Vector("jsonl", "table"), orders.last -> Vector("csv", "table"))
+    for
+      signal <- Vector(ExitStatus.Interrupted, ExitStatus.Terminated)
+      order <- orders
+      format <- formats(order)
+    do
+      val stop = StopSignal()
+      val pressed = AtomicBoolean(false)
+      def press(): Unit =
+        if !pressed.getAndSet(true) then stop.stopIfWriting(signal) shouldBe true
+      val err = ByteArrayOutputStream()
+      val scripted = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, None)))
+      val backend = if order == orders.head then Probe(scripted, () => press()) else scripted
+      val out = if order == orders.head then failing else failingWith(2, () => press())
+      val status = Run.line(
+        Vector("query", "list=allpages", "--all", "-o", format),
+        anonymous,
+        streams(out, PrintStream(err, true, StandardCharsets.UTF_8)),
+        backend,
+        Facts.default,
+        stop
+      )
+      scripted.assertExhausted()
+      withClue(s"$signal, $order, $format: ") {
+        pressed.get shouldBe true
+        status shouldBe signal
+        lines(err) shouldBe Vector("0 rows", Run.OutputLost)
+      }
   }
 
   it should "keep a failed read's status and print no token when stdout fails at the end" in {
@@ -1054,7 +1454,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     status shouldBe ExitStatus.Transport
     lines(err).filterNot(_.startsWith(Notices.Prefix)) shouldBe Vector(
-      "2 rows",
+      "0 rows",
       "transport: RetriesExhausted: gave up after 10 attempts; the last: HttpError: HTTP 503",
       Run.OutputLost
     )

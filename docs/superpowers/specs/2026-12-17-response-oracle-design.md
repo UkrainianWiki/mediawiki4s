@@ -392,6 +392,9 @@ their rows are read by the same fields. Warnings are not probed: no binding read
 search hit through a redirect or in a section (`redirecttitle`, `sectiontitle` and their snippets);
 temporary accounts (`temp`), which the container has off.
 
+Settled afterwards ([2026-12-18-oracle-followups-design.md](2026-12-18-oracle-followups-design.md)): the old file
+version is seeded, and the search hit's keys are never sent by the stock engines.
+
 ## Left to the builder
 
 The classes and their names, the alteration set beyond the five listed, how key paths are written,

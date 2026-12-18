@@ -79,6 +79,16 @@ object Catalogue:
   /** A file with two versions of which the old one is deleted. */
   val OldVersionDeleted: StateId = StateId("old version deleted")
 
+  /** A file with two versions whose old version has its file, uploader and comment hidden by
+    * revision deletion (`type=oldimage`), not suppressed.
+    */
+  val OldVersionHidden: StateId = StateId("old version hidden")
+
+  /** The same as [[OldVersionHidden]] with the parts suppressed (`suppressed`): a reader with
+    * `deletedhistory` but without `viewsuppressed` sees neither the uploader nor the comment.
+    */
+  val OldVersionSuppressed: StateId = StateId("old version suppressed")
+
   /** A deleted page whose deletion log entry has its performer hidden. */
   val PerformerHidden: StateId = StateId("performer hidden")
 
@@ -152,6 +162,8 @@ object Catalogue:
     DeletedPartsSuppressed,
     FileTwoVersions,
     OldVersionDeleted,
+    OldVersionHidden,
+    OldVersionSuppressed,
     PerformerHidden,
     ActionHidden,
     LogCommentHidden,

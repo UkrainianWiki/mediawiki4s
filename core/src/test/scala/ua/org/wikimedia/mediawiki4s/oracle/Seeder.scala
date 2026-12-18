@@ -71,6 +71,8 @@ final class Seeder(
     val fullCategory = s"${CategoryPrefix}${page("Full")}"
     val twoVersions = s"${fileNamePrefix(prefix)}Two versions.png"
     val oldDeleted = s"${fileNamePrefix(prefix)}Old version deleted.png"
+    val oldHidden = s"${fileNamePrefix(prefix)}Old version hidden.png"
+    val oldSuppressed = s"${fileNamePrefix(prefix)}Old version suppressed.png"
     val inFull = s"[[$fullCategory]]"
 
     val pages = Vector(
@@ -86,6 +88,8 @@ final class Seeder(
       protectedPage(page("Protected")),
       file(FileTwoVersions, twoVersions, inFull),
       fileWithOldVersionDeleted(oldDeleted),
+      fileWithOldVersionHidden(OldVersionHidden, oldHidden, Suppress.No),
+      fileWithOldVersionHidden(OldVersionSuppressed, oldSuppressed, Suppress.Yes),
       created(EmptyCategory, emptyCategory, s"A category without members. $inFull"),
       created(FullCategory, fullCategory, "A category with a page, a subcategory and a file."),
       created(
@@ -334,16 +338,35 @@ final class Seeder(
   private def fileWithOldVersionDeleted(fileName: String): Made =
     val two = file(OldVersionDeleted, fileName, "A file whose old version is deleted.")
     val title = FilePrefix + fileName
-    val log = admin
-      .pager(ImageInfo.history(title, ImageInfo.archivename))
-      .all
-      .flatMap(_.archivename) match
-      case Vector(archiveName) =>
-        admin.call(Delete(DeleteParams().title(title).oldimage(archiveName).reason(Reason))) match
-          case DeleteResult.Deleted(_, logId) => logId
-          case other => throw IllegalStateException(s"$archiveName was not deleted: $other")
-      case other => throw IllegalStateException(s"not one old version of $title: $other")
+    val archiveName = oldVersion(title)
+    val log =
+      admin.call(Delete(DeleteParams().title(title).oldimage(archiveName).reason(Reason))) match
+        case DeleteResult.Deleted(_, logId) => logId
+        case other => throw IllegalStateException(s"$archiveName was not deleted: $other")
     two ++ Made.log(log, OldVersionDeleted)
+
+  /** The archive name of the one old version of the file `title`, else it fails. */
+  private def oldVersion(title: String): String =
+    admin.pager(ImageInfo.history(title, ImageInfo.archivename)).all.flatMap(_.archivename) match
+      case Vector(archiveName) => archiveName
+      case other => throw IllegalStateException(s"not one old version of $title: $other")
+
+  /** A file of two versions whose old version has its file, uploader and comment hidden (and
+    * suppressed with `suppress`) by revision deletion. An old version is named by the timestamp
+    * before the `!` of its archive name (`RevDelFileList::doQuery`). The hiding's own log entry is
+    * ordinary ([[HidingStates]]).
+    */
+  private def fileWithOldVersionHidden(state: StateId, fileName: String, suppress: Suppress): Made =
+    val two = file(state, fileName, "A file whose old version is hidden.")
+    val title = FilePrefix + fileName
+    val timestamp = oldVersion(title).takeWhile(_ != ArchiveNameSeparator)
+    val params = RevisionDeleteParams(Type.Oldimage, Seq(timestamp))
+      .target(title)
+      .hide(Hide.Content, Hide.User, Hide.Comment)
+      .suppress(suppress)
+      .reason(Reason)
+    done(title, admin.call(RevisionDelete(params)))
+    two
 
   /** Waits until no row of recentchanges is left of an edit of the pages the seeding deleted (the
     * deletion removes them, `LinksDeletionUpdate`), so that every later read of recentchanges sees
@@ -587,6 +610,9 @@ object Seeder:
   val SpecialPrefix = "Special:"
   val UserPrefix = "User:"
 
+  /** What separates an old file version's timestamp from the file's name in its archive name. */
+  val ArchiveNameSeparator = '!'
+
   /** The states of pages where something is hidden; their log entries read by title hide nothing.
     */
   val HidingStates: Set[StateId] = Set(
@@ -597,6 +623,8 @@ object Seeder:
     Catalogue.PerformerHidden,
     Catalogue.DeletedTextHidden,
     Catalogue.DeletedTextSuppressed,
+    Catalogue.OldVersionHidden,
+    Catalogue.OldVersionSuppressed,
     Catalogue.ActionHidden,
     Catalogue.LogCommentHidden,
     Catalogue.LogSuppressed
