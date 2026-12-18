@@ -24,8 +24,9 @@ That includes the keys that prop values new after 1.43 bring.
   - a change in the prop values that bring the key;
   - a change in whether 0 or `""` was seen.
 - Observe the keys of the prop values a version has beyond 1.43's (on 1.47 and 1.48, for example:
-  `parse`'s `parseroutput`, `users`' and `allusers`' `tempexpired`, `info`'s and `userinfo`'s
-  `watchlistlabels`, and four of `siteinfo`'s: nine in all).
+  `users`' and `allusers`' `tempexpired`, `info`'s and `userinfo`'s `watchlistlabels`, and four
+  of `siteinfo`'s: eight in all; `parse`'s `parseroutput` is one of its `internalvalues` there,
+  which the rule below leaves out, as it leaves out 1.43's).
 - Tell "this version has no such prop value" apart from "the key was not sent".
 - Give a short summary of each version against 1.43, the reference, to read before the move to
   1.47.
@@ -225,7 +226,7 @@ were empty.
 ## Done when
 
 - `scripts/version-scan.sh response 1.35 1.39 1.43 1.47 1.48` and `shapes` write `shapes.md`, and
-  its "Newer prop values" section lists each of the nine values of 1.47 above with its keys or its
+  its "Newer prop values" section lists each of the eight values of 1.47 above with its keys or its
   refusal.
 - A second `shapes` over the same files is byte-identical.
 - The offline suite, scalafix and scalafmt pass.
