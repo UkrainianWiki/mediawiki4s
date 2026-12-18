@@ -15,12 +15,13 @@ import sttp.client4.SyncBackend
 import sttp.model.Uri
 
 /** The generator's commands: `snapshot {set} [{endpoint}]`, `generate`, `coverage` and the version
-  * scan's `scan-crawl {version} [{endpoint}]`.
+  * scan's `scan-crawl {version} [{endpoint}]` and `scan-diff {version}`.
   */
 object Main:
 
   private val Usage =
-    "usage: snapshot {set} [{endpoint}] | generate | coverage | scan-crawl {version} [{endpoint}]"
+    "usage: snapshot {set} [{endpoint}] | generate | coverage | scan-crawl {version} [{endpoint}]" +
+      " | scan-diff {version}"
 
   def main(args: Array[String]): Unit =
     val status = execute(args.toList, Path.of("").toAbsolutePath, System.err)
@@ -69,6 +70,7 @@ object Main:
         failing(Coverage.write(root, ModuleNames.load()))
       case List("scan-crawl", version)           => scan(version, None)
       case List("scan-crawl", version, endpoint) => scan(version, Some(endpoint))
+      case List("scan-diff", version)            => failing(scanDiff(root, version))
       case _                                     =>
         err.println(Usage) // scalafix:ok DisableSyntax.println
         UsageExit
@@ -226,6 +228,41 @@ object Main:
     s"target/version-scan/$version/${ScanPaths.ParamInfo}: ${set.modules.size} modules of " +
       s"MediaWiki ${set.mediawiki.getOrElse("(unknown)")}; ${set.failures.size} failures; " +
       s"${set.repairs.size} repairs$unreadable"
+
+  /** The message of a `scan-diff` run before the export of what the bindings send. */
+  private val NoExport = "run the export first: scripts/version-scan.sh request does"
+
+  /** Compares the scan of `version` (`target/version-scan/{version}/paraminfo/`) with
+    * `snapshots/core/` and what the typed bindings send
+    * (`target/version-scan/binding-requests.json`) and writes
+    * `target/version-scan/{version}/request-diff.json`. A missing export fails with a `CrawlError`
+    * that says how to make it, and a `scan.json` of another version is refused; nothing is written
+    * then.
+    */
+  def scanDiff(root: Path, version: String): Unit =
+    val folder = ScanPaths.of(root, version)
+    val exported = ScanPaths.root(root).resolve(ScanPaths.BindingRequests)
+    if !Files.isRegularFile(exported) then throw CrawlError(NoExport)
+    val library = BindingRequests.read(exported)
+    val scanned = ScanSnapshot.read(folder.resolve(ScanPaths.ParamInfo))
+    if scanned.version != version then
+      throw CrawlError(s"the scan in ${ScanPaths.ParamInfo} is of ${scanned.version}, not $version")
+    val base = Snapshot.read(root.resolve("snapshots").resolve(CoreSet)).modules
+    val diff = ScanDiff(base, scanned, library)
+    Files.writeString(
+      folder.resolve(ScanPaths.RequestDiff),
+      Snapshot.render(diff.toJson),
+      StandardCharsets.UTF_8
+    ): Unit
+    // The diff's one line of output, at the command line's edge.
+    println(diffLine(diff)) // scalafix:ok DisableSyntax.println
+
+  /** The diff's line of output: the counts of what it wrote. */
+  private def diffLine(diff: RequestDiff): String =
+    s"target/version-scan/${diff.version}/${ScanPaths.RequestDiff}: ${diff.added.size} added, " +
+      s"${diff.removed.size} removed, ${diff.changed.size} changed modules; " +
+      s"${diff.library.size} library marks; " +
+      s"${diff.failures.size + diff.unreadable.size} failures"
 
   /** One set's generated files and the directories its main and test files and its docs resource go
     * to.
