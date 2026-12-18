@@ -133,7 +133,7 @@ enum Outcome:
   case Failed(description: String) // SafeError.describe
 
   /** Not started: the operator asked the run to stop first
-    * ([[ua.org.wikimedia.mediawiki4s.bots.StopSignal]]).
+    * ([[ua.org.wikimedia.mediawiki4s.cli.StopSignal]]).
     */
   case NotSent
 

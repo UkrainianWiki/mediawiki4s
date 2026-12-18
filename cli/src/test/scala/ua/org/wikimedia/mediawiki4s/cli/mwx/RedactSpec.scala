@@ -1,0 +1,116 @@
+package ua.org.wikimedia.mediawiki4s.cli.mwx
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.FilePart
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+
+class RedactSpec extends AnyFlatSpec with Matchers:
+
+  "Redact.line" should "show a request in order, its secrets, files and filled token hidden" in {
+    val request = ApiRequest(
+      "upload",
+      Vector(
+        "filename" -> ParamValue.Single("Example.png"),
+        "ignorewarnings" -> ParamValue.Flag,
+        "comment" -> ParamValue.Single("from the environment"),
+        "lgpassword" -> ParamValue.Single("v4lue")
+      ),
+      Vector(FilePart("file", "Example.png", "image/png", Array.fill(3)(0))),
+      post = true,
+      write = true,
+      token = Some("csrf")
+    )
+    Redact.line(request, Facts.default, Set("comment")) shouldBe
+      "upload filename=Example.png ignorewarnings comment=<redacted> lgpassword=<redacted> " +
+      "file=(3 bytes) token=<redacted>"
+  }
+
+  it should "show no token beside one the request already holds, and none without a type" in {
+    val withToken =
+      ApiRequest("edit", Vector("token" -> ParamValue.Single("t0ken")), token = Some("csrf"))
+    Redact.line(withToken, Facts.default) shouldBe "edit token=<redacted>"
+    Redact.line(ApiRequest("query"), Facts.default) shouldBe "query"
+  }
+
+  it should "cut a long value to its first 60 characters and its length" in {
+    val long = "a" * 100
+    Redact.line(
+      ApiRequest("parse", Vector("text" -> ParamValue.Single(long))),
+      Facts.default
+    ) shouldBe
+      s"parse text=${"a" * 60}…(100 chars)"
+  }
+
+  "Redact.value" should "hide a secret by name or by the docs, whatever its length" in {
+    Redact.value("lgpassword", "v4lue", Facts.default) shouldBe "<redacted>"
+    Redact.value("csrftoken", "t" * 100, Facts.default) shouldBe "<redacted>"
+    Redact.value("retype", "v4lue", Facts.default) shouldBe "<redacted>"
+  }
+
+  it should "keep a value of 80 characters whole and cut a longer one" in {
+    Redact.value("text", "b" * 80, Facts.default) shouldBe "b" * 80
+    Redact.value("text", "b" * 81, Facts.default) shouldBe s"${"b" * 60}…(81 chars)"
+  }
+
+  it should "count and cut a value by characters, never inside one" in {
+    val clef = "\uD834\uDD1E" // one character outside the BMP, two UTF-16 units
+    Redact.value("text", clef * 81, Facts.default) shouldBe s"${clef * 60}…(81 chars)"
+    Redact.value("text", clef * 80, Facts.default) shouldBe clef * 80
+  }
+
+  "Redact.hiddenIn" should "hide a name the docs mark sensitive in the request's layout" in {
+    // Every recorded sensitive parameter is also a secret by name, so a name the layout does not
+    // own shows the rule's other half: it is shown.
+    val hidden = Redact.hiddenIn(Some("login"), Vector("lgname" -> "ExampleBot"), Facts.default)
+    hidden("lgpassword") shouldBe true
+    hidden("lgname") shouldBe false
+    Redact.hiddenIn(Some("no-such-action"), Vector.empty, Facts.default)("lgtoken") shouldBe true
+    Redact.hiddenIn(None, Vector.empty, Facts.default)("title") shouldBe false
+  }
+
+  "Redact.pairs" should "split a query at & and each piece at its first =, nothing decoded" in {
+    Redact.pairs("a=1&b&c=x%3Dy=z&&d=") shouldBe Vector(
+      "a" -> Some("1"),
+      "b" -> None,
+      "c" -> Some("x%3Dy=z"),
+      "" -> None,
+      "d" -> Some("")
+    )
+    Redact.pairs("") shouldBe Vector("" -> None)
+  }
+
+  "Redact.query" should "hide the value of a secret by name, its percent-encoded name too" in {
+    Redact.query("action=login&lgpassword=p4ss&lg%70assword=p4ss&&lgname=A") shouldBe
+      "action=login&lgpassword=<redacted>&lg%70assword=<redacted>&&lgname=A"
+  }
+
+  it should "read the names after the query's start as a replay does, showing the rest as written" in {
+    Redact.query("?retype=p4ss&action=query") shouldBe "?retype=<redacted>&action=query"
+    Redact.query("  ?retype=p4ss ") shouldBe "  ?retype=<redacted> "
+    Redact.query("https://example.org/w/api.php?retype=p4ss&action=query") shouldBe
+      "https://example.org/w/api.php?retype=<redacted>&action=query"
+    Redact.query("HTTPS://example.org/w/api.php?lgpassword=p4ss#top") shouldBe
+      "HTTPS://example.org/w/api.php?lgpassword=<redacted>#top"
+    Redact.query("action=query&a=b#retype=p4ss") shouldBe "action=query&a=b#retype=<redacted>"
+    Redact.query("https://example.org/w/api.php") shouldBe "https://example.org/w/api.php"
+  }
+
+  "Redact.className" should "name a failure by its simple name, an anonymous class by its full name" in {
+    Redact.className(IllegalStateException("x")) shouldBe "IllegalStateException"
+    val anonymous = new RuntimeException("x") {}
+    Redact.className(anonymous) shouldBe anonymous.getClass.getName
+    Redact.className(anonymous) should not be empty
+  }
+
+  "Redact.json" should "hide every value under a secret key at any depth, keeping keys and order" in {
+    val body = ujson.read(
+      """{"z":1,"query":{"tokens":{"csrftoken":"t1+\\","logintoken":"t2"},"pages":[{"title":"A"}]},""" +
+        """"list":[{"centralauthtoken":"t3","n":2}],"a":"keep"}"""
+    )
+    ujson.write(Redact.json(body)) shouldBe
+      """{"z":1,"query":{"tokens":{"csrftoken":"<redacted>","logintoken":"<redacted>"},""" +
+      """"pages":[{"title":"A"}]},"list":[{"centralauthtoken":"<redacted>","n":2}],"a":"keep"}"""
+  }

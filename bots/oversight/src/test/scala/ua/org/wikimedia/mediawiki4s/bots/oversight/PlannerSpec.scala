@@ -4,7 +4,8 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import ua.org.wikimedia.mediawiki4s.bots.{Masking, Site}
+import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 
 class PlannerSpec extends AnyFlatSpec with Matchers:

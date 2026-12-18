@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+
 /** How a [[Run]] ended. A value for any front end to show: the console prints it and turns it into
   * an [[ExitCode]], a web application would show it on a page.
   */
@@ -44,7 +46,7 @@ enum UsageProblem:
   /** No string was given, or every one was blank. */
   case NoStrings
 
-  /** A [[ua.org.wikimedia.mediawiki4s.bots.UsageError]]'s fixed message. */
+  /** A [[ua.org.wikimedia.mediawiki4s.cli.UsageError]]'s fixed message. */
   case Usage(text: String)
 
   def message: String = this match
@@ -64,8 +66,10 @@ enum ExitCode(val code: Int):
     */
   case SomethingLeft extends ExitCode(1)
 
-  /** The bot was started wrongly: an option, the environment, the console or the strings. */
-  case Usage extends ExitCode(2)
+  /** The bot was started wrongly: an option, the environment, the console or the strings; the
+    * command-line layer's usage status.
+    */
+  case Usage extends ExitCode(ExitStatus.Usage.code)
 
 object ExitCode:
 

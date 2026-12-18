@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots
+package ua.org.wikimedia.mediawiki4s.cli
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -11,8 +11,12 @@ class CtrlCSpec extends AnyFlatSpec with Matchers:
     val exits: mutable.Buffer[Int] = mutable.Buffer.empty
     val told: mutable.Buffer[String] = mutable.Buffer.empty
 
-  private def press(stop: StopSignal, seen: Recorded, code: Int = CtrlC.QuitCode): Unit =
-    CtrlC.handler(stop, () => seen.told += "stopping", exit => seen.exits += exit, code)()
+  private def press(
+      stop: StopSignal,
+      seen: Recorded,
+      status: ExitStatus = ExitStatus.Interrupted
+  ): Unit =
+    CtrlC.handler(stop, () => seen.told += "stopping", exit => seen.exits += exit, status)()
 
   "The Ctrl-C handler" should "exit with 130 outside a window" in {
     val stop = StopSignal()
@@ -48,14 +52,24 @@ class CtrlCSpec extends AnyFlatSpec with Matchers:
 
   it should "quit with the code it was given: 143 for SIGTERM" in {
     CtrlC.TermCode shouldBe 143
+    CtrlC.QuitCode shouldBe ExitStatus.Interrupted.code
+    CtrlC.TermCode shouldBe ExitStatus.Terminated.code
     val stop = StopSignal()
     val seen = Recorded()
-    press(stop, seen, CtrlC.TermCode)
+    press(stop, seen, ExitStatus.Terminated)
     stop.duringWrites {
-      press(stop, seen, CtrlC.TermCode)
-      press(stop, seen, CtrlC.TermCode)
+      press(stop, seen, ExitStatus.Terminated)
+      press(stop, seen, ExitStatus.Terminated)
     }
     // Outside the window it quits; inside, the first press stops as Ctrl-C does, the second quits.
     seen.exits.toVector shouldBe Vector(143, 143)
     seen.told.toVector shouldBe Vector("stopping")
+  }
+
+  it should "record on the signal the code of the first press inside a window" in {
+    Vector(ExitStatus.Interrupted, ExitStatus.Terminated).foreach { status =>
+      val stop = StopSignal()
+      stop.duringWrites(press(stop, Recorded(), status))
+      stop.stoppedWith shouldBe Some(status)
+    }
   }

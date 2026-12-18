@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.bots.Span
+import ua.org.wikimedia.mediawiki4s.cli.Span
 
 class MatcherSpec extends AnyFlatSpec with Matchers:
 

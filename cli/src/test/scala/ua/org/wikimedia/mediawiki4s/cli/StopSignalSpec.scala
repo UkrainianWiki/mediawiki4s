@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.bots
+package ua.org.wikimedia.mediawiki4s.cli
 
 import java.util.concurrent.{CountDownLatch, LinkedBlockingQueue, TimeUnit}
 import org.scalatest.flatspec.AnyFlatSpec
@@ -54,4 +54,31 @@ class StopSignalSpec extends AnyFlatSpec with Matchers:
     }
     val all = Vector.fill(presses)(answers.poll(30, TimeUnit.SECONDS))
     all.count(identity) shouldBe 1
+  }
+
+  it should "record the code of the press that stopped, and only of that one" in {
+    val stop = StopSignal()
+    stop.stopIfWriting(ExitStatus.Terminated) shouldBe false
+    stop.stoppedWith shouldBe None
+    stop.duringWrites {
+      stop.stopIfWriting(ExitStatus.Terminated) shouldBe true
+      stop.stopIfWriting(ExitStatus.Interrupted) shouldBe false
+    }
+    stop.stoppedWith shouldBe Some(ExitStatus.Terminated)
+  }
+
+  it should "record no code for a stop requested without one" in {
+    val stop = StopSignal()
+    stop.duringWrites(stop.stopIfWriting()) shouldBe true
+    stop.stoppedWith shouldBe None
+  }
+
+  it should "record no code for a press after a stop requested without one" in {
+    val stop = StopSignal()
+    stop.duringWrites {
+      stop.requestStop()
+      stop.stopIfWriting(ExitStatus.Terminated) shouldBe false
+    }
+    stop.requested shouldBe true
+    stop.stoppedWith shouldBe None
   }

@@ -9,6 +9,8 @@ import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.*
+import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 

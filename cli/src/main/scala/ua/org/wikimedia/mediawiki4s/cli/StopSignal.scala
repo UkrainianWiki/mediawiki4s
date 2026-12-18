@@ -1,6 +1,7 @@
-package ua.org.wikimedia.mediawiki4s.bots
+package ua.org.wikimedia.mediawiki4s.cli
 
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /** The operator's request to stop, which the front end sets (on Ctrl-C) and the engine reads before
   * each unit of writes it starts. Nothing is interrupted: a write already started runs to its end.
@@ -11,13 +12,16 @@ import java.util.concurrent.atomic.AtomicBoolean
   */
 final class StopSignal:
   // A press and the closing of a window take the same lock, so a press is either inside the
-  // window (and the run sees the stop when the window closes) or after it (and quits).
+  // window (and the run sees the stop when the window closes) or after it (and quits). Every change
+  // of `stopping` takes it too, so a press checks and sets it in one step, and a press's exit code
+  // is published before the stop becomes visible: a run that reads `requested` reads the code.
   private val guard = Object()
   private val stopping = AtomicBoolean(false)
   private val writing = AtomicBoolean(false)
+  private val pressedWith = AtomicReference[Option[ExitStatus]](None)
 
   /** Asks the run to start no new write. */
-  def requestStop(): Unit = stopping.set(true)
+  def requestStop(): Unit = guard.synchronized(stopping.set(true))
 
   def requested: Boolean = stopping.get
 
@@ -26,9 +30,25 @@ final class StopSignal:
   /** A press: requests the stop when a write window is open and no stop was requested yet, and says
     * whether it did; `false` means the caller quits (outside a window, or a second press).
     */
-  def stopIfWriting(): Boolean = guard.synchronized {
-    writing.get && stopping.compareAndSet(false, true)
+  def stopIfWriting(): Boolean = press(None)
+
+  /** [[stopIfWriting]] by a signal whose exit status is `status`, which [[stoppedWith]] then gives,
+    * so the run can end with the status of the signal that stopped it.
+    */
+  def stopIfWriting(status: ExitStatus): Boolean = press(Some(status))
+
+  private def press(status: Option[ExitStatus]): Boolean = guard.synchronized {
+    val stops = writing.get && !stopping.get
+    if stops then
+      pressedWith.set(status)
+      stopping.set(true)
+    stops
   }
+
+  /** The exit status of the signal whose press requested the stop; none when no press did (or one
+    * through [[stopIfWriting]] without a code, or [[requestStop]]).
+    */
+  def stoppedWith: Option[ExitStatus] = pressedWith.get
 
   /** `body` with a write window open; windows do not nest. */
   def duringWrites[A](body: => A): A =

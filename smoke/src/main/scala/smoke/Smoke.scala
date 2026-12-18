@@ -2,6 +2,9 @@ package smoke
 
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, Explain, Snippet, SnippetOptions}
+import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.cli.mwx.Mwx
+import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.given
 import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
 import ua.org.wikimedia.mediawiki4s.record.Sha1
@@ -45,6 +48,17 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   val search = OpenSearchParams("Example").toRequest
   require(Explain.refusals(search, docs).isEmpty, "Explain")
   require(Snippet.render(search, docs, SnippetOptions(comments = false)).nonEmpty, "Snippet")
+
+  // mediawiki4s-cli: mwx's help and an offline check, from the published jar, with no wiki
+  def mwx(args: String*): (ExitStatus, Vector[String]) =
+    val lines = scala.collection.mutable.ArrayBuffer.empty[String]
+    val record: String => Unit = line => lines += line: Unit
+    val status = Mwx.run(args, Map("MWX_WIKI" -> "example.org"), ScriptedBackend.sync(), record, record)
+    (status, lines.toVector)
+  val (helpStatus, helpLines) = mwx("--help")
+  require(helpStatus == ExitStatus.Ok && helpLines.exists(_.startsWith("usage: mwx")), "mwx --help")
+  val (checkStatus, checkLines) = mwx("query", "list=allpages", "--check")
+  require(checkStatus == ExitStatus.Ok, s"mwx --check: $checkStatus $checkLines")
 
   // the effect adapters compile against the published artifacts
   locally:

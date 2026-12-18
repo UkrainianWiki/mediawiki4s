@@ -1,0 +1,308 @@
+package ua.org.wikimedia.mediawiki4s.cli.mwx
+
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.apidocs.ExampleDoc
+import ua.org.wikimedia.mediawiki4s.apidocs.Layout
+import ua.org.wikimedia.mediawiki4s.apidocs.Owner
+import ua.org.wikimedia.mediawiki4s.apidocs.ParamDoc
+import ua.org.wikimedia.mediawiki4s.apidocs.ParamKind
+import ua.org.wikimedia.mediawiki4s.apidocs.ParamRole
+import ua.org.wikimedia.mediawiki4s.apidocs.Query
+import ua.org.wikimedia.mediawiki4s.apidocs.Snippet
+import ua.org.wikimedia.mediawiki4s.apidocs.SnippetOptions
+import ua.org.wikimedia.mediawiki4s.cli.HelpLayout
+import ua.org.wikimedia.mediawiki4s.cli.Suggest
+import ua.org.wikimedia.mediawiki4s.cli.UsageError
+
+/** The tool's help: the root help, the parameters a command line accepts and the recorded examples
+  * of a module. Every text is the tool's own or the recorded docs'; no value of a secret is shown.
+  */
+private[mediawiki4s] object Help:
+
+  private val Program = CommandLine.Program
+  private val Indent = "  "
+  private val CommentMark = "# "
+  private val FactSeparator = "; "
+  private val SentenceEnd = ". "
+
+  /** How `--print-code` writes a request, here and in `Run`: each call on its own line with its
+    * help's first sentence, secrets redacted.
+    */
+  val CodeOptions: SnippetOptions = SnippetOptions(comments = true)
+  private val LineEnd = '\n'
+  private val UploadMark = "@"
+
+  /** The characters a word may hold unquoted in a POSIX shell. */
+  private val Plain = "[A-Za-z0-9_@%+=:,./-]+".r
+
+  /** The usage lines, then the commands, the tool options and the actions of each set. */
+  def root(facts: Facts, width: Int): Vector[String] =
+    val usage = Vector(
+      s"usage: $Program {action} [name=value | name]... [--option]...",
+      s"       $Program ${CommandLine.RequestName} {'query string' | -}",
+      s"       $Program ${CommandLine.WhoAmIName}",
+      s"       $Program ${CommandLine.HelpName} [{action} [name=value]...]",
+      s"       $Program ${CommandLine.ExamplesName} {module path}",
+      s"       $Program ${CommandLine.CompletionName} ${CommandLine.InstallName} {bash|zsh|fish}"
+    )
+    val commands = Vector(
+      "{action}" -> "send a request of the action, its parameters as name=value words",
+      CommandLine.RequestName ->
+        "replay a request from its query string, as a log shows it; - reads it from stdin",
+      CommandLine.WhoAmIName -> "show the account the session is: groups, rights and limits",
+      CommandLine.HelpName -> "this help; with an action and its words, the parameters they accept",
+      CommandLine.ExamplesName ->
+        s"MediaWiki's examples of a module as commands (with ${Options.PrintCode.flag}, as Scala)",
+      s"${CommandLine.CompletionName} ${CommandLine.InstallName}" ->
+        "write the completion stub of a shell where the shell loads it"
+    )
+    val options = Options.Tool.map(option => optionCell(option) -> option.help)
+    val inner = width - Indent.length
+    val sets = facts.actions.flatMap(facts.action).groupBy(_.set)
+    val actions = facts.docs.modules.map(_.set).distinct.filter(sets.contains).flatMap { set =>
+      Vector("") ++ HelpLayout.section(
+        s"actions ($set)",
+        HelpLayout.columns(
+          sets(set).map { doc =>
+            val about = doc.description.fold("")(d => firstSentence(d.plain))
+            doc.path -> (if shadowed(doc.path) then s"${replayOf(doc.path)}: $about" else about)
+          },
+          inner
+        )
+      )
+    }
+    usage ++ Vector("") ++ HelpLayout.section("commands", HelpLayout.columns(commands, inner)) ++
+      Vector("") ++ HelpLayout.section("options", HelpLayout.columns(options, inner)) ++ actions
+
+  /** Whether a command of the tool has the action's name, so that only a replay reaches it. */
+  private def shadowed(action: String): Boolean = CommandLine.Commands.contains(action)
+
+  private def replayOf(action: String): String =
+    s"through $Program ${CommandLine.RequestName} '${Layout.ActionName}=$action&...'"
+
+  private def optionCell(option: ToolOption): String =
+    val names = option.short.fold(option.flag)(short => s"-$short, ${option.flag}")
+    option.value.fold(names)(value => s"$names $value")
+
+  /** The help of `action` with its words: the action's description, then one section per module the
+    * words select (the action, each selected module, `main`) listing each parameter with its kind,
+    * values, default, limits, whether it is required, deprecated or secret, and the first sentence
+    * of its description. An unknown action is refused with the nearest names, and so is a selecting
+    * word's value the docs do not know, unless `allowUnknown` (`--unknown`), with which an action
+    * the docs lack is told as one ([[lacking]]). An action that a command of the tool shadows
+    * (`help`) is named with the replay that reaches it.
+    */
+  def forLine(
+      action: String,
+      words: Vector[Word],
+      facts: Facts,
+      width: Int,
+      allowUnknown: Boolean
+  ): Either[UsageError, Vector[String]] =
+    facts.action(action) match
+      case None if allowUnknown => Right(s"$Program $action" +: lacking(width))
+      case None                 =>
+        Left(UsageError(s"unknown action $action", Suggest.nearest(action, facts.actions)))
+      case Some(doc) =>
+        ParamReader.layout(action, words, facts, allowUnknown).map { layout =>
+          val about = doc.description.fold(Vector.empty[String])(d => text(d.plain, width))
+          val sections = layout.owners.flatMap(owner =>
+            Vector("") ++ HelpLayout.section(title(owner), parameters(owner, width))
+          )
+          val reach =
+            if shadowed(action) then
+              HelpLayout.wrap(
+                s"the command $Program $action is the tool's own: run the action " +
+                  replayOf(action),
+                width
+              )
+            else Vector.empty
+          (s"$Program $action" +: (reach ++ about)) ++ sections
+        }
+
+  /** What the tool does with an action the docs lack, given with `--unknown`. */
+  private def lacking(width: Int): Vector[String] =
+    HelpLayout.wrap(
+      "an action the docs lack: its parameters are not checked, and with " +
+        s"${Options.Unknown.flag} it is sent as a posted write, a dry run without " +
+        s"${Options.Confirm.flag}",
+      width
+    )
+
+  private def title(owner: Owner): String =
+    owner.selectedBy.fold(owner.module.path) { by =>
+      val names = if owner.generator then s"; its names take the prefix ${owner.prefix}" else ""
+      s"${owner.module.path} ($by=${owner.module.name}$names)"
+    }
+
+  private def parameters(owner: Owner, width: Int): Vector[String] =
+    HelpLayout.columns(
+      owner.module.parameters.map { param =>
+        val wire = owner.prefix + param.wireName
+        cell(param, wire) -> describe(param, wire)
+      },
+      width - Indent.length
+    )
+
+  private def cell(param: ParamDoc, wire: String): String =
+    if param.kind == ParamKind.Bool || param.role == ParamRole.Session then wire else s"$wire="
+
+  private def describe(param: ParamDoc, wire: String): String =
+    if param.role == ParamRole.Session then "filled by the session"
+    else
+      val facts = Vector(
+        Some(kind(param)),
+        Option.when(param.multi)("several values joined by |"),
+        param.enumeration.map(e =>
+          "values: " + e.values
+            .map(v => if v.deprecated then s"${v.wire} (deprecated)" else v.wire)
+            .mkString(", ")
+        ),
+        param.allSpecifier.map(all => s"$all for all"),
+        param.default.filter(_.nonEmpty).map(default => s"default: $default"),
+        range(param),
+        Option
+          .when(param.multi)(param.lowLimit)
+          .flatten
+          .map(low =>
+            s"at most $low values" + param.highLimit.fold("")(h => s" ($h with high limits)")
+          ),
+        param.maxBytes.map(n => s"at most $n bytes"),
+        param.maxChars.map(n => s"at most $n characters"),
+        Option.when(param.required)("required"),
+        Option.when(param.deprecated)("deprecated"),
+        Option.when(ParamReader.secret(wire, Some(param)))(
+          s"secret: set ${ParamReader.variable(wire)}"
+        )
+      ).flatten.mkString(FactSeparator)
+      param.description.fold(facts)(d => facts + SentenceEnd + firstSentence(d.plain))
+
+  private def kind(param: ParamDoc): String = param.kind match
+    case ParamKind.Text(name)    => name
+    case ParamKind.Integer       => "integer"
+    case ParamKind.Namespace     => "namespace number"
+    case ParamKind.Limit         => "limit: a number or max"
+    case ParamKind.Bool          => "flag: give it bare"
+    case ParamKind.Timestamp     => "timestamp"
+    case ParamKind.Expiry        => "expiry"
+    case ParamKind.Upload        => s"file: ${UploadMark}{path}"
+    case ParamKind.Enumeration   => "one of the values"
+    case ParamKind.Unknown(name) => name
+
+  private def range(param: ParamDoc): Option[String] =
+    val high = param.highMax.filterNot(param.max.contains).fold("")(h => s" ($h with high limits)")
+    (param.min, param.max) match
+      case (Some(min), Some(max)) => Some(s"from $min to $max$high")
+      case (Some(min), None)      => Some(s"at least $min")
+      case (None, Some(max))      => Some(s"at most $max$high")
+      case (None, None)           => None
+
+  /** The text up to the end of its first sentence or line. */
+  private def firstSentence(text: String): String =
+    val line = text.strip.takeWhile(_ != LineEnd)
+    line.indexOf(SentenceEnd) match
+      case -1 => line
+      case at => line.substring(0, at + 1)
+
+  /** A text of several lines, each wrapped to `width`, its blank lines kept. */
+  private def text(plain: String, width: Int): Vector[String] =
+    plain.strip.linesIterator.toVector.flatMap { line =>
+      if line.isBlank then Vector("") else HelpLayout.wrap(line, width)
+    }
+
+  /** The recorded examples of the module at `path`, each as a command line (values quoted for a
+    * POSIX shell when needed) with its description and, with `printCode`, the request as Scala code
+    * (`Snippet.render`, secrets redacted). The parameters the library sets itself are left out, and
+    * a secret is named with its variable instead of its value. An example of an action that a
+    * command of the tool shadows (`help`), or without an action, is a replay of its query (`mwx
+    * request '…'`). An unknown path is refused with the nearest paths.
+    */
+  def examples(
+      path: String,
+      facts: Facts,
+      printCode: Boolean,
+      width: Int
+  ): Either[UsageError, Vector[String]] =
+    facts.docs.module(path) match
+      case None =>
+        Left(
+          UsageError(s"unknown module $path", Suggest.nearest(path, facts.docs.modules.map(_.path)))
+        )
+      case Some(doc) if doc.examples.isEmpty => Right(Vector(s"no recorded examples for $path"))
+      case Some(doc)                         =>
+        Right(
+          doc.examples
+            .map(example(_, facts, printCode, width))
+            .reduce((before, next) => before ++ Vector("") ++ next)
+        )
+
+  private def example(
+      doc: ExampleDoc,
+      facts: Facts,
+      printCode: Boolean,
+      width: Int
+  ): Vector[String] =
+    val params = Query.parse(doc.query, facts.docs)
+    val about = doc.description.toVector.flatMap(d =>
+      text(d.plain, width - Indent.length - CommentMark.length).map(Indent + CommentMark + _)
+    )
+    params.collectFirst {
+      case (Layout.ActionName, ParamValue.Single(action)) if action.nonEmpty => action
+    } match
+      case None         => replay(doc.query) +: about
+      case Some(action) =>
+        val kept = params.filterNot((name, _) => name == Layout.ActionName || Replay.Dropped(name))
+        val layout =
+          Layout(Some(action), kept.map((name, value) => name -> Replay.wire(value)), facts.docs)
+        def secret(name: String) = ParamReader.secret(name, layout.lookup(name).map(_.doc))
+        val secrets = kept.filter((name, _) => secret(name))
+        val words = kept.filterNot((name, _) => secret(name))
+        val command =
+          if shadowed(action) then replay(doc.query)
+          else
+            (s"$Program $action" +: words.map { (name, value) =>
+              word(name, value, layout.lookup(name).exists(_.doc.kind == ParamKind.Upload))
+            }).mkString(" ")
+        val notes =
+          if shadowed(action) then Vector.empty
+          else
+            secrets.map((name, _) => s"$Indent$CommentMark$name: set ${ParamReader.variable(name)}")
+        val code =
+          if printCode then
+            Snippet
+              .render(ApiRequest(action, kept), facts.docs, CodeOptions)
+              .linesIterator
+              .map(Indent + _)
+          else Iterator.empty
+        (command +: about) ++ notes ++ code
+
+  /** The example as a replay of its query, a secret by name's value redacted. */
+  private def replay(query: String): String =
+    s"$Program ${CommandLine.RequestName} ${quote(Redact.query(query))}"
+
+  /** A parameter as a word of the command line. */
+  private def word(name: String, value: ParamValue, upload: Boolean): String = value match
+    case ParamValue.Flag => quote(name)
+    case other           =>
+      val wire = Replay.wire(other)
+      val shown = if upload && wire.startsWith(UploadMark) then UploadMark + wire else wire
+      if Plain.matches(name) then s"$name=${quote(shown)}" else quote(s"$name=$shown")
+
+  /** The text as one word of a POSIX shell: as it is when it is plain, in single quotes when it
+    * holds no control character, else in dollar-single quotes (`$'a\nb'`), so a word stays on one
+    * line.
+    */
+  private def quote(text: String): String =
+    if text.isEmpty || Plain.matches(text) then text
+    else if !text.exists(_.isControl) then "'" + text.replace("'", "'\\''") + "'"
+    else
+      "$'" + text.flatMap {
+        case '\\'             => "\\\\"
+        case '\''             => "\\'"
+        case '\n'             => "\\n"
+        case '\t'             => "\\t"
+        case '\r'             => "\\r"
+        case c if c.isControl => f"\\u${c.toInt}%04x"
+        case c                => c.toString
+      } + "'"

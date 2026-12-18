@@ -4,7 +4,8 @@ import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
-import ua.org.wikimedia.mediawiki4s.bots.{Site, StopSignal}
+import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 
 /** The applier under a stop: a unit of writes started runs to its end, with the follow-ups that
   * cover what the bot itself just did; no other unit starts.

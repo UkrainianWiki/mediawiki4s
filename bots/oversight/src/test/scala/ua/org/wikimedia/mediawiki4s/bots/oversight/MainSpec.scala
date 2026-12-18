@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.collection.mutable
+import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 
 /** The console's edge: whatever leaves the run is printed masked, never by the JVM's handler. */
 class MainSpec extends AnyFlatSpec with Matchers:
@@ -24,5 +25,21 @@ class MainSpec extends AnyFlatSpec with Matchers:
   it should "pass a run's own exit code through and print nothing" in {
     val lines = mutable.Buffer.empty[String]
     Main.guarded(ExitCode.Usage, lines += _) shouldBe ExitCode.Usage
+    lines shouldBe empty
+  }
+
+  "Main's options" should "print a usage error with its suggestion and the usage, and exit 2" in {
+    val lines = mutable.Buffer.empty[String]
+    val read = Main.options(Vector("--acount", "1 Example Street"), lines += _)
+    read.left.map(_.code) shouldBe Left(ExitStatus.Usage.code)
+    lines.head shouldBe "unknown option --acount, did you mean --account?"
+    lines.tail shouldBe Seq(Options.Usage)
+    lines.mkString("\n") should not include "Example Street"
+  }
+
+  it should "give the options and print nothing when they are well formed" in {
+    val lines = mutable.Buffer.empty[String]
+    val args = Vector("--account", "ExampleVandal", "--site", "a=http://localhost:8080/api.php")
+    Main.options(args, lines += _).map(_.account) shouldBe Right("ExampleVandal")
     lines shouldBe empty
   }

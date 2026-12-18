@@ -1,6 +1,6 @@
 # Compatibility
 
-This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia` and `-apidocs`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
+This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia`, `-apidocs` and `-cli`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
 
 ## Versions
 
@@ -33,6 +33,10 @@ These wait for a breaking version: a removed or renamed module, method or enum c
 - What a wiki answers.
 - `codegen`, `apidocsGen`, `smoke`, `examples`, the bots under `bots/` and the layout of `snapshots/`.
 - In `mediawiki4s-apidocs`: the layout of the docs resource (`docs.json`), the exact text a snippet is written in (a snippet, with `Snippet.Prelude` and the imports its header names, compiles against the generated classes of the same version and builds the same request, with these exceptions: by default (`SnippetOptions.Default`, or any options with `redactSecrets`) the value of a secret or sensitive parameter, one `ApiRequest.isSecret` names or the docs mark `sensitive`, is written as `"<redacted>"`, so the snippet no longer sends it; the request's file parts are left out; a name given more than once keeps its last value; and an action the docs do not know is written as a plain `ApiRequest`, without `toRequest`'s post, write and token type. Its layout and comments may change), the text of the help (it follows the wiki's messages and changes with a snapshot refresh) and the order of the findings.
+
+## The command-line layer and `mwx`
+
+`mediawiki4s-cli` is published and its Scala API is the package `cli` (`Terminal`, `Masking`, `Span`, `CtrlC`, `StopSignal`, `ExitStatus`, `HelpLayout`, `Suggest`, `Completion`, `Shell`, `UsageError`), under the binary rule above. The package `cli.mwx` is the tool itself, and only two of its definitions are public: `Main` (the main class `cs launch` starts) and `Mwx.run`, which runs a command line on a backend and gives its lines and its `ExitStatus`; their signatures are under the binary rule. Everything else in `cli.mwx` (`Run`, `CommandLine`, `Options`, `Facts`, `Io`, …) is `private[mediawiki4s]`, the program's implementation, which neither gate checks (see "Versions"). The `mwx` command line (its options, words, output formats, exit statuses and the text of its messages, help and resume tokens) is not promised before 1.0 and may change in any release, whether it is started by `Main` or by `Mwx.run`; the same holds for the completion stubs it writes.
 
 ## Platforms
 

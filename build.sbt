@@ -24,6 +24,7 @@ val Fs2Version = "3.13.0"
 val ZioVersion = "2.1.25"
 val PekkoVersion = "1.1.3"
 val OxVersion = "1.1.3"
+val DeclineVersion = "2.6.2"
 
 // Live-API tests (Integration) and disposable-container tests (Container) run only on request.
 lazy val integrationSettings = Seq(
@@ -270,7 +271,15 @@ lazy val apidocsGen = project
 // Unpublished: the snippets of the README and the migration guide, compiled and never run.
 lazy val examples = project
   .in(file("examples"))
-  .dependsOn(core % "compile->compile;test->test", cats, extWikibase, extWikimedia, apidocs)
+  .dependsOn(
+    core % "compile->compile;test->test",
+    cats,
+    extWikibase,
+    extWikimedia,
+    apidocs,
+    // MwxReadmeSpec runs the tool on cli's recording streams
+    cli % "compile->compile;test->test"
+  )
   .settings(
     compatNotPublished,
     styleChecks,
@@ -325,11 +334,34 @@ lazy val botsChecks = Seq(
   Test / scalacOptions -= "-Wtostring-interpolated"
 )
 
+// The reusable command-line layer (terminal, masking, signals, exit statuses) and the mwx tool, a raw
+// API explorer with troubleshooting tools; direct style on Wiki[Identity].
+lazy val cli = project
+  .in(file("cli"))
+  .dependsOn(core % "compile->compile;test->test", apidocs, extWikibase, extWikimedia)
+  .settings(
+    compatSettings,
+    integrationSettings,
+    styleChecks,
+    name := "mediawiki4s-cli",
+    description := "Command-line layer and the mwx tool for the MediaWiki API, on mediawiki4s",
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.cli.mwx.Main"),
+    // SuggestLocaleSpec changes the JVM's default locale: the specs run in a JVM of their own, one
+    // suite after another, started in the locale of sbt's JVM.
+    Test / fork := true,
+    Test / javaOptions ++= Seq("user.language", "user.country")
+      .flatMap(key => sys.props.get(key).map(value => s"-D$key=$value")),
+    libraryDependencies ++= Seq(
+      "com.monovore" %% "decline" % DeclineVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
 // The unpublished bots: shared helpers, and the oversight bot, which reads and writes global accounts
 // through the Wikimedia pack. Nothing published depends on them.
 lazy val botsCommon = project
   .in(file("bots/common"))
-  .dependsOn(core % "compile->compile;test->test", ox)
+  .dependsOn(core % "compile->compile;test->test", ox, cli)
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -342,7 +374,7 @@ lazy val botsCommon = project
 
 lazy val botsOversight = project
   .in(file("bots/oversight"))
-  .dependsOn(botsCommon % "compile->compile;test->test", extWikimedia)
+  .dependsOn(botsCommon % "compile->compile;test->test", cli, extWikimedia)
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -378,6 +410,7 @@ lazy val root = project
     extWikimedia,
     apidocs,
     apidocsGen,
+    cli,
     codegen,
     examples,
     bots

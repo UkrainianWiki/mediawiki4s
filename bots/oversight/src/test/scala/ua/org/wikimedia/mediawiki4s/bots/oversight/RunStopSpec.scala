@@ -9,7 +9,8 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.bots.{OpenSite, Site, StopSignal}
+import ua.org.wikimedia.mediawiki4s.bots.{OpenSite, Site}
+import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
 
 /** A run the operator stops (Ctrl-C inside a write window, [[StopSignal]]): the writes started end,

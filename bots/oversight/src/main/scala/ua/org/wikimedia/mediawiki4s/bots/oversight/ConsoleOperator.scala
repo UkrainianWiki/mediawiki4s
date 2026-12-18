@@ -4,7 +4,7 @@ import java.util.Locale
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.bots.Terminal
+import ua.org.wikimedia.mediawiki4s.cli.Terminal
 
 /** The [[Operator]] on a console: every question a prompt, every event and the result lines of
   * text. What it prints is the bot's own text: wiki ids, numeric ids, counts, part and reason
