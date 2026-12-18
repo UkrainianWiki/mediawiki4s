@@ -49,6 +49,9 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers:
 
   private val Usage = 2
   private val Refused = 1
+
+  /** The status of a scan's up refused over a leftover project: nothing was started. */
+  private val Leftover = 3
   private val ScanCompose =
     "docker compose -p mediawiki4s-version-scan -f docker/mediawiki/compose.yml --profile more"
 
@@ -121,10 +124,24 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers:
       "--version",
       "1.35"
     )
-    result.exit shouldBe Refused
+    result.exit shouldBe Leftover
     result.stderr shouldBe "mediawiki-container: a scan container is left from an earlier " +
       "run: run scripts/mediawiki-container.sh --scan down\n"
     result.stdout should not include ("down")
+    result.stdout should not include (" up -d")
+  }
+
+  it should "refuse to start when it cannot list the scan project" in {
+    val result = traceWith(
+      Map("MEDIAWIKI4S_CONTAINER_TRACE_FAIL" -> "ps -a -q"),
+      "--scan",
+      "up",
+      "--version",
+      "1.35"
+    )
+    result.exit shouldBe Refused
+    result.stderr shouldBe "mediawiki-container: cannot list the containers of the scan " +
+      "project mediawiki4s-version-scan\n"
     result.stdout should not include (" up -d")
   }
 

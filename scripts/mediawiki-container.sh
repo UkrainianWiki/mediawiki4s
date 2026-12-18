@@ -11,6 +11,7 @@
 #   --scan         the version scan's wiki instead: the compose project mediawiki4s-version-scan,
 #                  one wiki (ExampleWiki) on the loopback port MEDIAWIKI4S_SCAN_PORT (8090); up
 #                  refuses to start while that project has a container left from an earlier run
+#                  (exit status 3: nothing was started) or cannot be listed (exit status 1)
 #   --version {v}  (up only) the MediaWiki version, 1.27 to 1.48: the image mediawiki:{v}, or for
 #                  1.48 the local mediawiki4s-scan/mediawiki:1.48 (scripts/version-scan.sh image);
 #                  without it the image is MEDIAWIKI4S_CONTAINER_IMAGE, else mediawiki:1.43
@@ -28,6 +29,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TRACE="${MEDIAWIKI4S_CONTAINER_TRACE:-}"
+# The status of a scan's up refused over a leftover project.
+LEFTOVER=3
 if [ -n "$TRACE" ]; then exec 3>&1; fi
 
 usage() {
@@ -174,11 +177,18 @@ install() {
 }
 
 # A scan's up starts only on an empty project: a container left by an earlier run (perhaps kept
-# for inspection, perhaps of another version) is never removed or reused here.
+# for inspection, perhaps of another version) is never removed or reused here. A project that
+# cannot be listed is refused too, and a leftover gets a status of its own, LEFTOVER, so a caller
+# knows that nothing was started.
 refuse_leftover() {
-  if [ -n "$(compose ps -a -q)" ]; then
-    echo "mediawiki-container: a scan container is left from an earlier run: run $SELF down" >&2
+  local ids
+  if ! ids="$(compose ps -a -q)"; then
+    echo "mediawiki-container: cannot list the containers of the scan project $PROJECT" >&2
     exit 1
+  fi
+  if [ -n "$ids" ]; then
+    echo "mediawiki-container: a scan container is left from an earlier run: run $SELF down" >&2
+    exit "$LEFTOVER"
   fi
 }
 

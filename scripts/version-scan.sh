@@ -27,6 +27,8 @@ ALL_VERSIONS=(1.27 1.28 1.29 1.30 1.31 1.32 1.33 1.34 1.35 1.36 1.37 1.38 1.39 1
 RESPONSE_VERSIONS=(1.27 1.31 1.35 1.39 1.43 1.47 1.48)
 
 CONTAINER=scripts/mediawiki-container.sh
+# The status of the container script's --scan up refused over a leftover project (nothing started).
+UP_LEFTOVER=3
 SCAN_PROJECT=mediawiki4s-version-scan
 OUTPUT="$ROOT/target/version-scan"
 # How much of a failed up's stderr is kept in up-failed.txt.
@@ -68,9 +70,15 @@ known_version() {
 }
 
 # Stops the whole invocation while the scan's project has a container: one left by an earlier
-# run (perhaps kept for inspection) is never removed here, and an up over it would be refused.
+# run (perhaps kept for inspection) is never removed here, and an up over it would be refused. A
+# project that cannot be listed stops it too.
 refuse_leftover() {
-  if [ -n "$(docker compose -p "$SCAN_PROJECT" -f docker/mediawiki/compose.yml --profile more ps -a -q)" ]; then
+  local ids
+  if ! ids="$(docker compose -p "$SCAN_PROJECT" -f docker/mediawiki/compose.yml --profile more ps -a -q)"; then
+    echo "version-scan: cannot list the containers of the scan project $SCAN_PROJECT" >&2
+    exit 1
+  fi
+  if [ -n "$ids" ]; then
     echo "version-scan: a scan container is left from an earlier run: run $CONTAINER --scan down" >&2
     exit 1
   fi
@@ -104,17 +112,27 @@ digests={{join .RepoDigests " "}}'
 # 1 when a step failed; the outputs say which. It runs as the condition of an if, where errexit is
 # off, so each step checks its own status.
 request_version() {
-  local v="$1" out="$OUTPUT/$1" err url status=0
+  local v="$1" out="$OUTPUT/$1" err url status=0 up_status=0
   local f
+  # Every earlier version was taken down; check again before anything of this version is removed.
+  refuse_leftover
   for f in "${REQUEST_FILES[@]}"; do rm -rf "${out:?}/$f"; done
   mkdir -p "$out"
-  # Every earlier version was taken down; check again, so an up is never refused for a leftover.
-  refuse_leftover
   err="$(mktemp)"
   echo "version-scan: $v: up"
   STARTED=1
   # up's stdout goes on to ours; its stderr is shown and kept for up-failed.txt.
-  if ! { "$CONTAINER" --scan up --version "$v" 2>&1 1>&3 3>&- | tee "$err" >&2; } 3>&1; then
+  { "$CONTAINER" --scan up --version "$v" 2>&1 1>&3 3>&- | tee "$err" >&2; } 3>&1 ||
+    up_status=$?
+  if [ "$up_status" -eq "$UP_LEFTOVER" ]; then
+    # A container appeared after the check: up started nothing, so nothing is taken down or
+    # recorded, and the run stops.
+    STARTED=""
+    rm -f "$err"
+    echo "version-scan: $v: up refused a leftover scan container; the run stops" >&2
+    exit 1
+  fi
+  if [ "$up_status" -ne 0 ]; then
     # The pull's progress, a line per image layer and step, would fill the kept lines.
     { grep -Ev "$PULL_PROGRESS" "$err" || true; } | tail -n "$UP_FAILED_LINES" > "$out/up-failed.txt"
     rm -f "$err"
