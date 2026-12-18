@@ -177,11 +177,10 @@ keys that prop values newer than 1.43 bring, as `target/version-scan/shapes.md` 
   - `object NewerValues`.
   - `final case class NewerValue(value: String, refused: Map[Reader, String], keys: Vector[String])`.
   - `def split(observation: Observation): (rated: Observation, newerRefusals: Vector[Refusal])`, a
-    named tuple: the refusals whose shape is `NewerPropValue` taken out.
+    named tuple: `rated` is the observation without the answers and refusals whose shape is
+    `NewerPropValue`; `newerRefusals` are those refusals.
   - `def of(newer: Vector[String], newerRefusals: Seq[Refusal], observed: Observed): Vector[NewerValue]`.
     `keys` are the shown paths whose `presentWith` contains the value, sorted.
-  - `def unrated(failing: Vector[Finding], observed: Observed, newer: Set[String]): Vector[Finding]`:
-    drops each `Finding.Unread` whose path's `presentWith` is non-empty and a subset of `newer`.
   - `def write(file: Path, paraminfo: Boolean, modules: Map[String, Vector[NewerValue]]): Unit`.
     The layout is `{"paraminfo": bool, "modules": {path: [{"value", "refused": {reader: code}, "keys": [...]}]}}`,
     modules and values sorted, through `ScanJson.write`'s formatting.
@@ -193,9 +192,7 @@ keys that prop values newer than 1.43 bring, as `target/version-scan/shapes.md` 
     `newerRefusals` the second.
   - `"of" should "give each value's refusal codes by reader and the keys it brought"`, including a
     value refused for all three readers: `refused` has three entries and `keys` is empty.
-  - `"unrated" should "drop an Unread finding that only newer values bring, and keep the others"`.
-    A path with `presentWith = Set("tempexpired")` and newer `Set("tempexpired")` is dropped. One
-    with `Set("tempexpired", "blockinfo")` is kept, and so is any other finding kind.
+  - `"split" should "take out the newer values' answers too, so the rated observation is what it was without them"`.
   - `"write" should "write sorted modules and values, and the paraminfo flag"`: the exact JSON text
     for two modules, the second given first.
 
@@ -204,10 +201,11 @@ keys that prop values newer than 1.43 bring, as `target/version-scan/shapes.md` 
 - [ ] **Step 3: Implement `NewerValues`.** Then wire `ScanOracle`:
   - `scan` builds `Observer.forScan(readers, ScanPropValues.newer(directory))`; pass `directory`
     in.
-  - `judged` splits the observation before `OracleRun.judge`. It gives `judge` the `rated`
-    observation, but with the answers unchanged, so the newer answers still feed `Observed`.
-  - It applies `unrated` to the run's `verdict.failing`, and keeps the module's `NewerValue`s in
-    the `Judged`.
+  - `judged` splits the observation and gives `OracleRun.judge` the `rated` one, so the module's
+    verdict is exactly what it would be without the newer values (ruling of the pre-flight scan).
+    It then replaces the run's `observed` with `Observed(module.path, module.rows, all answers,
+    seeded, module.maps)`, so the module files and schemas carry the newer values' keys, and keeps
+    the module's `NewerValue`s (from that `Observed`) in the `Judged`.
   - After `OracleRun.report` (which clears `response-oracle/`), `NewerValues.write` writes
     `response-oracle/newer-values.json`, with `paraminfo = ScanPropValues.available(directory)`.
   - A blocked run writes no file, since the folder is removed.
