@@ -13,6 +13,13 @@
 #           with the next one. It refuses to start while the scan's compose project has a
 #           container left from an earlier run, and takes down only the containers its own up
 #           started. Anonymous: no env is evaluated. Exits 1 when any version failed.
+#   response [{version}…]
+#           the response layer of each version given (every version of RESPONSE_VERSIONS when
+#           none is), one at a time on a fresh scan container as request does (its setup findings,
+#           image and up-failed.txt alike): the response oracle's reporting mode (ScanOracle) into
+#           target/version-scan/{version}/response.json and response-oracle/. The container's env,
+#           which holds its passwords, is evaluated in a subshell around that one sbt only, and
+#           never printed or saved. Exits 1 when any version failed.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -23,7 +30,6 @@ IMAGE=mediawiki4s-scan/mediawiki:1.48
 # The minor versions of the request layer, and those of the response layer.
 ALL_VERSIONS=(1.27 1.28 1.29 1.30 1.31 1.32 1.33 1.34 1.35 1.36 1.37 1.38 1.39 1.40 1.41 1.42
   1.43 1.44 1.45 1.46 1.47 1.48)
-# shellcheck disable=SC2034 # read by the response layer's command
 RESPONSE_VERSIONS=(1.27 1.31 1.35 1.39 1.43 1.47 1.48)
 
 CONTAINER=scripts/mediawiki-container.sh
@@ -38,6 +44,8 @@ PULL_PROGRESS='^ [0-9a-f]{12} '
 # The request layer's files of a version, removed before the version runs again.
 REQUEST_FILES=(paraminfo up-failed.txt setup-findings.tsv image.txt request-diff.json
   request-probe.json)
+# The response layer's files of a version, removed before the version runs again.
+RESPONSE_FILES=(response.json response-oracle up-failed.txt)
 
 image() {
   # shellcheck source=/dev/null
@@ -60,11 +68,12 @@ image_of() {
   if [ "$1" = 1.48 ]; then echo "$IMAGE"; else echo "mediawiki:$1"; fi
 }
 
-# Whether a version is one of ALL_VERSIONS.
-known_version() {
-  local v
-  for v in "${ALL_VERSIONS[@]}"; do
-    if [ "$v" = "$1" ]; then return 0; fi
+# Whether a version (the first argument) is one of the others.
+one_of() {
+  local v wanted="$1"
+  shift
+  for v in "$@"; do
+    if [ "$v" = "$wanted" ]; then return 0; fi
   done
   return 1
 }
@@ -108,16 +117,13 @@ digests={{join .RepoDigests " "}}'
   fi
 }
 
-# One version: up, the findings and the image, the crawl, the diff and the probe, down. Returns
-# 1 when a step failed; the outputs say which. It runs as the condition of an if, where errexit is
-# off, so each step checks its own status.
-request_version() {
-  local v="$1" out="$OUTPUT/$1" err url status=0 up_status=0
-  local f
-  # Every earlier version was taken down; check again before anything of this version is removed.
-  refuse_leftover
-  for f in "${REQUEST_FILES[@]}"; do rm -rf "${out:?}/$f"; done
-  mkdir -p "$out"
+# Starts a version's scan container and records its setup findings and image; sets URL to its
+# endpoint. Returns 1 when up failed (up-failed.txt written, the container taken down) or the
+# findings, the image or the endpoint could not be read (taken down). It runs inside the condition
+# of an if, where errexit is off, so each step checks its own status.
+URL=""
+start_version() {
+  local v="$1" out="$OUTPUT/$1" err up_status=0
   err="$(mktemp)"
   echo "version-scan: $v: up"
   STARTED=1
@@ -143,15 +149,35 @@ request_version() {
   rm -f "$err"
   if ! "$CONTAINER" --scan findings > "$out/setup-findings.tsv" ||
     ! image_facts "$(image_of "$v")" > "$out/image.txt" ||
-    ! url="$("$CONTAINER" --scan url)"; then
+    ! URL="$("$CONTAINER" --scan url)"; then
     echo "version-scan: $v: the findings, the image or the endpoint could not be read" >&2
     down_started
     return 1
   fi
+}
+
+# Removes a version's earlier files of one layer (the names after the version) once no leftover
+# container is in the way, and makes its folder.
+clear_version() {
+  local out="$OUTPUT/$1" f
+  shift
+  # Every earlier version was taken down; check again before anything of this version is removed.
+  refuse_leftover
+  for f in "$@"; do rm -rf "${out:?}/$f"; done
+  mkdir -p "$out"
+}
+
+# One version of the request layer: up, the findings and the image, the crawl, the diff and the
+# probe, down. Returns 1 when a step failed; the outputs say which. It runs as the condition of an
+# if, where errexit is off, so each step checks its own status.
+request_version() {
+  local v="$1" status=0
+  clear_version "$v" "${REQUEST_FILES[@]}"
+  start_version "$v" || return 1
   # The crawl and the probe take the endpoint as their argument: neither reads
   # MEDIAWIKI4S_CONTAINER_URL, which after the container's env names the everyday wiki.
-  if ! sbt "codegen/run scan-crawl $v $url" "codegen/run scan-diff $v" \
-    "core/Test/runMain ua.org.wikimedia.mediawiki4s.oracle.scan.ProbeRequests $v $url"; then
+  if ! sbt "codegen/run scan-crawl $v $URL" "codegen/run scan-diff $v" \
+    "core/Test/runMain ua.org.wikimedia.mediawiki4s.oracle.scan.ProbeRequests $v $URL"; then
     echo "version-scan: $v: the crawl, the diff or the probe failed" >&2
     status=1
   fi
@@ -159,12 +185,40 @@ request_version() {
   return "$status"
 }
 
-request() {
-  local versions=("$@") v failed=()
-  if [ "${#versions[@]}" -eq 0 ]; then versions=("${ALL_VERSIONS[@]}"); fi
-  for v in "${versions[@]}"; do
-    if ! known_version "$v"; then
-      echo "version-scan: $v is not a version of the scan (1.27 to 1.48)" >&2
+# One version of the response layer: up, the findings and the image, the oracle's reporting
+# mode, down. The container's env is evaluated only inside the subshell that runs sbt; a failed
+# env stops that subshell before sbt starts. Runs as the condition of an if, as request_version.
+response_version() {
+  local v="$1" status=0
+  clear_version "$v" "${RESPONSE_FILES[@]}"
+  start_version "$v" || return 1
+  if ! (
+    scan_env="$("$CONTAINER" --scan env)" || exit 1
+    eval "$scan_env"
+    unset scan_env
+    MEDIAWIKI4S_SCAN_VERSION="$v" sbt \
+      "core/Test/runMain ua.org.wikimedia.mediawiki4s.oracle.scan.ScanOracle $URL"
+  ); then
+    echo "version-scan: $v: the env or the oracle's reporting mode failed" >&2
+    status=1
+  fi
+  down_started
+  return "$status"
+}
+
+# Checks each version against the layer's list (exit 2 for one outside it), then refuses a
+# leftover and sets the traps; the versions to run are in VERSIONS.
+VERSIONS=()
+prepare() {
+  local layer="$1" v
+  shift
+  local -n known="$1"
+  shift
+  VERSIONS=("$@")
+  if [ "${#VERSIONS[@]}" -eq 0 ]; then VERSIONS=("${known[@]}"); fi
+  for v in "${VERSIONS[@]}"; do
+    if ! one_of "$v" "${known[@]}"; then
+      echo "version-scan: $v is not a version of the $layer layer (${known[*]})" >&2
       exit 2
     fi
   done
@@ -172,15 +226,26 @@ request() {
   trap down_started EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
-  sbt Test/compile codegen/compile \
-    "core/Test/runMain ua.org.wikimedia.mediawiki4s.oracle.scan.ExportBindingRequests"
-  for v in "${versions[@]}"; do
+}
+
+# Builds the 1.48 image when VERSIONS holds 1.48.
+image_if_needed() {
+  local v
+  for v in "${VERSIONS[@]}"; do
     if [ "$v" = 1.48 ]; then
       image
-      break
+      return 0
     fi
   done
-  for v in "${versions[@]}"; do
+}
+
+request() {
+  local v failed=()
+  prepare request ALL_VERSIONS "$@"
+  sbt Test/compile codegen/compile \
+    "core/Test/runMain ua.org.wikimedia.mediawiki4s.oracle.scan.ExportBindingRequests"
+  image_if_needed
+  for v in "${VERSIONS[@]}"; do
     if ! request_version "$v"; then failed+=("$v"); fi
   done
   if [ "${#failed[@]}" -gt 0 ]; then
@@ -189,8 +254,22 @@ request() {
   fi
 }
 
+response() {
+  local v failed=()
+  prepare response RESPONSE_VERSIONS "$@"
+  sbt Test/compile
+  image_if_needed
+  for v in "${VERSIONS[@]}"; do
+    if ! response_version "$v"; then failed+=("$v"); fi
+  done
+  if [ "${#failed[@]}" -gt 0 ]; then
+    echo "version-scan: failed: ${failed[*]}" >&2
+    exit 1
+  fi
+}
+
 usage() {
-  echo "usage: scripts/version-scan.sh image | request [{version}…]" >&2
+  echo "usage: scripts/version-scan.sh image | request [{version}…] | response [{version}…]" >&2
   exit 2
 }
 
@@ -202,6 +281,10 @@ case "${1:-}" in
   request)
     shift
     request "$@"
+    ;;
+  response)
+    shift
+    response "$@"
     ;;
   *) usage ;;
 esac

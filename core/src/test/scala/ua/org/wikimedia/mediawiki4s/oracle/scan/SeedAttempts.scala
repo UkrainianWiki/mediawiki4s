@@ -122,7 +122,7 @@ final class SeedAttempts private (tolerant: Boolean, log: Option[ExchangeLog]):
       catch
         case NonFatal(error) =>
           // The thread's last exchange is the step's only when the step sent it.
-          val exchange = log.flatMap(_.last).filterNot(last => before.exists(_ eq last))
+          val exchange = log.flatMap(_.since(before))
           val gap = SeedGap(
             states.toVector,
             step,

@@ -47,8 +47,9 @@ import ua.org.wikimedia.mediawiki4s.{ApiError, ContainerWiki, Wiki}
   * @param attempts
   *   how a failed step is taken: strictly (the failure ends the seeding, the response oracle's
   *   mode), or skipped and recorded as a gap in [[Seeded.gaps]] (a version scan's). Each state's
-  *   writes and its title's log entries are one step, named after the state; the shared steps
-  *   ([[PurgeLinksStep]], [[AwaitPurgeStep]], [[AwaitIndexStep]], [[ChangesStep]]) name no state.
+  *   writes are one step, named after the state, and the reads of its titles' log entries another
+  *   ([[Seeder.logsStep]], `{state} logs`); the shared steps ([[PurgeLinksStep]],
+  *   [[AwaitPurgeStep]], [[AwaitIndexStep]], [[ChangesStep]]) name no state.
   */
 final class Seeder(
     admin: Wiki[Identity],
@@ -215,7 +216,10 @@ final class Seeder(
     val pageTitles = written.titles.keys.toVector
     attempts.attempt(PurgeLinksStep)(purgeLinks(pageTitles))
     val logs = joined(pageTitles.map { title =>
-      ofState(written.titles(title))(logsOf(written.titles)(title))
+      val state = written.titles(title)
+      attempts
+        .attempt(logsStep(state), state)(logsOf(written.titles)(title))
+        .getOrElse(Made.empty)
     })
     val withoutPages = Vector(
       titled(Missing, page("Missing")),
@@ -616,6 +620,11 @@ object Seeder:
   val AwaitPurgeStep = "await purge"
   val AwaitIndexStep = "await index"
   val ChangesStep = "changes"
+
+  /** The step that reads a state's log entries by title, apart from the state's own writes, so that
+    * a gap of either is told by its step.
+    */
+  def logsStep(state: StateId): String = s"${state.name} logs"
 
   /** The edit summary and the log reason of every seeded write. */
   val Summary = "Response oracle seed"

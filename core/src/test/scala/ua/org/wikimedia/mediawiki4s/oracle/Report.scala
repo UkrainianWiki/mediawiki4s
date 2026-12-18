@@ -146,7 +146,8 @@ object Report:
     case f: Finding.Refused           => s"${f.reader} ${f.shape}"
     case f: Finding.StaleRefusal      => s"${f.entry.reader} ${f.entry.shape}"
 
-  private def describe(finding: Finding): String = finding match
+  /** The finding as one line of the summary: its module, label and path, and what differs. */
+  private[oracle] def describe(finding: Finding): String = finding match
     case f: Finding.PlainOmitted =>
       s"${f.module}: ${f.label}: ${f.path.show} is required but a row of '${f.state.name}' lacked it for ${f.reader}"
     case f: Finding.OptionNeverAbsent =>

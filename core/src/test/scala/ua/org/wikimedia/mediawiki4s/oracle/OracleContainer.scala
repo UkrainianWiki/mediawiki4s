@@ -56,6 +56,12 @@ object OracleContainer:
     * seeding are not steps: their failure is thrown.
     */
   def seed(backend: Backend[Identity], attempts: SeedAttempts): Seeded =
+    seeder(backend, attempts).seed(Seeder.runId(Instant.now, Random()))
+
+  /** The seeder of [[seed]], its accounts logged in on `backend`: a failed login is thrown, before
+    * anything is seeded.
+    */
+  def seeder(backend: Backend[Identity], attempts: SeedAttempts): Seeder =
     val anonymous = Wiki(ContainerWiki.config.copy(anonymousWrites = true), backend)
     Seeder(
       admin(backend),
@@ -64,7 +70,7 @@ object OracleContainer:
       loggedIn(backend, ContainerWiki.oracleBlocked),
       loggedIn(backend, ContainerWiki.oracleHidden),
       attempts
-    ).seed(Seeder.runId(Instant.now, Random()))
+    )
 
   /** The three readers: a wiki that never logged in, the sysop `ExamplePatroller` (bot password)
     * and the oversighter `ExampleAdmin` ([[admin]]).

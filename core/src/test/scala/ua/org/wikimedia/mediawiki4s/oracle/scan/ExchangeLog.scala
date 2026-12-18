@@ -42,6 +42,12 @@ final class ExchangeLog(delegate: Backend[Identity])
   /** The latest exchange of the calling thread; None before its first. */
   def last: Option[Exchange] = latest.get
 
+  /** The latest exchange of the calling thread when it is not `before` (compared by reference): the
+    * one a step sent, given what [[last]] held when the step began; None when it sent nothing.
+    */
+  def since(before: Option[Exchange]): Option[Exchange] =
+    last.filterNot(sent => before.exists(_ eq sent))
+
   def send[T](request: GenericRequest[T, Any & Effect[Identity]]): Response[T] =
     val method = request.method.method
     val sent = Evidence.params(ExchangeLog.params(request))
@@ -61,7 +67,7 @@ object ExchangeLog:
   private val FormType = MediaType.ApplicationXWwwFormUrlencoded.toString
 
   /** The query's parameters, then the form body's or the multipart body's text parts, in order. */
-  private def params(request: GenericRequest[?, ?]): Vector[(String, String)] =
+  private[oracle] def params(request: GenericRequest[?, ?]): Vector[(String, String)] =
     val query = request.uri.paramsSeq.toVector
     val body = request.body match
       case StringBody(text, encoding, _) if form(request) => formParams(text, encoding)
