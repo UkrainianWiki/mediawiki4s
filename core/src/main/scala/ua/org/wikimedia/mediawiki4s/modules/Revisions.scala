@@ -134,13 +134,15 @@ object Revisions:
   /** Some part of the revision is suppressed (`suppressed`), not merely deleted. The server sends
     * `true` only when it also sent a hidden flag (`userhidden`, `commenthidden`, `sha1hidden` or
     * `texthidden`) for a prop that was requested, and the revision is restricted
-    * (`ApiQueryRevisionsBase::extractRevisionInfo`); it never sends `false`, so a revision without
-    * it reads `false` and the field is never absent. Selected alone it asks for `user`.
+    * (`ApiQueryRevisionsBase::extractRevisionInfo`): `anyHidden` is set by `user`, `userid`,
+    * `sha1`, `comment` and `parsedcomment` when their part is deleted, and by `content` or
+    * `slotsha1` when the text is deleted. It never sends `false`, so a revision without it reads
+    * `false` and the field is never absent. Selected alone it asks for `user`.
     */
   val suppressed: Fields["suppressed" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag(
       "suppressed",
-      Gate.anyOf("user", "userid", "sha1", "comment", "parsedcomment", "content")
+      Gate.anyOf("user", "userid", "sha1", "slotsha1", "comment", "parsedcomment", "content")
     )
 
   /** Every slot that was sent, by role; empty when there are none. All roles need
