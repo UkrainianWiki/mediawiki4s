@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
-import java.util.Locale
 
 import scala.util.Try
 
@@ -81,22 +80,25 @@ private[mediawiki4s] object Redact:
   /** A JSON value with every secret value as `<redacted>`, keeping every key and their order. A key
     * that is a secret by name (`ApiRequest.isSecret`) makes everything under it secret, at any
     * depth: a scalar (a string, a number, a boolean) there is hidden, an object or a list walked, a
-    * list's elements held by the list's key. Under a secret key one thing is shown: the scalar
-    * value of a key that describes an input, one of AuthManager's field keys exactly as it spells
-    * them ([[Describing]]: `type`, `label`, `help`, `optional`, `sensitive`, `skippable`), so the
-    * description of `authmanagerinfo`'s `password` field reads, its `value` does not, and a name a
-    * person chose that only looks like one (`Help`, `Prototype`, a user name in a map) stays
-    * hidden. Outside a secret key, a key ending in `type` but not in `retype` (`tokentype`, in any
-    * case) that holds a scalar names a kind of token and is not itself a secret. `null` hides
-    * nothing and is kept. The rows of a read and the bodies of a trace go through it.
+    * list's elements held by the list's key. Under a secret key one thing is shown: inside an
+    * AuthManager field descriptor ([[fieldDescriptor]]: an object whose `type` is one of
+    * AuthManager's field types and that has a `label`), the scalar values of its description keys
+    * ([[Describing]], exactly so spelt), so the description of `authmanagerinfo`'s `password` field
+    * reads and its `value` does not; any other object under a secret key shows nothing. Outside a
+    * secret key, `tokentype` (exactly so) holding a scalar names a kind of token and is shown;
+    * every other secret name is a secret key. `null` hides nothing and is kept. The rows of a read
+    * and the bodies of a trace go through it.
     */
   def json(value: ujson.Value): ujson.Value = json(value, secret = false)
 
   private def json(value: ujson.Value, secret: Boolean): ujson.Value = value match
-    case ujson.Obj(items) =>
+    case obj @ ujson.Obj(items) =>
+      val descriptor = secret && fieldDescriptor(obj)
       // Through an iterator: the map of `items` would not keep the keys' order.
       ujson.Obj.from(items.iterator.map { (key, inner) =>
-        val shown = if secret then describing(key, inner) else !secretKey(key, inner)
+        val shown =
+          if secret then descriptor && Describing(key) && !isContainer(inner)
+          else !secretKey(key, inner)
         key -> json(inner, !shown)
       })
     case ujson.Arr(items) => ujson.Arr.from(items.map(json(_, secret)))
@@ -108,31 +110,30 @@ private[mediawiki4s] object Redact:
     case _: ujson.Obj | _: ujson.Arr => true
     case _                           => false
 
-  /** The keys whose scalar value describes an input (AuthManager's field descriptions), shown under
-    * a secret key when spelled exactly so.
-    */
+  /** The keys of an AuthManager field descriptor whose scalar values describe the input. */
   private val Describing = Set("type", "label", "help", "optional", "sensitive", "skippable")
 
-  /** A name ending so names a kind of token (`tokentype`), not a token... */
-  private val KindSuffix = "type"
+  /** AuthManager's field types (`AuthenticationRequest::getFieldInfo`), a descriptor's `type`. */
+  private val FieldTypes =
+    Set("string", "password", "select", "checkbox", "multibutton", "button", "hidden", "null")
 
-  /** ...unless it ends so: `retype`, a password typed again. */
-  private val RetypeSuffix = "retype"
+  private val TypeKey = "type"
+  private val LabelKey = "label"
 
-  /** Whether `key` names a kind (`tokentype`), not a value. */
-  private def kindName(key: String): Boolean =
-    val lower = key.toLowerCase(Locale.ROOT)
-    lower.endsWith(KindSuffix) && !lower.endsWith(RetypeSuffix)
+  /** Whether an object under a secret key is an AuthManager field descriptor: its `type` is one of
+    * [[FieldTypes]] and it has a `label`.
+    */
+  private def fieldDescriptor(obj: ujson.Obj): Boolean =
+    obj.value.get(TypeKey).flatMap(_.strOpt).exists(FieldTypes) && obj.value.contains(LabelKey)
 
-  /** Whether `key`, under a secret key, describes an input: an AuthManager key holding a scalar. */
-  private def describing(key: String, inner: ujson.Value): Boolean =
-    Describing(key) && !isContainer(inner)
+  /** The one secret name outside a secret key that names a kind of token, not a token. */
+  private val KindName = "tokentype"
 
-  /** Whether a JSON key outside a secret key is a secret by name ([[json]]'s rule): a name that
-    * names a kind (`tokentype`) is one only when it holds an object or a list.
+  /** Whether a JSON key outside a secret key is a secret by name ([[json]]'s rule): `tokentype`
+    * holding a scalar is not.
     */
   private def secretKey(key: String, inner: ujson.Value): Boolean =
-    ApiRequest.isSecret(key) && !(kindName(key) && !isContainer(inner))
+    ApiRequest.isSecret(key) && !(key == KindName && !isContainer(inner))
 
   /** A failure shown by its class alone (its message may name a request's address or values): the
     * simple name, or the full name of a class that has none (an anonymous one).

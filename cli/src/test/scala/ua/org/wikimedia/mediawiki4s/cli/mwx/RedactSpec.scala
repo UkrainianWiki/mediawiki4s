@@ -115,12 +115,15 @@ class RedactSpec extends AnyFlatSpec with Matchers:
       """"pages":[{"title":"A"}]},"list":[{"centralauthtoken":"<redacted>","n":2}],"a":"keep"}"""
   }
 
-  it should "show the value of a key that names a kind of token, any name ending in type" in {
+  it should "show the value of tokentype alone, no other name ending in type" in {
     val body = ujson.read(
       """{"tokentype":"csrf","passwordtype":"plain","TokenType":"login","csrftoken":"t1"}"""
     )
     ujson.write(Redact.json(body)) shouldBe
-      """{"tokentype":"csrf","passwordtype":"plain","TokenType":"login","csrftoken":"<redacted>"}"""
+      """{"tokentype":"csrf","passwordtype":"<redacted>","TokenType":"<redacted>",""" +
+      """"csrftoken":"<redacted>"}"""
+    ujson.write(Redact.json(ujson.read("""{"tokentype":{"value":"t1"}}"""))) shouldBe
+      """{"tokentype":{"value":"<redacted>"}}"""
   }
 
   it should "show the description of an input under a secret key, and nothing else of it" in {
@@ -153,8 +156,37 @@ class RedactSpec extends AnyFlatSpec with Matchers:
     """{"tokens":{"Type":"abcType"}}""" -> "abcType",
     """{"tokens":{"Archetype":"abcArch"}}""" -> "abcArch",
     // A secret name ending in `type` names a kind only when it holds a scalar.
-    """{"passwordtype":{"value":"T3mpKind"}}""" -> "T3mpKind"
+    """{"passwordtype":{"value":"T3mpKind"}}""" -> "T3mpKind",
+    // Outside an AuthManager field descriptor (a `type` of its field types and a `label`) no key
+    // under a secret key is a description.
+    """{"password":{"type":"x7Kind","value":"s3cr"}}""" -> "x7Kind",
+    """{"password":{"type":"password","value":"s3cr"}}""" -> "s3cr",
+    """{"password":{"type":"password","help":"s3crHelp"}}""" -> "s3crHelp",
+    """{"password":{"type":"secret","label":"s3crLabel"}}""" -> "s3crLabel",
+    """{"tokens":{"label":"s3crTok"}}""" -> "s3crTok",
+    """{"passwordtype":"s3crKind"}""" -> "s3crKind",
+    """{"TokenType":"s3crType"}""" -> "s3crType"
   )
+
+  it should "show an AuthManager field descriptor under a secret key, in every format" in {
+    val descriptor =
+      """{"fields":{"password":{"type":"password","label":"Y0ur password","help":"H3lp text",""" +
+        """"optional":false,"sensitive":true,"skippable":false,"value":"s3cr"}},""" +
+        """"tokentype":"cs7rf"}"""
+    val redacted = Redact.json(ujson.read(descriptor))
+    Output.values.foreach { output =>
+      val io = RecordingIo(terminal = false, width = 10000)
+      Formats.write(output, Iterator(redacted), io) shouldBe 1
+      val text = io.outText.mkString("\n")
+      withClue(s"${output.name}: $text: ") {
+        text should include("cs7rf")
+        // A table and a CSV show the row's scalar columns alone; JSON the nested object too.
+        if Set(Output.Json, Output.Jsonl)(output) then
+          Vector("Y0ur password", "H3lp text").foreach(shown => text should include(shown))
+        text should not include "s3cr"
+      }
+    }
+  }
 
   it should "hide every scalar at any depth under a secret key, in every format" in {
     nestedSecrets.foreach { (text, secret) =>
@@ -183,10 +215,10 @@ class RedactSpec extends AnyFlatSpec with Matchers:
 
   it should "hide the scalars of a list under a secret key, at any depth" in {
     val body = ujson.read(
-      """{"tokens":["t1",2,{"label":"shown","csrftoken":"t3","other":"t5"},["t4"]],""" +
+      """{"tokens":["t1",2,{"label":"t6","csrftoken":"t3","other":"t5"},["t4"]],""" +
         """"titles":["A"]}"""
     )
     ujson.write(Redact.json(body)) shouldBe
-      """{"tokens":["<redacted>","<redacted>",{"label":"shown","csrftoken":"<redacted>",""" +
+      """{"tokens":["<redacted>","<redacted>",{"label":"<redacted>","csrftoken":"<redacted>",""" +
       """"other":"<redacted>"},["<redacted>"]],"titles":["A"]}"""
   }
