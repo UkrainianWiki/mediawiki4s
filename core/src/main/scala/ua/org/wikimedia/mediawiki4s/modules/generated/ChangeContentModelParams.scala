@@ -130,7 +130,7 @@ object ChangeContentModelParams:
         "model",
         "enum",
         required = true,
-        values = Vector("css", "javascript", "json", "text", "wikitext"),
+        values = Vector("css", "javascript", "json", "text", "vue", "wikitext"),
         open = true
       ),
       ParamMeta("bot", "bot", "boolean"),
@@ -156,6 +156,7 @@ object ChangeContentModelParams:
     case Javascript
     case Json
     case Text
+    case Vue
     case Wikitext
     case Other(value: String)
     def wire: String = this match
@@ -164,8 +165,8 @@ object ChangeContentModelParams:
 
   object Model:
     private val wires: Array[String] =
-      Array("css", "javascript", "json", "text", "wikitext")
+      Array("css", "javascript", "json", "text", "vue", "wikitext")
     val known: Vector[Model] =
-      Vector(Css, Javascript, Json, Text, Wikitext)
+      Vector(Css, Javascript, Json, Text, Vue, Wikitext)
     def of(value: String): Model =
       known.find(_.wire == value).getOrElse(Other(value))

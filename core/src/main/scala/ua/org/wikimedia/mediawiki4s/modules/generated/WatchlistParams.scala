@@ -130,6 +130,14 @@ final class WatchlistParams private (private val underlying: Vector[(String, Par
   def `type`(values: WatchlistParams.Type*): WatchlistParams =
     withParam("wltype", ParamValue.Multi(values.map(_.wire)))
 
+  /** Only list changes with these watchlist label IDs.
+    *
+    * `wllabels`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
+  @varargs
+  def labels(values: Long*): WatchlistParams =
+    withParam("wllabels", ParamValue.Multi(values.map(_.toString)))
+
   /** Used along with wltoken to access a different user's watchlist.
     *
     * `wlowner`: user; subtypes `name`.
@@ -207,6 +215,7 @@ object WatchlistParams:
           "expiry",
           "flags",
           "ids",
+          "labels",
           "loginfo",
           "notificationtimestamp",
           "parsedcomment",
@@ -246,6 +255,7 @@ object WatchlistParams:
         multi = true,
         values = Vector("categorize", "edit", "external", "log", "new")
       ),
+      ParamMeta("labels", "wllabels", "integer", multi = true),
       ParamMeta("owner", "wlowner", "user"),
       ParamMeta("token", "wltoken", "string", sensitive = true),
       ParamMeta("continue", "wlcontinue", "string")
@@ -280,6 +290,9 @@ object WatchlistParams:
 
     /** Adds revision IDs and page IDs. */
     case Ids
+
+    /** Adds watchlist labels associated with the entry. */
+    case Labels
 
     /** Adds log information where appropriate. */
     case Loginfo
@@ -325,6 +338,7 @@ object WatchlistParams:
         "expiry",
         "flags",
         "ids",
+        "labels",
         "loginfo",
         "notificationtimestamp",
         "parsedcomment",

@@ -14,7 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta,
   * Examples:
   *   - `action=help`
   *   - `action=help&modules=query&submodules=1`
-  *   - `action=help&recursivesubmodules=1`
+  *   - `action=help&recursivesubmodules=1&toc`
   *   - `action=help&modules=help`
   *   - `action=help&modules=query+info|query+categorymembers`
   *

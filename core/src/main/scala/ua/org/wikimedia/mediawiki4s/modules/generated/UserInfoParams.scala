@@ -105,7 +105,8 @@ object UserInfoParams:
           "registrationdate",
           "rights",
           "theoreticalratelimits",
-          "unreadcount"
+          "unreadcount",
+          "watchlistlabels"
         )
       ),
       ParamMeta("attachedwiki", "uiattachedwiki", "string")
@@ -170,7 +171,7 @@ object UserInfoParams:
     case Rights
 
     /** Lists all rate limits that would apply to the current user if they were not exempt from all
-      * ratelimits based on user rights or ip
+      * ratelimits based on user rights or ip.
       */
     case Theoreticalratelimits
 
@@ -178,6 +179,9 @@ object UserInfoParams:
       * more).
       */
     case Unreadcount
+
+    /** Adds watchlist labels the user has set up. */
+    case Watchlistlabels
     def wire: String = UserInfoParams.Prop.wires(ordinal)
 
   object Prop:
@@ -201,5 +205,6 @@ object UserInfoParams:
         "registrationdate",
         "rights",
         "theoreticalratelimits",
-        "unreadcount"
+        "unreadcount",
+        "watchlistlabels"
       )

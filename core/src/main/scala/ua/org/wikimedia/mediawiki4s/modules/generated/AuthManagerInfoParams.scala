@@ -47,6 +47,16 @@ final class AuthManagerInfoParams private (private val underlying: Vector[(Strin
   def requestsfor(value: AuthManagerInfoParams.Requestsfor): AuthManagerInfoParams =
     withParam("amirequestsfor", ParamValue.Single(value.wire))
 
+  /** Add requests needed to reauthenticate for a security-sensitive operation. Must be used with
+    * `amirequestsfor=login` and while in a logged-in session. The value of the parameter is the
+    * operation name, which can be found in the `reauthenticate` error returned when trying the
+    * operation that needs reauthentication.
+    *
+    * `amireauthenticate`: string.
+    */
+  def reauthenticate(value: String): AuthManagerInfoParams =
+    withParam("amireauthenticate", ParamValue.Single(value))
+
   /** Merge field information for all authentication requests into one array.
     *
     * `amimergerequestfields`: boolean.
@@ -116,6 +126,7 @@ object AuthManagerInfoParams:
           "unlink"
         )
       ),
+      ParamMeta("reauthenticate", "amireauthenticate", "string"),
       ParamMeta("mergerequestfields", "amimergerequestfields", "boolean"),
       ParamMeta(
         "messageformat",

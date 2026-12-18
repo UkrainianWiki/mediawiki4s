@@ -108,7 +108,8 @@ object UsersParams:
           "groups",
           "implicitgroups",
           "registration",
-          "rights"
+          "rights",
+          "tempexpired"
         )
       ),
       ParamMeta("attachedwiki", "usattachedwiki", "string"),
@@ -155,6 +156,11 @@ object UsersParams:
 
     /** Lists all the rights each user has. */
     case Rights
+
+    /** Indicates whether the temporary account has expired or not. If account isn't temporary, null
+      * is returned.
+      */
+    case Tempexpired
     def wire: String = UsersParams.Prop.wires(ordinal)
 
   object Prop:
@@ -170,5 +176,6 @@ object UsersParams:
         "groups",
         "implicitgroups",
         "registration",
-        "rights"
+        "rights",
+        "tempexpired"
       )

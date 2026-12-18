@@ -2,8 +2,6 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.modules.generated
 
-import java.time.Instant
-
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
@@ -50,18 +48,29 @@ final class MergeHistoryParams private (private val underlying: Vector[(String, 
 
   /** Timestamp up to which revisions will be moved from the source page's history to the
     * destination page's history. If omitted, the entire page history of the source page will be
-    * merged into the destination page.
+    * merged into the destination page. May specify "timestamp|revid" to split two revisions with
+    * the same timestamp.
     *
-    * `timestamp`: timestamp.
+    * `timestamp`: string.
     */
-  def timestamp(value: Instant): MergeHistoryParams =
-    withParam("timestamp", ParamValue.Single(ParamsSupport.instant(value)))
+  def timestamp(value: String): MergeHistoryParams =
+    withParam("timestamp", ParamValue.Single(value))
 
   /** Reason for the history merge.
     *
     * `reason`: string; default empty.
     */
   def reason(value: String): MergeHistoryParams = withParam("reason", ParamValue.Single(value))
+
+  /** Timestamp from which revisions will be moved from the source page's history to the destination
+    * page's history. If omitted, all revisions before the timestamp parameter (or the entire
+    * history if neither are specified) will be merged into the destination page. May specify
+    * "timestamp|revid" to split two revisions with the same timestamp.
+    *
+    * `starttimestamp`: string.
+    */
+  def starttimestamp(value: String): MergeHistoryParams =
+    withParam("starttimestamp", ParamValue.Single(value))
 
   /** A "csrf" token retrieved from [[TokensParams]]
     *
@@ -109,8 +118,9 @@ object MergeHistoryParams:
       ParamMeta("fromid", "fromid", "integer"),
       ParamMeta("to", "to", "string"),
       ParamMeta("toid", "toid", "integer"),
-      ParamMeta("timestamp", "timestamp", "timestamp"),
+      ParamMeta("timestamp", "timestamp", "string"),
       ParamMeta("reason", "reason", "string"),
+      ParamMeta("starttimestamp", "starttimestamp", "string"),
       ParamMeta("token", "token", "string", required = true, sensitive = true)
     )
   )

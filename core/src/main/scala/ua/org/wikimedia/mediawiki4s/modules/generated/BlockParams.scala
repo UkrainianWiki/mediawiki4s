@@ -31,7 +31,14 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
   private def without(name: String): BlockParams =
     new BlockParams(ParamsSupport.drop(underlying, name))
 
-  /** User to block.
+  /** ID of the block to modify (obtained through `list=blocks`). Cannot be used together with
+    * `user`, `reblock`, or `newblock`.
+    *
+    * `id`: integer.
+    */
+  def id(value: Long): BlockParams = withParam("id", ParamValue.Single(value.toString))
+
+  /** User to block. Cannot be used together with `id`.
     *
     * `user`: user; subtypes `name`, `ip`, `temp`, `cidr`, `id`.
     */
@@ -121,7 +128,9 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
   def allowusertalk(on: Boolean): BlockParams =
     if on then withParam("allowusertalk", ParamValue.Flag) else without("allowusertalk")
 
-  /** If the user is already blocked, overwrite the existing block.
+  /** If the user is already blocked by a single block, overwrite the existing block. If the user is
+    * blocked more than once, this will fail—use the `id` parameter instead to specify which block
+    * to overwrite. Cannot be used together with `id` or `newblock`.
     *
     * `reblock`: boolean.
     */
@@ -130,6 +139,17 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
   /** `reblock` when `on`, else left out. */
   def reblock(on: Boolean): BlockParams =
     if on then withParam("reblock", ParamValue.Flag) else without("reblock")
+
+  /** Add another block even if the user is already blocked. Cannot be used together with `id` or
+    * `reblock`.
+    *
+    * `newblock`: boolean.
+    */
+  def newblock(): BlockParams = withParam("newblock", ParamValue.Flag)
+
+  /** `newblock` when `on`, else left out. */
+  def newblock(on: Boolean): BlockParams =
+    if on then withParam("newblock", ParamValue.Flag) else without("newblock")
 
   /** Watch the user's or IP address's user and talk pages.
     *
@@ -180,6 +200,28 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
   def namespacerestrictionsAll(): BlockParams =
     withParam("namespacerestrictions", ParamValue.Single("*"))
 
+  /** List of namespace IDs to block the user from creating pages in. Only applies when `partial` is
+    * set to true.
+    *
+    * `createpagenamespacerestrictions`: namespace, multi-value; at most 50 values (500 with
+    * `apihighlimits`).
+    */
+  @varargs
+  def createpagenamespacerestrictions(values: Int*): BlockParams =
+    withParam("createpagenamespacerestrictions", ParamValue.Multi(values.map(_.toString)))
+
+  /** `createpagenamespacerestrictions` = `*`: every value. */
+  def createpagenamespacerestrictionsAll(): BlockParams =
+    withParam("createpagenamespacerestrictions", ParamValue.Single("*"))
+
+  /** List of actions to block the user from performing. Only applies when `partial` is set to true.
+    *
+    * `actionrestrictions`: enum, multi-value; at most 50 values (500 with `apihighlimits`).
+    */
+  @varargs
+  def actionrestrictions(values: (String | BlockParams.Actionrestrictions)*): BlockParams =
+    withParam("actionrestrictions", ParamValue.Multi(values.map(ParamsSupport.wire)))
+
   /** A "csrf" token retrieved from [[TokensParams]]
     *
     * `token`: string; sensitive; the session supplies it when it is not set.
@@ -222,6 +264,7 @@ object BlockParams:
     dynamicParameters = false,
     tokenType = Some("csrf"),
     parameters = Vector(
+      ParamMeta("id", "id", "integer"),
       ParamMeta("user", "user", "user"),
       ParamMeta("userid", "userid", "integer", deprecated = true),
       ParamMeta("expiry", "expiry", "string"),
@@ -233,11 +276,26 @@ object BlockParams:
       ParamMeta("hidename", "hidename", "boolean"),
       ParamMeta("allowusertalk", "allowusertalk", "boolean"),
       ParamMeta("reblock", "reblock", "boolean"),
+      ParamMeta("newblock", "newblock", "boolean"),
       ParamMeta("watchuser", "watchuser", "boolean"),
       ParamMeta("tags", "tags", "enum", multi = true, open = true),
       ParamMeta("partial", "partial", "boolean"),
       ParamMeta("pagerestrictions", "pagerestrictions", "title", multi = true),
       ParamMeta("namespacerestrictions", "namespacerestrictions", "namespace", multi = true),
+      ParamMeta(
+        "createpagenamespacerestrictions",
+        "createpagenamespacerestrictions",
+        "namespace",
+        multi = true
+      ),
+      ParamMeta(
+        "actionrestrictions",
+        "actionrestrictions",
+        "enum",
+        multi = true,
+        values = Vector("create", "move", "upload"),
+        open = true
+      ),
       ParamMeta("token", "token", "string", required = true, sensitive = true)
     )
   )
@@ -252,4 +310,22 @@ object BlockParams:
     val known: Vector[Tags] =
       Vector()
     def of(value: String): Tags =
+      known.find(_.wire == value).getOrElse(Other(value))
+
+  /** Values of `actionrestrictions`; any other value through `Other`. */
+  enum Actionrestrictions extends WireValue:
+    case Create
+    case Move
+    case Upload
+    case Other(value: String)
+    def wire: String = this match
+      case BlockParams.Actionrestrictions.Other(value) => value
+      case _ => BlockParams.Actionrestrictions.wires(ordinal)
+
+  object Actionrestrictions:
+    private val wires: Array[String] =
+      Array("create", "move", "upload")
+    val known: Vector[Actionrestrictions] =
+      Vector(Create, Move, Upload)
+    def of(value: String): Actionrestrictions =
       known.find(_.wire == value).getOrElse(Other(value))

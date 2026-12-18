@@ -148,7 +148,7 @@ object UserRightsParams:
         "add",
         "enum",
         multi = true,
-        values = Vector("bot", "bureaucrat", "interface-admin", "suppress", "sysop"),
+        values = Vector("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop"),
         open = true
       ),
       ParamMeta("expiry", "expiry", "string", multi = true),
@@ -157,7 +157,7 @@ object UserRightsParams:
         "remove",
         "enum",
         multi = true,
-        values = Vector("bot", "bureaucrat", "interface-admin", "suppress", "sysop"),
+        values = Vector("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop"),
         open = true
       ),
       ParamMeta("reason", "reason", "string"),
@@ -172,6 +172,7 @@ object UserRightsParams:
     case Bot
     case Bureaucrat
     case InterfaceAdmin
+    case Oracle
     case Suppress
     case Sysop
     case Other(value: String)
@@ -181,9 +182,9 @@ object UserRightsParams:
 
   object Add:
     private val wires: Array[String] =
-      Array("bot", "bureaucrat", "interface-admin", "suppress", "sysop")
+      Array("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop")
     val known: Vector[Add] =
-      Vector(Bot, Bureaucrat, InterfaceAdmin, Suppress, Sysop)
+      Vector(Bot, Bureaucrat, InterfaceAdmin, Oracle, Suppress, Sysop)
     def of(value: String): Add =
       known.find(_.wire == value).getOrElse(Other(value))
 
@@ -192,6 +193,7 @@ object UserRightsParams:
     case Bot
     case Bureaucrat
     case InterfaceAdmin
+    case Oracle
     case Suppress
     case Sysop
     case Other(value: String)
@@ -201,9 +203,9 @@ object UserRightsParams:
 
   object Remove:
     private val wires: Array[String] =
-      Array("bot", "bureaucrat", "interface-admin", "suppress", "sysop")
+      Array("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop")
     val known: Vector[Remove] =
-      Vector(Bot, Bureaucrat, InterfaceAdmin, Suppress, Sysop)
+      Vector(Bot, Bureaucrat, InterfaceAdmin, Oracle, Suppress, Sysop)
     def of(value: String): Remove =
       known.find(_.wire == value).getOrElse(Other(value))
 

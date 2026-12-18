@@ -93,8 +93,21 @@ object LanguageInfoParams:
         "liprop",
         "enum",
         multi = true,
-        values =
-          Vector("autonym", "bcp47", "code", "dir", "fallbacks", "name", "variantnames", "variants")
+        values = Vector(
+          "autonym",
+          "bcp47",
+          "code",
+          "digitgroupingpattern",
+          "digittransforms",
+          "dir",
+          "fallbacks",
+          "minimumgroupingdigits",
+          "name",
+          "namespacealiases",
+          "namespacenames",
+          "variantnames",
+          "variants"
+        )
       ),
       ParamMeta("code", "licode", "string", multi = true),
       ParamMeta("continue", "licontinue", "string")
@@ -114,6 +127,12 @@ object LanguageInfoParams:
       */
     case Code
 
+    /** The grouping pattern for formatting numbers in this language. */
+    case Digitgroupingpattern
+
+    /** The digit transforms for formatting numbers in this language. */
+    case Digittransforms
+
     /** The writing direction of the language (either `ltr` or `rtl`). */
     case Dir
 
@@ -123,10 +142,19 @@ object LanguageInfoParams:
       */
     case Fallbacks
 
+    /** The number of digits below which grouping of numerals is suppressed. */
+    case Minimumgroupingdigits
+
     /** The name of the language in the language specified by the `uselang` parameter, with language
       * fallbacks applied if necessary.
       */
     case Name
+
+    /** The aliases for the namespace names in this wiki in this language. */
+    case Namespacealiases
+
+    /** The names of this wiki's namespaces in this language. */
+    case Namespacenames
 
     /** The short names for language variants used for language conversion links. */
     case Variantnames
@@ -137,4 +165,18 @@ object LanguageInfoParams:
 
   object Prop:
     private val wires: Array[String] =
-      Array("autonym", "bcp47", "code", "dir", "fallbacks", "name", "variantnames", "variants")
+      Array(
+        "autonym",
+        "bcp47",
+        "code",
+        "digitgroupingpattern",
+        "digittransforms",
+        "dir",
+        "fallbacks",
+        "minimumgroupingdigits",
+        "name",
+        "namespacealiases",
+        "namespacenames",
+        "variantnames",
+        "variants"
+      )

@@ -20,6 +20,19 @@ final class LogoutParams private (private val underlying: Vector[(String, ParamV
   private def withParam(name: String, value: ParamValue): LogoutParams =
     new LogoutParams(ParamsSupport.put(underlying, name, value))
 
+  private def without(name: String): LogoutParams =
+    new LogoutParams(ParamsSupport.drop(underlying, name))
+
+  /** Log the user out from all their devices (rather than their current device only).
+    *
+    * `global`: boolean.
+    */
+  def global(): LogoutParams = withParam("global", ParamValue.Flag)
+
+  /** `global` when `on`, else left out. */
+  def global(on: Boolean): LogoutParams =
+    if on then withParam("global", ParamValue.Flag) else without("global")
+
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
   def param(wireName: String, value: ParamValue): LogoutParams = withParam(wireName, value)
 
@@ -65,6 +78,7 @@ object LogoutParams:
     dynamicParameters = false,
     tokenType = Some("csrf"),
     parameters = Vector(
+      ParamMeta("global", "global", "boolean"),
       ParamMeta("token", "token", "string", required = true, sensitive = true)
     )
   )

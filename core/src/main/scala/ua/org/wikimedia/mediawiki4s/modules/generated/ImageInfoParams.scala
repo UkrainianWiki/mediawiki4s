@@ -34,7 +34,70 @@ final class ImageInfoParams private (private val underlying: Vector[(String, Par
   private def without(name: String): ImageInfoParams =
     new ImageInfoParams(ParamsSupport.drop(underlying, name))
 
-  /** Which file information to get.
+  /** Which file information to get:
+    *
+    * `timestamp`: Adds timestamp for the uploaded version.
+    *
+    * `user`: Adds the user who uploaded each file version. If the user has been revision deleted, a
+    * `userhidden` property will be returned.
+    *
+    * `userid`: Add the ID of the user that uploaded each file version. If the user has been
+    * revision deleted, a `userhidden` property will be returned.
+    *
+    * `comment`: Comment on the version. If the comment has been revision deleted, a `commenthidden`
+    * property will be returned.
+    *
+    * `parsedcomment`: Parse the comment on the version. If the comment has been revision deleted, a
+    * `commenthidden` property will be returned.
+    *
+    * `canonicaltitle`: Adds the canonical title of the file. If the file has been revision deleted,
+    * a `filehidden` property will be returned.
+    *
+    * `url`: Gives URL to the file and the description page. If the file has been revision deleted,
+    * a `filehidden` property will be returned.
+    *
+    * `size`: Adds the size of the file in bytes and the height, width and page count (if
+    * applicable).
+    *
+    * `dimensions`: Alias for size.
+    *
+    * `sha1`: Adds SHA-1 hash for the file. If the file has been revision deleted, a `filehidden`
+    * property will be returned.
+    *
+    * `mime`: Adds MIME type of the file. If the file has been revision deleted, a `filehidden`
+    * property will be returned.
+    *
+    * `thumbmime`: Adds MIME type of the image thumbnail (requires url and param iiurlwidth). If the
+    * file has been revision deleted, a `filehidden` property will be returned.
+    *
+    * `thumburls`: Adds thumbnail URLs of the file. If the file has been revision deleted, a
+    * `filehidden` property will be returned.
+    *
+    * `mediatype`: Adds the media type of the file. If the file has been revision deleted, a
+    * `filehidden` property will be returned.
+    *
+    * `metadata`: Lists Exif metadata for the version of the file. If the file has been revision
+    * deleted, a `filehidden` property will be returned.
+    *
+    * `commonmetadata`: Lists file format generic metadata for the version of the file. If the file
+    * has been revision deleted, a `filehidden` property will be returned.
+    *
+    * `extmetadata`: Lists formatted metadata combined from multiple sources. Results are HTML
+    * formatted. If the file has been revision deleted, a `filehidden` property will be returned.
+    *
+    * Note: This is an expensive property to request, and should be avoided unless you need it. When
+    * using it, you should request only a few results at a time to avoid too much load.
+    *
+    * `archivename`: Adds the filename of the archive version for non-latest versions. If the file
+    * has been revision deleted, a `filehidden` property will be returned.
+    *
+    * `bitdepth`: Adds the bit depth of the version. If the file has been revision deleted, a
+    * `filehidden` property will be returned.
+    *
+    * `uploadwarning`: Used by the Special:Upload page to get information about an existing file.
+    * Not intended for use outside MediaWiki core.
+    *
+    * `badfile`: Adds whether the file is on the MediaWiki:Bad image list
     *
     * `iiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`); default
     * `timestamp|user`.
@@ -69,14 +132,14 @@ final class ImageInfoParams private (private val underlying: Vector[(String, Par
   /** If iiprop=url is set, a URL to an image scaled to this width will be returned. For performance
     * reasons if this option is used, no more than 50 scaled images will be returned.
     *
-    * `iiurlwidth`: integer; default `-1`.
+    * `iiurlwidth`: integer; from -1 to 2560; default `-1`.
     */
   def urlwidth(value: Long): ImageInfoParams =
     withParam("iiurlwidth", ParamValue.Single(value.toString))
 
   /** Similar to iiurlwidth.
     *
-    * `iiurlheight`: integer; default `-1`.
+    * `iiurlheight`: integer; at least -1; default `-1`.
     */
   def urlheight(value: Long): ImageInfoParams =
     withParam("iiurlheight", ParamValue.Single(value.toString))
@@ -229,101 +292,26 @@ object ImageInfoParams:
 
   /** Values of `iiprop`. */
   enum Prop extends WireValue:
-    /** Adds the filename of the archive version for non-latest versions. If the file has been
-      * revision deleted, a `filehidden` property will be returned.
-      */
     case Archivename
-
-    /** Adds whether the file is on the MediaWiki:Bad image list */
     case Badfile
-
-    /** Adds the bit depth of the version. If the file has been revision deleted, a `filehidden`
-      * property will be returned.
-      */
     case Bitdepth
-
-    /** Adds the canonical title of the file. If the file has been revision deleted, a `filehidden`
-      * property will be returned.
-      */
     case Canonicaltitle
-
-    /** Comment on the version. If the comment has been revision deleted, a `commenthidden` property
-      * will be returned.
-      */
     case Comment
-
-    /** Lists file format generic metadata for the version of the file. If the file has been
-      * revision deleted, a `filehidden` property will be returned.
-      */
     case Commonmetadata
-
-    /** Alias for size. */
     case Dimensions
-
-    /** Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the
-      * file has been revision deleted, a `filehidden` property will be returned.
-      */
     case Extmetadata
-
-    /** Adds the media type of the file. If the file has been revision deleted, a `filehidden`
-      * property will be returned.
-      */
     case Mediatype
-
-    /** Lists Exif metadata for the version of the file. If the file has been revision deleted, a
-      * `filehidden` property will be returned.
-      */
     case Metadata
-
-    /** Adds MIME type of the file. If the file has been revision deleted, a `filehidden` property
-      * will be returned.
-      */
     case Mime
-
-    /** Parse the comment on the version. If the comment has been revision deleted, a
-      * `commenthidden` property will be returned.
-      */
     case Parsedcomment
-
-    /** Adds SHA-1 hash for the file. If the file has been revision deleted, a `filehidden` property
-      * will be returned.
-      */
     case Sha1
-
-    /** Adds the size of the file in bytes and the height, width and page count (if applicable). */
     case Size
-
-    /** Adds MIME type of the image thumbnail (requires url and param iiurlwidth). If the file has
-      * been revision deleted, a `filehidden` property will be returned.
-      */
     case Thumbmime
-
-    /** Adds thumbnail URLs of the file. If the file has been revision deleted, a `filehidden`
-      * property will be returned.
-      */
     case Thumburls
-
-    /** Adds timestamp for the uploaded version. */
     case Timestamp
-
-    /** Used by the Special:Upload page to get information about an existing file. Not intended for
-      * use outside MediaWiki core.
-      */
     case Uploadwarning
-
-    /** Gives URL to the file and the description page. If the file has been revision deleted, a
-      * `filehidden` property will be returned.
-      */
     case Url
-
-    /** Adds the user who uploaded each file version. If the user has been revision deleted, a
-      * `userhidden` property will be returned.
-      */
     case User
-
-    /** Add the ID of the user that uploaded each file version. If the user has been revision
-      * deleted, a `userhidden` property will be returned.
-      */
     case Userid
     def wire: String = ImageInfoParams.Prop.wires(ordinal)
 

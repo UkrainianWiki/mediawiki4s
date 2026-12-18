@@ -113,6 +113,16 @@ final class ClientLoginParams private (private val underlying: Vector[(String, P
   def continue(on: Boolean): ClientLoginParams =
     if on then withParam("logincontinue", ParamValue.Flag) else without("logincontinue")
 
+  /** Instead of logging in, reauthenticate for getting temporary access to a security-sensitive
+    * operation. This must be done when already logged in, using the fields suplied by
+    * `action=query&meta=authmanagerinfo` when called with the `amireauthenticate` parameter. The
+    * value of the parameter should be the same as that of `amireauthenticate`.
+    *
+    * `loginreauthenticate`: string.
+    */
+  def reauthenticate(value: String): ClientLoginParams =
+    withParam("loginreauthenticate", ParamValue.Single(value))
+
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
   def param(wireName: String, value: ParamValue): ClientLoginParams = withParam(wireName, value)
 
@@ -169,6 +179,7 @@ object ClientLoginParams:
       ParamMeta("preservestate", "loginpreservestate", "boolean"),
       ParamMeta("returnurl", "loginreturnurl", "string"),
       ParamMeta("continue", "logincontinue", "boolean"),
+      ParamMeta("reauthenticate", "loginreauthenticate", "string"),
       ParamMeta("token", "logintoken", "string", required = true, sensitive = true)
     )
   )

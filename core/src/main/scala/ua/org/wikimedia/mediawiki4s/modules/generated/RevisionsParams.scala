@@ -117,7 +117,10 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def parse(on: Boolean): RevisionsParams =
     if on then withParam("rvparse", ParamValue.Flag) else without("rvparse")
 
-  /** Only retrieve the content of the section with this identifier.
+  /** Only retrieve the content of the section with this identifier. A section identifier is either
+    * an integer section number (0 = lead, 1 = section starting with the first heading, etc.), or a
+    * string like T-1, in which case the section number is counted as if the page was being
+    * transcluded (e.g. a section wrapped in `<includeonly>` can only be identified in this mode).
     *
     * `rvsection`: string.
     */
@@ -164,8 +167,8 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def contentformat(value: String | RevisionsParams.Contentformat): RevisionsParams =
     withParam("rvcontentformat", ParamValue.Single(ParamsSupport.wire(value)))
 
-  /** Start enumeration from this revision's timestamp. The revision must exist, but need not belong
-    * to this page.
+  /** Start enumeration from the timestamp of the revision with this ID. The revision must exist,
+    * but need not belong to this page.
     *
     * `rvstartid`: integer.
     *
@@ -174,8 +177,8 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   def startid(value: Long): RevisionsParams =
     withParam("rvstartid", ParamValue.Single(value.toString))
 
-  /** Stop enumeration at this revision's timestamp. The revision must exist, but need not belong to
-    * this page.
+  /** Stop enumeration at the timestamp of the revision with this ID. The revision must exist, but
+    * need not belong to this page.
     *
     * `rvendid`: integer.
     *
@@ -331,6 +334,7 @@ object RevisionsParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -359,6 +363,7 @@ object RevisionsParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -485,6 +490,7 @@ object RevisionsParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -503,6 +509,7 @@ object RevisionsParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -516,6 +523,7 @@ object RevisionsParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,
@@ -545,6 +553,7 @@ object RevisionsParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -563,6 +572,7 @@ object RevisionsParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -576,6 +586,7 @@ object RevisionsParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,

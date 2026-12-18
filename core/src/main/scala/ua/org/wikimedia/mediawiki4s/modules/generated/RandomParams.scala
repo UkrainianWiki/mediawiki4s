@@ -24,6 +24,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   * Examples:
   *   - `action=query&list=random&rnnamespace=0&rnlimit=2`
   *   - `action=query&generator=random&grnnamespace=0&grnlimit=2&prop=info`
+  *   - `action=query&list=random&rnnamespace=0&rnlimit=1&minsize=500`
   *
   * @see
   *   [[https://www.mediawiki.org/wiki/Special:MyLanguage/API:Random]]
@@ -53,6 +54,25 @@ final class RandomParams private (private val underlying: Vector[(String, ParamV
     */
   def filterredir(value: RandomParams.Filterredir): RandomParams =
     withParam("rnfilterredir", ParamValue.Single(value.wire))
+
+  /** Limit to pages with at least this many bytes.
+    *
+    * `rnminsize`: integer.
+    */
+  def minsize(value: Long): RandomParams = withParam("rnminsize", ParamValue.Single(value.toString))
+
+  /** Limit to pages with at most this many bytes.
+    *
+    * `rnmaxsize`: integer.
+    */
+  def maxsize(value: Long): RandomParams = withParam("rnmaxsize", ParamValue.Single(value.toString))
+
+  /** Filter pages that have the specified content model.
+    *
+    * `rncontentmodel`: enum.
+    */
+  def contentmodel(value: String | RandomParams.Contentmodel): RandomParams =
+    withParam("rncontentmodel", ParamValue.Single(ParamsSupport.wire(value)))
 
   /** Use `rnfilterredir=redirects` instead.
     *
@@ -128,6 +148,15 @@ object RandomParams:
         "enum",
         values = Vector("all", "nonredirects", "redirects")
       ),
+      ParamMeta("minsize", "rnminsize", "integer"),
+      ParamMeta("maxsize", "rnmaxsize", "integer"),
+      ParamMeta(
+        "contentmodel",
+        "rncontentmodel",
+        "enum",
+        values = Vector("css", "javascript", "json", "text", "unknown", "vue", "wikitext"),
+        open = true
+      ),
       ParamMeta("redirect", "rnredirect", "boolean", deprecated = true),
       ParamMeta("limit", "rnlimit", "limit"),
       ParamMeta("continue", "rncontinue", "string")
@@ -144,3 +173,25 @@ object RandomParams:
   object Filterredir:
     private val wires: Array[String] =
       Array("all", "nonredirects", "redirects")
+
+  /** Values of `rncontentmodel`; any other value through `Other`. */
+  enum Contentmodel extends WireValue:
+    case Css
+    case Javascript
+    case Json
+    case Text
+    case Unknown
+    case Vue
+    case Wikitext
+    case Other(value: String)
+    def wire: String = this match
+      case RandomParams.Contentmodel.Other(value) => value
+      case _                                      => RandomParams.Contentmodel.wires(ordinal)
+
+  object Contentmodel:
+    private val wires: Array[String] =
+      Array("css", "javascript", "json", "text", "unknown", "vue", "wikitext")
+    val known: Vector[Contentmodel] =
+      Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
+    def of(value: String): Contentmodel =
+      known.find(_.wire == value).getOrElse(Other(value))

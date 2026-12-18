@@ -97,7 +97,7 @@ final class MoveParams private (private val underlying: Vector[(String, ParamVal
   def ignorewarnings(on: Boolean): MoveParams =
     if on then withParam("ignorewarnings", ParamValue.Flag) else without("ignorewarnings")
 
-  /** Change tags to apply to the entry in the move log and to the null revision on the destination
+  /** Change tags to apply to the entry in the move log and to the dummy revision on the destination
     * page.
     *
     * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).

@@ -11,32 +11,14 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 
-/**   - [Documentation](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Main_page)
-  *   - [Etiquette & usage
-  *     guidelines](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Etiquette)
-  *   - [FAQ](https://www.mediawiki.org/wiki/Special:MyLanguage/API:FAQ)
-  *   - [Mailing
-  *     list](https://lists.wikimedia.org/postorius/lists/mediawiki-api.lists.wikimedia.org/)
-  *   - [API
-  *     Announcements](https://lists.wikimedia.org/postorius/lists/mediawiki-api-announce.lists.wikimedia.org/)
-  *   - [Bugs & requests](https://phabricator.wikimedia.org/maniphest/query/GebfyV4uCaLd/#R)
-  *
-  * Status: The MediaWiki API is a mature and stable interface that is actively supported and
-  * improved. While we try to avoid it, we may occasionally need to make breaking changes; subscribe
-  * to the mediawiki-api-announce mailing list for notice of updates.
-  *
-  * Erroneous requests: When erroneous requests are sent to the API, an HTTP header will be sent
-  * with the key "MediaWiki-API-Error" and then both the value of the header and the error code sent
-  * back will be set to the same value. For more information see [API: Errors and
-  * warnings](https://www.mediawiki.org/wiki/Special:MyLanguage/API:Errors_and_warnings).
-  *
-  * Testing: For ease of testing API requests, see Special:ApiSandbox.
+/** Specify the action to perform, the format of the response, and options that apply to all API
+  * modules.
   *
   * Parameters of `main`.
   *
   * Examples:
   *   - `action=help`
-  *   - `action=help&recursivesubmodules=1`
+  *   - `action=help&recursivesubmodules=1&toc`
   */
 final class MainParams private (private val underlying: Vector[(String, ParamValue)]):
 
@@ -130,7 +112,7 @@ final class MainParams private (private val underlying: Vector[(String, ParamVal
 
   /** When accessing the API using a cross-domain AJAX request (CORS), set this to the originating
     * domain. This must be included in any pre-flight request, and therefore must be part of the
-    * request URI (not the POST body).
+    * request URL (not the POST body).
     *
     * For authenticated requests, this must match one of the origins in the `Origin` header exactly,
     * so it has to be set to something like `https://en.wikipedia.org` or
@@ -146,6 +128,23 @@ final class MainParams private (private val underlying: Vector[(String, ParamVal
     * `origin`: string.
     */
   def origin(value: String): MainParams = withParam("origin", ParamValue.Single(value))
+
+  /** When accessing the API using a cross-domain AJAX request (CORS) and using a session provider
+    * that is safe against cross-site request forgery (CSRF) attacks (such as OAuth), use this
+    * instead of `origin=*` to make the request authenticated (i.e., not logged out). This must be
+    * included in any pre-flight request, and therefore must be part of the request URL (not the
+    * POST body).
+    *
+    * Note that most session providers, including standard cookie-based sessions, do not support
+    * authenticated CORS and cannot be used with this parameter.
+    *
+    * `crossorigin`: boolean.
+    */
+  def crossorigin(): MainParams = withParam("crossorigin", ParamValue.Flag)
+
+  /** `crossorigin` when `on`, else left out. */
+  def crossorigin(on: Boolean): MainParams =
+    if on then withParam("crossorigin", ParamValue.Flag) else without("crossorigin")
 
   /** Language to use for message translations.
     * `[[Special:ApiHelp/query+siteinfo|action=query&meta=siteinfo&siprop=languages]]` returns a
@@ -246,6 +245,7 @@ object MainParams:
           "help",
           "imagerotate",
           "import",
+          "languagesearch",
           "linkaccount",
           "login",
           "logout",
@@ -282,7 +282,7 @@ object MainParams:
         "format",
         "format",
         "enum",
-        values = Vector("json", "jsonfm", "none", "php", "phpfm", "rawfm", "xml", "xmlfm"),
+        values = Vector("json", "jsonfm", "none", "rawfm", "xml", "xmlfm"),
         open = true
       ),
       ParamMeta("maxlag", "maxlag", "integer"),
@@ -295,6 +295,7 @@ object MainParams:
       ParamMeta("curtimestamp", "curtimestamp", "boolean"),
       ParamMeta("responselanginfo", "responselanginfo", "boolean"),
       ParamMeta("origin", "origin", "string"),
+      ParamMeta("crossorigin", "crossorigin", "boolean"),
       ParamMeta("uselang", "uselang", "string"),
       ParamMeta("variant", "variant", "string"),
       ParamMeta(
@@ -330,6 +331,7 @@ object MainParams:
     case Help
     case Imagerotate
     case Import
+    case Languagesearch
     case Linkaccount
     case Login
     case Logout
@@ -387,6 +389,7 @@ object MainParams:
         "help",
         "imagerotate",
         "import",
+        "languagesearch",
         "linkaccount",
         "login",
         "logout",
@@ -439,6 +442,7 @@ object MainParams:
         Help,
         Imagerotate,
         Import,
+        Languagesearch,
         Linkaccount,
         Login,
         Logout,
@@ -477,8 +481,6 @@ object MainParams:
     case Json
     case Jsonfm
     case None
-    case Php
-    case Phpfm
     case Rawfm
     case Xml
     case Xmlfm
@@ -489,9 +491,9 @@ object MainParams:
 
   object Format:
     private val wires: Array[String] =
-      Array("json", "jsonfm", "none", "php", "phpfm", "rawfm", "xml", "xmlfm")
+      Array("json", "jsonfm", "none", "rawfm", "xml", "xmlfm")
     val known: Vector[Format] =
-      Vector(Json, Jsonfm, None, Php, Phpfm, Rawfm, Xml, Xmlfm)
+      Vector(Json, Jsonfm, None, Rawfm, Xml, Xmlfm)
     def of(value: String): Format =
       known.find(_.wire == value).getOrElse(Other(value))
 

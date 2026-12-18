@@ -112,7 +112,10 @@ final class AllDeletedRevisionsParams private (
   def parse(on: Boolean): AllDeletedRevisionsParams =
     if on then withParam("adrparse", ParamValue.Flag) else without("adrparse")
 
-  /** Only retrieve the content of the section with this identifier.
+  /** Only retrieve the content of the section with this identifier. A section identifier is either
+    * an integer section number (0 = lead, 1 = section starting with the first heading, etc.), or a
+    * string like T-1, in which case the section number is counted as if the page was being
+    * transcluded (e.g. a section wrapped in `<includeonly>` can only be identified in this mode).
     *
     * `adrsection`: string.
     */
@@ -359,6 +362,7 @@ object AllDeletedRevisionsParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -390,6 +394,7 @@ object AllDeletedRevisionsParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -516,6 +521,7 @@ object AllDeletedRevisionsParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -534,6 +540,7 @@ object AllDeletedRevisionsParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -547,6 +554,7 @@ object AllDeletedRevisionsParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,
@@ -576,6 +584,7 @@ object AllDeletedRevisionsParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -594,6 +603,7 @@ object AllDeletedRevisionsParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -607,6 +617,7 @@ object AllDeletedRevisionsParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,

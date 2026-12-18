@@ -339,6 +339,7 @@ object CompareParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -354,7 +355,7 @@ object CompareParams:
         "fromcontentmodel",
         "enum",
         deprecated = true,
-        values = Vector("css", "javascript", "json", "text", "unknown", "wikitext"),
+        values = Vector("css", "javascript", "json", "text", "unknown", "vue", "wikitext"),
         open = true
       ),
       ParamMeta("fromsection", "fromsection", "string", deprecated = true),
@@ -374,6 +375,7 @@ object CompareParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -389,7 +391,7 @@ object CompareParams:
         "tocontentmodel",
         "enum",
         deprecated = true,
-        values = Vector("css", "javascript", "json", "text", "unknown", "wikitext"),
+        values = Vector("css", "javascript", "json", "text", "unknown", "vue", "wikitext"),
         open = true
       ),
       ParamMeta("tosection", "tosection", "string", deprecated = true),
@@ -424,6 +426,7 @@ object CompareParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -439,7 +442,7 @@ object CompareParams:
         "fromcontentmodel-{slot}",
         "enum",
         templated = true,
-        values = Vector("css", "javascript", "json", "text", "unknown", "wikitext"),
+        values = Vector("css", "javascript", "json", "text", "unknown", "vue", "wikitext"),
         open = true
       ),
       ParamMeta("totext-{slot}", "totext-{slot}", "text", templated = true),
@@ -453,6 +456,7 @@ object CompareParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -468,7 +472,7 @@ object CompareParams:
         "tocontentmodel-{slot}",
         "enum",
         templated = true,
-        values = Vector("css", "javascript", "json", "text", "unknown", "wikitext"),
+        values = Vector("css", "javascript", "json", "text", "unknown", "vue", "wikitext"),
         open = true
       )
     )
@@ -495,6 +499,7 @@ object CompareParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -513,6 +518,7 @@ object CompareParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -526,6 +532,7 @@ object CompareParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,
@@ -544,6 +551,7 @@ object CompareParams:
     case Json
     case Text
     case Unknown
+    case Vue
     case Wikitext
     case Other(value: String)
     def wire: String = this match
@@ -552,9 +560,9 @@ object CompareParams:
 
   object Fromcontentmodel:
     private val wires: Array[String] =
-      Array("css", "javascript", "json", "text", "unknown", "wikitext")
+      Array("css", "javascript", "json", "text", "unknown", "vue", "wikitext")
     val known: Vector[Fromcontentmodel] =
-      Vector(Css, Javascript, Json, Text, Unknown, Wikitext)
+      Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
     def of(value: String): Fromcontentmodel =
       known.find(_.wire == value).getOrElse(Other(value))
 
@@ -590,6 +598,7 @@ object CompareParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -608,6 +617,7 @@ object CompareParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -621,6 +631,7 @@ object CompareParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,
@@ -639,6 +650,7 @@ object CompareParams:
     case Json
     case Text
     case Unknown
+    case Vue
     case Wikitext
     case Other(value: String)
     def wire: String = this match
@@ -647,9 +659,9 @@ object CompareParams:
 
   object Tocontentmodel:
     private val wires: Array[String] =
-      Array("css", "javascript", "json", "text", "unknown", "wikitext")
+      Array("css", "javascript", "json", "text", "unknown", "vue", "wikitext")
     val known: Vector[Tocontentmodel] =
-      Vector(Css, Javascript, Json, Text, Unknown, Wikitext)
+      Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
     def of(value: String): Tocontentmodel =
       known.find(_.wire == value).getOrElse(Other(value))
 
@@ -738,6 +750,7 @@ object CompareParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -756,6 +769,7 @@ object CompareParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -769,6 +783,7 @@ object CompareParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,
@@ -787,6 +802,7 @@ object CompareParams:
     case Json
     case Text
     case Unknown
+    case Vue
     case Wikitext
     case Other(value: String)
     def wire: String = this match
@@ -795,9 +811,9 @@ object CompareParams:
 
   object FromcontentmodelSlot:
     private val wires: Array[String] =
-      Array("css", "javascript", "json", "text", "unknown", "wikitext")
+      Array("css", "javascript", "json", "text", "unknown", "vue", "wikitext")
     val known: Vector[FromcontentmodelSlot] =
-      Vector(Css, Javascript, Json, Text, Unknown, Wikitext)
+      Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
     def of(value: String): FromcontentmodelSlot =
       known.find(_.wire == value).getOrElse(Other(value))
 
@@ -806,6 +822,7 @@ object CompareParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -824,6 +841,7 @@ object CompareParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -837,6 +855,7 @@ object CompareParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,
@@ -855,6 +874,7 @@ object CompareParams:
     case Json
     case Text
     case Unknown
+    case Vue
     case Wikitext
     case Other(value: String)
     def wire: String = this match
@@ -863,8 +883,8 @@ object CompareParams:
 
   object TocontentmodelSlot:
     private val wires: Array[String] =
-      Array("css", "javascript", "json", "text", "unknown", "wikitext")
+      Array("css", "javascript", "json", "text", "unknown", "vue", "wikitext")
     val known: Vector[TocontentmodelSlot] =
-      Vector(Css, Javascript, Json, Text, Unknown, Wikitext)
+      Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
     def of(value: String): TocontentmodelSlot =
       known.find(_.wire == value).getOrElse(Other(value))

@@ -118,8 +118,11 @@ object SiteInfoParams:
           "autopromote",
           "autopromoteonce",
           "clientlibraries",
+          "copyuploaddomains",
+          "crosssiteajaxdomains",
           "dbrepllag",
           "defaultoptions",
+          "doubleunderscores",
           "extensions",
           "extensiontags",
           "fileextensions",
@@ -135,6 +138,7 @@ object SiteInfoParams:
           "protocols",
           "restrictions",
           "rightsinfo",
+          "sbom",
           "showhooks",
           "skins",
           "specialpagealiases",
@@ -167,11 +171,22 @@ object SiteInfoParams:
     /** Returns client-side libraries installed on the wiki */
     case Clientlibraries
 
+    /** Returns the list of allowed copy upload domains */
+    case Copyuploaddomains
+
+    /** Returns the list of allowed CORS domains */
+    case Crosssiteajaxdomains
+
     /** Returns database server with the highest replication lag. */
     case Dbrepllag
 
     /** Returns the default values for user preferences. */
     case Defaultoptions
+
+    /** Returns a list of magic word IDs for [behavior
+      * switches](https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Magic_words#Behavior_switches).
+      */
+    case Doubleunderscores
 
     /** Returns extensions installed on the wiki. */
     case Extensions
@@ -182,7 +197,9 @@ object SiteInfoParams:
     /** Returns list of file extensions (file types) allowed to be uploaded. */
     case Fileextensions
 
-    /** Returns a list of parser function hooks. */
+    /** Returns a list of magic word IDs for [parser
+      * functions](https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Magic_words#Parser_functions).
+      */
     case Functionhooks
 
     /** Overall system information. */
@@ -225,6 +242,11 @@ object SiteInfoParams:
     /** Returns wiki rights (license) information if available. */
     case Rightsinfo
 
+    /** Returns a Software Bill of Materials (SBOM) for the MediaWiki installation in the CycloneDX
+      * 1.6 format.
+      */
+    case Sbom
+
     /** Returns a list of all subscribed hooks (contents of
       * `[[mw:Special:MyLanguage/Manual:&#36;wgHooks|&#36;wgHooks]]`).
       */
@@ -247,7 +269,9 @@ object SiteInfoParams:
     /** Returns user groups and the associated permissions. */
     case Usergroups
 
-    /** Returns a list of variable IDs. */
+    /** Returns a list of magic word IDs for [magic
+      * variables](https://www.mediawiki.org/wiki/Special:MyLanguage/Help:Magic_words#Variables).
+      */
     case Variables
     def wire: String = SiteInfoParams.Prop.wires(ordinal)
 
@@ -258,8 +282,11 @@ object SiteInfoParams:
         "autopromote",
         "autopromoteonce",
         "clientlibraries",
+        "copyuploaddomains",
+        "crosssiteajaxdomains",
         "dbrepllag",
         "defaultoptions",
+        "doubleunderscores",
         "extensions",
         "extensiontags",
         "fileextensions",
@@ -275,6 +302,7 @@ object SiteInfoParams:
         "protocols",
         "restrictions",
         "rightsinfo",
+        "sbom",
         "showhooks",
         "skins",
         "specialpagealiases",

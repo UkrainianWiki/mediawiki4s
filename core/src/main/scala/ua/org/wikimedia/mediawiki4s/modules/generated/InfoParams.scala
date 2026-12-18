@@ -47,6 +47,19 @@ final class InfoParams private (private val underlying: Vector[(String, ParamVal
     */
   def linkcontext(value: String): InfoParams = withParam("inlinkcontext", ParamValue.Single(value))
 
+  /** Whether to consider the links as having a default caption (caption is a suffix of link target
+    * and preceded by slash, colon or start-of-string). It can have impact on the returned link
+    * classes.
+    *
+    * `indefaultlinkcaption`: boolean.
+    */
+  def defaultlinkcaption(): InfoParams = withParam("indefaultlinkcaption", ParamValue.Flag)
+
+  /** `indefaultlinkcaption` when `on`, else left out. */
+  def defaultlinkcaption(on: Boolean): InfoParams =
+    if on then withParam("indefaultlinkcaption", ParamValue.Flag)
+    else without("indefaultlinkcaption")
+
   /** Test whether the current user can perform certain actions on the page.
     *
     * `intestactions`: string, multi-value; at most 50 values (500 with `apihighlimits`).
@@ -196,11 +209,13 @@ object InfoParams:
           "visitingwatchers",
           "watched",
           "watchers",
+          "watchlistlabels",
           "preload",
           "readable"
         )
       ),
       ParamMeta("linkcontext", "inlinkcontext", "title"),
+      ParamMeta("defaultlinkcaption", "indefaultlinkcaption", "boolean"),
       ParamMeta("testactions", "intestactions", "string", multi = true),
       ParamMeta(
         "testactionsdetail",
@@ -277,6 +292,9 @@ object InfoParams:
     /** The number of watchers, if allowed. */
     case Watchers
 
+    /** List the watchlist labels for each page. */
+    case Watchlistlabels
+
     /** Deprecated. Gives the text returned by EditFormPreloadText. Use `preloadcontent` instead,
       * which supports other kinds of preloaded text too.
       */
@@ -305,6 +323,7 @@ object InfoParams:
         "visitingwatchers",
         "watched",
         "watchers",
+        "watchlistlabels",
         "preload",
         "readable"
       )

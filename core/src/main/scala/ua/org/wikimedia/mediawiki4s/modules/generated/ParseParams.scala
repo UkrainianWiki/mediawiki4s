@@ -43,8 +43,8 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
   private def without(name: String): ParseParams =
     new ParseParams(ParamsSupport.drop(underlying, name))
 
-  /** Title of page the text belongs to. If omitted, `contentmodel` must be specified, and API will
-    * be used as the title.
+  /** Title of page the text belongs to. If omitted, `contentmodel` must be specified, and `API`
+    * will be used as the title.
     *
     * `title`: string.
     */
@@ -125,15 +125,24 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
 
   /** Generate HTML conforming to the [MediaWiki DOM
     * spec](https://www.mediawiki.org/wiki/Specs/HTML) using
-    * [Parsoid](https://www.mediawiki.org/wiki/Parsoid).
+    * [Parsoid](https://www.mediawiki.org/wiki/Parsoid). Replaced by `parser=parsoid`.
     *
     * `parsoid`: boolean.
     */
+  @deprecated("Deprecated in the MediaWiki API.", "")
   def parsoid(): ParseParams = withParam("parsoid", ParamValue.Flag)
 
   /** `parsoid` when `on`, else left out. */
+  @deprecated("Deprecated in the MediaWiki API.", "")
   def parsoid(on: Boolean): ParseParams =
     if on then withParam("parsoid", ParamValue.Flag) else without("parsoid")
+
+  /** Which wikitext parser to use.
+    *
+    * `parser`: enum; default `default`.
+    */
+  def parser(value: ParseParams.Parser): ParseParams =
+    withParam("parser", ParamValue.Single(value.wire))
 
   /** Do a pre-save transform on the input before parsing it. Only valid when used with text.
     *
@@ -375,18 +384,19 @@ object ParseParams:
           "parsewarningshtml",
           "properties",
           "revid",
-          "sections",
           "subtitle",
           "templates",
           "text",
           "tocdata",
           "wikitext",
-          "headitems"
+          "headitems",
+          "sections"
         )
       ),
       ParamMeta("wrapoutputclass", "wrapoutputclass", "string"),
       ParamMeta("usearticle", "usearticle", "boolean"),
-      ParamMeta("parsoid", "parsoid", "boolean"),
+      ParamMeta("parsoid", "parsoid", "boolean", deprecated = true),
+      ParamMeta("parser", "parser", "enum", values = Vector("default", "legacy", "parsoid")),
       ParamMeta("pst", "pst", "boolean"),
       ParamMeta("onlypst", "onlypst", "boolean"),
       ParamMeta("effectivelanglinks", "effectivelanglinks", "boolean", deprecated = true),
@@ -426,6 +436,7 @@ object ParseParams:
           "application/json",
           "application/octet-stream",
           "application/unknown",
+          "application/vue+xml",
           "application/x-binary",
           "text/css",
           "text/javascript",
@@ -440,7 +451,7 @@ object ParseParams:
         "contentmodel",
         "contentmodel",
         "enum",
-        values = Vector("css", "javascript", "json", "text", "unknown", "wikitext"),
+        values = Vector("css", "javascript", "json", "text", "unknown", "vue", "wikitext"),
         open = true
       )
     )
@@ -515,9 +526,6 @@ object ParseParams:
     /** Adds the revision ID of the parsed page. */
     case Revid
 
-    /** Gives the sections in the parsed wikitext. */
-    case Sections
-
     /** Adds the page subtitle for the parsed page. */
     case Subtitle
 
@@ -527,15 +535,27 @@ object ParseParams:
     /** Gives the parsed text of the wikitext. */
     case Text
 
-    /** Gives the table of contents information in the parsed wikitext. */
+    /** Gives the table of contents information in the parsed wikitext. See
+      * [API:Parsing_wikitext/TOCData](https://www.mediawiki.org/wiki/API:Parsing_wikitext/TOCData)
+      * for schema.
+      */
     case Tocdata
 
     /** Gives the original wikitext that was parsed. */
     case Wikitext
 
-    /** Deprecated. Gives items to put in the `<head>` of the page. */
+    /** Deprecated. `prop=headitems` is deprecated since MediaWiki 1.28. Use `prop=headhtml` when
+      * creating new HTML documents, or `prop=modules|jsconfigvars` when updating a document
+      * client-side. Gives items to put in the `<head>` of the page.
+      */
     @deprecated("Deprecated in the MediaWiki API.", "")
     case Headitems
+
+    /** Deprecated. `prop=sections` has been deprecated. Please use `prop=tocdata` instead. Gives
+      * the sections in the parsed wikitext.
+      */
+    @deprecated("Deprecated in the MediaWiki API.", "")
+    case Sections
     def wire: String = ParseParams.Prop.wires(ordinal)
 
   object Prop:
@@ -561,14 +581,33 @@ object ParseParams:
         "parsewarningshtml",
         "properties",
         "revid",
-        "sections",
         "subtitle",
         "templates",
         "text",
         "tocdata",
         "wikitext",
-        "headitems"
+        "headitems",
+        "sections"
       )
+
+  /** Values of `parser`. */
+  enum Parser extends WireValue:
+    /** Generate HTML using this wiki's default parser. */
+    case Default
+
+    /** Generate HTML using the legacy parser. */
+    case Legacy
+
+    /** Generate HTML conforming to the [MediaWiki DOM
+      * spec](https://www.mediawiki.org/wiki/Specs/HTML) using
+      * [Parsoid](https://www.mediawiki.org/wiki/Parsoid).
+      */
+    case Parsoid
+    def wire: String = ParseParams.Parser.wires(ordinal)
+
+  object Parser:
+    private val wires: Array[String] =
+      Array("default", "legacy", "parsoid")
 
   /** Values of `useskin`; any other value through `Other`. */
   enum Useskin extends WireValue:
@@ -619,6 +658,7 @@ object ParseParams:
     case ApplicationJson
     case ApplicationOctetStream
     case ApplicationUnknown
+    case ApplicationVueXml
     case ApplicationXBinary
     case TextCss
     case TextJavascript
@@ -637,6 +677,7 @@ object ParseParams:
         "application/json",
         "application/octet-stream",
         "application/unknown",
+        "application/vue+xml",
         "application/x-binary",
         "text/css",
         "text/javascript",
@@ -650,6 +691,7 @@ object ParseParams:
         ApplicationJson,
         ApplicationOctetStream,
         ApplicationUnknown,
+        ApplicationVueXml,
         ApplicationXBinary,
         TextCss,
         TextJavascript,
@@ -668,6 +710,7 @@ object ParseParams:
     case Json
     case Text
     case Unknown
+    case Vue
     case Wikitext
     case Other(value: String)
     def wire: String = this match
@@ -676,8 +719,8 @@ object ParseParams:
 
   object Contentmodel:
     private val wires: Array[String] =
-      Array("css", "javascript", "json", "text", "unknown", "wikitext")
+      Array("css", "javascript", "json", "text", "unknown", "vue", "wikitext")
     val known: Vector[Contentmodel] =
-      Vector(Css, Javascript, Json, Text, Unknown, Wikitext)
+      Vector(Css, Javascript, Json, Text, Unknown, Vue, Wikitext)
     def of(value: String): Contentmodel =
       known.find(_.wire == value).getOrElse(Other(value))

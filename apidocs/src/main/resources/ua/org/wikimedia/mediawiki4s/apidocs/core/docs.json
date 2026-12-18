@@ -1,5 +1,5 @@
 {"generatedBy": "sbt generateModules from snapshots/core/manifest.json",
- "mediawiki": "1.43.13",
+ "mediawiki": "1.47.1",
  "modules": [
   {
    "className": "AcquireTempUserNameParams",
@@ -82,7 +82,74 @@
       {
        "p": [
         {
-         "t": "User to block."
+         "t": "ID of the block to modify (obtained through "
+        },
+        {
+         "c": "list=blocks"
+        },
+        {
+         "t": "). Cannot be used together with "
+        },
+        {
+         "c": "user"
+        },
+        {
+         "t": ", "
+        },
+        {
+         "c": "reblock"
+        },
+        {
+         "t": ", or "
+        },
+        {
+         "c": "newblock"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "integer",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "id",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "id",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "id"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "User to block. Cannot be used together with "
+        },
+        {
+         "c": "id"
+        },
+        {
+         "t": "."
         }
        ]
       }
@@ -512,7 +579,25 @@
       {
        "p": [
         {
-         "t": "If the user is already blocked, overwrite the existing block."
+         "t": "If the user is already blocked by a single block, overwrite the existing block. If the user is blocked more than once, this will fail—use the "
+        },
+        {
+         "c": "id"
+        },
+        {
+         "t": " parameter instead to specify which block to overwrite. Cannot be used together with "
+        },
+        {
+         "c": "id"
+        },
+        {
+         "t": " or "
+        },
+        {
+         "c": "newblock"
+        },
+        {
+         "t": "."
         }
        ]
       }
@@ -538,6 +623,55 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "reblock"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Add another block even if the user is already blocked. Cannot be used together with "
+        },
+        {
+         "c": "id"
+        },
+        {
+         "t": " or "
+        },
+        {
+         "c": "reblock"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "boolean",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "newblock",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "newblock",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "newblock"
     },
     {
      "allSetter": null,
@@ -740,6 +874,116 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "namespacerestrictions"
+    },
+    {
+     "allSetter": "createpagenamespacerestrictionsAll",
+     "allSpecifier": "*",
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "List of namespace IDs to block the user from creating pages in. Only applies when "
+        },
+        {
+         "c": "partial"
+        },
+        {
+         "t": " is set to true."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": 500,
+     "highMax": null,
+     "info": [],
+     "kind": "namespace",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "createpagenamespacerestrictions",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "createpagenamespacerestrictions",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "createpagenamespacerestrictions"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "List of actions to block the user from performing. Only applies when "
+        },
+        {
+         "c": "partial"
+        },
+        {
+         "t": " is set to true."
+        }
+       ]
+      }
+     ],
+     "enum": {
+      "internalValues": [],
+      "open": true,
+      "type": "Actionrestrictions",
+      "values": [
+       {
+        "case": "Create",
+        "deprecated": false,
+        "description": null,
+        "wire": "create"
+       },
+       {
+        "case": "Move",
+        "deprecated": false,
+        "description": null,
+        "wire": "move"
+       },
+       {
+        "case": "Upload",
+        "deprecated": false,
+        "description": null,
+        "wire": "upload"
+       }
+      ]
+     },
+     "highLimit": 500,
+     "highMax": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "actionrestrictions",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "actionrestrictions",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "actionrestrictions"
     },
     {
      "allSetter": null,
@@ -1176,6 +1420,12 @@
         "deprecated": false,
         "description": null,
         "wire": "text"
+       },
+       {
+        "case": "Vue",
+        "deprecated": false,
+        "description": null,
+        "wire": "vue"
        },
        {
         "case": "Wikitext",
@@ -2112,6 +2362,61 @@
     {
      "allSetter": null,
      "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Instead of logging in, reauthenticate for getting temporary access to a security-sensitive operation. This must be done when already logged in, using the fields suplied by "
+        },
+        {
+         "c": "action=query&meta=authmanagerinfo"
+        },
+        {
+         "t": " when called with the "
+        },
+        {
+         "c": "amireauthenticate"
+        },
+        {
+         "t": " parameter. The value of the parameter should be the same as that of "
+        },
+        {
+         "c": "amireauthenticate"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "reauthenticate",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "reauthenticate",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "loginreauthenticate"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
      "argumentPosition": 0,
      "default": null,
      "deprecated": false,
@@ -2542,6 +2847,12 @@
         "wire": "application/unknown"
        },
        {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
+       },
+       {
         "case": "ApplicationXBinary",
         "deprecated": false,
         "description": null,
@@ -2667,6 +2978,12 @@
         "deprecated": false,
         "description": null,
         "wire": "unknown"
+       },
+       {
+        "case": "Vue",
+        "deprecated": false,
+        "description": null,
+        "wire": "vue"
        },
        {
         "case": "Wikitext",
@@ -3159,6 +3476,12 @@
         "wire": "application/unknown"
        },
        {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
+       },
+       {
         "case": "ApplicationXBinary",
         "deprecated": false,
         "description": null,
@@ -3284,6 +3607,12 @@
         "deprecated": false,
         "description": null,
         "wire": "unknown"
+       },
+       {
+        "case": "Vue",
+        "deprecated": false,
+        "description": null,
+        "wire": "vue"
        },
        {
         "case": "Wikitext",
@@ -3821,6 +4150,12 @@
         "wire": "application/unknown"
        },
        {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
+       },
+       {
         "case": "ApplicationXBinary",
         "deprecated": false,
         "description": null,
@@ -3942,6 +4277,12 @@
         "deprecated": false,
         "description": null,
         "wire": "unknown"
+       },
+       {
+        "case": "Vue",
+        "deprecated": false,
+        "description": null,
+        "wire": "vue"
        },
        {
         "case": "Wikitext",
@@ -4121,6 +4462,12 @@
         "wire": "application/unknown"
        },
        {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
+       },
+       {
         "case": "ApplicationXBinary",
         "deprecated": false,
         "description": null,
@@ -4242,6 +4589,12 @@
         "deprecated": false,
         "description": null,
         "wire": "unknown"
+       },
+       {
+        "case": "Vue",
+        "deprecated": false,
+        "description": null,
+        "wire": "vue"
        },
        {
         "case": "Wikitext",
@@ -6057,7 +6410,7 @@
       {
        "p": [
         {
-         "t": "Don't edit the page if it exists already."
+         "t": "Don't edit the page if it already exists."
         }
        ]
       }
@@ -6530,6 +6883,12 @@
         "wire": "application/unknown"
        },
        {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
+       },
+       {
         "case": "ApplicationXBinary",
         "deprecated": false,
         "description": null,
@@ -6643,6 +7002,12 @@
         "deprecated": false,
         "description": null,
         "wire": "unknown"
+       },
+       {
+        "case": "Vue",
+        "deprecated": false,
+        "description": null,
+        "wire": "vue"
        },
        {
         "case": "Wikitext",
@@ -7624,7 +7989,13 @@
       {
        "p": [
         {
-         "t": "The format of the feed."
+         "t": "The format of the feed. This parameter overrides the "
+        },
+        {
+         "c": "format"
+        },
+        {
+         "t": " parameter."
         }
        ]
       }
@@ -7827,7 +8198,7 @@
       {
        "p": [
         {
-         "t": "Filter contributions that have these tags."
+         "t": "Only show contributions that have these tags."
         }
        ]
       }
@@ -7856,6 +8227,24 @@
         "wire": "mw-contentmodelchange"
        },
        {
+        "case": "MwEditedOtherUsersCss",
+        "deprecated": false,
+        "description": null,
+        "wire": "mw-edited-other-users-css"
+       },
+       {
+        "case": "MwEditedOtherUsersJs",
+        "deprecated": false,
+        "description": null,
+        "wire": "mw-edited-other-users-js"
+       },
+       {
+        "case": "MwIpblockAppeal",
+        "deprecated": false,
+        "description": null,
+        "wire": "mw-ipblock-appeal"
+       },
+       {
         "case": "MwManualRevert",
         "deprecated": false,
         "description": null,
@@ -7866,6 +8255,12 @@
         "deprecated": false,
         "description": null,
         "wire": "mw-new-redirect"
+       },
+       {
+        "case": "MwRecreated",
+        "deprecated": false,
+        "description": null,
+        "wire": "mw-recreated"
        },
        {
         "case": "MwRemovedRedirect",
@@ -8172,7 +8567,13 @@
       {
        "p": [
         {
-         "t": "The format of the feed."
+         "t": "The format of the feed. This parameter overrides the "
+        },
+        {
+         "c": "format"
+        },
+        {
+         "t": " parameter."
         }
        ]
       }
@@ -8907,7 +9308,13 @@
       {
        "p": [
         {
-         "t": "The format of the feed."
+         "t": "The format of the feed. This parameter overrides the "
+        },
+        {
+         "c": "format"
+        },
+        {
+         "t": " parameter."
         }
        ]
       }
@@ -9662,7 +10069,7 @@
        ]
       }
      ],
-     "query": "action=help&recursivesubmodules=1"
+     "query": "action=help&recursivesubmodules=1&toc"
     },
     {
      "description": [
@@ -10459,6 +10866,12 @@
         "wire": "templates"
        },
        {
+        "case": "Trackingcategories",
+        "deprecated": false,
+        "description": null,
+        "wire": "trackingcategories"
+       },
+       {
         "case": "Transcludedin",
         "deprecated": false,
         "description": null,
@@ -10570,7 +10983,7 @@
       {
        "p": [
         {
-         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, crh, en, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
         }
        ]
       }
@@ -11093,7 +11506,7 @@
       {
        "p": [
         {
-         "t": "Change tags to apply to the entry in the import log and to the null revision on the imported pages."
+         "t": "Change tags to apply to the entry in the import log and to the dummy revision on the imported pages."
         }
        ]
       }
@@ -11168,6 +11581,143 @@
     }
    ],
    "path": "import",
+   "prefix": ""
+  },
+  {
+   "className": "LanguageSearchParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "Search for language names in any script."
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Search for \"Te\""
+        }
+       ]
+      }
+     ],
+     "query": "action=languagesearch&search=Te"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Search for \"ഫി\""
+        }
+       ]
+      }
+     ],
+     "query": "action=languagesearch&search=ഫി"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Search for \"ഫി\", allowing one typo"
+        }
+       ]
+      }
+     ],
+     "query": "action=languagesearch&search=ഫി&typos=1"
+    }
+   ],
+   "generator": false,
+   "group": "action",
+   "helpUrls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Languagesearch"
+   ],
+   "licenseLink": null,
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "languagesearch",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": 0,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Search string."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "search",
+     "required": true,
+     "role": "argument",
+     "sensitive": false,
+     "setter": "search",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "search"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "1",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Number of spelling mistakes allowed in the search string."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "integer",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "typos",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "typos",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "typos"
+    }
+   ],
+   "path": "languagesearch",
    "prefix": ""
   },
   {
@@ -11945,6 +12495,43 @@
     {
      "allSetter": null,
      "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Log the user out from all their devices (rather than their current device only)."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "boolean",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "global",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "global",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "global"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
      "argumentPosition": 0,
      "default": null,
      "deprecated": false,
@@ -11991,85 +12578,9 @@
    "className": "MainParams",
    "description": [
     {
-     "li": [
-      {
-       "l": "Documentation",
-       "u": "mw:Special:MyLanguage/API:Main_page"
-      }
-     ]
-    },
-    {
-     "li": [
-      {
-       "l": "Etiquette & usage guidelines",
-       "u": "mw:Special:MyLanguage/API:Etiquette"
-      }
-     ]
-    },
-    {
-     "li": [
-      {
-       "l": "FAQ",
-       "u": "mw:Special:MyLanguage/API:FAQ"
-      }
-     ]
-    },
-    {
-     "li": [
-      {
-       "l": "Mailing list",
-       "u": "https://lists.wikimedia.org/postorius/lists/mediawiki-api.lists.wikimedia.org/"
-      }
-     ]
-    },
-    {
-     "li": [
-      {
-       "l": "API Announcements",
-       "u": "https://lists.wikimedia.org/postorius/lists/mediawiki-api-announce.lists.wikimedia.org/"
-      }
-     ]
-    },
-    {
-     "li": [
-      {
-       "l": "Bugs & requests",
-       "u": "https://phabricator.wikimedia.org/maniphest/query/GebfyV4uCaLd/#R"
-      }
-     ]
-    },
-    {
      "p": [
       {
-       "t": " Status: The MediaWiki API is a mature and stable interface that is actively supported and improved. While we try to avoid it, we may occasionally need to make breaking changes; subscribe to "
-      },
-      {
-       "l": "the mediawiki-api-announce mailing list",
-       "u": "https://lists.wikimedia.org/hyperkitty/list/mediawiki-api-announce@lists.wikimedia.org/"
-      },
-      {
-       "t": " for notice of updates."
-      }
-     ]
-    },
-    {
-     "p": [
-      {
-       "t": "Erroneous requests: When erroneous requests are sent to the API, an HTTP header will be sent with the key \"MediaWiki-API-Error\" and then both the value of the header and the error code sent back will be set to the same value. For more information see "
-      },
-      {
-       "l": "API: Errors and warnings",
-       "u": "mw:Special:MyLanguage/API:Errors_and_warnings"
-      },
-      {
-       "t": "."
-      }
-     ]
-    },
-    {
-     "p": [
-      {
-       "t": "Testing: For ease of testing API requests, see Special:ApiSandbox."
+       "t": "Specify the action to perform, the format of the response, and options that apply to all API modules."
       }
      ]
     }
@@ -12098,7 +12609,7 @@
        ]
       }
      ],
-     "query": "action=help&recursivesubmodules=1"
+     "query": "action=help&recursivesubmodules=1&toc"
     }
    ],
    "generator": false,
@@ -12242,6 +12753,12 @@
         "deprecated": false,
         "description": null,
         "wire": "import"
+       },
+       {
+        "case": "Languagesearch",
+        "deprecated": false,
+        "description": null,
+        "wire": "languagesearch"
        },
        {
         "case": "Linkaccount",
@@ -12469,18 +12986,6 @@
         "deprecated": false,
         "description": null,
         "wire": "none"
-       },
-       {
-        "case": "Php",
-        "deprecated": false,
-        "description": null,
-        "wire": "php"
-       },
-       {
-        "case": "Phpfm",
-        "deprecated": false,
-        "description": null,
-        "wire": "phpfm"
        },
        {
         "case": "Rawfm",
@@ -12951,7 +13456,7 @@
       {
        "p": [
         {
-         "t": "When accessing the API using a cross-domain AJAX request (CORS), set this to the originating domain. This must be included in any pre-flight request, and therefore must be part of the request URI (not the POST body)."
+         "t": "When accessing the API using a cross-domain AJAX request (CORS), set this to the originating domain. This must be included in any pre-flight request, and therefore must be part of the request URL (not the POST body)."
         }
        ]
       },
@@ -13057,6 +13562,56 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "origin"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "When accessing the API using a cross-domain AJAX request (CORS) and using a session provider that is safe against cross-site request forgery (CSRF) attacks (such as OAuth), use this instead of "
+        },
+        {
+         "c": "origin=*"
+        },
+        {
+         "t": " to make the request authenticated (i.e., not logged out). This must be included in any pre-flight request, and therefore must be part of the request URL (not the POST body)."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "t": "Note that most session providers, including standard cookie-based sessions, do not support authenticated CORS and cannot be used with this parameter."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "boolean",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "crossorigin",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "crossorigin",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "crossorigin"
     },
     {
      "allSetter": null,
@@ -14054,7 +14609,7 @@
       {
        "p": [
         {
-         "t": "Timestamp up to which revisions will be moved from the source page's history to the destination page's history. If omitted, the entire page history of the source page will be merged into the destination page."
+         "t": "Timestamp up to which revisions will be moved from the source page's history to the destination page's history. If omitted, the entire page history of the source page will be merged into the destination page. May specify \"timestamp|revid\" to split two revisions with the same timestamp."
         }
        ]
       }
@@ -14063,7 +14618,7 @@
      "highLimit": null,
      "highMax": null,
      "info": [],
-     "kind": "timestamp",
+     "kind": "string",
      "lowLimit": null,
      "max": null,
      "maxBytes": null,
@@ -14117,6 +14672,43 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "reason"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Timestamp from which revisions will be moved from the source page's history to the destination page's history. If omitted, all revisions before the timestamp parameter (or the entire history if neither are specified) will be merged into the destination page. May specify \"timestamp|revid\" to split two revisions with the same timestamp."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "starttimestamp",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "starttimestamp",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "starttimestamp"
     },
     {
      "allSetter": null,
@@ -14595,7 +15187,7 @@
       {
        "p": [
         {
-         "t": "Change tags to apply to the entry in the move log and to the null revision on the destination page."
+         "t": "Change tags to apply to the entry in the move log and to the dummy revision on the destination page."
         }
        ]
       }
@@ -15205,6 +15797,12 @@
         "wire": "all"
        },
        {
+        "case": "LocalException",
+        "deprecated": false,
+        "description": null,
+        "wire": "local-exception"
+       },
+       {
         "case": "Registered",
         "deprecated": false,
         "description": null,
@@ -15454,6 +16052,16 @@
          "t": ": Update the option globally."
         }
        ]
+      },
+      {
+       "li": [
+        {
+         "c": "create"
+        },
+        {
+         "t": ": Set the option globally, overriding any local value."
+        }
+       ]
       }
      ],
      "enum": {
@@ -15461,6 +16069,12 @@
       "open": false,
       "type": "Global",
       "values": [
+       {
+        "case": "Create",
+        "deprecated": false,
+        "description": null,
+        "wire": "create"
+       },
        {
         "case": "Ignore",
         "deprecated": false,
@@ -15917,6 +16531,12 @@
         "wire": "categorymembers"
        },
        {
+        "case": "Codexicons",
+        "deprecated": false,
+        "description": null,
+        "wire": "codexicons"
+       },
+       {
         "case": "Contributors",
         "deprecated": false,
         "description": null,
@@ -16151,6 +16771,12 @@
         "wire": "tokens"
        },
        {
+        "case": "Trackingcategories",
+        "deprecated": false,
+        "description": null,
+        "wire": "trackingcategories"
+       },
+       {
         "case": "Transcludedin",
         "deprecated": false,
         "description": null,
@@ -16338,18 +16964,6 @@
         "deprecated": false,
         "description": null,
         "wire": "none"
-       },
-       {
-        "case": "Php",
-        "deprecated": false,
-        "description": null,
-        "wire": "php"
-       },
-       {
-        "case": "Phpfm",
-        "deprecated": false,
-        "description": null,
-        "wire": "phpfm"
        },
        {
         "case": "Rawfm",
@@ -16572,7 +17186,13 @@
          "c": "contentmodel"
         },
         {
-         "t": " must be specified, and API will be used as the title."
+         "t": " must be specified, and "
+        },
+        {
+         "c": "API"
+        },
+        {
+         "t": " will be used as the title."
         }
        ]
       }
@@ -16934,7 +17554,9 @@
       }
      ],
      "enum": {
-      "internalValues": [],
+      "internalValues": [
+       "parseroutput"
+      ],
       "open": false,
       "type": "Prop",
       "values": [
@@ -17285,20 +17907,6 @@
         "wire": "revid"
        },
        {
-        "case": "Sections",
-        "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Gives the sections in the parsed wikitext."
-           }
-          ]
-         }
-        ],
-        "wire": "sections"
-       },
-       {
         "case": "Subtitle",
         "deprecated": false,
         "description": [
@@ -17347,7 +17955,14 @@
          {
           "p": [
            {
-            "t": "Gives the table of contents information in the parsed wikitext."
+            "t": "Gives the table of contents information in the parsed wikitext. See "
+           },
+           {
+            "l": "API:Parsing_wikitext/TOCData",
+            "u": "mw:API:Parsing_wikitext/TOCData"
+           },
+           {
+            "t": " for schema."
            }
           ]
          }
@@ -17375,7 +17990,25 @@
          {
           "p": [
            {
-            "t": "Deprecated. Gives items to put in the "
+            "t": "Deprecated. "
+           },
+           {
+            "c": "prop=headitems"
+           },
+           {
+            "t": " is deprecated since MediaWiki 1.28. Use "
+           },
+           {
+            "c": "prop=headhtml"
+           },
+           {
+            "t": " when creating new HTML documents, or "
+           },
+           {
+            "c": "prop=modules|jsconfigvars"
+           },
+           {
+            "t": " when updating a document client-side. Gives items to put in the "
            },
            {
             "c": "<head>"
@@ -17387,6 +18020,32 @@
          }
         ],
         "wire": "headitems"
+       },
+       {
+        "case": "Sections",
+        "deprecated": true,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Deprecated. "
+           },
+           {
+            "c": "prop=sections"
+           },
+           {
+            "t": " has been deprecated. Please use "
+           },
+           {
+            "c": "prop=tocdata"
+           },
+           {
+            "t": " instead. Gives the sections in the parsed wikitext."
+           }
+          ]
+         }
+        ],
+        "wire": "sections"
        }
       ]
      },
@@ -17490,7 +18149,7 @@
      "allSpecifier": null,
      "argumentPosition": null,
      "default": null,
-     "deprecated": false,
+     "deprecated": true,
      "description": [
       {
        "p": [
@@ -17507,6 +18166,12 @@
         {
          "l": "Parsoid",
          "u": "mw:Parsoid"
+        },
+        {
+         "t": ". Replaced by "
+        },
+        {
+         "c": "parser=parsoid"
         },
         {
          "t": "."
@@ -17535,6 +18200,105 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "parsoid"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "default",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Which wikitext parser to use:"
+        }
+       ]
+      }
+     ],
+     "enum": {
+      "internalValues": [],
+      "open": false,
+      "type": "Parser",
+      "values": [
+       {
+        "case": "Default",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Generate HTML using this wiki's default parser."
+           }
+          ]
+         }
+        ],
+        "wire": "default"
+       },
+       {
+        "case": "Legacy",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Generate HTML using the legacy parser."
+           }
+          ]
+         }
+        ],
+        "wire": "legacy"
+       },
+       {
+        "case": "Parsoid",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Generate HTML conforming to the "
+           },
+           {
+            "l": "MediaWiki DOM spec",
+            "u": "mw:Specs/HTML"
+           },
+           {
+            "t": " using "
+           },
+           {
+            "l": "Parsoid",
+            "u": "mw:Parsoid"
+           },
+           {
+            "t": "."
+           }
+          ]
+         }
+        ],
+        "wire": "parsoid"
+       }
+      ]
+     },
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "parser",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "parser",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "parser"
     },
     {
      "allSetter": null,
@@ -18322,6 +19086,12 @@
         "wire": "application/unknown"
        },
        {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
+       },
+       {
         "case": "ApplicationXBinary",
         "deprecated": false,
         "description": null,
@@ -18435,6 +19205,12 @@
         "deprecated": false,
         "description": null,
         "wire": "unknown"
+       },
+       {
+        "case": "Vue",
+        "deprecated": false,
+        "description": null,
+        "wire": "vue"
        },
        {
         "case": "Wikitext",
@@ -19715,6 +20491,12 @@
         "wire": "templates"
        },
        {
+        "case": "Trackingcategories",
+        "deprecated": false,
+        "description": null,
+        "wire": "trackingcategories"
+       },
+       {
         "case": "Transcludedin",
         "deprecated": false,
         "description": null,
@@ -19826,7 +20608,7 @@
       {
        "p": [
         {
-         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, crh, en, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
         }
        ]
       }
@@ -20180,6 +20962,12 @@
         "wire": "categorymembers"
        },
        {
+        "case": "Codexicons",
+        "deprecated": false,
+        "description": null,
+        "wire": "codexicons"
+       },
+       {
         "case": "Embeddedin",
         "deprecated": false,
         "description": null,
@@ -20280,6 +21068,12 @@
         "deprecated": false,
         "description": null,
         "wire": "tags"
+       },
+       {
+        "case": "Trackingcategories",
+        "deprecated": false,
+        "description": null,
+        "wire": "trackingcategories"
        },
        {
         "case": "Usercontribs",
@@ -20495,7 +21289,7 @@
       {
        "p": [
         {
-         "t": "Return the export XML without wrapping it in an XML result (same format as Special:Export). Can only be used with query+export."
+         "t": "Return the export XML without wrapping it in an XML result (same format as Special:Export). Can only be used with export."
         }
        ]
       }
@@ -20535,7 +21329,7 @@
          "t": "Target the given version of the XML dump format when exporting. Can only be used with "
         },
         {
-         "c": "query+export"
+         "c": "export"
         },
         {
          "t": "."
@@ -21035,6 +21829,12 @@
         "wire": "templates"
        },
        {
+        "case": "Trackingcategories",
+        "deprecated": false,
+        "description": null,
+        "wire": "trackingcategories"
+       },
+       {
         "case": "Transcludedin",
         "deprecated": false,
         "description": null,
@@ -21088,25 +21888,25 @@
          "t": "Automatically resolve redirects in "
         },
         {
-         "c": "query+titles"
+         "c": "titles"
         },
         {
          "t": ", "
         },
         {
-         "c": "query+pageids"
+         "c": "pageids"
         },
         {
          "t": ", and "
         },
         {
-         "c": "query+revids"
+         "c": "revids"
         },
         {
          "t": ", and in pages returned by "
         },
         {
-         "c": "query+generator"
+         "c": "generator"
         },
         {
          "t": "."
@@ -21146,7 +21946,7 @@
       {
        "p": [
         {
-         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, crh, en, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
         }
        ]
       }
@@ -22309,7 +23109,13 @@
       {
        "p": [
         {
-         "t": "Only retrieve the content of the section with this identifier."
+         "t": "Only retrieve the content of the section with this identifier. A section identifier is either an integer section number (0 = lead, 1 = section starting with the first heading, etc.), or a string like T-1, in which case the section number is counted as if the page was being transcluded (e.g. a section wrapped in "
+        },
+        {
+         "c": "<includeonly>"
+        },
+        {
+         "t": " can only be identified in this mode)."
         }
        ]
       }
@@ -22556,6 +23362,12 @@
         "deprecated": false,
         "description": null,
         "wire": "application/unknown"
+       },
+       {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
        },
        {
         "case": "ApplicationXBinary",
@@ -23258,6 +24070,12 @@
         "deprecated": false,
         "description": null,
         "wire": "application/unknown"
+       },
+       {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
        },
        {
         "case": "ApplicationXBinary",
@@ -24185,6 +25003,277 @@
          "t": "Which file information to get:"
         }
        ]
+      },
+      {
+       "p": [
+        {
+         "c": "timestamp"
+        },
+        {
+         "t": ": Adds timestamp for the uploaded version."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "user"
+        },
+        {
+         "t": ": Adds the user who uploaded each file version. If the user has been revision deleted, a "
+        },
+        {
+         "c": "userhidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "userid"
+        },
+        {
+         "t": ": Add the ID of the user that uploaded each file version. If the user has been revision deleted, a "
+        },
+        {
+         "c": "userhidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "comment"
+        },
+        {
+         "t": ": Comment on the version. If the comment has been revision deleted, a "
+        },
+        {
+         "c": "commenthidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "parsedcomment"
+        },
+        {
+         "t": ": Parse the comment on the version. If the comment has been revision deleted, a "
+        },
+        {
+         "c": "commenthidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "canonicaltitle"
+        },
+        {
+         "t": ": Adds the canonical title of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "url"
+        },
+        {
+         "t": ": Gives URL to the file and the description page. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "size"
+        },
+        {
+         "t": ": Adds the size of the file in bytes and the height, width and page count (if applicable)."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "dimensions"
+        },
+        {
+         "t": ": Alias for size."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "sha1"
+        },
+        {
+         "t": ": Adds SHA-1 hash for the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "mime"
+        },
+        {
+         "t": ": Adds MIME type of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "thumburls"
+        },
+        {
+         "t": ": Adds thumbnail URLs of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "mediatype"
+        },
+        {
+         "t": ": Adds the media type of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "metadata"
+        },
+        {
+         "t": ": Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "commonmetadata"
+        },
+        {
+         "t": ": Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "extmetadata"
+        },
+        {
+         "t": ": Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "t": "Note: This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "bitdepth"
+        },
+        {
+         "t": ": Adds the bit depth of the version. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "badfile"
+        },
+        {
+         "t": ": Adds whether the file is on the MediaWiki:Bad image list"
+        }
+       ]
       }
      ],
      "enum": {
@@ -24195,337 +25284,109 @@
        {
         "case": "Badfile",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds whether the file is on the MediaWiki:Bad image list"
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "badfile"
        },
        {
         "case": "Bitdepth",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the bit depth of the version. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "bitdepth"
        },
        {
         "case": "Canonicaltitle",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the canonical title of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "canonicaltitle"
        },
        {
         "case": "Comment",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Comment on the version. If the comment has been revision deleted, a "
-           },
-           {
-            "c": "commenthidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "comment"
        },
        {
         "case": "Commonmetadata",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "commonmetadata"
        },
        {
         "case": "Dimensions",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Alias for size."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "dimensions"
        },
        {
         "case": "Extmetadata",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "extmetadata"
        },
        {
         "case": "Mediatype",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the media type of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "mediatype"
        },
        {
         "case": "Metadata",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "metadata"
        },
        {
         "case": "Mime",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds MIME type of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "mime"
        },
        {
         "case": "Parsedcomment",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Parse the comment on the version. If the comment has been revision deleted, a "
-           },
-           {
-            "c": "commenthidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "parsedcomment"
        },
        {
         "case": "Sha1",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds SHA-1 hash for the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "sha1"
        },
        {
         "case": "Size",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the size of the file in bytes and the height, width and page count (if applicable)."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "size"
        },
        {
         "case": "Thumburls",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds thumbnail URLs of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "thumburls"
        },
        {
         "case": "Timestamp",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds timestamp for the uploaded version."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "timestamp"
        },
        {
         "case": "Url",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Gives URL to the file and the description page. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "url"
        },
        {
         "case": "User",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the user who uploaded each file version. If the user has been revision deleted, a "
-           },
-           {
-            "c": "userhidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "user"
        },
        {
         "case": "Userid",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Add the ID of the user that uploaded each file version. If the user has been revision deleted, a "
-           },
-           {
-            "c": "userhidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "userid"
        }
       ]
@@ -28020,7 +28881,13 @@
       {
        "p": [
         {
-         "t": "Only retrieve the content of the section with this identifier."
+         "t": "Only retrieve the content of the section with this identifier. A section identifier is either an integer section number (0 = lead, 1 = section starting with the first heading, etc.), or a string like T-1, in which case the section number is counted as if the page was being transcluded (e.g. a section wrapped in "
+        },
+        {
+         "c": "<includeonly>"
+        },
+        {
+         "t": " can only be identified in this mode)."
         }
        ]
       }
@@ -28267,6 +29134,12 @@
         "deprecated": false,
         "description": null,
         "wire": "application/unknown"
+       },
+       {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
        },
        {
         "case": "ApplicationXBinary",
@@ -28707,6 +29580,12 @@
         "deprecated": false,
         "description": null,
         "wire": "application/unknown"
+       },
+       {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
        },
        {
         "case": "ApplicationXBinary",
@@ -29498,6 +30377,12 @@
         "wire": "interface-admin"
        },
        {
+        "case": "Oracle",
+        "deprecated": false,
+        "description": null,
+        "wire": "oracle"
+       },
+       {
         "case": "Suppress",
         "deprecated": false,
         "description": null,
@@ -29569,6 +30454,12 @@
         "deprecated": false,
         "description": null,
         "wire": "interface-admin"
+       },
+       {
+        "case": "Oracle",
+        "deprecated": false,
+        "description": null,
+        "wire": "oracle"
        },
        {
         "case": "Suppress",
@@ -29716,10 +30607,22 @@
         "wire": "createpage"
        },
        {
+        "case": "Createpreviouslyrenamedaccount",
+        "deprecated": false,
+        "description": null,
+        "wire": "createpreviouslyrenamedaccount"
+       },
+       {
         "case": "Createtalk",
         "deprecated": false,
         "description": null,
         "wire": "createtalk"
+       },
+       {
+        "case": "Createwithcontentmodel",
+        "deprecated": false,
+        "description": null,
+        "wire": "createwithcontentmodel"
        },
        {
         "case": "Delete",
@@ -29768,6 +30671,12 @@
         "deprecated": false,
         "description": null,
         "wire": "edit"
+       },
+       {
+        "case": "Editalluserpages",
+        "deprecated": false,
+        "description": null,
+        "wire": "editalluserpages"
        },
        {
         "case": "Editcontentmodel",
@@ -29878,6 +30787,12 @@
         "wire": "hideuser"
        },
        {
+        "case": "IgnoreRestrictedGroups",
+        "deprecated": false,
+        "description": null,
+        "wire": "ignore-restricted-groups"
+       },
+       {
         "case": "Import",
         "deprecated": false,
         "description": null,
@@ -29888,6 +30803,12 @@
         "deprecated": false,
         "description": null,
         "wire": "importupload"
+       },
+       {
+        "case": "Interwiki",
+        "deprecated": false,
+        "description": null,
+        "wire": "interwiki"
        },
        {
         "case": "IpblockExempt",
@@ -29906,6 +30827,12 @@
         "deprecated": false,
         "description": null,
         "wire": "logentryimport"
+       },
+       {
+        "case": "Logout",
+        "deprecated": false,
+        "description": null,
+        "wire": "logout"
        },
        {
         "case": "Mailpassword",
@@ -30028,6 +30955,12 @@
         "wire": "renameuser"
        },
        {
+        "case": "RenameuserGlobal",
+        "deprecated": false,
+        "description": null,
+        "wire": "renameuser-global"
+       },
+       {
         "case": "Renderfile",
         "deprecated": false,
         "description": null,
@@ -30146,6 +31079,12 @@
         "deprecated": false,
         "description": null,
         "wire": "userrights-interwiki"
+       },
+       {
+        "case": "UserrightsLimited",
+        "deprecated": false,
+        "description": null,
+        "wire": "userrights-limited"
        },
        {
         "case": "Viewmyprivateinfo",
@@ -30305,6 +31244,20 @@
          }
         ],
         "wire": "rights"
+       },
+       {
+        "case": "Tempexpired",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Indicates whether the temporary account has expired or not. If account isn't temporary, null is returned."
+           }
+          ]
+         }
+        ],
+        "wire": "tempexpired"
        }
       ]
      },
@@ -30759,6 +31712,55 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "amirequestsfor"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Add requests needed to reauthenticate for a security-sensitive operation. Must be used with "
+        },
+        {
+         "c": "amirequestsfor=login"
+        },
+        {
+         "t": " and while in a logged-in session. The value of the parameter is the operation name, which can be found in the "
+        },
+        {
+         "c": "reauthenticate"
+        },
+        {
+         "t": " error returned when trying the operation that needs reauthentication."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "reauthenticate",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "reauthenticate",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "amireauthenticate"
     },
     {
      "allSetter": null,
@@ -31747,6 +32749,20 @@
          }
         ],
         "wire": "id"
+       },
+       {
+        "case": "Parsedreason",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds the parsed reason given for the block."
+           }
+          ]
+         }
+        ],
+        "wire": "parsedreason"
        },
        {
         "case": "Range",
@@ -33465,12 +34481,1852 @@
    "prefix": "cm"
   },
   {
+   "className": "CodexIconsParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "Get Codex icons"
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Get icons for cdxIconInfo and cdxIconTrash"
+        }
+       ]
+      }
+     ],
+     "query": "action=query&list=codexicons&names=cdxIconInfo|cdxIconTrash"
+    }
+   ],
+   "generator": false,
+   "group": "list",
+   "helpUrls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:CodexIcons"
+   ],
+   "licenseLink": null,
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "codexicons",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": "*",
+     "argumentPosition": 0,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Names of icons"
+        }
+       ]
+      }
+     ],
+     "enum": {
+      "internalValues": [],
+      "open": true,
+      "type": "Names",
+      "values": [
+       {
+        "case": "CdxIconAdd",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconAdd"
+       },
+       {
+        "case": "CdxIconAlert",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconAlert"
+       },
+       {
+        "case": "CdxIconAlignCenter",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconAlignCenter"
+       },
+       {
+        "case": "CdxIconAlignLeft",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconAlignLeft"
+       },
+       {
+        "case": "CdxIconAlignRight",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconAlignRight"
+       },
+       {
+        "case": "CdxIconAppearance",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconAppearance"
+       },
+       {
+        "case": "CdxIconArrowDown",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArrowDown"
+       },
+       {
+        "case": "CdxIconArrowNext",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArrowNext"
+       },
+       {
+        "case": "CdxIconArrowPrevious",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArrowPrevious"
+       },
+       {
+        "case": "CdxIconArrowUp",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArrowUp"
+       },
+       {
+        "case": "CdxIconArticle",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArticle"
+       },
+       {
+        "case": "CdxIconArticleAdd",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArticleAdd"
+       },
+       {
+        "case": "CdxIconArticleCheck",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArticleCheck"
+       },
+       {
+        "case": "CdxIconArticleDisambiguation",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArticleDisambiguation"
+       },
+       {
+        "case": "CdxIconArticleNotFound",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArticleNotFound"
+       },
+       {
+        "case": "CdxIconArticleRedirect",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArticleRedirect"
+       },
+       {
+        "case": "CdxIconArticleSearch",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArticleSearch"
+       },
+       {
+        "case": "CdxIconArticles",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArticles"
+       },
+       {
+        "case": "CdxIconArticlesSearch",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconArticlesSearch"
+       },
+       {
+        "case": "CdxIconAsterisk",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconAsterisk"
+       },
+       {
+        "case": "CdxIconAttachment",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconAttachment"
+       },
+       {
+        "case": "CdxIconBell",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBell"
+       },
+       {
+        "case": "CdxIconBellOutline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBellOutline"
+       },
+       {
+        "case": "CdxIconBigger",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBigger"
+       },
+       {
+        "case": "CdxIconBlock",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBlock"
+       },
+       {
+        "case": "CdxIconBlockOutline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBlockOutline"
+       },
+       {
+        "case": "CdxIconBold",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBold"
+       },
+       {
+        "case": "CdxIconBook",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBook"
+       },
+       {
+        "case": "CdxIconBookmark",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBookmark"
+       },
+       {
+        "case": "CdxIconBookmarkList",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBookmarkList"
+       },
+       {
+        "case": "CdxIconBookmarkOutline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBookmarkOutline"
+       },
+       {
+        "case": "CdxIconBright",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBright"
+       },
+       {
+        "case": "CdxIconBrowser",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconBrowser"
+       },
+       {
+        "case": "CdxIconCalendar",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconCalendar"
+       },
+       {
+        "case": "CdxIconCamera",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconCamera"
+       },
+       {
+        "case": "CdxIconCancel",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconCancel"
+       },
+       {
+        "case": "CdxIconChart",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconChart"
+       },
+       {
+        "case": "CdxIconChartBar",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconChartBar"
+       },
+       {
+        "case": "CdxIconChartLine",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconChartLine"
+       },
+       {
+        "case": "CdxIconChartPie",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconChartPie"
+       },
+       {
+        "case": "CdxIconChartScatter",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconChartScatter"
+       },
+       {
+        "case": "CdxIconCheck",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconCheck"
+       },
+       {
+        "case": "CdxIconCheckAll",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconCheckAll"
+       },
+       {
+        "case": "CdxIconClear",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconClear"
+       },
+       {
+        "case": "CdxIconClock",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconClock"
+       },
+       {
+        "case": "CdxIconClose",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconClose"
+       },
+       {
+        "case": "CdxIconCode",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconCode"
+       },
+       {
+        "case": "CdxIconCollapse",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconCollapse"
+       },
+       {
+        "case": "CdxIconConfigure",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconConfigure"
+       },
+       {
+        "case": "CdxIconCopy",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconCopy"
+       },
+       {
+        "case": "CdxIconCut",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconCut"
+       },
+       {
+        "case": "CdxIconDatabase",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDatabase"
+       },
+       {
+        "case": "CdxIconDie",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDie"
+       },
+       {
+        "case": "CdxIconDiffs",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDiffs"
+       },
+       {
+        "case": "CdxIconDoubleChevronEnd",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDoubleChevronEnd"
+       },
+       {
+        "case": "CdxIconDoubleChevronStart",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDoubleChevronStart"
+       },
+       {
+        "case": "CdxIconDownTriangle",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDownTriangle"
+       },
+       {
+        "case": "CdxIconDownload",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDownload"
+       },
+       {
+        "case": "CdxIconDraggable",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDraggable"
+       },
+       {
+        "case": "CdxIconDraggableHorizontal",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDraggableHorizontal"
+       },
+       {
+        "case": "CdxIconDraggableVertical",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDraggableVertical"
+       },
+       {
+        "case": "CdxIconDraggableXY",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconDraggableXY"
+       },
+       {
+        "case": "CdxIconEdit",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconEdit"
+       },
+       {
+        "case": "CdxIconEditLock",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconEditLock"
+       },
+       {
+        "case": "CdxIconEditUndo",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconEditUndo"
+       },
+       {
+        "case": "CdxIconEllipsis",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconEllipsis"
+       },
+       {
+        "case": "CdxIconError",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconError"
+       },
+       {
+        "case": "CdxIconExitFullscreen",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconExitFullscreen"
+       },
+       {
+        "case": "CdxIconExpand",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconExpand"
+       },
+       {
+        "case": "CdxIconEye",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconEye"
+       },
+       {
+        "case": "CdxIconEyeClosed",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconEyeClosed"
+       },
+       {
+        "case": "CdxIconFeedback",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconFeedback"
+       },
+       {
+        "case": "CdxIconFilter",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconFilter"
+       },
+       {
+        "case": "CdxIconFlag",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconFlag"
+       },
+       {
+        "case": "CdxIconFolderPlaceholder",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconFolderPlaceholder"
+       },
+       {
+        "case": "CdxIconFullscreen",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconFullscreen"
+       },
+       {
+        "case": "CdxIconFunction",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconFunction"
+       },
+       {
+        "case": "CdxIconFunctionArgument",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconFunctionArgument"
+       },
+       {
+        "case": "CdxIconFunnel",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconFunnel"
+       },
+       {
+        "case": "CdxIconFunnelMatch",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconFunnelMatch"
+       },
+       {
+        "case": "CdxIconGlobe",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconGlobe"
+       },
+       {
+        "case": "CdxIconHalfBright",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHalfBright"
+       },
+       {
+        "case": "CdxIconHalfStar",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHalfStar"
+       },
+       {
+        "case": "CdxIconHand",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHand"
+       },
+       {
+        "case": "CdxIconHeart",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHeart"
+       },
+       {
+        "case": "CdxIconHeartOutline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHeartOutline"
+       },
+       {
+        "case": "CdxIconHelp",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHelp"
+       },
+       {
+        "case": "CdxIconHelpNotice",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHelpNotice"
+       },
+       {
+        "case": "CdxIconHelpNoticeFilled",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHelpNoticeFilled"
+       },
+       {
+        "case": "CdxIconHieroglyph",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHieroglyph"
+       },
+       {
+        "case": "CdxIconHighlight",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHighlight"
+       },
+       {
+        "case": "CdxIconHistory",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHistory"
+       },
+       {
+        "case": "CdxIconHome",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconHome"
+       },
+       {
+        "case": "CdxIconImage",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconImage"
+       },
+       {
+        "case": "CdxIconImageAdd",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconImageAdd"
+       },
+       {
+        "case": "CdxIconImageBroken",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconImageBroken"
+       },
+       {
+        "case": "CdxIconImageGallery",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconImageGallery"
+       },
+       {
+        "case": "CdxIconImageLayoutBasic",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconImageLayoutBasic"
+       },
+       {
+        "case": "CdxIconImageLayoutFrame",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconImageLayoutFrame"
+       },
+       {
+        "case": "CdxIconImageLayoutFrameless",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconImageLayoutFrameless"
+       },
+       {
+        "case": "CdxIconImageLayoutThumbnail",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconImageLayoutThumbnail"
+       },
+       {
+        "case": "CdxIconImageLock",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconImageLock"
+       },
+       {
+        "case": "CdxIconIndent",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconIndent"
+       },
+       {
+        "case": "CdxIconInfo",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconInfo"
+       },
+       {
+        "case": "CdxIconInfoFilled",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconInfoFilled"
+       },
+       {
+        "case": "CdxIconInstance",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconInstance"
+       },
+       {
+        "case": "CdxIconItalic",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconItalic"
+       },
+       {
+        "case": "CdxIconJournal",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconJournal"
+       },
+       {
+        "case": "CdxIconKey",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconKey"
+       },
+       {
+        "case": "CdxIconKeyboard",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconKeyboard"
+       },
+       {
+        "case": "CdxIconLabFlask",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLabFlask"
+       },
+       {
+        "case": "CdxIconLanguage",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLanguage"
+       },
+       {
+        "case": "CdxIconLargerText",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLargerText"
+       },
+       {
+        "case": "CdxIconLayout",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLayout"
+       },
+       {
+        "case": "CdxIconLevelNone",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLevelNone"
+       },
+       {
+        "case": "CdxIconLevelOne",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLevelOne"
+       },
+       {
+        "case": "CdxIconLevelThree",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLevelThree"
+       },
+       {
+        "case": "CdxIconLevelTwo",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLevelTwo"
+       },
+       {
+        "case": "CdxIconLightbulb",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLightbulb"
+       },
+       {
+        "case": "CdxIconLightbulbDashed",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLightbulbDashed"
+       },
+       {
+        "case": "CdxIconLightbulbOutline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLightbulbOutline"
+       },
+       {
+        "case": "CdxIconLink",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLink"
+       },
+       {
+        "case": "CdxIconLinkExternal",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLinkExternal"
+       },
+       {
+        "case": "CdxIconLinkSecure",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLinkSecure"
+       },
+       {
+        "case": "CdxIconListBullet",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconListBullet"
+       },
+       {
+        "case": "CdxIconListNumbered",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconListNumbered"
+       },
+       {
+        "case": "CdxIconLiteral",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLiteral"
+       },
+       {
+        "case": "CdxIconLive",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLive"
+       },
+       {
+        "case": "CdxIconLock",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLock"
+       },
+       {
+        "case": "CdxIconLogIn",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogIn"
+       },
+       {
+        "case": "CdxIconLogOut",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogOut"
+       },
+       {
+        "case": "CdxIconLogoCC",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoCC"
+       },
+       {
+        "case": "CdxIconLogoCodex",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoCodex"
+       },
+       {
+        "case": "CdxIconLogoMediaWiki",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoMediaWiki"
+       },
+       {
+        "case": "CdxIconLogoMetaWiki",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoMetaWiki"
+       },
+       {
+        "case": "CdxIconLogoWikibooks",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikibooks"
+       },
+       {
+        "case": "CdxIconLogoWikidata",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikidata"
+       },
+       {
+        "case": "CdxIconLogoWikifunctions",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikifunctions"
+       },
+       {
+        "case": "CdxIconLogoWikimedia",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikimedia"
+       },
+       {
+        "case": "CdxIconLogoWikimediaCommons",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikimediaCommons"
+       },
+       {
+        "case": "CdxIconLogoWikimediaDiscovery",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikimediaDiscovery"
+       },
+       {
+        "case": "CdxIconLogoWikinews",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikinews"
+       },
+       {
+        "case": "CdxIconLogoWikipedia",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikipedia"
+       },
+       {
+        "case": "CdxIconLogoWikiquote",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikiquote"
+       },
+       {
+        "case": "CdxIconLogoWikisource",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikisource"
+       },
+       {
+        "case": "CdxIconLogoWikispecies",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikispecies"
+       },
+       {
+        "case": "CdxIconLogoWikiversity",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikiversity"
+       },
+       {
+        "case": "CdxIconLogoWikivoyage",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWikivoyage"
+       },
+       {
+        "case": "CdxIconLogoWiktionary",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconLogoWiktionary"
+       },
+       {
+        "case": "CdxIconMagicWand",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMagicWand"
+       },
+       {
+        "case": "CdxIconMap",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMap"
+       },
+       {
+        "case": "CdxIconMapPin",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMapPin"
+       },
+       {
+        "case": "CdxIconMapPinAdd",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMapPinAdd"
+       },
+       {
+        "case": "CdxIconMapTrail",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMapTrail"
+       },
+       {
+        "case": "CdxIconMarkup",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMarkup"
+       },
+       {
+        "case": "CdxIconMathematics",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMathematics"
+       },
+       {
+        "case": "CdxIconMathematicsDisplayBlock",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMathematicsDisplayBlock"
+       },
+       {
+        "case": "CdxIconMathematicsDisplayDefault",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMathematicsDisplayDefault"
+       },
+       {
+        "case": "CdxIconMathematicsDisplayInline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMathematicsDisplayInline"
+       },
+       {
+        "case": "CdxIconMenu",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMenu"
+       },
+       {
+        "case": "CdxIconMerge",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMerge"
+       },
+       {
+        "case": "CdxIconMessage",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMessage"
+       },
+       {
+        "case": "CdxIconMicrophone",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMicrophone"
+       },
+       {
+        "case": "CdxIconMoon",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMoon"
+       },
+       {
+        "case": "CdxIconMove",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMove"
+       },
+       {
+        "case": "CdxIconMoveFirst",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMoveFirst"
+       },
+       {
+        "case": "CdxIconMoveLast",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMoveLast"
+       },
+       {
+        "case": "CdxIconMusicalScore",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconMusicalScore"
+       },
+       {
+        "case": "CdxIconNetwork",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconNetwork"
+       },
+       {
+        "case": "CdxIconNetworkOff",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconNetworkOff"
+       },
+       {
+        "case": "CdxIconNewWindow",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconNewWindow"
+       },
+       {
+        "case": "CdxIconNewline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconNewline"
+       },
+       {
+        "case": "CdxIconNewspaper",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconNewspaper"
+       },
+       {
+        "case": "CdxIconNext",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconNext"
+       },
+       {
+        "case": "CdxIconNoWikitext",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconNoWikitext"
+       },
+       {
+        "case": "CdxIconNotBright",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconNotBright"
+       },
+       {
+        "case": "CdxIconNotice",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconNotice"
+       },
+       {
+        "case": "CdxIconOcr",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconOcr"
+       },
+       {
+        "case": "CdxIconOngoingConversation",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconOngoingConversation"
+       },
+       {
+        "case": "CdxIconOutdent",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconOutdent"
+       },
+       {
+        "case": "CdxIconOutline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconOutline"
+       },
+       {
+        "case": "CdxIconPageSettings",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPageSettings"
+       },
+       {
+        "case": "CdxIconPalette",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPalette"
+       },
+       {
+        "case": "CdxIconPaste",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPaste"
+       },
+       {
+        "case": "CdxIconPause",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPause"
+       },
+       {
+        "case": "CdxIconPictureInPicture",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPictureInPicture"
+       },
+       {
+        "case": "CdxIconPlay",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPlay"
+       },
+       {
+        "case": "CdxIconPower",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPower"
+       },
+       {
+        "case": "CdxIconPrevious",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPrevious"
+       },
+       {
+        "case": "CdxIconPrinter",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPrinter"
+       },
+       {
+        "case": "CdxIconPushPin",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPushPin"
+       },
+       {
+        "case": "CdxIconPuzzle",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconPuzzle"
+       },
+       {
+        "case": "CdxIconQrCode",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconQrCode"
+       },
+       {
+        "case": "CdxIconQuotes",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconQuotes"
+       },
+       {
+        "case": "CdxIconRecentChanges",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconRecentChanges"
+       },
+       {
+        "case": "CdxIconRedo",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconRedo"
+       },
+       {
+        "case": "CdxIconReference",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconReference"
+       },
+       {
+        "case": "CdxIconReferenceExisting",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconReferenceExisting"
+       },
+       {
+        "case": "CdxIconReferences",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconReferences"
+       },
+       {
+        "case": "CdxIconReload",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconReload"
+       },
+       {
+        "case": "CdxIconRestart",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconRestart"
+       },
+       {
+        "case": "CdxIconRestore",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconRestore"
+       },
+       {
+        "case": "CdxIconRobot",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconRobot"
+       },
+       {
+        "case": "CdxIconRotate",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconRotate"
+       },
+       {
+        "case": "CdxIconSandbox",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSandbox"
+       },
+       {
+        "case": "CdxIconSearch",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSearch"
+       },
+       {
+        "case": "CdxIconSearchCaseSensitive",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSearchCaseSensitive"
+       },
+       {
+        "case": "CdxIconSearchDiacritics",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSearchDiacritics"
+       },
+       {
+        "case": "CdxIconSearchRegularExpression",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSearchRegularExpression"
+       },
+       {
+        "case": "CdxIconSettings",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSettings"
+       },
+       {
+        "case": "CdxIconShare",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconShare"
+       },
+       {
+        "case": "CdxIconShareAndroid",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconShareAndroid"
+       },
+       {
+        "case": "CdxIconShareIOS",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconShareIOS"
+       },
+       {
+        "case": "CdxIconSignature",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSignature"
+       },
+       {
+        "case": "CdxIconSmaller",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSmaller"
+       },
+       {
+        "case": "CdxIconSmallerText",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSmallerText"
+       },
+       {
+        "case": "CdxIconSortVertical",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSortVertical"
+       },
+       {
+        "case": "CdxIconSpecialCharacter",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSpecialCharacter"
+       },
+       {
+        "case": "CdxIconSpecialPages",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSpecialPages"
+       },
+       {
+        "case": "CdxIconSpeechBubble",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSpeechBubble"
+       },
+       {
+        "case": "CdxIconSpeechBubbleAdd",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSpeechBubbleAdd"
+       },
+       {
+        "case": "CdxIconSpeechBubbleAlert",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSpeechBubbleAlert"
+       },
+       {
+        "case": "CdxIconSpeechBubbles",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSpeechBubbles"
+       },
+       {
+        "case": "CdxIconStar",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconStar"
+       },
+       {
+        "case": "CdxIconSticker",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSticker"
+       },
+       {
+        "case": "CdxIconStop",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconStop"
+       },
+       {
+        "case": "CdxIconStrikethrough",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconStrikethrough"
+       },
+       {
+        "case": "CdxIconSubscript",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSubscript"
+       },
+       {
+        "case": "CdxIconSubtitle",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSubtitle"
+       },
+       {
+        "case": "CdxIconSubtract",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSubtract"
+       },
+       {
+        "case": "CdxIconSuccess",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSuccess"
+       },
+       {
+        "case": "CdxIconSuggestedInvestigations",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSuggestedInvestigations"
+       },
+       {
+        "case": "CdxIconSuperscript",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconSuperscript"
+       },
+       {
+        "case": "CdxIconTable",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTable"
+       },
+       {
+        "case": "CdxIconTableAddColumnAfter",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableAddColumnAfter"
+       },
+       {
+        "case": "CdxIconTableAddColumnBefore",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableAddColumnBefore"
+       },
+       {
+        "case": "CdxIconTableAddRowAfter",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableAddRowAfter"
+       },
+       {
+        "case": "CdxIconTableAddRowBefore",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableAddRowBefore"
+       },
+       {
+        "case": "CdxIconTableCaption",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableCaption"
+       },
+       {
+        "case": "CdxIconTableMergeCells",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableMergeCells"
+       },
+       {
+        "case": "CdxIconTableMoveColumnAfter",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableMoveColumnAfter"
+       },
+       {
+        "case": "CdxIconTableMoveColumnBefore",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableMoveColumnBefore"
+       },
+       {
+        "case": "CdxIconTableMoveRowAfter",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableMoveRowAfter"
+       },
+       {
+        "case": "CdxIconTableMoveRowBefore",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTableMoveRowBefore"
+       },
+       {
+        "case": "CdxIconTabs",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTabs"
+       },
+       {
+        "case": "CdxIconTag",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTag"
+       },
+       {
+        "case": "CdxIconTemplateAdd",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTemplateAdd"
+       },
+       {
+        "case": "CdxIconTextDirLTR",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTextDirLTR"
+       },
+       {
+        "case": "CdxIconTextDirRTL",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTextDirRTL"
+       },
+       {
+        "case": "CdxIconTextFlow",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTextFlow"
+       },
+       {
+        "case": "CdxIconTextStyle",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTextStyle"
+       },
+       {
+        "case": "CdxIconTextSummary",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTextSummary"
+       },
+       {
+        "case": "CdxIconThreeDimensional",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconThreeDimensional"
+       },
+       {
+        "case": "CdxIconTrash",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTrash"
+       },
+       {
+        "case": "CdxIconTray",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconTray"
+       },
+       {
+        "case": "CdxIconUnBlock",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUnBlock"
+       },
+       {
+        "case": "CdxIconUnFlag",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUnFlag"
+       },
+       {
+        "case": "CdxIconUnLink",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUnLink"
+       },
+       {
+        "case": "CdxIconUnLock",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUnLock"
+       },
+       {
+        "case": "CdxIconUnStar",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUnStar"
+       },
+       {
+        "case": "CdxIconUnderline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUnderline"
+       },
+       {
+        "case": "CdxIconUndo",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUndo"
+       },
+       {
+        "case": "CdxIconUniversalDesign",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUniversalDesign"
+       },
+       {
+        "case": "CdxIconUpTriangle",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUpTriangle"
+       },
+       {
+        "case": "CdxIconUpdate",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUpdate"
+       },
+       {
+        "case": "CdxIconUpload",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUpload"
+       },
+       {
+        "case": "CdxIconUserActive",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserActive"
+       },
+       {
+        "case": "CdxIconUserAdd",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserAdd"
+       },
+       {
+        "case": "CdxIconUserAnonymous",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserAnonymous"
+       },
+       {
+        "case": "CdxIconUserAvatar",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserAvatar"
+       },
+       {
+        "case": "CdxIconUserAvatarOutline",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserAvatarOutline"
+       },
+       {
+        "case": "CdxIconUserBlocked",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserBlocked"
+       },
+       {
+        "case": "CdxIconUserChat",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserChat"
+       },
+       {
+        "case": "CdxIconUserContributions",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserContributions"
+       },
+       {
+        "case": "CdxIconUserGroup",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserGroup"
+       },
+       {
+        "case": "CdxIconUserMentor",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserMentor"
+       },
+       {
+        "case": "CdxIconUserPages",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserPages"
+       },
+       {
+        "case": "CdxIconUserRights",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserRights"
+       },
+       {
+        "case": "CdxIconUserTalk",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserTalk"
+       },
+       {
+        "case": "CdxIconUserTemporary",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserTemporary"
+       },
+       {
+        "case": "CdxIconUserTemporaryLocation",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconUserTemporaryLocation"
+       },
+       {
+        "case": "CdxIconVerticalEllipsis",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconVerticalEllipsis"
+       },
+       {
+        "case": "CdxIconViewCompact",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconViewCompact"
+       },
+       {
+        "case": "CdxIconViewDetails",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconViewDetails"
+       },
+       {
+        "case": "CdxIconVisionSimulator",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconVisionSimulator"
+       },
+       {
+        "case": "CdxIconVolumeDown",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconVolumeDown"
+       },
+       {
+        "case": "CdxIconVolumeOff",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconVolumeOff"
+       },
+       {
+        "case": "CdxIconVolumeUp",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconVolumeUp"
+       },
+       {
+        "case": "CdxIconWatchlist",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconWatchlist"
+       },
+       {
+        "case": "CdxIconWikitext",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconWikitext"
+       },
+       {
+        "case": "CdxIconWindow",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconWindow"
+       },
+       {
+        "case": "CdxIconZoomIn",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconZoomIn"
+       },
+       {
+        "case": "CdxIconZoomOut",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdxIconZoomOut"
+       }
+      ]
+     },
+     "highLimit": 500,
+     "highMax": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "names",
+     "required": true,
+     "role": "argument",
+     "sensitive": false,
+     "setter": "names",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "names"
+    }
+   ],
+   "path": "query+codexicons",
+   "prefix": ""
+  },
+  {
    "className": "ContributorsParams",
    "description": [
     {
      "p": [
       {
-       "t": "Get the list of logged-in contributors and the count of logged-out contributors to a page."
+       "t": "Get the list of registered contributors and the count of anonymous contributors to a page."
       }
      ]
     }
@@ -33536,6 +36392,12 @@
         "deprecated": false,
         "description": null,
         "wire": "interface-admin"
+       },
+       {
+        "case": "Oracle",
+        "deprecated": false,
+        "description": null,
+        "wire": "oracle"
        },
        {
         "case": "Suppress",
@@ -33609,6 +36471,12 @@
         "deprecated": false,
         "description": null,
         "wire": "interface-admin"
+       },
+       {
+        "case": "Oracle",
+        "deprecated": false,
+        "description": null,
+        "wire": "oracle"
        },
        {
         "case": "Suppress",
@@ -33744,10 +36612,22 @@
         "wire": "createpage"
        },
        {
+        "case": "Createpreviouslyrenamedaccount",
+        "deprecated": false,
+        "description": null,
+        "wire": "createpreviouslyrenamedaccount"
+       },
+       {
         "case": "Createtalk",
         "deprecated": false,
         "description": null,
         "wire": "createtalk"
+       },
+       {
+        "case": "Createwithcontentmodel",
+        "deprecated": false,
+        "description": null,
+        "wire": "createwithcontentmodel"
        },
        {
         "case": "Delete",
@@ -33796,6 +36676,12 @@
         "deprecated": false,
         "description": null,
         "wire": "edit"
+       },
+       {
+        "case": "Editalluserpages",
+        "deprecated": false,
+        "description": null,
+        "wire": "editalluserpages"
        },
        {
         "case": "Editcontentmodel",
@@ -33906,6 +36792,12 @@
         "wire": "hideuser"
        },
        {
+        "case": "IgnoreRestrictedGroups",
+        "deprecated": false,
+        "description": null,
+        "wire": "ignore-restricted-groups"
+       },
+       {
         "case": "Import",
         "deprecated": false,
         "description": null,
@@ -33918,6 +36810,12 @@
         "wire": "importupload"
        },
        {
+        "case": "Interwiki",
+        "deprecated": false,
+        "description": null,
+        "wire": "interwiki"
+       },
+       {
         "case": "IpblockExempt",
         "deprecated": false,
         "description": null,
@@ -33928,6 +36826,12 @@
         "deprecated": false,
         "description": null,
         "wire": "logentryimport"
+       },
+       {
+        "case": "Logout",
+        "deprecated": false,
+        "description": null,
+        "wire": "logout"
        },
        {
         "case": "Managechangetags",
@@ -34038,6 +36942,12 @@
         "wire": "renameuser"
        },
        {
+        "case": "RenameuserGlobal",
+        "deprecated": false,
+        "description": null,
+        "wire": "renameuser-global"
+       },
+       {
         "case": "Reupload",
         "deprecated": false,
         "description": null,
@@ -34132,6 +37042,12 @@
         "deprecated": false,
         "description": null,
         "wire": "userrights-interwiki"
+       },
+       {
+        "case": "UserrightsLimited",
+        "deprecated": false,
+        "description": null,
+        "wire": "userrights-limited"
        },
        {
         "case": "Viewmyprivateinfo",
@@ -34273,10 +37189,22 @@
         "wire": "createpage"
        },
        {
+        "case": "Createpreviouslyrenamedaccount",
+        "deprecated": false,
+        "description": null,
+        "wire": "createpreviouslyrenamedaccount"
+       },
+       {
         "case": "Createtalk",
         "deprecated": false,
         "description": null,
         "wire": "createtalk"
+       },
+       {
+        "case": "Createwithcontentmodel",
+        "deprecated": false,
+        "description": null,
+        "wire": "createwithcontentmodel"
        },
        {
         "case": "Delete",
@@ -34325,6 +37253,12 @@
         "deprecated": false,
         "description": null,
         "wire": "edit"
+       },
+       {
+        "case": "Editalluserpages",
+        "deprecated": false,
+        "description": null,
+        "wire": "editalluserpages"
        },
        {
         "case": "Editcontentmodel",
@@ -34435,6 +37369,12 @@
         "wire": "hideuser"
        },
        {
+        "case": "IgnoreRestrictedGroups",
+        "deprecated": false,
+        "description": null,
+        "wire": "ignore-restricted-groups"
+       },
+       {
         "case": "Import",
         "deprecated": false,
         "description": null,
@@ -34447,6 +37387,12 @@
         "wire": "importupload"
        },
        {
+        "case": "Interwiki",
+        "deprecated": false,
+        "description": null,
+        "wire": "interwiki"
+       },
+       {
         "case": "IpblockExempt",
         "deprecated": false,
         "description": null,
@@ -34457,6 +37403,12 @@
         "deprecated": false,
         "description": null,
         "wire": "logentryimport"
+       },
+       {
+        "case": "Logout",
+        "deprecated": false,
+        "description": null,
+        "wire": "logout"
        },
        {
         "case": "Managechangetags",
@@ -34567,6 +37519,12 @@
         "wire": "renameuser"
        },
        {
+        "case": "RenameuserGlobal",
+        "deprecated": false,
+        "description": null,
+        "wire": "renameuser-global"
+       },
+       {
         "case": "Reupload",
         "deprecated": false,
         "description": null,
@@ -34661,6 +37619,12 @@
         "deprecated": false,
         "description": null,
         "wire": "userrights-interwiki"
+       },
+       {
+        "case": "UserrightsLimited",
+        "deprecated": false,
+        "description": null,
+        "wire": "userrights-limited"
        },
        {
         "case": "Viewmyprivateinfo",
@@ -35486,7 +38450,13 @@
       {
        "p": [
         {
-         "t": "Only retrieve the content of the section with this identifier."
+         "t": "Only retrieve the content of the section with this identifier. A section identifier is either an integer section number (0 = lead, 1 = section starting with the first heading, etc.), or a string like T-1, in which case the section number is counted as if the page was being transcluded (e.g. a section wrapped in "
+        },
+        {
+         "c": "<includeonly>"
+        },
+        {
+         "t": " can only be identified in this mode)."
         }
        ]
       }
@@ -35733,6 +38703,12 @@
         "deprecated": false,
         "description": null,
         "wire": "application/unknown"
+       },
+       {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
        },
        {
         "case": "ApplicationXBinary",
@@ -36136,6 +39112,12 @@
         "deprecated": false,
         "description": null,
         "wire": "application/unknown"
+       },
+       {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
        },
        {
         "case": "ApplicationXBinary",
@@ -38097,6 +41079,12 @@
         "wire": "urn"
        },
        {
+        "case": "Wikipedia",
+        "deprecated": false,
+        "description": null,
+        "wire": "wikipedia"
+       },
+       {
         "case": "Worldwind",
         "deprecated": false,
         "description": null,
@@ -38584,6 +41572,12 @@
         "deprecated": false,
         "description": null,
         "wire": "urn"
+       },
+       {
+        "case": "Wikipedia",
+        "deprecated": false,
+        "description": null,
+        "wire": "wikipedia"
        },
        {
         "case": "Worldwind",
@@ -39969,6 +42963,319 @@
          "t": "Which file information to get:"
         }
        ]
+      },
+      {
+       "p": [
+        {
+         "c": "timestamp"
+        },
+        {
+         "t": ": Adds timestamp for the uploaded version."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "user"
+        },
+        {
+         "t": ": Adds the user who uploaded each file version. If the user has been revision deleted, a "
+        },
+        {
+         "c": "userhidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "userid"
+        },
+        {
+         "t": ": Add the ID of the user that uploaded each file version. If the user has been revision deleted, a "
+        },
+        {
+         "c": "userhidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "comment"
+        },
+        {
+         "t": ": Comment on the version. If the comment has been revision deleted, a "
+        },
+        {
+         "c": "commenthidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "parsedcomment"
+        },
+        {
+         "t": ": Parse the comment on the version. If the comment has been revision deleted, a "
+        },
+        {
+         "c": "commenthidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "canonicaltitle"
+        },
+        {
+         "t": ": Adds the canonical title of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "url"
+        },
+        {
+         "t": ": Gives URL to the file and the description page. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "size"
+        },
+        {
+         "t": ": Adds the size of the file in bytes and the height, width and page count (if applicable)."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "dimensions"
+        },
+        {
+         "t": ": Alias for size."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "sha1"
+        },
+        {
+         "t": ": Adds SHA-1 hash for the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "mime"
+        },
+        {
+         "t": ": Adds MIME type of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "thumbmime"
+        },
+        {
+         "t": ": Adds MIME type of the image thumbnail (requires url and param iiurlwidth). If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "thumburls"
+        },
+        {
+         "t": ": Adds thumbnail URLs of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "mediatype"
+        },
+        {
+         "t": ": Adds the media type of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "metadata"
+        },
+        {
+         "t": ": Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "commonmetadata"
+        },
+        {
+         "t": ": Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "extmetadata"
+        },
+        {
+         "t": ": Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "t": "Note: This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "archivename"
+        },
+        {
+         "t": ": Adds the filename of the archive version for non-latest versions. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "bitdepth"
+        },
+        {
+         "t": ": Adds the bit depth of the version. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "uploadwarning"
+        },
+        {
+         "t": ": Used by the Special:Upload page to get information about an existing file. Not intended for use outside MediaWiki core."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "badfile"
+        },
+        {
+         "t": ": Adds whether the file is on the MediaWiki:Bad image list"
+        }
+       ]
       }
      ],
      "enum": {
@@ -39979,391 +43286,127 @@
        {
         "case": "Archivename",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the filename of the archive version for non-latest versions. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "archivename"
        },
        {
         "case": "Badfile",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds whether the file is on the MediaWiki:Bad image list"
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "badfile"
        },
        {
         "case": "Bitdepth",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the bit depth of the version. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "bitdepth"
        },
        {
         "case": "Canonicaltitle",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the canonical title of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "canonicaltitle"
        },
        {
         "case": "Comment",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Comment on the version. If the comment has been revision deleted, a "
-           },
-           {
-            "c": "commenthidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "comment"
        },
        {
         "case": "Commonmetadata",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "commonmetadata"
        },
        {
         "case": "Dimensions",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Alias for size."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "dimensions"
        },
        {
         "case": "Extmetadata",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "extmetadata"
        },
        {
         "case": "Mediatype",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the media type of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "mediatype"
        },
        {
         "case": "Metadata",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "metadata"
        },
        {
         "case": "Mime",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds MIME type of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "mime"
        },
        {
         "case": "Parsedcomment",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Parse the comment on the version. If the comment has been revision deleted, a "
-           },
-           {
-            "c": "commenthidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "parsedcomment"
        },
        {
         "case": "Sha1",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds SHA-1 hash for the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "sha1"
        },
        {
         "case": "Size",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the size of the file in bytes and the height, width and page count (if applicable)."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "size"
        },
        {
         "case": "Thumbmime",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds MIME type of the image thumbnail (requires url and param iiurlwidth). If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "thumbmime"
        },
        {
         "case": "Thumburls",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds thumbnail URLs of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "thumburls"
        },
        {
         "case": "Timestamp",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds timestamp for the uploaded version."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "timestamp"
        },
        {
         "case": "Uploadwarning",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Used by the Special:Upload page to get information about an existing file. Not intended for use outside MediaWiki core."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "uploadwarning"
        },
        {
         "case": "Url",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Gives URL to the file and the description page. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "url"
        },
        {
         "case": "User",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the user who uploaded each file version. If the user has been revision deleted, a "
-           },
-           {
-            "c": "userhidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "user"
        },
        {
         "case": "Userid",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Add the ID of the user that uploaded each file version. If the user has been revision deleted, a "
-           },
-           {
-            "c": "userhidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "userid"
        }
       ]
@@ -40521,11 +43564,11 @@
      "info": [],
      "kind": "integer",
      "lowLimit": null,
-     "max": null,
+     "max": 2560,
      "maxBytes": null,
      "maxChars": null,
      "maxSetter": null,
-     "min": null,
+     "min": -1,
      "multi": false,
      "name": "urlwidth",
      "required": false,
@@ -40562,7 +43605,7 @@
      "maxBytes": null,
      "maxChars": null,
      "maxSetter": null,
-     "min": null,
+     "min": -1,
      "multi": false,
      "name": "urlheight",
      "required": false,
@@ -41826,6 +44869,20 @@
         "wire": "watchers"
        },
        {
+        "case": "Watchlistlabels",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "List the watchlist labels for each page."
+           }
+          ]
+         }
+        ],
+        "wire": "watchlistlabels"
+       },
+       {
         "case": "Preload",
         "deprecated": true,
         "description": [
@@ -41936,6 +44993,43 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "inlinkcontext"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Whether to consider the links as having a default caption (caption is a suffix of link target and preceded by slash, colon or start-of-string). It can have impact on the returned link classes."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "boolean",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "defaultlinkcaption",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "defaultlinkcaption",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "indefaultlinkcaption"
     },
     {
      "allSetter": null,
@@ -44192,6 +47286,34 @@
         "wire": "code"
        },
        {
+        "case": "Digitgroupingpattern",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "The grouping pattern for formatting numbers in this language."
+           }
+          ]
+         }
+        ],
+        "wire": "digitgroupingpattern"
+       },
+       {
+        "case": "Digittransforms",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "The digit transforms for formatting numbers in this language."
+           }
+          ]
+         }
+        ],
+        "wire": "digittransforms"
+       },
+       {
         "case": "Dir",
         "deprecated": false,
         "description": [
@@ -44232,6 +47354,20 @@
         "wire": "fallbacks"
        },
        {
+        "case": "Minimumgroupingdigits",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "The number of digits below which grouping of numerals is suppressed."
+           }
+          ]
+         }
+        ],
+        "wire": "minimumgroupingdigits"
+       },
+       {
         "case": "Name",
         "deprecated": false,
         "description": [
@@ -44250,6 +47386,34 @@
          }
         ],
         "wire": "name"
+       },
+       {
+        "case": "Namespacealiases",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "The aliases for the namespace names in this wiki in this language."
+           }
+          ]
+         }
+        ],
+        "wire": "namespacealiases"
+       },
+       {
+        "case": "Namespacenames",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "The names of this wiki's namespaces in this language."
+           }
+          ]
+         }
+        ],
+        "wire": "namespacenames"
        },
        {
         "case": "Variantnames",
@@ -45296,6 +48460,12 @@
         "wire": "import"
        },
        {
+        "case": "Interwiki",
+        "deprecated": false,
+        "description": null,
+        "wire": "interwiki"
+       },
+       {
         "case": "Managetags",
         "deprecated": false,
         "description": null,
@@ -45501,6 +48671,24 @@
         "wire": "import/upload"
        },
        {
+        "case": "InterwikiIwAdd",
+        "deprecated": false,
+        "description": null,
+        "wire": "interwiki/iw_add"
+       },
+       {
+        "case": "InterwikiIwDelete",
+        "deprecated": false,
+        "description": null,
+        "wire": "interwiki/iw_delete"
+       },
+       {
+        "case": "InterwikiIwEdit",
+        "deprecated": false,
+        "description": null,
+        "wire": "interwiki/iw_edit"
+       },
+       {
         "case": "ManagetagsActivate",
         "deprecated": false,
         "description": null,
@@ -45529,6 +48717,12 @@
         "deprecated": false,
         "description": null,
         "wire": "merge/merge"
+       },
+       {
+        "case": "MergeMergeInto",
+        "deprecated": false,
+        "description": null,
+        "wire": "merge/merge-into"
        },
        {
         "case": "MoveMove",
@@ -45847,6 +49041,43 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "ledir"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Filter entries to those matching the given log ID(s)."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": 500,
+     "highMax": null,
+     "info": [],
+     "kind": "integer",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "ids",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "ids",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "leids"
     },
     {
      "allSetter": null,
@@ -48045,6 +51276,18 @@
       }
      ],
      "query": "action=query&generator=random&grnnamespace=0&grnlimit=2&prop=info"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Return page info about one random page from the main namespace that has at least 500 bytes of text."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&list=random&rnnamespace=0&rnlimit=1&minsize=500"
     }
    ],
    "generator": true,
@@ -48153,6 +51396,165 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "rnfilterredir"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Limit to pages with at least this many bytes."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "integer",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "minsize",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "minsize",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "rnminsize"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Limit to pages with at most this many bytes."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "integer",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "maxsize",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "maxsize",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "rnmaxsize"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Filter pages that have the specified content model."
+        }
+       ]
+      }
+     ],
+     "enum": {
+      "internalValues": [],
+      "open": true,
+      "type": "Contentmodel",
+      "values": [
+       {
+        "case": "Css",
+        "deprecated": false,
+        "description": null,
+        "wire": "css"
+       },
+       {
+        "case": "Javascript",
+        "deprecated": false,
+        "description": null,
+        "wire": "javascript"
+       },
+       {
+        "case": "Json",
+        "deprecated": false,
+        "description": null,
+        "wire": "json"
+       },
+       {
+        "case": "Text",
+        "deprecated": false,
+        "description": null,
+        "wire": "text"
+       },
+       {
+        "case": "Unknown",
+        "deprecated": false,
+        "description": null,
+        "wire": "unknown"
+       },
+       {
+        "case": "Vue",
+        "deprecated": false,
+        "description": null,
+        "wire": "vue"
+       },
+       {
+        "case": "Wikitext",
+        "deprecated": false,
+        "description": null,
+        "wire": "wikitext"
+       }
+      ]
+     },
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "contentmodel",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "contentmodel",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "rncontentmodel"
     },
     {
      "allSetter": null,
@@ -50397,7 +53799,13 @@
       {
        "p": [
         {
-         "t": "Only retrieve the content of the section with this identifier."
+         "t": "Only retrieve the content of the section with this identifier. A section identifier is either an integer section number (0 = lead, 1 = section starting with the first heading, etc.), or a string like T-1, in which case the section number is counted as if the page was being transcluded (e.g. a section wrapped in "
+        },
+        {
+         "c": "<includeonly>"
+        },
+        {
+         "t": " can only be identified in this mode)."
         }
        ]
       }
@@ -50646,6 +54054,12 @@
         "wire": "application/unknown"
        },
        {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
+       },
+       {
         "case": "ApplicationXBinary",
         "deprecated": false,
         "description": null,
@@ -50720,7 +54134,7 @@
       {
        "p": [
         {
-         "t": "Start enumeration from this revision's timestamp. The revision must exist, but need not belong to this page."
+         "t": "Start enumeration from the timestamp of the revision with this ID. The revision must exist, but need not belong to this page."
         }
        ]
       }
@@ -50770,7 +54184,7 @@
       {
        "p": [
         {
-         "t": "Stop enumeration at this revision's timestamp. The revision must exist, but need not belong to this page."
+         "t": "Stop enumeration at the timestamp of the revision with this ID. The revision must exist, but need not belong to this page."
         }
        ]
       }
@@ -51212,6 +54626,12 @@
         "deprecated": false,
         "description": null,
         "wire": "application/unknown"
+       },
+       {
+        "case": "ApplicationVueXml",
+        "deprecated": false,
+        "description": null,
+        "wire": "application/vue+xml"
        },
        {
         "case": "ApplicationXBinary",
@@ -52140,6 +55560,34 @@
         "wire": "clientlibraries"
        },
        {
+        "case": "Copyuploaddomains",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Returns the list of allowed copy upload domains"
+           }
+          ]
+         }
+        ],
+        "wire": "copyuploaddomains"
+       },
+       {
+        "case": "Crosssiteajaxdomains",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Returns the list of allowed CORS domains"
+           }
+          ]
+         }
+        ],
+        "wire": "crosssiteajaxdomains"
+       },
+       {
         "case": "Dbrepllag",
         "deprecated": false,
         "description": [
@@ -52166,6 +55614,27 @@
          }
         ],
         "wire": "defaultoptions"
+       },
+       {
+        "case": "Doubleunderscores",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Returns a list of magic word IDs for "
+           },
+           {
+            "l": "behavior switches",
+            "u": "mw:Special:MyLanguage/Help:Magic_words#Behavior_switches"
+           },
+           {
+            "t": "."
+           }
+          ]
+         }
+        ],
+        "wire": "doubleunderscores"
        },
        {
         "case": "Extensions",
@@ -52216,7 +55685,14 @@
          {
           "p": [
            {
-            "t": "Returns a list of parser function hooks."
+            "t": "Returns a list of magic word IDs for "
+           },
+           {
+            "l": "parser functions",
+            "u": "mw:Special:MyLanguage/Help:Magic_words#Parser functions"
+           },
+           {
+            "t": "."
            }
           ]
          }
@@ -52397,6 +55873,20 @@
         "wire": "rightsinfo"
        },
        {
+        "case": "Sbom",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Returns a Software Bill of Materials (SBOM) for the MediaWiki installation in the CycloneDX 1.6 format."
+           }
+          ]
+         }
+        ],
+        "wire": "sbom"
+       },
+       {
         "case": "Showhooks",
         "deprecated": false,
         "description": [
@@ -52499,7 +55989,14 @@
          {
           "p": [
            {
-            "t": "Returns a list of variable IDs."
+            "t": "Returns a list of magic word IDs for "
+           },
+           {
+            "l": "magic variables",
+            "u": "mw:Special:MyLanguage/Help:Magic_words#Variables"
+           },
+           {
+            "t": "."
            }
           ]
          }
@@ -52833,6 +56330,213 @@
          "t": "Which file information to get:"
         }
        ]
+      },
+      {
+       "p": [
+        {
+         "c": "timestamp"
+        },
+        {
+         "t": ": Adds timestamp for the uploaded version."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "canonicaltitle"
+        },
+        {
+         "t": ": Adds the canonical title of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "url"
+        },
+        {
+         "t": ": Gives URL to the file and the description page. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "size"
+        },
+        {
+         "t": ": Adds the size of the file in bytes and the height, width and page count (if applicable)."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "dimensions"
+        },
+        {
+         "t": ": Alias for size."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "sha1"
+        },
+        {
+         "t": ": Adds SHA-1 hash for the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "mime"
+        },
+        {
+         "t": ": Adds MIME type of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "thumbmime"
+        },
+        {
+         "t": ": Adds MIME type of the image thumbnail (requires url and param siiurlwidth). If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "thumburls"
+        },
+        {
+         "t": ": Adds thumbnail URLs of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "metadata"
+        },
+        {
+         "t": ": Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "commonmetadata"
+        },
+        {
+         "t": ": Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "extmetadata"
+        },
+        {
+         "t": ": Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "t": "Note: This is an expensive property to request, and should be avoided unless you need it. When using it, you should request only a few results at a time to avoid too much load."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "bitdepth"
+        },
+        {
+         "t": ": Adds the bit depth of the version. If the file has been revision deleted, a "
+        },
+        {
+         "c": "filehidden"
+        },
+        {
+         "t": " property will be returned."
+        }
+       ]
+      },
+      {
+       "p": [
+        {
+         "c": "badfile"
+        },
+        {
+         "t": ": Adds whether the file is on the MediaWiki:Bad image list"
+        }
+       ]
       }
      ],
      "enum": {
@@ -52843,257 +56547,85 @@
        {
         "case": "Badfile",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds whether the file is on the MediaWiki:Bad image list"
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "badfile"
        },
        {
         "case": "Bitdepth",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the bit depth of the version. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "bitdepth"
        },
        {
         "case": "Canonicaltitle",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the canonical title of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "canonicaltitle"
        },
        {
         "case": "Commonmetadata",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Lists file format generic metadata for the version of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "commonmetadata"
        },
        {
         "case": "Dimensions",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Alias for size."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "dimensions"
        },
        {
         "case": "Extmetadata",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Lists formatted metadata combined from multiple sources. Results are HTML formatted. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "extmetadata"
        },
        {
         "case": "Metadata",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Lists Exif metadata for the version of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "metadata"
        },
        {
         "case": "Mime",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds MIME type of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "mime"
        },
        {
         "case": "Sha1",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds SHA-1 hash for the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "sha1"
        },
        {
         "case": "Size",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds the size of the file in bytes and the height, width and page count (if applicable)."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "size"
        },
        {
         "case": "Thumbmime",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds MIME type of the image thumbnail (requires url and param siiurlwidth). If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "thumbmime"
        },
        {
         "case": "Thumburls",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds thumbnail URLs of the file. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "thumburls"
        },
        {
         "case": "Timestamp",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Adds timestamp for the uploaded version."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "timestamp"
        },
        {
         "case": "Url",
         "deprecated": false,
-        "description": [
-         {
-          "p": [
-           {
-            "t": "Gives URL to the file and the description page. If the file has been revision deleted, a "
-           },
-           {
-            "c": "filehidden"
-           },
-           {
-            "t": " property will be returned."
-           }
-          ]
-         }
-        ],
+        "description": null,
         "wire": "url"
        }
       ]
@@ -53925,6 +57457,326 @@
    ],
    "path": "query+tokens",
    "prefix": ""
+  },
+  {
+   "className": "TrackingCategoriesParams",
+   "description": [
+    {
+     "p": [
+      {
+       "t": "Enumerate all existing tracking categories defined in Special:TrackingCategories. A tracking category exists if it contains pages or if its category page exists."
+      }
+     ]
+    }
+   ],
+   "dynamicParameters": false,
+   "examples": [
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "List tracking categories with information on the number of pages in each."
+        }
+       ]
+      }
+     ],
+     "query": "action=query&list=trackingcategories&tcprop=size"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Retrieve info about the tracking category pages representing the broken-file-category themselves, if they exist"
+        }
+       ]
+      }
+     ],
+     "query": "action=query&generator=trackingcategories&gtctrackingcatname=broken-file-category&prop=info"
+    }
+   ],
+   "generator": true,
+   "group": "list",
+   "helpUrls": [
+    "https://www.mediawiki.org/wiki/Special:MyLanguage/API:Trackingcategories"
+   ],
+   "licenseLink": null,
+   "licenseTag": "GPL-2.0-or-later",
+   "name": "trackingcategories",
+   "parameters": [
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "When more results are available, use this to continue. More detailed information on how to continue queries "
+        },
+        {
+         "l": "can be found on mediawiki.org",
+         "u": "mw:Special:MyLanguage/API:Continue"
+        },
+        {
+         "t": "."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "continue",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "continue",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "tccontinue"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Search for all existing tracking category titles that match the provided tracking category name (as defined by \"message name\" on Special:TrackingCategories.)"
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": 500,
+     "highMax": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "trackingcatname",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "trackingcatname",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "tctrackingcatname"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Only return existing tracking categories with at least this many members."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "integer",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "min",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "min",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "tcmin"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Only return existing tracking categories with at most this many members."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "integer",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "max",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "max",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "tcmax"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "10",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "How many tracking categories to return."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": 5000,
+     "info": [],
+     "kind": "limit",
+     "lowLimit": null,
+     "max": 500,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": "limitMax",
+     "min": 1,
+     "multi": false,
+     "name": "limit",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "limit",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "tclimit"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Which properties to get:"
+        }
+       ]
+      }
+     ],
+     "enum": {
+      "internalValues": [],
+      "open": false,
+      "type": "Prop",
+      "values": [
+       {
+        "case": "Hidden",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Tags tracking categories that are hidden with "
+           },
+           {
+            "c": "__HIDDENCAT__"
+           },
+           {
+            "t": "."
+           }
+          ]
+         }
+        ],
+        "wire": "hidden"
+       },
+       {
+        "case": "Size",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds number of pages in the tracking category."
+           }
+          ]
+         }
+        ],
+        "wire": "size"
+       }
+      ]
+     },
+     "highLimit": 500,
+     "highMax": null,
+     "info": [],
+     "kind": "enum",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "prop",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "prop",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "tcprop"
+    }
+   ],
+   "path": "query+trackingcategories",
+   "prefix": "tc"
   },
   {
    "className": "TranscludedInParams",
@@ -55531,7 +59383,7 @@
          {
           "p": [
            {
-            "t": "Lists all rate limits that would apply to the current user if they were not exempt from all ratelimits based on user rights or ip"
+            "t": "Lists all rate limits that would apply to the current user if they were not exempt from all ratelimits based on user rights or ip."
            }
           ]
          }
@@ -55557,6 +59409,20 @@
          }
         ],
         "wire": "unreadcount"
+       },
+       {
+        "case": "Watchlistlabels",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds watchlist labels the user has set up."
+           }
+          ]
+         }
+        ],
+        "wire": "watchlistlabels"
        }
       ]
      },
@@ -55849,6 +59715,20 @@
          }
         ],
         "wire": "rights"
+       },
+       {
+        "case": "Tempexpired",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Indicates whether the temporary account has expired or not. If account isn't temporary, null is returned."
+           }
+          ]
+         }
+        ],
+        "wire": "tempexpired"
        }
       ]
      },
@@ -56520,6 +60400,20 @@
         "wire": "ids"
        },
        {
+        "case": "Labels",
+        "deprecated": false,
+        "description": [
+         {
+          "p": [
+           {
+            "t": "Adds watchlist labels associated with the entry."
+           }
+          ]
+         }
+        ],
+        "wire": "labels"
+       },
+       {
         "case": "Loginfo",
         "deprecated": false,
         "description": [
@@ -56927,6 +60821,43 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "wltype"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Only list changes with these watchlist label IDs."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": 500,
+     "highMax": null,
+     "info": [],
+     "kind": "integer",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "labels",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "labels",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "wllabels"
     },
     {
      "allSetter": null,
@@ -59426,6 +63357,12 @@
         "wire": "templates"
        },
        {
+        "case": "Trackingcategories",
+        "deprecated": false,
+        "description": null,
+        "wire": "trackingcategories"
+       },
+       {
         "case": "Transcludedin",
         "deprecated": false,
         "description": null,
@@ -59537,7 +63474,7 @@
       {
        "p": [
         {
-         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, crh, en, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
         }
        ]
       }
@@ -59801,6 +63738,12 @@
         "wire": "ab"
        },
        {
+        "case": "Abr",
+        "deprecated": false,
+        "description": null,
+        "wire": "abr"
+       },
+       {
         "case": "Abs",
         "deprecated": false,
         "description": null,
@@ -59859,6 +63802,12 @@
         "deprecated": false,
         "description": null,
         "wire": "af"
+       },
+       {
+        "case": "Aig",
+        "deprecated": false,
+        "description": null,
+        "wire": "aig"
        },
        {
         "case": "Aln",
@@ -60155,6 +64104,12 @@
         "wire": "bo"
        },
        {
+        "case": "Bol",
+        "deprecated": false,
+        "description": null,
+        "wire": "bol"
+       },
+       {
         "case": "Bpy",
         "deprecated": false,
         "description": null,
@@ -60203,6 +64158,12 @@
         "wire": "bug"
        },
        {
+        "case": "BugBugi",
+        "deprecated": false,
+        "description": null,
+        "wire": "bug-bugi"
+       },
+       {
         "case": "Bxr",
         "deprecated": false,
         "description": null,
@@ -60231,6 +64192,18 @@
         "deprecated": false,
         "description": null,
         "wire": "cdo"
+       },
+       {
+        "case": "CdoHant",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdo-hant"
+       },
+       {
+        "case": "CdoLatn",
+        "deprecated": false,
+        "description": null,
+        "wire": "cdo-latn"
        },
        {
         "case": "Ce",
@@ -60279,6 +64252,12 @@
         "deprecated": false,
         "description": null,
         "wire": "co"
+       },
+       {
+        "case": "Cop",
+        "deprecated": false,
+        "description": null,
+        "wire": "cop"
        },
        {
         "case": "Cps",
@@ -60423,6 +64402,12 @@
         "deprecated": false,
         "description": null,
         "wire": "diq"
+       },
+       {
+        "case": "Dlg",
+        "deprecated": false,
+        "description": null,
+        "wire": "dlg"
        },
        {
         "case": "Dsb",
@@ -60617,10 +64602,22 @@
         "wire": "frr"
        },
        {
+        "case": "Frs",
+        "deprecated": false,
+        "description": null,
+        "wire": "frs"
+       },
+       {
         "case": "Fur",
         "deprecated": false,
         "description": null,
         "wire": "fur"
+       },
+       {
+        "case": "Fvr",
+        "deprecated": false,
+        "description": null,
+        "wire": "fvr"
        },
        {
         "case": "Fy",
@@ -60851,10 +64848,22 @@
         "wire": "hil"
        },
        {
+        "case": "Hke",
+        "deprecated": false,
+        "description": null,
+        "wire": "hke"
+       },
+       {
         "case": "Hno",
         "deprecated": false,
         "description": null,
         "wire": "hno"
+       },
+       {
+        "case": "HocLatn",
+        "deprecated": false,
+        "description": null,
+        "wire": "hoc-latn"
        },
        {
         "case": "Hr",
@@ -61001,6 +65010,12 @@
         "wire": "is"
        },
        {
+        "case": "Isv",
+        "deprecated": false,
+        "description": null,
+        "wire": "isv"
+       },
+       {
         "case": "IsvCyrl",
         "deprecated": false,
         "description": null,
@@ -61055,6 +65070,12 @@
         "wire": "jv"
        },
        {
+        "case": "JvJava",
+        "deprecated": false,
+        "description": null,
+        "wire": "jv-java"
+       },
+       {
         "case": "Ka",
         "deprecated": false,
         "description": null,
@@ -61077,6 +65098,12 @@
         "deprecated": false,
         "description": null,
         "wire": "kai"
+       },
+       {
+        "case": "Kaj",
+        "deprecated": false,
+        "description": null,
+        "wire": "kaj"
        },
        {
         "case": "Kbd",
@@ -61403,10 +65430,22 @@
         "wire": "liv"
        },
        {
+        "case": "Ljp",
+        "deprecated": false,
+        "description": null,
+        "wire": "ljp"
+       },
+       {
         "case": "Lki",
         "deprecated": false,
         "description": null,
         "wire": "lki"
+       },
+       {
+        "case": "Lkt",
+        "deprecated": false,
+        "description": null,
+        "wire": "lkt"
        },
        {
         "case": "Lld",
@@ -61673,12 +65712,6 @@
         "wire": "mzn"
        },
        {
-        "case": "Na",
-        "deprecated": false,
-        "description": null,
-        "wire": "na"
-       },
-       {
         "case": "Nah",
         "deprecated": false,
         "description": null,
@@ -61785,6 +65818,12 @@
         "deprecated": false,
         "description": null,
         "wire": "nn"
+       },
+       {
+        "case": "No",
+        "deprecated": false,
+        "description": null,
+        "wire": "no"
        },
        {
         "case": "Nod",
@@ -61925,6 +65964,12 @@
         "wire": "pap"
        },
        {
+        "case": "PapAw",
+        "deprecated": false,
+        "description": null,
+        "wire": "pap-aw"
+       },
+       {
         "case": "Pcd",
         "deprecated": false,
         "description": null,
@@ -61989,6 +66034,12 @@
         "deprecated": false,
         "description": null,
         "wire": "pnt"
+       },
+       {
+        "case": "Ppl",
+        "deprecated": false,
+        "description": null,
+        "wire": "ppl"
        },
        {
         "case": "Prg",
@@ -62157,6 +66208,12 @@
         "deprecated": false,
         "description": null,
         "wire": "sah"
+       },
+       {
+        "case": "Sas",
+        "deprecated": false,
+        "description": null,
+        "wire": "sas"
        },
        {
         "case": "Sat",
@@ -62789,6 +66846,12 @@
         "wire": "wls"
        },
        {
+        "case": "Wlx",
+        "deprecated": false,
+        "description": null,
+        "wire": "wlx"
+       },
+       {
         "case": "Wo",
         "deprecated": false,
         "description": null,
@@ -62853,6 +66916,12 @@
         "deprecated": false,
         "description": null,
         "wire": "yrl"
+       },
+       {
+        "case": "Yua",
+        "deprecated": false,
+        "description": null,
+        "wire": "yua"
        },
        {
         "case": "Yue",
@@ -64477,7 +68546,7 @@
     {
      "li": [
       {
-       "t": "Complete an earlier upload that failed due to warnings, using the "
+       "t": "Complete an earlier upload that failed due to warnings, was uploaded in pieces, or stored otherwise in the upload stash, using the "
       },
       {
        "c": "filekey"
@@ -64500,6 +68569,12 @@
       },
       {
        "c": "file"
+      },
+      {
+       "t": " or "
+      },
+      {
+       "c": "chunk"
       },
       {
        "t": "."
@@ -64553,7 +68628,13 @@
       {
        "p": [
         {
-         "t": "Target filename."
+         "t": "Target filename. If not set, and "
+        },
+        {
+         "c": "file"
+        },
+        {
+         "t": " is used, then the filename from that will be used."
         }
        ]
       }
@@ -64596,7 +68677,7 @@
          "c": "text"
         },
         {
-         "t": " is not specified."
+         "t": " is not set."
         }
        ]
       }
@@ -64847,7 +68928,19 @@
       {
        "p": [
         {
-         "t": "File contents."
+         "t": "File contents and other details. You must supply either this or "
+        },
+        {
+         "c": "filekey"
+        },
+        {
+         "t": " or "
+        },
+        {
+         "c": "url"
+        },
+        {
+         "t": "."
         }
        ]
       }
@@ -64884,7 +68977,19 @@
       {
        "p": [
         {
-         "t": "URL to fetch the file from."
+         "t": "URL to fetch the file from. You must supply either this or "
+        },
+        {
+         "c": "file"
+        },
+        {
+         "t": " or "
+        },
+        {
+         "c": "filekey"
+        },
+        {
+         "t": "."
         }
        ]
       }
@@ -64921,7 +69026,19 @@
       {
        "p": [
         {
-         "t": "Key that identifies a previous upload that was stashed temporarily."
+         "t": "Key that identifies a previous upload that was stashed temporarily. You must supply either this or "
+        },
+        {
+         "c": "file"
+        },
+        {
+         "t": " or "
+        },
+        {
+         "c": "url"
+        },
+        {
+         "t": "."
         }
        ]
       }
@@ -65217,6 +69334,128 @@
       {
        "p": [
         {
+         "t": "Generate the file description page wikitext server-side from "
+        },
+        {
+         "c": "comment"
+        },
+        {
+         "t": ", "
+        },
+        {
+         "c": "license"
+        },
+        {
+         "t": ", "
+        },
+        {
+         "c": "copystatus"
+        },
+        {
+         "t": " and "
+        },
+        {
+         "c": "source"
+        },
+        {
+         "t": ", overriding the "
+        },
+        {
+         "c": "text"
+        },
+        {
+         "t": " parameter. Extensions may alter the generated text via the UploadForm:getInitialPageText hook. "
+        },
+        {
+         "c": "autotext"
+        },
+        {
+         "t": " exists to allow "
+        },
+        {
+         "c": "action=upload"
+        },
+        {
+         "t": " to match the behavior of Special:Upload and the importImages maintenance script."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "boolean",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "autotext",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "autotext",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "autotext"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": "",
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "License selected for the upload. This is a template name. Only used together with "
+        },
+        {
+         "c": "autotext"
+        },
+        {
+         "t": " to generate the file description page wikitext."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": null,
+     "highMax": null,
+     "info": [],
+     "kind": "string",
+     "lowLimit": null,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": false,
+     "name": "license",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "license",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "license"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
          "t": "A \"csrf\" token retrieved from "
         },
         {
@@ -65466,6 +69705,12 @@
         "wire": "interface-admin"
        },
        {
+        "case": "Oracle",
+        "deprecated": false,
+        "description": null,
+        "wire": "oracle"
+       },
+       {
         "case": "Suppress",
         "deprecated": false,
         "description": null,
@@ -65622,6 +69867,12 @@
         "deprecated": false,
         "description": null,
         "wire": "interface-admin"
+       },
+       {
+        "case": "Oracle",
+        "deprecated": false,
+        "description": null,
+        "wire": "oracle"
        },
        {
         "case": "Suppress",
@@ -66098,6 +70349,18 @@
       {
        "p": [
         {
+         "t": "Watch the page Main Page with labels 1 and 2."
+        }
+       ]
+      }
+     ],
+     "query": "action=watch&titles=Main%20Page&labels=1%7C2&token=123ABC"
+    },
+    {
+     "description": [
+      {
+       "p": [
+        {
          "t": "Unwatch the page Main Page."
         }
        ]
@@ -66169,6 +70432,43 @@
      "submodules": false,
      "templateVars": [],
      "wireName": "title"
+    },
+    {
+     "allSetter": null,
+     "allSpecifier": null,
+     "argumentPosition": null,
+     "default": null,
+     "deprecated": false,
+     "description": [
+      {
+       "p": [
+        {
+         "t": "Label IDs to assign to the pages being watched. This will replace all existing labels on the pages with the ones specified."
+        }
+       ]
+      }
+     ],
+     "enum": null,
+     "highLimit": 500,
+     "highMax": null,
+     "info": [],
+     "kind": "integer",
+     "lowLimit": 50,
+     "max": null,
+     "maxBytes": null,
+     "maxChars": null,
+     "maxSetter": null,
+     "min": null,
+     "multi": true,
+     "name": "labels",
+     "required": false,
+     "role": "setter",
+     "sensitive": false,
+     "setter": "labels",
+     "submoduleParamPrefix": null,
+     "submodules": false,
+     "templateVars": [],
+     "wireName": "labels"
     },
     {
      "allSetter": null,
@@ -66579,6 +70879,12 @@
         "wire": "templates"
        },
        {
+        "case": "Trackingcategories",
+        "deprecated": false,
+        "description": null,
+        "wire": "trackingcategories"
+       },
+       {
         "case": "Transcludedin",
         "deprecated": false,
         "description": null,
@@ -66690,7 +70996,7 @@
       {
        "p": [
         {
-         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, en, crh, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
+         "t": "Convert titles to other variants if necessary. Only works if the wiki's content language supports variant conversion. Languages that support variant conversion include ban, crh, en, gan, iu, ku, mni, sh, shi, sr, tg, tly, uz, wuu, zgh and zh."
         }
        ]
       }

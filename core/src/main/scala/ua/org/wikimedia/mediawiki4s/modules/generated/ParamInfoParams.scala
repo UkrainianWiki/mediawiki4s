@@ -145,6 +145,7 @@ object ParamInfoParams:
           "categories",
           "categoryinfo",
           "categorymembers",
+          "codexicons",
           "contributors",
           "deletedrevisions",
           "deletedrevs",
@@ -184,6 +185,7 @@ object ParamInfoParams:
           "tags",
           "templates",
           "tokens",
+          "trackingcategories",
           "transcludedin",
           "usercontribs",
           "userinfo",
@@ -200,7 +202,7 @@ object ParamInfoParams:
         "enum",
         multi = true,
         deprecated = true,
-        values = Vector("json", "jsonfm", "none", "php", "phpfm", "rawfm", "xml", "xmlfm")
+        values = Vector("json", "jsonfm", "none", "rawfm", "xml", "xmlfm")
       )
     )
   )
@@ -236,6 +238,7 @@ object ParamInfoParams:
     case Categories
     case Categoryinfo
     case Categorymembers
+    case Codexicons
     case Contributors
     case Deletedrevisions
     case Deletedrevs
@@ -275,6 +278,7 @@ object ParamInfoParams:
     case Tags
     case Templates
     case Tokens
+    case Trackingcategories
     case Transcludedin
     case Usercontribs
     case Userinfo
@@ -303,6 +307,7 @@ object ParamInfoParams:
         "categories",
         "categoryinfo",
         "categorymembers",
+        "codexicons",
         "contributors",
         "deletedrevisions",
         "deletedrevs",
@@ -342,6 +347,7 @@ object ParamInfoParams:
         "tags",
         "templates",
         "tokens",
+        "trackingcategories",
         "transcludedin",
         "usercontribs",
         "userinfo",
@@ -355,8 +361,6 @@ object ParamInfoParams:
     case Json
     case Jsonfm
     case None
-    case Php
-    case Phpfm
     case Rawfm
     case Xml
     case Xmlfm
@@ -364,4 +368,4 @@ object ParamInfoParams:
 
   object Formatmodules:
     private val wires: Array[String] =
-      Array("json", "jsonfm", "none", "php", "phpfm", "rawfm", "xml", "xmlfm")
+      Array("json", "jsonfm", "none", "rawfm", "xml", "xmlfm")

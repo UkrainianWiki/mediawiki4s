@@ -189,7 +189,7 @@ object AllUsersParams:
         "augroup",
         "enum",
         multi = true,
-        values = Vector("bot", "bureaucrat", "interface-admin", "suppress", "sysop"),
+        values = Vector("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop"),
         open = true
       ),
       ParamMeta(
@@ -197,7 +197,7 @@ object AllUsersParams:
         "auexcludegroup",
         "enum",
         multi = true,
-        values = Vector("bot", "bureaucrat", "interface-admin", "suppress", "sysop"),
+        values = Vector("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop"),
         open = true
       ),
       ParamMeta(
@@ -221,7 +221,9 @@ object AllUsersParams:
           "confirmemail",
           "createaccount",
           "createpage",
+          "createpreviouslyrenamedaccount",
           "createtalk",
+          "createwithcontentmodel",
           "delete",
           "delete-redirect",
           "deletechangetags",
@@ -230,6 +232,7 @@ object AllUsersParams:
           "deletelogentry",
           "deleterevision",
           "edit",
+          "editalluserpages",
           "editcontentmodel",
           "editinterface",
           "editmyoptions",
@@ -248,11 +251,14 @@ object AllUsersParams:
           "edituserjs",
           "edituserjson",
           "hideuser",
+          "ignore-restricted-groups",
           "import",
           "importupload",
+          "interwiki",
           "ipblock-exempt",
           "linkpurge",
           "logentryimport",
+          "logout",
           "mailpassword",
           "managechangetags",
           "markbotedits",
@@ -273,6 +279,7 @@ object AllUsersParams:
           "purge",
           "read",
           "renameuser",
+          "renameuser-global",
           "renderfile",
           "renderfile-nonstandard",
           "reupload",
@@ -293,6 +300,7 @@ object AllUsersParams:
           "upload_by_url",
           "userrights",
           "userrights-interwiki",
+          "userrights-limited",
           "viewmyprivateinfo",
           "viewmywatchlist",
           "viewsuppressed"
@@ -311,7 +319,8 @@ object AllUsersParams:
           "groups",
           "implicitgroups",
           "registration",
-          "rights"
+          "rights",
+          "tempexpired"
         )
       ),
       ParamMeta("limit", "aulimit", "limit"),
@@ -338,6 +347,7 @@ object AllUsersParams:
     case Bot
     case Bureaucrat
     case InterfaceAdmin
+    case Oracle
     case Suppress
     case Sysop
     case Other(value: String)
@@ -347,9 +357,9 @@ object AllUsersParams:
 
   object Group:
     private val wires: Array[String] =
-      Array("bot", "bureaucrat", "interface-admin", "suppress", "sysop")
+      Array("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop")
     val known: Vector[Group] =
-      Vector(Bot, Bureaucrat, InterfaceAdmin, Suppress, Sysop)
+      Vector(Bot, Bureaucrat, InterfaceAdmin, Oracle, Suppress, Sysop)
     def of(value: String): Group =
       known.find(_.wire == value).getOrElse(Other(value))
 
@@ -358,6 +368,7 @@ object AllUsersParams:
     case Bot
     case Bureaucrat
     case InterfaceAdmin
+    case Oracle
     case Suppress
     case Sysop
     case Other(value: String)
@@ -367,9 +378,9 @@ object AllUsersParams:
 
   object Excludegroup:
     private val wires: Array[String] =
-      Array("bot", "bureaucrat", "interface-admin", "suppress", "sysop")
+      Array("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop")
     val known: Vector[Excludegroup] =
-      Vector(Bot, Bureaucrat, InterfaceAdmin, Suppress, Sysop)
+      Vector(Bot, Bureaucrat, InterfaceAdmin, Oracle, Suppress, Sysop)
     def of(value: String): Excludegroup =
       known.find(_.wire == value).getOrElse(Other(value))
 
@@ -390,7 +401,9 @@ object AllUsersParams:
     case Confirmemail
     case Createaccount
     case Createpage
+    case Createpreviouslyrenamedaccount
     case Createtalk
+    case Createwithcontentmodel
     case Delete
     case DeleteRedirect
     case Deletechangetags
@@ -399,6 +412,7 @@ object AllUsersParams:
     case Deletelogentry
     case Deleterevision
     case Edit
+    case Editalluserpages
     case Editcontentmodel
     case Editinterface
     case Editmyoptions
@@ -417,11 +431,14 @@ object AllUsersParams:
     case Edituserjs
     case Edituserjson
     case Hideuser
+    case IgnoreRestrictedGroups
     case Import
     case Importupload
+    case Interwiki
     case IpblockExempt
     case Linkpurge
     case Logentryimport
+    case Logout
     case Mailpassword
     case Managechangetags
     case Markbotedits
@@ -442,6 +459,7 @@ object AllUsersParams:
     case Purge
     case Read
     case Renameuser
+    case RenameuserGlobal
     case Renderfile
     case RenderfileNonstandard
     case Reupload
@@ -462,6 +480,7 @@ object AllUsersParams:
     case UploadByUrl
     case Userrights
     case UserrightsInterwiki
+    case UserrightsLimited
     case Viewmyprivateinfo
     case Viewmywatchlist
     case Viewsuppressed
@@ -488,7 +507,9 @@ object AllUsersParams:
         "confirmemail",
         "createaccount",
         "createpage",
+        "createpreviouslyrenamedaccount",
         "createtalk",
+        "createwithcontentmodel",
         "delete",
         "delete-redirect",
         "deletechangetags",
@@ -497,6 +518,7 @@ object AllUsersParams:
         "deletelogentry",
         "deleterevision",
         "edit",
+        "editalluserpages",
         "editcontentmodel",
         "editinterface",
         "editmyoptions",
@@ -515,11 +537,14 @@ object AllUsersParams:
         "edituserjs",
         "edituserjson",
         "hideuser",
+        "ignore-restricted-groups",
         "import",
         "importupload",
+        "interwiki",
         "ipblock-exempt",
         "linkpurge",
         "logentryimport",
+        "logout",
         "mailpassword",
         "managechangetags",
         "markbotedits",
@@ -540,6 +565,7 @@ object AllUsersParams:
         "purge",
         "read",
         "renameuser",
+        "renameuser-global",
         "renderfile",
         "renderfile-nonstandard",
         "reupload",
@@ -560,6 +586,7 @@ object AllUsersParams:
         "upload_by_url",
         "userrights",
         "userrights-interwiki",
+        "userrights-limited",
         "viewmyprivateinfo",
         "viewmywatchlist",
         "viewsuppressed"
@@ -581,7 +608,9 @@ object AllUsersParams:
         Confirmemail,
         Createaccount,
         Createpage,
+        Createpreviouslyrenamedaccount,
         Createtalk,
+        Createwithcontentmodel,
         Delete,
         DeleteRedirect,
         Deletechangetags,
@@ -590,6 +619,7 @@ object AllUsersParams:
         Deletelogentry,
         Deleterevision,
         Edit,
+        Editalluserpages,
         Editcontentmodel,
         Editinterface,
         Editmyoptions,
@@ -608,11 +638,14 @@ object AllUsersParams:
         Edituserjs,
         Edituserjson,
         Hideuser,
+        IgnoreRestrictedGroups,
         Import,
         Importupload,
+        Interwiki,
         IpblockExempt,
         Linkpurge,
         Logentryimport,
+        Logout,
         Mailpassword,
         Managechangetags,
         Markbotedits,
@@ -633,6 +666,7 @@ object AllUsersParams:
         Purge,
         Read,
         Renameuser,
+        RenameuserGlobal,
         Renderfile,
         RenderfileNonstandard,
         Reupload,
@@ -653,6 +687,7 @@ object AllUsersParams:
         UploadByUrl,
         Userrights,
         UserrightsInterwiki,
+        UserrightsLimited,
         Viewmyprivateinfo,
         Viewmywatchlist,
         Viewsuppressed
@@ -684,6 +719,11 @@ object AllUsersParams:
 
     /** Lists rights that the user has. */
     case Rights
+
+    /** Indicates whether the temporary account has expired or not. If account isn't temporary, null
+      * is returned.
+      */
+    case Tempexpired
     def wire: String = AllUsersParams.Prop.wires(ordinal)
 
   object Prop:
@@ -695,5 +735,6 @@ object AllUsersParams:
         "groups",
         "implicitgroups",
         "registration",
-        "rights"
+        "rights",
+        "tempexpired"
       )

@@ -118,7 +118,7 @@ final class ImportParams private (
     */
   def rootpage(value: String): ImportParams = withParam("rootpage", ParamValue.Single(value))
 
-  /** Change tags to apply to the entry in the import log and to the null revision on the imported
+  /** Change tags to apply to the entry in the import log and to the dummy revision on the imported
     * pages.
     *
     * `tags`: enum, multi-value; at most 50 values (500 with `apihighlimits`).

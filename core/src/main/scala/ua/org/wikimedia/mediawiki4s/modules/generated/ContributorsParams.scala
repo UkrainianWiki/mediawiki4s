@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   WireValue
 }
 
-/** Get the list of logged-in contributors and the count of logged-out contributors to a page.
+/** Get the list of registered contributors and the count of anonymous contributors to a page.
   *
   * Parameters of `query+contributors` (prefix `pc`).
   *
@@ -120,7 +120,7 @@ object ContributorsParams:
         "pcgroup",
         "enum",
         multi = true,
-        values = Vector("bot", "bureaucrat", "interface-admin", "suppress", "sysop"),
+        values = Vector("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop"),
         open = true
       ),
       ParamMeta(
@@ -128,7 +128,7 @@ object ContributorsParams:
         "pcexcludegroup",
         "enum",
         multi = true,
-        values = Vector("bot", "bureaucrat", "interface-admin", "suppress", "sysop"),
+        values = Vector("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop"),
         open = true
       ),
       ParamMeta(
@@ -150,7 +150,9 @@ object ContributorsParams:
           "changetags",
           "createaccount",
           "createpage",
+          "createpreviouslyrenamedaccount",
           "createtalk",
+          "createwithcontentmodel",
           "delete",
           "delete-redirect",
           "deletechangetags",
@@ -159,6 +161,7 @@ object ContributorsParams:
           "deletelogentry",
           "deleterevision",
           "edit",
+          "editalluserpages",
           "editcontentmodel",
           "editinterface",
           "editmyoptions",
@@ -177,10 +180,13 @@ object ContributorsParams:
           "edituserjs",
           "edituserjson",
           "hideuser",
+          "ignore-restricted-groups",
           "import",
           "importupload",
+          "interwiki",
           "ipblock-exempt",
           "logentryimport",
+          "logout",
           "managechangetags",
           "markbotedits",
           "mergehistory",
@@ -199,6 +205,7 @@ object ContributorsParams:
           "protect",
           "read",
           "renameuser",
+          "renameuser-global",
           "reupload",
           "reupload-own",
           "reupload-shared",
@@ -215,6 +222,7 @@ object ContributorsParams:
           "upload_by_url",
           "userrights",
           "userrights-interwiki",
+          "userrights-limited",
           "viewmyprivateinfo",
           "viewmywatchlist",
           "viewsuppressed"
@@ -240,7 +248,9 @@ object ContributorsParams:
           "changetags",
           "createaccount",
           "createpage",
+          "createpreviouslyrenamedaccount",
           "createtalk",
+          "createwithcontentmodel",
           "delete",
           "delete-redirect",
           "deletechangetags",
@@ -249,6 +259,7 @@ object ContributorsParams:
           "deletelogentry",
           "deleterevision",
           "edit",
+          "editalluserpages",
           "editcontentmodel",
           "editinterface",
           "editmyoptions",
@@ -267,10 +278,13 @@ object ContributorsParams:
           "edituserjs",
           "edituserjson",
           "hideuser",
+          "ignore-restricted-groups",
           "import",
           "importupload",
+          "interwiki",
           "ipblock-exempt",
           "logentryimport",
+          "logout",
           "managechangetags",
           "markbotedits",
           "mergehistory",
@@ -289,6 +303,7 @@ object ContributorsParams:
           "protect",
           "read",
           "renameuser",
+          "renameuser-global",
           "reupload",
           "reupload-own",
           "reupload-shared",
@@ -305,6 +320,7 @@ object ContributorsParams:
           "upload_by_url",
           "userrights",
           "userrights-interwiki",
+          "userrights-limited",
           "viewmyprivateinfo",
           "viewmywatchlist",
           "viewsuppressed"
@@ -321,6 +337,7 @@ object ContributorsParams:
     case Bot
     case Bureaucrat
     case InterfaceAdmin
+    case Oracle
     case Suppress
     case Sysop
     case Other(value: String)
@@ -330,9 +347,9 @@ object ContributorsParams:
 
   object Group:
     private val wires: Array[String] =
-      Array("bot", "bureaucrat", "interface-admin", "suppress", "sysop")
+      Array("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop")
     val known: Vector[Group] =
-      Vector(Bot, Bureaucrat, InterfaceAdmin, Suppress, Sysop)
+      Vector(Bot, Bureaucrat, InterfaceAdmin, Oracle, Suppress, Sysop)
     def of(value: String): Group =
       known.find(_.wire == value).getOrElse(Other(value))
 
@@ -341,6 +358,7 @@ object ContributorsParams:
     case Bot
     case Bureaucrat
     case InterfaceAdmin
+    case Oracle
     case Suppress
     case Sysop
     case Other(value: String)
@@ -350,9 +368,9 @@ object ContributorsParams:
 
   object Excludegroup:
     private val wires: Array[String] =
-      Array("bot", "bureaucrat", "interface-admin", "suppress", "sysop")
+      Array("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop")
     val known: Vector[Excludegroup] =
-      Vector(Bot, Bureaucrat, InterfaceAdmin, Suppress, Sysop)
+      Vector(Bot, Bureaucrat, InterfaceAdmin, Oracle, Suppress, Sysop)
     def of(value: String): Excludegroup =
       known.find(_.wire == value).getOrElse(Other(value))
 
@@ -371,7 +389,9 @@ object ContributorsParams:
     case Changetags
     case Createaccount
     case Createpage
+    case Createpreviouslyrenamedaccount
     case Createtalk
+    case Createwithcontentmodel
     case Delete
     case DeleteRedirect
     case Deletechangetags
@@ -380,6 +400,7 @@ object ContributorsParams:
     case Deletelogentry
     case Deleterevision
     case Edit
+    case Editalluserpages
     case Editcontentmodel
     case Editinterface
     case Editmyoptions
@@ -398,10 +419,13 @@ object ContributorsParams:
     case Edituserjs
     case Edituserjson
     case Hideuser
+    case IgnoreRestrictedGroups
     case Import
     case Importupload
+    case Interwiki
     case IpblockExempt
     case Logentryimport
+    case Logout
     case Managechangetags
     case Markbotedits
     case Mergehistory
@@ -420,6 +444,7 @@ object ContributorsParams:
     case Protect
     case Read
     case Renameuser
+    case RenameuserGlobal
     case Reupload
     case ReuploadOwn
     case ReuploadShared
@@ -436,6 +461,7 @@ object ContributorsParams:
     case UploadByUrl
     case Userrights
     case UserrightsInterwiki
+    case UserrightsLimited
     case Viewmyprivateinfo
     case Viewmywatchlist
     case Viewsuppressed
@@ -460,7 +486,9 @@ object ContributorsParams:
         "changetags",
         "createaccount",
         "createpage",
+        "createpreviouslyrenamedaccount",
         "createtalk",
+        "createwithcontentmodel",
         "delete",
         "delete-redirect",
         "deletechangetags",
@@ -469,6 +497,7 @@ object ContributorsParams:
         "deletelogentry",
         "deleterevision",
         "edit",
+        "editalluserpages",
         "editcontentmodel",
         "editinterface",
         "editmyoptions",
@@ -487,10 +516,13 @@ object ContributorsParams:
         "edituserjs",
         "edituserjson",
         "hideuser",
+        "ignore-restricted-groups",
         "import",
         "importupload",
+        "interwiki",
         "ipblock-exempt",
         "logentryimport",
+        "logout",
         "managechangetags",
         "markbotedits",
         "mergehistory",
@@ -509,6 +541,7 @@ object ContributorsParams:
         "protect",
         "read",
         "renameuser",
+        "renameuser-global",
         "reupload",
         "reupload-own",
         "reupload-shared",
@@ -525,6 +558,7 @@ object ContributorsParams:
         "upload_by_url",
         "userrights",
         "userrights-interwiki",
+        "userrights-limited",
         "viewmyprivateinfo",
         "viewmywatchlist",
         "viewsuppressed"
@@ -544,7 +578,9 @@ object ContributorsParams:
         Changetags,
         Createaccount,
         Createpage,
+        Createpreviouslyrenamedaccount,
         Createtalk,
+        Createwithcontentmodel,
         Delete,
         DeleteRedirect,
         Deletechangetags,
@@ -553,6 +589,7 @@ object ContributorsParams:
         Deletelogentry,
         Deleterevision,
         Edit,
+        Editalluserpages,
         Editcontentmodel,
         Editinterface,
         Editmyoptions,
@@ -571,10 +608,13 @@ object ContributorsParams:
         Edituserjs,
         Edituserjson,
         Hideuser,
+        IgnoreRestrictedGroups,
         Import,
         Importupload,
+        Interwiki,
         IpblockExempt,
         Logentryimport,
+        Logout,
         Managechangetags,
         Markbotedits,
         Mergehistory,
@@ -593,6 +633,7 @@ object ContributorsParams:
         Protect,
         Read,
         Renameuser,
+        RenameuserGlobal,
         Reupload,
         ReuploadOwn,
         ReuploadShared,
@@ -609,6 +650,7 @@ object ContributorsParams:
         UploadByUrl,
         Userrights,
         UserrightsInterwiki,
+        UserrightsLimited,
         Viewmyprivateinfo,
         Viewmywatchlist,
         Viewsuppressed
@@ -631,7 +673,9 @@ object ContributorsParams:
     case Changetags
     case Createaccount
     case Createpage
+    case Createpreviouslyrenamedaccount
     case Createtalk
+    case Createwithcontentmodel
     case Delete
     case DeleteRedirect
     case Deletechangetags
@@ -640,6 +684,7 @@ object ContributorsParams:
     case Deletelogentry
     case Deleterevision
     case Edit
+    case Editalluserpages
     case Editcontentmodel
     case Editinterface
     case Editmyoptions
@@ -658,10 +703,13 @@ object ContributorsParams:
     case Edituserjs
     case Edituserjson
     case Hideuser
+    case IgnoreRestrictedGroups
     case Import
     case Importupload
+    case Interwiki
     case IpblockExempt
     case Logentryimport
+    case Logout
     case Managechangetags
     case Markbotedits
     case Mergehistory
@@ -680,6 +728,7 @@ object ContributorsParams:
     case Protect
     case Read
     case Renameuser
+    case RenameuserGlobal
     case Reupload
     case ReuploadOwn
     case ReuploadShared
@@ -696,6 +745,7 @@ object ContributorsParams:
     case UploadByUrl
     case Userrights
     case UserrightsInterwiki
+    case UserrightsLimited
     case Viewmyprivateinfo
     case Viewmywatchlist
     case Viewsuppressed
@@ -720,7 +770,9 @@ object ContributorsParams:
         "changetags",
         "createaccount",
         "createpage",
+        "createpreviouslyrenamedaccount",
         "createtalk",
+        "createwithcontentmodel",
         "delete",
         "delete-redirect",
         "deletechangetags",
@@ -729,6 +781,7 @@ object ContributorsParams:
         "deletelogentry",
         "deleterevision",
         "edit",
+        "editalluserpages",
         "editcontentmodel",
         "editinterface",
         "editmyoptions",
@@ -747,10 +800,13 @@ object ContributorsParams:
         "edituserjs",
         "edituserjson",
         "hideuser",
+        "ignore-restricted-groups",
         "import",
         "importupload",
+        "interwiki",
         "ipblock-exempt",
         "logentryimport",
+        "logout",
         "managechangetags",
         "markbotedits",
         "mergehistory",
@@ -769,6 +825,7 @@ object ContributorsParams:
         "protect",
         "read",
         "renameuser",
+        "renameuser-global",
         "reupload",
         "reupload-own",
         "reupload-shared",
@@ -785,6 +842,7 @@ object ContributorsParams:
         "upload_by_url",
         "userrights",
         "userrights-interwiki",
+        "userrights-limited",
         "viewmyprivateinfo",
         "viewmywatchlist",
         "viewsuppressed"
@@ -804,7 +862,9 @@ object ContributorsParams:
         Changetags,
         Createaccount,
         Createpage,
+        Createpreviouslyrenamedaccount,
         Createtalk,
+        Createwithcontentmodel,
         Delete,
         DeleteRedirect,
         Deletechangetags,
@@ -813,6 +873,7 @@ object ContributorsParams:
         Deletelogentry,
         Deleterevision,
         Edit,
+        Editalluserpages,
         Editcontentmodel,
         Editinterface,
         Editmyoptions,
@@ -831,10 +892,13 @@ object ContributorsParams:
         Edituserjs,
         Edituserjson,
         Hideuser,
+        IgnoreRestrictedGroups,
         Import,
         Importupload,
+        Interwiki,
         IpblockExempt,
         Logentryimport,
+        Logout,
         Managechangetags,
         Markbotedits,
         Mergehistory,
@@ -853,6 +917,7 @@ object ContributorsParams:
         Protect,
         Read,
         Renameuser,
+        RenameuserGlobal,
         Reupload,
         ReuploadOwn,
         ReuploadShared,
@@ -869,6 +934,7 @@ object ContributorsParams:
         UploadByUrl,
         Userrights,
         UserrightsInterwiki,
+        UserrightsLimited,
         Viewmyprivateinfo,
         Viewmywatchlist,
         Viewsuppressed

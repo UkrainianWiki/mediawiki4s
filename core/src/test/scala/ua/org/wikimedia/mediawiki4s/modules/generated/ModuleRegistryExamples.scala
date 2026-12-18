@@ -26,6 +26,7 @@ object ModuleRegistryExamples:
       "block",
       () =>
         (BlockParams()
+          .id(7L)
           .user("x")
           .userid(7L)
           .expiry("x")
@@ -37,17 +38,25 @@ object ModuleRegistryExamples:
           .hidename()
           .allowusertalk()
           .reblock()
+          .newblock()
           .watchuser()
           .partial()
           .pagerestrictions("x")
           .namespacerestrictions(0)
+          .createpagenamespacerestrictions(0)
+          .actionrestrictions(BlockParams.Actionrestrictions.Create)
           .token("x"))
           .toParams,
       () => Vector.empty,
-      () => Vector("tags" -> BlockParams.Tags.known.map(_.wire)),
+      () =>
+        Vector(
+          "tags" -> BlockParams.Tags.known.map(_.wire),
+          "actionrestrictions" -> BlockParams.Actionrestrictions.known.map(_.wire)
+        ),
       () =>
         Some(
           (BlockParams()
+            .id(7L)
             .user("x")
             .userid(7L)
             .expiry("x")
@@ -59,10 +68,13 @@ object ModuleRegistryExamples:
             .hidename()
             .allowusertalk()
             .reblock()
+            .newblock()
             .watchuser()
             .partial()
             .pagerestrictions("x")
             .namespacerestrictions(0)
+            .createpagenamespacerestrictions(0)
+            .actionrestrictions(BlockParams.Actionrestrictions.Create)
             .token("x"))
             .toRequest
         )
@@ -125,7 +137,8 @@ object ModuleRegistryExamples:
           .mergerequestfields()
           .preservestate()
           .returnurl("x")
-          .continue())
+          .continue()
+          .reauthenticate("x"))
           .toParams,
       () => Vector.empty,
       () =>
@@ -138,7 +151,8 @@ object ModuleRegistryExamples:
             .mergerequestfields()
             .preservestate()
             .returnurl("x")
-            .continue())
+            .continue()
+            .reauthenticate("x"))
             .toRequest
         )
     ),
@@ -627,6 +641,13 @@ object ModuleRegistryExamples:
         )
     ),
     ParamsExample(
+      "languagesearch",
+      () => (LanguageSearchParams("x").typos(7L)).toParams,
+      () => Vector.empty,
+      () => Vector.empty,
+      () => Some((LanguageSearchParams("x").typos(7L)).toRequest)
+    ),
+    ParamsExample(
       "linkaccount",
       () =>
         (LinkAccountParams("x")
@@ -659,10 +680,10 @@ object ModuleRegistryExamples:
     ),
     ParamsExample(
       "logout",
-      () => (LogoutParams("x")).toParams,
+      () => (LogoutParams("x").global()).toParams,
       () => Vector.empty,
       () => Vector.empty,
-      () => Some((LogoutParams("x")).toRequest)
+      () => Some((LogoutParams("x").global()).toRequest)
     ),
     ParamsExample(
       "main",
@@ -680,6 +701,7 @@ object ModuleRegistryExamples:
           .curtimestamp()
           .responselanginfo()
           .origin("x")
+          .crossorigin()
           .uselang("x")
           .variant("x")
           .errorformat(MainParams.Errorformat.Bc)
@@ -727,8 +749,9 @@ object ModuleRegistryExamples:
           .fromid(7L)
           .to("x")
           .toid(7L)
-          .timestamp(Instant.parse("2026-01-02T03:04:05Z"))
+          .timestamp("x")
           .reason("x")
+          .starttimestamp("x")
           .token("x"))
           .toParams,
       () => Vector.empty,
@@ -740,8 +763,9 @@ object ModuleRegistryExamples:
             .fromid(7L)
             .to("x")
             .toid(7L)
-            .timestamp(Instant.parse("2026-01-02T03:04:05Z"))
+            .timestamp("x")
             .reason("x")
+            .starttimestamp("x")
             .token("x"))
             .toRequest
         )
@@ -819,7 +843,7 @@ object ModuleRegistryExamples:
           .change("x")
           .optionname("x")
           .optionvalue("x")
-          .global(OptionsParams.Global.Ignore)
+          .global(OptionsParams.Global.Create)
           .token("x"))
           .toParams,
       () => Vector.empty,
@@ -836,7 +860,7 @@ object ModuleRegistryExamples:
             .change("x")
             .optionname("x")
             .optionvalue("x")
-            .global(OptionsParams.Global.Ignore)
+            .global(OptionsParams.Global.Create)
             .token("x"))
             .toRequest
         )
@@ -887,6 +911,7 @@ object ModuleRegistryExamples:
           .wrapoutputclass("x")
           .usearticle()
           .parsoid()
+          .parser(ParseParams.Parser.Default)
           .pst()
           .onlypst()
           .effectivelanglinks()
@@ -909,6 +934,7 @@ object ModuleRegistryExamples:
       () =>
         Vector(
           "prop" -> ParseParams.Prop.values.toVector.map(_.wire),
+          "parser" -> ParseParams.Parser.values.toVector.map(_.wire),
           "useskin" -> ParseParams.Useskin.known.map(_.wire),
           "contentformat" -> ParseParams.Contentformat.known.map(_.wire),
           "contentmodel" -> ParseParams.Contentmodel.known.map(_.wire)
@@ -928,6 +954,7 @@ object ModuleRegistryExamples:
             .wrapoutputclass("x")
             .usearticle()
             .parsoid()
+            .parser(ParseParams.Parser.Default)
             .pst()
             .onlypst()
             .effectivelanglinks()
@@ -1383,6 +1410,7 @@ object ModuleRegistryExamples:
         (AuthManagerInfoParams()
           .securitysensitiveoperation("x")
           .requestsfor(AuthManagerInfoParams.Requestsfor.Change)
+          .reauthenticate("x")
           .mergerequestfields()
           .messageformat(AuthManagerInfoParams.Messageformat.Html))
           .toParams,
@@ -1496,6 +1524,13 @@ object ModuleRegistryExamples:
           "cmsort" -> CategoryMembersParams.Sort.values.toVector.map(_.wire),
           "cmdir" -> CategoryMembersParams.Dir.values.toVector.map(_.wire)
         ),
+      () => None
+    ),
+    ParamsExample(
+      "query+codexicons",
+      () => (CodexIconsParams(Seq(CodexIconsParams.Names.CdxIconAdd))).toParams,
+      () => Vector.empty,
+      () => Vector("names" -> CodexIconsParams.Names.known.map(_.wire)),
       () => None
     ),
     ParamsExample(
@@ -1758,6 +1793,7 @@ object ModuleRegistryExamples:
         (InfoParams()
           .prop(InfoParams.Prop.Associatedpage)
           .linkcontext("x")
+          .defaultlinkcaption()
           .testactions("x")
           .testactionsdetail(InfoParams.Testactionsdetail.Boolean)
           .testactionsautocreate()
@@ -1911,6 +1947,7 @@ object ModuleRegistryExamples:
           .start(Instant.parse("2026-01-02T03:04:05Z"))
           .end(Instant.parse("2026-01-02T03:04:05Z"))
           .dir(LogEventsParams.Dir.Newer)
+          .ids(7L)
           .user("x")
           .title("x")
           .namespace(0)
@@ -2014,12 +2051,19 @@ object ModuleRegistryExamples:
         (RandomParams()
           .namespace(0)
           .filterredir(RandomParams.Filterredir.All)
+          .minsize(7L)
+          .maxsize(7L)
+          .contentmodel(RandomParams.Contentmodel.Css)
           .redirect()
           .limit(7)
           .continue("x"))
           .toParams,
       () => Vector.empty,
-      () => Vector("rnfilterredir" -> RandomParams.Filterredir.values.toVector.map(_.wire)),
+      () =>
+        Vector(
+          "rnfilterredir" -> RandomParams.Filterredir.values.toVector.map(_.wire),
+          "rncontentmodel" -> RandomParams.Contentmodel.known.map(_.wire)
+        ),
       () => None
     ),
     ParamsExample(
@@ -2195,6 +2239,21 @@ object ModuleRegistryExamples:
       () => None
     ),
     ParamsExample(
+      "query+trackingcategories",
+      () =>
+        (TrackingCategoriesParams()
+          .continue("x")
+          .trackingcatname("x")
+          .min(7L)
+          .max(7L)
+          .limit(7)
+          .prop(TrackingCategoriesParams.Prop.Hidden))
+          .toParams,
+      () => Vector.empty,
+      () => Vector("tcprop" -> TrackingCategoriesParams.Prop.values.toVector.map(_.wire)),
+      () => None
+    ),
+    ParamsExample(
       "query+transcludedin",
       () =>
         (TranscludedInParams()
@@ -2275,6 +2334,7 @@ object ModuleRegistryExamples:
           .prop(WatchlistParams.Prop.Comment)
           .show(WatchlistParams.Show.NotAnon)
           .`type`(WatchlistParams.Type.Categorize)
+          .labels(7L)
           .owner("x")
           .token("x")
           .continue("x"))
@@ -2538,6 +2598,8 @@ object ModuleRegistryExamples:
           .chunk("example.bin", "application/octet-stream", Array[Byte](1))
           .async()
           .checkstatus()
+          .autotext()
+          .license("x")
           .token("x"))
           .toParams,
       () =>
@@ -2558,6 +2620,8 @@ object ModuleRegistryExamples:
           .chunk("example.bin", "application/octet-stream", Array[Byte](1))
           .async()
           .checkstatus()
+          .autotext()
+          .license("x")
           .token("x"))
           .toFiles
           .map(_.name),
@@ -2585,6 +2649,8 @@ object ModuleRegistryExamples:
             .chunk("example.bin", "application/octet-stream", Array[Byte](1))
             .async()
             .checkstatus()
+            .autotext()
+            .license("x")
             .token("x"))
             .toRequest
         )
@@ -2635,6 +2701,7 @@ object ModuleRegistryExamples:
       () =>
         (WatchParams()
           .title("x")
+          .labels(7L)
           .unwatch()
           .continue("x")
           .titles("x")
@@ -2651,6 +2718,7 @@ object ModuleRegistryExamples:
         Some(
           (WatchParams()
             .title("x")
+            .labels(7L)
             .unwatch()
             .continue("x")
             .titles("x")
