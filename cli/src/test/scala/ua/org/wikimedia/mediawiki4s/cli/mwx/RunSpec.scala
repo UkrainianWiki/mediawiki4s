@@ -1188,7 +1188,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     status shouldBe ExitStatus.Failed
     // The emission of the first row fails, and the read ends there.
-    lines(err) shouldBe Vector("1 row", Run.OutputLost)
+    lines(err) shouldBe Vector("0 rows", Run.OutputLost)
   }
 
   /** A stream that takes its first line and fails every write after it, as a pipe closed by a
@@ -1224,8 +1224,30 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
         backend.assertExhausted()
         withClue(format) {
           status shouldBe ExitStatus.Failed
-          lines(err) shouldBe Vector("1 row", Run.OutputLost)
+          lines(err) shouldBe Vector("0 rows", Run.OutputLost)
         }
+    }
+  }
+
+  it should "count only the rows that reached stdout" in {
+    Vector("jsonl" -> 1, "csv" -> 0, "json" -> 0).foreach { (format, count) =>
+      val err = ByteArrayOutputStream()
+      val backend = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 3, None)))
+      val status = Run.line(
+        Vector("query", "list=allpages", "-o", format),
+        anonymous,
+        streams(failingAfterFirstLine, PrintStream(err, true, StandardCharsets.UTF_8)),
+        backend,
+        Facts.default,
+        StopSignal()
+      )
+      backend.assertExhausted()
+      withClue(format) {
+        status shouldBe ExitStatus.Failed
+        // jsonl: the first row's line went out, the second's failed; csv's and json's first line
+        // is the header or `[`.
+        lines(err) shouldBe Vector(Run.rowCount(count), Run.OutputLost)
+      }
     }
   }
 
@@ -1246,7 +1268,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.assertExhausted()
     status shouldBe ExitStatus.Transport
     lines(err).filterNot(_.startsWith(Notices.Prefix)) shouldBe Vector(
-      "2 rows",
+      "0 rows",
       "transport: RetriesExhausted: gave up after 10 attempts; the last: HttpError: HTTP 503",
       Run.OutputLost
     )
