@@ -30,12 +30,14 @@ class UnpairedHelpSpec extends AnyFlatSpec with Matchers:
         .sorted
     }
 
+  private def manifest(set: String): ujson.Value =
+    ujson.read(
+      Files.readString(Snapshots.resolve(set).resolve("manifest.json"), StandardCharsets.UTF_8)
+    )
+
   /** A set's `unpairedHelp`; empty for a set recorded before help was kept (no key). */
   private def recorded(set: String): Vector[String] =
-    val manifest = Snapshots.resolve(set).resolve("manifest.json")
-    ujson
-      .read(Files.readString(manifest, StandardCharsets.UTF_8))
-      .obj
+    manifest(set).obj
       .get("unpairedHelp")
       .map(_.arr.toVector.map(_.str))
       .getOrElse(Vector.empty)
@@ -45,7 +47,8 @@ class UnpairedHelpSpec extends AnyFlatSpec with Matchers:
 
   "the snapshots" should "hold the core set, with help" in {
     sets should contain("core")
-    recorded("core") should not be empty
+    manifest("core").obj.get("help") shouldBe Some(ujson.True)
+    manifest("core").obj.keySet should contain("unpairedHelp")
   }
 
   "unpairedHelp" should "list only the texts the table gives a reason for" in {
@@ -54,7 +57,8 @@ class UnpairedHelpSpec extends AnyFlatSpec with Matchers:
       entry <- recorded(set)
       if !known(set).contains(entry)
     yield s"$set: $entry is a text the crawl could not pair: fix the pairing in Help.scala, or " +
-      "add it to UnpairedHelpSpec with its reason"
+      "add it to UnpairedHelpSpec.Table with its reason, read in " +
+      s"snapshots/$set/help/${entry.takeWhile(_ != ':')}.json"
     if unknown.nonEmpty then fail(unknown.mkString("\n"))
   }
 
@@ -103,7 +107,7 @@ object UnpairedHelpSpec:
     Unpaired(entry, "selects submodules: each value message names a help link, not a value")
 
   /** The value block of the imageinfo `prop` message, where `extmetadata`'s text has a second
-    * paragraph (its note) since MediaWiki 1.47. Recorded before a value's text could continue over
+    * paragraph (its note) since MediaWiki 1.45. Recorded before a value's text could continue over
     * paragraphs: the next recording pairs it.
     */
   private def extmetadata(entry: String): Unpaired =

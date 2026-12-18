@@ -215,6 +215,23 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     unpaired shouldBe empty
   }
 
+  it should "keep the whole text when the plain paragraphs are one short of the plain messages" in {
+    // Two plain messages, one plain paragraph: the count takes the first value paragraph as the
+    // second message's text, and the names of the rest of the block miss its value.
+    val reply = changed("query+samples") { reply =>
+      val raw = parameter(reply.raw, "prop")
+      raw("description").arr.insert(1, raw("description")(0))
+      val text = parameter(reply.wikitext, "prop")
+      val description = text("description").str
+      description should include("Adds the page ID.\n;")
+      text("description") = description.replace("Adds the page ID.\n;", "Adds the page ID.\n\n;")
+    }
+    val (help, unpaired) = fromRaw(reply)
+    help.parameters.toMap.apply("prop").values shouldBe empty
+    help.parameters.toMap.apply("prop").description.get.text should include("Adds the page ID.")
+    unpaired shouldBe Vector("query+samples:prop")
+  }
+
   it should "keep the whole text when two plain messages have a paragraph more" in {
     val reply = withTwoPlainMessages("The second message.\n\nA stray paragraph.")
     val (help, unpaired) = fromRaw(reply)
