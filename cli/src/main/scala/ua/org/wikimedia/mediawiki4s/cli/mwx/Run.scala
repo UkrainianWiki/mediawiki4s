@@ -316,20 +316,15 @@ private[mediawiki4s] object Run:
           name <- wikiName
           asked <- pagingOf(request)
           endpoint <- endpointOf(name)
-          read = ResumeToken.Read(
-            request,
-            Rows.mode(request, options.raw),
-            Redact.secretsOf(request, facts, built.secrets).toSet,
-            endpoint,
-            credentials
-          )
-          resume <- asked.fold(Right(None))(token => owned(token, read).map(Some(_)))
           _ <- loginRefusal(endpoint)
           _ <- secretRefusal(request, built.secrets, endpoint, sent = !dryRun)
           _ <- writeRefusal(request, endpoint)
         yield
           val config = configOf(endpoint, dryRun, built.secrets, maxLag)
-          send(Wiki[Identity](config, traced), request, dryRun, resume, read)
+          val secrets = Redact.secretsOf(request, facts, built.secrets).toSet
+          val readAs: Option[String] => ResumeToken.Read =
+            ResumeToken.Read(request, Rows.mode(request, options.raw), secrets, endpoint, _)
+          send(Wiki[Identity](config, traced), request, dryRun, asked, readAs)
 
     /** `whoami`: logs in when credentials are set (else says so on stderr) and prints the account
       * the session is ([[WhoAmI]]) on stdout. It always asks a wiki, so `--check` and
@@ -433,8 +428,8 @@ private[mediawiki4s] object Run:
         case None => options.resume.fold(Right(None))(ResumeToken.decode(_).map(Some(_)))
 
     /** `token`, refused unless `read` printed it: another read (other words, another wiki or
-      * another account) would skip rows of its own. Checked once the endpoint is known, before
-      * anything is sent.
+      * another account) would skip rows of its own. Checked once the login has said who the read
+      * runs as, before the read is sent.
       */
     private def owned(token: ResumeToken, read: ResumeToken.Read): Either[UsageError, ResumeToken] =
       Either.cond(read.owns(token), token, ResumeToken.OtherRead)
@@ -514,12 +509,18 @@ private[mediawiki4s] object Run:
         wiki: Wiki[Identity],
         request: ApiRequest,
         dryRun: Boolean,
-        resume: Option[ResumeToken],
-        read: ResumeToken.Read
+        asked: Option[ResumeToken],
+        readAs: Option[String] => ResumeToken.Read
     ): ExitStatus =
-      attempt(None, Diagnose.hint)(credentials.map(wiki.session.login)) match
-        case Left(status) => status
-        case Right(user)  =>
+      val loggedIn = for
+        user <- attempt(None, Diagnose.hint)(credentials.map(wiki.session.login))
+        read = readAs(user.map(_.name))
+        // The account is the one the wiki reported: checked after the login, before the read.
+        resume <- asked.fold(Right(None))(owned(_, read).map(Some(_))).left.map(usage(io, _))
+      yield (user, read, resume)
+      loggedIn match
+        case Left(status)                => status
+        case Right((user, read, resume)) =>
           val limits = Diagnose.limits(options.highLimits, user)
           // A later page's error is explained against this first request: its continuation keys,
           // which the recorded parameters do not check, make no difference to the findings.

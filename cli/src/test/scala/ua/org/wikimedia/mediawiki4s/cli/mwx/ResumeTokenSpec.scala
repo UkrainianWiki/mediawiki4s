@@ -6,7 +6,6 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.session.Credentials
 import sttp.client4.UriContext
 import sttp.model.Uri
 
@@ -198,22 +197,11 @@ class ResumeTokenSpec extends AnyFlatSpec with Matchers with EitherValues:
       .owns(onHttp(uri"http://LocalHost/api.php").at(None, 1)) shouldBe true
   }
 
-  it should "depend on the account the credentials name, not on a password or a token" in {
+  it should "depend on the account the wiki reports, none for an anonymous read" in {
     val mode = Rows.mode(allPages, raw = false)
-    val bot = Credentials.BotPassword("ExampleUser@ExampleBot", "p4ss")
-    val token = TestReads.as(allPages, mode, bot).at(None, 3)
-    TestReads
-      .as(allPages, mode, Credentials.BotPassword("ExampleUser@ExampleBot", "other-p4ss"))
-      .owns(token) shouldBe true
-    TestReads
-      .as(allPages, mode, Credentials.BotPassword("ExampleUser@OtherBot", "p4ss"))
-      .owns(token) shouldBe
-      false
+    val token = TestReads.as(allPages, mode, "ExampleUser").at(None, 3)
+    TestReads.as(allPages, mode, "ExampleUser").owns(token) shouldBe true
+    TestReads.as(allPages, mode, "ExampleOther").owns(token) shouldBe false
     readOf(allPages).owns(token) shouldBe false
-    TestReads
-      .as(allPages, mode, Credentials.Account("ExampleUser@ExampleBot", "p4ss"))
-      .owns(token) shouldBe false
-    val oauth = TestReads.as(allPages, mode, Credentials.OAuth2("t0ken")).at(None, 3)
-    TestReads.as(allPages, mode, Credentials.OAuth2("other-t0ken")).owns(oauth) shouldBe true
-    readOf(allPages).owns(oauth) shouldBe false
+    TestReads.as(allPages, mode, "ExampleUser").owns(readOf(allPages).at(None, 3)) shouldBe false
   }

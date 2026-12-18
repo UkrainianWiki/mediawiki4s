@@ -996,53 +996,107 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     }
   }
 
-  it should "refuse a token of the same words on another wiki or as another account" in {
-    val bot = TestSession.credentials
-    val asBot = TestReads.as(allPagesRequest, RowMode.ListItems("allpages"), bot)
-    val asOtherBot = TestReads.as(
-      allPagesRequest,
-      RowMode.ListItems("allpages"),
-      bot.copy(user = "ExampleUser@OtherBot")
+  private val ListAllPages = RowMode.ListItems("allpages")
+
+  private val refusedRead =
+    "mwx: the resume token belongs to another read: resume with the same wiki, account, " +
+      "action and parameters"
+
+  /** The read of `list=allpages` as the logged-in `account`. */
+  private def accountRead(reply: Reply, account: String): Step =
+    Step.user("action" -> "query", "list" -> "allpages", "maxlag" -> "5", "assertuser" -> account)(
+      reply
     )
+
+  /** The one request of an OAuth 2 login: the identity, answering `account`. */
+  private def bearerLogin(account: String): Step =
+    Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
+      Reply.json(TestSession.userInfoJson(TestSession.user.copy(name = account)))
+    )
+
+  private val withBearer = anonymous + ("MEDIAWIKI4S_OAUTH2_TOKEN" -> "example-access-t0ken")
+
+  it should "refuse a token of another wiki, or an account's without a login, sending nothing" in {
     Vector(
       ("another wiki", anonymous, allPagesRead, Vector("--wiki", "other.example.org")),
-      ("logged in, anonymous token", withCredentials, allPagesRead, Vector.empty),
-      ("another account", withCredentials, asOtherBot, Vector.empty),
-      ("--no-login, the account's token", withCredentials, asBot, Vector("--no-login"))
+      (
+        "--no-login, an account's token",
+        withCredentials,
+        TestReads.as(allPagesRequest, ListAllPages, TestSession.user.name),
+        Vector("--no-login")
+      )
     ).foreach { (clue, env, read, options) =>
       val backend = ScriptedBackend.sync()
-      val token = read.at(None, 3).encode
-      val line = Vector("query", "list=allpages", "--resume", token) ++ options
+      val line = Vector("query", "list=allpages", "--resume", read.at(None, 3).encode) ++ options
       val ran = run(env, backend, line*)
       withClue(clue) {
         ran.status shouldBe ExitStatus.Usage
-        ran.io.errText shouldBe Vector(
-          "mwx: the resume token belongs to another read: resume with the same wiki, account, " +
-            "action and parameters"
-        )
+        ran.io.errText shouldBe Vector(refusedRead)
         backend.sent shouldBe empty
       }
     }
   }
 
+  it should "refuse a token of another account after the login, before the read is sent" in {
+    Vector(
+      "an anonymous token" -> allPagesRead,
+      "another account's" -> TestReads.as(allPagesRequest, ListAllPages, "ExampleOther")
+    ).foreach { (clue, read) =>
+      val backend = ScriptedBackend.sync(TestSession.login()*)
+      val ran =
+        run(withCredentials, backend, "query", "list=allpages", "--resume", read.at(None, 3).encode)
+      withClue(clue) {
+        backend.assertExhausted()
+        ran.status shouldBe ExitStatus.Usage
+        ran.io.errText shouldBe Vector(refusedRead)
+      }
+    }
+  }
+
+  it should "resume an OAuth 2 token as the account it was read as, and no other bearer's" in {
+    val first = ScriptedBackend.sync(
+      bearerLogin("ExampleOther"),
+      accountRead(pagesAnswer(1 to 3, None), "ExampleOther")
+    )
+    val cut = run(withBearer, first, "query", "list=allpages", "--rows", "1")
+    first.assertExhausted()
+    val token = printedToken(cut)
+    // Another bearer account: refused once its login says who it is, its read never sent.
+    val other = ScriptedBackend.sync(bearerLogin("ExampleAdmin"))
+    val refused = run(withBearer, other, "query", "list=allpages", "--resume", token)
+    other.assertExhausted()
+    refused.status shouldBe ExitStatus.Usage
+    refused.io.errText shouldBe Vector(refusedRead)
+    val same = ScriptedBackend.sync(
+      bearerLogin("ExampleOther"),
+      accountRead(pagesAnswer(1 to 3, None), "ExampleOther")
+    )
+    val resumed = run(withBearer, same, "query", "list=allpages", "--resume", token, "--all")
+    same.assertExhausted()
+    resumed.status shouldBe ExitStatus.Ok
+    resumed.io.outText shouldBe Vector(row(2), row(3))
+  }
+
   it should "resume a token on the same wiki, however it is named, as the same account" in {
-    val asBot =
-      TestReads.as(allPagesRequest, RowMode.ListItems("allpages"), TestSession.credentials)
-    val token = asBot.at(None, 1).encode
+    // Another bot password of the same account: the wiki reports the same name.
+    val otherBot = "ExampleAdmin@OtherBot"
+    val login = TestSession.login()
+    val token = TestReads.as(allPagesRequest, ListAllPages, TestSession.user.name).at(None, 1)
     val backend = ScriptedBackend.sync(
-      (TestSession.login() :+ Step.user("action" -> "query", "list" -> "allpages", "maxlag" -> "5")(
-        pagesAnswer(1 to 2, None)
-      ))*
+      login(0),
+      login(1).copy(expected = login(1).expected + ("lgname" -> otherBot)),
+      login(2),
+      accountRead(pagesAnswer(1 to 2, None), TestSession.user.name)
     )
     val ran = run(
-      withCredentials,
+      withCredentials + ("MEDIAWIKI4S_BOT_USER" -> otherBot),
       backend,
       "query",
       "list=allpages",
       "--wiki",
       "HTTPS://Example.org:443/w/api.php#top",
       "--resume",
-      token,
+      token.encode,
       "--all"
     )
     backend.assertExhausted()
