@@ -113,6 +113,16 @@ class SetupTraceSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "turn on APCu for the maintenance scripts of 1.33, whose account lock needs it" in {
+    val trace = SetupTrace.run("1.33")
+    val scripts = trace.linesIterator.filter(_.startsWith("run php ")).toVector
+    scripts should not be empty
+    scripts.foreach(_ should startWith("run php -d apc.enable_cli=1 maintenance/"))
+    Vector("1.27", "1.32", "1.34", "1.43").foreach { version =>
+      SetupTrace.run(version) should not include ("apc.enable_cli")
+    }
+  }
+
   it should "refuse a server that cannot go in a PHP string on 1.32" in {
     the[RuntimeException] thrownBy SetupTrace.run(
       "1.32",

@@ -22,6 +22,9 @@
 # - 1.32 and 1.33: install.php has no --server (1.34) and refuses an option it does not register
 #   (1.27 to 1.31 accept one, and the installer reads it), so the server is set by a line of
 #   LocalSettings.php instead; no finding.
+# - 1.33: the installer picks APCu for the main cache, and its cache takes no lock in a PHP command
+#   line without apc.enable_cli, so createAndPromote refuses a new account (usernameinprogress);
+#   the maintenance scripts run with apc.enable_cli=1; no finding.
 #
 # The rest is the same on every version: install.php's other options, createAndPromote's --force,
 # --sysop and --custom-groups, the other grants and the suppression rights all exist from 1.27.
@@ -43,7 +46,7 @@ run() {
   echo "run $*" >&3
   # A command whose output the script reads gets the answer it would give.
   case "$*" in
-    "php maintenance/run.php sql --json"* | "php maintenance/sql.php --json"*) echo '{"n": "2"}' ;;
+    "php maintenance/run.php sql --json"* | "php "*"maintenance/sql.php --json"*) echo '{"n": "2"}' ;;
   esac
 }
 # export_var {name} {value} and unset_var {name}: set and clear a variable of the environment.
@@ -71,7 +74,9 @@ write_file() {
 }
 # mw_script {script}: sets MW to the command of a maintenance script, run.php's from 1.40.
 mw_script() {
-  if at_least 1.40; then MW=(php maintenance/run.php "$1"); else MW=(php "maintenance/$1.php"); fi
+  if at_least 1.40; then MW=(php maintenance/run.php "$1"); return; fi
+  if [ "$VERSION" = 1.33 ]; then MW=(php -d apc.enable_cli=1); else MW=(php); fi
+  MW+=("maintenance/$1.php")
 }
 # mw {script} {argument…}: runs a maintenance script.
 mw() {
