@@ -41,15 +41,38 @@ These wait for a breaking version: a removed or renamed module, method or enum c
 
 ## MediaWiki versions
 
-`core` supports MediaWiki 1.35 and later. Its generated classes, closed enumerations and required parameters are those of 1.43 (`snapshots/core/`); a wiki of another version may lack some of them. `wiki.site.require` answers only whether a wiki has a module, not whether it takes a parameter or a value: one it lacks comes back as the wiki's warning or refusal. The range rests on the version scan of 18 December 2026, which `scripts/version-scan.sh all` reproduces (its output is not kept in the repository):
+`core` supports MediaWiki 1.35 and later and is built against 1.47: its generated classes, closed enumerations and required parameters are those of stock 1.47.1 (`snapshots/core/`), and a wiki of another version may lack some of them. 1.47 is a long-term-support release of 30 November 2026, supported until November 2029; 1.43, the legacy long-term-support release, is supported until December 2027 (<https://www.mediawiki.org/wiki/Version_lifecycle>). `wiki.site.require` answers only whether a wiki has a module, not whether it takes a parameter or a value: one it lacks comes back as the wiki's warning or refusal.
 
-- On every minor version from 1.35 to 1.48, the wiki answers each typed read binding's requests as 1.43 does (accepted, or refused for the same reason), within the `iiurlwidth` maximum below. On 1.35, 1.39, 1.43, 1.47 and 1.48 the response oracle read every read binding's fields from what the server sent, and the seeding ran `edit`, `upload`, `delete`, `protect`, `purge`, `revisiondelete` and `block` there.
-- Some optional parameters of the writes are newer than 1.35: `delete`'s `deletetalk` (1.38), `undelete`'s `undeletetalk` (1.39), and `edit`'s `returnto`, `returntoquery` and `returntoanchor` (1.41). An older wiki ignores one a caller sets, with a warning (`WikiConfig.onWarning`), and the write succeeds without its effect: the page is deleted and its talk page kept.
-- Differences the bindings absorb: `imageinfo` sends an empty `extmetadata` as `[]` on 1.35 (read as an empty map); `logevents` never sends `revid` on 1.35 and 1.39 (the field is an `Option`); 1.47 and 1.48 send keys that no field reads, which are ignored.
-- A restriction the bindings do not check: from 1.45 `imageinfo`'s `iiurlwidth` has a maximum of 2560. `ImageInfo` refuses a width below 1 and sends any other unchanged, so one over 2560 is out of range on those wikis (the scan sent 120 and did not measure the answer to a larger width).
-- Below 1.35 the bindings break: on 1.32 to 1.34 `compare` has no `prop=timestamp` and `alldeletedrevisions` is refused on 1.32 and 1.33; before 1.32 there are no `rvslots`, `arvslots` and `adrslots`, so revisions' content is not read; 1.27 and 1.28 have no `errorformat`, and 1.27 has no `assertuser`, which the pipeline and the session send with every request.
+The range rests on the version scan of 18 December 2026 against 1.47, which `scripts/version-scan.sh all` reproduces (its output is not kept in the repository). It ran the latest release of each minor version from 1.27 to 1.47 (1.35.13, 1.39.17, 1.43.13, 1.46.5, 1.47.1, …) and 1.48.0-alpha. It rates 1.47 and 1.48 as unchanged, and each version from 1.35 to 1.46 as a change of requests only, from the parameters, the prop value and the bounds below; none of them breaks the pipeline or the session.
+
+- On every minor version from 1.35 to 1.48, the wiki answers each typed read binding's requests as 1.47 does (accepted, or refused for the same reason, code for code), but for the prop value `tempexpired` and the `iiurlwidth` bounds below. On 1.35, 1.39, 1.43, 1.47 and 1.48 the response oracle also read every read binding's fields from what the server sent, with no seeding gap: every read binding but `users`, `allusers`, `imageinfo` and `logevents` works there as it is, and those four differ only as this list says.
+- Some optional parameters of the typed writes are newer than 1.35 (`move`, `protect`, `purge` and `revisiondelete` lack none on 1.35):
+
+  | Write | Parameters | First minor version that has them |
+  |---|---|---|
+  | `delete` | `deletetalk` | 1.38 |
+  | `undelete` | `undeletetalk` | 1.39 |
+  | `edit` | `returnto`, `returntoquery`, `returntoanchor` | 1.41 |
+  | `block` | `id`, `newblock` | 1.44 |
+  | `block` | `actionrestrictions` | 1.45 |
+  | `block` | `createpagenamespacerestrictions` | 1.47 |
+  | `upload` | `autotext`, `license` | 1.47 |
+
+  An older wiki ignores one a caller sets, with a warning (`WikiConfig.onWarning`), and the write succeeds without its effect: a `delete` with `deletetalk` on 1.37 deletes the page and keeps its talk page. The scan sends no write, so these come from the versions' parameter lists. Some values are newer too: `block`'s `pagerestrictions` takes any string on 1.35 and 1.36 and a title from 1.37; up to 1.44, `edit`'s `contentmodel` and `contentformat` lack `vue` (and on 1.35 `unknown` and some formats), and `purge`'s `generator` lacks `trackingcategories`.
+- The prop value `tempexpired` of `users` and `allusers` is new in 1.46: 1.35 to 1.45 answer a request that selects `Users.tempexpired` or `AllUsers.tempexpired` with an `unrecognizedvalues` warning (`WikiConfig.onWarning`), and the field reads `None`.
+- Fields whose keys an older version never sends, so they always read none there (the scan rates them "read but never sent" on 1.35, 1.39 and 1.43, which is expected):
+
+  | Field | Reads none before | As |
+  |---|---|---|
+  | `UserBlock.autoblocking` | 1.46 | `None` |
+  | `Users.tempexpired` (and `AllUsers.tempexpired`) | 1.46 | `None` |
+  | `UserBlock.hidden` | 1.47 | `false`, even for a hidden block on 1.42 to 1.46 |
+  | `ImageInfo.thumb`'s `thumbattribs` | 1.47 | `None` |
+- A restriction the bindings do not check: from 1.45 `imageinfo`'s `iiurlwidth` has a minimum of -1 and a maximum of 2560 (and `iiurlheight` a minimum of -1); 1.35 to 1.44 have no bounds. `ImageInfo` refuses a width below 1 and sends any other unchanged, so one over 2560 is out of range from 1.45 (the scan sent 120 and did not measure the answer to a larger width).
+- Differences the bindings absorb: `imageinfo` sends an empty `extmetadata` as `[]` in some rows on 1.35 (read as an empty map); `logevents` never sends `revid` on 1.35 and 1.39 (the field is an `Option`). The JSON fields `LogEvents.details` and `RecentChanges.loginfo` hold what each version writes: 1.35 to 1.43 lack a block's `blockId` and `duration-l10n`, and a protection's entry has `details`, `description` and `cascade` on 1.35 and 1.39 in `logevents` (on 1.35 in `recentchanges`). 1.48 sends keys no field reads (`paraminfo`'s `allowId`, `info`'s `watchlistlabels`), which are ignored, and adds `block`'s optional `deferred`, the log type `deferredblock`, the `suppress` actions `materialize` and `unblock` and the right `deferredblock`, which the generated classes, of 1.47, lack.
+- Below 1.35 the bindings break: 1.29 to 1.34 change the requests of 9 to 13 typed bindings each; 1.31 does not know `rvslots`, `arvslots` and `adrslots`, and its response run could not observe `compare`, `parse`, `backlinks`, `info` or `revisions`; 1.27 and 1.28 accept none of the scan's 636 requests (each is warned or refused), and their older form of warnings breaks the pipeline.
 - W3Techs (<https://w3techs.com/technologies/details/cm-mediawiki/1>) counted at least 76.5% of MediaWiki sites on 1.35 or later on 18 December 2026. It is a lower bound: W3Techs' per-site versions lag the sites' upgrades, and wikis upgrade but do not go back. `docs/version-scan/census.md` has the sources.
 
 ## Platforms
 
-Built with the Scala version of `build.sbt`; a consumer needs that minor or a newer one. Java 21 or later. No Scala.js, no Scala Native. MediaWiki 1.35 or later for `core` ("MediaWiki versions" below). The packs' snapshots are of MediaWiki 1.48.0-wmf.8 (2026-12-13); whether a wiki of another version has a module is `wiki.site.require`'s answer.
+Built with the Scala version of `build.sbt`; a consumer needs that minor or a newer one. Java 21 or later. No Scala.js, no Scala Native. MediaWiki 1.35 or later for `core` ("MediaWiki versions" above). The packs' snapshots are of MediaWiki 1.48.0-wmf.8 (2026-12-13); whether a wiki of another version has a module is `wiki.site.require`'s answer.

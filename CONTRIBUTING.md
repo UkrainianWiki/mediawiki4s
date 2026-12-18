@@ -261,7 +261,7 @@ commit that reaches the branch between the check and the push is not overwritten
 instead. A failing `git` command stops the step. Merge or remove such commits before the next run;
 to fix a refresh, commit the fix to a branch of your own, not to `snapshot-refresh`. The pull
 request body names the run that made it and the MediaWiki version, which must be a plain
-`1.43.13`-style number.
+`1.47.1`-style number.
 
 The repository owner has to enable "Allow GitHub Actions to create and approve pull requests"
 (Settings, Actions, General, Workflow permissions) before the workflow can open its pull request;
@@ -335,7 +335,7 @@ Create `snapshots/{set}/set.json` with:
 
 - `source`: `stock-container` for the local container; any other value is a live wiki, whose
   endpoint the crawl takes as an argument;
-- `mediawiki` (optional): the version the wiki must report, such as `1.43`;
+- `mediawiki` (optional): the version the wiki must report, such as `1.47`;
 - `moduleSources`: the `source` values that `paraminfo` reports for the modules to keep
   (`MediaWiki` for core). The code is not always the extension's name: Wikidata's repository
   modules (`wbgetentities`, `wbeditentity`, …) report `WikibaseClient`, which is why the Wikibase
