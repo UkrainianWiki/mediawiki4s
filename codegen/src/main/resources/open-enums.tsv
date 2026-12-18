@@ -1,4 +1,5 @@
 # {family}<TAB>{module path glob}<TAB>{parameter name glob}, sorted. Enumerations of these parameters stay open.
+blockactions	block	actionrestrictions
 contentformat	*	*contentformat*
 contentlanguagecontexts	query+wbcontentlanguages	context
 contentmodel	*	*contentmodel*
@@ -12,6 +13,7 @@ groups	*	excludegroup
 groups	*	group
 groups	userrights	add
 groups	userrights	remove
+icons	query+codexicons	names
 interwiki	import	interwikisource
 languages	setpagelanguage	lang
 logtypes	query+logevents	action
@@ -34,8 +36,6 @@ tags	tag	add
 tokentypes	checktoken	type
 tokentypes	query+tokens	type
 #
-# These lines match nothing in stock MediaWiki 1.43 (an extension or a newer version has the
-# parameter); they are kept for other sets.
-# blockactions	block	actionrestrictions
-# icons	query+codexicons	names
+# These lines match nothing in stock MediaWiki 1.47 (an extension has the parameter); they are
+# kept for other sets.
 # searchprofiles	query+search	q?profile

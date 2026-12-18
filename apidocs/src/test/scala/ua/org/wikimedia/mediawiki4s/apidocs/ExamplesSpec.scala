@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.apidocs.generated.CoreExamples
 import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikibaseExamples
 import ua.org.wikimedia.mediawiki4s.apidocs.generated.WikimediaExamples
 import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
+import ua.org.wikimedia.mediawiki4s.modules.generated.MergeHistoryParams
 import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
 import ua.org.wikimedia.mediawiki4s.wikibase.generated.WikibaseRegistry
 import ua.org.wikimedia.mediawiki4s.wikimedia.generated.WikimediaRegistry
@@ -96,4 +97,23 @@ class ExamplesSpec extends AnyFlatSpec with Matchers:
         reproduces(query, build()) shouldBe false
       }
     }
+  }
+
+  "a mergehistory timestamp" should "go out as the caller wrote it, a string since 1.47" in {
+    // 1.47 records `timestamp` and the new `starttimestamp` as strings, so a value in MediaWiki's
+    // own `yyyyMMddHHmmss` form is sent as written, never turned into ISO 8601.
+    val query = "action=mergehistory&from=Oldpage&to=Newpage&timestamp=20261201000000" +
+      "&starttimestamp=20261201000000"
+    val request = Query.request(query, docs).get
+    val code = Snippet.render(request, docs)
+    code should (include(""".timestamp("20261201000000")""") and
+      include(""".starttimestamp("20261201000000")"""))
+    val built = MergeHistoryParams()
+      .from("Oldpage")
+      .to("Newpage")
+      .timestamp("20261201000000")
+      .starttimestamp("20261201000000")
+      .toRequest
+    reproduces(query, built) shouldBe true
+    wire(built.action, built.params).get("starttimestamp") shouldBe Some("20261201000000")
   }

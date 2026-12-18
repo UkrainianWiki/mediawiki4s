@@ -84,6 +84,23 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
       Vector(outOfRange("abc", RangeReason.NotWhole))
   }
 
+  it should "warn of a thumbnail width above the bound 1.47 records, which the server clamps" in {
+    val info = "query+imageinfo"
+    val request = ApiRequest(
+      "query",
+      "titles" -> Single("File:Example.png"),
+      "prop" -> Single("imageinfo"),
+      "iiprop" -> Single("url"),
+      "iiurlwidth" -> Single("3000")
+    )
+    val width = param(info, "iiurlwidth")
+    width.max shouldBe Some(2560L)
+    Explain.check(request, docs) shouldBe
+      Vector(Finding.OutOfRange("iiurlwidth", info, width, "3000", RangeReason.Outside))
+    Explain.check(request, docs).map(_.severity) shouldBe Vector(Severity.Warned)
+    Explain.refusals(request, docs) shouldBe empty
+  }
+
   it should "mark a namespace that is not a number as refused when single, warned when multi" in {
     Finding
       .OutOfRange("namespace", "import", param("import", "namespace"), "main", RangeReason.NotWhole)
@@ -493,7 +510,11 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
   private lazy val Invalid: Map[(String, Int), Vector[Finding]] = Map(
     // REL1_43 ApiEmailUser marks `subject` PARAM_REQUIRED, and its example sends none.
     ("emailuser", 0) ->
-      Vector(Finding.MissingRequired("subject", "emailuser", param("emailuser", "subject")))
+      Vector(Finding.MissingRequired("subject", "emailuser", param("emailuser", "subject"))),
+    // REL1_47 ApiQueryRandom::getExamplesMessages writes `minsize` without the module's `rn`
+    // prefix, so the server would warn of an unrecognized parameter and not filter by size.
+    ("query+random", 2) ->
+      Vector(Finding.UnknownParameter("minsize", "query", Vector("rnminsize")))
   )
 
   it should "accept every compiled example of MediaWiki's help" in {

@@ -94,7 +94,7 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     val modules = docs.modules
     modules.map(_.set).distinct shouldBe ApiDocs.Sets
     modules.groupBy(_.set).view.mapValues(_.size).toMap shouldBe
-      Map("core" -> 112, "wikibase" -> 35, "wikimedia" -> 28)
+      Map("core" -> 115, "wikibase" -> 35, "wikimedia" -> 28)
     modules.flatMap(_.parameters).map(_.kind).collect { case ParamKind.Unknown(name) =>
       name
     } shouldBe empty
