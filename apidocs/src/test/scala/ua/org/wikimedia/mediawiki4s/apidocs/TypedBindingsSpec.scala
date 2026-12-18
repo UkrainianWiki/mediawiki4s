@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.apidocs
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 
+import scala.util.Failure
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
@@ -203,6 +205,17 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       Vector(Some(EntryForm.Empty))
   }
 
+  it should "leave to the library every parameter the session fills" in {
+    // A typed snippet leaves the session's token out as one of the library's own parameters.
+    val sessions = for
+      entry <- TypedBindings.all
+      param <- docs.module(entry.path).get.parameters if param.role == ParamRole.Session
+    yield entry.path -> param.wireName
+    sessions.filterNot((_, wire) => Typed.LibraryParams(wire)) shouldBe empty
+    sessions.map((path, _) => path).toSet shouldBe
+      TypedBindings.all.filter(_.shape == Shape.Write).map(_.path).toSet - "purge"
+  }
+
   it should "bound the thumbnail size of imageinfo" in {
     TypedBindings.byPath("query+imageinfo").get.bounds shouldBe
       Vector(Bound("urlwidth", 1), Bound("urlheight", 1))
@@ -309,6 +322,7 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
   private val GeneratorPrefix = "g"
   private val ActionName = "action"
   private val PropName = "prop"
+  private val PropSeparator = '|'
   private val Selectors = Set("prop", "list", "meta", "generator", "titles")
 
   private def paramsOf(binding: String): AnyRef =
@@ -381,6 +395,10 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
         entry.generatorForm.map(Place.Generator -> _)
     yield (entry, place, form)
 
+  /** The values of a prop as sent, joined by `|`; none for an empty prop. */
+  private def propValues(wire: String): Set[String] =
+    wire.split(PropSeparator).toSet.filter(_.nonEmpty)
+
   private def prefixOf(place: Place): String =
     if place == Place.Generator then GeneratorPrefix else ""
 
@@ -395,21 +413,27 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       prefix = prefixOf(place) + module.prefix
       own = ownNames(params).map(prefixOf(place) + _)
       propWire = prefix + PropName
+      selecting = entry.selections.nonEmpty
       added = sent.collect {
         case (name, value)
             if name != ActionName && !Selectors(name) && !own(name) &&
-              !Typed.LibraryParams(name) && !(entry.selections.nonEmpty && name == propWire) &&
+              !Typed.LibraryParams(name) && !(selecting && name == propWire) &&
               !(name == prefix + "limit" && value == Max) =>
           name.stripPrefix(prefix) -> value
       }
       values = selection
         .flatMap(m => entry.selections.find(_.member == m))
         .fold(Set.empty)(_.values)
+      // A selection binding sends its selection's values as its prop, but at a generator, whose
+      // form sends no prop.
+      expectedProp = if place == Place.Generator then Set.empty else values
+      sentProp = sent.get(propWire).fold(Set.empty[String])(propValues)
       declared = entry.additions.collect {
         case a if a.form.forall(_ == form) && a.whenSelected.forall(values) => a.wire -> a.value
       }.toMap
-      if added != declared
-    yield s"${entry.binding} $place $form ${selection.getOrElse("")}: sent $added, declared $declared"
+      if added != declared || (selecting && sentProp != expectedProp)
+    yield s"${entry.binding} $place $form ${selection.getOrElse("")}: sent $added, declared " +
+      s"$declared; prop $sentProp, selected $expectedProp"
     wrong shouldBe empty
   }
 
@@ -459,7 +483,16 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       case Some(ParamKind.Bool) => ParamValue.Flag
       case _                    => ParamValue.Single("1")
 
+  /** Whether a run failed with the binding's refusal of `wire`: an `IllegalArgumentException` whose
+    * message names it.
+    */
+  private def refusedBy(run: BindingRuns.Run, wire: String): Boolean = run.outcome match
+    case Failure(e: IllegalArgumentException) => Option(e.getMessage).exists(_.contains(wire))
+    case _                                    => false
+
   it should "refuse, when run, each parameter and value it is said to refuse, sending nothing" in {
+    // The entries that take no params, where the refusals and pass-throughs cannot run.
+    TypedBindings.all.filter(paramsForm(_).isEmpty).map(_.binding).toSet shouldBe Set("UserInfo")
     val sent = for
       entry <- TypedBindings.all
       module = docs.module(entry.path).get
@@ -469,7 +502,7 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
         (module.prefix + b.wire) -> ParamValue.Single((b.min - 1).toString)
       )
       run <- runWith(entry, wire, value).toVector
-      if run.outcome.isSuccess || run.sent.nonEmpty
+      if !refusedBy(run, wire) || run.sent.nonEmpty
     yield s"${entry.binding} $wire: ${run.outcome}, sent ${run.sent.size}"
     sent shouldBe empty
   }

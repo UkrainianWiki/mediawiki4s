@@ -51,9 +51,11 @@ private[apidocs] object TypedSnippet:
   private val Join = " ++ "
   private val LongSuffix = "L"
 
-  /** Where a module stands in the call. */
+  /** Where a module stands in the call: a call is a meta module of a query, an action one of a
+    * typed call or write.
+    */
   private enum Place:
-    case Prop, Generator, List, Call
+    case Prop, Generator, List, Call, Action
 
   /** A module written as its binding's call, with the bindings it names and the imports its params
     * need.
@@ -77,9 +79,15 @@ private[apidocs] object TypedSnippet:
     val layout = Layout(Some(action), Snippet.wires(stated), docs)
     for
       actionOwner <- layout.action.toRight(NotTyped.UnknownAction(action))
-      _ <- Either.cond(action == QueryAction, (), NotTyped.NoBinding(action))
+      _ <- Either.cond(
+        action == QueryAction || TypedBindings.byPath(action).exists(fits(_, Place.Action)),
+        (),
+        NotTyped.NoBinding(action)
+      )
       pairs <- shown(stated, layout, options)
-      written <- query(actionOwner, layout, pairs, options)
+      written <-
+        if action == QueryAction then query(actionOwner, layout, pairs, options)
+        else actionCall(actionOwner, layout, pairs, options)
     yield written
 
   /** The pairs with their secrets redacted, or the first secret when they are kept. */
@@ -96,6 +104,38 @@ private[apidocs] object TypedSnippet:
             NotTyped.Secret(name)
         }
         .toLeft(pairs)
+
+  // The call of an action
+
+  /** An action of a typed call or write: `wiki.call(B(…))`, its params the action's own (the
+    * session's `token`, a library parameter, already left out).
+    */
+  private def actionCall(
+      actionOwner: Owner,
+      layout: Layout,
+      pairs: Pairs,
+      options: SnippetOptions
+  ): Either[NotTyped, String] =
+    def owned(owner: Owner): Pairs = pairs.filter((name, _) => layout.ownerOf(name).contains(owner))
+    val actionPairs = owned(actionOwner)
+    // A parameter that selects submodules (`purge`'s `generator`) brings modules the call's params
+    // do not carry.
+    val selecting =
+      actionPairs.exists((name, _) => actionOwner.lookup(name).exists(_.doc.submodules))
+    for
+      _ <- layout.main.toVector
+        .flatMap(owned)
+        .headOption
+        .map((name, _) => NotTyped.QueryParameter(name))
+        .toLeft(())
+      _ <- Either.cond(!selecting && layout.selected.isEmpty, (), NotTyped.Mixed)
+      written <- module(actionOwner, Place.Action, actionPairs)
+    yield header(Vector(written)) + callCode(written, options)
+
+  /** `wiki.call(B(…))`, with the module's help under comments. */
+  private def callCode(written: Written, options: SnippetOptions): String =
+    val help = if options.comments then Snippet.comment(written.help) else ""
+    s"wiki.call(${written.text})$help"
 
   // The shapes of a query
 
@@ -158,9 +198,10 @@ private[apidocs] object TypedSnippet:
     yield
       val help = if options.comments then Snippet.comment(written.help) else ""
       val code = place match
-        case Place.Call            => s"wiki.call(${written.text})$help"
+        case Place.Call            => callCode(written, options)
         case _ if options.comments => s"wiki.pager(${written.text})$help\n${Snippet.Indent}.all"
-        case Place.List | Place.Prop | Place.Generator => s"wiki.pager(${written.text}).all"
+        case Place.List | Place.Prop | Place.Generator | Place.Action =>
+          s"wiki.pager(${written.text}).all"
       header(Vector(written)) + code
 
   /** A query of pages: its page set or generator, its prop modules, `.redirects()`, `.pages.all`.
@@ -264,6 +305,7 @@ private[apidocs] object TypedSnippet:
     case Place.Generator => entry.generatorForm.isDefined
     case Place.List      => entry.shape == Shape.List || entry.shape == Shape.ListGenerator
     case Place.Call      => entry.shape == Shape.Call
+    case Place.Action    => entry.shape == Shape.Call || entry.shape == Shape.Write
 
   /** A templated parameter, one the binding refuses, or a value outside its bound. */
   private def refusal(entry: TypedBinding, owner: Owner, pairs: Pairs): Option[NotTyped] =
@@ -300,7 +342,7 @@ private[apidocs] object TypedSnippet:
         case Place.Generator =>
           if prop.isDefined then Left(NotTyped.Changed(path, propWire))
           else Right(defaultSelection.orElse(entry.selections.headOption).map(Vector(_)))
-        case Place.Prop | Place.List | Place.Call =>
+        case Place.Prop | Place.List | Place.Call | Place.Action =>
           prop match
             case Some(value) => chosen(entry, path, valuesOf(value)).map(Some(_))
             case None        =>
@@ -365,7 +407,9 @@ private[apidocs] object TypedSnippet:
         // Only the default selection alone goes without fields: the forms without them send it.
         val needsFields =
           selection.exists(s => !entry.default.exists(d => s.map(_.member) == Vector(d)))
-        def carried(form: EntryForm): Pairs = rest.filterNot { (name, value) =>
+        // The pairs the form's params must carry: the request's, less those an addition of the form
+        // sends itself.
+        def leftToParams(form: EntryForm): Pairs = rest.filterNot { (name, value) =>
           entry.additions.exists(a =>
             a.form.forall(_ == form) && a.whenSelected.forall(values) &&
               a.wire == unprefixed(owner, name) && Wire.of(value).contains(a.value)
@@ -377,12 +421,13 @@ private[apidocs] object TypedSnippet:
         def uncarried = rest
           .collectFirst {
             case pair @ (name, _)
-                if forms.forall(form => !carriesParams(form) && carried(form).contains(pair)) =>
+                if forms
+                  .forall(form => !carriesParams(form) && leftToParams(form).contains(pair)) =>
               name
           }
           .getOrElse(propWire)
         forms
-          .map(form => form -> carried(form))
+          .map(form => form -> leftToParams(form))
           .find((form, params) =>
             (params.isEmpty || carriesParams(form)) && (!needsFields || carriesFields(form))
           )

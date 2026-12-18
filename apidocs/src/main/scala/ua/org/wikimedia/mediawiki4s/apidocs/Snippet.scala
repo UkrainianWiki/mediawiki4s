@@ -85,20 +85,24 @@ object Snippet:
     case UnknownAction(action: String)
 
     /** No typed binding of `core` takes the module (`path`) where the request names it: a pack's
-      * module, one the docs do not know, or one whose binding has no call of that kind (a prop
-      * module without a generator form as the generator).
+      * module, one the docs do not know, one whose binding has no call of that kind (a prop module
+      * without a generator form as the generator), or an action without a typed call or write
+      * (`login`, whose session the library keeps).
       */
     case NoBinding(path: String)
 
     /** The modules do not join in one typed call: a list, a meta or a prop module beside a kind the
       * shape does not join (a list or a meta beside props, a generator or a page set; a meta beside
-      * a list), two lists or two metas, or prop modules without a page set or a generator.
+      * a list), two lists or two metas, or prop modules without a page set or a generator; or an
+      * action's call or write that carries modules or a generator beyond its own params (`purge`
+      * with `generator`), which its params class does not carry.
       */
     case Mixed
 
-    /** A parameter of the `query` action or of the main module (`uselang`) that the typed call has
-      * no place for: one other than the page set, the modules it selects and `redirects` (which
-      * only a query of pages takes), a second page set, or a page id that is not a number.
+    /** A parameter of the `query` action or of the main module (`uselang`, in a query or in an
+      * action's call) that the typed call has no place for: one other than the page set, the
+      * modules it selects and `redirects` (which only a query of pages takes), a second page set,
+      * or a page id that is not a number.
       */
     case QueryParameter(wire: String)
 
@@ -123,7 +127,10 @@ object Snippet:
       */
     case Changed(path: String, wire: String)
 
-    /** The binding cannot read the answer to this request. */
+    /** The binding cannot read the answer to this request, or a write's binding cannot send it in
+      * this form (an upload from a `url` or of a file's content, which `Upload.publish`, the
+      * publication of a stashed file, does not stand for).
+      */
     case Unreadable(path: String)
 
     /** The module's class cannot build its parameters (a required argument missing). */
@@ -237,7 +244,9 @@ object Snippet:
     * the selections whose prop values are exactly the request's (`Revisions.ids ++
     * Revisions.timestamp`), or its default selection when the request has no prop and the default
     * sends the module's recorded default; the module's other parameters go into its params class,
-    * written as the raw form writes them.
+    * written as the raw form writes them. An action of a typed call or write (`parse`, `compare`,
+    * `expandtemplates`, `paraminfo`, `edit`, `upload`'s publication of a stashed file, …) is
+    * `wiki.call(B(…))` over the action's own parameters, without the `token` the session fills.
     *
     * The typed call sends what the request sends but for: the library's own parameters (`token`,
     * `format`, `formatversion`, `errorformat`, `assert`, `assertuser`, `maxlag`, `continue`), which

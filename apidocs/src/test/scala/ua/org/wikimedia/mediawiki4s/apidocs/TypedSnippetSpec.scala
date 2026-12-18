@@ -5,7 +5,9 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet.NotTyped
 
-/** The typed form of reads: a request written as a call of core's bindings, or why it has none. */
+/** The typed form of reads, calls and writes: a request written as a call of core's bindings, or
+  * why it has none.
+  */
 class TypedSnippetSpec extends AnyFlatSpec with Matchers:
 
   private lazy val docs = ApiDocs()
@@ -240,6 +242,121 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       Left(NotTyped.Unreadable("query+categorymembers"))
     call("action=query&list=categorymembers&cmtitle=X&cmprop=ids|title|timestamp") should
       startWith("wiki.pager(CategoryMembers(")
+  }
+
+  // Calls and writes of an action
+
+  it should "write a typed write as a call of its binding, its params in the request's order" in {
+    call(
+      "action=edit&title=Test&summary=test%20summary&text=article%20content&baserevid=1234567" +
+        "&token=123ABC"
+    ) shouldBe
+      "wiki.call(Edit(EditParams().title(\"Test\").summary(\"test summary\")" +
+      ".text(\"article content\").baserevid(1234567L)))"
+    typed(
+      "action=edit&title=Test&text=x&token=123ABC"
+    ).toOption.get.linesIterator.toVector.head shouldBe "// import ua.org.wikimedia.mediawiki4s.modules.Edit"
+    call(
+      "action=move&from=Badtitle&to=Goodtitle&token=123ABC&reason=Misspelled%20title&movetalk="
+    ) shouldBe
+      "wiki.call(Move(MoveParams(\"Goodtitle\").from(\"Badtitle\").reason(\"Misspelled title\")" +
+      ".movetalk()))"
+  }
+
+  it should "write a purge of titles with the variadic setter, and no typed form with a generator" in {
+    call("action=purge&titles=Main%20Page|API") shouldBe
+      "wiki.call(Purge(PurgeParams().titles(\"Main Page\", \"API\")))"
+    typed("action=purge&generator=allpages&gapnamespace=0&gaplimit=10") shouldBe
+      Left(NotTyped.Mixed)
+    typed("action=purge&generator=allpages") shouldBe Left(NotTyped.Mixed)
+  }
+
+  it should "publish a stashed upload, and have no typed form for an upload from a url" in {
+    // `Query.request` reads a boolean's `1` as the flag, which MediaWiki reads alike.
+    call("action=upload&filename=Wiki.png&filekey=filekey&ignorewarnings=1&token=123ABC") shouldBe
+      "wiki.call(Upload.publish(UploadParams().filename(\"Wiki.png\").filekey(\"filekey\")" +
+      ".ignorewarnings()))"
+    typed(
+      "action=upload&filename=Wiki.png&url=http%3A//upload.example.org/Wiki.png&token=123ABC"
+    ) shouldBe Left(NotTyped.Unreadable("upload"))
+  }
+
+  it should "write the call bindings of an action, with a selection where they take one" in {
+    call("action=paraminfo&modules=parse|query%2Ballpages") shouldBe
+      "wiki.call(ParamInfo(ParamInfoParams().modules(\"parse\", \"query+allpages\")))"
+    call("action=compare&fromrev=1&torev=2") shouldBe
+      "wiki.call(Compare(Compare.default, CompareParams().fromrev(1L).torev(2L)))"
+    call("action=parse&page=Example&prop=text|categories") shouldBe
+      "wiki.call(Parse(Parse.title ++ Parse.visibility ++ Parse.text ++ Parse.categories, " +
+      "ParseParams().page(\"Example\")))"
+    call("action=expandtemplates&text=%7B%7BExample%7D%7D&prop=wikitext") shouldBe
+      "wiki.call(ExpandTemplates(ExpandTemplates.wikitext, " +
+      "ExpandTemplatesParams(\"{{Example}}\")))"
+  }
+
+  it should "give the reason an action's call stays raw" in {
+    typed("action=parse&page=Example") shouldBe Left(NotTyped.NoDefault("parse"))
+    typed("action=expandtemplates&text=x") shouldBe Left(NotTyped.NoDefault("expandtemplates"))
+    typed("action=parse&text=x&onlypst=&prop=text") shouldBe
+      Left(NotTyped.Refused("parse", "onlypst"))
+    typed("action=compare&fromrev=1&torev=2&slots=main") shouldBe
+      Left(NotTyped.Refused("compare", "slots"))
+    typed("action=edit&title=Test&text=x&uselang=en&token=123ABC") shouldBe
+      Left(NotTyped.QueryParameter("uselang"))
+    typed("action=login&lgname=ExampleUser&lgpassword=x&lgtoken=x") shouldBe
+      Left(NotTyped.NoBinding("login"))
+    typed("action=emailuser&target=ExampleUser&text=x&token=123ABC") shouldBe
+      Left(NotTyped.NoBinding("emailuser"))
+  }
+
+  it should "write the user's info as a call, and no typed form for a uiprop it would change" in {
+    call("action=query&meta=userinfo") shouldBe "wiki.call(UserInfo())"
+    typed("action=query&meta=userinfo&uiprop=blockinfo|groups|rights|hasmsg") shouldBe
+      Left(NotTyped.Changed("query+userinfo", "uiprop"))
+  }
+
+  it should "never show a secret of a write or a login when secrets are redacted" in {
+    val edit = request("action=edit&title=Test&text=x&token=s3cr3t")
+    val login = request("action=login&lgname=ExampleUser&lgpassword=s3cr3t&lgtoken=s3cr3t")
+    for redact <- Vector(true, false); comments <- Vector(true, false) do
+      val options = SnippetOptions(comments, redact, typed = true)
+      val rawOptions = options.copy(typed = false)
+      withClue(options) {
+        Snippet.typed(edit, docs, options).isRight shouldBe true
+        Snippet.render(edit, docs, options) should not include "s3cr3t"
+        Snippet.typed(login, docs, options) shouldBe Left(NotTyped.NoBinding("login"))
+        // The raw form, as without `typed`: redacted, or the values kept when asked for.
+        Snippet.render(login, docs, options) shouldBe Snippet.render(login, docs, rawOptions)
+        if redact then Snippet.render(login, docs, options) should not include "s3cr3t"
+      }
+  }
+
+  it should "leave the session's token out of a kept write, and keep no other secret" in {
+    call("action=edit&title=Test&text=x&token=s3cr3t") should not include "s3cr3t"
+    Snippet.typed(request("action=edit&title=Test&text=x&token=s3cr3t"), docs, kept) shouldBe
+      Right(
+        "// import ua.org.wikimedia.mediawiki4s.modules.Edit\n" +
+          "wiki.call(Edit(EditParams().title(\"Test\").text(\"x\")))"
+      )
+    val other = request("action=edit&title=Test&text=x&password=s3cr3t&token=s3cr3t")
+    Snippet.typed(other, docs, kept) shouldBe Left(NotTyped.Secret("password"))
+    val redacted = Snippet.typed(other, docs, typedOn).toOption.get
+    redacted should not include "s3cr3t"
+    redacted should include("\"<redacted>\"")
+  }
+
+  it should "lay out an action's call on one line with its module's help under comments" in {
+    val lines = Snippet
+      .typed(request("action=purge&titles=Main%20Page"), docs, commented)
+      .toOption
+      .get
+      .linesIterator
+      .toVector
+    lines shouldBe Vector(
+      "// import ua.org.wikimedia.mediawiki4s.modules.Purge",
+      lines.last
+    )
+    lines.last should startWith("wiki.call(Purge(PurgeParams().titles(\"Main Page\"))) // ")
   }
 
   "NotTyped" should "say each reason in one line" in {
