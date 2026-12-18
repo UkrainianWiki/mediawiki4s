@@ -1,0 +1,819 @@
+{
+  "added": [
+    "languagesearch",
+    "query+codexicons",
+    "query+trackingcategories"
+  ],
+  "changed": [
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "actionrestrictions",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "createpagenamespacerestrictions",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "id",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "newblock",
+          "scanned": null
+        }
+      ],
+      "path": "block"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "model",
+          "scanned": "vue"
+        }
+      ],
+      "path": "changecontentmodel"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "reauthenticate",
+          "scanned": null
+        }
+      ],
+      "path": "clientlogin"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "fromcontentformat",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "fromcontentformat-{slot}",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "fromcontentmodel",
+          "scanned": "vue"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "fromcontentmodel-{slot}",
+          "scanned": "vue"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "tocontentformat",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "tocontentformat-{slot}",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "tocontentmodel",
+          "scanned": "vue"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "tocontentmodel-{slot}",
+          "scanned": "vue"
+        }
+      ],
+      "path": "compare"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentmodel",
+          "scanned": "vue"
+        }
+      ],
+      "path": "edit"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "tagfilter",
+          "scanned": "mw-edited-other-users-css|mw-edited-other-users-js|mw-ipblock-appeal|mw-recreated"
+        }
+      ],
+      "path": "feedcontributions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "generator",
+          "scanned": "trackingcategories"
+        }
+      ],
+      "path": "imagerotate"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "global",
+          "scanned": null
+        }
+      ],
+      "path": "logout"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "crossorigin",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "action",
+          "scanned": "languagesearch"
+        },
+        {
+          "base": "php|phpfm",
+          "kind": "values-removed",
+          "parameter": "format",
+          "scanned": null
+        }
+      ],
+      "path": "main"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "starttimestamp",
+          "scanned": null
+        },
+        {
+          "base": "timestamp",
+          "kind": "type",
+          "parameter": "timestamp",
+          "scanned": "string"
+        }
+      ],
+      "path": "mergehistory"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "global",
+          "scanned": "create"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "resetkinds",
+          "scanned": "local-exception"
+        }
+      ],
+      "path": "options"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "querymodules",
+          "scanned": "codexicons|trackingcategories"
+        },
+        {
+          "base": "php|phpfm",
+          "kind": "values-removed",
+          "parameter": "formatmodules",
+          "scanned": null
+        }
+      ],
+      "path": "paraminfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "parser",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentmodel",
+          "scanned": "vue"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "parseroutput"
+        }
+      ],
+      "path": "parse"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "generator",
+          "scanned": "trackingcategories"
+        }
+      ],
+      "path": "purge"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "generator",
+          "scanned": "trackingcategories"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "list",
+          "scanned": "codexicons|trackingcategories"
+        }
+      ],
+      "path": "query"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat-{slot}",
+          "scanned": "application/vue+xml"
+        }
+      ],
+      "path": "query+alldeletedrevisions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat-{slot}",
+          "scanned": "application/vue+xml"
+        }
+      ],
+      "path": "query+allrevisions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "tempexpired"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "createpreviouslyrenamedaccount|createwithcontentmodel|editalluserpages|ignore-restricted-groups|interwiki|logout|renameuser-global|userrights-limited"
+        }
+      ],
+      "path": "query+allusers"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "reauthenticate",
+          "scanned": null
+        }
+      ],
+      "path": "query+authmanagerinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "parsedreason"
+        }
+      ],
+      "path": "query+blocks"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excluderights",
+          "scanned": "createpreviouslyrenamedaccount|createwithcontentmodel|editalluserpages|ignore-restricted-groups|interwiki|logout|renameuser-global|userrights-limited"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "createpreviouslyrenamedaccount|createwithcontentmodel|editalluserpages|ignore-restricted-groups|interwiki|logout|renameuser-global|userrights-limited"
+        }
+      ],
+      "path": "query+contributors"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat-{slot}",
+          "scanned": "application/vue+xml"
+        }
+      ],
+      "path": "query+deletedrevisions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "protocol",
+          "scanned": "wikipedia"
+        }
+      ],
+      "path": "query+extlinks"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "protocol",
+          "scanned": "wikipedia"
+        }
+      ],
+      "path": "query+exturlusage"
+    },
+    {
+      "changes": [
+        {
+          "base": "min=",
+          "kind": "limit",
+          "parameter": "urlheight",
+          "scanned": "min=-1"
+        },
+        {
+          "base": "max=",
+          "kind": "limit",
+          "parameter": "urlwidth",
+          "scanned": "max=2560"
+        },
+        {
+          "base": "min=",
+          "kind": "limit",
+          "parameter": "urlwidth",
+          "scanned": "min=-1"
+        }
+      ],
+      "path": "query+imageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "defaultlinkcaption",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "watchlistlabels"
+        }
+      ],
+      "path": "query+info"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "digitgroupingpattern|digittransforms|minimumgroupingdigits|namespacealiases|namespacenames"
+        }
+      ],
+      "path": "query+languageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "ids",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "action",
+          "scanned": "interwiki/iw_add|interwiki/iw_delete|interwiki/iw_edit|merge/merge-into"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "type",
+          "scanned": "interwiki"
+        }
+      ],
+      "path": "query+logevents"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "contentmodel",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "maxsize",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "minsize",
+          "scanned": null
+        }
+      ],
+      "path": "query+random"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat-{slot}",
+          "scanned": "application/vue+xml"
+        }
+      ],
+      "path": "query+revisions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "copyuploaddomains|crosssiteajaxdomains|doubleunderscores|sbom"
+        }
+      ],
+      "path": "query+siteinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "watchlistlabels"
+        }
+      ],
+      "path": "query+userinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "tempexpired"
+        }
+      ],
+      "path": "query+users"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "labels",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "labels"
+        }
+      ],
+      "path": "query+watchlist"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "generator",
+          "scanned": "trackingcategories"
+        }
+      ],
+      "path": "setnotificationtimestamp"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "lang",
+          "scanned": "abr|aig|bol|bug-bugi|cdo-hant|cdo-latn|cop|dlg|frs|fvr|hke|hoc-latn|isv|jv-java|kaj|ljp|lkt|no|pap-aw|ppl|sas|wlx|yua"
+        },
+        {
+          "base": "na",
+          "kind": "values-removed",
+          "parameter": "lang",
+          "scanned": null
+        }
+      ],
+      "path": "setpagelanguage"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentformat",
+          "scanned": "application/vue+xml"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "contentmodel",
+          "scanned": "vue"
+        }
+      ],
+      "path": "stashedit"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "autotext",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "license",
+          "scanned": null
+        }
+      ],
+      "path": "upload"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "add",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "remove",
+          "scanned": "oracle"
+        }
+      ],
+      "path": "userrights"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "labels",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "generator",
+          "scanned": "trackingcategories"
+        }
+      ],
+      "path": "watch"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "xslt",
+          "scanned": null
+        }
+      ],
+      "path": "xml"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "xslt",
+          "scanned": null
+        }
+      ],
+      "path": "xmlfm"
+    }
+  ],
+  "failures": [],
+  "library": [
+    {
+      "detail": "limit: max= in the baseline, max=2560 here",
+      "kind": "parameter-changed",
+      "labels": [
+        "anon",
+        "archivename",
+        "bitdepth",
+        "bytes",
+        "canonicaltitle",
+        "comment",
+        "commenthidden",
+        "commonmetadata",
+        "descriptionshorturl",
+        "descriptionurl",
+        "extmetadata",
+        "filehidden",
+        "height",
+        "mediatype",
+        "metadata",
+        "mime",
+        "parsedcomment",
+        "sha1",
+        "temp",
+        "thumbheight",
+        "thumbmime",
+        "thumburl",
+        "thumbwidth",
+        "timestamp",
+        "unregistered",
+        "uploadwarning",
+        "url",
+        "user",
+        "userhidden",
+        "userid",
+        "width"
+      ],
+      "module": "query+imageinfo",
+      "parameter": "iiurlwidth",
+      "value": null
+    },
+    {
+      "detail": "limit: min= in the baseline, min=-1 here",
+      "kind": "parameter-changed",
+      "labels": [
+        "anon",
+        "archivename",
+        "bitdepth",
+        "bytes",
+        "canonicaltitle",
+        "comment",
+        "commenthidden",
+        "commonmetadata",
+        "descriptionshorturl",
+        "descriptionurl",
+        "extmetadata",
+        "filehidden",
+        "height",
+        "mediatype",
+        "metadata",
+        "mime",
+        "parsedcomment",
+        "sha1",
+        "temp",
+        "thumbheight",
+        "thumbmime",
+        "thumburl",
+        "thumbwidth",
+        "timestamp",
+        "unregistered",
+        "uploadwarning",
+        "url",
+        "user",
+        "userhidden",
+        "userid",
+        "width"
+      ],
+      "module": "query+imageinfo",
+      "parameter": "iiurlwidth",
+      "value": null
+    }
+  ],
+  "mediawiki": "1.47.1",
+  "removed": [
+    "php",
+    "phpfm"
+  ],
+  "unreadable": [],
+  "version": "1.47"
+}

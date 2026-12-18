@@ -1,0 +1,2045 @@
+{
+  "added": [
+    "tokens"
+  ],
+  "changed": [
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "namespacerestrictions",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "pagerestrictions",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "partial",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tags",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "userid",
+          "scanned": null
+        },
+        {
+          "base": "false",
+          "kind": "required",
+          "parameter": "user",
+          "scanned": "true"
+        }
+      ],
+      "path": "block"
+    },
+    {
+      "changes": [
+        {
+          "base": "true",
+          "kind": "flag:mustbeposted",
+          "parameter": null,
+          "scanned": "false"
+        }
+      ],
+      "path": "clearhasmsg"
+    },
+    {
+      "changes": [
+        {
+          "base": "true",
+          "kind": "flag:writerights",
+          "parameter": null,
+          "scanned": "false"
+        }
+      ],
+      "path": "clientlogin"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "difftype",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "fromcontentformat",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "fromcontentformat-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "fromcontentmodel",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "fromcontentmodel-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "frompst",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "fromsection",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "fromsection-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "fromslots",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "fromtext",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "fromtext-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "prop",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "slots",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tocontentformat",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tocontentformat-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tocontentmodel",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tocontentmodel-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "topst",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "torelative",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tosection",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tosection-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "toslots",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "totext",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "totext-{slot}",
+          "scanned": null
+        }
+      ],
+      "path": "compare"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "deletetalk",
+          "scanned": null
+        }
+      ],
+      "path": "delete"
+    },
+    {
+      "changes": [
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "undo",
+          "scanned": "min="
+        },
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "undoafter",
+          "scanned": "min="
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "baserevid",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "returnto",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "returntoanchor",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "returntoquery",
+          "scanned": null
+        },
+        {
+          "base": "application/octet-stream|application/unknown|application/x-binary|text/unknown|unknown/unknown",
+          "kind": "values-removed",
+          "parameter": "contentformat",
+          "scanned": null
+        },
+        {
+          "base": "unknown",
+          "kind": "values-removed",
+          "parameter": "contentmodel",
+          "scanned": null
+        }
+      ],
+      "path": "edit"
+    },
+    {
+      "changes": [
+        {
+          "base": "true",
+          "kind": "required",
+          "parameter": "subject",
+          "scanned": "false"
+        }
+      ],
+      "path": "emailuser"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "showstrategykeys",
+          "scanned": null
+        }
+      ],
+      "path": "expandtemplates"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "hideminor",
+          "scanned": null
+        },
+        {
+          "base": "mw-blank|mw-changed-redirect-target|mw-contentmodelchange|mw-manual-revert|mw-new-redirect|mw-removed-redirect|mw-replace|mw-reverted|mw-rollback|mw-server-side-upload|mw-undo",
+          "kind": "values-removed",
+          "parameter": "tagfilter",
+          "scanned": null
+        }
+      ],
+      "path": "feedcontributions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "inverttags",
+          "scanned": null
+        }
+      ],
+      "path": "feedrecentchanges"
+    },
+    {
+      "changes": [
+        {
+          "base": "!autopatrolled|autopatrolled",
+          "kind": "values-removed",
+          "parameter": "wlshow",
+          "scanned": null
+        }
+      ],
+      "path": "feedwatchlist"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tags",
+          "scanned": null
+        }
+      ],
+      "path": "imagerotate"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "assignknownusers",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "interwikiprefix",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tags",
+          "scanned": null
+        }
+      ],
+      "path": "import"
+    },
+    {
+      "changes": [
+        {
+          "base": "true",
+          "kind": "flag:writerights",
+          "parameter": null,
+          "scanned": "false"
+        }
+      ],
+      "path": "login"
+    },
+    {
+      "changes": [
+        {
+          "base": "true",
+          "kind": "flag:writerights",
+          "parameter": null,
+          "scanned": "false"
+        }
+      ],
+      "path": "logout"
+    },
+    {
+      "changes": [
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "maxage",
+          "scanned": "min="
+        },
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "smaxage",
+          "scanned": "min="
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "assertuser",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "errorformat",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "errorlang",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "errorsuselocal",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "responselanginfo",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "variant",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "action",
+          "scanned": "tokens"
+        },
+        {
+          "base": "acquiretempusername|changecontentmodel|cspreport|setpagelanguage|validatepassword",
+          "kind": "values-removed",
+          "parameter": "action",
+          "scanned": null
+        },
+        {
+          "base": "anon",
+          "kind": "values-removed",
+          "parameter": "assert",
+          "scanned": null
+        }
+      ],
+      "path": "main"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tags",
+          "scanned": null
+        }
+      ],
+      "path": "managetags"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "unwatch",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "watch",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tags",
+          "scanned": null
+        }
+      ],
+      "path": "move"
+    },
+    {
+      "changes": [
+        {
+          "base": "highmax=5000",
+          "kind": "limit",
+          "parameter": "limit",
+          "scanned": "highmax=100"
+        },
+        {
+          "base": "max=500",
+          "kind": "limit",
+          "parameter": "limit",
+          "scanned": "max=100"
+        },
+        {
+          "base": "true",
+          "kind": "required",
+          "parameter": "search",
+          "scanned": "false"
+        }
+      ],
+      "path": "opensearch"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "global",
+          "scanned": null
+        }
+      ],
+      "path": "options"
+    },
+    {
+      "changes": [
+        {
+          "base": "languageinfo",
+          "kind": "values-removed",
+          "parameter": "querymodules",
+          "scanned": null
+        }
+      ],
+      "path": "paraminfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "disabletidy",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "disablestylededuplication",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "parsoid",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "revid",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "showstrategykeys",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "usearticle",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "useskin",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "wrapoutputclass",
+          "scanned": null
+        },
+        {
+          "base": "application/octet-stream|application/unknown|application/x-binary|text/unknown|unknown/unknown",
+          "kind": "values-removed",
+          "parameter": "contentformat",
+          "scanned": null
+        },
+        {
+          "base": "unknown",
+          "kind": "values-removed",
+          "parameter": "contentmodel",
+          "scanned": null
+        },
+        {
+          "base": "parsewarnings|parsewarningshtml|subtitle|tocdata",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "parse"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "exportschema",
+          "scanned": null
+        },
+        {
+          "base": "languageinfo",
+          "kind": "values-removed",
+          "parameter": "meta",
+          "scanned": null
+        }
+      ],
+      "path": "query"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "contentformat-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "slots",
+          "scanned": null
+        },
+        {
+          "base": "application/octet-stream|application/unknown|application/x-binary|text/unknown|unknown/unknown",
+          "kind": "values-removed",
+          "parameter": "contentformat",
+          "scanned": null
+        },
+        {
+          "base": "roles|slotsha1|slotsize",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+alldeletedrevisions"
+    },
+    {
+      "changes": [
+        {
+          "base": "badfile|thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+allimages"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "contentformat-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "slots",
+          "scanned": null
+        },
+        {
+          "base": "application/octet-stream|application/unknown|application/x-binary|text/unknown|unknown/unknown",
+          "kind": "values-removed",
+          "parameter": "contentformat",
+          "scanned": null
+        },
+        {
+          "base": "roles|slotsha1|slotsize",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+allrevisions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "excludenamed",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "excludetemp",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "editusercssjs|passwordreset|writeapi"
+        },
+        {
+          "base": "interface-admin",
+          "kind": "values-removed",
+          "parameter": "excludegroup",
+          "scanned": null
+        },
+        {
+          "base": "interface-admin",
+          "kind": "values-removed",
+          "parameter": "group",
+          "scanned": null
+        },
+        {
+          "base": "changeemail|confirmemail|delete-redirect|deletechangetags|editmyuserjson|editmyuserjsredirect|editsitecss|editsitejs|editsitejson|edituserjson|linkpurge|logentryimport|mailpassword|renameuser|renderfile|renderfile-nonstandard|stashbasehtml|stashedit",
+          "kind": "values-removed",
+          "parameter": "rights",
+          "scanned": null
+        }
+      ],
+      "path": "query+allusers"
+    },
+    {
+      "changes": [
+        {
+          "base": "restrictions",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+blocks"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excluderights",
+          "scanned": "editusercssjs|passwordreset|purge|writeapi"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "editusercssjs|passwordreset|purge|writeapi"
+        },
+        {
+          "base": "interface-admin",
+          "kind": "values-removed",
+          "parameter": "excludegroup",
+          "scanned": null
+        },
+        {
+          "base": "delete-redirect|deletechangetags|editmyuserjson|editmyuserjsredirect|editsitecss|editsitejs|editsitejson|edituserjson|logentryimport|renameuser",
+          "kind": "values-removed",
+          "parameter": "excluderights",
+          "scanned": null
+        },
+        {
+          "base": "interface-admin",
+          "kind": "values-removed",
+          "parameter": "group",
+          "scanned": null
+        },
+        {
+          "base": "delete-redirect|deletechangetags|editmyuserjson|editmyuserjsredirect|editsitecss|editsitejs|editsitejson|edituserjson|logentryimport|renameuser",
+          "kind": "values-removed",
+          "parameter": "rights",
+          "scanned": null
+        }
+      ],
+      "path": "query+contributors"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "contentformat-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "slots",
+          "scanned": null
+        },
+        {
+          "base": "application/octet-stream|application/unknown|application/x-binary|text/unknown|unknown/unknown",
+          "kind": "values-removed",
+          "parameter": "contentformat",
+          "scanned": null
+        },
+        {
+          "base": "roles|slotsha1|slotsize",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+deletedrevisions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "offset",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "continue",
+          "scanned": null
+        },
+        {
+          "base": "matrix",
+          "kind": "values-removed",
+          "parameter": "protocol",
+          "scanned": null
+        }
+      ],
+      "path": "query+extlinks"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "offset",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "continue",
+          "scanned": null
+        },
+        {
+          "base": "matrix",
+          "kind": "values-removed",
+          "parameter": "protocol",
+          "scanned": null
+        }
+      ],
+      "path": "query+exturlusage"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "scriptExtension"
+        }
+      ],
+      "path": "query+filerepoinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "badfilecontexttitle",
+          "scanned": null
+        },
+        {
+          "base": "badfile|thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+imageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "token",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "editintrocustom",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "editintroskip",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "editintrostyle",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "linkcontext",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "preloadcustom",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "preloadnewsection",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "preloadparams",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "testactionsautocreate",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "testactionsdetail",
+          "scanned": null
+        },
+        {
+          "base": "associatedpage|editintro|linkclasses|preloadcontent|varianttitles",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+info"
+    },
+    {
+      "changes": [
+        {
+          "base": "create/create|delete/delete_redir|delete/delete_redir2|renameuser/renameuser",
+          "kind": "values-removed",
+          "parameter": "action",
+          "scanned": null
+        },
+        {
+          "base": "create|renameuser",
+          "kind": "values-removed",
+          "parameter": "type",
+          "scanned": null
+        }
+      ],
+      "path": "query+logevents"
+    },
+    {
+      "changes": [
+        {
+          "base": "highmax=5000",
+          "kind": "limit",
+          "parameter": "limit",
+          "scanned": "highmax=200"
+        },
+        {
+          "base": "max=500",
+          "kind": "limit",
+          "parameter": "limit",
+          "scanned": "max=100"
+        },
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "offset",
+          "scanned": "min="
+        }
+      ],
+      "path": "query+prefixsearch"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "token",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "slot",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "title",
+          "scanned": null
+        },
+        {
+          "base": "!autopatrolled|autopatrolled",
+          "kind": "values-removed",
+          "parameter": "show",
+          "scanned": null
+        }
+      ],
+      "path": "query+recentchanges"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "token",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "contentformat-{slot}",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "slots",
+          "scanned": null
+        },
+        {
+          "base": "application/octet-stream|application/unknown|application/x-binary|text/unknown|unknown/unknown",
+          "kind": "values-removed",
+          "parameter": "contentformat",
+          "scanned": null
+        },
+        {
+          "base": "roles|slotsha1|slotsize",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+revisions"
+    },
+    {
+      "changes": [
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "offset",
+          "scanned": "min="
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "sort",
+          "scanned": null
+        },
+        {
+          "base": "extensiondata",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+search"
+    },
+    {
+      "changes": [
+        {
+          "base": "autocreatetempuser|autopromote|autopromoteonce|clientlibraries|languagevariants",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+siteinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": "badfile|thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+stashimageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "name"
+        }
+      ],
+      "path": "query+tags"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "iprange",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "userids",
+          "scanned": null
+        },
+        {
+          "base": "!autopatrolled|autopatrolled",
+          "kind": "values-removed",
+          "parameter": "show",
+          "scanned": null
+        }
+      ],
+      "path": "query+usercontribs"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "preferencestoken"
+        },
+        {
+          "base": "cancreateaccount|groupmemberships|latestcontrib|theoreticalratelimits",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+userinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "token",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "userids",
+          "scanned": null
+        },
+        {
+          "base": "string",
+          "kind": "type",
+          "parameter": "users",
+          "scanned": "user"
+        },
+        {
+          "base": "groupmemberships",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+users"
+    },
+    {
+      "changes": [
+        {
+          "base": "expiry|tags",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        },
+        {
+          "base": "!autopatrolled|autopatrolled",
+          "kind": "values-removed",
+          "parameter": "show",
+          "scanned": null
+        }
+      ],
+      "path": "query+watchlist"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "capture",
+          "scanned": null
+        }
+      ],
+      "path": "resetpassword"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tags",
+          "scanned": null
+        }
+      ],
+      "path": "revisiondelete"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "stashedtexthash",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "summary",
+          "scanned": null
+        },
+        {
+          "base": "false",
+          "kind": "required",
+          "parameter": "text",
+          "scanned": "true"
+        },
+        {
+          "base": "application/octet-stream|application/unknown|application/x-binary|text/unknown|unknown/unknown",
+          "kind": "values-removed",
+          "parameter": "contentformat",
+          "scanned": null
+        },
+        {
+          "base": "unknown",
+          "kind": "values-removed",
+          "parameter": "contentmodel",
+          "scanned": null
+        }
+      ],
+      "path": "stashedit"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tags",
+          "scanned": null
+        }
+      ],
+      "path": "tag"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "userid",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "watchuser",
+          "scanned": null
+        },
+        {
+          "base": "user",
+          "kind": "type",
+          "parameter": "user",
+          "scanned": "string"
+        }
+      ],
+      "path": "unblock"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "undeletetalk",
+          "scanned": null
+        }
+      ],
+      "path": "undelete"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "expiry",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "tags",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "watchuser",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "add",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "remove",
+          "scanned": "oracle"
+        },
+        {
+          "base": "interface-admin",
+          "kind": "values-removed",
+          "parameter": "add",
+          "scanned": null
+        },
+        {
+          "base": "interface-admin",
+          "kind": "values-removed",
+          "parameter": "remove",
+          "scanned": null
+        }
+      ],
+      "path": "userrights"
+    }
+  ],
+  "failures": [],
+  "library": [
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "block",
+      "parameter": "namespacerestrictions",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "block",
+      "parameter": "pagerestrictions",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "block",
+      "parameter": "partial",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "block",
+      "parameter": "tags",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "block",
+      "parameter": "userid",
+      "value": null
+    },
+    {
+      "detail": "the version's compare has no parameter fromcontentmodel-main",
+      "kind": "parameter-missing",
+      "labels": [
+        "body",
+        "diffsize",
+        "fromarchive",
+        "fromcomment",
+        "fromcommenthidden",
+        "fromid",
+        "fromns",
+        "fromparsedcomment",
+        "fromrevid",
+        "fromsize",
+        "fromsuppressed",
+        "fromtexthidden",
+        "fromtimestamp",
+        "fromtitle",
+        "fromuser",
+        "fromuserhidden",
+        "fromuserid",
+        "next",
+        "prev",
+        "toarchive",
+        "tocomment",
+        "tocommenthidden",
+        "toid",
+        "tons",
+        "toparsedcomment",
+        "torevid",
+        "tosize",
+        "tosuppressed",
+        "totexthidden",
+        "totimestamp",
+        "totitle",
+        "touser",
+        "touserhidden",
+        "touserid"
+      ],
+      "module": "compare",
+      "parameter": "fromcontentmodel-main",
+      "value": null
+    },
+    {
+      "detail": "the version's compare has no parameter fromslots",
+      "kind": "parameter-missing",
+      "labels": [
+        "body",
+        "diffsize",
+        "fromarchive",
+        "fromcomment",
+        "fromcommenthidden",
+        "fromid",
+        "fromns",
+        "fromparsedcomment",
+        "fromrevid",
+        "fromsize",
+        "fromsuppressed",
+        "fromtexthidden",
+        "fromtimestamp",
+        "fromtitle",
+        "fromuser",
+        "fromuserhidden",
+        "fromuserid",
+        "next",
+        "prev",
+        "toarchive",
+        "tocomment",
+        "tocommenthidden",
+        "toid",
+        "tons",
+        "toparsedcomment",
+        "torevid",
+        "tosize",
+        "tosuppressed",
+        "totexthidden",
+        "totimestamp",
+        "totitle",
+        "touser",
+        "touserhidden",
+        "touserid"
+      ],
+      "module": "compare",
+      "parameter": "fromslots",
+      "value": null
+    },
+    {
+      "detail": "the version's compare has no parameter fromtext-main",
+      "kind": "parameter-missing",
+      "labels": [
+        "body",
+        "diffsize",
+        "fromarchive",
+        "fromcomment",
+        "fromcommenthidden",
+        "fromid",
+        "fromns",
+        "fromparsedcomment",
+        "fromrevid",
+        "fromsize",
+        "fromsuppressed",
+        "fromtexthidden",
+        "fromtimestamp",
+        "fromtitle",
+        "fromuser",
+        "fromuserhidden",
+        "fromuserid",
+        "next",
+        "prev",
+        "toarchive",
+        "tocomment",
+        "tocommenthidden",
+        "toid",
+        "tons",
+        "toparsedcomment",
+        "torevid",
+        "tosize",
+        "tosuppressed",
+        "totexthidden",
+        "totimestamp",
+        "totitle",
+        "touser",
+        "touserhidden",
+        "touserid"
+      ],
+      "module": "compare",
+      "parameter": "fromtext-main",
+      "value": null
+    },
+    {
+      "detail": "the version's compare has no parameter prop",
+      "kind": "parameter-missing",
+      "labels": [
+        "body",
+        "diffsize",
+        "fromcomment",
+        "fromid",
+        "fromns",
+        "fromparsedcomment",
+        "fromrevid",
+        "fromsize",
+        "fromtimestamp",
+        "fromtitle",
+        "fromuser",
+        "fromuserid",
+        "next",
+        "prev",
+        "tocomment",
+        "toid",
+        "tons",
+        "toparsedcomment",
+        "torevid",
+        "tosize",
+        "totimestamp",
+        "totitle",
+        "touser",
+        "touserid"
+      ],
+      "module": "compare",
+      "parameter": "prop",
+      "value": null
+    },
+    {
+      "detail": "the version's compare has no parameter tocontentmodel-main",
+      "kind": "parameter-missing",
+      "labels": [
+        "body",
+        "diffsize",
+        "fromarchive",
+        "fromcomment",
+        "fromcommenthidden",
+        "fromid",
+        "fromns",
+        "fromparsedcomment",
+        "fromrevid",
+        "fromsize",
+        "fromsuppressed",
+        "fromtexthidden",
+        "fromtimestamp",
+        "fromtitle",
+        "fromuser",
+        "fromuserhidden",
+        "fromuserid",
+        "next",
+        "prev",
+        "toarchive",
+        "tocomment",
+        "tocommenthidden",
+        "toid",
+        "tons",
+        "toparsedcomment",
+        "torevid",
+        "tosize",
+        "tosuppressed",
+        "totexthidden",
+        "totimestamp",
+        "totitle",
+        "touser",
+        "touserhidden",
+        "touserid"
+      ],
+      "module": "compare",
+      "parameter": "tocontentmodel-main",
+      "value": null
+    },
+    {
+      "detail": "the version's compare has no parameter toslots",
+      "kind": "parameter-missing",
+      "labels": [
+        "body",
+        "diffsize",
+        "fromarchive",
+        "fromcomment",
+        "fromcommenthidden",
+        "fromid",
+        "fromns",
+        "fromparsedcomment",
+        "fromrevid",
+        "fromsize",
+        "fromsuppressed",
+        "fromtexthidden",
+        "fromtimestamp",
+        "fromtitle",
+        "fromuser",
+        "fromuserhidden",
+        "fromuserid",
+        "next",
+        "prev",
+        "toarchive",
+        "tocomment",
+        "tocommenthidden",
+        "toid",
+        "tons",
+        "toparsedcomment",
+        "torevid",
+        "tosize",
+        "tosuppressed",
+        "totexthidden",
+        "totimestamp",
+        "totitle",
+        "touser",
+        "touserhidden",
+        "touserid"
+      ],
+      "module": "compare",
+      "parameter": "toslots",
+      "value": null
+    },
+    {
+      "detail": "the version's compare has no parameter totext-main",
+      "kind": "parameter-missing",
+      "labels": [
+        "body",
+        "diffsize",
+        "fromarchive",
+        "fromcomment",
+        "fromcommenthidden",
+        "fromid",
+        "fromns",
+        "fromparsedcomment",
+        "fromrevid",
+        "fromsize",
+        "fromsuppressed",
+        "fromtexthidden",
+        "fromtimestamp",
+        "fromtitle",
+        "fromuser",
+        "fromuserhidden",
+        "fromuserid",
+        "next",
+        "prev",
+        "toarchive",
+        "tocomment",
+        "tocommenthidden",
+        "toid",
+        "tons",
+        "toparsedcomment",
+        "torevid",
+        "tosize",
+        "tosuppressed",
+        "totexthidden",
+        "totimestamp",
+        "totitle",
+        "touser",
+        "touserhidden",
+        "touserid"
+      ],
+      "module": "compare",
+      "parameter": "totext-main",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "delete",
+      "parameter": "deletetalk",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "edit",
+      "parameter": "baserevid",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "edit",
+      "parameter": "returnto",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "edit",
+      "parameter": "returntoanchor",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "edit",
+      "parameter": "returntoquery",
+      "value": null
+    },
+    {
+      "detail": "the version's main has no parameter errorformat",
+      "kind": "fixed-missing",
+      "labels": [
+        "action",
+        "actionhidden",
+        "active",
+        "anon",
+        "answers",
+        "archivename",
+        "autonym",
+        "autopatrolled",
+        "bitdepth",
+        "block",
+        "body",
+        "bot",
+        "bytes",
+        "canonicaltitle",
+        "canonicalurl",
+        "categories",
+        "categorysnippet",
+        "changetype",
+        "comment",
+        "commenthidden",
+        "commonmetadata",
+        "content",
+        "contentmodel",
+        "descriptionshorturl",
+        "descriptionurl",
+        "diffsize",
+        "displaytitle",
+        "editcount",
+        "editurl",
+        "emailable",
+        "extensiondata",
+        "externallinks",
+        "extmetadata",
+        "filehidden",
+        "fromarchive",
+        "fromcomment",
+        "fromcommenthidden",
+        "fromid",
+        "fromns",
+        "fromparsedcomment",
+        "fromrevid",
+        "fromsize",
+        "fromsuppressed",
+        "fromtexthidden",
+        "fromtimestamp",
+        "fromtitle",
+        "fromuser",
+        "fromuserhidden",
+        "fromuserid",
+        "fullurl",
+        "gender",
+        "groups",
+        "height",
+        "hidden",
+        "images",
+        "implicitgroups",
+        "isfilematch",
+        "lang",
+        "langname",
+        "lastrevid",
+        "length",
+        "links",
+        "logaction",
+        "logid",
+        "logpage",
+        "logparams",
+        "logtype",
+        "mediatype",
+        "metadata",
+        "mime",
+        "minor",
+        "name",
+        "newlen",
+        "newpage",
+        "next",
+        "ns",
+        "old_revid",
+        "oldlen",
+        "pageid",
+        "pagelanguage",
+        "params",
+        "parentid",
+        "parsedcomment",
+        "parsewarnings",
+        "patrolled",
+        "prev",
+        "protection",
+        "rcid",
+        "redirect",
+        "redirectsnippet",
+        "redirecttitle",
+        "registration",
+        "restrictiontypes",
+        "revid",
+        "rights",
+        "row",
+        "sectionsnippet",
+        "sectiontitle",
+        "sha1",
+        "sha1hidden",
+        "sizediff",
+        "slots",
+        "snippet",
+        "sortkey",
+        "sortkeyprefix",
+        "suppressed",
+        "tags",
+        "talkid",
+        "temp",
+        "templates",
+        "text",
+        "textdeleted",
+        "texthidden",
+        "textsuppressed",
+        "throughRedirects",
+        "thumbheight",
+        "thumbmime",
+        "thumburl",
+        "thumbwidth",
+        "timestamp",
+        "title",
+        "titlesnippet",
+        "toarchive",
+        "tocomment",
+        "tocommenthidden",
+        "toid",
+        "tons",
+        "top",
+        "toparsedcomment",
+        "torevid",
+        "tosize",
+        "tosuppressed",
+        "totexthidden",
+        "totimestamp",
+        "totitle",
+        "touched",
+        "touser",
+        "touserhidden",
+        "touserid",
+        "ttl",
+        "unpatrolled",
+        "unregistered",
+        "uploadwarning",
+        "url",
+        "user",
+        "userhidden",
+        "userid",
+        "volatile",
+        "width",
+        "wikitext",
+        "wordcount"
+      ],
+      "module": "main",
+      "parameter": "errorformat",
+      "value": null
+    },
+    {
+      "detail": "the session sends it while logged in; the version's main has no parameter assertuser",
+      "kind": "session-param-missing",
+      "labels": [],
+      "module": "main",
+      "parameter": "assertuser",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "move",
+      "parameter": "tags",
+      "value": null
+    },
+    {
+      "detail": "prop of the version has no value parsewarnings",
+      "kind": "value-missing",
+      "labels": [
+        "parsewarnings"
+      ],
+      "module": "parse",
+      "parameter": "prop",
+      "value": "parsewarnings"
+    },
+    {
+      "detail": "the version's query+alldeletedrevisions has no parameter adrslots",
+      "kind": "parameter-missing",
+      "labels": [
+        "content",
+        "slots",
+        "texthidden"
+      ],
+      "module": "query+alldeletedrevisions",
+      "parameter": "adrslots",
+      "value": null
+    },
+    {
+      "detail": "the version's query+allrevisions has no parameter arvslots",
+      "kind": "parameter-missing",
+      "labels": [
+        "content",
+        "slots",
+        "texthidden"
+      ],
+      "module": "query+allrevisions",
+      "parameter": "arvslots",
+      "value": null
+    },
+    {
+      "detail": "the version's query+revisions has no parameter rvslots",
+      "kind": "parameter-missing",
+      "labels": [
+        "content",
+        "slots",
+        "texthidden"
+      ],
+      "module": "query+revisions",
+      "parameter": "rvslots",
+      "value": null
+    },
+    {
+      "detail": "srprop of the version has no value extensiondata",
+      "kind": "value-missing",
+      "labels": [
+        "extensiondata"
+      ],
+      "module": "query+search",
+      "parameter": "srprop",
+      "value": "extensiondata"
+    },
+    {
+      "detail": "type: string in the baseline, user here",
+      "kind": "parameter-changed",
+      "labels": [
+        "block",
+        "editcount",
+        "emailable",
+        "gender",
+        "groups",
+        "implicitgroups",
+        "name",
+        "registration",
+        "rights",
+        "userid"
+      ],
+      "module": "query+users",
+      "parameter": "ususers",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "revisiondelete",
+      "parameter": "tags",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "undelete",
+      "parameter": "undeletetalk",
+      "value": null
+    }
+  ],
+  "mediawiki": "1.27.7",
+  "removed": [
+    "acquiretempusername",
+    "changecontentmodel",
+    "cspreport",
+    "query+languageinfo",
+    "setpagelanguage",
+    "validatepassword"
+  ],
+  "unreadable": [],
+  "version": "1.27"
+}

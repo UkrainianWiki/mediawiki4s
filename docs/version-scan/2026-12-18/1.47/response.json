@@ -1,0 +1,3569 @@
+{
+  "blocked": null,
+  "gaps": [],
+  "mediawiki": "1.47.1",
+  "modules": [
+    {
+      "findings": [],
+      "observed": true,
+      "path": "compare",
+      "refusals": [
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(body,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(body,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(body,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(body,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(diffsize,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(diffsize,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(diffsize,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(diffsize,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromarchive,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromarchive,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromarchive,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromarchive,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromcomment,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromcomment,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromcomment,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromcomment,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromcommenthidden,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromcommenthidden,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromcommenthidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromcommenthidden,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromid,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromid,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromid,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromns,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromns,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromns,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromns,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromparsedcomment,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromparsedcomment,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromparsedcomment,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromparsedcomment,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromrevid,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromrevid,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromrevid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromrevid,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromsize,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromsize,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromsize,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromsize,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromsuppressed,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromsuppressed,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromsuppressed,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromsuppressed,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtexthidden,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtexthidden,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtexthidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtexthidden,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtimestamp,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtimestamp,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtimestamp,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtimestamp,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtitle,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtitle,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtitle,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromtitle,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuser,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuser,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuser,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuser,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuserhidden,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuserhidden,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuserhidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuserhidden,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuserid,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuserid,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuserid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(fromuserid,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(next,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(next,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(next,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(next,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(prev,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(prev,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(prev,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(prev,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toarchive,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toarchive,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toarchive,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toarchive,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tocomment,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tocomment,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tocomment,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tocomment,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tocommenthidden,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tocommenthidden,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tocommenthidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tocommenthidden,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toid,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toid,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toid,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tons,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tons,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tons,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tons,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toparsedcomment,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toparsedcomment,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toparsedcomment,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(toparsedcomment,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(torevid,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(torevid,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(torevid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(torevid,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tosize,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tosize,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tosize,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tosize,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tosuppressed,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tosuppressed,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tosuppressed,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(tosuppressed,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totexthidden,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totexthidden,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totexthidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totexthidden,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totimestamp,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totimestamp,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totimestamp,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totimestamp,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totitle,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totitle,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totitle,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(totitle,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touser,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touser,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touser,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touser,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touserhidden,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touserhidden,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touserhidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touserhidden,text hidden against suppressed)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touserid,deleted page against deleted text hidden)"
+        },
+        {
+          "code": "nosuchrevid",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touserid,deleted text hidden against deleted page)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touserid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(touserid,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(body,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(body,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(diffsize,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(diffsize,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromarchive,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromarchive,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromcomment,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromcomment,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromcommenthidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromcommenthidden,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromid,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromns,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromns,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromparsedcomment,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromparsedcomment,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromrevid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromrevid,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromsize,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromsize,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromsuppressed,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromsuppressed,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromtexthidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromtexthidden,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromtimestamp,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromtimestamp,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromtitle,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromtitle,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromuser,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromuser,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromuserhidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromuserhidden,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromuserid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(fromuserid,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(next,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(next,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(prev,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(prev,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(toarchive,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(toarchive,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tocomment,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tocomment,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tocommenthidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tocommenthidden,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(toid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(toid,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tons,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tons,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(toparsedcomment,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(toparsedcomment,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(torevid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(torevid,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tosize,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tosize,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tosuppressed,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(tosuppressed,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(totexthidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(totexthidden,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(totimestamp,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(totimestamp,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(totitle,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(totitle,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(touser,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(touser,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(touserhidden,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(touserhidden,text hidden against suppressed)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(touserid,suppressed against text hidden)"
+        },
+        {
+          "code": "missingcontent",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(touserid,text hidden against suppressed)"
+        }
+      ]
+    },
+    {
+      "findings": [
+        {
+          "accepted": "PresenceNotSeeded(expandtemplates,ttl,expandtemplates.ttl,an expansion whose frame has a time to live: only an extension's parser function sets one (stock MediaWiki calls PPFrame::setTTL nowhere))",
+          "detail": "expandtemplates: ttl: expandtemplates.ttl is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "ttl",
+          "legacyForm": false,
+          "path": "expandtemplates.ttl",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(expandtemplates,expandtemplates.encodedjsconfigvars,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "expandtemplates: expandtemplates.encodedjsconfigvars is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "expandtemplates.encodedjsconfigvars",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(expandtemplates,expandtemplates.jsconfigvars,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "expandtemplates: expandtemplates.jsconfigvars is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "expandtemplates.jsconfigvars",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(expandtemplates,expandtemplates.modules,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "expandtemplates: expandtemplates.modules is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "expandtemplates.modules",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(expandtemplates,expandtemplates.modulescripts,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "expandtemplates: expandtemplates.modulescripts is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "expandtemplates.modulescripts",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(expandtemplates,expandtemplates.modulestyles,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "expandtemplates: expandtemplates.modulestyles is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "expandtemplates.modulestyles",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(expandtemplates,expandtemplates.parsetree,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "expandtemplates: expandtemplates.parsetree is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "expandtemplates.parsetree",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "expandtemplates",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "NoneByValue(paraminfo,row,paraminfo.modules[].helpurls,ApiParamInfo::getModuleInfo)",
+          "detail": "paraminfo: row: paraminfo.modules[].helpurls is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "paraminfo.modules[].helpurls",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(paraminfo,row,paraminfo.modules[].licenselink,a module whose source is not known (getModuleSourceInfo null) or has no licence,ApiParamInfo::getModuleInfo)",
+          "detail": "paraminfo: row: paraminfo.modules[].licenselink is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "paraminfo.modules[].licenselink",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(paraminfo,row,paraminfo.modules[].licensetag,a module whose source is not known (getModuleSourceInfo null) or has no licence,ApiParamInfo::getModuleInfo)",
+          "detail": "paraminfo: row: paraminfo.modules[].licensetag is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "paraminfo.modules[].licensetag",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(paraminfo,row,paraminfo.modules[].parameters[].multi,ParamValidator::getParamInfo)",
+          "detail": "paraminfo: row: paraminfo.modules[].parameters[].multi is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "paraminfo.modules[].parameters[].multi",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(paraminfo,row,paraminfo.modules[].source,a module whose source is not known (getModuleSourceInfo null) or has no licence,ApiParamInfo::getModuleInfo)",
+          "detail": "paraminfo: row: paraminfo.modules[].source is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "paraminfo.modules[].source",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(paraminfo,row,paraminfo.modules[].sourcename,a module whose source is not known (getModuleSourceInfo null) or has no licence,ApiParamInfo::getModuleInfo)",
+          "detail": "paraminfo: row: paraminfo.modules[].sourcename is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "paraminfo.modules[].sourcename",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(paraminfo,row,paraminfo.modules[].templatedparameters[].templatevars,ApiParamInfo::getModuleInfo)",
+          "detail": "paraminfo: row: paraminfo.modules[].templatedparameters[].templatevars is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "paraminfo.modules[].templatedparameters[].templatevars",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(paraminfo,paraminfo.modules[].parameters[].info,no field of the binding reads it: the raw tier has it)",
+          "detail": "paraminfo: paraminfo.modules[].parameters[].info is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "paraminfo.modules[].parameters[].info",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "paraminfo",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "NoneByValue(parse,pageid,parse.pageid,ApiParse::execute)",
+          "detail": "parse: pageid: parse.pageid is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "pageid",
+          "legacyForm": false,
+          "path": "parse.pageid",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.categorieshtml,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.categorieshtml is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.categorieshtml",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.encodedjsconfigvars,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.encodedjsconfigvars is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.encodedjsconfigvars",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.headhtml,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.headhtml is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.headhtml",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.headitems,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.headitems is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.headitems",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.indicators,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.indicators is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.indicators",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.iwlinks,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.iwlinks is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.iwlinks",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.jsconfigvars,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.jsconfigvars is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.jsconfigvars",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.langlinks,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.langlinks is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.langlinks",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.limitreportdata,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.limitreportdata is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.limitreportdata",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.limitreporthtml,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.limitreporthtml is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.limitreporthtml",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.modules,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.modules is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.modules",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.modulescripts,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.modulescripts is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.modulescripts",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.modulestyles,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.modulestyles is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.modulestyles",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.parsetree,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.parsetree is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.parsetree",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.parsewarningshtml,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.parsewarningshtml is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.parsewarningshtml",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.properties,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.properties is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.properties",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.sections,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.sections is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.sections",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.showtoc,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.showtoc is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.showtoc",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.subtitle,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.subtitle is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.subtitle",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(parse,parse.tocdata,a prop without fields (a known gap): the raw tier has it)",
+          "detail": "parse: parse.tocdata is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "parse.tocdata",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "parse",
+      "refusals": [
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(textdeleted,oldid of suppressed)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(textdeleted,oldid of text hidden)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(textsuppressed,oldid of suppressed)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(textsuppressed,oldid of text hidden)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(textdeleted,oldid of suppressed)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Unit(textsuppressed,oldid of suppressed)"
+        }
+      ]
+    },
+    {
+      "findings": [
+        {
+          "accepted": "PresenceNotSeeded(query+alldeletedrevisions,temp,query.alldeletedrevisions[].revisions[].temp,an action of a temporary account (temporary accounts are off))",
+          "detail": "query+alldeletedrevisions: temp: query.alldeletedrevisions[].revisions[].temp is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "temp",
+          "legacyForm": false,
+          "path": "query.alldeletedrevisions[].revisions[].temp",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+alldeletedrevisions,parentid,query.alldeletedrevisions[].revisions[].parentid,an imported revision whose parent is not known,ApiQueryRevisionsBase::extractRevisionInfo)",
+          "detail": "query+alldeletedrevisions: parentid: query.alldeletedrevisions[].revisions[].parentid is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "parentid",
+          "legacyForm": false,
+          "path": "query.alldeletedrevisions[].revisions[].parentid",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+alldeletedrevisions,query.alldeletedrevisions[].revisions[].roles,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+alldeletedrevisions: query.alldeletedrevisions[].revisions[].roles is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.alldeletedrevisions[].revisions[].roles",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+alldeletedrevisions,query.alldeletedrevisions[].revisions[].slots.main.sha1,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+alldeletedrevisions: query.alldeletedrevisions[].revisions[].slots.main.sha1 is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.alldeletedrevisions[].revisions[].slots.main.sha1",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+alldeletedrevisions,query.alldeletedrevisions[].revisions[].slots.main.sha1hidden,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+alldeletedrevisions: query.alldeletedrevisions[].revisions[].slots.main.sha1hidden is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.alldeletedrevisions[].revisions[].slots.main.sha1hidden",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+alldeletedrevisions,query.alldeletedrevisions[].revisions[].slots.main.size,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+alldeletedrevisions: query.alldeletedrevisions[].revisions[].slots.main.size is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.alldeletedrevisions[].revisions[].slots.main.size",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+alldeletedrevisions",
+      "refusals": [
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "AllValues"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Example(0)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Example(1)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "PropValue(comment)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "PropValue(content)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "PropValue(parsedcomment)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "PropValue(parsetree)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(comment,main)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(comment,the run's prefix)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(commenthidden,main)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(commenthidden,the run's prefix)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(content,main)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(content,the run's prefix)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(parsedcomment,main)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(parsedcomment,the run's prefix)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(slots,main)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(slots,the run's prefix)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(texthidden,main)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(texthidden,the run's prefix)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Suppressor",
+          "shape": "PropValue(parsetree)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "PropValue(parsetree)"
+        }
+      ]
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+allpages",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "PresenceNotSeeded(query+allrevisions,temp,query.allrevisions[].revisions[].temp,an action of a temporary account (temporary accounts are off))",
+          "detail": "query+allrevisions: temp: query.allrevisions[].revisions[].temp is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "temp",
+          "legacyForm": false,
+          "path": "query.allrevisions[].revisions[].temp",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+allrevisions,parentid,query.allrevisions[].revisions[].parentid,an imported revision whose parent is not known,ApiQueryRevisionsBase::extractRevisionInfo)",
+          "detail": "query+allrevisions: parentid: query.allrevisions[].revisions[].parentid is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "parentid",
+          "legacyForm": false,
+          "path": "query.allrevisions[].revisions[].parentid",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allrevisions,query.allrevisions[].revisions[].roles,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allrevisions: query.allrevisions[].revisions[].roles is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allrevisions[].revisions[].roles",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allrevisions,query.allrevisions[].revisions[].slots.main.sha1,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allrevisions: query.allrevisions[].revisions[].slots.main.sha1 is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allrevisions[].revisions[].slots.main.sha1",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allrevisions,query.allrevisions[].revisions[].slots.main.sha1hidden,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allrevisions: query.allrevisions[].revisions[].slots.main.sha1hidden is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allrevisions[].revisions[].slots.main.sha1hidden",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allrevisions,query.allrevisions[].revisions[].slots.main.size,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allrevisions: query.allrevisions[].revisions[].slots.main.size is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allrevisions[].revisions[].slots.main.size",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+allrevisions",
+      "refusals": [
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "PropValue(parsetree)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Suppressor",
+          "shape": "PropValue(parsetree)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "PropValue(parsetree)"
+        }
+      ]
+    },
+    {
+      "findings": [
+        {
+          "accepted": "NoneByValue(query+allusers,registration,query.allusers[].registration,ApiQueryAllUsers::execute)",
+          "detail": "query+allusers: registration: query.allusers[].registration is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "registration",
+          "legacyForm": false,
+          "path": "query.allusers[].registration",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].attachedlocal,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].attachedlocal is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].attachedlocal",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].blockanononly,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].blockanononly is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].blockanononly",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": null,
+          "detail": "query+allusers: query.allusers[].blockautoblocking is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].blockautoblocking",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].blockedbyid,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].blockedbyid is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].blockedbyid",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].blockedtimestampformatted,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].blockedtimestampformatted is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].blockedtimestampformatted",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].blockemail,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].blockemail is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].blockemail",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": null,
+          "detail": "query+allusers: query.allusers[].blockhidden is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].blockhidden",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].blocknocreate,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].blocknocreate is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].blocknocreate",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].blockowntalk,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].blockowntalk is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].blockowntalk",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].blockpartial,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].blockpartial is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].blockpartial",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].centralids,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].centralids is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].centralids",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+allusers,query.allusers[].hidden,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+allusers: query.allusers[].hidden is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.allusers[].hidden",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+allusers",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+backlinks",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+categories",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+categoryinfo",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+categorymembers",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+embeddedin",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "PresenceNotSeeded(query+imageinfo,anon,query.pages[].imageinfo[].anon,a file uploaded by an IP)",
+          "detail": "query+imageinfo: anon: query.pages[].imageinfo[].anon is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "anon",
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].anon",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "PresenceNotSeeded(query+imageinfo,temp,query.pages[].imageinfo[].temp,a file uploaded by a temporary account (temporary accounts are off))",
+          "detail": "query+imageinfo: temp: query.pages[].imageinfo[].temp is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "temp",
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].temp",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+imageinfo,bytes,query.pages[].imageinfo[].size,a file version whose file is missing,ApiQueryImageInfo::getInfo)",
+          "detail": "query+imageinfo: bytes: query.pages[].imageinfo[].size is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "bytes",
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].size",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+imageinfo,extmetadata,query.pages[].imageinfo[].extmetadata{}.source,metadata that an extension adds,FormatMetadata::fetchExtendedMetadata, through the GetExtendedMetadata hook)",
+          "detail": "query+imageinfo: extmetadata: query.pages[].imageinfo[].extmetadata{}.source is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "extmetadata",
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].extmetadata{}.source",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+imageinfo,extmetadata,query.pages[].imageinfo[].extmetadata{}.value,metadata that an extension adds,FormatMetadata::fetchExtendedMetadata, through the GetExtendedMetadata hook)",
+          "detail": "query+imageinfo: extmetadata: query.pages[].imageinfo[].extmetadata{}.value is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "extmetadata",
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].extmetadata{}.value",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+imageinfo,height,query.pages[].imageinfo[].height,a file version whose file is missing,ApiQueryImageInfo::getInfo)",
+          "detail": "query+imageinfo: height: query.pages[].imageinfo[].height is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "height",
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].height",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+imageinfo,timestamp,query.pages[].imageinfo[].timestamp,a file version whose file is missing,ApiQueryImageInfo::getInfo)",
+          "detail": "query+imageinfo: timestamp: query.pages[].imageinfo[].timestamp is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "timestamp",
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].timestamp",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+imageinfo,uploadwarning,query.pages[].imageinfo[].html,ApiQueryImageInfo::getInfo)",
+          "detail": "query+imageinfo: uploadwarning: query.pages[].imageinfo[].html is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "uploadwarning",
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].html",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+imageinfo,width,query.pages[].imageinfo[].width,a file version whose file is missing,ApiQueryImageInfo::getInfo)",
+          "detail": "query+imageinfo: width: query.pages[].imageinfo[].width is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "width",
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].width",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+imageinfo,query.pages[].badfile,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+imageinfo: query.pages[].badfile is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].badfile",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+imageinfo,query.pages[].imageinfo[].suppressed,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+imageinfo: query.pages[].imageinfo[].suppressed is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].suppressed",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": null,
+          "detail": "query+imageinfo: query.pages[].imageinfo[].thumbattribs is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].thumbattribs",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+imageinfo,query.pages[].imageinfo[].thumburls,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+imageinfo: query.pages[].imageinfo[].thumburls is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].imageinfo[].thumburls",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+imageinfo,query.pages[].imagerepository,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+imageinfo: query.pages[].imagerepository is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].imagerepository",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+imageinfo",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+images",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "Unread(query+info,query.pages[].associatedpage,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].associatedpage is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].associatedpage",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].linkclasses,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].linkclasses is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].linkclasses",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].notificationtimestamp,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].notificationtimestamp is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].notificationtimestamp",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].pagelanguagedir,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].pagelanguagedir is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].pagelanguagedir",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].pagelanguagehtmlcode,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].pagelanguagehtmlcode is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].pagelanguagehtmlcode",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].preload,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].preload is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].preload",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].readable,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].readable is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].readable",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].subjectid,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].subjectid is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].subjectid",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].varianttitles,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].varianttitles is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].varianttitles",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].visitingwatchers,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].visitingwatchers is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].visitingwatchers",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].watched,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].watched is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].watched",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+info,query.pages[].watchers,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+info: query.pages[].watchers is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].watchers",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+info",
+      "refusals": [
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "PropValue(editintro)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "PropValue(preloadcontent)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Suppressor",
+          "shape": "PropValue(editintro)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Suppressor",
+          "shape": "PropValue(preloadcontent)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "PropValue(editintro)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "PropValue(preloadcontent)"
+        }
+      ]
+    },
+    {
+      "findings": [
+        {
+          "accepted": "NoneByValue(query+langlinks,autonym,query.pages[].langlinks[].autonym,ApiQueryLangLinks::execute)",
+          "detail": "query+langlinks: autonym: query.pages[].langlinks[].autonym is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "autonym",
+          "legacyForm": false,
+          "path": "query.pages[].langlinks[].autonym",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+langlinks,langname,query.pages[].langlinks[].langname,ApiQueryLangLinks::execute)",
+          "detail": "query+langlinks: langname: query.pages[].langlinks[].langname is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "langname",
+          "legacyForm": false,
+          "path": "query.pages[].langlinks[].langname",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+langlinks,url,query.pages[].langlinks[].url,a language link whose title is not valid,ApiQueryLangLinks::execute)",
+          "detail": "query+langlinks: url: query.pages[].langlinks[].url is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "url",
+          "legacyForm": false,
+          "path": "query.pages[].langlinks[].url",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+langlinks",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+links",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "PresenceNotSeeded(query+logevents,temp,query.logevents[].temp,an action of a temporary account (temporary accounts are off))",
+          "detail": "query+logevents: temp: query.logevents[].temp is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "temp",
+          "legacyForm": false,
+          "path": "query.logevents[].temp",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+logevents",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "PresenceNotSeeded(query+recentchanges,temp,query.recentchanges[].temp,an action of a temporary account (temporary accounts are off))",
+          "detail": "query+recentchanges: temp: query.recentchanges[].temp is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "temp",
+          "legacyForm": false,
+          "path": "query.recentchanges[].temp",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+recentchanges,autopatrolled,query.recentchanges[].autopatrolled,ApiQueryRecentChanges::extractRowInfo)",
+          "detail": "query+recentchanges: autopatrolled: query.recentchanges[].autopatrolled is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "autopatrolled",
+          "legacyForm": false,
+          "path": "query.recentchanges[].autopatrolled",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+recentchanges,newpage,query.recentchanges[].new,ApiQueryRecentChanges::extractRowInfo)",
+          "detail": "query+recentchanges: newpage: query.recentchanges[].new is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "newpage",
+          "legacyForm": false,
+          "path": "query.recentchanges[].new",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+recentchanges,patrolled,query.recentchanges[].patrolled,ApiQueryRecentChanges::extractRowInfo)",
+          "detail": "query+recentchanges: patrolled: query.recentchanges[].patrolled is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "patrolled",
+          "legacyForm": false,
+          "path": "query.recentchanges[].patrolled",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+recentchanges,redirect,query.recentchanges[].redirect,ApiQueryRecentChanges::extractRowInfo)",
+          "detail": "query+recentchanges: redirect: query.recentchanges[].redirect is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "redirect",
+          "legacyForm": false,
+          "path": "query.recentchanges[].redirect",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+recentchanges,unpatrolled,query.recentchanges[].unpatrolled,ApiQueryRecentChanges::extractRowInfo)",
+          "detail": "query+recentchanges: unpatrolled: query.recentchanges[].unpatrolled is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "unpatrolled",
+          "legacyForm": false,
+          "path": "query.recentchanges[].unpatrolled",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+recentchanges",
+      "refusals": [
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Example(1)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(autopatrolled,main)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(patrolled,main)"
+        },
+        {
+          "code": "permissiondenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Unit(unpatrolled,main)"
+        }
+      ]
+    },
+    {
+      "findings": [
+        {
+          "accepted": "PresenceNotSeeded(query+revisions,temp,query.pages[].revisions[].temp,an action of a temporary account (temporary accounts are off))",
+          "detail": "query+revisions: temp: query.pages[].revisions[].temp is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "temp",
+          "legacyForm": false,
+          "path": "query.pages[].revisions[].temp",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+revisions,parentid,query.pages[].revisions[].parentid,an imported revision whose parent is not known,ApiQueryRevisionsBase::extractRevisionInfo)",
+          "detail": "query+revisions: parentid: query.pages[].revisions[].parentid is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "parentid",
+          "legacyForm": false,
+          "path": "query.pages[].revisions[].parentid",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+revisions,query.pages[].revisions[].roles,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+revisions: query.pages[].revisions[].roles is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].revisions[].roles",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+revisions,query.pages[].revisions[].slots.main.sha1,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+revisions: query.pages[].revisions[].slots.main.sha1 is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].revisions[].slots.main.sha1",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+revisions,query.pages[].revisions[].slots.main.sha1hidden,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+revisions: query.pages[].revisions[].slots.main.sha1hidden is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].revisions[].slots.main.sha1hidden",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+revisions,query.pages[].revisions[].slots.main.size,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+revisions: query.pages[].revisions[].slots.main.size is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.pages[].revisions[].slots.main.size",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+revisions",
+      "refusals": [
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "PropValue(parsetree)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Suppressor",
+          "shape": "PropValue(parsetree)"
+        },
+        {
+          "code": "invalidparammix",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "PropValue(parsetree)"
+        }
+      ]
+    },
+    {
+      "findings": [
+        {
+          "accepted": "PresenceNotSeeded(query+search,answers,query.searchinfo.approximate_totalhits,a search engine whose total is an estimate (the stock engine counts its hits))",
+          "detail": "query+search: answers: query.searchinfo.approximate_totalhits is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "answers",
+          "legacyForm": false,
+          "path": "query.searchinfo.approximate_totalhits",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "PresenceNotSeeded(query+search,extensiondata,query.search[].extensiondata,a search engine that adds extension data (the stock engine adds none))",
+          "detail": "query+search: extensiondata: query.search[].extensiondata is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "extensiondata",
+          "legacyForm": false,
+          "path": "query.search[].extensiondata",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "PresenceNotSeeded(query+search,redirectsnippet,query.search[].redirectsnippet,a hit through a redirect from an engine that reports it, such as CirrusSearch: the stock database engines never do (SqlSearchResult, through RevisionSearchResultTrait::getRedirectTitle, returns null))",
+          "detail": "query+search: redirectsnippet: query.search[].redirectsnippet is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "redirectsnippet",
+          "legacyForm": false,
+          "path": "query.search[].redirectsnippet",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "PresenceNotSeeded(query+search,redirecttitle,query.search[].redirecttitle,a hit through a redirect from an engine that reports it, such as CirrusSearch: the stock database engines never do (SqlSearchResult, through RevisionSearchResultTrait::getRedirectTitle, returns null))",
+          "detail": "query+search: redirecttitle: query.search[].redirecttitle is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "redirecttitle",
+          "legacyForm": false,
+          "path": "query.search[].redirecttitle",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "PresenceNotSeeded(query+search,sectionsnippet,query.search[].sectionsnippet,a hit in a section from an engine that reports it, such as CirrusSearch: the stock database engines never do (SqlSearchResult, through RevisionSearchResultTrait::getSectionTitle, returns null))",
+          "detail": "query+search: sectionsnippet: query.search[].sectionsnippet is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "sectionsnippet",
+          "legacyForm": false,
+          "path": "query.search[].sectionsnippet",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "PresenceNotSeeded(query+search,sectiontitle,query.search[].sectiontitle,a hit in a section from an engine that reports it, such as CirrusSearch: the stock database engines never do (SqlSearchResult, through RevisionSearchResultTrait::getSectionTitle, returns null))",
+          "detail": "query+search: sectiontitle: query.search[].sectiontitle is read but never sent",
+          "error": null,
+          "kind": "NeverSent",
+          "label": "sectiontitle",
+          "legacyForm": false,
+          "path": "query.search[].sectiontitle",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+search,answers,query.searchinfo.totalhits,a search engine that does not count its hits (ISearchResultSet::getTotalHits null),ApiQuerySearch::run)",
+          "detail": "query+search: answers: query.searchinfo.totalhits is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "answers",
+          "legacyForm": false,
+          "path": "query.searchinfo.totalhits",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+search,snippet,query.search[].snippet,ApiQuerySearch::getSearchResultData)",
+          "detail": "query+search: snippet: query.search[].snippet is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "snippet",
+          "legacyForm": false,
+          "path": "query.search[].snippet",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+search",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "OmissionNotSeeded(query+siteinfo,row,query.extensions[].name,an extension registered without a name,ApiQuerySiteinfo::appendExtensions)",
+          "detail": "query+siteinfo: row: query.extensions[].name is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "query.extensions[].name",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+siteinfo,row,query.extensions[].url,an extension registered without a url,ApiQuerySiteinfo::appendExtensions)",
+          "detail": "query+siteinfo: row: query.extensions[].url is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "query.extensions[].url",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+siteinfo,row,query.namespaces{}.content,ApiQuerySiteinfo::appendNamespaces)",
+          "detail": "query+siteinfo: row: query.namespaces{}.content is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "query.namespaces{}.content",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+siteinfo,row,query.namespaces{}.subpages,ApiQuerySiteinfo::appendNamespaces)",
+          "detail": "query+siteinfo: row: query.namespaces{}.subpages is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "query.namespaces{}.subpages",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.extensions[].author,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.extensions[].author is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.extensions[].author",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.extensions[].descriptionmsg,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.extensions[].descriptionmsg is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.extensions[].descriptionmsg",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.extensions[].license,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.extensions[].license is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.extensions[].license",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.extensions[].license-name,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.extensions[].license-name is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.extensions[].license-name",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.extensions[].namemsg,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.extensions[].namemsg is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.extensions[].namemsg",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.interwikimap[].api,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.interwikimap[].api is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.interwikimap[].api",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.interwikimap[].bcp47,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.interwikimap[].bcp47 is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.interwikimap[].bcp47",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.interwikimap[].protorel,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.interwikimap[].protorel is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.interwikimap[].protorel",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.namespaces{}.namespaceprotection,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.namespaces{}.namespaceprotection is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.namespaces{}.namespaceprotection",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+siteinfo,query.namespaces{}.nonincludable,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+siteinfo: query.namespaces{}.nonincludable is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.namespaces{}.nonincludable",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+siteinfo",
+      "refusals": [
+        {
+          "code": "includeAllDenied",
+          "expected": true,
+          "reader": "Anonymous",
+          "shape": "Example(2)"
+        },
+        {
+          "code": "includeAllDenied",
+          "expected": true,
+          "reader": "Suppressor",
+          "shape": "Example(2)"
+        },
+        {
+          "code": "includeAllDenied",
+          "expected": true,
+          "reader": "Sysop",
+          "shape": "Example(2)"
+        }
+      ]
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+templates",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "OmissionNotSeeded(query+usercontribs,bytes,query.usercontribs[].size,a revision without a recorded length,ApiQueryUserContribs::extractRowInfo)",
+          "detail": "query+usercontribs: bytes: query.usercontribs[].size is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "bytes",
+          "legacyForm": false,
+          "path": "query.usercontribs[].size",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+usercontribs,newpage,query.usercontribs[].new,ApiQueryUserContribs::extractRowInfo)",
+          "detail": "query+usercontribs: newpage: query.usercontribs[].new is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "newpage",
+          "legacyForm": false,
+          "path": "query.usercontribs[].new",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+usercontribs,parentid,query.usercontribs[].parentid,an imported revision whose parent is not known,ApiQueryUserContribs::extractRowInfo)",
+          "detail": "query+usercontribs: parentid: query.usercontribs[].parentid is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "parentid",
+          "legacyForm": false,
+          "path": "query.usercontribs[].parentid",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "OmissionNotSeeded(query+usercontribs,sizediff,query.usercontribs[].sizediff,a revision without a recorded length, or without a recorded parent (rev_len or rev_parent_id null; a parent of unknown length counts as 0 and the key is sent),ApiQueryUserContribs::extractRowInfo)",
+          "detail": "query+usercontribs: sizediff: query.usercontribs[].sizediff is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "sizediff",
+          "legacyForm": false,
+          "path": "query.usercontribs[].sizediff",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+usercontribs,top,query.usercontribs[].top,ApiQueryUserContribs::extractRowInfo)",
+          "detail": "query+usercontribs: top: query.usercontribs[].top is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "top",
+          "legacyForm": false,
+          "path": "query.usercontribs[].top",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+usercontribs,userid,query.usercontribs[].userid,ApiQueryUserContribs::extractRowInfo)",
+          "detail": "query+usercontribs: userid: query.usercontribs[].userid is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "userid",
+          "legacyForm": false,
+          "path": "query.usercontribs[].userid",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+usercontribs,query.usercontribs[].autopatrolled,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+usercontribs: query.usercontribs[].autopatrolled is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.usercontribs[].autopatrolled",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+usercontribs,query.usercontribs[].parsedcomment,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+usercontribs: query.usercontribs[].parsedcomment is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.usercontribs[].parsedcomment",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+usercontribs,query.usercontribs[].patrolled,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+usercontribs: query.usercontribs[].patrolled is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.usercontribs[].patrolled",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+usercontribs,query.usercontribs[].suppressed,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+usercontribs: query.usercontribs[].suppressed is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.usercontribs[].suppressed",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+usercontribs,query.usercontribs[].texthidden,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+usercontribs: query.usercontribs[].texthidden is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.usercontribs[].texthidden",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+usercontribs,query.usercontribs[].userhidden,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+usercontribs: query.usercontribs[].userhidden is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.usercontribs[].userhidden",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+usercontribs",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "NoneByValue(query+userinfo,row,query.userinfo.groups,ApiQueryUserInfo::getCurrentUserInfo)",
+          "detail": "query+userinfo: row: query.userinfo.groups is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "query.userinfo.groups",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Lenient(query+userinfo,row,query.userinfo.ratelimits{}{}.hits,session.UserInfo: \"The rate limits are read leniently on purpose, although ApiQueryUserInfo::getRateLimits always sends hits and seconds for every limit it lists: this decoder runs on every login and every userInfo, so one malformed limit must not break the session.\")",
+          "detail": "query+userinfo: row: query.userinfo.ratelimits{}{}.hits is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "query.userinfo.ratelimits{}{}.hits",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Lenient(query+userinfo,row,query.userinfo.ratelimits{}{}.seconds,session.UserInfo: \"The rate limits are read leniently on purpose, although ApiQueryUserInfo::getRateLimits always sends hits and seconds for every limit it lists: this decoder runs on every login and every userInfo, so one malformed limit must not break the session.\")",
+          "detail": "query+userinfo: row: query.userinfo.ratelimits{}{}.seconds is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "query.userinfo.ratelimits{}{}.seconds",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "NoneByValue(query+userinfo,row,query.userinfo.rights,ApiQueryUserInfo::getCurrentUserInfo)",
+          "detail": "query+userinfo: row: query.userinfo.rights is read as none but never seen absent",
+          "error": null,
+          "kind": "OptionNeverAbsent",
+          "label": "row",
+          "legacyForm": false,
+          "path": "query.userinfo.rights",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+userinfo",
+      "refusals": []
+    },
+    {
+      "findings": [
+        {
+          "accepted": "Unread(query+users,query.users[].attachedlocal,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].attachedlocal is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].attachedlocal",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].blockanononly,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].blockanononly is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].blockanononly",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": null,
+          "detail": "query+users: query.users[].blockautoblocking is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].blockautoblocking",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].blockedbyid,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].blockedbyid is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].blockedbyid",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].blockedtimestampformatted,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].blockedtimestampformatted is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].blockedtimestampformatted",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].blockemail,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].blockemail is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].blockemail",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": null,
+          "detail": "query+users: query.users[].blockhidden is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].blockhidden",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].blocknocreate,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].blocknocreate is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].blocknocreate",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].blockowntalk,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].blockowntalk is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].blockowntalk",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].blockpartial,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].blockpartial is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].blockpartial",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].cancreate,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].cancreate is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].cancreate",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].cancreateerror,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].cancreateerror is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].cancreateerror",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].centralids,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].centralids is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].centralids",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].groupmemberships,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].groupmemberships is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].groupmemberships",
+          "reader": null,
+          "sample": null,
+          "state": null
+        },
+        {
+          "accepted": "Unread(query+users,query.users[].hidden,no field of the binding reads it: the raw tier has it)",
+          "detail": "query+users: query.users[].hidden is sent but no unit reads it",
+          "error": null,
+          "kind": "Unread",
+          "label": null,
+          "legacyForm": false,
+          "path": "query.users[].hidden",
+          "reader": null,
+          "sample": null,
+          "state": null
+        }
+      ],
+      "observed": true,
+      "path": "query+users",
+      "refusals": []
+    }
+  ],
+  "stale": [],
+  "stateGaps": [],
+  "version": "1.47"
+}

@@ -1,0 +1,630 @@
+{
+  "added": [],
+  "changed": [
+    {
+      "changes": [
+        {
+          "base": "true",
+          "kind": "flag:writerights",
+          "parameter": null,
+          "scanned": "false"
+        }
+      ],
+      "path": "clientlogin"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "difftype",
+          "scanned": null
+        }
+      ],
+      "path": "compare"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "deletetalk",
+          "scanned": null
+        }
+      ],
+      "path": "delete"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "returnto",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "returntoanchor",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "returntoquery",
+          "scanned": null
+        }
+      ],
+      "path": "edit"
+    },
+    {
+      "changes": [
+        {
+          "base": "true",
+          "kind": "required",
+          "parameter": "subject",
+          "scanned": "false"
+        }
+      ],
+      "path": "emailuser"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "showstrategykeys",
+          "scanned": null
+        }
+      ],
+      "path": "expandtemplates"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "tagfilter",
+          "scanned": "mw-add-media|mw-remove-media"
+        }
+      ],
+      "path": "feedcontributions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "inverttags",
+          "scanned": null
+        }
+      ],
+      "path": "feedrecentchanges"
+    },
+    {
+      "changes": [
+        {
+          "base": "true",
+          "kind": "flag:writerights",
+          "parameter": null,
+          "scanned": "false"
+        }
+      ],
+      "path": "login"
+    },
+    {
+      "changes": [
+        {
+          "base": "true",
+          "kind": "flag:writerights",
+          "parameter": null,
+          "scanned": "false"
+        }
+      ],
+      "path": "logout"
+    },
+    {
+      "changes": [
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "maxage",
+          "scanned": "min="
+        },
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "smaxage",
+          "scanned": "min="
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "variant",
+          "scanned": null
+        },
+        {
+          "base": "acquiretempusername",
+          "kind": "values-removed",
+          "parameter": "action",
+          "scanned": null
+        }
+      ],
+      "path": "main"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "global",
+          "scanned": null
+        }
+      ],
+      "path": "options"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "parsoid",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "showstrategykeys",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "usearticle",
+          "scanned": null
+        },
+        {
+          "base": "tocdata",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        },
+        {
+          "base": "apioutput|authentication-popup|fallback|json|minerva|vector-2022",
+          "kind": "values-removed",
+          "parameter": "useskin",
+          "scanned": null
+        }
+      ],
+      "path": "parse"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "contentformat-{slot}",
+          "scanned": null
+        }
+      ],
+      "path": "query+alldeletedrevisions"
+    },
+    {
+      "changes": [
+        {
+          "base": "thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+allimages"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "contentformat-{slot}",
+          "scanned": null
+        }
+      ],
+      "path": "query+allrevisions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "excludenamed",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "excludetemp",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "writeapi"
+        },
+        {
+          "base": "changeemail|confirmemail|linkpurge|logentryimport|mailpassword|renameuser|renderfile|renderfile-nonstandard|stashbasehtml|stashedit",
+          "kind": "values-removed",
+          "parameter": "rights",
+          "scanned": null
+        }
+      ],
+      "path": "query+allusers"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excluderights",
+          "scanned": "purge|writeapi"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "purge|writeapi"
+        },
+        {
+          "base": "logentryimport|renameuser",
+          "kind": "values-removed",
+          "parameter": "excluderights",
+          "scanned": null
+        },
+        {
+          "base": "logentryimport|renameuser",
+          "kind": "values-removed",
+          "parameter": "rights",
+          "scanned": null
+        }
+      ],
+      "path": "query+contributors"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "contentformat-{slot}",
+          "scanned": null
+        }
+      ],
+      "path": "query+deletedrevisions"
+    },
+    {
+      "changes": [
+        {
+          "base": "matrix",
+          "kind": "values-removed",
+          "parameter": "protocol",
+          "scanned": null
+        }
+      ],
+      "path": "query+extlinks"
+    },
+    {
+      "changes": [
+        {
+          "base": "matrix",
+          "kind": "values-removed",
+          "parameter": "protocol",
+          "scanned": null
+        }
+      ],
+      "path": "query+exturlusage"
+    },
+    {
+      "changes": [
+        {
+          "base": "thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+imageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "editintrocustom",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "editintroskip",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "editintrostyle",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "preloadcustom",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "preloadnewsection",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "preloadparams",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "testactionsautocreate",
+          "scanned": null
+        },
+        {
+          "base": "editintro|preloadcontent",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+info"
+    },
+    {
+      "changes": [
+        {
+          "base": "variantnames",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+languageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": "renameuser/renameuser",
+          "kind": "values-removed",
+          "parameter": "action",
+          "scanned": null
+        },
+        {
+          "base": "renameuser",
+          "kind": "values-removed",
+          "parameter": "type",
+          "scanned": null
+        }
+      ],
+      "path": "query+logevents"
+    },
+    {
+      "changes": [
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "offset",
+          "scanned": "min="
+        }
+      ],
+      "path": "query+prefixsearch"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "contentformat-{slot}",
+          "scanned": null
+        }
+      ],
+      "path": "query+revisions"
+    },
+    {
+      "changes": [
+        {
+          "base": "min=0",
+          "kind": "limit",
+          "parameter": "offset",
+          "scanned": "min="
+        }
+      ],
+      "path": "query+search"
+    },
+    {
+      "changes": [
+        {
+          "base": "autocreatetempuser|autopromote|autopromoteonce|clientlibraries",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+siteinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": "thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+stashimageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "iprange",
+          "scanned": null
+        }
+      ],
+      "path": "query+usercontribs"
+    },
+    {
+      "changes": [
+        {
+          "base": "cancreateaccount",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+userinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "lang",
+          "scanned": "ak"
+        },
+        {
+          "base": "aae|acf|acm|ann|apc|bdr|bew|bgc|blk|ccp|chn|cpx|cpx-hans|cpx-hant|crh-ro|dga|dua|efi|fat|fon|gaa|gcf|gld|gpe|gur|hak-hans|hak-hant|hak-latn|hno|hsn|iba|ibb|igl|isv-cyrl|isv-latn|kai|kea|kge|kjh|knc|ksw|kus|lua|mag|mnc|mnc-latn|mnc-mong|mos|mui|nan-hant|nan-latn-pehoeji|nan-latn-tailo|nit|nmz|nod|nog|nr|nup|nyn|nyo|pcm|rki|rsk|rut|ryu|se-fi|se-no|se-se|sh-cyrl|sh-latn|sms|sro|syl|tdd|tig|tok|ttj|vmw|wal|wuu-hans|wuu-hant|yrl|yue-hans|yue-hant",
+          "kind": "values-removed",
+          "parameter": "lang",
+          "scanned": null
+        }
+      ],
+      "path": "setpagelanguage"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "watchuser",
+          "scanned": null
+        }
+      ],
+      "path": "unblock"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "undeletetalk",
+          "scanned": null
+        }
+      ],
+      "path": "undelete"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "watchuser",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "add",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "remove",
+          "scanned": "oracle"
+        }
+      ],
+      "path": "userrights"
+    }
+  ],
+  "failures": [],
+  "library": [
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "delete",
+      "parameter": "deletetalk",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "edit",
+      "parameter": "returnto",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "edit",
+      "parameter": "returntoanchor",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "edit",
+      "parameter": "returntoquery",
+      "value": null
+    },
+    {
+      "detail": "judged from the diff alone: the scan sends no write",
+      "kind": "write-parameter-missing",
+      "labels": [],
+      "module": "undelete",
+      "parameter": "undeletetalk",
+      "value": null
+    }
+  ],
+  "mediawiki": "1.37.6",
+  "removed": [
+    "acquiretempusername"
+  ],
+  "unreadable": [],
+  "version": "1.37"
+}

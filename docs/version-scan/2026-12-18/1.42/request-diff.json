@@ -1,0 +1,188 @@
+{
+  "added": [],
+  "changed": [
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "global",
+          "scanned": null
+        }
+      ],
+      "path": "options"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "usearticle",
+          "scanned": null
+        },
+        {
+          "base": "tocdata",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        },
+        {
+          "base": "authentication-popup|json",
+          "kind": "values-removed",
+          "parameter": "useskin",
+          "scanned": null
+        }
+      ],
+      "path": "parse"
+    },
+    {
+      "changes": [
+        {
+          "base": "thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+allimages"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "excludenamed",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-removed",
+          "parameter": "excludetemp",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "writeapi"
+        },
+        {
+          "base": "logentryimport",
+          "kind": "values-removed",
+          "parameter": "rights",
+          "scanned": null
+        }
+      ],
+      "path": "query+allusers"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excluderights",
+          "scanned": "writeapi"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "writeapi"
+        },
+        {
+          "base": "logentryimport",
+          "kind": "values-removed",
+          "parameter": "excluderights",
+          "scanned": null
+        },
+        {
+          "base": "logentryimport",
+          "kind": "values-removed",
+          "parameter": "rights",
+          "scanned": null
+        }
+      ],
+      "path": "query+contributors"
+    },
+    {
+      "changes": [
+        {
+          "base": "thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+imageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": "thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+stashimageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": "acf|apc|bgc|ccp|dua|hak-hans|hak-hant|hak-latn|iba|isv-cyrl|isv-latn|knc|lua|mnc-latn|mui|nan-hant|nan-latn-pehoeji|nan-latn-tailo|nr|nup|tig",
+          "kind": "values-removed",
+          "parameter": "lang",
+          "scanned": null
+        }
+      ],
+      "path": "setpagelanguage"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "add",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "remove",
+          "scanned": "oracle"
+        }
+      ],
+      "path": "userrights"
+    }
+  ],
+  "failures": [],
+  "library": [],
+  "mediawiki": "1.42.7",
+  "removed": [],
+  "unreadable": [],
+  "version": "1.42"
+}

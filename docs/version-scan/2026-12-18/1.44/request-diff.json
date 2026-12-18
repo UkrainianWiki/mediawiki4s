@@ -1,0 +1,244 @@
+{
+  "added": [
+    "query+codexicons"
+  ],
+  "changed": [
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "id",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "newblock",
+          "scanned": null
+        }
+      ],
+      "path": "block"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "tagfilter",
+          "scanned": "mw-recreated"
+        }
+      ],
+      "path": "feedcontributions"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "crossorigin",
+          "scanned": null
+        }
+      ],
+      "path": "main"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "querymodules",
+          "scanned": "codexicons"
+        }
+      ],
+      "path": "paraminfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "list",
+          "scanned": "codexicons"
+        }
+      ],
+      "path": "query"
+    },
+    {
+      "changes": [
+        {
+          "base": "thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+allimages"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "interwiki|renameuser-global"
+        }
+      ],
+      "path": "query+allusers"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "prop",
+          "scanned": "parsedreason"
+        }
+      ],
+      "path": "query+blocks"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excludegroup",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "excluderights",
+          "scanned": "interwiki|renameuser-global"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "group",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "rights",
+          "scanned": "interwiki|renameuser-global"
+        }
+      ],
+      "path": "query+contributors"
+    },
+    {
+      "changes": [
+        {
+          "base": "thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+imageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "action",
+          "scanned": "interwiki/iw_add|interwiki/iw_delete|interwiki/iw_edit"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "type",
+          "scanned": "interwiki"
+        }
+      ],
+      "path": "query+logevents"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "contentmodel",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "maxsize",
+          "scanned": null
+        },
+        {
+          "base": null,
+          "kind": "parameter-added",
+          "parameter": "minsize",
+          "scanned": null
+        }
+      ],
+      "path": "query+random"
+    },
+    {
+      "changes": [
+        {
+          "base": "thumburls",
+          "kind": "values-removed",
+          "parameter": "prop",
+          "scanned": null
+        }
+      ],
+      "path": "query+stashimageinfo"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "lang",
+          "scanned": "bug-bugi|cdo-hant|cdo-latn|cop|fvr|hke|hoc-latn|ljp|no|pap-aw|wlx"
+        },
+        {
+          "base": "na",
+          "kind": "values-removed",
+          "parameter": "lang",
+          "scanned": null
+        }
+      ],
+      "path": "setpagelanguage"
+    },
+    {
+      "changes": [
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "add",
+          "scanned": "oracle"
+        },
+        {
+          "base": null,
+          "kind": "values-added",
+          "parameter": "remove",
+          "scanned": "oracle"
+        }
+      ],
+      "path": "userrights"
+    }
+  ],
+  "failures": [],
+  "library": [],
+  "mediawiki": "1.44.6",
+  "removed": [],
+  "unreadable": [],
+  "version": "1.44"
+}

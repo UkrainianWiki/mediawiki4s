@@ -1,0 +1,6353 @@
+{
+  "mediawiki": "1.45.9",
+  "results": [
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "comment hidden against user hidden",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted page against deleted text hidden",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "deleted text hidden against deleted page",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "ordinary reversed",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "suppressed against text hidden",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text as the from side",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "text as the to side",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "text hidden against suppressed",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "body",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "diffsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromcommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromns",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromrevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromsize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromsuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromtexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromtimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromtitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromuser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromuserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "fromuserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "next",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "prev",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "toarchive",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "tocomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "tocommenthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "toid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "tons",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "toparsedcomment",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "torevid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "tosize",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "tosuppressed",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "totexthidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "totimestamp",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "totitle",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "touser",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "touserhidden",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "user hidden against comment hidden",
+      "label": "touserid",
+      "legacyWarnings": [],
+      "module": "compare",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "ttl",
+      "legacyWarnings": [],
+      "module": "expandtemplates",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "volatile",
+      "legacyWarnings": [],
+      "module": "expandtemplates",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "wikitext",
+      "legacyWarnings": [],
+      "module": "expandtemplates",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "paraminfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "categories",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "displaytitle",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "externallinks",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "images",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "links",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "pageid",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parsewarnings",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "revid",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "templates",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "text",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "textdeleted",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "textsuppressed",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "title",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "wikitext",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "oldid of suppressed",
+      "label": "textdeleted",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "oldid of suppressed",
+      "label": "textsuppressed",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "oldid of text hidden",
+      "label": "textdeleted",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "nosuchrevid"
+      ],
+      "detail": null,
+      "form": "oldid of text hidden",
+      "label": "textsuppressed",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "categories",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "displaytitle",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "externallinks",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "images",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "links",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "pageid",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "parsewarnings",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "revid",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "templates",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "text",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "textdeleted",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "textsuppressed",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "title",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "wikitext",
+      "label": "wikitext",
+      "legacyWarnings": [],
+      "module": "parse",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "anon",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "bytes",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "comment",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "commenthidden",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "content",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "minor",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parentid",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "parsedcomment",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "revid",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sha1",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sha1hidden",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "slots",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "suppressed",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "tags",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "temp",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "texthidden",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "unregistered",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "user",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userhidden",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "anon",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "bytes",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "comment",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "commenthidden",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "content",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "minor",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "parentid",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "parsedcomment",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "revid",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "sha1",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "sha1hidden",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "slots",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "suppressed",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "tags",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "temp",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "texthidden",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "unregistered",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "user",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "userhidden",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "the run's prefix",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+alldeletedrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+allpages",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "anon",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "bytes",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "comment",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "commenthidden",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "content",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "minor",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parentid",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parsedcomment",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "revid",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sha1",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sha1hidden",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "slots",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "suppressed",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "tags",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "temp",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "texthidden",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "unregistered",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "user",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userhidden",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+allrevisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "active",
+      "label": "active",
+      "legacyWarnings": [],
+      "module": "query+allusers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "block",
+      "legacyWarnings": [],
+      "module": "query+allusers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "editcount",
+      "legacyWarnings": [],
+      "module": "query+allusers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "groups",
+      "legacyWarnings": [],
+      "module": "query+allusers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "implicitgroups",
+      "legacyWarnings": [],
+      "module": "query+allusers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "name",
+      "legacyWarnings": [],
+      "module": "query+allusers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "registration",
+      "legacyWarnings": [],
+      "module": "query+allusers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "rights",
+      "legacyWarnings": [],
+      "module": "query+allusers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+allusers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+backlinks",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "throughRedirects",
+      "label": "throughRedirects",
+      "legacyWarnings": [],
+      "module": "query+backlinks",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "hidden",
+      "legacyWarnings": [],
+      "module": "query+categories",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "ns",
+      "legacyWarnings": [],
+      "module": "query+categories",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sortkey",
+      "legacyWarnings": [],
+      "module": "query+categories",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sortkeyprefix",
+      "legacyWarnings": [],
+      "module": "query+categories",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+categories",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "title",
+      "legacyWarnings": [],
+      "module": "query+categories",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+categoryinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+categorymembers",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+embeddedin",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "anon",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "archivename",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "bitdepth",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "bytes",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "canonicaltitle",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "comment",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "commenthidden",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "commonmetadata",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "descriptionshorturl",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "descriptionurl",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "extmetadata",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "filehidden",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "height",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "mediatype",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "metadata",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "mime",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parsedcomment",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sha1",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "temp",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "thumbheight",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "thumbmime",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "thumburl",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "thumbwidth",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "unregistered",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "uploadwarning",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "url",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "user",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userhidden",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "width",
+      "legacyWarnings": [],
+      "module": "query+imageinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+images",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "canonicalurl",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "contentmodel",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "displaytitle",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "editurl",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "fullurl",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "lastrevid",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "length",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "newpage",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "pagelanguage",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "protection",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "redirect",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "restrictiontypes",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "talkid",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "touched",
+      "legacyWarnings": [],
+      "module": "query+info",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "autonym",
+      "legacyWarnings": [],
+      "module": "query+langlinks",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "lang",
+      "legacyWarnings": [],
+      "module": "query+langlinks",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "langname",
+      "legacyWarnings": [],
+      "module": "query+langlinks",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "title",
+      "legacyWarnings": [],
+      "module": "query+langlinks",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "url",
+      "legacyWarnings": [],
+      "module": "query+langlinks",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+links",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "action",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "actionhidden",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "anon",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "comment",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "commenthidden",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "logid",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "logpage",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "logtype",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "ns",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "pageid",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "params",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parsedcomment",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "revid",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "suppressed",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "tags",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "temp",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "title",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "user",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userhidden",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+logevents",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "actionhidden",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "anon",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "autopatrolled",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "bot",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "changetype",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "comment",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "commenthidden",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "logaction",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "logid",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "logparams",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "logtype",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "minor",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "newlen",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "newpage",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "ns",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "old_revid",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "oldlen",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "pageid",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parsedcomment",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "patrolled",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "rcid",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "redirect",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "revid",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sha1",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sha1hidden",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "suppressed",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "tags",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "temp",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "title",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [
+        "permissiondenied"
+      ],
+      "detail": null,
+      "form": "main",
+      "label": "unpatrolled",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "refused"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "user",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userhidden",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+recentchanges",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "anon",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "bytes",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "comment",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "commenthidden",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "content",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "minor",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parentid",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parsedcomment",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "revid",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sha1",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sha1hidden",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "slots",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "suppressed",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "tags",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "temp",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "texthidden",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "unregistered",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "user",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userhidden",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+revisions",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "answers",
+      "label": "answers",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "bytes",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "categorysnippet",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "extensiondata",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "isfilematch",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "ns",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "pageid",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "redirectsnippet",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "redirecttitle",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sectionsnippet",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sectiontitle",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "snippet",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "title",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "titlesnippet",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "wordcount",
+      "legacyWarnings": [],
+      "module": "query+search",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+siteinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+templates",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "bytes",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "comment",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "commenthidden",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "minor",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "newpage",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "ns",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "pageid",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "parentid",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "revid",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "sizediff",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "tags",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "timestamp",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "title",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "top",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "user",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+usercontribs",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "row",
+      "legacyWarnings": [],
+      "module": "query+userinfo",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "block",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "editcount",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "emailable",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "gender",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "groups",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "implicitgroups",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "name",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "registration",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "rights",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    },
+    {
+      "codes": [],
+      "detail": null,
+      "form": "main",
+      "label": "userid",
+      "legacyWarnings": [],
+      "module": "query+users",
+      "outcome": "accepted"
+    }
+  ],
+  "version": "1.45"
+}
