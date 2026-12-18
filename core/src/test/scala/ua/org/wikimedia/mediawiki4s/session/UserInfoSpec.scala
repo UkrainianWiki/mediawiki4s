@@ -65,6 +65,16 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
     user.rateLimits shouldBe Map.empty
   }
 
+  it should "skip a rate limit without numeric hits and seconds and keep the others" in {
+    val user = UserInfo.decode(
+      response(
+        """{"query":{"userinfo":{"id":2,"name":"ExampleUser","ratelimits":{"edit":{"user":{"hits":90,"seconds":60},"newbie":{"hits":8}},"move":{"user":{"hits":"x","seconds":60}}}}}}"""
+      )
+    )
+    user.rateLimits.get("edit") shouldBe Some(Map("user" -> RateLimit(90, 60)))
+    user.rateLimits.get("move").forall(_.isEmpty) shouldBe true
+  }
+
   it should "fail without userinfo, an id or a name" in {
     for json <- Seq(
         """{"query":{}}""",

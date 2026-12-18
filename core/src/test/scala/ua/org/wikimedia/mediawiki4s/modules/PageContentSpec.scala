@@ -197,6 +197,27 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     (r.wikitext, r.ttl, r.volatile) shouldBe (("03:04", Some(3600L), true))
   }
 
+  it should "read an answer the server writes as an empty array, ttl alone on a cacheable text" in {
+    val r = run(
+      ExpandTemplates(ExpandTemplates.ttl, ExpandTemplatesParams("plain")),
+      "action" -> "expandtemplates",
+      "prop" -> "ttl",
+      "text" -> "plain"
+    )(fixture("expandtemplates-ttl-empty"))
+    r.ttl shouldBe None
+  }
+
+  it should "still refuse an answer that is an array with items" in {
+    intercept[DecodeError](
+      run(
+        ExpandTemplates(ExpandTemplates.ttl, ExpandTemplatesParams("plain")),
+        "action" -> "expandtemplates",
+        "prop" -> "ttl",
+        "text" -> "plain"
+      )(Reply.json("""{"expandtemplates":[3600]}"""))
+    ).getMessage should include("not an object")
+  }
+
   it should "select the wikitext for a text alone, and ignore a prop set in the params" in {
     ExpandTemplates("x").request shouldBe ApiRequest(
       "expandtemplates",
@@ -307,6 +328,29 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     (r.fromid, r.fromrevid, r.fromtexthidden, r.fromarchive) shouldBe
       ((None, Some(5001L), true, true))
     (r.toid, r.toarchive, r.body) shouldBe ((Some(101L), false, ""))
+  }
+
+  it should "read an answer the server writes as an empty array, rel alone with no neighbour" in {
+    val r = run(
+      Compare(Compare.rel, CompareParams().fromrev(5001L).torev(5002L)),
+      "action" -> "compare",
+      "prop" -> "rel",
+      "fromrev" -> "5001",
+      "torev" -> "5002"
+    )(fixture("compare-rel-empty"))
+    (r.prev, r.next) shouldBe ((None, None))
+  }
+
+  it should "still refuse an answer that is an array with items" in {
+    intercept[DecodeError](
+      run(
+        Compare(Compare.rel, CompareParams().fromrev(5001L).torev(5002L)),
+        "action" -> "compare",
+        "prop" -> "rel",
+        "fromrev" -> "5001",
+        "torev" -> "5002"
+      )(Reply.json("""{"compare":[5000]}"""))
+    ).getMessage should include("not an object")
   }
 
   it should "send the default selection for two revisions" in {

@@ -22,6 +22,7 @@ import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.record.Visibility
 
 import BindingSupport.SelectedRows
+import BindingSupport.mainSlot
 import BindingSupport.objectOf
 import BindingSupport.propParameter
 import BindingSupport.sized
@@ -98,16 +99,25 @@ object Revisions:
   val sha1hidden: Fields["sha1hidden" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("sha1hidden", Gate.anyOf("sha1"))
 
-  /** The size in bytes. */
-  val size: Fields["bytes" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optional[Long]("bytes", Gate.anyOf("size"), "size")
+  /** The size in bytes. The server sends `size` for every revision when `size` is requested, a
+    * revision whose text is hidden or deleted included (the size is not a hidden part), and 0 when
+    * the size cannot be read (`ApiQueryRevisionsBase::extractRevisionInfo` catches the
+    * `RevisionAccessException`), so a revision without it fails to decode. That 0 cannot be told
+    * apart from the size of an empty revision, so [[toRecord]] gives `Some(0)` for both.
+    */
+  val size: Fields["bytes" *: EmptyTuple, Long *: EmptyTuple] =
+    required[Long]("bytes", Gate.anyOf("size"), "size")
 
   /** Whether the edit is marked minor. */
   val flags: Fields["minor" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag("minor", Gate.anyOf("flags"))
 
-  val tags: Fields["tags" *: EmptyTuple, Option[Vector[String]] *: EmptyTuple] =
-    optional[Vector[String]]("tags")
+  /** The change tags, empty when there are none. The server sends `tags` for every revision when
+    * `tags` is requested, `[]` when the revision has none
+    * (`ApiQueryRevisionsBase::extractRevisionInfo`), so a revision without it fails to decode.
+    */
+  val tags: Fields["tags" *: EmptyTuple, Vector[String] *: EmptyTuple] =
+    required[Vector[String]]("tags")
 
   /** The content of the main slot; `None` when it is hidden or missing. */
   val content: Fields["content" *: EmptyTuple, Option[String] *: EmptyTuple] =
@@ -124,13 +134,15 @@ object Revisions:
   /** Some part of the revision is suppressed (`suppressed`), not merely deleted. The server sends
     * `true` only when it also sent a hidden flag (`userhidden`, `commenthidden`, `sha1hidden` or
     * `texthidden`) for a prop that was requested, and the revision is restricted
-    * (`ApiQueryRevisionsBase::extractRevisionInfo`); it never sends `false`, so a revision without
-    * it reads `false` and the field is never absent. Selected alone it asks for `user`.
+    * (`ApiQueryRevisionsBase::extractRevisionInfo`): `anyHidden` is set by `user`, `userid`,
+    * `sha1`, `comment` and `parsedcomment` when their part is deleted, and by `content` or
+    * `slotsha1` when the text is deleted. It never sends `false`, so a revision without it reads
+    * `false` and the field is never absent. Selected alone it asks for `user`.
     */
   val suppressed: Fields["suppressed" *: EmptyTuple, Boolean *: EmptyTuple] =
     flag(
       "suppressed",
-      Gate.anyOf("user", "userid", "sha1", "comment", "parsedcomment", "content")
+      Gate.anyOf("user", "userid", "sha1", "slotsha1", "comment", "parsedcomment", "content")
     )
 
   /** Every slot that was sent, by role; empty when there are none. All roles need
@@ -145,8 +157,8 @@ object Revisions:
       "anon" *: "temp" *: "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
       "minor" *: EmptyTuple,
     Long *: Option[Long] *: Instant *: Option[String] *: Option[Long] *: Boolean *: Boolean *:
-      Boolean *: Boolean *: Option[String] *: Boolean *: Option[Long] *: Option[String] *:
-      Boolean *: Boolean *: EmptyTuple
+      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *: Boolean *:
+      Boolean *: EmptyTuple
   ] =
     ids ++ timestamp ++ user ++ userid ++ unregistered ++ userhidden ++ anon ++ temp ++ comment ++
       commenthidden ++ size ++ sha1 ++ sha1hidden ++ flags
@@ -157,8 +169,8 @@ object Revisions:
       "anon" *: "temp" *: "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
       "minor" *: "content" *: "slots" *: EmptyTuple,
     Long *: Option[Long] *: Instant *: Option[String] *: Option[Long] *: Boolean *: Boolean *:
-      Boolean *: Boolean *: Option[String] *: Boolean *: Option[Long] *: Option[String] *:
-      Boolean *: Boolean *: Option[String] *: Map[String, RevisionSlot] *: EmptyTuple
+      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *: Boolean *:
+      Boolean *: Option[String] *: Map[String, RevisionSlot] *: EmptyTuple
   ] =
     recordFields ++ content ++ slots
 
@@ -175,7 +187,7 @@ object Revisions:
       row.userhidden,
       row.comment,
       row.commenthidden,
-      row.bytes,
+      Some(row.bytes),
       row.sha1,
       row.sha1hidden,
       row.minor,
@@ -198,7 +210,7 @@ object Revisions:
       row.userhidden,
       row.comment,
       row.commenthidden,
-      row.bytes,
+      Some(row.bytes),
       row.sha1,
       row.sha1hidden,
       row.minor,
@@ -304,7 +316,7 @@ object Revisions:
     EnumerationOnly.find(params.contains).foreach { name =>
       throw IllegalArgumentException(s"$name pages one page's history: use Revisions.history")
     }
-    wire(fields, params, params.toParams)
+    wire(fields, params.toParams)
 
   private def historyOf[N <: Tuple, V <: Tuple](
       target: (String, ParamValue),
@@ -348,7 +360,7 @@ object Revisions:
       params: RevisionsParams
   ): ApiRequest =
     val own = sized(RevisionsParams.meta, params.toParams)
-    ApiRequest("query", Vector("prop" -> Single("revisions"), target) ++ wire(fields, params, own))
+    ApiRequest("query", Vector("prop" -> Single("revisions"), target) ++ wire(fields, own))
 
   /** The page objects of an answer; an absent `query` or `pages` means none. */
   private def pagesIn(response: ApiResponse): Vector[ujson.Value] =
@@ -359,13 +371,9 @@ object Revisions:
     */
   private def wire(
       fields: Fields[?, ?],
-      params: RevisionsParams,
       own: Vector[(String, ParamValue)]
   ): Vector[(String, ParamValue)] =
-    val slots = Option.when(fields.values("content") && !params.contains("rvslots"))(
-      "rvslots" -> Multi(Seq("main"))
-    )
-    propParameter(RevisionsParams.meta, fields, own) ++ slots
+    propParameter(RevisionsParams.meta, fields, own) ++ mainSlot(RevisionsParams.meta, fields, own)
 
   /** `mainSlot` is `None` when no content was selected, `Some(None)` when no main slot was sent. */
   private def revisionRecord(

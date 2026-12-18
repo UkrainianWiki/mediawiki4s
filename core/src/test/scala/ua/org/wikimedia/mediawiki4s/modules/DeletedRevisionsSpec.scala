@@ -2,9 +2,10 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.{DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
@@ -45,6 +46,11 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     (Revisions.suppressed ++ Revisions.comment).values shouldBe Set("comment")
   }
 
+  it should "take slotsha1 as a prop that brings suppressed, as the server does" in {
+    val slotSha1Flag = Fields.flag("slotsha1hidden", Gate.anyOf("slotsha1"))
+    (slotSha1Flag ++ Revisions.suppressed).values shouldBe Set("slotsha1")
+  }
+
   "AllDeletedRevisions" should "group deleted revisions by page" in {
     val backend = ScriptedBackend.sync(
       Step.api(
@@ -60,6 +66,48 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     wiki.pager(AllDeletedRevisions.byUser("ExampleUser", fields)).all shouldBe Vector(
       DeletedPage(None, 0, "Example page", Vector((7101L, None, Some("Example summary"))))
     )
+    backend.assertExhausted()
+  }
+
+  it should "fail with DecodeError when a page lacks its title" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "alldeletedrevisions",
+        "adruser" -> "ExampleUser",
+        "adrprop" -> "ids",
+        "adrlimit" -> "max"
+      )(
+        Reply.json(
+          """{"batchcomplete":true,"query":{"alldeletedrevisions":[{"pageid":0,"ns":0,"revisions":[{"revid":7101,"parentid":0}]}]}}"""
+        )
+      )
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    intercept[DecodeError](
+      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)).all
+    ).getMessage should include("key title is absent")
+    backend.assertExhausted()
+  }
+
+  it should "fail with DecodeError when a page lacks its namespace" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "alldeletedrevisions",
+        "adruser" -> "ExampleUser",
+        "adrprop" -> "ids",
+        "adrlimit" -> "max"
+      )(
+        Reply.json(
+          """{"batchcomplete":true,"query":{"alldeletedrevisions":[{"pageid":0,"title":"Example page","revisions":[{"revid":7101,"parentid":0}]}]}}"""
+        )
+      )
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    intercept[DecodeError](
+      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)).all
+    ).getMessage should include("key ns is absent")
     backend.assertExhausted()
   }
 
@@ -80,6 +128,45 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
       .pager(AllDeletedRevisions.ofPage(2, "User:ExampleUser", Revisions.ids))
       .all should have size 1
     backend.assertExhausted()
+  }
+
+  it should "send adrslots=main with content, and read the content from slots.main" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "alldeletedrevisions",
+        "adruser" -> "ExampleUser",
+        "adrprop" -> "content|ids",
+        "adrslots" -> "main",
+        "adrlimit" -> "max"
+      )(reply("alldeletedrevisions-content"))
+    )
+    val wiki = Wiki(TestWiki.config, backend)
+    val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden
+    val rows =
+      wiki.pager(AllDeletedRevisions.byUser("ExampleUser", fields)).all.flatMap(_.revisions)
+    rows.map(row => (row.revid, row.content, row.texthidden)) shouldBe Vector(
+      (7102L, Some("Example deleted text"), false),
+      (7101L, None, true)
+    )
+    backend.assertExhausted()
+  }
+
+  it should "send adrslots=main from every entry point whose selection needs slot data" in {
+    val main = Some(ParamValue.Multi(Seq("main")))
+    def slotsOf(module: ListModule[?]) = module.params.toMap.get("adrslots")
+    slotsOf(AllDeletedRevisions.byUser("ExampleUser", Revisions.content)) shouldBe main
+    slotsOf(AllDeletedRevisions.ofPage(2, "User:ExampleUser", Revisions.texthidden)) shouldBe main
+    slotsOf(
+      AllDeletedRevisions(Revisions.slots, AllDeletedRevisionsParams().user("ExampleUser"))
+    ) shouldBe main
+    slotsOf(AllDeletedRevisions.byUser("ExampleUser", Revisions.ids)) shouldBe None
+    slotsOf(
+      AllDeletedRevisions(
+        Revisions.content,
+        AllDeletedRevisionsParams().user("ExampleUser").slotsAll()
+      )
+    ) shouldBe Some(ParamValue.Single("*"))
   }
 
   it should "keep a title's own colon after a namespace prefix" in {

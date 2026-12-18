@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.typeCheckErrors
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
+import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.PagedCall
 import ua.org.wikimedia.mediawiki4s.model.RevisionSlot
 import ua.org.wikimedia.mediawiki4s.query.{PropModule, QueryTestKit}
@@ -212,6 +212,51 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  private val sizeAndTags = Revisions.ids ++ Revisions.size ++ Revisions.tags
+
+  private def sizeAndTagsStep(revision: String) =
+    Step.api(
+      "action" -> "query",
+      "prop" -> "revisions",
+      "rvprop" -> "ids|size|tags",
+      "titles" -> "A"
+    )(
+      Reply.json(
+        s"""{"batchcomplete":true,"query":{"pages":[{"pageid":7,"ns":0,"title":"A","revisions":[$revision]}]}}"""
+      )
+    )
+
+  private def sizeAndTagsOf(revision: String) =
+    val (backend, wiki) = setup(sizeAndTagsStep(revision))
+    val pages = wiki.query.titles(Seq("A")).prop(Revisions(sizeAndTags)).pages.all
+    backend.assertExhausted()
+    pages
+
+  it should "read size and tags as plain values, no tags as an empty list" in {
+    sizeAndTagsOf(
+      """{"revid":2002,"parentid":2001,"size":42,"tags":["mw-undo","mw-reverted"]}"""
+    ) match
+      case Vector(Found(_, _, _, p, _)) =>
+        val r = p.revisions.head
+        (r.revid, r.bytes, r.tags) shouldBe (2002L, 42L, Vector("mw-undo", "mw-reverted"))
+      case other => fail(s"not one found page: $other")
+    sizeAndTagsOf("""{"revid":2003,"parentid":2002,"size":0,"tags":[]}""") match
+      case Vector(Found(_, _, _, p, _)) =>
+        (p.revisions.head.bytes, p.revisions.head.tags) shouldBe (0L, Vector.empty)
+      case other => fail(s"not one found page: $other")
+  }
+
+  it should "fail with DecodeError when a revision lacks size or tags" in {
+    intercept[DecodeError](
+      sizeAndTagsOf("""{"revid":2002,"parentid":2001,"tags":[]}""")
+    ).getMessage should
+      include("key size is absent")
+    intercept[DecodeError](
+      sizeAndTagsOf("""{"revid":2002,"parentid":2001,"size":42}""")
+    ).getMessage should
+      include("key tags is absent")
+  }
+
   it should "refuse a limit on a prop inside F" in {
     val (backend, wiki) = setup()
     val pager = wiki.query.titles(Seq("A")).prop(Revisions(meta, RevisionsParams().limit(5))).pages
@@ -304,9 +349,9 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
           userhidden: Boolean,
           anon: Boolean,
           commenthidden: Boolean,
-          bytes: Option[Long],
+          bytes: Long,
           minor: Boolean,
-          tags: Option[Vector[String]],
+          tags: Vector[String],
           content: Option[String],
           slots: Map[String, RevisionSlot]
       )

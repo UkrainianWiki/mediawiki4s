@@ -61,6 +61,17 @@ object ContainerWiki:
   val PatrollerUserVariable = "MEDIAWIKI4S_CONTAINER_PATROLLER_USER"
   val PatrollerPasswordVariable = "MEDIAWIKI4S_CONTAINER_PATROLLER_PASSWORD"
 
+  /** The variables of the response oracle's own accounts `setup.sh` creates: `ExampleOracle`, which
+    * edits, `ExampleOracleBlocked`, which the oracle blocks, and `ExampleOracleHidden`, which it
+    * blocks with the name hidden.
+    */
+  val OracleUserVariable = "MEDIAWIKI4S_CONTAINER_ORACLE_USER"
+  val OraclePasswordVariable = "MEDIAWIKI4S_CONTAINER_ORACLE_PASSWORD"
+  val OracleBlockedUserVariable = "MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_USER"
+  val OracleBlockedPasswordVariable = "MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_PASSWORD"
+  val OracleHiddenUserVariable = "MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_USER"
+  val OracleHiddenPasswordVariable = "MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_PASSWORD"
+
   private def botPassword(
       userVariable: String,
       passwordVariable: String
@@ -78,6 +89,17 @@ object ContainerWiki:
   /** The sysop `ExamplePatroller`. */
   def patroller: Credentials.BotPassword =
     botPassword(PatrollerUserVariable, PatrollerPasswordVariable)
+
+  /** The oracle's editing account `ExampleOracle`, which has no rights beyond a user's. */
+  def oracle: Credentials.BotPassword = botPassword(OracleUserVariable, OraclePasswordVariable)
+
+  /** The oracle's account `ExampleOracleBlocked`, which the seeding blocks. */
+  def oracleBlocked: Credentials.BotPassword =
+    botPassword(OracleBlockedUserVariable, OracleBlockedPasswordVariable)
+
+  /** The oracle's account `ExampleOracleHidden`, which the seeding blocks with the name hidden. */
+  def oracleHidden: Credentials.BotPassword =
+    botPassword(OracleHiddenUserVariable, OracleHiddenPasswordVariable)
 
   /** The container's main account and its password, for `clientlogin`, from the environment; an
     * `IllegalStateException` names a variable that is unset or blank, never a value. Log in with it

@@ -3,13 +3,13 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.model.PageRevisions
 import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
 import ua.org.wikimedia.mediawiki4s.query.ListModule
 import ua.org.wikimedia.mediawiki4s.query.RowOf
 
+import BindingSupport.mainSlot
 import BindingSupport.objectOf
 import BindingSupport.propGenerator
 import BindingSupport.propParameter
@@ -58,13 +58,8 @@ object AllRevisions:
       params: AllRevisionsParams
   ): ListModule[PageRevisions[RowOf[N, V]]] & GeneratorModule =
     val meta = AllRevisionsParams.meta
-    val slots = wireName(meta, "slots")
     def own = sized(meta, params.toParams)
-    def listParams =
-      val content = Option.when(fields.values(Content) && !params.contains(slots))(
-        slots -> Multi(Seq(MainSlot))
-      )
-      propParameter(meta, fields, own) ++ content
+    def listParams = propParameter(meta, fields, own) ++ mainSlot(meta, fields, own)
     val list = ListModule(meta.name, listParams) { item =>
       val page = objectOf(item, meta.name)
       PageRevisions(
@@ -89,7 +84,3 @@ object AllRevisions:
       fields: Fields[N, V]
   ): ListModule[PageRevisions[RowOf[N, V]]] & GeneratorModule =
     apply(fields, AllRevisionsParams().user(user))
-
-  /** The prop value that brings a revision's content, and the slot it is read from. */
-  private val Content = "content"
-  private val MainSlot = "main"

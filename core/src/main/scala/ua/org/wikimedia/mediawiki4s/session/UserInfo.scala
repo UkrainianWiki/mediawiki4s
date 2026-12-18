@@ -54,6 +54,10 @@ object UserInfo:
   /** Reads `query.userinfo`. `id` and `name` are required; absent groups or rights are empty; rate
     * limits that are not an object are none, and a limit without numeric `hits` and `seconds` is
     * skipped.
+    *
+    * The rate limits are read leniently on purpose, although `ApiQueryUserInfo::getRateLimits`
+    * always sends `hits` and `seconds` for every limit it lists: this decoder runs on every login
+    * and every `userInfo`, so one malformed limit must not break the session.
     */
   private[mediawiki4s] def decode(response: ApiResponse): UserInfo =
     def missing(what: String): Nothing =

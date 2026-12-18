@@ -1,0 +1,116 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
+
+import ua.org.wikimedia.mediawiki4s.api.ApiCall
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.api.PagedCall
+import ua.org.wikimedia.mediawiki4s.query.Fields
+import ua.org.wikimedia.mediawiki4s.query.Gate
+import ua.org.wikimedia.mediawiki4s.query.PropModule
+
+/** One claim of a binding: one field (or a fixed row's whole model), the request that selects it,
+  * and the binding's own decoder applied to a whole answer body.
+  *
+  * @param withAllValues
+  *   whether the module's AllValues answers are samples of the unit beside its own: true for a unit
+  *   of the binding's main form, whose decoder reads them; false for another entry point of the
+  *   binding (`AllUsers.active`, `Search.answers`), whose decoder expects its own request's answer
+  * @param form
+  *   which of its module's requests the unit is asked in: [[Shape.MainForm]], or the name of
+  *   another form (a side of `compare` given as a text, an entry point); its answers' shape is
+  *   `Shape.Unit(label, form)`
+  */
+final case class ClaimUnit(
+    module: String,
+    label: String,
+    gate: Option[Gate],
+    request: ApiRequest,
+    decode: ujson.Value => Any,
+    withAllValues: Boolean,
+    form: String = Shape.MainForm
+)
+
+object ClaimUnit:
+
+  /** A unit of the binding's main form, which also takes the AllValues answers. */
+  def apply(
+      module: String,
+      label: String,
+      gate: Option[Gate],
+      request: ApiRequest,
+      decode: ujson.Value => Any
+  ): ClaimUnit = ClaimUnit(module, label, gate, request, decode, withAllValues = true)
+
+object Claims:
+
+  /** The label of a fixed row's unit, which claims the whole model. */
+  val Row: String = "row"
+
+  /** The selections of a binding that combine others: their fields are claimed by the others. */
+  val Composites: Set[String] = Set("default", "recordFields")
+
+  /** One single-field selection per field of `fields`, in order. */
+  def labels[N <: Tuple, V <: Tuple](fields: Fields[N, V]): Vector[Fields[Tuple, Tuple]] =
+    fields.specs.map(spec => new Fields[Tuple, Tuple](Vector(spec)))
+
+  def gate(single: Fields[Tuple, Tuple]): Gate = only(single).gate
+
+  def label(single: Fields[Tuple, Tuple]): String = only(single).label
+
+  /** The public `Fields` values of a binding object (zero-argument methods returning Fields), in
+    * the order of their names, split into single fields, skipping the names in `composites`. One
+    * single field is kept per distinct label and gate: the same label under another gate (a
+    * `sitelinks` and a `sitelinks/urls` selection) is a claim of its own, and of exact duplicates
+    * the first by method name is kept.
+    */
+  def selections(binding: AnyRef, composites: Set[String]): Vector[Fields[Tuple, Tuple]] =
+    val singles = binding.getClass.getMethods.toVector
+      .filter(isSelection(_, composites))
+      .sortBy(_.getName)
+      .flatMap { method =>
+        method.invoke(binding) match
+          case fields: Fields[?, ?] => labels(fields)
+          case _                    => Vector.empty
+      }
+    singles.foldLeft(Vector.empty[Fields[Tuple, Tuple]]) { (kept, single) =>
+      if kept.exists(same(_, single)) then kept else kept :+ single
+    }
+
+  /** A decoder over an answer body: every page object of `query.pages` through `module.decode`, as
+    * the query engine reads them (no `query` or no `pages` is no page).
+    */
+  def pages(module: PropModule[?, ?]): ujson.Value => Any = body =>
+    body.obj
+      .get(QueryKey)
+      .flatMap(_.obj.get(PagesKey))
+      .fold(Vector.empty[ujson.Value])(_.arr.toVector)
+      .map(page => module.decode(page.obj))
+
+  def batch(call: PagedCall[?]): ujson.Value => Any = body => call.decodeBatch(answer(body))
+
+  def call(call: ApiCall[?]): ujson.Value => Any = body => call.decode(answer(body))
+
+  private val QueryKey = "query"
+  private val PagesKey = "pages"
+
+  /** A whole answer as one complete batch: no warnings and no continuation. */
+  private def answer(body: ujson.Value): ApiResponse =
+    ApiResponse(body, Nil, None, batchComplete = true)
+
+  private def same(one: Fields[Tuple, Tuple], other: Fields[Tuple, Tuple]): Boolean =
+    label(one) == label(other) && gate(one) == gate(other)
+
+  private def only(single: Fields[Tuple, Tuple]): Fields.Spec =
+    single.specs match
+      case Vector(spec) => spec
+      case specs        =>
+        throw IllegalArgumentException(s"not a single field: ${specs.map(_.label).mkString(", ")}")
+
+  private def isSelection(method: Method, composites: Set[String]): Boolean =
+    method.getParameterCount == 0 && !Modifier.isStatic(method.getModifiers) &&
+      !method.isBridge && !method.isSynthetic &&
+      classOf[Fields[?, ?]].isAssignableFrom(method.getReturnType) &&
+      !composites(method.getName)

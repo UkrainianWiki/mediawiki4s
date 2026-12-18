@@ -1,0 +1,231 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+/** What the answers show of one key path. `presentWith`: a prop value v is in it when some answer
+  * holding the key sent exactly `{v}` (a fixed row's `{""}` is one value); when no single-value
+  * answer holds the key, the union of the props of the holding answers with the fewest values,
+  * among those that sent any (an answer that sent none gives no evidence of a value). Baseline
+  * answers add nothing; examples count as presence evidence. `zeroOrEmptySeen`: some answer that is
+  * neither a baseline nor an example held the key, under the rows, in an element with a seeded
+  * state (the state an absence would be recorded with), with the value 0 or "", the value an
+  * `optionalId` or a text field reads as none; an example is never evidence of none.
+  * `singleValued`: `presentWith` came from single-value answers, not from the fallback (false also
+  * when it is empty).
+  */
+final case class KeyFacts(
+    path: KeyPath,
+    types: Set[JsonType],
+    presentWith: Set[String],
+    absentIn: Set[(StateId, Reader)],
+    fromExamplesOnly: Boolean,
+    zeroOrEmptySeen: Boolean,
+    singleValued: Boolean
+)
+
+final case class Observed(module: String, keys: Map[KeyPath, KeyFacts], own: Set[KeyPath])
+
+object Observed:
+
+  /** The top-level keys the API writes beside any module's answer, never a module's own: its
+    * `warnings` (which the pipeline reads as `ApiResponse.warnings`) and the `limits` it echoes for
+    * a limit sent as `max` (`ApiResult::addParsedLimit`).
+    */
+  val Envelope: Set[String] = Set("warnings", "limits")
+
+  private def enveloped(path: KeyPath): Boolean = path.segments.headOption.exists(Envelope)
+
+  /** The states and the reader of the answer's rows that lack the key of `path` while its parent is
+    * there, whatever the prop values the answer sent; none for a path that names no key under the
+    * rows.
+    */
+  def absencesIn(
+      answer: Answer,
+      path: KeyPath,
+      rows: Option[KeyPath],
+      seeded: Seeded
+  ): Set[(StateId, Reader)] =
+    keyUnder(path, rows).fold(Set.empty[(StateId, Reader)]) { last =>
+      parents(answer, path, rows.map(rowElements), seeded)
+        .filterNot(_.obj.value.contains(last))
+        .flatMap(_.state)
+        .map(_ -> answer.reader)
+        .toSet
+    }
+
+  private final case class Seen(answer: Answer, paths: Set[KeyPath])
+
+  /** Facts per key path under `rows` (the whole body when rows is None); `own` holds the paths seen
+    * in AllValues, PropValue or Unit answers and never in Baseline answers, outside the
+    * [[Envelope]] (a key that one value brings only when it is asked alone is still own). A path
+    * through [[Seeded.StateKey]] is the observer's, not the server's: no key, no `own`, no absence.
+    * Example answers add presence and types only. An absence of K is recorded in a row of a
+    * non-example, non-baseline answer that requested one of K's prop values, when K's parent is
+    * there and lacks K. The keys of an object at one of `maps` are data, not keys: every value of
+    * such a map is one path ([[KeyPath.generalise]]), so a key one namespace lacks is absent from
+    * the namespaces' path.
+    */
+  def apply(
+      module: String,
+      rows: Option[KeyPath],
+      answers: Seq[Answer],
+      seeded: Seeded,
+      maps: Set[KeyPath]
+  ): Observed =
+    val rowPath = rows.map(rowElements)
+    val seen = answers.map(answer =>
+      Seen(
+        answer,
+        KeyPath
+          .of(answer.body)
+          .filterNot(_.segments.contains(Seeded.StateKey))
+          .map(KeyPath.generalise(_, maps))
+      )
+    )
+    val all = seen.flatMap(_.paths).toSet
+    val keys = all.iterator.map { path =>
+      val held = seen.filter(_.paths.contains(path))
+      val presence = presentValues(held.filterNot(_.answer.isBaseline).map(_.answer.props))
+      val facts = KeyFacts(
+        path,
+        held.flatMap(s => KeyPath.at(s.answer.body, path).map(JsonType.of)).toSet,
+        presence.values,
+        absences(path, presence.values, seen, rowPath, seeded),
+        held.forall(_.answer.isExample),
+        zeroOrEmptySeen(path, held, rowPath, seeded),
+        presence.single
+      )
+      path -> facts
+    }.toMap
+    val baseline = seen.filter(_.answer.isBaseline).flatMap(_.paths).toSet
+    val own = seen
+      .filter(s =>
+        s.answer.shape match
+          case Shape.AllValues | Shape.Unit(_, _) | Shape.PropValue(_) => true
+          case _                                                       => false
+      )
+      .flatMap(_.paths)
+      .toSet
+      .filterNot(enveloped) -- baseline
+    Observed(module, keys, own)
+
+  /** The facts of answers without maps. */
+  def apply(module: String, rows: Option[KeyPath], answers: Seq[Answer], seeded: Seeded): Observed =
+    apply(module, rows, answers, seeded, Set.empty)
+
+  private def zeroOrEmpty(value: ujson.Value): Boolean = value match
+    case ujson.Num(number) => number == 0
+    case ujson.Str(text)   => text.isEmpty
+    case _                 => false
+
+  private def rowElements(rows: KeyPath): KeyPath =
+    if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements
+
+  /** The values a key came with, and whether single-value answers gave them. */
+  private final case class Presence(values: Set[String], single: Boolean)
+
+  /** The values that single-value answers sent, else those of the answers with the fewest; an
+    * answer that sent no value (an example without the prop parameter) gives no evidence of one.
+    */
+  private def presentValues(sent: Seq[Set[String]]): Presence =
+    val valued = sent.filter(_.nonEmpty)
+    val single = valued.filter(_.size == 1).flatten.toSet
+    if single.nonEmpty then Presence(single, single = true)
+    else if valued.isEmpty then Presence(Set.empty, single = false)
+    else
+      val fewest = valued.map(_.size).min
+      Presence(valued.filter(_.size == fewest).flatten.toSet, single = false)
+
+  private def strictlyUnder(path: KeyPath, rows: Option[KeyPath]): Boolean =
+    rows.forall(r => r.isPrefixOf(path) && path.segments.size > r.segments.size)
+
+  /** The key a path names under the rows, None for an array's elements, a map's values or a path
+    * not under them.
+    */
+  private def keyUnder(path: KeyPath, rows: Option[KeyPath]): Option[String] =
+    path.segments.lastOption.filterNot(KeyPath.Wildcards).filter(_ => strictlyUnder(path, rows))
+
+  /** The answers that count as evidence of none: neither baselines nor examples. */
+  private def counted(seen: Seq[Seen]): Seq[Seen] =
+    seen.filter(s => !s.answer.isExample && !s.answer.isBaseline)
+
+  /** The (state, reader) pairs of the rows that lack the key, in the counted answers that sent a
+    * value the key was present with, or, for a key present only in answers that sent no value (a
+    * request whose prop the server fills with its defaults), in the counted answers that sent none.
+    */
+  private def absences(
+      path: KeyPath,
+      presentWith: Set[String],
+      seen: Seq[Seen],
+      rows: Option[KeyPath],
+      seeded: Seeded
+  ): Set[(StateId, Reader)] =
+    keyUnder(path, rows).fold(Set.empty[(StateId, Reader)]) { last =>
+      counted(seen)
+        .filter(s =>
+          if presentWith.isEmpty then s.answer.props.isEmpty
+          else s.answer.props.exists(presentWith.contains)
+        )
+        .flatMap { s =>
+          parents(s.answer, path, rows, seeded)
+            .filterNot(_.obj.value.contains(last))
+            .flatMap(_.state)
+            .map(_ -> s.answer.reader)
+        }
+        .toSet
+    }
+
+  /** A 0 or "" at path in an element with a seeded state, in a counted answer that held it. */
+  private def zeroOrEmptySeen(
+      path: KeyPath,
+      held: Seq[Seen],
+      rows: Option[KeyPath],
+      seeded: Seeded
+  ): Boolean =
+    keyUnder(path, rows).exists { last =>
+      counted(held).exists(s =>
+        parents(s.answer, path, rows, seeded).exists(parent =>
+          parent.state.isDefined && parent.obj.value.get(last).exists(zeroOrEmpty)
+        )
+      )
+    }
+
+  /** A parent object reached from a row, with the state of the nearest seeded element on the way.
+    */
+  private final case class Parent(obj: ujson.Obj, state: Option[StateId])
+
+  /** The objects that hold (or would hold) the key of path, from each row of the answer. */
+  private def parents(
+      answer: Answer,
+      path: KeyPath,
+      rows: Option[KeyPath],
+      seeded: Seeded
+  ): Vector[Parent] =
+    val skip = rows.fold(0)(_.segments.size)
+    val parent = path.segments.drop(skip).dropRight(1)
+    val starts = rows.fold(Vector(answer.body))(KeyPath.at(answer.body, _))
+    starts.flatMap { row =>
+      val state = row match
+        case obj: ujson.Obj => seeded.stateOf(obj)
+        case _              => None
+      walk(row, parent, rows.fold(state.orElse(Some(StateId.Unconditional)))(_ => state), seeded)
+    }
+
+  private def walk(
+      value: ujson.Value,
+      segments: Vector[String],
+      state: Option[StateId],
+      seeded: Seeded
+  ): Vector[Parent] =
+    (value, segments.headOption) match
+      case (obj: ujson.Obj, None)                     => Vector(Parent(obj, state))
+      case (ujson.Arr(items), Some(KeyPath.Elements)) =>
+        items.toVector.flatMap { item =>
+          val inner = item match
+            case obj: ujson.Obj => seeded.stateOf(obj).orElse(state)
+            case _              => state
+          walk(item, segments.drop(1), inner, seeded)
+        }
+      case (ujson.Obj(fields), Some(KeyPath.Values)) =>
+        fields.values.toVector.flatMap(walk(_, segments.drop(1), state, seeded))
+      case (ujson.Obj(fields), Some(key)) if key != KeyPath.Elements =>
+        fields.get(key).toVector.flatMap(walk(_, segments.drop(1), state, seeded))
+      case _ => Vector.empty

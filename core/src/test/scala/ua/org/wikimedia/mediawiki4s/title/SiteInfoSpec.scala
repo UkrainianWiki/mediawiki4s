@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.title
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.{modules, Wiki}
+import ua.org.wikimedia.mediawiki4s.{modules, DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 class SiteInfoSpec extends AnyFlatSpec with Matchers:
@@ -85,6 +85,24 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
     SiteInfo.fromJson(q).extensions should have size 5
   }
 
+  it should "read every extension's type as a plain string" in {
+    site.extensions.map(_.`type`) shouldBe Vector("media", "media", "media", "media", "skin")
+  }
+
+  it should "name the extension whose type is not a string" in {
+    val q = query()
+    q("extensions").arr(0)("type") = 7
+    (the[IllegalArgumentException] thrownBy SiteInfo.fromJson(q)).getMessage should
+      (include("extensions") and include("PagedTiffHandler") and include("type"))
+  }
+
+  it should "name the extension whose type is missing" in {
+    val q = query()
+    q("extensions").arr(0).obj.remove("type")
+    (the[IllegalArgumentException] thrownBy SiteInfo.fromJson(q)).getMessage should
+      (include("extensions") and include("PagedTiffHandler") and include("type"))
+  }
+
   "mediaWikiVersion" should "parse the generator text" in {
     def version(g: String) = site.general.copy(generator = g).mediaWikiVersion
     version("MediaWiki 1.43.0") shouldBe Some((1, 43))
@@ -107,6 +125,23 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
     )
     Wiki(TestWiki.config, backend).call(modules.SiteInfo()).general.sitename shouldBe
       "Example Wiki"
+    backend.assertExhausted()
+  }
+
+  it should "fail with DecodeError when an extension lacks its type" in {
+    val q = ujson.read(fx())
+    q("query")("extensions").arr(0).obj.remove("type")
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "meta" -> "siteinfo",
+        "siprop" -> "general|namespaces|namespacealiases|interwikimap|extensions"
+      )(Reply.json(ujson.write(q)))
+    )
+    intercept[DecodeError](
+      Wiki(TestWiki.config, backend).call(modules.SiteInfo())
+    ).getMessage should
+      include("PagedTiffHandler")
     backend.assertExhausted()
   }
 
