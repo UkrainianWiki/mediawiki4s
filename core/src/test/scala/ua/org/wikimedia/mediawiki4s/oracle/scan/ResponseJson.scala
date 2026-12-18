@@ -43,11 +43,12 @@ enum ModuleOutcome:
   *
   * Every text that may hold a title, a name or a file name of the run goes through [[placeholder]]
   * (the run's id as `{run}`), a time in a request's parameters is written `{time}` and a private
-  * IPv4 address in any text, an answer's body, a request's parameters or a failure's message, `{ip}`,
-  * so that two runs that find the same differ only in the answers' own times. An exchange's parameters and body go through [[Evidence]] again, so no
-  * secret is written whatever the exchange holds. Arrays are sorted: the gaps by step, the modules
-  * by path, a module's findings by kind, label and path, its refusals by reader, shape and code,
-  * the stale entries by module, kind and entry.
+  * IPv4 address in any text, an answer's body, a request's parameters or a failure's message,
+  * `{ip}`, so that two runs that find the same differ only in the answers' own times. An exchange's
+  * parameters and body go through [[Evidence]] again, so no secret is written whatever the exchange
+  * holds. Arrays are sorted: the gaps by step, the modules by path, a module's findings by kind,
+  * label and path, its refusals by reader, shape and code, the stale entries by module, kind and
+  * entry.
   */
 object ResponseJson:
 

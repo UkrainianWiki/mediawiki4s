@@ -112,8 +112,8 @@ object Evidence:
 
   val Redacted = "<redacted>"
 
-  /** Secret keys `ApiRequest.isSecret` does not name: the session id an older `action=login` answers
-    * a successful login with (REL1_27's `ApiLogin` adds `sessionid`, beside `lgtoken` and
+  /** Secret keys `ApiRequest.isSecret` does not name: the session id an older `action=login`
+    * answers a successful login with (REL1_27's `ApiLogin` adds `sessionid`, beside `lgtoken` and
     * `cookieprefix`, as deprecated outputs).
     */
   val SessionKeys: Set[String] = Set("sessionid")
