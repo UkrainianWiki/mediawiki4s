@@ -58,7 +58,7 @@ object OracleModules:
   private val QueryProp = "prop"
 
   /** The unprefixed name of a module's prop parameter. */
-  private val PropName = "prop"
+  private[oracle] val PropName = "prop"
 
   /** The thumbnail width `query+imageinfo` asks, so that the server fills `thumb`. */
   private val ThumbWidth = 120L
