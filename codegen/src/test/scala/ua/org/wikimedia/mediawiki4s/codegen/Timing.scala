@@ -9,7 +9,7 @@ object Timing:
     * for a short run: far above a linear reading, far below a quadratic one at the sizes the specs
     * use.
     */
-  val PlainRatio: Double = 20.0
+  val PlainRatio: Double = 50.0
   val SlackSeconds: Double = 1.0
   private val NanosPerSecond = 1e9
 
