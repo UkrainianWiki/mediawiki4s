@@ -46,7 +46,6 @@
         "bot",
         "bureaucrat",
         "interface-admin",
-        "oracle",
         "suppress",
         "sysop"
       ]
@@ -62,7 +61,6 @@
         "bot",
         "bureaucrat",
         "interface-admin",
-        "oracle",
         "suppress",
         "sysop"
       ]

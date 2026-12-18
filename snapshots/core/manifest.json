@@ -9,6 +9,14 @@
     "userrights#2"
   ],
   "droppedKeys": [],
+  "excludedValues": [
+    "query+allusers:excludegroup=oracle",
+    "query+allusers:group=oracle",
+    "query+contributors:excludegroup=oracle",
+    "query+contributors:group=oracle",
+    "userrights:add=oracle",
+    "userrights:remove=oracle"
+  ],
   "help": true,
   "mediawiki": "1.47.1",
   "modules": [
