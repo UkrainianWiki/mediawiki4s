@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import sttp.client4.UriContext
+import sttp.model.Uri
 
 class ResumeTokenSpec extends AnyFlatSpec with Matchers with EitherValues:
 
@@ -169,6 +170,32 @@ class ResumeTokenSpec extends AnyFlatSpec with Matchers with EitherValues:
     ResumeToken.Read(allPages, mode, Set.empty, other, None).owns(token) shouldBe false
     val withUser = uri"https://ExampleUser:x7Secret@example.org/w/api.php"
     ResumeToken.Read(allPages, mode, Set.empty, withUser, None).owns(token) shouldBe true
+  }
+
+  it should "read the scheme and host in any case, a default port and a fragment as the same" in {
+    val mode = Rows.mode(allPages, raw = false)
+    val token = readOf(allPages).at(None, 3)
+    Vector(
+      uri"HTTPS://Example.ORG/w/api.php",
+      uri"https://example.org:443/w/api.php",
+      uri"https://example.org/w/api.php#top"
+    ).foreach { endpoint =>
+      withClue(endpoint.toString) {
+        ResumeToken.Read(allPages, mode, Set.empty, endpoint, None).owns(token) shouldBe true
+      }
+    }
+    Vector(
+      uri"http://example.org/w/api.php",
+      uri"https://example.org:8443/w/api.php",
+      uri"https://example.org/W/api.php"
+    ).foreach { endpoint =>
+      withClue(endpoint.toString) {
+        ResumeToken.Read(allPages, mode, Set.empty, endpoint, None).owns(token) shouldBe false
+      }
+    }
+    def onHttp(endpoint: Uri) = ResumeToken.Read(allPages, mode, Set.empty, endpoint, None)
+    onHttp(uri"http://localhost:80/api.php")
+      .owns(onHttp(uri"http://LocalHost/api.php").at(None, 1)) shouldBe true
   }
 
   it should "depend on the account the credentials name, not on a password or a token" in {

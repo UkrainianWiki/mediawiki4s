@@ -1040,7 +1040,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "query",
       "list=allpages",
       "--wiki",
-      "https://example.org/w/api.php",
+      "HTTPS://Example.org:443/w/api.php#top",
       "--resume",
       token,
       "--all"
