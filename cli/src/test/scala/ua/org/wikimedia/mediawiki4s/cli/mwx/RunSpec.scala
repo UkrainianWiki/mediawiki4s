@@ -847,7 +847,8 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val described =
       s"""{"query":{"tokens":{"logintoken":"$SentToken"},"authmanagerinfo":{"requests":[""" +
         """{"id":"PasswordAuthenticationRequest","fields":{"password":{"type":"password",""" +
-        """"label":"Your password","sensitive":true}}}]}}}"""
+        """"label":"Your password","sensitive":true}}}]},""" +
+        s""""resetpassword":{"passwords":{"ExampleUser":"$SentToken"}}}}"""
     val typed =
       """{"paraminfo":{"modules":[{"name":"edit","tokentype":"csrf","mustbeposted":true}]}}"""
     val cases = Vector(

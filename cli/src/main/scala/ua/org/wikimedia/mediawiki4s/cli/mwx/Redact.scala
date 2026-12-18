@@ -78,26 +78,39 @@ private[mediawiki4s] object Redact:
       }
       .mkString(PairSeparator)
 
-  /** A JSON value with the value of each secret key as `<redacted>`, keeping every key and their
-    * order. The rule: a value is hidden when the key that holds it is a secret by name
-    * (`ApiRequest.isSecret`) and the value is a scalar (a string, a number, a boolean); a list's
-    * elements are held by the list's key. An object or a list under a secret key is not replaced
-    * but walked with the same rule, so a description of an input (`authmanagerinfo`'s `password`
-    * field, its `type`, `label` and `help`) is shown, and the members of `tokens` (`csrftoken`, …)
-    * are hidden by their own names. A key that names a kind of token rather than a token, any name
-    * ending in `type` but not in `retype` (`tokentype`, in any case), is not a secret. `null` hides
-    * nothing and is kept. The rows of a read and the bodies of a trace go through it.
+  /** A JSON value with every secret value as `<redacted>`, keeping every key and their order. A key
+    * that is a secret by name (`ApiRequest.isSecret`) makes everything under it secret, at any
+    * depth: a scalar (a string, a number, a boolean) there is hidden, an object or a list walked, a
+    * list's elements held by the list's key. Under a secret key one thing is shown: the scalar
+    * value of a key that describes an input ([[Describing]]: `type`, `label`, `help`, `optional`,
+    * `sensitive`, `skippable`, and any name ending in `type` but not in `retype`), so the
+    * description of `authmanagerinfo`'s `password` field reads, its `value` does not. A key ending
+    * in `type` but not in `retype` (`tokentype`, in any case) names a kind of token and is not
+    * itself a secret. `null` hides nothing and is kept. The rows of a read and the bodies of a
+    * trace go through it.
     */
   def json(value: ujson.Value): ujson.Value = json(value, secret = false)
 
   private def json(value: ujson.Value, secret: Boolean): ujson.Value = value match
     case ujson.Obj(items) =>
       // Through an iterator: the map of `items` would not keep the keys' order.
-      ujson.Obj.from(items.iterator.map((key, inner) => key -> json(inner, secretKey(key))))
+      ujson.Obj.from(items.iterator.map { (key, inner) =>
+        val shownDescription = describing(key) && !isContainer(inner)
+        key -> json(inner, secretKey(key) || (secret && !shownDescription))
+      })
     case ujson.Arr(items) => ujson.Arr.from(items.map(json(_, secret)))
     case ujson.Null       => ujson.Null
     case _ if secret      => ujson.Str(ApiRequest.Redacted)
     case other            => other
+
+  private def isContainer(value: ujson.Value): Boolean = value match
+    case _: ujson.Obj | _: ujson.Arr => true
+    case _                           => false
+
+  /** The keys whose scalar value describes an input (AuthManager's field descriptions), shown under
+    * a secret key.
+    */
+  private val Describing = Set("type", "label", "help", "optional", "sensitive", "skippable")
 
   /** A name ending so names a kind of token (`tokentype`), not a token... */
   private val KindSuffix = "type"
@@ -105,10 +118,16 @@ private[mediawiki4s] object Redact:
   /** ...unless it ends so: `retype`, a password typed again. */
   private val RetypeSuffix = "retype"
 
-  /** Whether the value of a JSON key is hidden ([[json]]'s rule). */
-  private def secretKey(key: String): Boolean =
+  /** Whether `key` names a kind (`tokentype`), not a value. */
+  private def kindName(key: String): Boolean =
     val lower = key.toLowerCase(Locale.ROOT)
-    ApiRequest.isSecret(key) && !(lower.endsWith(KindSuffix) && !lower.endsWith(RetypeSuffix))
+    lower.endsWith(KindSuffix) && !lower.endsWith(RetypeSuffix)
+
+  private def describing(key: String): Boolean =
+    Describing(key.toLowerCase(Locale.ROOT)) || kindName(key)
+
+  /** Whether a JSON key is a secret by name ([[json]]'s rule). */
+  private def secretKey(key: String): Boolean = ApiRequest.isSecret(key) && !kindName(key)
 
   /** A failure shown by its class alone (its message may name a request's address or values): the
     * simple name, or the full name of a class that has none (an anonymous one).

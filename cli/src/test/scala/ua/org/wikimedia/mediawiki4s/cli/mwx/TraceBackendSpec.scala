@@ -202,11 +202,10 @@ class TraceBackendSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       Vector("← 200 in 0 ms, 2 warnings", "← 200 in 0 ms, 1 warning")
   }
 
-  it should "print a body pretty, every scalar of a secret-named key hidden, at any depth" in {
+  it should "print a body pretty, every value under a secret-named key hidden, at any depth" in {
     val body =
       """{"batchcomplete":true,"query":{"tokens":{"logintoken":"l0gin+\\","csrftoken":"c5rf"}},""" +
-        """"list":[{"lgpassword":"p4ss","title":"A"}],"passwords":["n0te"],""" +
-        """"password":{"label":"Your password"},"tokentype":"csrf"}"""
+        """"list":[{"lgpassword":"p4ss","title":"A"}],"passwords":{"note":["n0te"]}}"""
     val clock = Clock()
     val scripted = ScriptedBackend.sync(Step.exact("action" -> "query")(Reply.json(body)))
     val (trace, lines) = traced(scripted, TraceLevel.Bodies, clock)
@@ -219,8 +218,19 @@ class TraceBackendSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     lines.text should not include "c5rf"
     lines.text should not include "p4ss"
     lines.text should not include "n0te"
+  }
+
+  it should "print the description of an input and a token's type, not a token" in {
+    val body =
+      """{"password":{"type":"password","label":"Your password","value":"p4ss"},""" +
+        """"tokentype":"csrf"}"""
+    val clock = Clock()
+    val scripted = ScriptedBackend.sync(Step.exact("action" -> "query")(Reply.json(body)))
+    val (trace, lines) = traced(scripted, TraceLevel.Bodies, clock)
+    trace.send(basicRequest.get(uri"$endpoint?action=query").response(asStringAlways)): Unit
     lines.text should include("\"label\": \"Your password\"")
     lines.text should include("\"tokentype\": \"csrf\"")
+    lines.text should not include "p4ss"
   }
 
   it should "print only the length and type of a body that is not JSON" in {

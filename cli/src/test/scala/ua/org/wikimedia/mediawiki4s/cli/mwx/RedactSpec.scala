@@ -123,16 +123,42 @@ class RedactSpec extends AnyFlatSpec with Matchers:
       """{"tokentype":"csrf","passwordtype":"plain","TokenType":"login","csrftoken":"<redacted>"}"""
   }
 
-  it should "walk an object under a secret key, showing what its own keys do not hide" in {
+  it should "show the description of an input under a secret key, and nothing else of it" in {
     val fields = ujson.read(
       """{"fields":{"password":{"type":"password","label":"Password","help":"Your password.",""" +
-        """"optional":false,"sensitive":true},"retype":{"type":"password","label":"Again",""" +
-        """"value":""}},"logintoken":"t2"}"""
+        """"optional":false,"sensitive":true,"skippable":false},"retype":{"type":"password",""" +
+        """"label":"Again","value":"","help":{"text":"h1"}}},"logintoken":"t2"}"""
     )
     ujson.write(Redact.json(fields)) shouldBe
       """{"fields":{"password":{"type":"password","label":"Password","help":"Your password.",""" +
-      """"optional":false,"sensitive":true},"retype":{"type":"password","label":"Again",""" +
-      """"value":""}},"logintoken":"<redacted>"}"""
+      """"optional":false,"sensitive":true,"skippable":false},"retype":{"type":"password",""" +
+      """"label":"Again","value":"<redacted>","help":{"text":"<redacted>"}}},""" +
+      """"logintoken":"<redacted>"}"""
+  }
+
+  /** Bodies whose secrets sit in an object under a secret key, each with its secret value. */
+  private val nestedSecrets = Vector(
+    """{"tokens":{"csrf":"abc"}}""" -> "abc",
+    """{"passwords":{"ExampleUser":"x7Secret"}}""" -> "x7Secret",
+    """{"token":{"value":"abc"}}""" -> "abc",
+    """{"tokens":[{"type":"csrf","value":"abc"}]}""" -> "abc",
+    """{"resetpassword":{"status":"success","passwords":{"ExampleUser":"T3mpPass"}}}""" ->
+      "T3mpPass",
+    """{"passwords":{"note":["n0te"]}}""" -> "n0te"
+  )
+
+  it should "hide every scalar at any depth under a secret key, in every format" in {
+    nestedSecrets.foreach { (text, secret) =>
+      val redacted = Redact.json(ujson.read(text))
+      Output.values.foreach { output =>
+        val io = RecordingIo(terminal = false, width = 10000)
+        Formats.write(output, Iterator(redacted), io) shouldBe 1
+        withClue(s"$text as ${output.name}: ${io.outText.mkString(" / ")}: ") {
+          io.outText.mkString("\n") should not include secret
+        }
+      }
+      ujson.write(redacted) should include(ApiRequest.Redacted)
+    }
   }
 
   it should "hide every scalar under a secret key: a string, a number, a boolean" in {
@@ -146,11 +172,12 @@ class RedactSpec extends AnyFlatSpec with Matchers:
       """"edittoken":"<redacted>","tokens":"<redacted>","watchtoken":null}"""
   }
 
-  it should "hide the scalars of a list under a secret key and walk its objects" in {
+  it should "hide the scalars of a list under a secret key, at any depth" in {
     val body = ujson.read(
-      """{"tokens":["t1",2,{"label":"shown","csrftoken":"t3"},["t4"]],"titles":["A"]}"""
+      """{"tokens":["t1",2,{"label":"shown","csrftoken":"t3","other":"t5"},["t4"]],""" +
+        """"titles":["A"]}"""
     )
     ujson.write(Redact.json(body)) shouldBe
-      """{"tokens":["<redacted>","<redacted>",{"label":"shown","csrftoken":"<redacted>"},""" +
-      """["<redacted>"]],"titles":["A"]}"""
+      """{"tokens":["<redacted>","<redacted>",{"label":"shown","csrftoken":"<redacted>",""" +
+      """"other":"<redacted>"},["<redacted>"]],"titles":["A"]}"""
   }
