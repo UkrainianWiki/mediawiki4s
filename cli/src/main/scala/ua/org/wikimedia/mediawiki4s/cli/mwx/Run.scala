@@ -24,7 +24,6 @@ import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.apidocs.Snippet
 import ua.org.wikimedia.mediawiki4s.cli.Completion
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.cli.Shell
@@ -305,8 +304,11 @@ private[mediawiki4s] object Run:
     def request(action: String, built: Built, maxLag: Option[Int]): Either[UsageError, ExitStatus] =
       val request = Requests.build(action, built, facts)
       options.printCode match
-        case Some(code) =>
-          Right(print(io)(Snippet.render(request, facts.docs, code).linesIterator.toVector))
+        case Some(options) =>
+          // Why the code is raw goes to stderr first, as a comment: stdout holds only the code.
+          val written = Help.code(request, facts, options)
+          written.note.foreach(io.err)
+          Right(print(io)(written.text.linesIterator.toVector))
         case None => sendOrCheck(request, built, maxLag)
 
     /** The request checked with `--check`, or sent. */

@@ -181,6 +181,23 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
       Help.examples("query+categorymembers", facts, Some(Help.CodeOptions), width).value
     text.mkString("\n") should include("wiki.pager(CategoryMembers(")
     text.mkString("\n") should not include "QueryParams.meta.request("
+    text.mkString("\n") should not include "mwx: stays raw"
+  }
+
+  it should "put the reason above the code of an example that stays raw with --print-code" in {
+    val lines = Help.examples("expandtemplates", facts, Some(Help.CodeOptions), width).value
+    val note = lines.indexOf(
+      "  // mwx: stays raw: \"expandtemplates\" has no default selection that sends its " +
+        "recorded default (Snippet.NotTyped.NoDefault)"
+    )
+    note should be >= 0
+    lines(note + 1) should include("ExpandTemplatesParams")
+    Help
+      .examples("expandtemplates", facts, Some(Help.RawCodeOptions), width)
+      .value
+      .mkString(
+        "\n"
+      ) should not include "mwx: stays raw"
   }
 
   it should "refuse an unknown module with the nearest paths" in {

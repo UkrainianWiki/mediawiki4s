@@ -37,6 +37,35 @@ private[mediawiki4s] object Help:
     * as `CodeOptions`.
     */
   val RawCodeOptions: SnippetOptions = SnippetOptions(comments = true)
+
+  /** How the note of a request written raw starts; see [[rawNote]]. */
+  private val RawNotePrefix = "// mwx: stays raw: "
+
+  /** A request as `--print-code` writes it: the code, and `note` when the options asked for the
+    * typed form and the request has none, so the code is the raw form.
+    */
+  final case class Code(note: Option[String], text: String)
+
+  /** The request as code with these options (`Snippet.render`), with the reason it stays raw when
+    * `options.typed` asked for the typed form and the request has none ([[rawNote]]).
+    */
+  def code(request: ApiRequest, facts: Facts, options: SnippetOptions): Code =
+    if !options.typed then Code(None, Snippet.render(request, facts.docs, options))
+    else
+      Snippet.typed(request, facts.docs, options) match
+        case Right(text)  => Code(None, text)
+        case Left(reason) =>
+          Code(
+            Some(rawNote(reason)),
+            Snippet.render(request, facts.docs, options.copy(typed = false))
+          )
+
+  /** Why a request that `--print-code` would write typed is written raw: one Scala line comment
+    * (`// mwx: stays raw: {summary} (Snippet.NotTyped.{case})`), so the code still compiles when it
+    * lands among the code, stderr and stdout merged.
+    */
+  def rawNote(reason: Snippet.NotTyped): String =
+    s"$RawNotePrefix${reason.summary} (Snippet.NotTyped.${reason.productPrefix})"
   private val LineEnd = '\n'
   private val UploadMark = "@"
 
@@ -271,11 +300,11 @@ private[mediawiki4s] object Help:
 
   /** The recorded examples of the module at `path`, each as a command line (values quoted for a
     * POSIX shell when needed) with its description and, with `code`, the request as Scala code
-    * written with those options (`Snippet.render`; [[CodeOptions]] or [[RawCodeOptions]]). The
-    * parameters the library sets itself are left out, and a secret is named with its variable
-    * instead of its value. An example of an action that a command of the tool shadows (`help`), or
-    * without an action, is a replay of its query (`mwx request '…'`). An unknown path is refused
-    * with the nearest paths.
+    * written with those options ([[code]]; [[CodeOptions]] or [[RawCodeOptions]]), under the note
+    * of [[rawNote]] when it was to be typed and stays raw. The parameters the library sets itself
+    * are left out, and a secret is named with its variable instead of its value. An example of an
+    * action that a command of the tool shadows (`help`), or without an action, is a replay of its
+    * query (`mwx request '…'`). An unknown path is refused with the nearest paths.
     */
   def examples(
       path: String,
@@ -327,12 +356,12 @@ private[mediawiki4s] object Help:
           if shadowed(action) then Vector.empty
           else
             secrets.map((name, _) => s"$Indent$CommentMark$name: set ${ParamReader.variable(name)}")
-        val lines = code.toVector.flatMap(options =>
-          Snippet
-            .render(ApiRequest(action, kept), facts.docs, options)
-            .linesIterator
-            .map(Indent + _)
-        )
+        // The note goes above the example's code, on stdout with it: on stderr it would part from
+        // its example.
+        val lines = code.toVector.flatMap { options =>
+          val written = Help.code(ApiRequest(action, kept), facts, options)
+          (written.note.toVector ++ written.text.linesIterator).map(Indent + _)
+        }
         (command +: about) ++ notes ++ lines
 
   /** The example as a replay of its query, a secret by name's value redacted. */

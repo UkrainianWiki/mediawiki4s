@@ -553,6 +553,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val typed = run(anonymous - "MWX_WIKI", backend, ("--print-code" +: members)*)
     typed.status shouldBe ExitStatus.Ok
     typed.io.outText.mkString("\n") should include("wiki.pager(CategoryMembers(")
+    typed.io.errText shouldBe empty
     val raw = run(anonymous - "MWX_WIKI", backend, ("--print-code=raw" +: members)*)
     raw.status shouldBe ExitStatus.Ok
     raw.io.outText.mkString("\n") should include("QueryParams.meta.request(")
@@ -565,6 +566,40 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ran.status shouldBe ExitStatus.Ok
     ran.io.outText.mkString("\n") should include("WbGetEntitiesParams")
     ran.io.outText.mkString("\n") should not include "wiki."
+    backend.sent shouldBe empty
+  }
+
+  it should "say on stderr, as a Scala comment, why --print-code wrote the raw form" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous - "MWX_WIKI", backend, "--print-code", "wbgetentities", "ids=Q42")
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.errText shouldBe Vector(
+      "// mwx: stays raw: no typed binding of core takes \"wbgetentities\" here " +
+        "(Snippet.NotTyped.NoBinding)"
+    )
+    ran.io.outText.mkString("\n") should not include "mwx: stays raw"
+    val pages = run(
+      anonymous - "MWX_WIKI",
+      backend,
+      "--print-code",
+      "query",
+      "titles=Example",
+      "generator=allpages",
+      "prop=info"
+    )
+    pages.io.errText shouldBe Vector(
+      "// mwx: stays raw: a generator beside an explicit page set " +
+        "(Snippet.NotTyped.PageSetWithGenerator)"
+    )
+    backend.sent shouldBe empty
+  }
+
+  it should "say nothing on stderr with --print-code=raw, which asked for the raw form" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(anonymous - "MWX_WIKI", backend, "--print-code=raw", "wbgetentities", "ids=Q42")
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText.mkString("\n") should include("WbGetEntitiesParams")
+    ran.io.errText shouldBe empty
     backend.sent shouldBe empty
   }
 
