@@ -143,7 +143,9 @@ object Snippet:
     /** A secret kept as a value (`SnippetOptions.redactSecrets` off). */
     case Secret(wire: String)
 
-    /** The reason in one line, for a message: wire names and actions as Scala string literals. */
+    /** The reason in one line, for a message: wire names, actions and module paths as Scala string
+      * literals.
+      */
     def summary: String = this match
       case UnknownAction(action)     => s"the docs do not know the action ${literal(action)}"
       case NoBinding(path)           => s"no typed binding of core takes ${literal(path)} here"
@@ -151,13 +153,15 @@ object Snippet:
       case StrayParameter(wire)      => s"a typed call has no place for ${literal(wire)}"
       case PageSetWithGenerator      => "a generator beside an explicit page set"
       case NoSelection(path, values) =>
-        s"no selection of $path sends exactly ${values.toVector.sorted.map(literal).mkString(", ")}"
-      case NoDefault(path)     => s"$path has no default selection that sends its recorded default"
-      case Refused(path, wire) => s"the binding of $path refuses ${literal(wire)}"
+        s"no selection of ${literal(path)} sends exactly ${values.toVector.sorted.map(literal).mkString(", ")}"
+      case NoDefault(path) =>
+        s"${literal(path)} has no default selection that sends its recorded default"
+      case Refused(path, wire) => s"the binding of ${literal(path)} refuses ${literal(wire)}"
       case Changed(path, wire) =>
-        s"the binding of $path would send another value for ${literal(wire)}, or none"
-      case Unreadable(path)   => s"the binding of $path cannot read the answer to this request"
-      case NotBuildable(path) => s"the class of $path cannot build its parameters"
+        s"the binding of ${literal(path)} would send another value for ${literal(wire)}, or none"
+      case Unreadable(path) =>
+        s"the binding of ${literal(path)} cannot read the answer to this request"
+      case NotBuildable(path) => s"the class of ${literal(path)} cannot build its parameters"
       case Templated(wire)    => s"${literal(wire)} is a templated parameter"
       case Secret(wire)       => s"${literal(wire)} holds a secret, kept as a value"
 

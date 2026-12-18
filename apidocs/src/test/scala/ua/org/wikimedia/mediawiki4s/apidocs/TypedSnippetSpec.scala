@@ -389,6 +389,20 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       withClue(reason)(reason.summary should (not be empty and not include "\n"))
   }
 
+  it should "quote a module path the same way in every reason that names one" in {
+    val quoted = "\"query+x\""
+    val withPath = Vector(
+      NotTyped.NoBinding("query+x"),
+      NotTyped.NoSelection("query+x", Set("a")),
+      NotTyped.NoDefault("query+x"),
+      NotTyped.Refused("query+x", "y"),
+      NotTyped.Changed("query+x", "y"),
+      NotTyped.Unreadable("query+x"),
+      NotTyped.NotBuildable("query+x")
+    )
+    for reason <- withPath do withClue(reason)(reason.summary should include(quoted))
+  }
+
   "Snippet.render" should "write the raw form as before without typed" in {
     val rawOff = typedOn.copy(typed = false)
     Snippet.render(request(listQuery), docs, rawOff) shouldBe
