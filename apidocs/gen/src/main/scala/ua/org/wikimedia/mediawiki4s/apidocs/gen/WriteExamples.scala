@@ -11,12 +11,11 @@ import scala.annotation.nowarn
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 
+import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.apidocs.ApiDocs
-import ua.org.wikimedia.mediawiki4s.apidocs.ModuleDoc
-import ua.org.wikimedia.mediawiki4s.apidocs.Query
-import ua.org.wikimedia.mediawiki4s.apidocs.Snippet
-import ua.org.wikimedia.mediawiki4s.apidocs.SnippetOptions
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.Pipeline
+import ua.org.wikimedia.mediawiki4s.apidocs.*
 
 /** Writes MediaWiki's examples of every set of `ApiDocs.Sets` as code: one file per set,
   * `{Set}Examples.scala` in `apidocs`' test sources (`Directory`), whose object `{Set}Examples`
@@ -24,6 +23,10 @@ import ua.org.wikimedia.mediawiki4s.apidocs.SnippetOptions
   * among the module's examples, its query and its snippet (`Snippet.render` of the parsed query,
   * without comments) as a function that builds the request. `ExamplesSpec` compiles them and checks
   * each against its query.
+  *
+  * It also writes `CoreTypedExamples.scala` (`typedSource`): the examples of the `core` set that a
+  * typed binding writes (`Snippet.typed`), each snippet as a function of a `wiki: Wiki[Identity]`;
+  * `TypedExamplesSpec` runs them and compares what each sends with its query.
   *
   * `sbt generateModules` runs it after the generator has written the docs resources, then formats
   * the sources. A file is written only when its content changed; the file of a set no longer
@@ -64,18 +67,40 @@ object WriteExamples:
   private val Identifier = Pattern.compile("\\b[A-Za-z_][A-Za-z0-9_]*\\b")
   private val NameSeparator = "-"
 
+  /** The set whose examples are also written in the typed form: the typed bindings are core's. */
+  private val TypedSet = "core"
+
+  /** The typed examples' object, `CoreTypedExamples`. */
+  val TypedObject: String = objectName(s"$TypedSet${NameSeparator}typed")
+
+  /** The typed form, the values kept as in the other files. */
+  private val TypedOptions = SnippetOptions(comments = false, redactSecrets = false, typed = true)
+
+  /** The `wiki` a typed snippet assumes in scope, the function's parameter. */
+  private val WikiName = "wiki"
+
+  /** The effect of the typed snippets' `Wiki`, a type alias that has no class to name it by. */
+  private val IdentityType = "sttp.shared.Identity"
+
+  /** More names than this imported from one package make it a wildcard import. */
+  private val WildcardAbove = 5
+
   /** Writes the file of every set into `Directory`, relative to the working directory, and prints
     * how many changed.
     */
   def main(args: Array[String]): Unit =
-    val docs = ApiDocs()
-    val files = ApiDocs.Sets.map(set => s"${objectName(set)}$Extension" -> source(set, docs))
-    val written = write(Directory, files)
-    val removed = removeStale(Directory, files.map((name, _) => name).toSet)
+    val all = files(ApiDocs())
+    val written = write(Directory, all)
+    val removed = removeStale(Directory, all.map((name, _) => name).toSet)
     // The command line's edge, the only place it prints.
     println( // scalafix:ok DisableSyntax.println
       s"examples: ${written.size} files written, ${removed.size} removed"
     )
+
+  /** Every file `main` writes, by name: each set's, then the core set's typed examples. */
+  def files(docs: ApiDocs): Vector[(String, String)] =
+    ApiDocs.Sets.map(set => s"${objectName(set)}$Extension" -> source(set, docs)) :+
+      (s"$TypedObject$Extension" -> typedSource(docs))
 
   /** The object of a set: its name camel-cased at `-`, then `Examples` (`core`: `CoreExamples`). */
   def objectName(set: String): String =
@@ -93,19 +118,21 @@ object WriteExamples:
       code: String
   )
 
-  private def written(module: ModuleDoc, index: Int, query: String, docs: ApiDocs): Written =
-    val request = Query
+  private def request(module: ModuleDoc, index: Int, query: String, docs: ApiDocs): ApiRequest =
+    Query
       .request(query, docs)
       .getOrElse(
         throw IllegalArgumentException(s"${module.path} #$index: the query names no action")
       )
-    val (header, code) =
-      Snippet
-        .render(request, docs, NoComments)
-        .linesIterator
-        .toVector
-        .span(_.startsWith(ImportLine))
-    Written(module.path, index, query, header.map(_.drop(ImportLine.length)), code.mkString("\n"))
+
+  /** A snippet split into its `// import` lines and its code. */
+  private def split(path: String, index: Int, query: String, snippet: String): Written =
+    val (header, code) = snippet.linesIterator.toVector.span(_.startsWith(ImportLine))
+    Written(path, index, query, header.map(_.drop(ImportLine.length)), code.mkString("\n"))
+
+  private def written(module: ModuleDoc, index: Int, query: String, docs: ApiDocs): Written =
+    val snippet = Snippet.render(request(module, index, query, docs), docs, NoComments)
+    split(module.path, index, query, snippet)
 
   /** The source of a set's file. */
   def source(set: String, docs: ApiDocs): String =
@@ -142,13 +169,98 @@ object WriteExamples:
       s"${ObjectIndent}val all: Vector[(String, Int, String, () => $apiRequest)] = $items"
     )).mkString("", "\n", "\n")
 
-  private def item(e: Written): String =
+  /** The source of the typed examples' file: the examples of `TypedSet` that `Snippet.typed`
+    * writes, with the values kept as `source` keeps them, in path order, each snippet's code as a
+    * function of `wiki`. Its imports are what the snippets name, `Wiki` and `Identity`; a package
+    * of which more than `WildcardAbove` names are imported is imported whole, and with the
+    * bindings' package whole the generated classes' package is not imported, since each binding
+    * exports its params class. The object is `@nowarn("cat=deprecation")` only when a snippet sets
+    * a parameter or a value the docs mark deprecated: the compiler refuses an annotation that
+    * suppresses nothing.
+    */
+  def typedSource(docs: ApiDocs): String =
+    val typed = for
+      module <- docs.modules.filter(_.set == TypedSet)
+      (example, index) <- module.examples.zipWithIndex
+      request = this.request(module, index, example.query, docs)
+      snippet <- Snippet.typed(request, docs, TypedOptions).toOption
+    yield split(module.path, index, example.query, snippet) -> deprecated(request, docs)
+    val examples = typed.map((written, _) => written)
+    val used = examples.flatMap(e => names(e.code)).toSet
+    val prelude = PreludeNames.filter(name => used(simpleName(name))) ++
+      PreludePackages.filter(pkg =>
+        docs.modules.exists(m => s"${m.packageName}$Wildcard" == pkg && used(m.className))
+      )
+    val annotated = typed.exists((_, deprecated) => deprecated)
+    val imports = collapsed(
+      (Vector(classOf[Wiki[?]].getName, IdentityType) ++ prelude ++ examples.flatMap(_.imports) ++
+        Option.when(annotated)(classOf[nowarn].getName)).distinct
+    )
+    val wholeBindings = imports.contains(s"${TypedBindings.Package}$Wildcard")
+    val kept = imports.filterNot(name => wholeBindings && PreludePackages.contains(name))
+    val items =
+      if examples.isEmpty then "Vector.empty"
+      else examples.map(typedItem).mkString("Vector(\n", ",\n", s"\n$ObjectIndent)")
+    val annotation = Option.when(annotated)("@nowarn(\"cat=deprecation\")")
+    val function = s"${classOf[Wiki[?]].getSimpleName}[${simpleName(IdentityType)}] => Any"
+    (Vector(
+      s"$Header${resource(TypedSet)}.",
+      "// Do not edit: change the snapshot or the generator, then regenerate.",
+      s"package $Package",
+      "",
+      importBlock(kept),
+      s"/** MediaWiki's examples of the set $TypedSet that a typed binding writes, in path order:",
+      "  * each as its module's path, its index among the module's examples, its query and the",
+      "  * typed snippet as a function of `wiki`.",
+      "  */"
+    ) ++ annotation ++ Vector(
+      s"object $TypedObject:",
+      "",
+      s"${ObjectIndent}val all: Vector[(String, Int, String, $function)] = $items"
+    )).mkString("", "\n", "\n")
+
+  /** Whether a request sets a parameter, or a value of one, that the docs mark deprecated: its
+    * generated setter or enum case is `@deprecated`.
+    */
+  private def deprecated(request: ApiRequest, docs: ApiDocs): Boolean =
+    val wires = request.params.map((name, value) => name -> Pipeline.encodeValue(value))
+    val layout = Layout(Some(request.action), wires, docs)
+    request.params.exists { (name, value) =>
+      layout.lookup(name).exists { found =>
+        val values = value match
+          case ParamValue.Single(text) => Vector(text)
+          case ParamValue.Multi(texts) => texts.toVector
+          case ParamValue.Flag         => Vector.empty
+        found.doc.deprecated || found.doc.enumeration
+          .exists(e => e.values.exists(v => v.deprecated && values.contains(v.wire)))
+      }
+    }
+
+  /** The imports, those of a package with more than `WildcardAbove` names as the package whole. */
+  private def collapsed(imports: Vector[String]): Vector[String] =
+    val (wildcards, single) = imports.partition(_.endsWith(Wildcard))
+    val byPackage = single.groupBy(packageOf)
+    val whole = byPackage.collect {
+      case (pkg, names) if names.size > WildcardAbove => s"$pkg$Wildcard"
+    }.toSet
+    (wildcards ++ single.filterNot(name => whole(s"${packageOf(name)}$Wildcard")) ++
+      whole.toVector.sorted).distinct
+
+  private def packageOf(name: String): String = name.take(name.lastIndexOf('.'))
+
+  private def simpleName(name: String): String = name.drop(name.lastIndexOf('.') + 1)
+
+  private def item(e: Written): String = entry(e, "() => ")
+
+  private def typedItem(e: Written): String = entry(e, s"$WikiName => ")
+
+  private def entry(e: Written, function: String): String =
     val code = e.code.linesIterator.mkString(s"\n$FieldIndent")
     Vector(
       Snippet.literal(e.path),
       e.index.toString,
       Snippet.literal(e.query),
-      s"() => $code"
+      s"$function$code"
     ).map(FieldIndent + _).mkString(s"$ItemIndent(\n", ",\n", s"\n$ItemIndent)")
 
   /** The identifiers of a piece of code (string literals included, which can only add a name). */
