@@ -307,6 +307,8 @@ private[mediawiki4s] object Run:
         )
       else if options.check then Right(check(request))
       else
+        // A write without --confirm is not sent; the dry run and the http refusal share this value.
+        val dryRun = request.write && !options.confirm
         for
           name <- wikiName
           asked <- pagingOf(request)
@@ -320,10 +322,9 @@ private[mediawiki4s] object Run:
           )
           resume <- asked.fold(Right(None))(token => owned(token, read).map(Some(_)))
           _ <- loginRefusal(endpoint)
-          _ <- secretRefusal(request, built.secrets, endpoint)
+          _ <- secretRefusal(request, built.secrets, endpoint, sent = !dryRun)
           _ <- writeRefusal(request, endpoint)
         yield
-          val dryRun = request.write && !options.confirm
           val config = configOf(endpoint, dryRun, built.secrets, maxLag)
           send(Wiki[Identity](config, traced), request, dryRun, resume, read)
 
@@ -453,15 +454,16 @@ private[mediawiki4s] object Run:
     /** Why a request may not go out: it carries a secret (a name `ApiRequest.isSecret` holds, one
       * the docs mark sensitive, or one of `secrets`, read from the environment), which over plain
       * http to a host that is not loopback would cross in clear; the message names the parameters,
-      * never their values. A dry-run write (a write without `--confirm`) sends nothing and is not
-      * refused: its line shows the secret as `<redacted>`.
+      * never their values. Only a request that is `sent` is refused: a dry-run write (a write
+      * without `--confirm`, the `dryRun` of [[request]]) sends nothing, and its line shows the
+      * secret as `<redacted>`.
       */
     private def secretRefusal(
         request: ApiRequest,
         secrets: Set[String],
-        endpoint: Uri
+        endpoint: Uri,
+        sent: Boolean
     ): Either[UsageError, Unit] =
-      val sent = !request.write || options.confirm
       lazy val carried = Redact.secretsOf(request, facts, secrets)
       if sent && !Endpoints.secure(endpoint) && carried.nonEmpty then
         Left(
