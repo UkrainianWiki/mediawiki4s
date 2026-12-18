@@ -19,7 +19,7 @@
      "argumentPosition": null,
      "default": "plain",
      "deprecated": false,
-     "description": null,
+     "description": [{"p": [{"t": "How to list, i.e. Plain or fancy. The rest is not shown."}]}],
      "enum": {
       "internalValues": [
        "internal"
