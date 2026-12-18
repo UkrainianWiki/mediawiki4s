@@ -35,9 +35,11 @@ export generated.AbuseLogParams
   * wiki without AbuseFilter the pager fails with `ModuleUnavailable("query+abuselog")`.
   *
   * The fields are decided from AbuseFilter's `QueryAbuseLog::execute` on its master branch (commit
-  * `3a6b2fb`, 2026-12-15): each prop's keys are set whenever the prop is asked for, except `revid`
-  * (only for an entry tied to a revision) and `filter_id` (`""` to a reader who may not see the
-  * filter's details). A central wiki's `wiki` prop is not read: the raw tier has it.
+  * `86b31a6`) and on REL1_43 (commit `95a7be2`): each prop's keys are set whenever the prop is
+  * asked for, except `revid` (only for an entry tied to a revision, and `""` on REL1_43 to a reader
+  * without the right to see the filter's details), `filter_id` (`""` to a reader who may not see
+  * the filter's details) and `details` (`[]` to such a reader, read as `{}`). A central wiki's
+  * `wiki` prop is not read: the raw tier has it.
   * {{{
   * wiki.pager(AbuseLog.byUser("ExampleUser", AbuseLog.ids)).all.map(_.map(_.id))
   * }}}
