@@ -20,12 +20,19 @@ import ua.org.wikimedia.mediawiki4s.modules.generated.QueryParams
   *   or one the docs mark sensitive) written as the literal `"<redacted>"`, in the same setter or
   *   `param` form; `SnippetOptions(comments)` sets it, and only code that must keep the values
   *   (placeholders of MediaWiki's examples) clears it
+  * @param typed
+  *   `Snippet.render` writes the request as a call of the typed bindings of `core` where one
+  *   expresses it (`Snippet.typed`), else as the raw form
   */
-final case class SnippetOptions(comments: Boolean, redactSecrets: Boolean)
+final case class SnippetOptions(comments: Boolean, redactSecrets: Boolean, typed: Boolean)
 
 object SnippetOptions:
 
-  /** Options that redact secrets. */
+  /** Options of the raw form. */
+  def apply(comments: Boolean, redactSecrets: Boolean): SnippetOptions =
+    SnippetOptions(comments, redactSecrets, typed = false)
+
+  /** Options of the raw form that redact secrets. */
   def apply(comments: Boolean): SnippetOptions = SnippetOptions(comments, redactSecrets = true)
 
   /** What `Snippet.render` without options uses: no comments, secrets redacted. */
@@ -65,8 +72,85 @@ object SnippetOptions:
   *
   * Names are written as the docs resource gives them, a Scala hard keyword in backticks (`` `type`
   * ``, `` `export` ``); arguments are passed by position, so no argument name is written.
+  *
+  * With `SnippetOptions.typed`, a request that a typed binding of `core` expresses whole is written
+  * as that call instead (see `typed`).
   */
 object Snippet:
+
+  /** Why a request has no typed form (`typed`), each with a one-line `summary`. */
+  enum NotTyped:
+
+    /** The docs do not know the action. */
+    case UnknownAction(action: String)
+
+    /** No typed binding of `core` takes the module (`path`) where the request names it: a pack's
+      * module, one the docs do not know, or one whose binding has no call of that kind (a prop
+      * module without a generator form as the generator).
+      */
+    case NoBinding(path: String)
+
+    /** The modules do not join in one typed call: a list, a meta or a prop module beside a kind the
+      * shape does not join (a list or a meta beside props, a generator or a page set; a meta beside
+      * a list), two lists or two metas, or prop modules without a page set or a generator.
+      */
+    case Mixed
+
+    /** A parameter of the `query` action or of the main module (`uselang`) that the typed call has
+      * no place for: one other than the page set, the modules it selects and `redirects` (which
+      * only a query of pages takes), a second page set, or a page id that is not a number.
+      */
+    case QueryParameter(wire: String)
+
+    /** A generator beside an explicit page set (`titles`, `pageids` or `revids`). */
+    case PageSetWithGenerator
+
+    /** No set of the binding's selections sends exactly these prop values: one no selection
+      * carries, or none at all (an empty prop, which the binding would leave out).
+      */
+    case NoSelection(path: String, values: Set[String])
+
+    /** The request has no prop parameter, and the binding has no default selection that sends the
+      * module's recorded default.
+      */
+    case NoDefault(path: String)
+
+    /** The binding refuses the parameter, or its value, inside `F` before anything is sent. */
+    case Refused(path: String, wire: String)
+
+    /** The binding would send another value for the parameter, or none: a call that cannot carry
+      * it, or a generator form that drops a selection's prop.
+      */
+    case Changed(path: String, wire: String)
+
+    /** The binding cannot read the answer to this request. */
+    case Unreadable(path: String)
+
+    /** The module's class cannot build its parameters (a required argument missing). */
+    case NotBuildable(path: String)
+
+    /** A templated parameter (`rvcontentformat-{slot}`). */
+    case Templated(wire: String)
+
+    /** A secret kept as a value (`SnippetOptions.redactSecrets` off). */
+    case Secret(wire: String)
+
+    def summary: String = this match
+      case UnknownAction(action)     => s"the docs do not know the action ${literal(action)}"
+      case NoBinding(path)           => s"no typed binding of core takes ${literal(path)} here"
+      case Mixed                     => "the request's modules do not join in one typed call"
+      case QueryParameter(wire)      => s"a typed call has no place for ${literal(wire)}"
+      case PageSetWithGenerator      => "a generator beside an explicit page set"
+      case NoSelection(path, values) =>
+        s"no selection of $path sends exactly ${values.toVector.sorted.map(literal).mkString(", ")}"
+      case NoDefault(path)     => s"$path has no default selection that sends its recorded default"
+      case Refused(path, wire) => s"the binding of $path refuses ${literal(wire)}"
+      case Changed(path, wire) =>
+        s"the binding of $path would send another value for ${literal(wire)}, or none"
+      case Unreadable(path)   => s"the binding of $path cannot read the answer to this request"
+      case NotBuildable(path) => s"the class of $path cannot build its parameters"
+      case Templated(wire)    => s"${literal(wire)} is a templated parameter"
+      case Secret(wire)       => s"${literal(wire)} holds a secret, kept as a value"
 
   /** The imports every snippet takes as given and its header does not list: `ApiRequest` and the
     * package of the core set's generated classes.
@@ -77,7 +161,7 @@ object Snippet:
   /** The packages the prelude imports whole. */
   private val PreludePackages = Set(classOf[QueryParams].getPackageName)
 
-  private val ImportLine = "// import "
+  private[apidocs] val ImportLine = "// import "
   private val CommentStart = " // "
   private val Indent = "  "
   private val Max = "max"
@@ -141,8 +225,43 @@ object Snippet:
   def render(request: ApiRequest, docs: ApiDocs, options: SnippetOptions): String =
     render(request.action, request.params, docs, options)
 
+  /** The request as a call of the typed bindings of `core`, or why it has none.
+    *
+    * The snippet is one expression over a `wiki: Wiki[Identity]` in scope, after a header of
+    * comment lines `// import {name}`: each binding it names, then what the params classes need
+    * beyond `Prelude`. A query of pages is `wiki.query.titles(Seq(…))` (or `pageIds`, `revIds`, or
+    * `.generator(G(…))`), one `.prop(B(…))` per prop module in the order `prop` names them,
+    * `.redirects()` when the request sets it, and `.pages.all`; one list module alone is
+    * `wiki.pager(B(…)).all`; one meta module alone is `wiki.call(B(…))`. A selection binding takes
+    * the selections whose prop values are exactly the request's (`Revisions.ids ++
+    * Revisions.timestamp`), or its default selection when the request has no prop and the default
+    * sends the module's recorded default; the module's other parameters go into its params class,
+    * written as the raw form writes them.
+    *
+    * The typed call sends what the request sends but for: the library's own parameters (`token`,
+    * `format`, `formatversion`, `errorformat`, `assert`, `assertuser`, `maxlag`, `continue`), which
+    * are left out; a parameter the request lacks that the binding adds by itself (its
+    * `{prefix}limit=max`, the default selection's prop, `{prefix}slots=main` with content); and the
+    * order of the prop values. A request that any other difference would change has no typed form:
+    * the reason is a `NotTyped`. Secrets are redacted as `options.redactSecrets` says, and a secret
+    * kept as a value has no typed form. `options.typed` is not read.
+    */
+  def typed(request: ApiRequest, docs: ApiDocs, options: SnippetOptions): Either[NotTyped, String] =
+    TypedSnippet(request.action, request.params, docs, options)
+
   /** Scala source that builds a request of this action with these parameters; see `Snippet`. */
   def render(
+      action: String,
+      params: Vector[(String, ParamValue)],
+      docs: ApiDocs,
+      options: SnippetOptions
+  ): String =
+    val typedForm =
+      if options.typed then TypedSnippet(action, params, docs, options).toOption else None
+    typedForm.getOrElse(raw(action, params, docs, options))
+
+  /** The raw form; see `Snippet`. */
+  private def raw(
       action: String,
       params: Vector[(String, ParamValue)],
       docs: ApiDocs,
@@ -160,8 +279,29 @@ object Snippet:
       case Some(actionOwner) => planned(actionOwner, layout, pairs)
     imports(plan).map(name => s"$ImportLine$name\n").mkString + code(plan, action, options)
 
-  private def wires(pairs: Vector[(String, ParamValue)]): Vector[(String, String)] =
+  private[apidocs] def wires(pairs: Vector[(String, ParamValue)]): Vector[(String, String)] =
     pairs.map((name, value) => name -> Wire.of(value).getOrElse(""))
+
+  /** An expression and the imports it needs beyond `Prelude`. */
+  private[apidocs] final case class Expression(text: String, imports: Vector[String])
+
+  /** A module's parameters as an expression of its class (`{Class}(…).{setter}(…)`, on one line),
+    * written as the raw form writes them; `None` when the class cannot build them.
+    */
+  private[apidocs] def paramsExpression(
+      owner: Owner,
+      pairs: Vector[(String, ParamValue)]
+  ): Option[Expression] =
+    segment(owner, pairs) match
+      case _: Segment.Raw       => None
+      case typed: Segment.Typed =>
+        val text = lines(typed, Terminal.Bare, SnippetOptions(comments = false)).mkString
+        Some(
+          Expression(
+            text,
+            (classImports(Vector(owner.module)) ++ valueImports(Vector(typed))).distinct.sorted
+          )
+        )
 
   // The plan of a snippet
 
@@ -323,9 +463,18 @@ object Snippet:
   private def imports(plan: Plan): Vector[String] =
     val segments = plan.segments
     val typed = segments.collect { case t: Segment.Typed => t }
-    val classes = (plan.actionModule.toVector ++ typed.map(_.owner.module)).collect {
+    (classImports(plan.actionModule.toVector ++ typed.map(_.owner.module)) ++
+      valueImports(segments)).distinct.sorted
+
+  /** The imports of the modules' classes that `Prelude` lacks. */
+  private def classImports(modules: Vector[ModuleDoc]): Vector[String] =
+    modules.collect {
       case m if !PreludePackages(m.packageName) => s"${m.packageName}.${m.className}"
     }
+
+  /** The imports the segments' values need: `Instant`, `ParamValue`. */
+  private def valueImports(segments: Vector[Segment]): Vector[String] =
+    val typed = segments.collect { case t: Segment.Typed => t }
     val instant = typed.exists(t =>
       t.args.exists(_.instant) || t.calls.exists {
         case Call.Setter(_, args, _) => args.exists(_.instant)
@@ -340,9 +489,8 @@ object Snippet:
           case _: Call.Setter   => false
         }
     }
-    (classes ++
-      Option.when(instant)(classOf[Instant].getName) ++
-      Option.when(paramValue)(classOf[ParamValue].getName)).distinct.sorted
+    Option.when(instant)(classOf[Instant].getName).toVector ++
+      Option.when(paramValue)(classOf[ParamValue].getName)
 
   // Writing
 
@@ -425,7 +573,7 @@ object Snippet:
   private val FullStop = "."
 
   /** `// ` and the first sentence of the help's first block, on one line; `""` without help. */
-  private def comment(text: Option[DocText]): String =
+  private[apidocs] def comment(text: Option[DocText]): String =
     text.flatMap(_.blocks.headOption).fold("") { block =>
       val words = DocText(Vector(block)).plain.codePoints.toArray
         .map(cp => if invisible(cp) then " " else Character.toString(cp))

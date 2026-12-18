@@ -1,0 +1,253 @@
+package ua.org.wikimedia.mediawiki4s.apidocs
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.apidocs.Snippet.NotTyped
+
+/** The typed form of reads: a request written as a call of core's bindings, or why it has none. */
+class TypedSnippetSpec extends AnyFlatSpec with Matchers:
+
+  private lazy val docs = ApiDocs()
+  private val typedOn = SnippetOptions(comments = false, redactSecrets = true, typed = true)
+  private val commented = SnippetOptions(comments = true, redactSecrets = true, typed = true)
+  private val kept = SnippetOptions(comments = false, redactSecrets = false, typed = true)
+  private val ImportCategoryMembers =
+    "// import ua.org.wikimedia.mediawiki4s.modules.CategoryMembers"
+
+  private def request(query: String): ApiRequest = Query.request(query, docs).get
+
+  private def typed(query: String): Either[NotTyped, String] =
+    Snippet.typed(request(query), docs, typedOn)
+
+  /** The expression of a typed snippet: its last line. */
+  private def call(query: String): String = typed(query).map(_.linesIterator.toVector.last) match
+    case Right(text)  => text
+    case Left(reason) => fail(s"$query: no typed form: ${reason.summary}")
+
+  private val listQuery = "action=query&list=categorymembers&cmtitle=Category:Physics"
+  private val revisionsQuery =
+    "action=query&prop=revisions&titles=API|Main%20Page&rvslots=*&rvprop=timestamp|user|comment|content"
+  private val generatorQuery =
+    "action=query&generator=categorymembers&gcmtitle=Category:Physics&prop=info"
+  private val redirectsQuery = "action=query&prop=langlinks&titles=Main%20Page&redirects="
+  private val refusedQuery =
+    "action=query&prop=revisions&titles=Main%20Page&rvlimit=5&rvprop=timestamp|user|comment"
+  private val unknownPropQuery = "action=query&prop=revisions&titles=X&rvprop=ids|nosuchprop"
+  private val pageSetGeneratorQuery = "action=query&generator=links&titles=Main%20Page&prop=info"
+  private val listRedirectsQuery = "action=query&list=allpages&redirects="
+  private val mixedQuery =
+    "action=query&prop=revisions&meta=siteinfo&titles=Main%20Page&rvprop=user|comment"
+  private val unreadableQuery = "action=query&meta=siteinfo&siprop=interwikimap"
+  private val packQuery = "action=wbgetentities&ids=Q42"
+  private val unknownActionQuery = "action=nosuchaction&x=1"
+
+  private val all = Vector(
+    listQuery,
+    revisionsQuery,
+    generatorQuery,
+    redirectsQuery,
+    refusedQuery,
+    unknownPropQuery,
+    pageSetGeneratorQuery,
+    listRedirectsQuery,
+    mixedQuery,
+    unreadableQuery,
+    packQuery,
+    unknownActionQuery
+  )
+
+  "Snippet.typed" should "write one list module as a pager" in {
+    val code = typed(listQuery).toOption.get
+    code.linesIterator.toVector.last shouldBe
+      "wiki.pager(CategoryMembers(CategoryMembersParams().title(\"Category:Physics\"))).all"
+    code.linesIterator.toVector should contain(ImportCategoryMembers)
+  }
+
+  it should "write a page set with a selection of the prop's values in request order" in {
+    call(revisionsQuery) shouldBe
+      "wiki.query.titles(Seq(\"API\", \"Main Page\")).prop(Revisions(Revisions.timestamp ++ " +
+      "Revisions.user ++ Revisions.comment ++ Revisions.content, RevisionsParams().slotsAll()))" +
+      ".pages.all"
+  }
+
+  it should "write a generator with a prop module" in {
+    call(generatorQuery) shouldBe
+      "wiki.query.generator(CategoryMembers(CategoryMembersParams().title(\"Category:Physics\")))" +
+      ".prop(Info()).pages.all"
+  }
+
+  it should "write redirects as .redirects()" in {
+    call(redirectsQuery) should endWith(".prop(LangLinks()).redirects().pages.all")
+  }
+
+  it should "write page ids and revision ids as numbers" in {
+    call("action=query&prop=info&pageids=1|2") shouldBe
+      "wiki.query.pageIds(Seq(1L, 2L)).prop(Info()).pages.all"
+    call("action=query&prop=categories&revids=7") shouldBe
+      "wiki.query.revIds(Seq(7L)).prop(Categories()).pages.all"
+    typed("action=query&prop=info&pageids=x") shouldBe Left(NotTyped.QueryParameter("pageids"))
+  }
+
+  it should "include the selections without a prop value beside the chosen ones" in {
+    call("action=query&prop=info&titles=X&inprop=url") should
+      include(".prop(Info(Info.default ++ Info.url))")
+    call("action=query&prop=categories&titles=X&clprop=hidden|sortkey") should
+      include(".prop(Categories(Categories.title ++ Categories.hidden ++ Categories.sortkey))")
+  }
+
+  it should "pick the first selection in table order of two that send the same value" in {
+    call("action=query&prop=imageinfo&titles=File:X.png&iiprop=url&iiurlwidth=120") should
+      include(
+        ".prop(ImageInfo(ImageInfo.filehidden ++ ImageInfo.url, ImageInfoParams().urlwidth(120L)))"
+      )
+  }
+
+  it should "use the default selection without a prop when it sends the recorded default" in {
+    call("action=query&list=recentchanges") shouldBe "wiki.pager(RecentChanges()).all"
+    call("action=query&list=recentchanges&rcnamespace=0") shouldBe
+      "wiki.pager(RecentChanges(RecentChanges.default, RecentChangesParams().namespace(0))).all"
+    typed("action=query&prop=revisions&titles=X") shouldBe Left(
+      NotTyped.NoDefault("query+revisions")
+    )
+    typed("action=query&prop=imageinfo&titles=File:X.png") shouldBe
+      Left(NotTyped.NoDefault("query+imageinfo"))
+  }
+
+  it should "write a meta module as a call, in the form that sends what the request sends" in {
+    call("action=query&meta=siteinfo") shouldBe "wiki.call(SiteInfo())"
+    call("action=query&meta=siteinfo&siprop=general|namespaces") should
+      startWith("wiki.call(SiteInfo(SiteInfoParams().prop(")
+    call("action=query&meta=userinfo") shouldBe "wiki.call(UserInfo())"
+    call("action=query&meta=userinfo&uiprop=groups|rights|ratelimits") shouldBe
+      "wiki.call(UserInfo())"
+    typed("action=query&meta=userinfo&uiprop=groups") shouldBe
+      Left(NotTyped.Changed("query+userinfo", "uiprop"))
+  }
+
+  it should "write the generator form of a selection binding, which sends no prop" in {
+    call("action=query&generator=recentchanges&grcnamespace=0&prop=info") should
+      include(
+        ".generator(RecentChanges(RecentChanges.default, RecentChangesParams().namespace(0)))"
+      )
+    typed("action=query&generator=recentchanges&grcprop=title&prop=info") shouldBe
+      Left(NotTyped.Changed("query+recentchanges", "grcprop"))
+    call("action=query&generator=templates&prop=info") shouldBe
+      "wiki.query.generator(Templates.generator(TemplatesParams())).prop(Info()).pages.all"
+  }
+
+  it should "leave out the library's own parameters" in {
+    call("action=query&list=allpages&maxlag=5&format=json&formatversion=2&continue=") shouldBe
+      "wiki.pager(AllPages()).all"
+  }
+
+  it should "lay out each call on a line of its own with its module's help under comments" in {
+    val lines =
+      Snippet.typed(request(generatorQuery), docs, commented).toOption.get.linesIterator.toVector
+    lines.head shouldBe ImportCategoryMembers
+    lines.tail.head shouldBe "// import ua.org.wikimedia.mediawiki4s.modules.Info"
+    lines(2) shouldBe "wiki.query"
+    lines(3) should startWith(
+      "  .generator(CategoryMembers(CategoryMembersParams().title(\"Category:Physics\"))) // "
+    )
+    lines(4) should startWith("  .prop(Info()) // ")
+    lines.drop(5) shouldBe Vector("  .pages", "  .all")
+    val list =
+      Snippet.typed(request(listQuery), docs, commented).toOption.get.linesIterator.toVector
+    list.takeRight(2).head should startWith("wiki.pager(CategoryMembers(")
+    list.takeRight(2).head should include(") // ")
+    list.last shouldBe "  .all"
+  }
+
+  it should "redact a secret, or have no typed form when the secret is kept" in {
+    val secret = "action=query&list=allpages&appassword=hunter2-secret"
+    val code = Snippet.typed(request(secret), docs, typedOn).toOption.get
+    code should not include "hunter2"
+    code should include("\"<redacted>\"")
+    Snippet.typed(request(secret), docs, kept) shouldBe Left(NotTyped.Secret("appassword"))
+  }
+
+  it should "give the reason a request stays raw" in {
+    typed(refusedQuery) shouldBe Left(NotTyped.Refused("query+revisions", "rvlimit"))
+    typed(unknownPropQuery) shouldBe
+      Left(NotTyped.NoSelection("query+revisions", Set("ids", "nosuchprop")))
+    typed(pageSetGeneratorQuery) shouldBe Left(NotTyped.PageSetWithGenerator)
+    typed(listRedirectsQuery) shouldBe Left(NotTyped.QueryParameter("redirects"))
+    typed(mixedQuery) shouldBe Left(NotTyped.Mixed)
+    typed(unreadableQuery) shouldBe Left(NotTyped.Unreadable("query+siteinfo"))
+    typed(packQuery) shouldBe Left(NotTyped.NoBinding("wbgetentities"))
+    typed(unknownActionQuery) shouldBe Left(NotTyped.UnknownAction("nosuchaction"))
+  }
+
+  it should "have no typed form for the other cases the shapes and bindings rule out" in {
+    typed("action=query&list=allpages|categorymembers&cmtitle=X") shouldBe Left(NotTyped.Mixed)
+    typed("action=query&prop=info") shouldBe Left(NotTyped.Mixed)
+    typed("action=query&prop=nosuch&titles=X") shouldBe Left(NotTyped.NoBinding("query+nosuch"))
+    typed("action=query&prop=pageimages&titles=X") shouldBe
+      Left(NotTyped.NoBinding("query+pageimages"))
+    typed("action=query&list=allpages&uselang=en") shouldBe
+      Left(NotTyped.QueryParameter("uselang"))
+    typed("action=query&prop=info&titles=X&indexpageids=") shouldBe
+      Left(NotTyped.QueryParameter("indexpageids"))
+    typed("action=query&prop=&titles=X") shouldBe Left(NotTyped.QueryParameter("prop"))
+    typed("action=query&prop=info&titles=X&redirects=no") shouldBe
+      Left(NotTyped.QueryParameter("redirects"))
+    typed("action=query&list=search") shouldBe Left(NotTyped.NotBuildable("query+search"))
+    typed(
+      "action=query&prop=revisions&titles=X&rvprop=content&rvcontentformat-main=text/x-wiki"
+    ) shouldBe
+      Left(NotTyped.Templated("rvcontentformat-main"))
+    typed("action=query&prop=info&titles=X&inprop=") shouldBe
+      Left(NotTyped.NoSelection("query+info", Set.empty))
+  }
+
+  it should "refuse a thumbnail size the binding refuses" in {
+    val base = "action=query&prop=imageinfo&titles=File:X.png&iiprop=url"
+    typed(s"$base&iiurlwidth=0") shouldBe Left(NotTyped.Refused("query+imageinfo", "iiurlwidth"))
+    typed(s"$base&iiurlheight=wide") shouldBe
+      Left(NotTyped.Refused("query+imageinfo", "iiurlheight"))
+  }
+
+  it should "keep the read rules of a list's model" in {
+    typed("action=query&list=categorymembers&cmtitle=X&cmprop=timestamp") shouldBe
+      Left(NotTyped.Unreadable("query+categorymembers"))
+    call("action=query&list=categorymembers&cmtitle=X&cmprop=ids|title|timestamp") should
+      startWith("wiki.pager(CategoryMembers(")
+  }
+
+  "NotTyped" should "say each reason in one line" in {
+    val reasons = Vector(
+      NotTyped.UnknownAction("x"),
+      NotTyped.NoBinding("query+x"),
+      NotTyped.Mixed,
+      NotTyped.QueryParameter("x"),
+      NotTyped.PageSetWithGenerator,
+      NotTyped.NoSelection("query+x", Set("a", "b")),
+      NotTyped.NoDefault("query+x"),
+      NotTyped.Refused("query+x", "x"),
+      NotTyped.Changed("query+x", "x"),
+      NotTyped.Unreadable("query+x"),
+      NotTyped.NotBuildable("query+x"),
+      NotTyped.Templated("x"),
+      NotTyped.Secret("x")
+    )
+    for reason <- reasons do
+      withClue(reason)(reason.summary should (not be empty and not include "\n"))
+  }
+
+  "Snippet.render" should "write the raw form as before without typed" in {
+    for query <- all do
+      val raw = Snippet.render(request(query), docs, SnippetOptions(comments = false))
+      Snippet.render(request(query), docs, typedOn.copy(typed = false)) shouldBe raw
+      SnippetOptions(comments = false).typed shouldBe false
+      SnippetOptions(comments = false, redactSecrets = false).typed shouldBe false
+  }
+
+  it should "write the typed form with typed, and the raw form when there is none" in {
+    for query <- all do
+      val raw = Snippet.render(request(query), docs, SnippetOptions(comments = false))
+      val expected = typed(query).getOrElse(raw)
+      Snippet.render(request(query), docs, typedOn) shouldBe expected
+    typed(refusedQuery).isLeft shouldBe true
+    Snippet.render(request(refusedQuery), docs, typedOn) should include(".toParams")
+  }

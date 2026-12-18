@@ -1,41 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
-import ua.org.wikimedia.mediawiki4s.modules.AllDeletedRevisions
-import ua.org.wikimedia.mediawiki4s.modules.AllPages
-import ua.org.wikimedia.mediawiki4s.modules.AllRevisions
-import ua.org.wikimedia.mediawiki4s.modules.AllUsers
-import ua.org.wikimedia.mediawiki4s.modules.Backlinks
-import ua.org.wikimedia.mediawiki4s.modules.Block
-import ua.org.wikimedia.mediawiki4s.modules.Categories
-import ua.org.wikimedia.mediawiki4s.modules.CategoryInfo
-import ua.org.wikimedia.mediawiki4s.modules.CategoryMembers
-import ua.org.wikimedia.mediawiki4s.modules.Compare
-import ua.org.wikimedia.mediawiki4s.modules.Delete
-import ua.org.wikimedia.mediawiki4s.modules.Edit
-import ua.org.wikimedia.mediawiki4s.modules.EmbeddedIn
-import ua.org.wikimedia.mediawiki4s.modules.ExpandTemplates
-import ua.org.wikimedia.mediawiki4s.modules.ImageInfo
-import ua.org.wikimedia.mediawiki4s.modules.Images
-import ua.org.wikimedia.mediawiki4s.modules.Info
-import ua.org.wikimedia.mediawiki4s.modules.LangLinks
-import ua.org.wikimedia.mediawiki4s.modules.Links
-import ua.org.wikimedia.mediawiki4s.modules.LogEvents
-import ua.org.wikimedia.mediawiki4s.modules.Move
-import ua.org.wikimedia.mediawiki4s.modules.ParamInfo
-import ua.org.wikimedia.mediawiki4s.modules.Parse
-import ua.org.wikimedia.mediawiki4s.modules.Protect
-import ua.org.wikimedia.mediawiki4s.modules.Purge
-import ua.org.wikimedia.mediawiki4s.modules.RecentChanges
-import ua.org.wikimedia.mediawiki4s.modules.RevisionDelete
-import ua.org.wikimedia.mediawiki4s.modules.Revisions
-import ua.org.wikimedia.mediawiki4s.modules.Search
-import ua.org.wikimedia.mediawiki4s.modules.SiteInfo
-import ua.org.wikimedia.mediawiki4s.modules.Templates
-import ua.org.wikimedia.mediawiki4s.modules.Undelete
-import ua.org.wikimedia.mediawiki4s.modules.Upload
-import ua.org.wikimedia.mediawiki4s.modules.UserContribs
-import ua.org.wikimedia.mediawiki4s.modules.UserInfo
-import ua.org.wikimedia.mediawiki4s.modules.Users
+import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.Fields
 
 /** How a typed binding is called. */
@@ -80,15 +45,21 @@ private[apidocs] final case class Selection(member: String, values: Set[String])
 private[apidocs] object Selection:
   def of(member: String, fields: Fields[?, ?]): Selection = Selection(member, fields.values)
 
-/** A parameter a binding sends by itself that a request may lack: its unprefixed name, its value as
-  * sent (several values joined by `|`), and the prop value that must be selected for it to be sent
-  * (`None`: whatever is selected).
+/** A parameter a binding sends by itself when the params lack it: its unprefixed name, its value as
+  * sent (several values joined by `|`), the prop value that must be selected for it to be sent
+  * (`None`: whatever is selected), and the entry form that sends it (`None`: every form).
   */
 private[apidocs] final case class Addition(
     wire: String,
     value: String,
-    whenSelected: Option[String]
+    whenSelected: Option[String],
+    form: Option[EntryForm]
 )
+
+/** A parameter, by its unprefixed name, whose value the binding refuses inside `F` unless it is one
+  * whole number of at least `min` (a single value, or a multi-value of one).
+  */
+private[apidocs] final case class Bound(wire: String, min: Long)
 
 /** A condition on a request's parameter, by its unprefixed name, under which the binding's decoder
   * reads the answer; a request outside it has no typed form.
@@ -126,6 +97,8 @@ private[apidocs] enum Condition:
   *   selection's explicit prop
   * @param refused
   *   the unprefixed parameters the binding refuses inside `F` before anything is sent
+  * @param bounds
+  *   the parameters whose values the binding refuses inside `F` outside a bound
   * @param reads
   *   the conditions under which the binding's decoder reads the answer
   */
@@ -140,6 +113,7 @@ private[apidocs] final case class TypedBinding(
     default: Option[String],
     additions: Vector[Addition],
     refused: Set[String],
+    bounds: Vector[Bound],
     reads: Vector[Condition]
 )
 
@@ -155,6 +129,9 @@ private[apidocs] final case class TypedBinding(
   */
 private[apidocs] object TypedBindings:
 
+  /** The package of the bindings, which a snippet imports each binding from. */
+  val Package: String = Revisions.getClass.getPackageName
+
   private val Generator = EntryForm.Named("generator")
 
   /** The unprefixed `continue` of a prop module, which `BindingSupport.propForm` refuses in the
@@ -163,7 +140,7 @@ private[apidocs] object TypedBindings:
   private val PropRefused: Set[String] = Set("continue")
 
   /** `{prefix}slots=main` when content is selected (`BindingSupport.mainSlot`). */
-  private val MainSlot = Addition("slots", "main", Some("content"))
+  private val MainSlot = Addition("slots", "main", Some("content"), None)
 
   /** The name of a binding object (`Revisions`), so that the table names each binding through the
     * object itself and a renamed one fails compilation.
@@ -188,6 +165,7 @@ private[apidocs] object TypedBindings:
       None,
       Vector.empty,
       Set.empty,
+      Vector.empty,
       Vector.empty
     )
 
@@ -277,7 +255,12 @@ private[apidocs] object TypedBindings:
         Selection.of("all", ImageInfo.all)
       ),
       None
-    ).copy(refused = PropRefused),
+    ).copy(
+      refused = PropRefused,
+      // `ImageInfo.wire` refuses a thumbnail width or height that is not one whole number of at
+      // least 1 pixel (CLAUDE.md, "Refused inside `F`").
+      bounds = Vector(Bound("urlwidth", 1), Bound("urlheight", 1))
+    ),
     selected(
       "query+info",
       Info,
@@ -353,6 +336,10 @@ private[apidocs] object TypedBindings:
       Shape.ListGenerator,
       Set(EntryForm.Params),
       Some(EntryForm.Params)
+    ).copy(
+      // `model.CategoryMember` needs `pageid` (`ids`) and `ns` and `title` (`title`), the server's
+      // default `cmprop`.
+      reads = Vector(Condition.AbsentOrHolding("prop", Set("ids", "title")))
     ),
     fixed(
       "query+embeddedin",
@@ -543,14 +530,15 @@ private[apidocs] object TypedBindings:
       None
     ).copy(
       // What `SiteInfo()` sends (`SiteInfo.DefaultProps`); `SiteInfo(params)` sends the params' own.
-      additions = Vector(Addition("prop", SiteInfo.DefaultProps.mkString("|"), None)),
+      additions =
+        Vector(Addition("prop", SiteInfo.DefaultProps.mkString("|"), None, Some(EntryForm.Empty))),
       // `title.SiteInfo.fromJson` needs `general`, the server's default when `siprop` is absent,
       // and reads an absent `namespaces` or other section as empty.
       reads = Vector(Condition.AbsentOrHolding("prop", Set("general")))
     ),
     fixed("query+userinfo", UserInfo, Shape.Call, Set(EntryForm.Empty), None).copy(
       // `session.UserInfo.request`, on which the session's decoder depends.
-      additions = Vector(Addition("prop", "groups|rights|ratelimits", None))
+      additions = Vector(Addition("prop", "groups|rights|ratelimits", None, None))
     ),
     fixed("paraminfo", ParamInfo, Shape.Call, Set(EntryForm.Params), None),
     selected(

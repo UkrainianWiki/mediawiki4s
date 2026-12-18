@@ -170,7 +170,8 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       entry <- TypedBindings.all
       module = docs.module(entry.path).get
       names = module.parameters.map(_.name).toSet
-      wire <- entry.additions.map(_.wire) ++ entry.refused ++ entry.reads.map(_.wire)
+      wire <- entry.additions.map(_.wire) ++ entry.refused ++ entry.bounds.map(_.wire) ++
+        entry.reads.map(_.wire)
       if !names(wire)
     yield s"${entry.path}: $wire"
     unknown shouldBe empty
@@ -181,6 +182,49 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       if !entry.selections.exists(_.values(value))
     yield s"${entry.path}: ${addition.wire} when $value"
     unselectable shouldBe empty
+  }
+
+  it should "tie an addition only to a form its binding is called in" in {
+    val wrong = for
+      entry <- TypedBindings.all
+      addition <- entry.additions
+      form <- addition.form
+      if !entry.forms(form)
+    yield s"${entry.path}: ${addition.wire} in $form"
+    wrong shouldBe empty
+    TypedBindings.byPath("query+siteinfo").get.additions.map(_.form) shouldBe
+      Vector(Some(EntryForm.Empty))
+  }
+
+  it should "bound the thumbnail size of imageinfo" in {
+    TypedBindings.byPath("query+imageinfo").get.bounds shouldBe
+      Vector(Bound("urlwidth", 1), Bound("urlheight", 1))
+  }
+
+  /** The selections a typed snippet can join for an entry: those it always includes (no prop
+    * value), and each that is the first in table order to carry one of its own values among the
+    * selections whose values it holds (so a request of exactly its values picks it).
+    */
+  private def joinable(entry: TypedBinding): Vector[Selection] =
+    entry.selections.filter { selection =>
+      selection.values.isEmpty || selection.values.exists { value =>
+        entry.selections
+          .find(other => other.values(value) && other.values.subsetOf(selection.values))
+          .contains(selection)
+      }
+    }
+
+  it should "give the selections a snippet can join labels of their own" in {
+    val clashes = for
+      entry <- TypedBindings.all
+      members = fieldsMembers(entry.fieldsFrom)
+      pair <- joinable(entry).combinations(2).toVector
+      first <- pair.headOption.toVector
+      second <- pair.lastOption.toVector
+      common = members(first.member).labels.intersect(members(second.member).labels)
+      if common.nonEmpty
+    yield s"${entry.binding}: ${first.member} and ${second.member} share ${common.mkString(", ")}"
+    clashes shouldBe empty
   }
 
   it should "find an entry by its path and no other" in {
