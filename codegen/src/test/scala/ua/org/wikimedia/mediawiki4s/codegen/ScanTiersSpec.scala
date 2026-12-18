@@ -73,20 +73,20 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
       Vector.fill(2)(Some(Tier.Works))
   }
 
-  it should "rate an outcome equal to 1.43's as works" in {
+  it should "rate an outcome equal to 1.47's as works" in {
     val same = result("query+users", "row", "refused", codes = Vector("weird"))
-    val baseline = probeJson("1.43", same)
+    val baseline = probeJson("1.47", same)
     val probe = probeJson("1.35", same)
 
     val ratings = ScanTiers.request(Some(diffJson("1.35")), Some(probe), Some(baseline))
 
     tiersOf(ratings) shouldBe Vector(Some(Tier.Works))
-    ratings.head.detail should include("1.43")
+    ratings.head.detail should include("1.47")
   }
 
-  it should "rate permissiondenied and a missing target as works only where 1.43 refused alike" in {
+  it should "rate permissiondenied and a missing target as works only where 1.47 refused alike" in {
     val baseline = probeJson(
-      "1.43",
+      "1.47",
       result("query+recentchanges", "patrolled", "refused", codes = Vector("permissiondenied")),
       result("query+users", "row", "accepted"),
       result("compare", "body", "accepted"),
@@ -112,9 +112,9 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  it should "rate a refusal of a family as works when any of 1.43's codes is of that family" in {
+  it should "rate a refusal of a family as works when any of 1.47's codes is of that family" in {
     val baseline = probeJson(
-      "1.43",
+      "1.47",
       result("query+users", "row", "refused", codes = Vector("badvalue", "permissiondenied"))
     )
     val probe = probeJson(
@@ -345,37 +345,37 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
       "DecodeError: cannot read"
   }
 
-  it should "rate an anonymous older permissiondenied by 1.43's refusal of the unit" in {
+  it should "rate an anonymous older permissiondenied by 1.47's refusal of the unit" in {
     val refused = observed("query+alldeletedrevisions").copy(refusals =
       Vector(refusal("Anonymous", "adrpermissiondenied"))
     )
     val response = responseJson("1.27", modules = Vector(refused))
-    val refusedOn143 = responseJson(
-      "1.43",
+    val refusedOn147 = responseJson(
+      "1.47",
       modules = Vector(
         observed("query+alldeletedrevisions").copy(refusals =
           Vector(refusal("Anonymous", "permissiondenied", expected = true))
         )
       )
     )
-    val acceptedOn143 =
-      responseJson("1.43", modules = Vector(observed("query+alldeletedrevisions")))
+    val acceptedOn147 =
+      responseJson("1.47", modules = Vector(observed("query+alldeletedrevisions")))
 
-    ScanTiers.response(response, Vector.empty, Some(refusedOn143)).map(_.tier) shouldBe
+    ScanTiers.response(response, Vector.empty, Some(refusedOn147)).map(_.tier) shouldBe
       Vector(Some(Tier.Works))
-    ScanTiers.response(response, Vector.empty, Some(acceptedOn143)).map(_.tier) shouldBe
+    ScanTiers.response(response, Vector.empty, Some(acceptedOn147)).map(_.tier) shouldBe
       Vector(Some(Tier.Request))
     ScanTiers.response(response, Vector.empty, None).map(_.tier) shouldBe Vector(Some(Tier.Works))
   }
 
-  it should "rate a refusal of a family by any code 1.43 refused the unit with" in {
+  it should "rate a refusal of a family by any code 1.47 refused the unit with" in {
     val refused = observed("query+alldeletedrevisions").copy(refusals =
       Vector(refusal("Anonymous", "permissiondenied"))
     )
     val response = responseJson("1.27", modules = Vector(refused))
-    // sorted, 1.43's codes put badvalue first
-    val twoCodesOn143 = responseJson(
-      "1.43",
+    // sorted, 1.47's codes put badvalue first
+    val twoCodesOn147 = responseJson(
+      "1.47",
       modules = Vector(
         observed("query+alldeletedrevisions").copy(refusals =
           Vector(
@@ -386,7 +386,7 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
       )
     )
 
-    ScanTiers.response(response, Vector.empty, Some(twoCodesOn143)).map(_.tier) shouldBe
+    ScanTiers.response(response, Vector.empty, Some(twoCodesOn147)).map(_.tier) shouldBe
       Vector(Some(Tier.Works))
   }
 
@@ -428,7 +428,7 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
       finding("OptionNeverAbsent", "touched", accepted = Some("NoneByValue(query+info,touched)"))
     )
 
-    val ratings = ScanTiers.response(responseJson("1.43", modules = Vector(module)), Vector.empty)
+    val ratings = ScanTiers.response(responseJson("1.47", modules = Vector(module)), Vector.empty)
 
     ratings.map(_.tier) shouldBe Vector(Some(Tier.Works))
     ratings.head.detail should include("NoneByValue(query+info,touched)")
@@ -497,6 +497,12 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
 
   "ScanTiers.Rules" should "name every layer of the table, and the amendments" in {
     ScanTiers.Rules.map(_.layer).distinct shouldBe Vector("request", "response", "setup")
-    ScanTiers.Rules.map(_.condition).mkString("\n") should include("1.43")
+    ScanTiers.Rules.map(_.condition).mkString("\n") should include("1.47")
     ScanTiers.Rules.map(_.condition).mkString("\n") should include("oracle")
+    ScanTiers.Rules.map(_.condition).mkString("\n") should not include "1.43"
+  }
+
+  "ScanTiers.Baseline" should "be 1.47, the control, which the shapes take as their reference" in {
+    ScanTiers.Baseline shouldBe "1.47"
+    ScanShapes.Reference shouldBe ScanTiers.Baseline
   }

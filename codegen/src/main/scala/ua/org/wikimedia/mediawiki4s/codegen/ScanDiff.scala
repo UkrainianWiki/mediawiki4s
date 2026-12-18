@@ -195,7 +195,7 @@ object RequestDiff:
   private def failuresJson(failures: Vector[CrawlFailure]): ujson.Arr =
     ujson.Arr.from(failures.map(f => ujson.Obj("what" -> f.what, "message" -> f.message)))
 
-/** Compares a scanned version's `paraminfo` with the baseline (`snapshots/core/`, MediaWiki 1.43)
+/** Compares a scanned version's `paraminfo` with the baseline (`snapshots/core/`, MediaWiki 1.47)
   * and marks what the typed bindings send that the version lacks.
   *
   * Each wire name of a request is attributed to the first module the request selects (`main`, the

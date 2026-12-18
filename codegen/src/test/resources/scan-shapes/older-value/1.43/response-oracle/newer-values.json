@@ -1,0 +1,14 @@
+{
+  "modules": {
+    "parse": [
+      {
+        "keys": [
+          "parse.removedkey"
+        ],
+        "refused": {},
+        "value": "removedprop"
+      }
+    ]
+  },
+  "paraminfo": true
+}

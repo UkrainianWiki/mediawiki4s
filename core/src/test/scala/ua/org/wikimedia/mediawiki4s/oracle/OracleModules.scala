@@ -197,7 +197,7 @@ object OracleModules:
       .flatMap(_.binding)
       .fold(Vector.empty[String])(valuesOf(module.path, _))
 
-  /** The prop parameter's values in 1.43's snapshot, without its internal values; None for a module
+  /** The prop parameter's values in 1.47's snapshot, without its internal values; None for a module
     * whose snapshot has no prop parameter.
     */
   def snapshotPropValues(path: String): Option[Vector[String]] =
@@ -208,7 +208,7 @@ object OracleModules:
       .map(prop => prop.`type`.values.filterNot(prop.internalvalues.contains).toVector)
 
   /** The wire name of the module's prop parameter (`siprop`, `uiprop`), from its generated
-    * metadata; None for a module whose 1.43 snapshot has no prop parameter.
+    * metadata; None for a module whose 1.47 snapshot has no prop parameter.
     */
   def snapshotPropParameter(path: String): Option[String] =
     ModuleRegistry.get(path).flatMap(_.parameters.find(_.name == PropName)).map(_.wireName)

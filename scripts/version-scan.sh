@@ -26,13 +26,13 @@
 #           the dated report from what target/version-scan/ holds (sbt "codegen/run scan-report
 #           {date}", today when no date is given): docs/version-scan/{date}-report.md, and each
 #           version's setup findings and layers' JSON copied to docs/version-scan/{date}/{version}/
-#           (never paraminfo/ or response-oracle/). It needs 1.43's request layer, the control,
+#           (never paraminfo/ or response-oracle/). It needs 1.47's request layer, the control,
 #           and docs/version-scan/census.md, which is kept by hand. Sends no request.
 #   shapes  the comparison of the response shapes across versions (sbt "codegen/run scan-shapes"),
 #           from what target/version-scan/ holds. Takes no argument (exit 2 with any).
 #   all [{version}…]
 #           request, then response (of the versions given, those of the response layer; every
-#           version of each layer when none is given), then report, then shapes. 1.43, the
+#           version of each layer when none is given), then report, then shapes. 1.47, the
 #           control, is always included. Each layer runs as its own invocation, so a failed
 #           version or layer does not stop the next; exits 1 when any failed.
 set -euo pipefail
@@ -216,7 +216,7 @@ response_version() {
   # The oracle asks the version's newer prop values from its paraminfo crawl: record it when
   # missing, before the env with the passwords is evaluated. It needs no credentials.
   if [ ! -f "$OUTPUT/$v/paraminfo/scan.json" ] && ! sbt "codegen/run scan-crawl $v $URL"; then
-    echo "version-scan: $v: the crawl failed; the oracle asks 1.43's prop values only" >&2
+    echo "version-scan: $v: the crawl failed; the oracle asks 1.47's prop values only" >&2
   fi
   if ! (
     scan_env="$("$CONTAINER" --scan env)" || exit 1
@@ -326,9 +326,9 @@ all() {
   done
   if [ "${#request_versions[@]}" -eq 0 ]; then
     request_versions=("${ALL_VERSIONS[@]}")
-  elif ! one_of 1.43 "${request_versions[@]}"; then
-    # The control: the report rates every version against 1.43's probe.
-    request_versions+=(1.43)
+  elif ! one_of 1.47 "${request_versions[@]}"; then
+    # The control: the report rates every version against 1.47's probe.
+    request_versions+=(1.47)
   fi
   for v in "${request_versions[@]}"; do
     if one_of "$v" "${RESPONSE_VERSIONS[@]}"; then response_versions+=("$v"); fi

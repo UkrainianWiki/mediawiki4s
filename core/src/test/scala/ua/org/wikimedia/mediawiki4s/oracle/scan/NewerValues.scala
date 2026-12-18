@@ -21,7 +21,7 @@ import ua.org.wikimedia.mediawiki4s.oracle.{
   Shape
 }
 
-/** One prop value a scanned version lists and 1.43 lacks, as the reporting mode asked it alone
+/** One prop value a scanned version lists and 1.47 lacks, as the reporting mode asked it alone
   * ([[Shape.NewerPropValue]]): by reader, the code its request was refused with, or
   * [[NewerValues.Unrecognized]] when its answer carried that warning (empty when every reader got
   * an answer without it), and the key paths ([[ua.org.wikimedia.mediawiki4s.oracle.KeyPath.show]])

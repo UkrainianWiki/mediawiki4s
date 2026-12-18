@@ -276,7 +276,7 @@ object Main:
 
   /** Compares the response shapes of the scanned versions in `target/version-scan/` and writes
     * `shapes.md` and `shapes.json` there ([[ScanShapes.run]]), `snapshots/core/` standing in for
-    * 1.43's prop values without its `paraminfo` crawl; a failure is a `CrawlError` with its
+    * 1.47's prop values without its `paraminfo` crawl; a failure is a `CrawlError` with its
     * message.
     */
   def scanShapes(root: Path): Unit =

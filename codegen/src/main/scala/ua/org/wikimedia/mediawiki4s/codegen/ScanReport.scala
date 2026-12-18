@@ -224,7 +224,7 @@ object ScanReport:
         "person's.",
       "",
       "The request layer runs on every minor version from 1.27 to 1.48: the `paraminfo` diff " +
-        "against `snapshots/core/` (MediaWiki 1.43) and an anonymous, unseeded probe of every " +
+        "against `snapshots/core/` (MediaWiki 1.47) and an anonymous, unseeded probe of every " +
         "typed read binding's requests (writes are judged from the diff alone). The response " +
         s"layer, the response oracle in its reporting mode, runs on ${ResponseVersions.mkString(", ")}. " +
         s"${ScanTiers.Baseline} is the control: each of its cells must be `ok`.",
@@ -730,7 +730,7 @@ object ScanReport:
   /** Reads `target/version-scan/` of `root`, renders the report and writes
     * `docs/version-scan/{date}-report.md`, and copies each version's [[Copied]] files present to
     * `docs/version-scan/{date}/{version}/` (replacing those of an earlier render of the date). It
-    * needs the export of what the bindings send, the census and the control's (1.43's) request
+    * needs the export of what the bindings send, the census and the control's (1.47's) request
     * layer; without one it fails with a `CrawlError` that names it and writes nothing.
     */
   def write(root: Path, date: LocalDate): Path =

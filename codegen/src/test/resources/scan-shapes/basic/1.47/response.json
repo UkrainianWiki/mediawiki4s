@@ -1,14 +1,6 @@
 {
   "blocked": null,
-  "gaps": [
-    {
-      "detail": "a detail that names Example gap page",
-      "states": [
-        "comment hidden"
-      ],
-      "step": "await comment hidden"
-    }
-  ],
+  "gaps": [],
   "mediawiki": "1.47.1",
   "modules": [
     {
@@ -19,7 +11,7 @@
     },
     {
       "findings": [],
-      "observed": false,
+      "observed": true,
       "path": "query+info",
       "refusals": []
     },
@@ -31,8 +23,6 @@
     }
   ],
   "stale": [],
-  "stateGaps": [
-    "no kept row of 'comment hidden'"
-  ],
+  "stateGaps": [],
   "version": "1.47"
 }

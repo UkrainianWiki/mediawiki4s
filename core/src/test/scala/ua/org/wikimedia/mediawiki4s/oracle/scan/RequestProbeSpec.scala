@@ -205,7 +205,7 @@ class RequestProbeSpec extends AnyFlatSpec with Matchers:
   "ScanTarget" should "refuse to probe a wiki of another version" in {
     val backend = ScriptedBackend.sync(
       Step.api("action" -> "query", "meta" -> "siteinfo", "siprop" -> "general")(
-        Reply.json("""{"query":{"general":{"generator":"MediaWiki 1.43.14"}}}""")
+        Reply.json("""{"query":{"general":{"generator":"MediaWiki 1.47.1"}}}""")
       )
     )
     val wiki = Wiki(ScanTarget.config(TestWiki.config.endpoint), backend)

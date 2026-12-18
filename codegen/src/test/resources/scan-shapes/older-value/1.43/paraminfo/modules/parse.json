@@ -1,0 +1,17 @@
+{
+  "name": "parse",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": true,
+      "name": "prop",
+      "type": [
+        "text",
+        "tocdata",
+        "removedprop"
+      ]
+    }
+  ],
+  "path": "parse",
+  "prefix": ""
+}

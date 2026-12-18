@@ -310,6 +310,49 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
     all(evals) should endWith("|| exit 1")
   }
 
+  it should "add 1.47, the control, to all's versions, and run 1.43 as an ordinary version" in {
+    val script = RepositoryRoot.find().resolve("scripts/version-scan.sh")
+    val lines = Files.readAllLines(script).asScala.toVector
+    def block(start: String, end: String => Boolean): Vector[String] =
+      val from = lines.indexWhere(_.startsWith(start))
+      from should be >= 0
+      lines.slice(from, lines.indexWhere(end, from) + 1)
+    // the script's own arrays and functions; its layers are a stub that prints its arguments
+    val driver = Vector(
+      block("ALL_VERSIONS=(", _.endsWith(")")),
+      block("RESPONSE_VERSIONS=(", _.endsWith(")")),
+      block("one_of() {", _ == "}"),
+      block("all() {", _ == "}"),
+      Vector("ROOT=\"$1\"", "shift", "all \"$@\"")
+    ).flatten.mkString("\n")
+    val root = Files.createTempDirectory("version-scan-all")
+    val stub = root.resolve("scripts/version-scan.sh")
+    try
+      Files.createDirectories(stub.getParent)
+      Files.writeString(stub, "#!/usr/bin/env bash\necho \"$*\"\n")
+      stub.toFile.setExecutable(true) shouldBe true
+      def layers(versions: String*): Vector[String] =
+        val builder = ProcessBuilder(
+          (Vector("bash", "-c", driver, "version-scan", root.toString) ++ versions).asJava
+        )
+        builder.redirectErrorStream(true)
+        val process = builder.start()
+        val output = String(process.getInputStream.readAllBytes(), "UTF-8")
+        withClue(output)(process.waitFor() shouldBe 0)
+        output.linesIterator.toVector
+
+      layers("1.35") shouldBe Vector("request 1.35 1.47", "response 1.35 1.47", "report", "shapes")
+      layers("1.43", "1.47") shouldBe
+        Vector("request 1.43 1.47", "response 1.43 1.47", "report", "shapes")
+      val everything = layers()
+      everything.head.split(' ').toVector should contain allOf ("1.43", "1.47")
+      everything(1) shouldBe "response 1.27 1.31 1.35 1.39 1.43 1.47 1.48"
+    finally
+      Files.deleteIfExists(stub)
+      Files.deleteIfExists(stub.getParent)
+      Files.deleteIfExists(root)
+  }
+
   it should "crawl a response version without its paraminfo, and offer shapes" in {
     val script = RepositoryRoot.find().resolve("scripts/version-scan.sh")
     val lines = Files.readAllLines(script).asScala.map(_.trim).toVector

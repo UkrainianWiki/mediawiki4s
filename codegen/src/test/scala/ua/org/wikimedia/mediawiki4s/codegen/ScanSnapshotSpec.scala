@@ -218,7 +218,7 @@ class ScanSnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "refuse a wiki that reports another version" in {
     val root = tempRepo()
-    Seq("MediaWiki 1.43.14", "MediaWiki 1.350.0", "MediaWiki 1.3.5").foreach { generator =>
+    Seq("MediaWiki 1.47.1", "MediaWiki 1.350.0", "MediaWiki 1.3.5").foreach { generator =>
       withClue(generator) {
         val e = the[CrawlError] thrownBy
           scanCrawl(root, "1.35", ScanEndpoint, Map.empty, stub(generator))
@@ -232,7 +232,7 @@ class ScanSnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   it should "refuse a wiki that reports another version after a failed paraminfo of main" in {
     val root = tempRepo()
     val mainFails = FakeWiki { params =>
-      if params.get("action").contains("query") then json(siteinfo("MediaWiki 1.43.14"))
+      if params.get("action").contains("query") then json(siteinfo("MediaWiki 1.47.1"))
       else json(BadValue)
     }
     the[CrawlError] thrownBy scanCrawl(root, "1.35", ScanEndpoint, Map.empty, mainFails)

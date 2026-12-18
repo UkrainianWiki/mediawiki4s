@@ -2,33 +2,9 @@
   "keys": [
     {
       "absentIn": [],
-      "fromExamplesOnly": false,
-      "path": "parse.displaytitle",
-      "presentWith": [
-        "displaytitle"
-      ],
-      "types": [
-        "string"
-      ],
-      "zeroOrEmptySeen": false
-    },
-    {
-      "absentIn": [],
       "fromExamplesOnly": true,
       "path": "parse.headhtml",
       "presentWith": [],
-      "types": [
-        "string"
-      ],
-      "zeroOrEmptySeen": false
-    },
-    {
-      "absentIn": [],
-      "fromExamplesOnly": false,
-      "path": "parse.jsconfigvars.wgParsoidHtmlVersion",
-      "presentWith": [
-        "jsconfigvars"
-      ],
       "types": [
         "string"
       ],
@@ -63,8 +39,8 @@
       "fromExamplesOnly": false,
       "path": "parse.title",
       "presentWith": [
-        "displaytitle",
-        "text"
+        "text",
+        "tocdata"
       ],
       "types": [
         "string"
@@ -76,7 +52,6 @@
       "fromExamplesOnly": false,
       "path": "parse.tocdata",
       "presentWith": [
-        "parsoidhtml",
         "tocdata"
       ],
       "types": [
@@ -87,9 +62,7 @@
   ],
   "module": "parse",
   "own": [
-    "parse.displaytitle",
     "parse.headhtml",
-    "parse.jsconfigvars.wgParsoidHtmlVersion",
     "parse.subtitle",
     "parse.text",
     "parse.title",

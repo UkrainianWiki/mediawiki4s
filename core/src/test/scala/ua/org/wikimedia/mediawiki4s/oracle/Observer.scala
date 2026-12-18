@@ -36,7 +36,7 @@ final case class Planned(shape: Shape, request: ApiRequest, props: Set[String])
   * @param propValues
   *   the prop parameter's values of a module ([[OracleModules.propValues]])
   * @param newerValues
-  *   the prop values a scanned version lists and 1.43 lacks, asked alone ([[Shape.NewerPropValue]])
+  *   the prop values a scanned version lists and 1.47 lacks, asked alone ([[Shape.NewerPropValue]])
   * @param examples
   *   MediaWiki's examples of a module, with their indices ([[Examples.of]])
   */
@@ -203,7 +203,7 @@ object Observer:
 
   /** The requests of one reader, in order: the units, the AllValues request, each prop value alone
     * (on the AllValues request, so the binding's other parameters stay), the newer values alone
-    * (after them; a fixed row's on its unit's request, its prop parameter as its 1.43 snapshot
+    * (after them; a fixed row's on its unit's request, its prop parameter as its 1.47 snapshot
     * names it, [[OracleModules.snapshotPropParameter]], set to the value, which is the answer's one
     * prop value), the baseline and the examples. A `restrictedValues` value is not asked alone by
     * the anonymous reader (the server refuses it outright, and the AllValues request leaves it out
