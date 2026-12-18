@@ -2,27 +2,13 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ApiResponse
-import ua.org.wikimedia.mediawiki4s.api.PagedCall
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall, ParamValue}
 import ua.org.wikimedia.mediawiki4s.model.SearchAnswer
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.optional
-import ua.org.wikimedia.mediawiki4s.query.Fields.required
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
-import ua.org.wikimedia.mediawiki4s.query.ListModule
-import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
 
-import BindingSupport.objectOf
-import BindingSupport.optionalText
-import BindingSupport.propGenerator
-import BindingSupport.propParameter
-import BindingSupport.sized
-import BindingSupport.wireName
+import BindingSupport.*
 
 /** The parameters of `list=search`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Search

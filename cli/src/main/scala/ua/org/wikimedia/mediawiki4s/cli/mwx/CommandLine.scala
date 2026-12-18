@@ -3,11 +3,8 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 import scala.annotation.tailrec
 
 import cats.syntax.all.*
-import com.monovore.decline.Command as DeclineCommand
-import com.monovore.decline.Opts
-import ua.org.wikimedia.mediawiki4s.cli.Shell
-import ua.org.wikimedia.mediawiki4s.cli.Suggest
-import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import com.monovore.decline.{Command as DeclineCommand, Opts}
+import ua.org.wikimedia.mediawiki4s.cli.{Shell, Suggest, UsageError}
 
 /** Reads the command line: the tool options (with decline), anywhere on the line until `--`, and
   * the words, the first of which picks the command.

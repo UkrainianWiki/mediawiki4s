@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import ua.org.wikimedia.mediawiki4s.cli.Masking
-import ua.org.wikimedia.mediawiki4s.cli.Span
+import ua.org.wikimedia.mediawiki4s.cli.{Masking, Span}
 
 /** The one way the bot shows a text it read (a clean edit's preview, a page title): every sensitive
   * span masked in the whole text before any of it is cut away, so a cut never splits a string or

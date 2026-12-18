@@ -5,8 +5,7 @@ import java.nio.charset.StandardCharsets
 
 import scala.util.Try
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.apidocs.Layout
 
 /** How the tool's values show a secret: the one rule behind the texts of `Built`, `Replayed`,

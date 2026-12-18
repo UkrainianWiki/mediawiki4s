@@ -4,12 +4,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.model.UndeleteResult
 
-import BindingSupport.BlockedCodes
-import BindingSupport.NotAllowedCodes
-import BindingSupport.ProtectionCodes
-import BindingSupport.answerOf
-import BindingSupport.requiredKey
-import BindingSupport.writeError
+import BindingSupport.*
 
 /** The parameters of `action=undelete`, generated from the snapshot, in the order they were set.
   * The token is the session's. https://www.mediawiki.org/wiki/API:Undelete

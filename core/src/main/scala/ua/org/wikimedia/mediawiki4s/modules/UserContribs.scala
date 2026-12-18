@@ -2,17 +2,10 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.optional
-import ua.org.wikimedia.mediawiki4s.query.Fields.optionalId
-import ua.org.wikimedia.mediawiki4s.query.Fields.required
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.ListModule
-import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 
-import BindingSupport.selectedList
-import BindingSupport.sized
+import BindingSupport.{selectedList, sized}
 
 /** The parameters of `list=usercontribs`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Usercontribs

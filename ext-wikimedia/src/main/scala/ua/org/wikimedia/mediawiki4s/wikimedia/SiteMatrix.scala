@@ -1,22 +1,13 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import ua.org.wikimedia.mediawiki4s.WikiError
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ApiResponse
-import ua.org.wikimedia.mediawiki4s.api.PagedCall
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
-import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
-import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.required
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall}
+import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, required}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 
-import BindingSupport.objectOf
-import BindingSupport.propParameter
-import BindingSupport.sized
-import BindingSupport.wireName
+import BindingSupport.{objectOf, propParameter, sized, wireName}
 
 /** The parameters of `action=sitematrix` (SiteMatrix), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:SiteMatrix/API

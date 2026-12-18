@@ -1,11 +1,9 @@
 package ua.org.wikimedia.mediawiki4s
 
-import java.time.Duration
-import java.time.Instant
 import java.time.format.DateTimeFormatter
+import java.time.{Duration, Instant}
 
-import scala.concurrent.duration.FiniteDuration
-import scala.concurrent.duration.SECONDS
+import scala.concurrent.duration.{FiniteDuration, SECONDS}
 import scala.util.Try
 
 /** A warning or further error reported by the API. */

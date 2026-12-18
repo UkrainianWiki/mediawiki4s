@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
-import java.util.regex.Matcher
-import java.util.regex.Pattern
+import java.util.regex.{Matcher, Pattern}
 
 /** A piece of running text of the API's help, as the docs resource holds it. */
 enum Inline:

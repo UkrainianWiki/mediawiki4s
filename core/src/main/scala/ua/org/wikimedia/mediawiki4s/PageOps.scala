@@ -8,21 +8,11 @@ import scala.util.control.NonFatal
 
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.api.Batch
-import ua.org.wikimedia.mediawiki4s.api.Pacing
-import ua.org.wikimedia.mediawiki4s.api.Pager
-import ua.org.wikimedia.mediawiki4s.model.EditResult
-import ua.org.wikimedia.mediawiki4s.model.UploadResult
-import ua.org.wikimedia.mediawiki4s.modules.Edit
-import ua.org.wikimedia.mediawiki4s.modules.EditError
-import ua.org.wikimedia.mediawiki4s.modules.EditParams
-import ua.org.wikimedia.mediawiki4s.modules.Revisions
-import ua.org.wikimedia.mediawiki4s.modules.Upload
-import ua.org.wikimedia.mediawiki4s.modules.UploadOptions
-import ua.org.wikimedia.mediawiki4s.modules.UploadParams
-import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
-import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.api.{Batch, Pacing, Pager}
+import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult}
+import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
+import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult}
 
 /** The text of a page's current revision. */
 final case class PageText(

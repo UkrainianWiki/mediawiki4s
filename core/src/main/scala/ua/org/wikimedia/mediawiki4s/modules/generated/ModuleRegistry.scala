@@ -4,8 +4,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 
 import scala.annotation.nowarn
 
-import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
-import ua.org.wikimedia.mediawiki4s.modules.ModuleSet
+import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}
 
 /** The modules of the set core, in path order. */
 @nowarn("cat=deprecation")

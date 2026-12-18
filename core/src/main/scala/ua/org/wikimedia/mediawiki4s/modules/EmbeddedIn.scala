@@ -1,8 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.EmbeddedInPage
-import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
-import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
 import upickle.default.reader
 
 import BindingSupport.sized

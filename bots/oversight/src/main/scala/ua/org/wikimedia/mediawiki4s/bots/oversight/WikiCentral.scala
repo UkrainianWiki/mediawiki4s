@@ -3,13 +3,14 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalStatusError
-import ua.org.wikimedia.mediawiki4s.wikimedia.GlobalUserInfo
-import ua.org.wikimedia.mediawiki4s.wikimedia.SetGlobalAccountStatus
-import ua.org.wikimedia.mediawiki4s.wikimedia.SetGlobalAccountStatusParams
-import ua.org.wikimedia.mediawiki4s.wikimedia.SiteMatrix
-import ua.org.wikimedia.mediawiki4s.wikimedia.model.GlobalStatusResult
-import ua.org.wikimedia.mediawiki4s.wikimedia.model.HiddenLevel
+import ua.org.wikimedia.mediawiki4s.wikimedia.model.{GlobalStatusResult, HiddenLevel}
+import ua.org.wikimedia.mediawiki4s.wikimedia.{
+  GlobalStatusError,
+  GlobalUserInfo,
+  SetGlobalAccountStatus,
+  SetGlobalAccountStatusParams,
+  SiteMatrix
+}
 
 /** The [[Central]] port on the wiki where the operator acts on global accounts (CentralAuth), with
   * the Wikimedia pack's `GlobalUserInfo`, `SetGlobalAccountStatus` and `SiteMatrix`.

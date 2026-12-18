@@ -33,7 +33,7 @@ The rules of `.scalafix.conf`:
 | `NoMagicNumber` (local) | a number other than -1, 0, 1 not named by a `val`, a constant or an enum case | named constants |
 | `NoQualifiedName` (local) | a name written from `java`, `javax`, `scala` or `ua` outside an import, export or package clause (`_root_.` allowed) | imports, not full names |
 | `RedundantSyntax` | `final` on an object, `new` on a case class, … (rewrites) | (general) |
-| `OrganizeImports` | java and javax, scala, the rest, each a block of its own; unused removed (rewrites) | (general) |
+| `OrganizeImports` | java and javax, scala, the rest, each a block of its own; one import a package, its names in braces (`groupedImports = Merge`), more than five as the package's wildcard (`coalesceToWildcardImportThreshold = 5`; givens and renames stay named); unused removed (rewrites) | imports, not full names |
 | `ExplicitResultTypes` | a public member without a declared type, a bare reference included (rewrites) | (general) |
 
 The compiler's options (`styleChecks`), all with `-Werror`: `-deprecation`, `-feature`,
@@ -63,6 +63,10 @@ catches those.
   own rules. Its syntactic rules need nothing from the compiler; its semantic rules
   (`OrganizeImports` with `removeUnused`, `ExplicitResultTypes`) read SemanticDB, which
   `styleChecks` turns on (`semanticdbEnabled := true`) only for the projects it covers.
+  sbt-scalafix caches its results by a configuration file's own text, not the files it
+  `include`s: after a change to `.scalafix.conf`, the bots' results (`bots/.scalafix.conf`) are
+  stale locally until `sbt 'set Global / scalafixCaching := false' scalafixAll` (CI starts
+  without a cache).
 - **The three local rules** live as source in `scalafix-rules/` and are loaded with
   `"file:scalafix-rules/{Rule}.scala"`: Scalafix compiles them itself (Scala 2.13 source against
   `scalafix-core`), so the build has no rules project. All three are syntactic. `NoQualifiedName`

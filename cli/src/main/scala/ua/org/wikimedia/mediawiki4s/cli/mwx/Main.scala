@@ -3,9 +3,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
-import ua.org.wikimedia.mediawiki4s.cli.CtrlC
-import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
-import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, ExitStatus, StopSignal}
 
 /** The tool's entry point: the process's environment and streams, the HTTP backend, the recorded
   * facts and Ctrl-C; the only place that exits.

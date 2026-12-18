@@ -1,23 +1,16 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import java.nio.file.InvalidPathException
-import java.nio.file.Path
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
+import java.nio.file.{InvalidPathException, Path}
+import java.time.{Instant, LocalDate, ZoneOffset}
 
 import scala.annotation.tailrec
 import scala.util.Try
 
 import cats.syntax.all.*
-import com.monovore.decline.Command
-import com.monovore.decline.Opts
+import com.monovore.decline.{Command, Opts}
 import sttp.model.Uri
-import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.bots.Sites
-import ua.org.wikimedia.mediawiki4s.cli.HelpLayout
-import ua.org.wikimedia.mediawiki4s.cli.Suggest
-import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.bots.{Site, Sites}
+import ua.org.wikimedia.mediawiki4s.cli.{HelpLayout, Suggest, UsageError}
 
 /** What the operator asked for on the command line. Its text shows no value the operator gave (the
   * account name among them), only the shape of the run.

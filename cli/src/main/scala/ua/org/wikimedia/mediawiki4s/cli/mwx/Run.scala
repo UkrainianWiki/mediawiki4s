@@ -2,34 +2,17 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.io.IOException
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 
 import scala.util.Try
-import scala.util.control.ControlThrowable
-import scala.util.control.NonFatal
+import scala.util.control.{ControlThrowable, NonFatal}
 
-import sttp.client4.Backend
-import sttp.client4.SttpClientException
+import sttp.client4.{Backend, SttpClientException}
 import sttp.model.Uri
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.ApiError
-import ua.org.wikimedia.mediawiki4s.DecodeError
-import ua.org.wikimedia.mediawiki4s.HttpError
-import ua.org.wikimedia.mediawiki4s.LoginFailed
-import ua.org.wikimedia.mediawiki4s.RetriesExhausted
-import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.WikiConfig
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.cli.Completion
-import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
-import ua.org.wikimedia.mediawiki4s.cli.Shell
-import ua.org.wikimedia.mediawiki4s.cli.StopSignal
-import ua.org.wikimedia.mediawiki4s.cli.Suggest
-import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.*
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiRuntime, ParamValue}
+import ua.org.wikimedia.mediawiki4s.cli.*
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** Runs a command line: the help and examples, or a request of an action or a replay, sent to the

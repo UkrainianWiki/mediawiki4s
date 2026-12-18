@@ -1,22 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import java.time.Instant
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.{Instant, ZoneOffset}
 
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.ApiError
-import ua.org.wikimedia.mediawiki4s.ModuleError
-import ua.org.wikimedia.mediawiki4s.PageOps
-import ua.org.wikimedia.mediawiki4s.RetriesExhausted
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.bots.SafeError
-import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.model.BlockResult
-import ua.org.wikimedia.mediawiki4s.model.EditResult
-import ua.org.wikimedia.mediawiki4s.model.RevisionDeleteResult
+import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
+import ua.org.wikimedia.mediawiki4s.model.{BlockResult, EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, PageOps, RetriesExhausted, Wiki}
 
 /** The [[SiteWriter]] of one wiki, on the library's typed writes. A typed refusal (a `ModuleError`)
   * is `Outcome.Refused` with its code only ([[WikiSiteWriter.refusal]]); any other failure

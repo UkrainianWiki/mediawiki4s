@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 
 /** What `Snippet` and `Explain` read alike from a request's parameters. */
 private[apidocs] object RequestParams:

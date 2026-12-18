@@ -1,9 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.ApiError
-import ua.org.wikimedia.mediawiki4s.ModuleError
-import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.{ApiError, ModuleError, WikiError}
 
 /** The target wiki does not have this module: the extension is absent. */
 final case class ModuleUnavailable(path: String)

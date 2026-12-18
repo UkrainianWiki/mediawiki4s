@@ -2,21 +2,9 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.model.MoveResult
-import ua.org.wikimedia.mediawiki4s.model.SubpageMove
-import ua.org.wikimedia.mediawiki4s.model.SubpageMoves
-import ua.org.wikimedia.mediawiki4s.model.TalkMove
+import ua.org.wikimedia.mediawiki4s.model.{MoveResult, SubpageMove, SubpageMoves, TalkMove}
 
-import BindingSupport.BlockedCodes
-import BindingSupport.NotAllowedCodes
-import BindingSupport.ProtectionCodes
-import BindingSupport.answerOf
-import BindingSupport.flagOf
-import BindingSupport.objectOf
-import BindingSupport.requiredKey
-import BindingSupport.singleValue
-import BindingSupport.wireName
-import BindingSupport.writeError
+import BindingSupport.*
 
 /** The parameters of `action=move`, generated from the snapshot, in the order they were set. The
   * token is the session's. https://www.mediawiki.org/wiki/API:Move

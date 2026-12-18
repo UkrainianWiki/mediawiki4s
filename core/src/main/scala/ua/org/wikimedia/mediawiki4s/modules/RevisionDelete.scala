@@ -2,8 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.model.RevDelItem
-import ua.org.wikimedia.mediawiki4s.model.RevisionDeleteResult
+import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
 
 /** The parameters of `action=revisiondelete`, generated from the snapshot, in the order they were
   * set. The required `type` and `ids` go to `apply`. The token is the session's.

@@ -8,20 +8,9 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.util.Try
 
 import sttp.capabilities.Effect
-import sttp.client4.Backend
-import sttp.client4.BasicBodyPart
-import sttp.client4.BasicMultipartBody
-import sttp.client4.ByteArrayBody
-import sttp.client4.ByteBufferBody
-import sttp.client4.FileBody
-import sttp.client4.GenericRequest
-import sttp.client4.InputStreamBody
-import sttp.client4.Response
-import sttp.client4.StringBody
+import sttp.client4.*
 import sttp.client4.wrappers.DelegateBackend
-import sttp.model.HeaderNames
-import sttp.model.MediaType
-import sttp.model.Part
+import sttp.model.{HeaderNames, MediaType, Part}
 import sttp.shared.Identity
 
 /** `--trace`: passes each exchange to `delegate` and writes it to `err`. Before it, the wait since

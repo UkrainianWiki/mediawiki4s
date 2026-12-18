@@ -4,11 +4,8 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 import cats.syntax.all.*
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.apidocs.Layout
-import ua.org.wikimedia.mediawiki4s.apidocs.Query
-import ua.org.wikimedia.mediawiki4s.apidocs.Wire
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.apidocs.{Layout, Query, Wire}
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 
 /** A request read from a query string.

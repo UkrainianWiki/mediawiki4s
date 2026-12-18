@@ -2,15 +2,13 @@ package ua.org.wikimedia.mediawiki4s
 
 import scala.util.control.NonFatal
 
-import sttp.client4.Backend
-import sttp.client4.DefaultSyncBackend
+import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.query.QueryBuilder
-import ua.org.wikimedia.mediawiki4s.session.Session
-import ua.org.wikimedia.mediawiki4s.session.SessionCore
+import ua.org.wikimedia.mediawiki4s.session.{Session, SessionCore}
 
 /** One wiki: a configuration, its session and the pipeline that sends its requests. The set of
   * methods is closed; the modules of the library are values that `request`, `call` and `pager` run.
