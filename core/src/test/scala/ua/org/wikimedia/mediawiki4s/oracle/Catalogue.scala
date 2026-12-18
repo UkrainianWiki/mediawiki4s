@@ -1,0 +1,168 @@
+package ua.org.wikimedia.mediawiki4s.oracle
+
+/** The states the oracle seeds (the design's catalogue), each the label of the rows made in it. */
+object Catalogue:
+
+  /** A page with two revisions, both by the oracle's editor. */
+  val OrdinaryPage: StateId = StateId("ordinary page")
+
+  /** Pages outside the main namespace: a talk page and a template. */
+  val OtherNamespace: StateId = StateId("other namespace")
+
+  /** A redirect to [[OrdinaryPage]]. */
+  val Redirect: StateId = StateId("redirect")
+
+  /** A page protected against editing and moving. */
+  val Protected: StateId = StateId("protected")
+
+  /** A category page without members. */
+  val EmptyCategory: StateId = StateId("empty category")
+
+  /** A category with a page ([[Linking]]), a subcategory ([[EmptyCategory]]) and a file
+    * ([[FileTwoVersions]]).
+    */
+  val FullCategory: StateId = StateId("full category")
+
+  /** A page that links (to [[OrdinaryPage]], and to [[Redirect]], so that a backlink through the
+    * redirect has a page behind it), transcludes, shows a file, is in a category and has language
+    * links.
+    */
+  val Linking: StateId = StateId("linking")
+
+  /** A page made by an IP address's edit. */
+  val IpEdit: StateId = StateId("ip edit")
+
+  /** A revision whose user is hidden (revision deletion, not suppressed). */
+  val UserHidden: StateId = StateId("user hidden")
+
+  /** A revision whose comment is hidden. */
+  val CommentHidden: StateId = StateId("comment hidden")
+
+  /** A revision whose text is hidden. */
+  val TextHidden: StateId = StateId("text hidden")
+
+  /** A revision whose user, comment and text are suppressed. */
+  val Suppressed: StateId = StateId("suppressed")
+
+  /** A page of one revision, its creation (`parentid` 0). */
+  val Creation: StateId = StateId("creation")
+
+  /** A deleted page of two revisions. */
+  val DeletedPage: StateId = StateId("deleted page")
+
+  /** A deleted page of two revisions whose first revision's text was hidden before the deletion
+    * (the archive keeps the hidden bit).
+    */
+  val DeletedTextHidden: StateId = StateId("deleted text hidden")
+
+  /** The same as [[DeletedTextHidden]] with the text suppressed: a reader with `deletedtext` but
+    * without `viewsuppressed` cannot see it.
+    */
+  val DeletedTextSuppressed: StateId = StateId("deleted text suppressed")
+
+  /** A deleted page of two revisions whose first revision is an IP address's edit (`anon`). */
+  val DeletedIpEdit: StateId = StateId("deleted ip edit")
+
+  /** A deleted page of two revisions whose first revision's user and comment were hidden before the
+    * deletion (`userhidden`, `commenthidden`).
+    */
+  val DeletedPartsHidden: StateId = StateId("deleted parts hidden")
+
+  /** The same as [[DeletedPartsHidden]] with the user and comment suppressed (`suppressed`): a
+    * reader with `deletedhistory` but without `viewsuppressed` sees neither.
+    */
+  val DeletedPartsSuppressed: StateId = StateId("deleted parts suppressed")
+
+  /** A file with two versions. */
+  val FileTwoVersions: StateId = StateId("file with two versions")
+
+  /** A file with two versions of which the old one is deleted. */
+  val OldVersionDeleted: StateId = StateId("old version deleted")
+
+  /** A deleted page whose deletion log entry has its performer hidden. */
+  val PerformerHidden: StateId = StateId("performer hidden")
+
+  /** A deleted page whose deletion log entry has its action (the title and the parameters) hidden.
+    */
+  val ActionHidden: StateId = StateId("action hidden")
+
+  /** A deleted page whose deletion log entry has its comment hidden. */
+  val LogCommentHidden: StateId = StateId("log comment hidden")
+
+  /** A deleted page whose deletion log entry has its action and comment suppressed. */
+  val LogSuppressed: StateId = StateId("log suppressed")
+
+  /** A title without a page. */
+  val Missing: StateId = StateId("missing")
+
+  /** A title MediaWiki refuses. */
+  val Invalid: StateId = StateId("invalid")
+
+  /** A special page. */
+  val Special: StateId = StateId("special")
+
+  /** A title of another wiki (an interwiki prefix). */
+  val Interwiki: StateId = StateId("interwiki")
+
+  /** The oracle's account that edits (`ExampleOracle`). */
+  val Editor: StateId = StateId("editor")
+
+  /** The oracle's blocked account (`ExampleOracleBlocked`). */
+  val Blocked: StateId = StateId("blocked")
+
+  /** The oracle's account blocked with its name hidden (`ExampleOracleHidden`). */
+  val HiddenUser: StateId = StateId("hidden user")
+
+  /** A user name that is valid and has no account. */
+  val MissingUser: StateId = StateId("missing user")
+
+  /** A user name MediaWiki refuses. */
+  val InvalidUser: StateId = StateId("invalid user")
+
+  /** The states that label no kept row of a module with rows, each with the reason: their absences
+    * are observed in a fixed row (`parse`, `compare`, `siteinfo`) or nowhere.
+    */
+  val Unobserved: Map[StateId, String] = Map(
+    Interwiki -> ("an interwiki title is answered under query.interwiki, beside the pages, and no " +
+      "module's rows are there (QueryRunSpec reads it as PageResult.Interwiki)")
+  )
+
+  /** The states of the oracle's own accounts. */
+  val Accounts: Set[StateId] = Set(Editor, Blocked, HiddenUser)
+
+  val all: Vector[StateId] = Vector(
+    OrdinaryPage,
+    OtherNamespace,
+    Redirect,
+    Protected,
+    EmptyCategory,
+    FullCategory,
+    Linking,
+    IpEdit,
+    UserHidden,
+    CommentHidden,
+    TextHidden,
+    Suppressed,
+    Creation,
+    DeletedPage,
+    DeletedTextHidden,
+    DeletedTextSuppressed,
+    DeletedIpEdit,
+    DeletedPartsHidden,
+    DeletedPartsSuppressed,
+    FileTwoVersions,
+    OldVersionDeleted,
+    PerformerHidden,
+    ActionHidden,
+    LogCommentHidden,
+    LogSuppressed,
+    Missing,
+    Invalid,
+    Special,
+    Interwiki,
+    Editor,
+    Blocked,
+    HiddenUser,
+    MissingUser,
+    InvalidUser
+  )
