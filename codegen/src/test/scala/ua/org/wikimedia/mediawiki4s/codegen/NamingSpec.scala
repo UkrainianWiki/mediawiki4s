@@ -80,6 +80,12 @@ class NamingSpec extends AnyFlatSpec with Matchers:
     Naming.identifier("this") shouldBe "`this`"
   }
 
+  it should "put forSome in backticks, which the Scala 3.9 parser still rejects as a name" in {
+    Naming.identifier("forSome") shouldBe "`forSome`"
+    Naming.argument("forSome") shouldBe "`forSome`"
+    Naming.identifier("forsome") shouldBe "forsome"
+  }
+
   "argument" should "put using in backticks, as it would open a using clause" in {
     Naming.argument("using") shouldBe "`using`"
     Naming.identifier("using") shouldBe "using"

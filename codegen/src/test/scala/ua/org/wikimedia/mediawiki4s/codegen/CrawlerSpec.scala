@@ -147,7 +147,19 @@ class CrawlerSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     help.map(_("modules")) shouldBe Vector("main|query", "main|query")
   }
 
-  it should "not stop on a module the set leaves out that a help pass does not return" in {
+  "keeps" should "keep a module of a listed source, leave out others, and refuse a source that is no string" in {
+    val keeps = Snapshot.keeps(Vector("MediaWiki"))
+    keeps(ujson.Obj("path" -> "main", "source" -> "MediaWiki")) shouldBe true
+    keeps(ujson.Obj("path" -> "query+ext", "source" -> "Example")) shouldBe false
+    keeps(ujson.Obj("path" -> "query+none")) shouldBe false
+    val e =
+      the[IllegalArgumentException] thrownBy keeps(ujson.Obj("path" -> "query+odd", "source" -> 7))
+    e.getMessage should (include("modules/query+odd.json") and include("source"))
+    val unnamed = the[IllegalArgumentException] thrownBy keeps(ujson.Obj("source" -> ujson.Null))
+    unnamed.getMessage should include("source")
+  }
+
+  "crawl" should "not stop on a module the set leaves out that a help pass does not return" in {
     val ext = mod("query+ext")
     ext("source") = "Example"
     val fake = FakeWiki { request =>

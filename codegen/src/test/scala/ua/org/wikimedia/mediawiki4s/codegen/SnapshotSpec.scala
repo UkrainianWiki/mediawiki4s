@@ -128,6 +128,14 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     reported shouldBe Vector("module:newmodulekey", "parameter:newparamkey")
   }
 
+  it should "drop Wikibase's allowId parameter key without a report" in {
+    val module = ujson.read(raw)
+    module("parameters")(0)("allowId") = true
+    val normalised = Snapshot.normalise(module)
+    normalised.reported shouldBe Vector("module:newmodulekey", "parameter:newparamkey")
+    Snapshot.render(normalised.kept) should not include "allowId"
+  }
+
   "render" should "be stable, indented by two spaces, in UTF-8, with a final newline" in {
     Snapshot.render(ujson.read("""{"b":"é","a":[1]}""")) shouldBe
       "{\n  \"a\": [\n    1\n  ],\n  \"b\": \"é\"\n}\n"
@@ -736,6 +744,7 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       )
     }
     e.getMessage should (include("help/query+samples.json") and include("/description/text"))
+    e.getMessage should include("a user page, an account's special page or an account template")
     e.getMessage should not include "SomeRealName"
     listing(dir) shouldBe Vector.empty
   }
@@ -849,6 +858,21 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       (include("help/query+samples.json") and include("parameter \"prop\" more than once"))
   }
 
+  it should "fail when a help file leaves out a parameter of the module file" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples") { json =>
+      json("parameters") = ujson.Arr.from(json("parameters").arr.filter(_("name").str != "prop"))
+    }
+    readFailure(dir) should (include("help/query+samples.json") and
+      include("leaves out parameter \"prop\" of modules/query+samples.json"))
+  }
+
+  it should "read a help file that names no parameter, its text left out under its licence" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples")(_("parameters") = ujson.Arr())
+    Snapshot.read(dir).help("query+samples").parameters shouldBe empty
+  }
+
   it should "fail when the manifest says help and a module has no help file" in {
     val dir = writtenSet()
     Files.delete(helpFile(dir, "query+other"))
@@ -872,6 +896,43 @@ class SnapshotSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val message = readFailure(dir)
     message should (include("\\u001b") and include("\\u202e"))
     message.exists(c => c.isControl || Character.getType(c) == Character.FORMAT) shouldBe false
+  }
+
+  it should "read every recorded set of the repository, no help file naming an account" in {
+    val sets = Vector("core", "wikibase", "wikimedia").map(name => Path.of("snapshots", name))
+    sets.foreach { dir =>
+      val set = Snapshot.read(dir)
+      set.help.values.foreach { help =>
+        withClue(s"${dir.getFileName}/help/${help.path}.json")(
+          HelpFilter.accountLink(help) shouldBe None
+        )
+      }
+    }
+  }
+
+  it should "fail when a help file names an account, giving the place and not the name" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples")(_("description")("text") = "See {{user|SomeRealName}}.")
+    val message = readFailure(dir)
+    message should (include("help/query+samples.json") and include("/description/text") and
+      include("names an account"))
+    message should not include "SomeRealName"
+  }
+
+  it should "fail when an example of a help file is one the recording drops, by its place" in {
+    val dir = writtenSet()
+    editHelp(dir, "query+samples")(
+      _("examples") = ujson.Arr(
+        ujson.Obj(
+          "query" -> "action=query&list=samples&x=Some&spades;RealName",
+          "description" -> ujson.Obj("text" -> "List.", "messages" -> ujson.Arr())
+        )
+      )
+    )
+    val message = readFailure(dir)
+    message should (include("help/query+samples.json") and include("/examples/0") and
+      include("names an account"))
+    message should not include "RealName"
   }
 
   it should "read a set without help/ as a set without text" in {

@@ -72,6 +72,26 @@ class ApiModelSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "refuse help that names a parameter twice or leaves one out, naming its file" in {
+    val help = sample.help("query+samples")
+    val prop = help.parameters.find((name, _) => name == "prop").get
+    val twice = intercept[GenerationError] {
+      ApiModel.module(
+        module("query+samples"),
+        open,
+        Some(help.copy(parameters = help.parameters :+ prop))
+      )
+    }
+    twice.getMessage should (include("help/query+samples.json") and
+      include("parameter \"prop\" more than once"))
+    val without = help.copy(parameters = help.parameters.filter((name, _) => name != "prop"))
+    val left = intercept[GenerationError] {
+      ApiModel.module(module("query+samples"), open, Some(without))
+    }
+    left.getMessage should (include("help/query+samples.json") and
+      include("leaves out parameter \"prop\""))
+  }
+
   it should "give a module without help no text" in {
     val samples = model("query+samples")
     (samples.description, samples.helpUrls, samples.examples) shouldBe

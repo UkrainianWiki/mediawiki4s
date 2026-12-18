@@ -10,6 +10,17 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
 
   private def doc(wikitext: String): String = HelpText.scaladoc(HelpText.parse(wikitext), _ => None)
 
+  /** Every string of the recorded wikitext help pass (`help/wikitext.json`). */
+  private lazy val recordedTexts: Vector[String] =
+    val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
+    val modules = ujson.read(Files.readString(file, StandardCharsets.UTF_8))("paraminfo")("modules")
+    def texts(value: ujson.Value): Vector[String] = value match
+      case ujson.Str(s)  => Vector(s)
+      case ujson.Arr(vs) => vs.toVector.flatMap(texts)
+      case ujson.Obj(kv) => kv.values.toVector.flatMap(texts)
+      case _             => Vector.empty
+    texts(modules)
+
   "parse" should "read code, module links, wiki links, lists and definitions" in {
     HelpText.parse(
       "Which <var>cmprop</var>; see [[Special:ApiHelp/query+info|info]].\n* one\n* two"
@@ -140,20 +151,95 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
       DocText(Vector(DocBlock.Paragraph(Vector(Inline.Text("ab")))))
   }
 
+  it should "decode the entities of a bare local link's target" in {
+    HelpText.parse("see [[A&amp;B]] and [[mw:C&amp;D]]") shouldBe DocText(
+      Vector(
+        DocBlock.Paragraph(
+          Vector(Inline.Text("see A&B and "), Inline.Link("mw:C&D", "C&D"))
+        )
+      )
+    )
+  }
+
+  it should "drop a comment over several lines, blank ones and list markers included" in {
+    HelpText.parse("a<!-- one\n\n* two\nthree -->b\n\nc") shouldBe DocText(
+      Vector(
+        DocBlock.Paragraph(Vector(Inline.Text("ab"))),
+        DocBlock.Paragraph(Vector(Inline.Text("c")))
+      )
+    )
+    HelpText.parse("a <!-- never closed\n\nb").blocks should have size 2
+  }
+
+  "withoutComments" should "drop closed comments left to right, an unclosed one only when asked" in {
+    HelpText.withoutComments("a<!-- x\ny -->b<!--c-->d", unclosedToEnd = false) shouldBe "abd"
+    HelpText.withoutComments("a<!-- x -->b<!-- open", unclosedToEnd = false) shouldBe "ab<!-- open"
+    HelpText.withoutComments("a<!-- x -->b<!-- open", unclosedToEnd = true) shouldBe "ab"
+    HelpText.withoutComments("a<!--->b-->c", unclosedToEnd = false) shouldBe "ac"
+    HelpText.withoutComments("<!--\n\n" * 3, unclosedToEnd = false) shouldBe "<!--\n\n" * 3
+    HelpText.withoutComments("<!--\n\n" * 50000, unclosedToEnd = false).length shouldBe 300000
+  }
+
+  "scaladoc" should "percent-encode what a mediawiki.org link target cannot carry, keeping the link" in {
+    doc("[[mw:Manual:Foo (bar)|foo]]") shouldBe
+      "[foo](https://www.mediawiki.org/wiki/Manual:Foo_%28bar%29)"
+    doc("[[mw:Q@$*\"`\\x|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Q%40%24%2A%22%60%5Cx)"
+    doc("[[mw:API:100%|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/API:100%25)"
+    doc("[[mw:Manual:Caf\u00e9 \u0410|y]]") shouldBe
+      "[y](https://www.mediawiki.org/wiki/Manual:Caf%C3%A9_%D0%90)"
+    doc("[[mw:Q\ud83d\ude00|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Q%F0%9F%98%80)"
+    doc("[[mw:Foo%20bar|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Foo%20bar)"
+    doc("[[mw:Caf%c3%a9 100%|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/Caf%C3%A9_100%25)"
+    doc("[[mw:A%2|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/A%252)"
+    doc("[[mw:A%FF|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/A%FF)"
+    doc("[[mw:A%3fb%2Fc|y]]") shouldBe "[y](https://www.mediawiki.org/wiki/A%3Fb/c)"
+  }
+
+  it should "escape a paragraph that would read as a list item, and keep a parsed item one" in {
+    doc("- not a list") shouldBe "&#45; not a list"
+    doc("-") shouldBe "&#45;"
+    doc("-1 or more") shouldBe "-1 or more"
+    doc("* an item") shouldBe "- an item"
+    doc("1. not a list") shouldBe "&#49;. not a list"
+    doc("12) not a list") shouldBe "&#49;2) not a list"
+    doc("a. not a list") shouldBe "&#97;. not a list"
+    doc("I. not a list") shouldBe "&#73;. not a list"
+    doc("+ not a list") shouldBe "&#43; not a list"
+    doc("1.5 or more") shouldBe "1.5 or more"
+    doc("e.g. this") shouldBe "e.g. this"
+    HelpText.lineStart("#") shouldBe "&#35;"
+    HelpText.lineStart("######") shouldBe "&#35;#####"
+    HelpText.lineStart(">quoted") shouldBe "&#62;quoted"
+    HelpText.lineStart("#1") shouldBe "#1"
+    HelpText.lineStart("#######") shouldBe "#######"
+  }
+
+  "ScalaText.doc" should "escape a dash that a wrapped line would start with" in {
+    val long = "x" * 95
+    ScalaText.doc("", s"$long - b") shouldBe s"/** $long\n  * &#45; b\n  */"
+    ScalaText.doc("", s"$long -b") shouldBe s"/** $long\n  * -b\n  */"
+  }
+
+  it should "escape an ordered-list marker that a wrapped line would start with" in {
+    val long = "x" * 95
+    ScalaText.doc("", s"$long 1. b") shouldBe s"/** $long\n  * &#49;. b\n  */"
+    ScalaText.doc("", s"$long 2) b") shouldBe s"/** $long\n  * &#50;) b\n  */"
+    ScalaText.doc("", s"$long a. b") shouldBe s"/** $long\n  * &#97;. b\n  */"
+    ScalaText.doc("", s"$long i. b") shouldBe s"/** $long\n  * &#105;. b\n  */"
+    ScalaText.doc("", s"$long + b") shouldBe s"/** $long\n  * &#43; b\n  */"
+    ScalaText.doc("", s"$long 1.5 b") shouldBe s"/** $long\n  * 1.5 b\n  */"
+    ScalaText.doc("", s"$long b. c") shouldBe s"/** $long\n  * b. c\n  */"
+    ScalaText.doc("", s"$long # b") shouldBe s"/** $long\n  * &#35; b\n  */"
+    ScalaText.doc("", s"$long >b") shouldBe s"/** $long\n  * &#62;b\n  */"
+  }
+
   "guard" should "break every comment terminator and opener of a whole text" in {
     HelpText.guard("a*" + "/b/" + "*c*" + "/*" + "/d") shouldBe "a*&#47;b&#47;*c*&#47;*&#47;d"
     HelpText.guard("plain text") shouldBe "plain text"
   }
 
   "every recorded text" should "convert without failing and stay inert" in {
-    val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
-    val modules = ujson.read(Files.readString(file, StandardCharsets.UTF_8))("paraminfo")("modules")
-    def texts(value: ujson.Value): Vector[String] = value match
-      case ujson.Str(s)  => Vector(s)
-      case ujson.Arr(vs) => vs.toVector.flatMap(texts)
-      case ujson.Obj(kv) => kv.values.toVector.flatMap(texts)
-      case _             => Vector.empty
-    val all = texts(modules)
+    val all = recordedTexts
     all should not be empty
     all.foreach { t =>
       val s = doc(t)
@@ -163,14 +249,7 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     }
   }
   it should "stay inert for every two recorded texts joined" in {
-    val file = Path.of(getClass.getResource("/help/wikitext.json").toURI)
-    val modules = ujson.read(Files.readString(file, StandardCharsets.UTF_8))("paraminfo")("modules")
-    def texts(value: ujson.Value): Vector[String] = value match
-      case ujson.Str(s)  => Vector(s)
-      case ujson.Arr(vs) => vs.toVector.flatMap(texts)
-      case ujson.Obj(kv) => kv.values.toVector.flatMap(texts)
-      case _             => Vector.empty
-    val all = texts(modules).distinct.take(60) ++ Vector("a*", "/b", "*", "/")
+    val all = recordedTexts.distinct.take(60) ++ Vector("a*", "/b", "*", "/")
     for a <- all; b <- all do
       val s = doc(a + b)
       s should not include "*/"

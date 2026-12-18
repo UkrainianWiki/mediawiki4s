@@ -181,10 +181,16 @@ object ApiModel:
   /** The model of a module without its help. */
   def module(snapshot: SnapshotModule, open: OpenEnums): ApiModule = module(snapshot, open, None)
 
-  /** The model of a module, with the texts of its recorded help when there is one. */
+  /** The model of a module, with the texts of its recorded help when there is one. A help that
+    * disagrees with the module (`Snapshot.helpDisagreement`: a parameter named twice or left out,
+    * one or a value the module lacks) is a `GenerationError` naming its file.
+    */
   def module(snapshot: SnapshotModule, open: OpenEnums, help: Option[ModuleHelp]): ApiModule =
     val warnings = Vector.newBuilder[String]
     val sessionAction = isSessionAction(snapshot)
+    help.flatMap(Snapshot.helpDisagreement(_, snapshot)).foreach { problem =>
+      throw GenerationError(s"help/${Shown(snapshot.path)}.json: $problem")
+    }
     val paramHelp = help.map(_.parameters.toMap).getOrElse(Map.empty)
     def build(p: SnapshotParam, templated: Boolean): ApiParam =
       val text = paramHelp.get(p.name)

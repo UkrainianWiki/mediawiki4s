@@ -55,7 +55,8 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
   def slotsAll(): AllRevisionsParams = withParam("arvslots", ParamValue.Single("*"))
 
   /** Limit how many revisions will be returned. If `arvprop=content`, `arvprop=parsetree`,
-    * `arvdiffto` or `arvdifftotext` is used, the limit is 50. If `arvparse` is used, the limit is 1.
+    * `arvdiffto` or `arvdifftotext` is used, the limit is 50. If `arvparse` is used, the limit is
+    * &#49;.
     *
     * `arvlimit`: limit; from 1 to 500 (5000 with `apihighlimits`).
     */
@@ -92,7 +93,8 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     if on then withParam("arvgeneratexml", ParamValue.Flag) else without("arvgeneratexml")
 
   /** Use `[[Special:ApiHelp/parse|action=parse]]` instead. Parse revision content (requires
-    * `arvprop=content`). For performance reasons, if this option is used, `arvlimit` is enforced to 1.
+    * `arvprop=content`). For performance reasons, if this option is used, `arvlimit` is enforced to
+    * &#49;.
     *
     * `arvparse`: boolean.
     */

@@ -26,6 +26,11 @@
       "info": [],
       "name": "action",
       "values": []
+    },
+    {
+      "info": [],
+      "name": "assert",
+      "values": []
     }
   ],
   "path": "main"

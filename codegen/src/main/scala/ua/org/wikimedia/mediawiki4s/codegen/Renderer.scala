@@ -273,7 +273,8 @@ object Renderer:
     val parameters = s"Parameters of ${code(model.path)}${prefix(model)}."
     val description = model.description.map(HelpText.scaladoc(_, classOf))
     val examples = Option.when(model.examples.nonEmpty)(
-      ("Examples:" +: model.examples.map(e => s"- ${code(e.query)}")).mkString("\n")
+      ("Examples:" +: model.examples.map(e => s"- ${code(HelpText.decodeEntities(e.query))}"))
+        .mkString("\n")
     )
     val urls = model.helpUrls.flatMap(HelpText.externalUrl).map(url => s"@see [[$url]]")
     val see = Option.when(urls.nonEmpty)(urls.mkString("\n"))
