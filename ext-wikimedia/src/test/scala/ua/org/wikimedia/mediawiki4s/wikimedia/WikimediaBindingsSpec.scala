@@ -484,6 +484,49 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  it should "read details as an object, an empty array as an empty object" in {
+    val backend = ScriptedBackend.sync(
+      abuselog("aflprop" -> "details|ids", "afllimit" -> "max")(
+        Reply.fixture("/wikimedia", "abuselog-details")
+      )
+    )
+    val rows = wiki(backend)
+      .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.ids ++ AbuseLog.details))
+      .all
+    rows.head.details.obj.keySet shouldBe Set("action", "user_name")
+    rows(1).details shouldBe ujson.Obj()
+    backend.assertExhausted()
+  }
+
+  it should "fail on details that are neither an object nor an empty array" in {
+    val backend = ScriptedBackend.sync(
+      abuselog("aflprop" -> "details", "afllimit" -> "max")(
+        Reply.json("""{"batchcomplete":true,"query":{"abuselog":[{"id":9,"details":[1]}]}}""")
+      )
+    )
+    the[DecodeError] thrownBy wiki(backend)
+      .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.details))
+      .all
+  }
+
+  it should "read REL1_43's revid of a hidden filter as None" in {
+    val backend = ScriptedBackend.sync(
+      abuselog(
+        "aflprop" -> "action|hidden|ids|result|revid|timestamp|title|user",
+        "afllimit" -> "max"
+      )(Reply.fixture("/wikimedia", "abuselog-rel143"))
+    )
+    val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal")).all
+    rows.map(r => (r.revid, r.filterId)) shouldBe Vector((None, None), (Some(31L), Some("12")))
+    backend.assertExhausted()
+    val bad = ScriptedBackend.sync(
+      abuselog("aflprop" -> "revid", "afllimit" -> "max")(
+        Reply.json("""{"batchcomplete":true,"query":{"abuselog":[{"id":9,"revid":"x"}]}}""")
+      )
+    )
+    the[DecodeError] thrownBy wiki(bad).pager(AbuseLog.byUser("ExampleVandal", AbuseLog.revid)).all
+  }
+
   it should "fail with ModuleUnavailable on a wiki without AbuseFilter" in {
     val backend = ScriptedBackend.sync(
       abuselog("aflprop" -> "ids", "afllimit" -> "max")(
