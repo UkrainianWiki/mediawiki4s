@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
+import scala.annotation.tailrec
+
 import ua.org.wikimedia.mediawiki4s.apidocs.Found
 import ua.org.wikimedia.mediawiki4s.apidocs.Layout
 import ua.org.wikimedia.mediawiki4s.apidocs.ParamDoc
@@ -24,8 +26,9 @@ private[mediawiki4s] object Complete:
   /** The candidates for `current`, the word being typed, after the typed `words` (the program's own
     * name first), one per entry and each starting with `current`:
     *
-    *   - after `--wiki`: the aliases; after `-o` or `--output`: the formats;
-    *   - a word starting with `-`: the tool options;
+    *   - after `--wiki`: the aliases; after `-o` or `--output`: the formats; after another option
+    *     that takes a value: nothing (all three only before `--`);
+    *   - a word starting with `-`, before `--`: the tool options;
     *   - before a command: the commands and the actions;
     *   - after `help`: the actions; after `completion`: `install`, then the shells;
     *   - after an action: `name=` for each parameter of its layout (the action, the modules the
@@ -33,6 +36,9 @@ private[mediawiki4s] object Complete:
     *   - `name=` and a part of a value: the parameter's enumeration values (of a multi-valued one
     *     the part after the last `|`, what precedes kept), `max` for a limit. A secret parameter, a
     *     flag, a name the docs do not know and a free value give none.
+    *
+    * The tool options and their values, on either side of the command, are not words of the command
+    * (an alias after `--wiki` is no parameter given); after `--` every word is one.
     */
   def candidates(
       words: Vector[String],
@@ -40,13 +46,15 @@ private[mediawiki4s] object Complete:
       facts: Facts,
       aliases: Map[String, String]
   ): Vector[String] =
-    val typed = words.drop(1).map(normalised)
+    val line = scan(words.drop(1).map(normalised))
     val current = normalised(typedCurrent)
-    val found = typed.lastOption match
+    val found = line.awaiting match
       case Some(WikiFlag)                 => aliases.keys.toVector.sorted
       case Some(ShortOutput | OutputFlag) => Output.values.toVector.map(_.name)
-      case _ if current.startsWith(OptionMark) && !onlyParameters(typed) => optionNames
-      case _ => byCommand(typed, current, facts)
+      case Some(_)                        => Vector.empty
+      case None if current.startsWith(OptionMark) && line.optionsOpen => optionNames
+      case None                                                       =>
+        byCommand(line.positional, current, facts)
     found.filter(_.startsWith(current)).distinct
 
   /** A word as the shell leaves it quoted: without its opening quote (a `'` or `"`) and its closing
@@ -82,29 +90,49 @@ private[mediawiki4s] object Complete:
   private def optionNames: Vector[String] =
     Options.Tool.map(_.flag) :+ BodiesFlag
 
-  /** Whether an `--` ended the options before the end of `typed`. */
-  private def onlyParameters(typed: Vector[String]): Boolean =
-    typed.contains(CommandLine.EndOfOptions)
-
-  /** The command (the first word that is not an option or an option's value) and the words after
-    * it.
+  /** The typed words as the command line reads them.
+    *
+    * @param positional
+    *   the words that are not tool options or their values, `--` left out: the command and its
+    *   words, on either side of which options may stand
+    * @param awaiting
+    *   the option whose value is the word being typed (the last typed word is an option that takes
+    *   a value), before any `--`
+    * @param optionsOpen
+    *   whether no `--` has ended the options
     */
-  private def commandOf(typed: Vector[String]): Option[(String, Vector[String])] =
+  private final case class Scanned(
+      positional: Vector[String],
+      awaiting: Option[String],
+      optionsOpen: Boolean
+  )
+
+  /** Reads `typed` as [[CommandLine]] does: a word starting with `-` (not `-` alone) is an option
+    * until `--`, which takes the next word as its value when it takes one and has no `=`; every
+    * word after `--` is positional.
+    */
+  private def scan(typed: Vector[String]): Scanned =
     def valued(word: String): Boolean =
       !word.contains(ValueMark) && (word == ShortOutput ||
         Options.Tool.exists(o => o.value.isDefined && word == o.flag))
-    def go(rest: Vector[String]): Option[(String, Vector[String])] =
-      rest.headOption.flatMap { word =>
-        val tail = rest.drop(1)
-        if word == CommandLine.EndOfOptions then tail.headOption.map(_ -> tail.drop(1))
-        else if word.startsWith(OptionMark) && word.length > 1 then
-          go(if valued(word) then tail.drop(1) else tail)
-        else Some(word -> tail)
-      }
-    go(typed)
+    @tailrec
+    def go(rest: List[String], positional: Vector[String]): Scanned = rest match
+      case Nil                                => Scanned(positional, None, optionsOpen = true)
+      case CommandLine.EndOfOptions :: after  => Scanned(positional ++ after, None, false)
+      case word :: Nil if valued(word)        => Scanned(positional, Some(word), true)
+      case word :: _ :: after if valued(word) => go(after, positional)
+      case word :: after if option(word)      => go(after, positional)
+      case word :: after                      => go(after, positional :+ word)
+    go(typed.toList, Vector.empty)
 
-  private def byCommand(typed: Vector[String], current: String, facts: Facts): Vector[String] =
-    commandOf(typed) match
+  private def option(word: String): Boolean = word.startsWith(OptionMark) && word.length > 1
+
+  private def byCommand(
+      positional: Vector[String],
+      current: String,
+      facts: Facts
+  ): Vector[String] =
+    positional.headOption.map(command => command -> positional.drop(1)) match
       case None                                         => CommandLine.Commands ++ facts.actions
       case Some((CommandLine.HelpName, Vector()))       => facts.actions
       case Some((CommandLine.HelpName, _))              => Vector.empty

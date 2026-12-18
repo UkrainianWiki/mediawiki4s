@@ -122,6 +122,36 @@ class CompleteSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       Vector("cmtype=")
   }
 
+  it should "offer no option values after --, where an option's name is a positional word" in {
+    candidates(Vector("query", "--", "--wiki"), "") should not contain "example"
+    candidates(Vector("query", "--", "--wiki"), "ot") shouldBe empty
+    candidates(Vector("query", "--", "-o"), "j") shouldBe empty
+    candidates(Vector("query", "--", "--output"), "") should not contain "json"
+    candidates(Vector("--", "--wiki"), "") shouldBe empty
+  }
+
+  it should "offer nothing for the value of an option that takes a free value" in {
+    candidates(Vector("--rows"), "") shouldBe empty
+    candidates(Vector("query", "--resume"), "") shouldBe empty
+  }
+
+  it should "not count an option's value as a parameter given, on either side of the action" in {
+    val alias = Map("cmtitle" -> "https://example.org/w/api.php")
+    def withAlias(typed: Vector[String], current: String) =
+      Complete.candidates("mwx" +: typed, current, facts, alias)
+    withAlias(Vector("query", "--wiki", "cmtitle", "list=categorymembers"), "cm") should contain(
+      "cmtitle="
+    )
+    withAlias(Vector("--wiki", "cmtitle", "query", "list=categorymembers"), "cm") should contain(
+      "cmtitle="
+    )
+    withAlias(Vector("query", "list=categorymembers", "-o", "cmtitle", "--rows", "2"), "cm") should
+      contain("cmtitle=")
+    // After `--` the words are positional: `cmtitle` is a parameter given.
+    withAlias(Vector("query", "list=categorymembers", "--", "--wiki", "cmtitle"), "cm") should
+      not contain "cmtitle="
+  }
+
   it should "complete the words of completion and help" in {
     candidates(Vector("completion"), "") shouldBe Vector("install")
     candidates(Vector("completion", "install"), "") shouldBe Vector("bash", "zsh", "fish")
