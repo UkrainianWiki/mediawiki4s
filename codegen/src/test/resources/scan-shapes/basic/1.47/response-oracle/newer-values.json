@@ -1,0 +1,22 @@
+{
+  "modules": {
+    "parse": [
+      {
+        "keys": [
+          "parse.displaytitle",
+          "parse.title"
+        ],
+        "refused": {},
+        "value": "displaytitle"
+      },
+      {
+        "keys": [],
+        "refused": {
+          "Anonymous": "permissiondenied"
+        },
+        "value": "parsoidhtml"
+      }
+    ]
+  },
+  "paraminfo": true
+}

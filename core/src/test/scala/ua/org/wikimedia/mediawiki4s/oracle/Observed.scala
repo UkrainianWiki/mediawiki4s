@@ -54,11 +54,11 @@ object Observed:
   private final case class Seen(answer: Answer, paths: Set[KeyPath])
 
   /** Facts per key path under `rows` (the whole body when rows is None); `own` holds the paths seen
-    * in AllValues, PropValue or Unit answers and never in Baseline answers, outside the
-    * [[Envelope]] (a key that one value brings only when it is asked alone is still own). A path
-    * through [[Seeded.StateKey]] is the observer's, not the server's: no key, no `own`, no absence.
-    * Example answers add presence and types only. An absence of K is recorded in a row of a
-    * non-example, non-baseline answer that requested one of K's prop values, when K's parent is
+    * in AllValues, PropValue, NewerPropValue or Unit answers and never in Baseline answers, outside
+    * the [[Envelope]] (a key that one value brings only when it is asked alone is still own). A
+    * path through [[Seeded.StateKey]] is the observer's, not the server's: no key, no `own`, no
+    * absence. Example answers add presence and types only. An absence of K is recorded in a row of
+    * a non-example, non-baseline answer that requested one of K's prop values, when K's parent is
     * there and lacks K. The keys of an object at one of `maps` are data, not keys: every value of
     * such a map is one path ([[KeyPath.generalise]]), so a key one namespace lacks is absent from
     * the namespaces' path.
@@ -99,8 +99,9 @@ object Observed:
     val own = seen
       .filter(s =>
         s.answer.shape match
-          case Shape.AllValues | Shape.Unit(_, _) | Shape.PropValue(_) => true
-          case _                                                       => false
+          case Shape.AllValues | Shape.Unit(_, _) | Shape.PropValue(_) | Shape.NewerPropValue(_) =>
+            true
+          case _ => false
       )
       .flatMap(_.paths)
       .toSet

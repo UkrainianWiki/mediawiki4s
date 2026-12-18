@@ -14,6 +14,11 @@ enum Shape:
 
   /** The prop parameter with this value alone. */
   case PropValue(value: String)
+
+  /** A prop value the scanned version lists and 1.43 lacks, asked alone; its answers inform the
+    * shapes, never a rating.
+    */
+  case NewerPropValue(value: String)
   case AllValues
 
   /** The same targets without the module. */

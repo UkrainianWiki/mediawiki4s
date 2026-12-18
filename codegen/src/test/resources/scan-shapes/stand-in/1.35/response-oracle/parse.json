@@ -1,0 +1,21 @@
+{
+  "keys": [
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "parse.text",
+      "presentWith": [
+        "text"
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    }
+  ],
+  "module": "parse",
+  "own": [
+    "parse.text"
+  ],
+  "probes": []
+}

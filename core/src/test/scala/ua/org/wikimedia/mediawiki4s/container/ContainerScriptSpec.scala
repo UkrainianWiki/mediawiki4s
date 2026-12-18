@@ -309,3 +309,22 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
     evals should not be empty
     all(evals) should endWith("|| exit 1")
   }
+
+  it should "crawl a response version without its paraminfo, and offer shapes" in {
+    val script = RepositoryRoot.find().resolve("scripts/version-scan.sh")
+    val lines = Files.readAllLines(script).asScala.map(_.trim).toVector
+    val text = lines.mkString("\n")
+    text should include("paraminfo/scan.json")
+    val start = lines.indexWhere(_.startsWith("response_version()"))
+    val end = lines.indexWhere(_ == "}", start)
+    lines.slice(start, end).exists(_.contains("scan-crawl")) shouldBe true
+    lines should contain("sbt \"codegen/run scan-shapes\"")
+    lines.indexOf("\"$self\" shapes || status=1") should be > lines.indexOf(
+      "\"$self\" report || status=1"
+    )
+    val builder = ProcessBuilder("bash", "-n", script.toString)
+    builder.redirectErrorStream(true)
+    val process = builder.start()
+    val output = String(process.getInputStream.readAllBytes(), "UTF-8")
+    withClue(output)(process.waitFor() shouldBe 0)
+  }

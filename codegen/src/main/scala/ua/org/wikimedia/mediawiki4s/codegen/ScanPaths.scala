@@ -30,6 +30,16 @@ object ScanPaths:
   val Image: String = "image.txt"
   val UpFailed: String = "up-failed.txt"
 
+  /** The folder of a version's response oracle output, a module file per observed module. */
+  val ResponseOracle: String = "response-oracle"
+
+  /** The newer prop values a version's response run asked, in its `response-oracle/` folder. */
+  val NewerValues: String = "newer-values.json"
+
+  /** The comparison of the response shapes, in `target/version-scan/`. */
+  val Shapes: String = "shapes.md"
+  val ShapesJson: String = "shapes.json"
+
   /** The version, if it is one of the scan; else a `CrawlError`. */
   def requireVersion(version: String): String =
     if Version.matches(version) then version

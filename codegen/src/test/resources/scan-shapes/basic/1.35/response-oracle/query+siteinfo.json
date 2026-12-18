@@ -1,0 +1,34 @@
+{
+  "keys": [
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "query.general.fallback8bitEncoding",
+      "presentWith": [
+        ""
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    },
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "query.general.sitename",
+      "presentWith": [
+        ""
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    }
+  ],
+  "module": "query+siteinfo",
+  "own": [
+    "query.general.fallback8bitEncoding",
+    "query.general.sitename"
+  ],
+  "probes": []
+}

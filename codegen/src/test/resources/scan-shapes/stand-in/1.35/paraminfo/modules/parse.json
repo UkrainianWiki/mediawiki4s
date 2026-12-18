@@ -1,0 +1,15 @@
+{
+  "name": "parse",
+  "parameters": [
+    {
+      "index": 1,
+      "multi": true,
+      "name": "prop",
+      "type": [
+        "text"
+      ]
+    }
+  ],
+  "path": "parse",
+  "prefix": ""
+}

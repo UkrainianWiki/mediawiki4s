@@ -15,22 +15,26 @@
 #           started. Anonymous: no env is evaluated. Exits 1 when any version failed.
 #   response [{version}…]
 #           the response layer of each version given (every version of RESPONSE_VERSIONS when
-#           none is), one at a time on a fresh scan container as request does (its setup findings,
-#           image and up-failed.txt alike): the response oracle's reporting mode (ScanOracle) into
-#           target/version-scan/{version}/response.json and response-oracle/. The container's env,
-#           which holds its passwords, is evaluated in a subshell around that one sbt only, and
-#           never printed or saved. Exits 1 when any version failed.
+#           none is), one at a time on a fresh scan container as request does (its setup
+#           findings, image and up-failed.txt alike), after recording the version's paraminfo
+#           crawl when target/version-scan/{version}/paraminfo/scan.json is missing: the
+#           response oracle's reporting mode (ScanOracle) into
+#           target/version-scan/{version}/response.json and response-oracle/. The container's
+#           env, which holds its passwords, is evaluated in a subshell around that one sbt only,
+#           and never printed or saved. Exits 1 when any version failed.
 #   report [{date}]
 #           the dated report from what target/version-scan/ holds (sbt "codegen/run scan-report
 #           {date}", today when no date is given): docs/version-scan/{date}-report.md, and each
 #           version's setup findings and layers' JSON copied to docs/version-scan/{date}/{version}/
 #           (never paraminfo/ or response-oracle/). It needs 1.43's request layer, the control,
 #           and docs/version-scan/census.md, which is kept by hand. Sends no request.
+#   shapes  the comparison of the response shapes across versions (sbt "codegen/run scan-shapes"),
+#           from what target/version-scan/ holds. Takes no argument (exit 2 with any).
 #   all [{version}…]
 #           request, then response (of the versions given, those of the response layer; every
-#           version of each layer when none is given), then report. 1.43, the control, is always
-#           included. Each layer runs as its own invocation, so a failed version or layer does not
-#           stop the next; exits 1 when any failed.
+#           version of each layer when none is given), then report, then shapes. 1.43, the
+#           control, is always included. Each layer runs as its own invocation, so a failed
+#           version or layer does not stop the next; exits 1 when any failed.
 set -euo pipefail
 # The scan's wiki is one wiki: the everyday setup's count of wikis is not passed on.
 unset MEDIAWIKI4S_CONTAINER_WIKIS
@@ -209,6 +213,11 @@ response_version() {
   local v="$1" status=0
   clear_version "$v" "${RESPONSE_FILES[@]}"
   start_version "$v" || return 1
+  # The oracle asks the version's newer prop values from its paraminfo crawl: record it when
+  # missing, before the env with the passwords is evaluated. It needs no credentials.
+  if [ ! -f "$OUTPUT/$v/paraminfo/scan.json" ] && ! sbt "codegen/run scan-crawl $v $URL"; then
+    echo "version-scan: $v: the crawl failed; the oracle asks 1.43's prop values only" >&2
+  fi
   if ! (
     scan_env="$("$CONTAINER" --scan env)" || exit 1
     eval "$scan_env" || exit 1
@@ -301,6 +310,11 @@ report() {
   fi
 }
 
+shapes() {
+  if [ "$#" -ne 0 ]; then usage; fi
+  sbt "codegen/run scan-shapes"
+}
+
 all() {
   local v status=0 self="$ROOT/scripts/version-scan.sh"
   local request_versions=("$@") response_versions=()
@@ -323,6 +337,7 @@ all() {
   "$self" request "${request_versions[@]}" || status=1
   "$self" response "${response_versions[@]}" || status=1
   "$self" report || status=1
+  "$self" shapes || status=1
   if [ "$status" -ne 0 ]; then
     echo "version-scan: all: a layer or the report failed; see above" >&2
   fi
@@ -331,7 +346,7 @@ all() {
 
 usage() {
   echo "usage: scripts/version-scan.sh image | request [{version}…] | response [{version}…]" \
-    "| report [{date}] | all [{version}…]" >&2
+    "| report [{date}] | shapes | all [{version}…]" >&2
   exit 2
 }
 
@@ -351,6 +366,10 @@ case "${1:-}" in
   report)
     shift
     report "$@"
+    ;;
+  shapes)
+    shift
+    shapes "$@"
     ;;
   all)
     shift

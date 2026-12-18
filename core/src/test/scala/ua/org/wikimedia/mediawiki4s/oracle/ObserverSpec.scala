@@ -19,7 +19,9 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
   import ObserverSpec.*
 
   "Observer.plan" should "ask the units, all values, each value alone, the baseline and examples" in {
-    Observer.plan(selected, seeded, Reader.Sysop, Values, Documented).map(_.shape) shouldBe Vector(
+    Observer
+      .plan(selected, seeded, Reader.Sysop, Values, Vector.empty, Documented)
+      .map(_.shape) shouldBe Vector(
       Shape.Unit("user"),
       Shape.AllValues,
       Shape.PropValue("ids"),
@@ -33,19 +35,19 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
 
   it should "not ask an anonymous reader a restricted value alone" in {
     Observer
-      .plan(selected, seeded, Reader.Anonymous, Values, Documented)
+      .plan(selected, seeded, Reader.Anonymous, Values, Vector.empty, Documented)
       .map(_.shape) should not contain Shape.PropValue(Restricted)
   }
 
   it should "ask a value left out of every AllValues request alone, for the report" in {
     Observer
-      .plan(selected, seeded, Reader.Anonymous, Values, Documented)
+      .plan(selected, seeded, Reader.Anonymous, Values, Vector.empty, Documented)
       .map(_.shape) should contain(Shape.PropValue(Excluded))
   }
 
   it should "give each answer the prop values its request sent" in {
     val props = Observer
-      .plan(selected, seeded, Reader.Sysop, Values, Documented)
+      .plan(selected, seeded, Reader.Sysop, Values, Vector.empty, Documented)
       .map(planned => planned.shape -> planned.props)
       .toMap
     props(Shape.Unit("user")) shouldBe Set("user")
@@ -57,13 +59,72 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
 
   it should "send each value alone on the AllValues request" in {
     val alone = Observer
-      .plan(selected, seeded, Reader.Sysop, Values, Documented)
+      .plan(selected, seeded, Reader.Sysop, Values, Vector.empty, Documented)
       .collectFirst { case Planned(Shape.PropValue("ids"), request, _) => request }
     alone shouldBe Some(allValues(Values.filterNot(_ == Excluded)).param(Prop, Multi(Seq("ids"))))
   }
 
+  "plan" should "ask each newer value alone, in its own shape, after 1.43's values" in {
+    val planned = Observer.plan(selected, seeded, Reader.Sysop, Values, Newer, Documented)
+    planned.map(_.shape).filter(isNewer) shouldBe Vector(Shape.NewerPropValue(NewerValue))
+    val shapes = planned.map(_.shape)
+    shapes.indexOf(Shape.NewerPropValue(NewerValue)) should be > shapes.indexOf(
+      Shape.PropValue(Excluded)
+    )
+    val newer = planned.collectFirst { case Planned(Shape.NewerPropValue(_), request, props) =>
+      request -> props
+    }
+    newer shouldBe Some(
+      allValues(Values.filterNot(_ == Excluded)).param(Prop, Multi(Seq(NewerValue))) ->
+        Set(NewerValue)
+    )
+  }
+
+  it should "leave the AllValues request without the newer values" in {
+    def all(newer: Vector[String]) = Observer
+      .plan(selected, seeded, Reader.Sysop, Values, newer, Documented)
+      .collectFirst { case Planned(Shape.AllValues, request, _) => request }
+    all(Newer) shouldBe all(Vector.empty)
+  }
+
+  it should "not ask a newer value that is restricted, as the anonymous reader" in {
+    Observer
+      .plan(selected, seeded, Reader.Anonymous, Values, Vector(Restricted), Documented)
+      .map(_.shape) should not contain Shape.NewerPropValue(Restricted)
+  }
+
+  it should "ask a fixed row's newer value alone on its unit's request, by its prop parameter" in {
+    Observer.plan(
+      siteInfo,
+      seeded,
+      Reader.Anonymous,
+      Vector.empty,
+      Vector(Sbom),
+      Vector.empty
+    ) shouldBe
+      Vector(
+        Planned(Shape.Unit(Claims.Row), siteInfoRequest, Observer.FixedProps),
+        Planned(
+          Shape.NewerPropValue(Sbom),
+          siteInfoRequest.param(SiProp, Multi(Seq(Sbom))),
+          Set(Sbom)
+        )
+      )
+  }
+
+  it should "ask no newer value of a fixed row whose 1.43 snapshot has no prop parameter" in {
+    val paramInfo = siteInfo.copy(
+      path = ParamInfoPath,
+      units = _ => Vector(ClaimUnit(ParamInfoPath, Claims.Row, None, siteInfoRequest, _ => ()))
+    )
+    Observer
+      .plan(paramInfo, seeded, Reader.Sysop, Vector.empty, Vector(Sbom), Vector.empty)
+      .map(_.shape) shouldBe Vector(Shape.Unit(Claims.Row))
+  }
+
   it should "give a fixed row's answers one empty value and a baseline none" in {
-    val planned = Observer.plan(fixed, seeded, Reader.Anonymous, Vector.empty, Documented)
+    val planned =
+      Observer.plan(fixed, seeded, Reader.Anonymous, Vector.empty, Vector.empty, Documented)
     planned.map(_.shape) shouldBe
       Vector(Shape.Unit(Claims.Row), Shape.Baseline, Shape.Example(ExampleIndex))
     planned.map(_.props) shouldBe Vector(Observer.FixedProps, Set.empty, Observer.FixedProps)
@@ -229,6 +290,54 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
       backend.assertExhausted()
   }
 
+  it should "refuse, never fail on, a newer value's internal error or failed read" in {
+    val stuck = """{"continue":{"sicontinue":"1"},"query":{}}"""
+    val cases = Seq(
+      Vector(Step.api(SiteInfoNewer*)(Reply.json(failure("internal_api_error_TypeError")))) ->
+        "internal_api_error_TypeError",
+      // A continuation that does not advance: the observer's IllegalStateException.
+      Vector(
+        Step.api(SiteInfoNewer*)(Reply.json(stuck)),
+        Step.api(SiteInfoNewer :+ ("sicontinue" -> "1")*)(Reply.json(stuck))
+      ) -> "IllegalStateException"
+    )
+    for (steps, code) <- cases do
+      val backend = ScriptedBackend.sync(Step.api(SiteInfoUnit*)(Reply.json(Answered)) +: steps*)
+      val observation = scanObserver(Reader.Anonymous -> wiki(backend)).observe(siteInfo, seeded)
+      observation.answers.map(_.shape) shouldBe Vector(Shape.Unit(Claims.Row))
+      observation.refusals shouldBe Vector(
+        Refusal(
+          SiteInfoPath,
+          Reader.Anonymous,
+          Shape.NewerPropValue(Sbom),
+          siteInfoRequest.param(SiProp, Multi(Seq(Sbom))),
+          code
+        )
+      )
+      backend.assertExhausted()
+  }
+
+  it should "still fail on a newer value's failed assertion" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(SiteInfoUnit*)(Reply.json(Answered)),
+      Step.api(SiteInfoNewer*)(Reply.json(failure("assertnameduserfailed")))
+    )
+    val error = intercept[ApiError](
+      scanObserver(Reader.Anonymous -> wiki(backend)).observe(siteInfo, seeded)
+    )
+    error.code shouldBe "assertnameduserfailed"
+    backend.assertExhausted()
+  }
+
+  it should "still fail on an internal error of a request that is not a newer value's" in {
+    val backend =
+      ScriptedBackend.sync(Step.api(SiteInfoUnit*)(Reply.json(failure("internal_api_error_X"))))
+    intercept[ApiError](
+      scanObserver(Reader.Anonymous -> wiki(backend)).observe(siteInfo, seeded)
+    ).code shouldBe "internal_api_error_X"
+    backend.assertExhausted()
+  }
+
   "Observer.shadowOf" should "send no shadow for a baseline, which asks no module" in {
     Observer.shadowOf(identified, Planned(Shape.Baseline, userRequest, Set.empty)) shouldBe None
     Observer.shadowOf(identified, Planned(Shape.Unit("user"), userRequest, Set("user"))) shouldBe
@@ -279,7 +388,12 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
       )(Reply.json(FirstFragment))
     )
     val observation =
-      new Observer(Map(Reader.Anonymous -> wiki(backend)), _ => Vector.empty, _ => Documented)
+      new Observer(
+        Map(Reader.Anonymous -> wiki(backend)),
+        _ => Vector.empty,
+        _ => Vector.empty,
+        _ => Documented
+      )
         .observe(documented, seeded)
     observation.answers.map(_.shape) shouldBe Vector(Shape.Example(ExampleIndex))
     observation.refusals shouldBe empty
@@ -303,6 +417,11 @@ object ObserverSpec:
   private val Path = "query+revisions"
   private val Prop = "rvprop"
   private val Continue = "rvcontinue"
+  private val NewerValue = "tempexpired"
+  private val Newer = Vector(NewerValue)
+  private def isNewer(shape: Shape): Boolean = shape match
+    case Shape.NewerPropValue(_) => true
+    case _                       => false
   private val Restricted = "patrolled"
   private val Excluded = "preload"
   private val Values = Vector("ids", "user", Restricted, Excluded)
@@ -389,11 +508,39 @@ object ObserverSpec:
     baseline = _ => None
   )
 
+  private val SiteInfoPath = "query+siteinfo"
+  private val ParamInfoPath = "paraminfo"
+
+  /** siteinfo's prop parameter, as its 1.43 snapshot names it. */
+  private val SiProp = "siprop"
+  private val Sbom = "sbom"
+
+  private val siteInfoRequest =
+    ApiRequest("query", "meta" -> Multi(Seq("siteinfo")), SiProp -> Multi(Seq("general")))
+
+  /** A fixed row of a call, siteinfo's: one unit and nothing else. */
+  private val siteInfo = fixed.copy(
+    path = SiteInfoPath,
+    rows = None,
+    units = _ => Vector(ClaimUnit(SiteInfoPath, Claims.Row, None, siteInfoRequest, _ => ())),
+    baseline = _ => None
+  )
+
+  private val SiteInfoUnit = Vector("action" -> "query", "meta" -> "siteinfo", SiProp -> "general")
+  private val SiteInfoNewer = Vector("action" -> "query", "meta" -> "siteinfo", SiProp -> Sbom)
+
+  private def failure(code: String): String =
+    s"""{"errors":[{"code":"$code","text":"Failed.","module":"main"}]}"""
+
+  /** An observer that asks [[Sbom]] as a newer value of every module. */
+  private def scanObserver(readers: (Reader, Wiki[Identity])*): Observer =
+    new Observer(readers.toMap, _ => Vector.empty, _ => Vector(Sbom), _ => Vector.empty)
+
   private def wiki(backend: ScriptedBackend[Identity]): Wiki[Identity] =
     Wiki(TestWiki.config, backend)
 
   private def observer(readers: (Reader, Wiki[Identity])*): Observer =
-    new Observer(readers.toMap, _ => Vector.empty, _ => Vector.empty)
+    new Observer(readers.toMap, _ => Vector.empty, _ => Vector.empty, _ => Vector.empty)
 
   /** The first fragment: the seeded page with its first revision, and a page not seeded. */
   private val FirstFragment =

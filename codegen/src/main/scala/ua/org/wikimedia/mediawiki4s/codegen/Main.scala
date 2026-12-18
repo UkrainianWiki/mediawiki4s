@@ -12,13 +12,14 @@ import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.model.Uri
 
 /** The generator's commands: `snapshot {set} [{endpoint}]`, `generate`, `coverage` and the version
-  * scan's `scan-crawl {version} [{endpoint}]`, `scan-diff {version}` and `scan-report [{date}]`.
+  * scan's `scan-crawl {version} [{endpoint}]`, `scan-diff {version}`, `scan-report [{date}]` and
+  * `scan-shapes`.
   */
 object Main:
 
   private val Usage =
     "usage: snapshot {set} [{endpoint}] | generate | coverage | scan-crawl {version} [{endpoint}]" +
-      " | scan-diff {version} | scan-report [{date}]"
+      " | scan-diff {version} | scan-report [{date}] | scan-shapes"
 
   def main(args: Array[String]): Unit =
     val status = execute(args.toList, Path.of("").toAbsolutePath, System.err)
@@ -71,7 +72,8 @@ object Main:
       case List("scan-report")                   => failing(scanReport(root, LocalDate.now()))
       case List("scan-report", date)             =>
         failing(scanReport(root, LocalDate.parse(date)))
-      case _ =>
+      case List("scan-shapes") => failing(scanShapes(root))
+      case _                   =>
         err.println(Usage) // scalafix:ok DisableSyntax.println
         UsageExit
 
@@ -271,6 +273,18 @@ object Main:
     val report = ScanReport.write(root, date)
     // The report's one line of output, at the command line's edge.
     println(s"${root.relativize(report)}") // scalafix:ok DisableSyntax.println
+
+  /** Compares the response shapes of the scanned versions in `target/version-scan/` and writes
+    * `shapes.md` and `shapes.json` there ([[ScanShapes.run]]), `snapshots/core/` standing in for
+    * 1.43's prop values without its `paraminfo` crawl; a failure is a `CrawlError` with its
+    * message.
+    */
+  def scanShapes(root: Path): Unit =
+    ScanShapes.run(ScanPaths.root(root), root.resolve("snapshots").resolve(CoreSet)) match
+      case Left(message) => throw CrawlError(message)
+      case Right(line)   =>
+        // The comparison's one line of output, at the command line's edge.
+        println(line) // scalafix:ok DisableSyntax.println
 
   /** One set's generated files and the directories its main and test files and its docs resource go
     * to.

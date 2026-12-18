@@ -111,12 +111,12 @@ object ScanReport:
   // Markdown
 
   /** A table cell: one line, its pipes escaped. */
-  private def cell(value: String): String =
+  private[codegen] def cell(value: String): String =
     value.replaceAll("\\s*\\R\\s*", " ").replace("|", "\\|")
 
-  private def code(value: String): String = s"`${value.replace("`", "'")}`"
+  private[codegen] def code(value: String): String = s"`${value.replace("`", "'")}`"
 
-  private def table(header: Vector[String], rows: Vector[Vector[String]]): Vector[String] =
+  private[codegen] def table(header: Vector[String], rows: Vector[Vector[String]]): Vector[String] =
     Vector(
       header.mkString("| ", " | ", " |"),
       header.map(_ => "---").mkString("|", "|", "|")

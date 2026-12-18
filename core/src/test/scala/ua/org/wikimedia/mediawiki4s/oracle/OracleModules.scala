@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.generated.LoginParams
+import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
 import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.PropModule
 
@@ -58,7 +59,7 @@ object OracleModules:
   private val QueryProp = "prop"
 
   /** The unprefixed name of a module's prop parameter. */
-  private val PropName = "prop"
+  private[oracle] val PropName = "prop"
 
   /** The thumbnail width `query+imageinfo` asks, so that the server fills `thumb`. */
   private val ThumbWidth = 120L
@@ -196,14 +197,24 @@ object OracleModules:
       .flatMap(_.binding)
       .fold(Vector.empty[String])(valuesOf(module.path, _))
 
-  private def valuesOf(path: String, binding: AnyRef): Vector[String] =
-    val known = CoreSnapshot
+  /** The prop parameter's values in 1.43's snapshot, without its internal values; None for a module
+    * whose snapshot has no prop parameter.
+    */
+  def snapshotPropValues(path: String): Option[Vector[String]] =
+    CoreSnapshot
       .info(path)
       .parameters
       .find(_.name == PropName)
-      .fold(Vector.empty[String])(prop =>
-        prop.`type`.values.filterNot(prop.internalvalues.contains).toVector
-      )
+      .map(prop => prop.`type`.values.filterNot(prop.internalvalues.contains).toVector)
+
+  /** The wire name of the module's prop parameter (`siprop`, `uiprop`), from its generated
+    * metadata; None for a module whose 1.43 snapshot has no prop parameter.
+    */
+  def snapshotPropParameter(path: String): Option[String] =
+    ModuleRegistry.get(path).flatMap(_.parameters.find(_.name == PropName)).map(_.wireName)
+
+  private def valuesOf(path: String, binding: AnyRef): Vector[String] =
+    val known = snapshotPropValues(path).getOrElse(Vector.empty)
     val sent = selectionsOf(binding).flatMap(_.values).distinct.sorted
     known ++ sent.filterNot(known.contains)
 

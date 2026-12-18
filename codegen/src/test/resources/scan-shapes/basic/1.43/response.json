@@ -1,0 +1,28 @@
+{
+  "blocked": null,
+  "gaps": [],
+  "mediawiki": "1.43.6",
+  "modules": [
+    {
+      "findings": [],
+      "observed": true,
+      "path": "parse",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+info",
+      "refusals": []
+    },
+    {
+      "findings": [],
+      "observed": true,
+      "path": "query+siteinfo",
+      "refusals": []
+    }
+  ],
+  "stale": [],
+  "stateGaps": [],
+  "version": "1.43"
+}
