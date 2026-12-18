@@ -336,10 +336,11 @@ Create `snapshots/{set}/set.json` with:
   such a name as a plain string, so the snapshot stores none of its values, and its help keeps no
   text of them;
 - `excludedExamples` (optional): examples of the help to leave out, as `{path}#{index}` (the
-  example's position in the module's help file, from 0; when the examples of the two help passes
-  do not pair, the file keeps one example per query, in the order the queries first appear, and
-  the index is its place there, as in `droppedExamples`), for one the filter would keep but that must
-  not be recorded; an entry that names no example of a module the set keeps fails the recording,
+  example's position, from 0, among the examples the crawl reads for the module, before any is
+  dropped, as in `droppedExamples`: the stored help file holds only the kept ones, so after a drop
+  its positions differ; when the examples of the two help passes do not pair, they are merged one
+  per query, the wikitext pass's queries first, then the raw pass's not seen yet, and the index is
+  the place in that list), for one the filter would keep but that must not be recorded; an entry that names no example of a module the set keeps fails the recording,
   naming the entry;
 - `docsOutput` (optional): the directory, inside the repository, of the set's `docs.json`, one per
   set, under `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}`; without it no
