@@ -389,6 +389,17 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     )
   }
 
+  it should "say that a confirmed write was not sent when its token's fetch gets an API error" in {
+    val refused = """{"errors":[{"code":"examplerefusal","text":"Not now.","module":"main"}]}"""
+    val backend = ScriptedBackend.sync(
+      (TestSession.login() :+ TestSession.csrf().copy(reply = Reply.json(refused)))*
+    )
+    val ran = run(withCredentials, backend, "edit", "title=Sandbox", "text=hello", "--confirm")
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Failed
+    ran.io.errors shouldBe Vector("examplerefusal: Not now.", Run.NotSent)
+  }
+
   it should "refuse a write to a Wikimedia host without an operator contact" in {
     val backend = ScriptedBackend.sync()
     val env = withCredentials - "MEDIAWIKI4S_USER_AGENT"

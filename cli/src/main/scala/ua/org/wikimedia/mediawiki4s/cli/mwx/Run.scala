@@ -51,7 +51,7 @@ private[mediawiki4s] object Run:
   /** Said after a transport failure of a write that was sent. */
   val UnknownOutcome: String = "the outcome of this write is unknown"
 
-  /** Said after a failure before a confirmed write went out (its token's fetch). */
+  /** Said after any failure before a confirmed write went out (its token's fetch). */
   val NotSent: String = "the write was not sent"
 
   /** Said on stderr by `whoami` without credentials, before the anonymous view. */
@@ -503,12 +503,16 @@ private[mediawiki4s] object Run:
             stop.duringWrites(rows(wiki, request, resume, stop, None, explained))
           else
             stop.duringWrites {
-              val fetched = guarded(Some(NotSent), Diagnose.hint) {
+              val fetched = guarded(None, Diagnose.hint) {
                 request.token.foreach(tokenType => wiki.session.token(tokenType): Unit)
                 ExitStatus.Ok
               }
-              // The write is one request, which a Ctrl-C lets finish: it reads a signal of its own.
-              if fetched != ExitStatus.Ok then fetched
+              // Any failure of the fetch, an API error as much as a transport one, left the write
+              // unsent. The write is one request, which a Ctrl-C lets finish: it reads a signal of
+              // its own; only a transport failure of it leaves its outcome unknown.
+              if fetched != ExitStatus.Ok then
+                io.err(NotSent)
+                fetched
               else rows(wiki, request, None, StopSignal(), Some(UnknownOutcome), explained)
             }
 
