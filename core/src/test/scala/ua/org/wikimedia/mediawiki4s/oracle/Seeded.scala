@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.oracle
 
 import java.time.{Duration, Instant}
 
+import ua.org.wikimedia.mediawiki4s.oracle.scan.SeedGap
+
 final case class StateId(name: String)
 
 object StateId:
@@ -76,6 +78,8 @@ final case class Waited(kind: String, took: Duration)
   *   answers them no longer
   * @param waits
   *   the seeding's waits for the wiki, in order, which the report sums by kind
+  * @param gaps
+  *   the steps a tolerant seeding skipped, in order ([[scan.SeedAttempts]]); none when strict
   */
 final case class Seeded(
     run: String,
@@ -87,7 +91,8 @@ final case class Seeded(
     users: Map[String, StateId],
     targets: Map[StateId, Vector[String]],
     started: Instant,
-    waits: Vector[Waited] = Vector.empty
+    waits: Vector[Waited] = Vector.empty,
+    gaps: Vector[SeedGap] = Vector.empty
 ):
 
   /** How far back the lists of every run's rows are read: [[started]] less [[Seeder.ClockMargin]].

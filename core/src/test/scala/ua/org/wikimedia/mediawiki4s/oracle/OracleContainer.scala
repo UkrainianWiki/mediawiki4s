@@ -5,8 +5,9 @@ import java.time.Instant
 import scala.concurrent.duration.*
 import scala.util.{Random, Try}
 
-import sttp.client4.DefaultSyncBackend
+import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.oracle.scan.SeedAttempts
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.{ContainerWiki, Wiki}
 
@@ -15,8 +16,8 @@ import ua.org.wikimedia.mediawiki4s.{ContainerWiki, Wiki}
   */
 object OracleContainer:
 
-  private def loggedIn(credentials: Credentials): Wiki[Identity] =
-    val wiki = ContainerWiki.wiki()
+  private def loggedIn(backend: Backend[Identity], credentials: Credentials): Wiki[Identity] =
+    val wiki = ContainerWiki.wiki(backend)
     ContainerWiki.requireExampleWiki(wiki)
     wiki.session.login(credentials)
     wiki
@@ -25,7 +26,8 @@ object OracleContainer:
     * bot password lacks `hideuser` (reading a hidden account) and `suppressionlog` (the suppression
     * log): no grant of the bot password holds them.
     */
-  private def admin(): Wiki[Identity] = loggedIn(ContainerWiki.account)
+  private def admin(backend: Backend[Identity]): Wiki[Identity] =
+    loggedIn(backend, ContainerWiki.account)
 
   /** A seeding and how long it took, measured inside [[shared]], not by the spec that waited for
     * it.
@@ -42,32 +44,45 @@ object OracleContainer:
     */
   private lazy val once: Try[Seeding] = Try {
     val started = System.nanoTime
-    val seeded = seed()
+    val seeded = seed(DefaultSyncBackend(), SeedAttempts.strict())
     Seeding(seeded, (System.nanoTime - started).nanos)
   }
 
   /** The JVM's seeding ([[once]]), or its failure thrown again. */
   def shared: Seeding = once.get
 
-  /** Seeds a run named by the current second and a random suffix ([[Seeder.runId]]). */
-  private def seed(): Seeded =
-    val anonymous = Wiki(ContainerWiki.config.copy(anonymousWrites = true), DefaultSyncBackend())
+  /** Seeds a run named by the current second and a random suffix ([[Seeder.runId]]), every wiki of
+    * the seeding on `backend`, a failed step taken as `attempts` says. The logins before the
+    * seeding are not steps: their failure is thrown.
+    */
+  def seed(backend: Backend[Identity], attempts: SeedAttempts): Seeded =
+    seeder(backend, attempts).seed(Seeder.runId(Instant.now, Random()))
+
+  /** The seeder of [[seed]], its accounts logged in on `backend`: a failed login is thrown, before
+    * anything is seeded.
+    */
+  def seeder(backend: Backend[Identity], attempts: SeedAttempts): Seeder =
+    val anonymous = Wiki(ContainerWiki.config.copy(anonymousWrites = true), backend)
     Seeder(
-      admin(),
+      admin(backend),
       anonymous,
-      loggedIn(ContainerWiki.oracle),
-      loggedIn(ContainerWiki.oracleBlocked),
-      loggedIn(ContainerWiki.oracleHidden)
-    ).seed(Seeder.runId(Instant.now, Random()))
+      loggedIn(backend, ContainerWiki.oracle),
+      loggedIn(backend, ContainerWiki.oracleBlocked),
+      loggedIn(backend, ContainerWiki.oracleHidden),
+      attempts
+    )
 
   /** The three readers: a wiki that never logged in, the sysop `ExamplePatroller` (bot password)
     * and the oversighter `ExampleAdmin` ([[admin]]).
     */
-  def readers(): Map[Reader, Wiki[Identity]] =
-    val anonymous = ContainerWiki.wiki()
+  def readers(): Map[Reader, Wiki[Identity]] = readers(DefaultSyncBackend())
+
+  /** The three readers of [[readers]], on `backend`. */
+  def readers(backend: Backend[Identity]): Map[Reader, Wiki[Identity]] =
+    val anonymous = ContainerWiki.wiki(backend)
     ContainerWiki.requireExampleWiki(anonymous)
     Map(
       Reader.Anonymous -> anonymous,
-      Reader.Sysop -> loggedIn(ContainerWiki.patroller),
-      Reader.Suppressor -> admin()
+      Reader.Sysop -> loggedIn(backend, ContainerWiki.patroller),
+      Reader.Suppressor -> admin(backend)
     )

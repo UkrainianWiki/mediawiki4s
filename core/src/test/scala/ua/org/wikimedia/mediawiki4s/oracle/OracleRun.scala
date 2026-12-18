@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.nio.file.Path
+
 import scala.util.Try
 
 /** What the oracle made of one module: its observation, the inferred facts, each unit's probe and
@@ -181,6 +183,59 @@ object OracleRun:
       runs.flatMap(_.verdict.accepted.map(_.entry)),
       runs.map(_.observed),
       runs.flatMap(_.probes)
+    )
+
+  /** What a run of the oracle concludes: each module's run, the stale entries of both tables
+    * ([[stale]], then [[staleRefusals]]) and the kept rows of each state ([[rowsPerState]]).
+    */
+  final case class Outcome(
+      runs: Vector[ModuleRun],
+      stale: Vector[Finding],
+      states: Vector[(StateId, Int)]
+  )
+
+  /** Each module [[judge]]d on its observation, over its own units of `seeded`, then [[conclude]]d.
+    */
+  def outcome(
+      observations: Seq[(OracleModule, Observation)],
+      seeded: Seeded,
+      table: Seq[Accepted],
+      expected: Seq[ExpectedRefusal],
+      states: Seq[StateId]
+  ): Outcome =
+    val runs = observations.toVector.map((module, observation) =>
+      judge(module, module.units(seeded), observation, seeded, table, expected)
+    )
+    conclude(runs, seeded, table, expected, states)
+
+  /** The runs with the stale entries of `table` and `expected` and the rows per state of `states`.
+    */
+  def conclude(
+      runs: Seq[ModuleRun],
+      seeded: Seeded,
+      table: Seq[Accepted],
+      expected: Seq[ExpectedRefusal],
+      states: Seq[StateId]
+  ): Outcome =
+    Outcome(
+      runs.toVector,
+      stale(table, runs) ++ staleRefusals(expected, runs),
+      rowsPerState(runs, seeded, states)
+    )
+
+  /** The report of `outcome` in `dir` ([[Report.write]]): the runs' facts and probes, their
+    * [[verdict]] with the stale entries, the `timings`, the refusals and the rows per state.
+    */
+  def report(dir: Path, outcome: Outcome, timings: Timings): Unit =
+    val runs = outcome.runs
+    Report.write(
+      dir,
+      runs.map(_.observed),
+      runs.flatMap(_.probes),
+      verdict(runs, outcome.stale),
+      timings,
+      runs.flatMap(_.observation.refusals),
+      outcome.states
     )
 
   /** Every module's verdict in one, the stale entries among the failing findings. */

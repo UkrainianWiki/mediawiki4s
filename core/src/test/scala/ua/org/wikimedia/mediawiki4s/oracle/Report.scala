@@ -2,10 +2,10 @@ package ua.org.wikimedia.mediawiki4s.oracle
 
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.Paths
 import java.util.Comparator
 import java.util.Locale
 import scala.concurrent.duration.FiniteDuration
+import ua.org.wikimedia.mediawiki4s.RepositoryRoot
 import ua.org.wikimedia.mediawiki4s.query.Gate
 
 final case class Timings(
@@ -17,7 +17,6 @@ final case class Timings(
 
 object Report:
 
-  private val BuildFile = "build.sbt"
   private val Schemas = "schema"
   private val FolderName = "response-oracle"
 
@@ -27,15 +26,7 @@ object Report:
   /** `{repository root}/target/response-oracle`: the root is the nearest ancestor of the working
     * folder (itself included) that holds `build.sbt`.
     */
-  def directory: Path =
-    val start = Paths.get(sys.props("user.dir")).toAbsolutePath
-    Iterator
-      .iterate(Option(start))(_.flatMap(dir => Option(dir.getParent)))
-      .takeWhile(_.isDefined)
-      .flatten
-      .find(dir => Files.exists(dir.resolve(BuildFile)))
-      .map(_.resolve("target").resolve(FolderName))
-      .getOrElse(throw IllegalStateException(s"no folder with $BuildFile above $start"))
+  def directory: Path = RepositoryRoot.find().resolve("target").resolve(FolderName)
 
   /** Writes {module}.json, schema/{module}.schema.json and summary.md (timings, then failing
     * findings, then accepted ones with their entries, then the notes that fail nothing: the goal-1
@@ -155,7 +146,8 @@ object Report:
     case f: Finding.Refused           => s"${f.reader} ${f.shape}"
     case f: Finding.StaleRefusal      => s"${f.entry.reader} ${f.entry.shape}"
 
-  private def describe(finding: Finding): String = finding match
+  /** The finding as one line of the summary: its module, label and path, and what differs. */
+  private[oracle] def describe(finding: Finding): String = finding match
     case f: Finding.PlainOmitted =>
       s"${f.module}: ${f.label}: ${f.path.show} is required but a row of '${f.state.name}' lacked it for ${f.reader}"
     case f: Finding.OptionNeverAbsent =>
