@@ -1,9 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.session
 
 import ua.org.wikimedia.mediawiki4s.DecodeError
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
 
 /** At most `hits` actions in `seconds`. */
 final case class RateLimit(hits: Int, seconds: Int)

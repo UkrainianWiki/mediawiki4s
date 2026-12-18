@@ -5,10 +5,7 @@ import scala.util.control.NonFatal
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ApiResponse
-import ua.org.wikimedia.mediawiki4s.api.Continuation
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, Continuation, ParamValue}
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 
 /** What one row of a read is. */

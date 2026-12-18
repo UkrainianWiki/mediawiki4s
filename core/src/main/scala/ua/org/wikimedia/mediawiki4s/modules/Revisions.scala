@@ -3,29 +3,13 @@ package ua.org.wikimedia.mediawiki4s.modules
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
-import ua.org.wikimedia.mediawiki4s.model.PageRevisions
-import ua.org.wikimedia.mediawiki4s.model.RevisionSlot
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.computed
-import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.optional
-import ua.org.wikimedia.mediawiki4s.query.Fields.optionalId
-import ua.org.wikimedia.mediawiki4s.query.Fields.required
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.PropModule
-import ua.org.wikimedia.mediawiki4s.query.RowOf
-import ua.org.wikimedia.mediawiki4s.record.Contributor
-import ua.org.wikimedia.mediawiki4s.record.RevisionRecord
-import ua.org.wikimedia.mediawiki4s.record.Sha1
-import ua.org.wikimedia.mediawiki4s.record.Visibility
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
 
-import BindingSupport.SelectedRows
-import BindingSupport.mainSlot
-import BindingSupport.objectOf
-import BindingSupport.propParameter
-import BindingSupport.sized
+import BindingSupport.{SelectedRows, mainSlot, objectOf, propParameter, sized}
 
 /** The parameters of `prop=revisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Revisions

@@ -5,16 +5,9 @@ import java.util.Locale
 
 import scala.util.Try
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.FilePart
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.apidocs.Found
-import ua.org.wikimedia.mediawiki4s.apidocs.Layout
-import ua.org.wikimedia.mediawiki4s.apidocs.ParamDoc
-import ua.org.wikimedia.mediawiki4s.apidocs.ParamKind
-import ua.org.wikimedia.mediawiki4s.apidocs.Wire
-import ua.org.wikimedia.mediawiki4s.cli.Suggest
-import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, FilePart, ParamValue}
+import ua.org.wikimedia.mediawiki4s.apidocs.{Found, Layout, ParamDoc, ParamKind, Wire}
+import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 
 /** A request's parameters as read from the command line's words.
   *

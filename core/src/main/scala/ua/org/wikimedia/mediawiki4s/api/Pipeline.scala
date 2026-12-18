@@ -1,12 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.api
 
-import java.net.ConnectException
-import java.net.MalformedURLException
-import java.net.NoRouteToHostException
-import java.net.PortUnreachableException
-import java.net.URISyntaxException
-import java.net.URLEncoder
-import java.net.UnknownHostException
+import java.net.*
 import java.net.http.HttpConnectTimeoutException
 import java.nio.channels.ClosedByInterruptException
 import java.nio.charset.StandardCharsets
@@ -17,25 +11,11 @@ import scala.annotation.tailrec
 import scala.concurrent.duration.*
 import scala.util.Try
 
-import sttp.client4.Backend
-import sttp.client4.Request
-import sttp.client4.Response
-import sttp.client4.SttpClientException
-import sttp.client4.asStringAlways
-import sttp.client4.basicRequest
-import sttp.client4.multipart
-import sttp.model.HeaderNames
-import sttp.model.StatusCode
-import sttp.model.Uri
+import sttp.client4.*
+import sttp.model.{HeaderNames, StatusCode, Uri}
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.ApiError
-import ua.org.wikimedia.mediawiki4s.ApiMessage
-import ua.org.wikimedia.mediawiki4s.DecodeError
-import ua.org.wikimedia.mediawiki4s.HttpError
-import ua.org.wikimedia.mediawiki4s.RetriesExhausted
-import ua.org.wikimedia.mediawiki4s.WikiConfig
-import ua.org.wikimedia.mediawiki4s.WikiError
+import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.*
 import ua.org.wikimedia.mediawiki4s.session.CookieJar
 

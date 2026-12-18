@@ -4,15 +4,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.model.DeleteResult
 
-import BindingSupport.BlockedCodes
-import BindingSupport.NotAllowedCodes
-import BindingSupport.ProtectionCodes
-import BindingSupport.answerOf
-import BindingSupport.flagOf
-import BindingSupport.requiredKey
-import BindingSupport.singleValue
-import BindingSupport.wireName
-import BindingSupport.writeError
+import BindingSupport.*
 
 /** The parameters of `action=delete`, generated from the snapshot, in the order they were set. The
   * token is the session's. https://www.mediawiki.org/wiki/API:Delete

@@ -1,9 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import java.util.logging.Handler
-import java.util.logging.Level
-import java.util.logging.LogRecord
-import java.util.logging.Logger
+import java.util.logging.{Handler, Level, LogRecord, Logger}
 
 import ua.org.wikimedia.mediawiki4s.WikiConfig
 

@@ -4,18 +4,12 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.model.Protection
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.optional
-import ua.org.wikimedia.mediawiki4s.query.Fields.optionalId
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.PropModule
-import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.PageRecord
 import ua.org.wikimedia.mediawiki4s.title.Title
 
-import BindingSupport.propForm
-import BindingSupport.propParameter
+import BindingSupport.{propForm, propParameter}
 
 /** The parameters of `prop=info`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Info

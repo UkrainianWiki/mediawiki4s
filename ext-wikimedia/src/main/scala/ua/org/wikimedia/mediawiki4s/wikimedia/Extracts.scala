@@ -2,12 +2,9 @@ package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.query.{Gate, PropModule}
 
-import BindingSupport.optionalText
-import BindingSupport.propForm
-import BindingSupport.sized
+import BindingSupport.{optionalText, propForm, sized}
 
 /** The parameters of `prop=extracts` (TextExtracts), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:TextExtracts

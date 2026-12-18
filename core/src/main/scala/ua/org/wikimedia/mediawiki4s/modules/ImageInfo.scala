@@ -3,27 +3,14 @@ package ua.org.wikimedia.mediawiki4s.modules
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
-import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
-import ua.org.wikimedia.mediawiki4s.model.imageinfo.ExtMetadataValue
-import ua.org.wikimedia.mediawiki4s.model.imageinfo.MetadataItem
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.computed
-import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.optional
-import ua.org.wikimedia.mediawiki4s.query.Fields.optionalId
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.PropModule
-import ua.org.wikimedia.mediawiki4s.query.RowOf
-import ua.org.wikimedia.mediawiki4s.record.FileVersionRecord
-import ua.org.wikimedia.mediawiki4s.record.Sha1
-import ua.org.wikimedia.mediawiki4s.record.Visibility
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.model.imageinfo.{ExtMetadataValue, MetadataItem}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.record.{FileVersionRecord, Sha1, Visibility}
 import ua.org.wikimedia.mediawiki4s.title.Title
 
-import BindingSupport.SelectedRows
-import BindingSupport.optionalText
-import BindingSupport.propParameter
-import BindingSupport.sized
+import BindingSupport.{SelectedRows, optionalText, propParameter, sized}
 
 /** The parameters of `prop=imageinfo`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Imageinfo

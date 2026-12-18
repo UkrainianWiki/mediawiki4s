@@ -2,22 +2,12 @@ package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ApiResponse
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
-import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.computed
-import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.required
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.ListModule
-import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
+import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 
-import BindingSupport.optionalText
-import BindingSupport.selectedList
-import BindingSupport.sized
+import BindingSupport.{optionalText, selectedList, sized}
 
 /** The parameters of `list=abuselog` (AbuseFilter), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:AbuseFilter/API

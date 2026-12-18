@@ -3,8 +3,7 @@ package ua.org.wikimedia.mediawiki4s.apidocs
 import java.nio.charset.StandardCharsets
 
 import ua.org.wikimedia.mediawiki4s.ApiError
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 
 /** What MediaWiki 1.43 does with a request that has a finding. */
 enum Severity:

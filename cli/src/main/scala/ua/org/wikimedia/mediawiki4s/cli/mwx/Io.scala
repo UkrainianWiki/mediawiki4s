@@ -1,11 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import java.io.BufferedReader
-import java.io.Console
-import java.io.FileDescriptor
-import java.io.FileOutputStream
-import java.io.InputStreamReader
-import java.io.PrintStream
+import java.io.*
 import java.nio.charset.StandardCharsets
 
 import scala.jdk.CollectionConverters.*

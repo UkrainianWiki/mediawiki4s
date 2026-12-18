@@ -3,26 +3,13 @@ package ua.org.wikimedia.mediawiki4s.wikibase
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.WikiError
-import ua.org.wikimedia.mediawiki4s.api.ApiCall
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ApiResponse
-import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
-import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.computed
-import ua.org.wikimedia.mediawiki4s.query.Fields.optional
-import ua.org.wikimedia.mediawiki4s.query.Fields.required
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, optional, required}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 import ua.org.wikimedia.mediawiki4s.wikibase.model.EntityLookup
 
-import BindingSupport.answerOf
-import BindingSupport.flagOf
-import BindingSupport.objectOf
-import BindingSupport.optionalKey
-import BindingSupport.propParameter
-import BindingSupport.requiredKey
-import BindingSupport.wireName
+import BindingSupport.*
 
 /** The parameters of `action=wbgetentities` (Wikibase), generated from the Wikibase snapshot.
   * https://www.wikidata.org/wiki/Special:ApiHelp/wbgetentities

@@ -33,7 +33,7 @@ The rules of `.scalafix.conf`:
 | `NoMagicNumber` (local) | a number other than -1, 0, 1 not named by a `val`, a constant or an enum case | named constants |
 | `NoQualifiedName` (local) | a name written from `java`, `javax`, `scala` or `ua` outside an import, export or package clause (`_root_.` allowed) | imports, not full names |
 | `RedundantSyntax` | `final` on an object, `new` on a case class, … (rewrites) | (general) |
-| `OrganizeImports` | java and javax, scala, the rest, each a block of its own; unused removed (rewrites) | (general) |
+| `OrganizeImports` | java and javax, scala, the rest, each a block of its own; one import a package, its names in braces (`groupedImports = Merge`), more than five as the package's wildcard (`coalesceToWildcardImportThreshold = 5`; givens and renames stay named); unused removed (rewrites) | imports, not full names |
 | `ExplicitResultTypes` | a public member without a declared type, a bare reference included (rewrites) | (general) |
 
 The compiler's options (`styleChecks`), all with `-Werror`: `-deprecation`, `-feature`,

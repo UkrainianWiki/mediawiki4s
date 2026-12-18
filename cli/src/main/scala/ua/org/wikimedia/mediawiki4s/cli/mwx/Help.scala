@@ -1,19 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.apidocs.ExampleDoc
-import ua.org.wikimedia.mediawiki4s.apidocs.Layout
-import ua.org.wikimedia.mediawiki4s.apidocs.Owner
-import ua.org.wikimedia.mediawiki4s.apidocs.ParamDoc
-import ua.org.wikimedia.mediawiki4s.apidocs.ParamKind
-import ua.org.wikimedia.mediawiki4s.apidocs.ParamRole
-import ua.org.wikimedia.mediawiki4s.apidocs.Query
-import ua.org.wikimedia.mediawiki4s.apidocs.Snippet
-import ua.org.wikimedia.mediawiki4s.apidocs.SnippetOptions
-import ua.org.wikimedia.mediawiki4s.cli.HelpLayout
-import ua.org.wikimedia.mediawiki4s.cli.Suggest
-import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.apidocs.*
+import ua.org.wikimedia.mediawiki4s.cli.{HelpLayout, Suggest, UsageError}
 
 /** The tool's help: the root help, the parameters a command line accepts and the recorded examples
   * of a module. Every text is the tool's own or the recorded docs'; no value of a secret is shown.

@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.api
 
-import ua.org.wikimedia.mediawiki4s.ApiMessage
-import ua.org.wikimedia.mediawiki4s.DecodeError
+import ua.org.wikimedia.mediawiki4s.{ApiMessage, DecodeError}
 
 /** Every key of the response's top-level `continue` object, fed back unchanged. */
 opaque type Continuation = Map[String, String]

@@ -2,15 +2,11 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
-import ua.org.wikimedia.mediawiki4s.model.Backlink
-import ua.org.wikimedia.mediawiki4s.model.BacklinkWithVia
-import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
-import ua.org.wikimedia.mediawiki4s.query.ListModule
+import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia}
+import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, ListModule}
 import upickle.default.Reader
 
-import BindingSupport.readObject
-import BindingSupport.sized
-import BindingSupport.wireName
+import BindingSupport.{readObject, sized, wireName}
 
 /** The parameters of `list=backlinks`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Backlinks

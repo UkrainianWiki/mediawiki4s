@@ -2,10 +2,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.apidocs.Explain
-import ua.org.wikimedia.mediawiki4s.apidocs.Finding
-import ua.org.wikimedia.mediawiki4s.apidocs.Limits
-import ua.org.wikimedia.mediawiki4s.apidocs.Severity
+import ua.org.wikimedia.mediawiki4s.apidocs.{Explain, Finding, Limits, Severity}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** What the tool says of a request against the recorded parameters: before sending (`--explain`,

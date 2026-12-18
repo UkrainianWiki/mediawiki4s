@@ -3,8 +3,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 import java.util.Locale
 
 import sttp.model.Uri
-import ua.org.wikimedia.mediawiki4s.cli.Suggest
-import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.cli.{Suggest, UsageError}
 
 /** Where `--wiki` (or `MWX_WIKI`) points: an alias, an api.php address or a host. */
 private[mediawiki4s] object Endpoints:

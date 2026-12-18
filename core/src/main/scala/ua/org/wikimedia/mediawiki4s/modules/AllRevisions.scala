@@ -1,20 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ApiResponse
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.model.PageRevisions
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
-import ua.org.wikimedia.mediawiki4s.query.ListModule
-import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.query.{Fields, GeneratorModule, ListModule, RowOf}
 
-import BindingSupport.mainSlot
-import BindingSupport.objectOf
-import BindingSupport.propGenerator
-import BindingSupport.propParameter
-import BindingSupport.sized
-import BindingSupport.wireName
+import BindingSupport.*
 
 /** The parameters of `list=allrevisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Allrevisions
