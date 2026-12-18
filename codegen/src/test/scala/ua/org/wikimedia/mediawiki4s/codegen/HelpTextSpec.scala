@@ -171,6 +171,57 @@ class HelpTextSpec extends AnyFlatSpec with Matchers:
     HelpText.parse("a <!-- never closed\n\nb").blocks should have size 2
   }
 
+  it should "keep its reading of emphasis runs and code tags" in {
+    val read = Vector(
+      "''a'''b'''c''" ->
+        "Paragraph(Vector(Emphasis(Vector(Text(a), Emphasis(Vector(Text(b))), Text(c)))))",
+      "'''''x'''''" -> "Paragraph(Vector(Emphasis(Vector(Emphasis(Vector(Text(x)))))))",
+      "''''x''y" -> "Paragraph(Vector(Text(''''x''y)))",
+      "''a''''b''" -> "Paragraph(Vector(Emphasis(Vector(Text(a''''b)))))",
+      "'''a''b'''''c" -> "Paragraph(Vector(Text('''a''b'''''c)))",
+      "x'''''''y'''''z" ->
+        "Paragraph(Vector(Text(x''), Emphasis(Vector(Emphasis(Vector(Text(y))))), Text(z)))",
+      "''a'''" -> "Paragraph(Vector(Text(''a''')))",
+      "<CODE>a</code >b<kbd>c</KBD>" -> "Paragraph(Vector(Code(a), Text(b), Code(c)))",
+      "<code>a<code>b</code>" -> "Paragraph(Vector(Code(ab)))",
+      "<tt>a</tt\n>b" -> "Paragraph(Vector(Code(a), Text(b)))",
+      "<var>a</samp>b</var>" -> "Paragraph(Vector(Code(ab)))",
+      "<code>a</code><code>b</code>" -> "Paragraph(Vector(Code(ab)))",
+      "a<br>b<br/>c" -> "Paragraph(Vector(Text(a b c)))",
+      "''<code>x</code>''" -> "Paragraph(Vector(Emphasis(Vector(Code(x)))))"
+    )
+    read.foreach { (wikitext, blocks) =>
+      withClue(wikitext)(HelpText.parse(wikitext).blocks.mkString shouldBe blocks)
+    }
+  }
+
+  /** Runs that a scan which searches to the end of the text for each closer, or copies it at each
+    * piece, reads in quadratic time; each with whether it reads as one paragraph (else as nothing).
+    */
+  private val Pathological = Vector(
+    ("unclosed comments", "<!--" * 250000, true),
+    ("unclosed wiki links", "[[" * 300000, true),
+    ("unclosed external links", "[https://" * 200000, true),
+    ("apostrophe runs of four", "''''x" * 20000, true),
+    ("apostrophe runs of six", "''''''x" * 20000, true),
+    ("unclosed code tags", "<code>" * 40000, false),
+    ("single apostrophes", "a'" * 200000, true),
+    ("line breaks between words", "a<br>" * 200000, true)
+  )
+
+  Pathological.foreach { (name, text, paragraph) =>
+    it should s"read $name in about the time of plain text of the same length" in {
+      val plain = "a" * text.length
+      HelpText.parse(plain): Unit
+      val (_, plainSeconds) = Timing.timed(HelpText.parse(plain))
+      val (parsed, seconds) = Timing.timed(HelpText.parse(text))
+      parsed.blocks.size shouldBe (if paragraph then 1 else 0)
+      withClue(s"$name: $seconds s against $plainSeconds s for plain text: ") {
+        seconds should be < Timing.bound(plainSeconds)
+      }
+    }
+  }
+
   "withoutComments" should "drop closed comments left to right, an unclosed one only when asked" in {
     HelpText.withoutComments("a<!-- x\ny -->b<!--c-->d", unclosedToEnd = false) shouldBe "abd"
     HelpText.withoutComments("a<!-- x -->b<!-- open", unclosedToEnd = false) shouldBe "ab<!-- open"
