@@ -35,6 +35,29 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     Help.root(facts, 60).filter(_.length > 60).filter(_.strip.contains(" ")) shouldBe empty
   }
 
+  it should "keep the usage lines of every command" in {
+    Help.root(facts, width).take(CommandLine.Commands.size + 1) shouldBe Vector(
+      "usage: mwx {action} [name=value | name]... [--option]...",
+      "       mwx request {'query string' | -}",
+      "       mwx whoami",
+      "       mwx help [{action} [name=value]...]",
+      "       mwx examples {module path}",
+      "       mwx completion install {bash|zsh|fish}"
+    )
+  }
+
+  "Help.forCommand" should "give a command's usage and what it does, none for another word" in {
+    Help.forCommand("whoami", facts, width).value shouldBe Vector(
+      "usage: mwx whoami",
+      "show the account the session is: groups, rights and limits"
+    )
+    CommandLine.Commands.foreach(command =>
+      Help.forCommand(command, facts, width).value.head should startWith(s"usage: mwx $command")
+    )
+    Help.forCommand("query", facts, width) shouldBe None
+    Help.forCommand("qurey", facts, width) shouldBe None
+  }
+
   "Help.forLine" should "keep every line within the width but for a word longer than it" in {
     Help
       .forLine("query", words("list=categorymembers"), facts, 60, allowUnknown = false)

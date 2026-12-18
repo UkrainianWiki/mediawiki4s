@@ -147,10 +147,15 @@ private[mediawiki4s] object Run:
       case Command.Action(name, words) if options.help =>
         Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
       case Command.Help(words) =>
-        words.headOption.fold(Right(print(io)(Help.root(facts, io.width)))) { action =>
+        words.headOption.fold(Right(print(io)(Help.root(facts, io.width)))) { first =>
           Help
-            .forLine(action, words.tail.map(Word.of), facts, io.width, options.unknown)
-            .map(print(io))
+            .forCommand(first, facts, io.width)
+            .map(lines => Right(print(io)(lines)))
+            .getOrElse(
+              Help
+                .forLine(first, words.tail.map(Word.of), facts, io.width, options.unknown)
+                .map(print(io))
+            )
         }
       case _ if options.help      => Right(print(io)(Help.root(facts, io.width)))
       case Command.Examples(path) =>
@@ -193,8 +198,9 @@ private[mediawiki4s] object Run:
   private def nearLacking(command: Command, unknown: Boolean, io: Io, facts: Facts): Unit =
     val named = command match
       case Command.Action(name, _)        => Some(name)
-      case Command.Help(words) if unknown => words.headOption
-      case _                              => None
+      case Command.Help(words) if unknown =>
+        words.headOption.filterNot(CommandLine.Commands.contains)
+      case _ => None
     named.filter(facts.action(_).isEmpty).foreach { name =>
       val nearest = Suggest.nearest(name, CommandLine.Commands ++ facts.actions)
       if nearest.nonEmpty then

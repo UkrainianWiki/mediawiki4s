@@ -466,6 +466,27 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     far.io.errText shouldBe empty
   }
 
+  it should "give the help of a command of the tool, with or without --unknown" in {
+    for
+      command <- CommandLine.Commands
+      unknown <- Vector(Vector.empty, Vector("--unknown"))
+    do
+      val backend = ScriptedBackend.sync()
+      val ran = run(anonymous, backend, (Vector("help", command) ++ unknown)*)
+      withClue(s"help $command ${unknown.mkString}: ") {
+        ran.status shouldBe ExitStatus.Ok
+        backend.sent shouldBe empty
+        ran.io.errText shouldBe empty
+        ran.io.outText.head should startWith(s"usage: mwx $command")
+        ran.io.outText.mkString(" ") should not include "an action the docs lack"
+      }
+  }
+
+  it should "say in the help of the command help how to reach the action help" in {
+    val ran = run(anonymous, ScriptedBackend.sync(), "help", "help")
+    ran.io.outText.mkString(" ") should include("mwx request 'action=help&...'")
+  }
+
   it should "keep the help of an action the docs lack a usage error without --unknown" in {
     val ran = run(anonymous, ScriptedBackend.sync(), "help", "qurey")
     ran.status shouldBe ExitStatus.Usage

@@ -222,7 +222,7 @@ if Explain.refusals(request, docs).isEmpty then
 cs bootstrap ua.org.wikimedia:mediawiki4s-cli_3:{version} -M ua.org.wikimedia.mediawiki4s.cli.mwx.Main -o ~/.local/bin/mwx
 ```
 
-Below `mwx` stands for either; the shell completion needs the launcher, since its stubs call `mwx` itself. `mwx --help` lists the commands, the options and every action.
+Below `mwx` stands for either; the shell completion needs the launcher, since its stubs call `mwx` itself. `mwx --help` lists the commands, the options and every action; `mwx help {command}` shows one command, `mwx help {action}` an action's parameters.
 
 Options are `--` flags (`--wiki=example.org`, `-o table`); everything else is the action followed by its parameters as `name=value` words, a flag parameter as the bare name. Words that select a module (`list=allpages`, `prop=info`) bring that module's parameters; a name the docs do not know is refused with the nearest names unless `--unknown` is given, which also lets an action the docs lack stand as the command (`mwx someaction x=1 --unknown` is posted as a write, so a dry run without `--confirm`). The wiki is `--wiki` (a host, an `api.php` address or an alias) or the variable `MWX_WIKI`.
 
