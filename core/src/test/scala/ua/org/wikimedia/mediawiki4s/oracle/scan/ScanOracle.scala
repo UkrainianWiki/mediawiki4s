@@ -17,7 +17,6 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.oracle.{
   Catalogue,
   ModuleRun,
-  Observed,
   Observer,
   OracleContainer,
   OracleModule,
@@ -242,10 +241,8 @@ object ScanOracle:
         )
 
   /** The module's units, its observation and its judgement against the unchanged tables, as in the
-    * strict run ([[OracleRun.judge]]); any non-fatal failure is the module's alone. The judgement
-    * takes the observation without the newer prop values ([[NewerValues.split]]), so the verdict is
-    * what it would be without them; the run's facts are then taken from every answer, so the module
-    * files and schemas carry the keys the newer values brought.
+    * strict run but without the newer prop values ([[NewerValues.rate]]); any non-fatal failure is
+    * the module's alone.
     */
   private def judged(
       log: ExchangeLog,
@@ -258,24 +255,22 @@ object ScanOracle:
     Try {
       val units = module.units(seeded)
       val observing = timed(observer.observe(module, seeded))
-      val split = NewerValues.split(observing.value)
       val probing = timed(
-        OracleRun.judge(
+        NewerValues.rate(
           module,
           units,
-          split.rated,
+          observing.value,
+          newer(module),
           seeded,
           OracleTable.entries,
           OracleRefusals.entries
         )
       )
-      val observed =
-        Observed(module.path, module.rows, observing.value.answers, seeded, module.maps)
       Judged(
-        ModuleOutcome.Observed(probing.value.copy(observed = observed)),
+        ModuleOutcome.Observed(probing.value.run),
         observing.took,
         probing.took,
-        NewerValues.of(newer(module), split.newerRefusals, observed)
+        probing.value.newer
       )
     }.recover { case error =>
       val exchange = log.since(before)

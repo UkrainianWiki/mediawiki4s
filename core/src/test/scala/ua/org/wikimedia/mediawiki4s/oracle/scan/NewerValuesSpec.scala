@@ -1,21 +1,30 @@
 package ua.org.wikimedia.mediawiki4s.oracle.scan
 
 import java.nio.file.Files
+import java.time.Instant
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.oracle.{
   Answer,
+  ClaimUnit,
+  Finding,
   JsonType,
   KeyFacts,
   KeyPath,
   Observation,
   Observed,
+  OracleModule,
+  OracleRun,
   Reader,
   Refusal,
-  Shape
+  Seeded,
+  Shape,
+  StateId
 }
+import ua.org.wikimedia.mediawiki4s.query.Gate
 
 class NewerValuesSpec extends AnyFlatSpec with Matchers:
 
@@ -23,6 +32,7 @@ class NewerValuesSpec extends AnyFlatSpec with Matchers:
   private val Request = ApiRequest("query")
   private val Unrecognized = "badvalue"
   private val Denied = "permissiondenied"
+  private val Warned = "unrecognizedvalues"
 
   private def refusal(reader: Reader, shape: Shape, code: String): Refusal =
     Refusal(Path, reader, shape, Request, code)
@@ -39,6 +49,7 @@ class NewerValuesSpec extends AnyFlatSpec with Matchers:
     val newer = refusal(Reader.Anonymous, Shape.NewerPropValue("b"), Unrecognized)
     val split = NewerValues.split(Observation(Vector.empty, Vector(known, newer)))
     split.rated shouldBe Observation(Vector.empty, Vector(known))
+    split.newerAnswers shouldBe empty
     split.newerRefusals shouldBe Vector(newer)
   }
 
@@ -50,6 +61,7 @@ class NewerValuesSpec extends AnyFlatSpec with Matchers:
       val newer = answer(Shape.NewerPropValue("b"), Set("b"))
       val split = NewerValues.split(Observation(Vector(unit, newer, all, known), Vector.empty))
       split.rated shouldBe Observation(Vector(unit, all, known), Vector.empty)
+      split.newerAnswers shouldBe Vector(newer)
       split.newerRefusals shouldBe empty
     }
 
@@ -70,7 +82,7 @@ class NewerValuesSpec extends AnyFlatSpec with Matchers:
       refusal(Reader.Sysop, Shape.NewerPropValue("gone"), Unrecognized),
       refusal(Reader.Suppressor, Shape.NewerPropValue("gone"), Denied)
     )
-    NewerValues.of(Vector("b", "gone", "roles"), refusals, observed) shouldBe Vector(
+    NewerValues.of(Vector("b", "gone", "roles"), Vector.empty, refusals, observed) shouldBe Vector(
       NewerValue(
         "b",
         Map(Reader.Anonymous -> Denied),
@@ -86,6 +98,145 @@ class NewerValuesSpec extends AnyFlatSpec with Matchers:
         Vector.empty
       ),
       NewerValue("roles", Map.empty, Vector("query.pages[].revisions[].roles"))
+    )
+  }
+
+  /** A body whose `warnings` hold one message of `code`, as `errorformat=plaintext` writes it. */
+  private def warned(code: String): ujson.Value =
+    ujson.Obj(
+      "warnings" -> ujson.Arr(
+        ujson.Obj("code" -> code, "module" -> Path, "text" -> "Not read.")
+      ),
+      "query" -> ujson.Obj()
+    )
+
+  it should "record an answer carrying an unrecognizedvalues warning by its code" in {
+    val answers = Vector(
+      answer(Shape.NewerPropValue("gone"), Set("gone")).copy(body = warned(Warned)),
+      answer(Shape.NewerPropValue("b"), Set("b")).copy(body = warned("deprecation")),
+      answer(Shape.NewerPropValue("b"), Set("b")).copy(reader = Reader.Sysop)
+    )
+    val refusals = Vector(refusal(Reader.Sysop, Shape.NewerPropValue("gone"), Unrecognized))
+    NewerValues.of(
+      Vector("b", "gone"),
+      answers,
+      refusals,
+      Observed(Path, Map.empty, Set.empty)
+    ) shouldBe Vector(
+      NewerValue("b", Map.empty, Vector.empty),
+      NewerValue(
+        "gone",
+        Map(Reader.Anonymous -> Warned, Reader.Sysop -> Unrecognized),
+        Vector.empty
+      )
+    )
+  }
+
+  private val Users = "query+users"
+  private val Visible = StateId("visible")
+  private val seeded = Seeded(
+    run = "1",
+    prefix = "Oracle 1/",
+    titles = Map.empty,
+    revisions = Map.empty,
+    logs = Map.empty,
+    changes = Map.empty,
+    users = Map("ExampleOracle" -> Visible),
+    targets = Map.empty,
+    started = Instant.EPOCH
+  )
+
+  private def usersRequest(prop: String): ApiRequest =
+    ApiRequest("query", "list" -> Multi(Seq("users")), "usprop" -> Multi(Seq(prop)))
+
+  private val edits = ClaimUnit(
+    Users,
+    "editcount",
+    Some(Gate.anyOf("editcount")),
+    usersRequest("editcount"),
+    body => body("query")("users").arr.toVector.map(_("editcount").num.toLong)
+  )
+
+  private val usersModule = OracleModule(
+    path = Users,
+    rows = Some(KeyPath.parse("query.users[]")),
+    propParameter = Some("usprop"),
+    units = _ => Vector(edits),
+    baseline = _ => None,
+    allValues = (_, _) => None,
+    restrictedValues = Set.empty,
+    excludedValues = Set.empty,
+    identityValues = Set.empty,
+    propDefaults = Vector.empty,
+    targets = _ => Vector.empty,
+    targetParams = Set.empty,
+    exampleTarget = _ => "",
+    maps = Set.empty
+  )
+
+  private def users(row: (String, ujson.Value)*): ujson.Value =
+    ujson.Obj(
+      "query" -> ujson.Obj(
+        "users" -> ujson.Arr(ujson.Obj.from(("name" -> ujson.Str("ExampleOracle")) +: row))
+      )
+    )
+
+  "rate" should "judge the module as without its newer values, and keep their keys and codes" in {
+    val unit = Answer(
+      Users,
+      Reader.Anonymous,
+      Shape.Unit("editcount"),
+      edits.request,
+      Set("editcount"),
+      users("editcount" -> ujson.Num(3))
+    )
+    val roles = Answer(
+      Users,
+      Reader.Anonymous,
+      Shape.NewerPropValue("roles"),
+      usersRequest("roles"),
+      Set("roles"),
+      users("roles" -> ujson.Arr(ujson.Str("main")))
+    )
+    // Not an entry of OracleRefusals: rated, it would be a Finding.Refused.
+    val gone = Refusal(
+      Users,
+      Reader.Sysop,
+      Shape.NewerPropValue("gone"),
+      usersRequest("gone"),
+      Unrecognized
+    )
+    val without = Observation(Vector(unit), Vector.empty)
+    val rated = NewerValues.rate(
+      usersModule,
+      Vector(edits),
+      Observation(Vector(unit, roles), Vector(gone)),
+      Vector("roles", "gone"),
+      seeded,
+      Seq.empty,
+      Seq.empty
+    )
+    val plain = OracleRun.judge(usersModule, Vector(edits), without, seeded, Seq.empty, Seq.empty)
+    rated.run.verdict shouldBe plain.verdict
+    rated.run.verdict.failing.collect { case refused: Finding.Refused => refused } shouldBe empty
+    rated.run.observation shouldBe without
+    rated.run.observed.keys.keySet should contain(KeyPath.parse("query.users[].roles"))
+    plain.observed.keys.keySet should not contain KeyPath.parse("query.users[].roles")
+    rated.newer shouldBe Vector(
+      // Every key of the answer it was asked alone in, the containers and the row's name too.
+      NewerValue(
+        "roles",
+        Map.empty,
+        Vector(
+          "query",
+          "query.users",
+          "query.users[]",
+          "query.users[].name",
+          "query.users[].roles",
+          "query.users[].roles[]"
+        )
+      ),
+      NewerValue("gone", Map(Reader.Sysop -> Unrecognized), Vector.empty)
     )
   }
 
