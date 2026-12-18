@@ -35,6 +35,9 @@ private[mediawiki4s] final case class Replayed(
   override def toString: String =
     s"Replayed{$action,${Redact.params(params, secrets)},$dropped,$maxLag,$secrets}"
 
+/** The query string of a text, from `start` to `end` ([[Replay.querySpan]]). */
+private[mwx] final case class QuerySpan(start: Int, end: Int)
+
 /** Replays a request from its query string (`action=edit&title=…`, as a log or a trace shows it).
   */
 private[mediawiki4s] object Replay:
@@ -49,7 +52,9 @@ private[mediawiki4s] object Replay:
 
   private val WebSchemes = Vector("http://", "https://")
   private val QueryStart = '?'
-  private val FragmentStart = '#'
+
+  /** What starts an address's fragment. */
+  private[mwx] val FragmentStart: Char = '#'
 
   /** The values a log shows for a secret, which the environment's value replaces. */
   private val Placeholders = Set("", ApiRequest.Redacted)
@@ -63,7 +68,7 @@ private[mediawiki4s] object Replay:
     * the parameter and never its value.
     */
   def read(query: String, facts: Facts, env: Map[String, String]): Either[UsageError, Replayed] =
-    val pairs = Query.parse(queryOf(query.strip), facts.docs)
+    val pairs = Query.parse(queryOf(query), facts.docs)
     val action = pairs.collectFirst {
       case (Layout.ActionName, ParamValue.Single(name)) if name.nonEmpty => name
     }
@@ -86,20 +91,32 @@ private[mediawiki4s] object Replay:
       )
     }
 
-  /** The query string of a text copied from an address, as a browser would send it: the text up to
-    * its first `#` (the fragment, which is never sent; `%23` stays data), then what follows the
-    * first `?` of an `http` or `https` address, its scheme in any case (nothing when it has none),
-    * or that text without a leading `?`.
+  /** Where the query string of a text copied from an address lies, as a browser would send it: the
+    * text without the blanks around it, up to its first `#` (the fragment, which is never sent;
+    * `%23` stays data), then what follows the first `?` of an `http` or `https` address, its scheme
+    * in any case (nothing when it has none), or that text without a leading `?`. What follows `end`
+    * is the fragment with its `#`, or the trailing blanks.
     */
+  private[mwx] def querySpan(text: String): QuerySpan =
+    val lead = text.indexWhere(!Character.isWhitespace(_)) match
+      case -1 => text.length
+      case at => at
+    val end = text.indexOf(FragmentStart, lead) match
+      case -1 => math.max(lead, text.lastIndexWhere(!Character.isWhitespace(_)) + 1)
+      case at => at
+    val start =
+      if WebSchemes.exists(scheme => text.regionMatches(true, lead, scheme, 0, scheme.length)) then
+        text.indexOf(QueryStart, lead) match
+          case at if at >= 0 && at < end => at + 1
+          case _                         => end
+      else if lead < end && text.charAt(lead) == QueryStart then lead + 1
+      else lead
+    QuerySpan(start, end)
+
+  /** The query string of a text copied from an address ([[querySpan]]). */
   private def queryOf(text: String): String =
-    val sent = text.indexOf(FragmentStart) match
-      case -1 => text
-      case at => text.substring(0, at)
-    if WebSchemes.exists(scheme => sent.regionMatches(true, 0, scheme, 0, scheme.length)) then
-      sent.indexOf(QueryStart) match
-        case -1 => ""
-        case at => sent.substring(at + 1)
-    else sent.stripPrefix(QueryStart.toString)
+    val span = querySpan(text)
+    text.substring(span.start, span.end)
 
   /** The value as the pipeline sends it. */
   private[mwx] def wire(value: ParamValue): String = value match

@@ -51,10 +51,22 @@ private[mediawiki4s] object Redact:
         case at => piece.substring(0, at) -> Some(piece.substring(at + 1))
     }
 
-  /** A query string with the value of each secret by name as `<redacted>`; the names are read
-    * percent-decoded, a malformed one as it is.
+  /** A query string, or an address with one, with the value of each secret by name as `<redacted>`:
+    * the names are read where a replay reads them ([[Replay.querySpan]]: after the address up to
+    * `?`, or a leading `?`), and in the fragment after `#`, percent-decoded, a malformed one as it
+    * is. Everything else is shown as written.
     */
   private[mwx] def query(text: String): String =
+    val span = Replay.querySpan(text)
+    val rest = text.substring(span.end)
+    val tail =
+      if rest.headOption.contains(Replay.FragmentStart) then
+        Replay.FragmentStart.toString + hiddenValues(rest.drop(1))
+      else rest
+    text.substring(0, span.start) + hiddenValues(text.substring(span.start, span.end)) + tail
+
+  /** The pieces of `text` between `&`, the value of each secret by name as `<redacted>`. */
+  private def hiddenValues(text: String): String =
     pairs(text)
       .map {
         case (raw, None)        => raw

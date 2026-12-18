@@ -87,6 +87,17 @@ class RedactSpec extends AnyFlatSpec with Matchers:
       "action=login&lgpassword=<redacted>&lg%70assword=<redacted>&&lgname=A"
   }
 
+  it should "read the names after the query's start as a replay does, showing the rest as written" in {
+    Redact.query("?retype=p4ss&action=query") shouldBe "?retype=<redacted>&action=query"
+    Redact.query("  ?retype=p4ss ") shouldBe "  ?retype=<redacted> "
+    Redact.query("https://example.org/w/api.php?retype=p4ss&action=query") shouldBe
+      "https://example.org/w/api.php?retype=<redacted>&action=query"
+    Redact.query("HTTPS://example.org/w/api.php?lgpassword=p4ss#top") shouldBe
+      "HTTPS://example.org/w/api.php?lgpassword=<redacted>#top"
+    Redact.query("action=query&a=b#retype=p4ss") shouldBe "action=query&a=b#retype=<redacted>"
+    Redact.query("https://example.org/w/api.php") shouldBe "https://example.org/w/api.php"
+  }
+
   "Redact.className" should "name a failure by its simple name, an anonymous class by its full name" in {
     Redact.className(IllegalStateException("x")) shouldBe "IllegalStateException"
     val anonymous = new RuntimeException("x") {}
