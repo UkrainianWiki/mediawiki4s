@@ -819,15 +819,15 @@ object HelpFilter:
       user.replace('_', ' ').replace('+', ' ')
     }
 
-  /** Whether a wiki link opens before `at`, over any spaces and colons and any interwiki or
-    * language prefixes, each before a colon (`[[w:`, `[[:w:en:`), read backward from `at` without
-    * copying the text before it.
+  /** Whether a wiki link opens before `at`, over any spaces (`RawSpace`: `_`, `+` and a Unicode
+    * space too) and colons and any interwiki or language prefixes, each before a colon (`[[w:`,
+    * `[[:w:en:`, `[[w:_`), read backward from `at` without copying the text before it.
     */
   private def opensLink(text: String, at: Int): Boolean =
     @tailrec def skip(i: Int, over: Char => Boolean): Int =
       if i > 0 && over(text.charAt(i - 1)) then skip(i - 1, over) else i
     @tailrec def opens(end: Int): Boolean =
-      val start = skip(end, c => c.isWhitespace || c == ':')
+      val start = skip(end, c => c == ':' || c.isWhitespace || rawSpace(c))
       val from = start - LinkOpening.length
       if from >= 0 && text.startsWith(LinkOpening, from) then true
       else if (start until end).exists(text.charAt(_) == ':') then
@@ -835,6 +835,11 @@ object HelpFilter:
         prefix < start && opens(prefix)
       else false
     opens(at)
+
+  /** One character of `RawSpace`. */
+  private val RawSpaceChar = RawSpace.r
+
+  private def rawSpace(c: Char): Boolean = RawSpaceChar.matches(c.toString)
 
   /** A character of an interwiki or language prefix (`w`, `en`, `zh-min-nan`, `foundationsite`). */
   private def prefixChar(c: Char): Boolean = c.isLetterOrDigit || c == '-' || c == '_' || c == '.'

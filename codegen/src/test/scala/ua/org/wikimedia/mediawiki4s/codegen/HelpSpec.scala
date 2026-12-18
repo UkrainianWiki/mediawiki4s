@@ -756,12 +756,17 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     HelpFilter.namesAccount("Special:Contributions/Example?target=SomeRealName") shouldBe true
   }
 
-  it should "read a log page after an interwiki or language prefix as inside the link" in {
+  it should "read a log page after an interwiki or language prefix or a space as inside the link" in {
     val named = Vector(
       "[[w:Special:Log/block SomeRealName]]",
       "[[:w:en:Special:Log/block SomeRealName]]",
       "[[ w : Special:Log/block SomeRealName|the log]]",
-      "[[zh-min-nan:Special:Log/block SomeRealName]]"
+      "[[zh-min-nan:Special:Log/block SomeRealName]]",
+      "[[_Special:Log/block SomeRealName]]",
+      "[[w:_Special:Log/block SomeRealName]]",
+      "[[\u00a0Special:Log/block SomeRealName]]",
+      "[[w:\u00a0Special:Log/block SomeRealName]]",
+      "[[w_:+Special:Log/block SomeRealName]]"
     )
     val placeholders = Vector(
       "[[w:Special:Log/block]]",
