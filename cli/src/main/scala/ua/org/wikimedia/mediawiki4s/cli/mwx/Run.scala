@@ -513,11 +513,11 @@ private[mediawiki4s] object Run:
             }
 
     /** The rows of the request on stdout, their count on stderr, then the resume token of a read
-      * that did not reach its end: the run's status that of its failure (`note` said after a
-      * transport failure, an API error explained by `explained`), that of the signal when `signal`
-      * stopped it (also during the read's last answer, which leaves no token to print), else 0. A
-      * write reads its one answer and prints neither a count nor a token; a read prints no token
-      * that would start it over.
+      * that did not reach its end, unless stdout failed (during the read or at its finish): the
+      * run's status that of its failure (`note` said after a transport failure, an API error
+      * explained by `explained`), that of the signal when `signal` stopped it (also during the
+      * read's last answer, which leaves no token to print), else 0. A write reads its one answer
+      * and prints neither a count nor a token; a read prints no token that would start it over.
       */
     private def rows(
         wiki: Wiki[Identity],
@@ -545,8 +545,12 @@ private[mediawiki4s] object Run:
       // A write's answer is its one response: its count says nothing.
       if !request.write then io.err(rowCount(count))
       // A token of the read's very start (a first request that failed) would only run it again.
+      // Nor is a token told once stdout has failed, also in `finish` (the rows a JSON array or a
+      // short table held until the end): it would skip rows that never reached stdout. The run's
+      // status stays the outcome's; `apply` fails a run that would have succeeded.
       def told(token: ResumeToken): Unit =
-        if !request.write && token != ResumeToken.at(None, 0) then io.err(resumeLine(token))
+        if !request.write && !io.outFailed && token != ResumeToken.at(None, 0) then
+          io.err(resumeLine(token))
       outcome match
         // A signal during the last answer: the read is complete (no token), yet it was stopped.
         case Right(None) =>

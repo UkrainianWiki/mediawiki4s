@@ -988,6 +988,67 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     lines(err) shouldBe Vector("1 row", Run.OutputLost)
   }
 
+  /** A stream that takes its first line and fails every write after it, as a pipe closed by a
+    * reader that wanted one line.
+    */
+  private def failingAfterFirstLine: PrintStream =
+    val lineDone = AtomicBoolean(false)
+    PrintStream(
+      new OutputStream:
+        def write(b: Int): Unit =
+          if lineDone.get then throw IOException("closed")
+          if b == '\n' then lineDone.set(true)
+      ,
+      true,
+      StandardCharsets.UTF_8
+    )
+
+  it should "print no resume token when stdout fails as the rows are finished" in {
+    // JSON holds a row until the next or the end, and a short table holds all its rows: the write
+    // that fails is the one of the end, after the read gave its token.
+    Vector("json" -> (() => failingAfterFirstLine), "table" -> (() => failing)).foreach {
+      (format, out) =>
+        val err = ByteArrayOutputStream()
+        val backend = ScriptedBackend.sync(pagesStep(pagesAnswer(1 to 2, Some("P3"))))
+        val status = Run.line(
+          Vector("query", "list=allpages", "--rows", "1", "-o", format),
+          anonymous,
+          streams(out(), PrintStream(err, true, StandardCharsets.UTF_8)),
+          backend,
+          Facts.default,
+          StopSignal()
+        )
+        backend.assertExhausted()
+        withClue(format) {
+          status shouldBe ExitStatus.Failed
+          lines(err) shouldBe Vector("1 row", Run.OutputLost)
+        }
+    }
+  }
+
+  it should "keep a failed read's status and print no token when stdout fails at the end" in {
+    val err = ByteArrayOutputStream()
+    val backend = ScriptedBackend.sync(
+      pagesStep(pagesAnswer(1 to 2, Some("P3"))) +:
+        Vector.fill(Attempts)(pagesStep(Reply.status(503), Some("P3")))*
+    )
+    val status = Run.line(
+      Vector("query", "list=allpages", "--all", "-o", "table"),
+      anonymous,
+      streams(failing, PrintStream(err, true, StandardCharsets.UTF_8)),
+      backend,
+      Facts.default,
+      StopSignal()
+    )
+    backend.assertExhausted()
+    status shouldBe ExitStatus.Transport
+    lines(err).filterNot(_.startsWith(Notices.Prefix)) shouldBe Vector(
+      "2 rows",
+      "transport: RetriesExhausted: gave up after 10 attempts; the last: HttpError: HTTP 503",
+      Run.OutputLost
+    )
+  }
+
   it should "exit 1 when stderr cannot be written, alone or with stdout" in {
     Vector(true, false).foreach { outFails =>
       val out = ByteArrayOutputStream()
