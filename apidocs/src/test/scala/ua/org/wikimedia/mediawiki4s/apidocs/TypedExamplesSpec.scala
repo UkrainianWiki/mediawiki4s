@@ -257,10 +257,10 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
     }
 
   /** The typed snippet of each core example of a module with a typed binding, or its reason. */
-  private lazy val typedForms: Vector[(String, Either[NotTyped, String])] = for
+  private lazy val typedForms: Vector[TypedForm] = for
     module <- docs.modules.filter(m => m.set == CoreSet && TypedBindings.byPath(m.path).isDefined)
     (example, index) <- module.examples.zipWithIndex
-  yield key(module.path, index) -> Snippet.typed(request(example.query), docs, Options)
+  yield TypedForm(key(module.path, index), Snippet.typed(request(example.query), docs, Options))
 
   private def code(path: String, index: Int, query: String): String =
     Snippet.typed(request(query), docs, Options).getOrElse(fail(s"${key(path, index)}: not typed"))
@@ -361,7 +361,7 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
   }
 
   "RawOnly" should "list every example of a typed module that stays raw, with its reason" in {
-    val raw = typedForms.collect { case (name, Left(reason)) => name -> reason }.toMap
+    val raw = typedForms.collect { case TypedForm(name, Left(reason)) => name -> reason }.toMap
     raw shouldBe RawOnly
   }
 
@@ -396,6 +396,11 @@ object TypedExamplesSpec:
     * declared additions it used.
     */
   private final case class Differences(problems: Vector[String], used: Set[AdditionKey])
+
+  /** An example of a module with a typed binding, by `{path}#{index}`: its typed snippet, or why it
+    * has none.
+    */
+  private final case class TypedForm(key: String, form: Either[NotTyped, String])
 
   /** An example's first request compared with its query. */
   private final case class Compared(key: String, differences: Differences)
