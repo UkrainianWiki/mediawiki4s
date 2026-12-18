@@ -610,15 +610,19 @@ private[apidocs] object TypedBindings:
   private val writes: Vector[TypedBinding] = Vector(
     fixed("edit", Edit, Shape.Write, Set(EntryForm.Params), None),
     fixed("upload", Upload, Shape.Write, Set(EntryForm.Named("publish")), None).copy(
-      // CLAUDE.md, "Refused inside `F`": a file part (`file`, `chunk`, which `Upload` sends
-      // itself), `async`, `checkstatus`, and `stash` in `Upload.publish`.
-      refused = Set("file", "chunk", "async", "checkstatus", "stash"),
+      // CLAUDE.md, "Refused inside `F`": `async`, `checkstatus`, and `stash` in `Upload.publish`.
+      // A file part is refused too, but `file` and `chunk` set as text parameters are sent as they
+      // are (TypedBindingsSpec runs it), so they are read conditions below.
+      refused = Set("async", "checkstatus", "stash"),
       // `Upload.publish` publishes a stashed file: it names it by `filekey`, and refuses params
-      // without a `filename`; an upload from a `url` is not a publication.
+      // without a `filename`; an upload from a `url`, or of a file's content (`file`, `chunk`, a
+      // file part of the request), is not a publication.
       reads = Vector(
         Condition.Present("filekey"),
         Condition.Present("filename"),
-        Condition.Absent("url")
+        Condition.Absent("url"),
+        Condition.Absent("file"),
+        Condition.Absent("chunk")
       )
     ),
     fixed("move", Move, Shape.Write, Set(EntryForm.Params), None),

@@ -5,8 +5,11 @@ import java.lang.reflect.Modifier
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.apidocs.BindingRuns.Place
 import ua.org.wikimedia.mediawiki4s.modules.BindingStyle
 import ua.org.wikimedia.mediawiki4s.modules.Revisions
+import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.query.Fields
 
 /** The hand-kept table of the typed core bindings, checked against the bindings: their files and
@@ -72,6 +75,10 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
 
   /** Whether the binding object has the entry form: its method name and parameter types. */
   private def hasForm(binding: String, form: EntryForm): Boolean =
+    formMethod(binding, form).isDefined
+
+  /** The binding object's method of an entry form: its name and parameter types. */
+  private def formMethod(binding: String, form: EntryForm): Option[Method] =
     val params = Class.forName(s"$Generated.${binding}Params")
     val fields = classOf[Fields[?, ?]]
     val signature: (String, Seq[Class[?]]) = form match
@@ -82,7 +89,7 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
       case EntryForm.Named(method) => (method, Seq(params))
     signature match
       case (name, types) =>
-        objectOf(binding).getMethods.exists(m =>
+        objectOf(binding).getMethods.find(m =>
           isPublic(m) && m.getName == name && m.getParameterTypes.toSeq == types
         )
 
@@ -230,4 +237,278 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
   it should "find an entry by its path and no other" in {
     TypedBindings.byPath("query+categorymembers").map(_.binding) shouldBe Some("CategoryMembers")
     TypedBindings.byPath("query+example") shouldBe None
+  }
+
+  // The bindings run: what they add and refuse, on a recording backend
+
+  /** The params of a binding whose generated class has required arguments, or that the binding
+    * refuses empty, by binding, with the reason; every other binding runs with `{B}Params()`.
+    */
+  private val SmallestParams: Map[String, (() => AnyRef, String)] = Map(
+    "Search" -> (() => SearchParams("Example"), "srsearch is a required argument"),
+    "ExpandTemplates" -> (
+      () => ExpandTemplatesParams("{{Example}}"),
+      "text is a required argument"
+    ),
+    "Move" -> (() => MoveParams("Example 2"), "to is a required argument"),
+    "Undelete" -> (() => UndeleteParams("Example"), "title is a required argument"),
+    "Protect" -> (() => ProtectParams(Seq("edit=sysop")), "protections is a required argument"),
+    "RevisionDelete" -> (
+      () => RevisionDeleteParams(RevisionDeleteParams.Type.Revision, Seq("1")),
+      "type and ids are required arguments"
+    ),
+    "Upload" -> (
+      () => UploadParams().filename("Example.png").filekey("example-key"),
+      "Upload.publish refuses params without a filename, and publishes a stashed file by its key"
+    )
+  )
+
+  /** One parameter of each binding, not in its `refused`, with a value its call sends as it is;
+    * `None` with the reason where the binding takes none.
+    */
+  private val PassThrough: Map[String, Either[String, (String, String)]] = Map(
+    "Revisions" -> Right("rvsection" -> "1"),
+    "ImageInfo" -> Right("iiextmetadatalanguage" -> "en"),
+    "Info" -> Right("intestactions" -> "edit"),
+    "CategoryInfo" -> Left("its only parameter is cicontinue, which the prop form refuses"),
+    "Links" -> Right("plnamespace" -> "0"),
+    "Templates" -> Right("tlnamespace" -> "10"),
+    "Images" -> Right("imimages" -> "File:Example.png"),
+    "Categories" -> Right("clcategories" -> "Category:Example"),
+    "LangLinks" -> Right("lllang" -> "de"),
+    "CategoryMembers" -> Right("cmtitle" -> "Category:Example"),
+    "EmbeddedIn" -> Right("eititle" -> "Template:Example"),
+    "AllPages" -> Right("apprefix" -> "Example"),
+    "Backlinks" -> Right("bltitle" -> "Example"),
+    "AllRevisions" -> Right("arvuser" -> "ExampleUser"),
+    "RecentChanges" -> Right("rcnamespace" -> "0"),
+    "Search" -> Right("srnamespace" -> "0"),
+    "AllUsers" -> Right("auprefix" -> "Example"),
+    "Users" -> Right("ususers" -> "ExampleUser"),
+    "UserContribs" -> Right("ucuser" -> "ExampleUser"),
+    "LogEvents" -> Right("leuser" -> "ExampleUser"),
+    "AllDeletedRevisions" -> Right("adruser" -> "ExampleUser"),
+    "SiteInfo" -> Right("siinlanguagecode" -> "en"),
+    "UserInfo" -> Left("its only form, UserInfo(), takes no params"),
+    "ParamInfo" -> Right("modules" -> "query"),
+    "Parse" -> Right("title" -> "Example"),
+    "ExpandTemplates" -> Right("title" -> "Example"),
+    "Compare" -> Right("fromtitle" -> "Example"),
+    "Edit" -> Right("title" -> "Example"),
+    "Upload" -> Right("comment" -> "Example"),
+    "Move" -> Right("reason" -> "Example"),
+    "Delete" -> Right("title" -> "Example"),
+    "Undelete" -> Right("reason" -> "Example"),
+    "Protect" -> Right("title" -> "Example"),
+    "Purge" -> Right("titles" -> "Example"),
+    "RevisionDelete" -> Right("reason" -> "Example"),
+    "Block" -> Right("user" -> "ExampleUser")
+  )
+
+  private val Max = "max"
+  private val GeneratorPrefix = "g"
+  private val ActionName = "action"
+  private val PropName = "prop"
+  private val Selectors = Set("prop", "list", "meta", "generator", "titles")
+
+  private def paramsOf(binding: String): AnyRef =
+    SmallestParams.get(binding) match
+      case Some((build, _)) => build()
+      case None             =>
+        val companion = Class.forName(s"$Generated.${binding}Params$$")
+        companion.getMethod("apply").invoke(instanceOf(companion))
+
+  /** `params.param(wire, value)` of a generated params class. */
+  private def withParam(params: AnyRef, wire: String, value: ParamValue): AnyRef =
+    params.getClass
+      .getMethod("param", classOf[String], classOf[ParamValue])
+      .invoke(params, wire, value)
+
+  /** The names a params value sends itself (`toParams`). */
+  private def ownNames(params: AnyRef): Set[String] =
+    params.getClass.getMethod("toParams").invoke(params) match
+      case pairs: Vector[?] =>
+        pairs.collect { case (name: String, _) => name }.toSet
+      case _ => Set.empty
+
+  /** The binding's value in a form, for a selection (a member) and params. */
+  private def build(
+      entry: TypedBinding,
+      form: EntryForm,
+      selection: Option[String],
+      params: AnyRef
+  ): AnyRef =
+    val method = formMethod(entry.binding, form).get
+    val fields = selection.map(fieldsMembers(entry.fieldsFrom)).toVector
+    val args: Vector[AnyRef] = form match
+      case EntryForm.Empty                       => Vector.empty
+      case EntryForm.Fields                      => fields
+      case EntryForm.Params | EntryForm.Named(_) => Vector(params)
+      case EntryForm.FieldsParams                => fields :+ params
+    method.invoke(instanceOf(objectOf(entry.binding)), args*)
+
+  private def placeOf(entry: TypedBinding): Place = entry.shape match
+    case Shape.Prop                       => Place.Prop
+    case Shape.List | Shape.ListGenerator => Place.List
+    case Shape.Call                       => Place.Call
+    case Shape.Write                      => Place.Write
+
+  /** The selection a form is run with: none for a fixed binding, the default for `Empty`, else the
+    * default or the first selection, and the first selection that carries each value an addition
+    * waits for.
+    */
+  private def selectionsFor(
+      entry: TypedBinding,
+      form: EntryForm,
+      place: Place
+  ): Vector[Option[String]] =
+    if entry.selections.isEmpty then Vector(None)
+    else
+      val base = entry.default.orElse(entry.selections.headOption.map(_.member))
+      val waited =
+        if form == EntryForm.Empty || place == Place.Generator then Vector.empty
+        else
+          entry.additions
+            .flatMap(_.whenSelected)
+            .flatMap(value => entry.selections.find(_.values(value)).map(_.member))
+      (base +: waited.map(Some(_))).distinct
+
+  /** Every form of every entry, with its place: the call forms, then the generator form. */
+  private def runs: Vector[(TypedBinding, Place, EntryForm)] =
+    for
+      entry <- TypedBindings.all
+      (place, form) <- entry.forms.toVector.sortBy(_.toString).map(placeOf(entry) -> _) ++
+        entry.generatorForm.map(Place.Generator -> _)
+    yield (entry, place, form)
+
+  private def prefixOf(place: Place): String =
+    if place == Place.Generator then GeneratorPrefix else ""
+
+  it should "add, when run, exactly the parameters each form declares" in {
+    val wrong = for
+      (entry, place, form) <- runs
+      selection <- selectionsFor(entry, form, place)
+      module = docs.module(entry.path).get
+      params = paramsOf(entry.binding)
+      run = BindingRuns.run(place, module.name, build(entry, form, selection, params))
+      sent <- run.sent.headOption.toVector
+      prefix = prefixOf(place) + module.prefix
+      own = ownNames(params).map(prefixOf(place) + _)
+      propWire = prefix + PropName
+      added = sent.collect {
+        case (name, value)
+            if name != ActionName && !Selectors(name) && !own(name) &&
+              !Typed.LibraryParams(name) && !(entry.selections.nonEmpty && name == propWire) &&
+              !(name == prefix + "limit" && value == Max) =>
+          name.stripPrefix(prefix) -> value
+      }
+      values = selection
+        .flatMap(m => entry.selections.find(_.member == m))
+        .fold(Set.empty)(_.values)
+      declared = entry.additions.collect {
+        case a if a.form.forall(_ == form) && a.whenSelected.forall(values) => a.wire -> a.value
+      }.toMap
+      if added != declared
+    yield s"${entry.binding} $place $form ${selection.getOrElse("")}: sent $added, declared $declared"
+    wrong shouldBe empty
+  }
+
+  it should "send a request in every form it runs" in {
+    val silent = for
+      (entry, place, form) <- runs
+      selection <- selectionsFor(entry, form, place)
+      run = BindingRuns.run(
+        place,
+        docs.module(entry.path).get.name,
+        build(entry, form, selection, paramsOf(entry.binding))
+      )
+      if run.sent.isEmpty
+    yield s"${entry.binding} $place $form: ${run.outcome}"
+    silent shouldBe empty
+  }
+
+  /** The first form of an entry that takes params, with its place, and the selection it runs with.
+    */
+  private def paramsForm(entry: TypedBinding): Option[(Place, EntryForm, Option[String])] =
+    val place = placeOf(entry)
+    entry.forms.toVector
+      .filter {
+        case EntryForm.Params | EntryForm.FieldsParams | EntryForm.Named(_) => true
+        case EntryForm.Empty | EntryForm.Fields                             => false
+      }
+      .sortBy(_.toString)
+      .headOption
+      .map(form => (place, form, selectionsFor(entry, form, place).head))
+
+  /** A run of the entry's params form with one more parameter. */
+  private def runWith(
+      entry: TypedBinding,
+      wire: String,
+      value: ParamValue
+  ): Option[BindingRuns.Run] =
+    for (place, form, selection) <- paramsForm(entry)
+    yield BindingRuns.run(
+      place,
+      docs.module(entry.path).get.name,
+      build(entry, form, selection, withParam(paramsOf(entry.binding), wire, value))
+    )
+
+  /** A value of the parameter's kind: the flag for a boolean, else a short text. */
+  private def sample(entry: TypedBinding, wire: String): ParamValue =
+    docs.module(entry.path).flatMap(_.parameter(wire)).map(_.kind) match
+      case Some(ParamKind.Bool) => ParamValue.Flag
+      case _                    => ParamValue.Single("1")
+
+  it should "refuse, when run, each parameter and value it is said to refuse, sending nothing" in {
+    val sent = for
+      entry <- TypedBindings.all
+      module = docs.module(entry.path).get
+      (wire, value) <- entry.refused.toVector.sorted.map(w =>
+        (module.prefix + w) -> sample(entry, module.prefix + w)
+      ) ++ entry.bounds.map(b =>
+        (module.prefix + b.wire) -> ParamValue.Single((b.min - 1).toString)
+      )
+      run <- runWith(entry, wire, value).toVector
+      if run.outcome.isSuccess || run.sent.nonEmpty
+    yield s"${entry.binding} $wire: ${run.outcome}, sent ${run.sent.size}"
+    sent shouldBe empty
+  }
+
+  it should "send, when run, a parameter it does not refuse, as it is" in {
+    PassThrough.keySet shouldBe TypedBindings.all.map(_.binding).toSet
+    val lost = for
+      entry <- TypedBindings.all
+      (wire, value) <- PassThrough(entry.binding).toOption.toVector
+      run <- runWith(entry, wire, ParamValue.Single(value)).toVector
+      if !run.sent.headOption.exists(_.get(wire).contains(value))
+    yield s"${entry.binding} $wire: ${run.outcome}, sent ${run.sent.headOption}"
+    lost shouldBe empty
+    // A bound's least value goes through, so the bound is exactly `min`.
+    val bounded = for
+      entry <- TypedBindings.all
+      bound <- entry.bounds
+      wire = docs.module(entry.path).get.prefix + bound.wire
+      run <- runWith(entry, wire, ParamValue.Single(bound.min.toString)).toVector
+      if !run.sent.headOption.exists(_.get(wire).contains(bound.min.toString))
+    yield s"${entry.binding} $wire=${bound.min}: ${run.outcome}"
+    bounded shouldBe empty
+  }
+
+  it should "send exactly the union of the values of the selections a snippet joins" in {
+    // `a ++ b` is `new Fields(a.specs ++ b.specs)`; the evidence of distinct labels it asks for
+    // cannot be given generically, so the joined selection is built as `++` builds it.
+    def joined(parts: Vector[Fields[?, ?]]): Fields[?, ?] =
+      new Fields[EmptyTuple, EmptyTuple](parts.flatMap(_.specs))
+    val wrong = for
+      entry <- TypedBindings.all
+      members = fieldsMembers(entry.fieldsFrom)
+      joinedSet = joinable(entry)
+      parts <- joinedSet.combinations(2).toVector :+ joinedSet
+      if parts.nonEmpty
+      fields = parts.map(s => members(s.member))
+      union = fields.flatMap(_.values).toSet
+      if joined(fields).values != union
+    yield s"${entry.binding}: ${parts.map(_.member).mkString(" ++ ")} sends " +
+      s"${joined(fields).values}, not $union"
+    wrong shouldBe empty
   }
