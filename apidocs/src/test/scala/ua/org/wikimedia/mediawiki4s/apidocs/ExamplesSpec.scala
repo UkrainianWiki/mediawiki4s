@@ -115,5 +115,7 @@ class ExamplesSpec extends AnyFlatSpec with Matchers:
       .starttimestamp("20261201000000")
       .toRequest
     reproduces(query, built) shouldBe true
+    request.action shouldBe built.action
+    wire(request.action, request.params) shouldBe wire(built.action, built.params)
     wire(built.action, built.params).get("starttimestamp") shouldBe Some("20261201000000")
   }
