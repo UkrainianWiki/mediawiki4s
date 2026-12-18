@@ -88,14 +88,14 @@ private[mediawiki4s] object Replay:
 
   /** The query string of a text copied from an address, as a browser would send it: the text up to
     * its first `#` (the fragment, which is never sent; `%23` stays data), then what follows the
-    * first `?` of an `http` or `https` address (nothing when it has none), or that text without a
-    * leading `?`.
+    * first `?` of an `http` or `https` address, its scheme in any case (nothing when it has none),
+    * or that text without a leading `?`.
     */
   private def queryOf(text: String): String =
     val sent = text.indexOf(FragmentStart) match
       case -1 => text
       case at => text.substring(0, at)
-    if WebSchemes.exists(sent.startsWith) then
+    if WebSchemes.exists(scheme => sent.regionMatches(true, 0, scheme, 0, scheme.length)) then
       sent.indexOf(QueryStart) match
         case -1 => ""
         case at => sent.substring(at + 1)
