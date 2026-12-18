@@ -89,15 +89,6 @@ object UnpairedHelpSpec:
     */
   final case class Unpaired(entry: String, reason: String)
 
-  /** One message, without value messages, whose own text has `n` paragraphs. Recorded before a text
-    * of one message was paired whatever its paragraphs: the next recording pairs it.
-    */
-  private def oneMessage(entry: String, paragraphs: String): Unpaired =
-    Unpaired(
-      entry,
-      s"one message whose own text has $paragraphs paragraphs (paired by the next recording)"
-    )
-
   /** A parameter that selects submodules: MediaWiki's `ApiBase::getFinalParamDescription` gives
     * each submodule a value message whose `forvalue` is a link,
     * `[[Special:ApiHelp/{path}|{name}]]`, not a value of the type list, so the text is not kept and
@@ -106,17 +97,6 @@ object UnpairedHelpSpec:
   private def submodules(entry: String): Unpaired =
     Unpaired(entry, "selects submodules: each value message names a help link, not a value")
 
-  /** The value block of the imageinfo `prop` message, where `extmetadata`'s text has a second
-    * paragraph (its note) since MediaWiki 1.45. Recorded before a value's text could continue over
-    * paragraphs: the next recording pairs it.
-    */
-  private def extmetadata(entry: String): Unpaired =
-    Unpaired(
-      entry,
-      "extmetadata's text continues in a second paragraph inside the value block (paired by the " +
-        "next recording)"
-    )
-
   /** Two messages, the summary and the extended description, in three paragraphs. */
   private def extendedDescription(entry: String): Unpaired =
     Unpaired(entry, "two messages in three paragraphs: the extended description has two")
@@ -124,44 +104,22 @@ object UnpairedHelpSpec:
   /** The unpaired texts of each set by its folder name; a set without help has none. */
   val Table: Map[String, Vector[Unpaired]] = Map(
     "core" -> Vector(
-      oneMessage("clientlogin:returnurl", "two"),
-      oneMessage("compare:fromslots", "two"),
-      oneMessage("compare:toslots", "two"),
-      oneMessage("createaccount:returnurl", "two"),
-      oneMessage("edit:summary", "three"),
-      oneMessage("edit:appendtext", "two"),
-      Unpaired(
-        "expandtemplates:prop",
-        "the plain message has two paragraphs (its note on selecting no value) before the value " +
-          "block"
-      ),
       submodules("imagerotate:generator"),
-      oneMessage("linkaccount:returnurl", "two"),
       submodules("main:action"),
       submodules("main:format"),
-      oneMessage("main:origin", "three"),
-      oneMessage("main:crossorigin", "two"),
       Unpaired(
         "opensearch:redirects",
         "a plain message (apihelp-opensearch-param-redirects-append) follows the value messages, " +
           "its paragraph after the value block"
       ),
-      oneMessage("options:global", "two"),
       extendedDescription("parse"),
-      oneMessage("parse:section", "three"),
-      oneMessage("parse:sectiontitle", "two"),
-      oneMessage("protect:protections", "two"),
       submodules("purge:generator"),
       submodules("query:prop"),
       submodules("query:list"),
       submodules("query:meta"),
       submodules("query:generator"),
-      extmetadata("query+allimages:prop"),
       extendedDescription("query+deletedrevs"),
-      extmetadata("query+imageinfo:prop"),
       extendedDescription("query+langbacklinks"),
-      extmetadata("query+stashimageinfo:prop"),
-      oneMessage("query+usercontribs:show", "two"),
       submodules("setnotificationtimestamp:generator"),
       Unpaired(
         "setpagelanguage",
