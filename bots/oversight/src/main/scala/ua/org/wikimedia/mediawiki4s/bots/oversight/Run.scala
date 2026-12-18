@@ -9,10 +9,8 @@ import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.*
-import ua.org.wikimedia.mediawiki4s.cli.StopSignal
-import ua.org.wikimedia.mediawiki4s.cli.UsageError
-import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.session.UserRight
+import ua.org.wikimedia.mediawiki4s.cli.{StopSignal, UsageError}
+import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 
 /** One interactive run of the bot over the ports: read the strings, open the wikis, optionally stop
   * the account first, find, plan, show the plan masked, ask, apply (the global lock first, then

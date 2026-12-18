@@ -7,23 +7,15 @@ import scala.util.Try
 import scala.util.matching.Regex
 
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.ApiError
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.api.Continuation
-import ua.org.wikimedia.mediawiki4s.api.Pager
+import ua.org.wikimedia.mediawiki4s.api.{Continuation, Pager}
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.model.PageRevisions
-import ua.org.wikimedia.mediawiki4s.model.UserLookup
+import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, UserLookup}
 import ua.org.wikimedia.mediawiki4s.modules.*
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.PageResult
-import ua.org.wikimedia.mediawiki4s.session.UserGroup
-import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.title.Namespace
-import ua.org.wikimedia.mediawiki4s.title.Title
-import ua.org.wikimedia.mediawiki4s.title.UserName
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PageResult}
+import ua.org.wikimedia.mediawiki4s.session.{UserGroup, UserInfo}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
 import ua.org.wikimedia.mediawiki4s.wikimedia.AbuseLog
+import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 
 /** The [[SiteReader]] of one wiki, each method one binding of the library, every list read to its
   * end. What the reader may not see reads as the library gives it: a hidden part is `None` and its

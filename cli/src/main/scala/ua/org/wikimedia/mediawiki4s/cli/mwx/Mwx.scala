@@ -2,8 +2,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import sttp.client4.Backend
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
-import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, StopSignal}
 
 /** `mwx` as a call: with [[Main]], the only public definition of `cli.mwx`, whose other definitions
   * are the program's implementation (`private[mediawiki4s]`, outside the binary promise). What the

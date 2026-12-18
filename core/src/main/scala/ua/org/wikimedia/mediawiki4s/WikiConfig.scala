@@ -6,8 +6,7 @@ import scala.concurrent.duration.*
 
 import sttp.client4.*
 import sttp.model.Uri
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.RetryPolicy
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, RetryPolicy}
 
 /** The User-Agent of a wiki's requests. */
 final case class UserAgent(value: String):

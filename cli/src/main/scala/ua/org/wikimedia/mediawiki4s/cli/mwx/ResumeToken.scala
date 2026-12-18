@@ -2,14 +2,12 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
-import java.util.HexFormat
-import java.util.Locale
+import java.util.{HexFormat, Locale}
 
 import scala.util.Try
 
 import sttp.model.Uri
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.Continuation
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, Continuation}
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
 
 /** Where a stopped read goes on: the `continue` object of the request whose answer was being read

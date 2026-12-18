@@ -2,10 +2,7 @@ package ua.org.wikimedia.mediawiki4s.cli.mwx
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.apidocs.Found
-import ua.org.wikimedia.mediawiki4s.apidocs.Layout
-import ua.org.wikimedia.mediawiki4s.apidocs.ParamDoc
-import ua.org.wikimedia.mediawiki4s.apidocs.ParamKind
+import ua.org.wikimedia.mediawiki4s.apidocs.{Found, Layout, ParamDoc, ParamKind}
 import ua.org.wikimedia.mediawiki4s.cli.Shell
 
 /** The candidates the shell's completion offers for the word being typed. It reads the recorded

@@ -2,12 +2,8 @@
 // Do not edit: change the snapshot or the generator, then regenerate.
 package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
-import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
 /** Parameters of `abuselogprivatedetails`. */
 final class AbuseLogPrivateDetailsParams private (

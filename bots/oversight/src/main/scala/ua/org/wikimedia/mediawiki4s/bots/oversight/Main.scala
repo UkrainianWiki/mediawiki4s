@@ -6,18 +6,12 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 
-import sttp.client4.Backend
-import sttp.client4.DefaultSyncBackend
+import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.WikiConfig
 import ua.org.wikimedia.mediawiki4s.bots.*
-import ua.org.wikimedia.mediawiki4s.cli.CtrlC
-import ua.org.wikimedia.mediawiki4s.cli.StopSignal
-import ua.org.wikimedia.mediawiki4s.cli.Terminal
-import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.cli.{CtrlC, StopSignal, Terminal, UsageError}
 import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki, WikiConfig}
 
 /** The bot's entry point: the options, the credentials from the environment, the console, one
   * logged-in `Wiki` per site (several where the operator has `noratelimit`), an anonymous one per

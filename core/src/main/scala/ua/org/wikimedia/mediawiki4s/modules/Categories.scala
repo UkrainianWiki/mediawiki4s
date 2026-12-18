@@ -2,18 +2,10 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.required
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
-import ua.org.wikimedia.mediawiki4s.query.PropModule
-import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, required}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, PropModule, RowOf}
 
-import BindingSupport.SelectedRows
-import BindingSupport.propGenerator
-import BindingSupport.propParameter
-import BindingSupport.sized
+import BindingSupport.{SelectedRows, propGenerator, propParameter, sized}
 
 /** The parameters of `prop=categories`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Categories

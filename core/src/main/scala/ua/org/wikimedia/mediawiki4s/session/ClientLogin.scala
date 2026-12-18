@@ -2,12 +2,10 @@ package ua.org.wikimedia.mediawiki4s.session
 
 import scala.collection.immutable.SortedMap
 
-import ua.org.wikimedia.mediawiki4s.DecodeError
-import ua.org.wikimedia.mediawiki4s.LoginFailed
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
 import ua.org.wikimedia.mediawiki4s.modules.generated.ClientLoginParams
+import ua.org.wikimedia.mediawiki4s.{DecodeError, LoginFailed}
 
 /** A login through `action=clientlogin`, the wiki's `AuthManager`: one request with the account's
   * password, then as many answers to the wiki's challenges (a second factor, a new password) as it

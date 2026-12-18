@@ -3,20 +3,12 @@ package ua.org.wikimedia.mediawiki4s.modules
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
-import ua.org.wikimedia.mediawiki4s.model.UserBlock
-import ua.org.wikimedia.mediawiki4s.model.UserLookup
-import ua.org.wikimedia.mediawiki4s.query.Fields
-import ua.org.wikimedia.mediawiki4s.query.Fields.computed
-import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.required
-import ua.org.wikimedia.mediawiki4s.query.Gate
-import ua.org.wikimedia.mediawiki4s.query.ListModule
-import ua.org.wikimedia.mediawiki4s.query.RowOf
+import ua.org.wikimedia.mediawiki4s.model.{UserBlock, UserLookup}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 
-import BindingSupport.objectOf
-import BindingSupport.propParameter
-import BindingSupport.wireName
+import BindingSupport.{objectOf, propParameter, wireName}
 
 /** The parameters of `list=users`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Users

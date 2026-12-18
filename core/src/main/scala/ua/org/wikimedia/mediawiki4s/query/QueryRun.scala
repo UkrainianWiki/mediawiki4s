@@ -4,13 +4,9 @@ import scala.util.control.NonFatal
 
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
-import ua.org.wikimedia.mediawiki4s.ApiError
-import ua.org.wikimedia.mediawiki4s.ApiMessage
-import ua.org.wikimedia.mediawiki4s.DecodeError
-import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
+import ua.org.wikimedia.mediawiki4s.{ApiError, ApiMessage, DecodeError, Wiki, WikiError}
 
 /** The requests of one query, as [[QueryBuilder.plan]] gives them for one limit. */
 private[mediawiki4s] enum QueryPlan:

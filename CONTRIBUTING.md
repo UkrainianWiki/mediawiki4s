@@ -78,7 +78,12 @@ follows these rules:
   its name (`AtomicInteger(0)`, `@nowarn`, `NonFatal(e)`), not written in full in the code
   (`java.util.concurrent.atomic.AtomicInteger(0)`); two names that clash are imported under an
   alias (`import java.lang.StringBuilder as JStringBuilder`). A name from `_root_` stays for a local
-  name that shadows a root package, as the generated enums need.
+  name that shadows a root package, as the generated enums need. The names of one package go in
+  one import, in braces (`import sttp.client4.{Request, Response}`), and more than five as the
+  package's wildcard (`import zio.*`); `sbt scalafixAll` writes them so in main code (tests keep
+  their layout: they take no semantic rule). A Scala 3 wildcard does not bring givens (`{*, given}`
+  does), and it can make a name ambiguous with another wildcard's (`zio.Duration` beside
+  `scala.concurrent.duration.*`): import that package's names one by one.
 - **Named constants, not magic literals.** A number or a code with a meaning has a name: namespace
   ids from `title.Namespace` (`Namespace.User`, `Namespace.UserTalk`), the multi-value limit from
   `session.UserInfo.multiValueLimit` (never a literal 50 or 500), a protocol word (a log type, a
@@ -110,7 +115,8 @@ Tools check what they can, on the whole build;
   `ApiRequest(`, `ApiCall(`, `PagedCall(`, `ListModule(`, `.request(`, `.param(`, `.copy(post`, no
   `sttp.monad`, `MonadError` or `F[_]`: the bots are plain blocking code),
   `RedundantSyntax`,
-  `OrganizeImports` (java and javax, scala, the rest, each a block of its own),
+  `OrganizeImports` (java and javax, scala, the rest, each a block of its own; one import a
+  package, more than five names as its wildcard),
   `ExplicitResultTypes`, and three
   rules of this repository in `scalafix-rules/`, loaded from source: `NestedFlatMap` (a `flatMap`
   whose lambda ends in another `flatMap`), `NoMagicNumber` (a number other than -1, 0 and 1

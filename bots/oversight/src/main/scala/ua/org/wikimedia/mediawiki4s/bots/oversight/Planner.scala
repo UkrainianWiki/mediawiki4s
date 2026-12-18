@@ -1,8 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.session.UserRight
+import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 import ua.org.wikimedia.mediawiki4s.wikimedia.model.CentralAuthRights
 
 /** What stops the account: a global lock (with or without the hide) or a block on one wiki. */

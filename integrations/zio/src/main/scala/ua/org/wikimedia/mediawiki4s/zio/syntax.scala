@@ -1,20 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.zio
 
-import scala.concurrent.duration.*
+import scala.concurrent.duration.{DurationLong, FiniteDuration}
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRuntime
-import ua.org.wikimedia.mediawiki4s.api.Cell
-import ua.org.wikimedia.mediawiki4s.api.Continuation
-import ua.org.wikimedia.mediawiki4s.api.Limiter
-import ua.org.wikimedia.mediawiki4s.api.Pager
-import zio.Chunk
-import zio.Clock
-import zio.Duration
-import zio.Ref
-import zio.Semaphore
-import zio.Task
-import zio.Unsafe
-import zio.ZIO
+import ua.org.wikimedia.mediawiki4s.api.{ApiRuntime, Cell, Continuation, Limiter, Pager}
+import zio.*
 import zio.stream.ZStream
 
 /** ZIO and ZIO Streams support: `import ua.org.wikimedia.mediawiki4s.zio.syntax.{*, given}`. */

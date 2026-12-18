@@ -8,9 +8,7 @@ import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
 import scala.util.Try
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.api.Pipeline
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue, Pipeline}
 
 /** The query strings of the API's help (`action=query&list=categorymembers&cmtitle=…`), read as the
   * parameters of a request.

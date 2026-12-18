@@ -119,10 +119,7 @@ object Generator:
     Vector(
       Some(header(config)),
       Option.when(deprecated)(NoWarnImport),
-      Some(
-        "import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta\n" +
-          "import ua.org.wikimedia.mediawiki4s.modules.ModuleSet"
-      ),
+      Renderer.importOf("ua.org.wikimedia.mediawiki4s.modules", Vector("ModuleMeta", "ModuleSet")),
       Some(
         s"/** The modules of the set ${ScalaText.comment(config.name)}, in path order. */\n" +
           s"${noWarn(deprecated)}object ${config.registry} extends ModuleSet:\n\n" +

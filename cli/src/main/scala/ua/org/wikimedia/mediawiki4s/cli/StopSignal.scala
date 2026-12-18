@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.cli
 
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 /** The operator's request to stop, which the front end sets (on Ctrl-C) and the engine reads before
   * each unit of writes it starts. Nothing is interrupted: a write already started runs to its end.

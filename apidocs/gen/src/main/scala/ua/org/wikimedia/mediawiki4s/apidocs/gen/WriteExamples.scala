@@ -1,19 +1,15 @@
 package ua.org.wikimedia.mediawiki4s.apidocs.gen
 
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.LinkOption
-import java.nio.file.Path
+import java.nio.file.{Files, LinkOption, Path}
 import java.util.Locale
 import java.util.regex.Pattern
 
-import scala.annotation.nowarn
-import scala.annotation.tailrec
+import scala.annotation.{nowarn, tailrec}
 import scala.jdk.CollectionConverters.*
 
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.Pipeline
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, Pipeline}
 import ua.org.wikimedia.mediawiki4s.apidocs.*
 
 /** Writes MediaWiki's examples of every set of `ApiDocs.Sets` as code: one file per set,
@@ -81,7 +77,9 @@ object WriteExamples:
   /** The effect of the typed snippets' `Wiki`, a type alias that has no class to name it by. */
   private val IdentityType = "sttp.shared.Identity"
 
-  /** More names than this imported from one package make it a wildcard import. */
+  /** More names than this imported from one package make it a wildcard import, as
+    * `coalesceToWildcardImportThreshold` in `.scalafix.conf` has it.
+    */
   private val WildcardAbove = 5
 
   /** Writes the file of every set and the core set's typed examples (`CoreTypedExamples.scala`)
@@ -233,15 +231,18 @@ object WriteExamples:
       }
     }
 
-  /** The imports, those of a package with more than `WildcardAbove` names as the package whole. */
+  /** The imports one a package, as `OrganizeImports` has them (`groupedImports = Merge`): one name
+    * plainly, several in braces, more than `WildcardAbove` as the package whole.
+    */
   private def collapsed(imports: Vector[String]): Vector[String] =
     val (wildcards, single) = imports.partition(_.endsWith(Wildcard))
-    val byPackage = single.groupBy(packageOf)
-    val whole = byPackage.collect {
-      case (pkg, names) if names.size > WildcardAbove => s"$pkg$Wildcard"
-    }.toSet
-    (wildcards ++ single.filterNot(name => whole(s"${packageOf(name)}$Wildcard")) ++
-      whole.toVector.sorted).distinct
+    val merged = single.distinct.groupBy(packageOf).toVector.map { (pkg, names) =>
+      names match
+        case Vector(name)                            => name
+        case several if several.size > WildcardAbove => s"$pkg$Wildcard"
+        case several => several.map(simpleName).sorted.mkString(s"$pkg.{", ", ", "}")
+    }
+    (wildcards ++ merged.sorted).distinct
 
   private def packageOf(name: String): String = name.take(name.lastIndexOf('.'))
 

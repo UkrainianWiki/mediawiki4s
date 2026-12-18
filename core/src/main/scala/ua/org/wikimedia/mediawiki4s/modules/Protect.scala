@@ -2,18 +2,9 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.model.AppliedProtection
-import ua.org.wikimedia.mediawiki4s.model.ProtectResult
+import ua.org.wikimedia.mediawiki4s.model.{AppliedProtection, ProtectResult}
 
-import BindingSupport.BlockedCodes
-import BindingSupport.NotAllowedCodes
-import BindingSupport.ProtectionCodes
-import BindingSupport.answerOf
-import BindingSupport.objectOf
-import BindingSupport.requiredKey
-import BindingSupport.singleValue
-import BindingSupport.wireName
-import BindingSupport.writeError
+import BindingSupport.*
 
 /** The parameters of `action=protect`, generated from the snapshot, in the order they were set. The
   * token is the session's. https://www.mediawiki.org/wiki/API:Protect

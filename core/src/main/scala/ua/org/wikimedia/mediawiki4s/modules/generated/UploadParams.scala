@@ -4,14 +4,14 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 
 import scala.annotation.varargs
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.FilePart
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
-import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
-import ua.org.wikimedia.mediawiki4s.modules.WireValue
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, FilePart, ParamValue}
+import ua.org.wikimedia.mediawiki4s.modules.{
+  ModuleGroup,
+  ModuleMeta,
+  ParamMeta,
+  ParamsSupport,
+  WireValue
+}
 
 /** Upload a file, or get the status of pending uploads.
   *

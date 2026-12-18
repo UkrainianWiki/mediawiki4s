@@ -1,12 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.model.PageLink
-import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
-import ua.org.wikimedia.mediawiki4s.query.PropModule
+import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PropModule}
 
-import BindingSupport.FixedRows
-import BindingSupport.propGenerator
-import BindingSupport.sized
+import BindingSupport.{FixedRows, propGenerator, sized}
 
 /** The parameters of `prop=templates`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Templates

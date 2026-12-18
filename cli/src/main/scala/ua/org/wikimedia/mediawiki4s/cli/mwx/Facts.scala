@@ -1,10 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
-import ua.org.wikimedia.mediawiki4s.apidocs.ApiDocs
-import ua.org.wikimedia.mediawiki4s.apidocs.ModuleDoc
-import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
-import ua.org.wikimedia.mediawiki4s.modules.ModuleSet
+import ua.org.wikimedia.mediawiki4s.apidocs.{ApiDocs, ModuleDoc}
 import ua.org.wikimedia.mediawiki4s.modules.generated.ModuleRegistry
+import ua.org.wikimedia.mediawiki4s.modules.{ModuleMeta, ModuleSet}
 import ua.org.wikimedia.mediawiki4s.wikibase.generated.WikibaseRegistry
 import ua.org.wikimedia.mediawiki4s.wikimedia.generated.WikimediaRegistry
 
