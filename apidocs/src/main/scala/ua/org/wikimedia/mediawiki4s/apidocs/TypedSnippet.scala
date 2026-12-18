@@ -453,10 +453,10 @@ private[apidocs] object TypedSnippet:
   private def unprefixed(owner: Owner, wire: String): String =
     owner.lookup(wire).map(_.doc.name).getOrElse(owner.local(wire).stripPrefix(owner.module.prefix))
 
-  /** The values of a multi-value as MediaWiki splits its wire form; none for one the pipeline
-    * refuses.
+  /** The values of a multi-value as MediaWiki splits its wire form; none for a flag or for one the
+    * pipeline refuses. `WriteExamples` reads a request's values with it too.
     */
-  private def valuesOf(value: ParamValue): Vector[String] =
+  private[apidocs] def valuesOf(value: ParamValue): Vector[String] =
     Wire.of(value).fold(Vector.empty[String])(Wire.split)
 
   /** The `// import` lines: each binding, then what the params need beyond `Snippet.Prelude`. */

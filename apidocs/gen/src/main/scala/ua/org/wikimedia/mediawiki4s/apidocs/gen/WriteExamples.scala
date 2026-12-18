@@ -13,7 +13,6 @@ import scala.jdk.CollectionConverters.*
 
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.api.Pipeline
 import ua.org.wikimedia.mediawiki4s.apidocs.*
 
@@ -85,8 +84,9 @@ object WriteExamples:
   /** More names than this imported from one package make it a wildcard import. */
   private val WildcardAbove = 5
 
-  /** Writes the file of every set into `Directory`, relative to the working directory, and prints
-    * how many changed.
+  /** Writes the file of every set and the core set's typed examples (`CoreTypedExamples.scala`)
+    * into `Directory`, relative to the working directory, removes the stale ones and prints how
+    * many changed.
     */
   def main(args: Array[String]): Unit =
     val all = files(ApiDocs())
@@ -227,10 +227,7 @@ object WriteExamples:
     val layout = Layout(Some(request.action), wires, docs)
     request.params.exists { (name, value) =>
       layout.lookup(name).exists { found =>
-        val values = value match
-          case ParamValue.Single(text) => Vector(text)
-          case ParamValue.Multi(texts) => texts.toVector
-          case ParamValue.Flag         => Vector.empty
+        val values = TypedSnippet.valuesOf(value)
         found.doc.deprecated || found.doc.enumeration
           .exists(e => e.values.exists(v => v.deprecated && values.contains(v.wire)))
       }

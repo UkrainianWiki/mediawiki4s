@@ -18,6 +18,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     "// import ua.org.wikimedia.mediawiki4s.modules.CategoryMembers"
   private val ImportEdit = "// import ua.org.wikimedia.mediawiki4s.modules.Edit"
   private val ImportPurge = "// import ua.org.wikimedia.mediawiki4s.modules.Purge"
+  private val ImportParamValue = "// import ua.org.wikimedia.mediawiki4s.api.ParamValue"
 
   private def request(query: String): ApiRequest = Query.request(query, docs).get
 
@@ -299,8 +300,9 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   it should "carry a name the docs lack in an action's request with param, not drop it" in {
     call("action=edit&title=X&foo=bar&token=123ABC") shouldBe
       "wiki.call(Edit(EditParams().title(\"X\").param(\"foo\", ParamValue.Single(\"bar\"))))"
-    typed("action=edit&title=X&foo=bar").map(_.linesIterator.toVector.head) shouldBe
-      Right(ImportEdit)
+    typed("action=edit&title=X&foo=bar").map(
+      _.linesIterator.toVector.takeWhile(_.startsWith(Snippet.ImportLine))
+    ) shouldBe Right(Vector(ImportEdit, ImportParamValue))
   }
 
   it should "give the reason an action's call stays raw" in {

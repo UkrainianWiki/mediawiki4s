@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.apidocs
 
+import java.util.regex.Pattern
+
 import scala.util.Failure
 import scala.util.Success
 
@@ -8,6 +10,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.Pipeline
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet.NotTyped
 import ua.org.wikimedia.mediawiki4s.apidocs.generated.CoreTypedExamples
+import ua.org.wikimedia.mediawiki4s.modules.SiteInfo
 
 /** MediaWiki's examples of the core set in the typed form (`CoreTypedExamples`, written by
   * `apidocsGen`'s `WriteExamples`), run on a scripted wiki: each decodes a minimal answer and sends
@@ -17,6 +20,7 @@ import ua.org.wikimedia.mediawiki4s.apidocs.generated.CoreTypedExamples
   * silently.
   */
 class TypedExamplesSpec extends AnyFlatSpec with Matchers:
+  import TypedExamplesSpec.*
 
   private lazy val docs = ApiDocs()
   private val Options = SnippetOptions(comments = false, redactSecrets = false, typed = true)
@@ -29,6 +33,8 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
   private val ListName = "list"
   private val MetaName = "meta"
   private val PagesKey = "pages"
+  private val SlotsName = "slots"
+  private val MainSlot = "main"
   private val Max = "max"
   private val Bar = '|'
 
@@ -71,20 +77,25 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
     "purge#1" -> NotTyped.Mixed
   )
 
-  /** Each addition of the table, by its entry's path and its unprefixed name, that no typed example
-    * sends, with the reason; an addition an example sends fails here as stale. Kept by hand.
+  /** Each addition of the table that no typed example sends, with the reason; an addition an
+    * example sends fails here as stale. Kept by hand.
     */
-  private val Unexercised: Map[(String, String), String] = Map(
-    ("query+siteinfo", "prop") ->
+  private val Unexercised: Map[AdditionKey, String] = Map(
+    AdditionKey(
+      "query+siteinfo",
+      PropName,
+      SiteInfo.DefaultProps.mkString(Bar.toString),
+      Some(EntryForm.Empty)
+    ) ->
       "SiteInfo() is written only for a request without siprop, and every example names its own",
-    ("query+allrevisions", "slots") ->
+    AdditionKey("query+allrevisions", SlotsName, MainSlot, None) ->
       "no example of allrevisions is typed: each leaves arvprop out (NoDefault)",
-    ("query+alldeletedrevisions", "slots") ->
+    AdditionKey("query+alldeletedrevisions", SlotsName, MainSlot, None) ->
       "no example of alldeletedrevisions is typed: each leaves adrprop out (NoDefault)"
   )
 
   /** The answers a call's decoder needs beyond an empty one, by module path: a meta module's object
-    * under `query`, an action's whole answer.
+    * under `query`, an action's whole answer. An entry no run uses fails as stale.
     */
   private val MinimalAnswers: Map[String, ujson.Obj] = Map(
     "query+siteinfo" -> ujson.Obj(
@@ -114,9 +125,7 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
       "paraminfo" -> ujson.Obj("helpformat" -> "none", "modules" -> ujson.Arr())
     ),
     // `Compare.diff` reads `body`; an empty one means no difference.
-    "compare" -> ujson.Obj("compare" -> ujson.Obj("body" -> "")),
-    "parse" -> ujson.Obj("parse" -> ujson.Obj("title" -> "Example", "pageid" -> 1)),
-    "expandtemplates" -> ujson.Obj("expandtemplates" -> ujson.Obj("wikitext" -> ""))
+    "compare" -> ujson.Obj("compare" -> ujson.Obj("body" -> ""))
   )
 
   private def request(query: String) =
@@ -126,20 +135,27 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
 
   private def values(value: String): Set[String] = value.split(Bar).toSet
 
+  /** The entries of `MinimalAnswers` the answer to a request takes: a `query`'s `meta` modules, or
+    * another action.
+    */
+  private def minimalOf(params: Map[String, String]): Vector[String] =
+    val action = params.getOrElse(ActionName, "")
+    val paths =
+      if action != QueryAction then Vector(action)
+      else params.get(MetaName).toVector.flatMap(values).map(QueryModule + _)
+    paths.filter(MinimalAnswers.contains)
+
   /** An answer that ends the read after one request: `batchcomplete`, no `continue`, no pages, an
     * empty list of each `list` module, and each `meta` module's minimal object; for another action
     * its minimal answer.
     */
   private def answer(params: Map[String, String]): String =
-    val action = params.getOrElse(ActionName, "")
-    if action != QueryAction then MinimalAnswers.getOrElse(action, ujson.Obj()).render()
+    val minimal = minimalOf(params).map(MinimalAnswers)
+    if !params.get(ActionName).contains(QueryAction) then
+      minimal.headOption.getOrElse(ujson.Obj()).render()
     else
       val lists = params.get(ListName).toVector.flatMap(values).map(_ -> ujson.Arr())
-      val metas = for
-        meta <- params.get(MetaName).toVector.flatMap(values)
-        minimal <- MinimalAnswers.get(QueryModule + meta).toVector
-        field <- minimal.value
-      yield field
+      val metas = minimal.flatMap(_.value)
       val query = ujson.Obj.from((PagesKey -> ujson.Arr()) +: (lists ++ metas))
       ujson.Obj("batchcomplete" -> true, QueryAction -> query).render()
 
@@ -147,12 +163,17 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
   private def comparable(params: Map[String, String]): Map[String, String] =
     params.filterNot((name, _) => Typed.LibraryParams(name))
 
-  /** Whether the code calls `entry`'s binding in `form`. */
-  private def calls(code: String, entry: TypedBinding, form: EntryForm): Boolean = form match
-    case EntryForm.Empty         => code.contains(s"${entry.binding}()")
-    case EntryForm.Named(method) => code.contains(s"${entry.binding}.$method(")
-    case EntryForm.Fields | EntryForm.Params | EntryForm.FieldsParams =>
-      code.contains(s"${entry.binding}(") && !code.contains(s"${entry.binding}()")
+  /** Whether the code calls `entry`'s binding in `form`, the binding's name read at a word boundary
+    * (`Info(` is not `CategoryInfo(`).
+    */
+  private def calls(code: String, entry: TypedBinding, form: EntryForm): Boolean =
+    def has(call: String): Boolean =
+      Pattern.compile(WordBoundary + Pattern.quote(call)).matcher(code).find()
+    form match
+      case EntryForm.Empty         => has(s"${entry.binding}()")
+      case EntryForm.Named(method) => has(s"${entry.binding}.$method(")
+      case EntryForm.Fields | EntryForm.Params | EntryForm.FieldsParams =>
+        has(s"${entry.binding}(") && !has(s"${entry.binding}()")
 
   /** What the example sends beyond the allowed differences, as messages naming the parameter, and
     * the declared additions it used.
@@ -161,7 +182,7 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
       query: String,
       code: String,
       sent: Map[String, String]
-  ): (Vector[String], Set[(String, Addition)]) =
+  ): Differences =
     val expected = request(query)
     val wanted = comparable(
       ((ActionName -> expected.action) +:
@@ -208,18 +229,17 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
         if addition.wire == local && addition.value == value &&
           addition.whenSelected.forall(propOf(name)) &&
           addition.form.forall(calls(code, entry, _))
-      yield entry.path -> addition
-      (name, value, generic || declared.nonEmpty, declared)
+      yield AdditionKey.of(entry.path, addition)
+      Added(name, value, generic || declared.nonEmpty, declared)
     }
-    val unallowed = added.collect { case (name, value, false, _) =>
-      s"$name=$value sent, not in the example"
-    }
-    (missing ++ unallowed, added.flatMap((_, _, _, declared) => declared).toSet)
+    val unallowed =
+      added.filterNot(_.allowed).map(a => s"${a.name}=${a.value} sent, not in the example")
+    Differences(missing ++ unallowed, added.flatMap(_.declared).toSet)
 
   /** Each example: its key, its query, its typed code and its run. */
-  private lazy val runs: Vector[(String, String, String, BindingRuns.Run)] =
+  private lazy val runs: Vector[ExampleRun] =
     CoreTypedExamples.all.map { (path, index, query, build) =>
-      (
+      ExampleRun(
         key(path, index),
         query,
         code(path, index, query),
@@ -230,10 +250,10 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
   /** What an example's first request sent beyond the allowed differences, and the additions it
     * used.
     */
-  private lazy val compared: Vector[(String, Vector[String], Set[(String, Addition)])] =
-    runs.map { (name, query, code, run) =>
-      val (problems, declared) = differences(query, code, run.sent.headOption.getOrElse(Map.empty))
-      (name, problems, declared)
+  private lazy val compared: Vector[Compared] =
+    runs.map { example =>
+      val sent = example.run.sent.headOption.getOrElse(Map.empty)
+      Compared(example.key, differences(example.query, example.code, sent))
     }
 
   /** The typed snippet of each core example of a module with a typed binding, or its reason. */
@@ -257,33 +277,37 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
 
   it should "run on a scripted wiki and decode its minimal answer" in {
     val failed = runs.collect {
-      case (name, query, _, run) if run.outcome.isFailure || run.sent.isEmpty =>
-        val reason = run.outcome match
+      case example if example.run.outcome.isFailure || example.run.sent.isEmpty =>
+        val reason = example.run.outcome match
           case Failure(error) => error.toString
           case Success(_)     => "nothing sent"
-        s"$name ($query): $reason"
+        s"${example.key} (${example.query}): $reason"
     }
     failed shouldBe empty
   }
 
+  it should "use every entry of MinimalAnswers" in {
+    runs.flatMap(_.run.sent).flatMap(minimalOf).toSet shouldBe MinimalAnswers.keySet
+  }
+
   it should "send its example's request, up to the allowed differences" in {
-    val found = compared.flatMap((name, problems, _) => problems.map(p => s"$name: $p"))
+    val found =
+      compared.flatMap(c => c.differences.problems.map(problem => s"${c.key}: $problem"))
     found shouldBe empty
   }
 
   it should "send every addition the table declares, but those of Unexercised" in {
-    val used = compared.flatMap((_, _, declared) => declared).toSet
+    val used = compared.flatMap(_.differences.used).toSet
     val declared = for
       entry <- TypedBindings.all
       addition <- entry.additions
-    yield entry.path -> addition
-    (declared.toSet -- used).map((path, addition) => (path, addition.wire)) shouldBe
-      Unexercised.keySet
+    yield AdditionKey.of(entry.path, addition)
+    declared.toSet -- used shouldBe Unexercised.keySet
   }
 
   "The comparison" should "find a dropped parameter, a changed value and an undeclared one" in {
     val query = "action=query&list=allpages&apfrom=B&apnamespace=0"
-    val (problems, _) = differences(
+    val problems = differences(
       query,
       "wiki.pager(AllPages(AllPagesParams().namespace(1))).all",
       Map(
@@ -295,7 +319,7 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
         "format" -> "json"
       )
     )
-    problems.toSet shouldBe Set(
+    problems.problems.toSet shouldBe Set(
       "apfrom=B not sent",
       "apnamespace=0 sent as 1",
       "apdir=descending sent, not in the example"
@@ -303,7 +327,7 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "take a prop's values in any order, and its default selection's when it has none" in {
-    val (reordered, _) = differences(
+    val reordered = differences(
       "action=query&prop=info&titles=X&inprop=url|talkid",
       "",
       Map(
@@ -313,8 +337,8 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
         "inprop" -> "talkid|url"
       )
     )
-    reordered shouldBe empty
-    val (defaulted, _) = differences(
+    reordered.problems shouldBe empty
+    val defaulted = differences(
       "action=query&list=recentchanges",
       "",
       Map(
@@ -324,10 +348,64 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
         "rclimit" -> "max"
       )
     )
-    defaulted shouldBe empty
+    defaulted.problems shouldBe empty
+  }
+
+  it should "take a form's addition only from a call of that binding, read at a word boundary" in {
+    val query = "action=query&meta=siteinfo"
+    val props = SiteInfo.DefaultProps.mkString(Bar.toString)
+    val sent = Map("action" -> "query", "meta" -> "siteinfo", "siprop" -> props)
+    differences(query, "wiki.call(SiteInfo())", sent).problems shouldBe empty
+    differences(query, "wiki.call(ExampleSiteInfo())", sent).problems shouldBe
+      Vector(s"siprop=$props sent, not in the example")
   }
 
   "RawOnly" should "list every example of a typed module that stays raw, with its reason" in {
     val raw = typedForms.collect { case (name, Left(reason)) => name -> reason }.toMap
     raw shouldBe RawOnly
   }
+
+object TypedExamplesSpec:
+
+  /** The start of a name: no letter, digit or `_` before it. */
+  private val WordBoundary = "\\b"
+
+  /** An addition of the table, by its entry's path, its unprefixed name, its value and the form it
+    * is tied to.
+    */
+  private final case class AdditionKey(
+      path: String,
+      wire: String,
+      value: String,
+      form: Option[EntryForm]
+  )
+
+  private object AdditionKey:
+    def of(path: String, addition: Addition): AdditionKey =
+      AdditionKey(path, addition.wire, addition.value, addition.form)
+
+  /** A typed example: its `{path}#{index}`, its query, its typed code and its run. */
+  private final case class ExampleRun(
+      key: String,
+      query: String,
+      code: String,
+      run: BindingRuns.Run
+  )
+
+  /** What a request sent beyond the allowed differences, as messages naming the parameter, and the
+    * declared additions it used.
+    */
+  private final case class Differences(problems: Vector[String], used: Set[AdditionKey])
+
+  /** An example's first request compared with its query. */
+  private final case class Compared(key: String, differences: Differences)
+
+  /** A parameter the example lacks: whether an allowed difference covers it, and the declared
+    * additions that do.
+    */
+  private final case class Added(
+      name: String,
+      value: String,
+      allowed: Boolean,
+      declared: Vector[AdditionKey]
+  )
