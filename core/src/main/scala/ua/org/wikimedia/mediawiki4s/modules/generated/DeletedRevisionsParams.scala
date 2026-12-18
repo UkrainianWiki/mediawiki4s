@@ -62,7 +62,8 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
   def slotsAll(): DeletedRevisionsParams = withParam("drvslots", ParamValue.Single("*"))
 
   /** Limit how many revisions will be returned. If `drvprop=content`, `drvprop=parsetree`,
-    * `drvdiffto` or `drvdifftotext` is used, the limit is 50. If `drvparse` is used, the limit is 1.
+    * `drvdiffto` or `drvdifftotext` is used, the limit is 50. If `drvparse` is used, the limit is
+    * &#49;.
     *
     * `drvlimit`: limit; from 1 to 500 (5000 with `apihighlimits`).
     */
@@ -99,7 +100,8 @@ final class DeletedRevisionsParams private (private val underlying: Vector[(Stri
     if on then withParam("drvgeneratexml", ParamValue.Flag) else without("drvgeneratexml")
 
   /** Use `[[Special:ApiHelp/parse|action=parse]]` instead. Parse revision content (requires
-    * `drvprop=content`). For performance reasons, if this option is used, `drvlimit` is enforced to 1.
+    * `drvprop=content`). For performance reasons, if this option is used, `drvlimit` is enforced to
+    * &#49;.
     *
     * `drvparse`: boolean.
     */

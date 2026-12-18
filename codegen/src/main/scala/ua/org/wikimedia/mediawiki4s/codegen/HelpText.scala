@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.nio.ByteBuffer
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.regex.Matcher
 import java.util.regex.Pattern
@@ -93,6 +95,22 @@ object HelpText:
   private val StrongRun = 3
   private val BothRun = 5
 
+  /** The characters a link address of a comment cannot carry (`SafeUrl`), percent-encoded in a
+    * mediawiki.org page name.
+    */
+  private val UnsafeInUrl = Pattern.compile("[\\[\\]()<>\"`\\\\$@*|]")
+
+  /** The space, encoded with the control characters below it, and the delete, U+007F. */
+  private val AsciiControl = 0x20
+  private val AsciiDelete = 0x7f
+  private val ByteMask = 0xff
+
+  /** A run of well-formed percent escapes. */
+  private val PercentRun = "(?:%[0-9A-Fa-f]{2})+".r
+
+  /** The characters a decoded escape is encoded again for, since they would change the address. */
+  private val AddressChars = Set('?', '#', '&', '=', '+').map(_.toInt)
+
   def parse(wikitext: String): DocText =
     val blocks = Vector.newBuilder[DocBlock]
     val lines = Vector.newBuilder[String]
@@ -101,7 +119,7 @@ object HelpText:
       lines.clear()
       val parts = readInline(joined)
       if parts.nonEmpty then blocks += DocBlock.Paragraph(parts)
-    wikitext.split("\\R", -1).foreach { line =>
+    withoutComments(wikitext, unclosedToEnd = false).split("\\R", -1).foreach { line =>
       val trimmed = line.trim
       if trimmed.isEmpty then flush()
       else if ListMarker.matcher(trimmed).find() then
@@ -115,6 +133,20 @@ object HelpText:
     }
     flush()
     DocText(blocks.result())
+
+  /** A text without its closed comments (`<!-- … -->`, over any number of lines), read once from
+    * left to right; an unclosed comment is dropped to the end of the text when `unclosedToEnd`, as
+    * MediaWiki's preprocessor drops it, else kept with what follows it.
+    */
+  def withoutComments(text: String, unclosedToEnd: Boolean): String =
+    @tailrec def loop(from: Int, out: StringBuilder): String =
+      val open = text.indexOf(Comment, from)
+      val close = if open < 0 then -1 else text.indexOf(CommentEnd, open + Comment.length)
+      if open < 0 then (out ++= text.substring(from)).result()
+      else if close < 0 then
+        (out ++= text.substring(from, if unclosedToEnd then open else text.length)).result()
+      else loop(close + CommentEnd.length, out ++= text.substring(from, open))
+    loop(0, StringBuilder())
 
   /** `term:definition`, the colon being the first outside a tag. */
   private def definition(text: String): DocBlock =
@@ -214,10 +246,12 @@ object HelpText:
       case (done, part)                             => done :+ part
     }
 
-  /** A module link, a link to a mediawiki.org page (`mw:X`) or, for any other page, its text. */
+  /** A module link, a link to a mediawiki.org page (`mw:X`) or, for any other page, its text; the
+    * target's entities decoded.
+    */
   private def wikiLink(content: String): Inline =
     val bar = content.indexOf('|')
-    val target = (if bar < 0 then content else content.take(bar)).trim.stripPrefix(":")
+    val target = decode((if bar < 0 then content else content.take(bar)).trim).stripPrefix(":")
     val label = if bar < 0 then None else Some(plain(content.drop(bar + 1)).trim)
     val shown = label.filter(_.nonEmpty)
     val colon = target.indexOf(':')
@@ -277,10 +311,38 @@ object HelpText:
         case (Some(_: DocBlock.Item), _: DocBlock.Item) => "\n"
         case _                                          => "\n\n"
       separator + (block match
-        case DocBlock.Paragraph(parts) => render(parts, classOf)
-        case DocBlock.Item(parts)      => "- " + render(parts, classOf))
+        case DocBlock.Paragraph(parts) => notAnItem(render(parts, classOf))
+        case DocBlock.Item(parts)      => ListItem + render(parts, classOf))
     }.mkString
     guard(body)
+
+  /** A list item's marker in a comment. */
+  private val ListItem = "- "
+
+  /** A word that starts a block at the start of a comment line: a bullet (`-`, `+`, `*`), a
+    * Markdown ordered marker (`1.`, `2)`), a Scaladoc one (`a.`, `A.`, `i.`, `I.`), a Markdown
+    * heading (`#` to `######`) or a block quote (`>`, whatever follows it).
+    */
+  private val ListMarkerWord = Pattern.compile("[-+*]|[0-9]{1,9}[.)]|[aAiI]\\.|#{1,6}|>.*")
+
+  /** A paragraph whose first word would read as a list marker (`- ...`, `1. ...`, or the marker
+    * alone) with that word escaped.
+    */
+  private def notAnItem(text: String): String =
+    val space = text.indexOf(' ')
+    val first = if space < 0 then text else text.substring(0, space)
+    lineStart(first) + text.drop(first.length)
+
+  /** A word that would start a list item at the start of a line (`ListMarkerWord`) with its first
+    * character written as a character reference (`&#45;`, `&#49;.`); any other word as it is.
+    * `ScalaText.doc` puts every word that starts a wrapped line through it.
+    */
+  def lineStart(word: String): String =
+    if ListMarkerWord.matcher(word).matches() then s"&#${word.charAt(0).toInt};${word.drop(1)}"
+    else word
+
+  /** A text with its entities decoded (`&amp;` as `&`), the rest as it is. */
+  def decodeEntities(text: String): String = decode(text)
 
   /** A text with every comment terminator and opener broken (`*&#47;`, `&#47;*`): the last pass
     * over a whole comment body, which pieces that are safe one by one can still form when joined.
@@ -301,9 +363,45 @@ object HelpText:
   private def url(target: String): Option[String] =
     val address =
       if target.startsWith(MediaWikiSite + ":") then
-        MediaWikiPages + target.drop(MediaWikiSite.length + 1).replace(' ', '_')
+        MediaWikiPages + percentEncoded(target.drop(MediaWikiSite.length + 1).replace(' ', '_'))
       else target
     externalUrl(address)
+
+  /** A page name percent-encoded for a link address: each run of well-formed escapes that is UTF-8
+    * decoded first (`%20` stays `%20`, `%c3%a9` becomes `%C3%A9`; a run that is not UTF-8 is kept,
+    * in upper case), then each character `SafeUrl` refuses (`(` as `%28`), a `%` (a lone one as
+    * `%25`), a control character and every character outside ASCII encoded as its UTF-8 bytes, and
+    * in a decoded run also the characters that would change the address (`?`, `#`, `&`, `=`, `+`).
+    */
+  private def percentEncoded(page: String): String =
+    val runs = PercentRun.findAllMatchIn(page).toVector
+    val starts = 0 +: runs.map(_.end)
+    val gaps =
+      starts.zip(runs.map(_.start) :+ page.length).map((from, to) => page.substring(from, to))
+    val encodedRuns = runs.map(run => decodedRun(run.matched))
+    gaps.map(encoded(_, Set.empty)).zipAll(encodedRuns, "", "").map(_ + _).mkString
+
+  /** A run of escapes decoded as UTF-8 and encoded again, or as it is, in upper case, if it is not
+    * UTF-8.
+    */
+  private def decodedRun(run: String): String =
+    val bytes = run.split('%').toVector.drop(1).map(h => Integer.parseInt(h, HexRadix).toByte)
+    Try(StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes.toArray)).toString)
+      .fold(_ => run.toUpperCase(Locale.ROOT), encoded(_, AddressChars))
+
+  /** A text with the characters `percentEncoded` names, and those of `also`, percent-encoded. */
+  private def encoded(text: String, also: Set[Int]): String =
+    text.codePoints.toArray.toVector.map { cp =>
+      val char = Character.toString(cp)
+      if cp > AsciiControl && cp < AsciiDelete && cp != '%' && !also(cp) &&
+        !UnsafeInUrl.matcher(char).matches()
+      then char
+      else
+        char
+          .getBytes(StandardCharsets.UTF_8)
+          .map(b => "%%%02X".formatLocal(Locale.ROOT, b & ByteMask))
+          .mkString
+    }.mkString
 
   /** An http or https address that a comment can carry as it is: `None` for any other. */
   def externalUrl(address: String): Option[String] =

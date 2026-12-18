@@ -183,18 +183,35 @@ description or examples and `{path}:{param}` for a parameter's texts. The record
 before it is written:
 
 - an example is left out when an account it names is not a placeholder (`Example`, `ExampleUser`,
-  `Alice`, `Bob`, `FooBot`, `WikiSysop`) or an address of the documentation ranges (RFC 5737,
-  RFC 3849): an account in a parameter of type `user` of its own module, or one that any value of
-  its query or its description names through a user page (`User:{name}`, `User talk:{name}`,
-  `Special:Contributions/{name}`, `Special:EmailUser/{name}`, in any case, with `_`, `+` or
-  percent-encoding for a space); an example `set.json` lists in `excludedExamples` is left out
-  too;
+  `Alice`, `Bob`, `FooBot`, `WikiSysop`) or an address or range inside the documentation blocks
+  (RFC 5737, a /24 or longer; RFC 3849, a /32 or longer): an account in a parameter of type `user`
+  of its own module, or one that any value of its query or its description names through a user
+  page or a link to one (`User:{name}`, `User talk:{name}`; an account's special page with the name
+  as its subpage, `Special:Contributions/{name}`, `Contribs`, `DeletedContributions`,
+  `EmailUser`, `Block`, `Unblock`, `CentralAuth`, `UserRights`, `ListFiles`, `Log/{name}` or
+  `Log/{type}/{name}` (a subpage that is exactly a log type is a type, and outside a wiki link so
+  is one that is a log type up to a space, a `?` or trailing punctuation), or as its `target` or
+  `user`, `Special:Contributions?target={name}`, `&target=`, `wpTarget`, `Special:Log?user=`,
+  before or after the page in one address; any unnamed or numbered argument of a template that
+  links to an account, `{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:`
+  before it, one holding a nested template call failing closed; in any case, with `_`, `+`, a
+  Unicode space or percent-encoding for a space, bidi marks dropped, read again with its HTML
+  comments dropped (an unclosed one to the end) and with their markers alone dropped, and after up to
+  three rounds of decoding its entities, `&#58;`, `&nbsp;`, `&amp;` and the HTML5 names of the
+  characters a name or a link is told by, `&colon;`, `&sol;`, `&ensp;`, and each run of
+  well-formed percent escapes, even beside a malformed `%`; a named reference the filter does not
+  know in a link target, a template call, a URL or an example's query fails closed); an example
+  `set.json` lists in `excludedExamples` is left out too;
 - any other text of the help that names an account so (a description, a note, a value's text)
   makes the crawl fail, naming the help file and the place in it but not the name, before anything
-  is written: the filter is fixed, never the file;
+  is written: the filter is fixed, never the file; `Snapshot.read` runs the same check on every
+  help file it reads, and a help file names every parameter of its module file or none;
 - a parameter recorded as a plain string (`enumsAsString`) keeps no text of its values;
-- the text of a module whose help is under a licence the project cannot carry (`licensetag` not in
-  `HelpFilter.CompatibleLicences`) is left out; its help file keeps the licence and the help links;
+- the text of a module whose help is under a licence the project cannot carry is left out; its
+  help file keeps the licence and the help links. A `licensetag` is compatible when it is an id of
+  `HelpFilter.CompatibleLicences` or an SPDX expression over them (`HelpFilter.compatibleLicence`):
+  `A OR B` when either is, `A AND B` when both are, parentheses grouping, `A WITH {exception}` read
+  as `A`; a tag that is no well-formed expression is not;
 - a licence link on a loopback host (the container's own page) is not kept.
 
 Every example left out is listed in `droppedExamples` as `{path}#{index}` (its position in the

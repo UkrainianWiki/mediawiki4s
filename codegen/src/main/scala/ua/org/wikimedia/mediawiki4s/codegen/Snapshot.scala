@@ -177,7 +177,11 @@ object Snapshot:
       "sourcename",
       "deprecationhelp"
     )
-  private val DroppedParameterKeys = Set("description", "info", "limit")
+
+  /** Parameter keys dropped without a report: help text, the session's limit, and Wikibase's
+    * `allowId` (whether an entity id may stand for a title), which the generator does not read.
+    */
+  private val DroppedParameterKeys = Set("description", "info", "limit", "allowId")
 
   /** The object with every nested object's keys in sorted order; arrays keep their order. */
   private def sorted(value: ujson.Value): ujson.Value = value match
@@ -314,10 +318,21 @@ object Snapshot:
 
   private def printable(text: String): String = Shown(text)
 
-  /** Whether a set of these module sources keeps a module object: its `source` is one of them. */
+  /** Whether a set of these module sources keeps a module object: its `source` is one of them. A
+    * module without a `source` is not kept; one whose `source` is not a string is refused, naming
+    * its file.
+    */
   def keeps(moduleSources: Vector[String]): ujson.Value => Boolean =
     module =>
-      module.objOpt.flatMap(_.get("source")).exists(s => s.strOpt.exists(moduleSources.contains))
+      module.objOpt.flatMap(_.get("source")) match
+        case None                    => false
+        case Some(ujson.Str(source)) => moduleSources.contains(source)
+        case Some(_)                 =>
+          val file = module.objOpt
+            .flatMap(_.get("path"))
+            .collect { case ujson.Str(path) => s"modules/${printable(path)}.json" }
+            .getOrElse("a module without a path")
+          throw IllegalArgumentException(s"$file: the module's source is not a string")
 
   /** Every kept module has a path that is one safe file name, and no two share one. */
   private def validatePaths(paths: Seq[Option[ujson.Value]]): Unit =
@@ -392,10 +407,11 @@ object Snapshot:
     * value keeps its text only when the module as written lists it, so a parameter recorded as a
     * string (`enumsAsString`) keeps none and the help file agrees with the module file. The help
     * then goes through `HelpFilter`, whose drops are the third part; a kept text that still names
-    * an account through a user page (`HelpFilter.accountLink`) is refused, by its file and place.
-    * The kept help is checked against the module as written (`checkHelp`, as `read` checks it), so
-    * replies of the help passes that differ from the module pass (a deploy between them) are
-    * refused, and so is an entry of `excludedExamples` that names no example of the replies.
+    * an account through a user page, an account's special page or an account template
+    * (`HelpFilter.accountLink`) is refused, by its file and place. The kept help is checked against
+    * the module as written (`checkHelp`, as `read` checks it), so replies of the help passes that
+    * differ from the module pass (a deploy between them) are refused, and so is an entry of
+    * `excludedExamples` that names no example of the replies.
     */
   private def helpOf(
       kept: Vector[ujson.Obj],
@@ -419,7 +435,8 @@ object Snapshot:
       HelpFilter.accountLink(filtered).foreach { at =>
         throw IllegalArgumentException(
           s"$file: the text at ${printable(at)} names an account " +
-            "outside the placeholders through a user page; nothing is written (make HelpFilter " +
+            "outside the placeholders through a user page, an account's special page or an " +
+            "account template; nothing is written (make HelpFilter " +
             "drop it, or list the example in excludedExamples, and record again)"
         )
       }
@@ -444,36 +461,46 @@ object Snapshot:
   private val ExampleId = "(.+)#(0|[1-9][0-9]{0,8})".r
 
   /** A help file agrees with its module file: it names each parameter once, only the module's
-    * parameters (plain or templated), and of each only the values the module file records. `at`
-    * names the help file in a message.
+    * parameters (plain or templated), every one of them or none (a module whose text was left out
+    * under its licence), and of each only the values the module file records. `at` names the help
+    * file in a message.
     */
   private def checkHelp(at: String, help: ModuleHelp, module: SnapshotModule): Unit =
+    helpDisagreement(help, module).foreach(problem =>
+      throw IllegalArgumentException(s"$at: $problem")
+    )
+
+  /** What makes a help disagree with its module file (see `checkHelp`), the first found; `None`
+    * when it agrees.
+    */
+  private[codegen] def helpDisagreement(help: ModuleHelp, module: SnapshotModule): Option[String] =
     val moduleFile = s"modules/${printable(module.path)}.json"
-    val parameters = (module.parameters ++ module.templated).map(p => p.name -> p).toMap
-    help.parameters
-      .map((name, _) => name)
+    val all = module.parameters ++ module.templated
+    val parameters = all.map(p => p.name -> p).toMap
+    val named = help.parameters.map((name, _) => name)
+    val twice = named
       .groupBy(identity)
       .collect { case (name, list) if list.size > 1 => name }
       .toVector
       .sorted
       .headOption
-      .foreach { name =>
-        throw IllegalArgumentException(s"$at: names parameter ${Shown.quoted(name)} more than once")
+      .map(name => s"names parameter ${Shown.quoted(name)} more than once")
+    def unknown = help.parameters.iterator
+      .flatMap { (pname, text) =>
+        parameters.get(pname) match
+          case None            => Some(s"parameter ${Shown.quoted(pname)} is not in $moduleFile")
+          case Some(parameter) =>
+            text.values.collectFirst {
+              case (value, _) if !parameter.values.contains(value) =>
+                s"value ${Shown.quoted(value)} of ${Shown.quoted(pname)} is not in $moduleFile"
+            }
       }
-    help.parameters.foreach { (pname, text) =>
-      val parameter = parameters.getOrElse(
-        pname,
-        throw IllegalArgumentException(
-          s"$at: parameter ${Shown.quoted(pname)} is not in $moduleFile"
-        )
-      )
-      text.values.foreach { (value, _) =>
-        if !parameter.values.contains(value) then
-          throw IllegalArgumentException(
-            s"$at: value ${Shown.quoted(value)} of ${Shown.quoted(pname)} is not in $moduleFile"
-          )
-      }
-    }
+      .nextOption()
+    def leftOut = Option
+      .when(named.nonEmpty)(all.map(_.name).find(name => !named.contains(name)))
+      .flatten
+      .map(name => s"leaves out parameter ${Shown.quoted(name)} of $moduleFile")
+    twice.orElse(unknown).orElse(leftOut)
 
   /** Writes modules, their help files and the manifest; returns true when a file was written or
     * removed. `help` holds the replies of every module the set keeps (it may hold others, of
@@ -732,8 +759,10 @@ object Snapshot:
 
   /** The help files of a set, each checked against its module file: its path is its file name and a
     * module's, and it names only that module's parameters, each once, and their values
-    * (`checkHelp`, which `write` runs on the help it writes). With `help` in the manifest every
-    * module has one; without it there is none.
+    * (`checkHelp`, which `write` runs on the help it writes), and none of its texts names an
+    * account outside the placeholders (`HelpFilter.accountLink`) nor holds an example the recording
+    * drops for naming one (`HelpFilter.examplesNamingAccounts`), each refused by its place, never
+    * by the name. With `help` in the manifest every module has one; without it there is none.
     */
   private def readHelp(
       directory: Path,
@@ -756,6 +785,16 @@ object Snapshot:
       val module =
         byPath.getOrElse(help.path, throw IllegalArgumentException(s"$at: no module file"))
       checkHelp(at, help, module)
+      val users =
+        module.parameters.filter(_.typeName == HelpFilter.UserType).map(module.prefix + _.name)
+      val places = HelpFilter.accountLink(help).toVector ++
+        HelpFilter.examplesNamingAccounts(help, users.toSet).map(i => s"/examples/$i")
+      places.headOption.foreach { place =>
+        throw IllegalArgumentException(
+          s"$at: the text at ${printable(place)} names an account outside the placeholders; " +
+            "a help file is never edited by hand (make HelpFilter drop it and record again)"
+        )
+      }
       help.path -> help
     }.toMap
     if manifest.help then

@@ -9,6 +9,7 @@ import java.util.regex.Pattern
 
 import scala.annotation.nowarn
 import scala.annotation.tailrec
+import scala.jdk.CollectionConverters.*
 
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.apidocs.ApiDocs
@@ -25,7 +26,8 @@ import ua.org.wikimedia.mediawiki4s.apidocs.SnippetOptions
   * each against its query.
   *
   * `sbt generateModules` runs it after the generator has written the docs resources, then formats
-  * the sources. A file is written only when its content changed; no other file is removed.
+  * the sources. A file is written only when its content changed; the file of a set no longer
+  * written (`{Name}Examples.scala` with the generated-file header) is removed, and no other file.
   */
 object WriteExamples:
 
@@ -69,8 +71,11 @@ object WriteExamples:
     val docs = ApiDocs()
     val files = ApiDocs.Sets.map(set => s"${objectName(set)}$Extension" -> source(set, docs))
     val written = write(Directory, files)
+    val removed = removeStale(Directory, files.map((name, _) => name).toSet)
     // The command line's edge, the only place it prints.
-    println(s"examples: ${written.size} files written") // scalafix:ok DisableSyntax.println
+    println( // scalafix:ok DisableSyntax.println
+      s"examples: ${written.size} files written, ${removed.size} removed"
+    )
 
   /** The object of a set: its name camel-cased at `-`, then `Examples` (`core`: `CoreExamples`). */
   def objectName(set: String): String =
@@ -177,11 +182,35 @@ object WriteExamples:
         Some(path)
     }
 
+  /** Removes from `directory` each generated examples file (`{Name}Examples.scala` that starts with
+    * `Header`) whose name is not in `kept`: the file of a set no longer written. Gives the files
+    * removed, by name; nothing when the directory is missing.
+    */
+  def removeStale(directory: Path, kept: Set[String]): Vector[Path] =
+    if !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS) then Vector.empty
+    else
+      val stream = Files.list(directory)
+      val present =
+        try stream.iterator().asScala.toVector
+        finally stream.close()
+      val stale = present
+        .filter { path =>
+          val name = path.getFileName.toString
+          name.endsWith(Suffix + Extension) && !kept.contains(name) &&
+          Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) &&
+          String(Files.readAllBytes(path), StandardCharsets.UTF_8).startsWith(Header)
+        }
+        .sortBy(_.getFileName.toString)
+      stale.foreach(Files.delete)
+      stale
+
   /** Whether two sources are the same code but for their layout: the same characters outside
-    * comments but whitespace, the same string literals (`"…"`, escapes read) with every character,
-    * and the same comments but whitespace (a line comment still ends its line) and the `*` of a
-    * block comment's lines. The formatter changes no more than that in a file this object writes,
-    * so a file it formatted is not written again.
+    * comments, a run of whitespace counting as one space where it separates two tokens that would
+    * otherwise join (two of a name's characters, a quote included, or two of an operator's) and as
+    * nothing elsewhere; the same string literals (`"…"`, escapes read) with every character; and
+    * the same comments, each run of whitespace and of the `*` of a block comment's lines counting
+    * as one space inside the comment (a line comment still ends its line). The formatter changes no
+    * more than that in a file this object writes, so a file it formatted is not written again.
     */
   def sameCode(a: String, b: String): Boolean = code(a) == code(b)
 
@@ -199,39 +228,64 @@ object WriteExamples:
   private val BlockCommentStart = "/*"
   private val BlockCommentEnd = "*/"
 
-  /** A source as `sameCode` compares it. */
+  /** The characters of an operator, which a space keeps apart from another operator. */
+  private val OperatorChars = "!#%&*+-/:<=>?@\\^|~"
+
+  /** Whether two characters would join into one token without a space between them. */
+  private def join(a: Char, b: Char): Boolean =
+    def word(c: Char) = c.isLetterOrDigit || c == '_' || c == '`' || c == Quote
+    def operator(c: Char) = OperatorChars.contains(c)
+    (word(a) && word(b)) || (operator(a) && operator(b))
+
+  /** A source as `sameCode` compares it. `gap` is whether whitespace was passed since the last
+    * character written; `content` is where the current comment's text starts in the output.
+    */
   private def code(text: String): String =
     val out = StringBuilder()
-    @tailrec def loop(at: Int, state: Lexer): Unit =
+    def put(c: Char, gap: Boolean, inComment: Boolean, content: Int): Unit =
+      val space =
+        if inComment then gap && out.length > content
+        else gap && out.nonEmpty && join(out.last, c)
+      if space then out.append(' ')
+      out.append(c)
+    @tailrec def loop(at: Int, state: Lexer, gap: Boolean, content: Int): Unit =
       if at < text.length then
         val c = text.charAt(at)
         state match
           case Lexer.Literal if c == Backslash && at + EscapeLength <= text.length =>
             out.append(text.substring(at, at + EscapeLength))
-            loop(at + EscapeLength, state)
+            loop(at + EscapeLength, state, gap = false, content)
           case Lexer.Literal =>
             out.append(c)
-            loop(at + 1, if c == Quote then Lexer.Code else state)
+            loop(at + 1, if c == Quote then Lexer.Code else state, gap = false, content)
           case Lexer.LineComment if c == NewLine =>
             out.append(c)
-            loop(at + 1, Lexer.Code)
+            loop(at + 1, Lexer.Code, gap = false, content)
+          case Lexer.LineComment if c.isWhitespace =>
+            loop(at + 1, state, gap = true, content)
           case Lexer.LineComment =>
-            if !c.isWhitespace then out.append(c)
-            loop(at + 1, state)
+            put(c, gap, inComment = true, content)
+            loop(at + 1, state, gap = false, content)
           case Lexer.BlockComment if text.startsWith(BlockCommentEnd, at) =>
             out.append(BlockCommentEnd)
-            loop(at + BlockCommentEnd.length, Lexer.Code)
+            loop(at + BlockCommentEnd.length, Lexer.Code, gap = false, content)
+          case Lexer.BlockComment if c.isWhitespace || c == Star =>
+            loop(at + 1, state, gap = true, content)
           case Lexer.BlockComment =>
-            if !c.isWhitespace && c != Star then out.append(c)
-            loop(at + 1, state)
+            put(c, gap, inComment = true, content)
+            loop(at + 1, state, gap = false, content)
           case Lexer.Code if text.startsWith(LineCommentStart, at) =>
-            out.append(LineCommentStart)
-            loop(at + LineCommentStart.length, Lexer.LineComment)
+            put(LineCommentStart.head, gap, inComment = false, content)
+            out.append(LineCommentStart.tail)
+            loop(at + LineCommentStart.length, Lexer.LineComment, gap = false, out.length)
           case Lexer.Code if text.startsWith(BlockCommentStart, at) =>
-            out.append(BlockCommentStart)
-            loop(at + BlockCommentStart.length, Lexer.BlockComment)
+            put(BlockCommentStart.head, gap, inComment = false, content)
+            out.append(BlockCommentStart.tail)
+            loop(at + BlockCommentStart.length, Lexer.BlockComment, gap = false, out.length)
+          case Lexer.Code if c.isWhitespace =>
+            loop(at + 1, state, gap = true, content)
           case Lexer.Code =>
-            if !c.isWhitespace then out.append(c)
-            loop(at + 1, if c == Quote then Lexer.Literal else state)
-    loop(0, Lexer.Code)
+            put(c, gap, inComment = false, content)
+            loop(at + 1, if c == Quote then Lexer.Literal else state, gap = false, content)
+    loop(0, Lexer.Code, gap = false, 0)
     out.result()

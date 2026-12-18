@@ -167,6 +167,18 @@ class HelpSpec extends AnyFlatSpec with Matchers:
       include("other"))
   }
 
+  it should "refuse an info item without a name, naming the help file and the item" in {
+    for side <- Vector("raw", "wikitext") do
+      val reply = replyOf("query+revisions")
+      val module = if side == "raw" then reply.raw else reply.wikitext
+      parameter(module, "limit")("info")(0).obj.remove("name"): Unit
+      val message = intercept[IllegalArgumentException](fromRaw(reply)).getMessage
+      withClue(side) {
+        message should (include("help/query+revisions.json") and include("\"limit\"") and
+          include(s"info item 0 of the $side reply") and include("no name"))
+      }
+  }
+
   it should "give the parameters, templated ones included, in the module's order" in {
     val (help, _) = fromRaw(replyOf("query+revisions"))
     help.parameters.map((name, _) => name) shouldBe
@@ -363,7 +375,33 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     dropped shouldBe Vector("query+users#0", "query+users#1")
   }
 
-  it should "read percent encoding, plus and the unit separator of a multi value" in {
+  "isDocumentationAddress" should "take a range only when it lies inside a documentation block" in {
+    val inside = Vector(
+      "192.0.2.0/24",
+      "198.51.100.128/25",
+      "203.0.113.7/32",
+      "192.0.2.1",
+      "2001:db8::/32",
+      "2001:db8:1::/48",
+      "2001:db8::1/128",
+      "2001:db8::1"
+    )
+    val outside = Vector(
+      "192.0.2.0/8",
+      "198.51.100.0/23",
+      "192.0.2.0/0",
+      "192.0.2.0/33",
+      "2001:db8::/16",
+      "2001:db8::/31",
+      "2001:db8::/129",
+      "192.0.3.0/24",
+      "2001:db9::/32"
+    )
+    inside.foreach(a => withClue(a)(HelpFilter.isDocumentationAddress(a) shouldBe true))
+    outside.foreach(a => withClue(a)(HelpFilter.isDocumentationAddress(a) shouldBe false))
+  }
+
+  "HelpFilter" should "read percent encoding, plus and the unit separator of a multi value" in {
     val queries = Vector(
       "ususers=Example%7CSome%20Name",
       "ususers=Bob&ususers=Some+Name",
@@ -430,6 +468,55 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  "compatibleLicence" should "read compound SPDX expressions" in {
+    val compatible = Vector(
+      "MIT",
+      "GPL-2.0-or-later OR CC-BY-SA-4.0",
+      "CC-BY-SA-4.0 OR MIT",
+      "MIT AND Apache-2.0",
+      "(MIT OR CC-BY-SA-4.0) AND GPL-2.0-or-later",
+      "GPL-2.0-or-later WITH Classpath-exception-2.0",
+      "Apache-2.0 WITH LLVM-exception OR CC-BY-SA-4.0",
+      "MIT AND (Apache-2.0 OR CC-BY-NC-4.0)",
+      " ( MIT ) ",
+      "DocumentRef-spdx-doc:LicenseRef-example OR MIT",
+      "GPL-2.0+ OR MIT"
+    )
+    val incompatible = Vector(
+      "CC-BY-SA-4.0",
+      "MIT AND CC-BY-SA-4.0",
+      "CC-BY-SA-4.0 OR CC-BY-NC-4.0",
+      "(MIT OR CC-BY-SA-4.0) AND CC-BY-NC-4.0",
+      "CC-BY-SA-4.0 WITH Classpath-exception-2.0",
+      "MIT WITH",
+      "MIT OR",
+      "(MIT",
+      "MIT)",
+      "MIT MIT",
+      "WITH MIT",
+      "MIT AND AND Apache-2.0",
+      "(MIT OR CC-BY-SA-4.0) WITH LLVM-exception",
+      "MIT OR !",
+      "MIT WITH !",
+      "M!T OR MIT",
+      "MIT OR :LicenseRef-x",
+      "",
+      "()"
+    )
+    compatible.foreach(t => withClue(t)(HelpFilter.compatibleLicence(t) shouldBe true))
+    incompatible.foreach(t => withClue(t)(HelpFilter.compatibleLicence(t) shouldBe false))
+  }
+
+  it should "keep the text of a module under a compound compatible licence" in {
+    val (kept, dropped) = HelpFilter(
+      usersModule,
+      helpWithExamples("query+users", "MIT OR CC-BY-SA-4.0"),
+      filterConfig
+    )
+    kept.description should not be empty
+    dropped shouldBe empty
+  }
+
   private val optionsModule = moduleOf("options", "", "optionname" -> "string")
 
   private def optionsHelp(queries: String*): ModuleHelp =
@@ -475,6 +562,213 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     val (kept, dropped) = HelpFilter(optionsModule, help, filterConfig)
     kept.examples.map(_.query) shouldBe Vector("optionname=x")
     dropped shouldBe Vector("options#0", "options#1")
+  }
+
+  it should "find an account named through a contributions target, an alias or a template" in {
+    val named = Vector(
+      "Special:Contributions?target=SomeRealName",
+      "index.php?title=Special:Contributions&target=SomeRealName",
+      "title=Special:Contributions&limit=5&target=Some+Real+Name",
+      "[[Special:Contribs/SomeRealName]]",
+      "Special:DeletedContributions/SomeRealName",
+      "special:block/SomeRealName",
+      "Special:Block?wpTarget=SomeRealName",
+      "[[Special:CentralAuth/SomeRealName|global]]",
+      "{{user|SomeRealName}}",
+      "{{ User link | SomeRealName }}",
+      "{{u|SomeRealName}}",
+      "{{ping|SomeRealName}}",
+      "{{Template:Userlinks|1=SomeRealName}}",
+      "[[User\u00a0talk:SomeRealName]]",
+      "User\u2009talk:SomeRealName",
+      "User\u3000:SomeRealName",
+      "100% sure: User%3ASomeRealName",
+      "50%: Special%3AContribs%2FSomeRealName"
+    )
+    val placeholders = Vector(
+      "Special:Contributions?target=Example",
+      "title=Special:Contributions&target=192.0.2.7",
+      "Special:Block/198.51.100.0/24",
+      "{{user|Alice}}",
+      "{{u|1=WikiSysop}}",
+      "[[User\u00a0talk:Example]]",
+      "User:Example\u00a0",
+      "{{user}}",
+      "{{username}}",
+      "{{userbox|border=1}}",
+      "Special:ContributionsX/SomeRealName",
+      "100% sure, no account"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
+  it should "find an account named through entities, double escapes, bidi marks or more pages" in {
+    val named = Vector(
+      "[[User&#58;SomeRealName]]",
+      "[[User&#x3A;SomeRealName]]",
+      "[[User&nbsp;talk:SomeRealName]]",
+      "title=Special:Contributions&amp;target=SomeRealName",
+      "User&#37;3ASomeRealName",
+      "User%26%2358%3BSomeRealName",
+      "User%253ASomeRealName",
+      "Special%25253AContribs%25252FSomeRealName",
+      "User\u200e:SomeRealName",
+      "[[User\u202b talk\u202c:SomeRealName]]",
+      "User&#8206;:SomeRealName",
+      "User%E2%80%8F:SomeRealName",
+      "User\u180etalk:SomeRealName",
+      "Special:Log/SomeRealName",
+      "[[Special:UserRights/SomeRealName]]",
+      "Special:ListFiles/SomeRealName",
+      "special:unblock/SomeRealName",
+      "index.php?target=SomeRealName&title=Special:Contributions",
+      "target=Some+Real+Name&limit=5&title=Special:DeletedContributions",
+      "{{ping|Example|SomeRealName}}",
+      "{{reply to|Alice|Bob|SomeRealName}}",
+      "{{ping|Example|2=SomeRealName}}",
+      "{{subst:u|SomeRealName}}",
+      "{{ safesubst: user links | SomeRealName }}",
+      "{{SUBST:Template:ping|SomeRealName}}"
+    )
+    val placeholders = Vector(
+      "[[User&#58;Example]]",
+      "[[User&nbsp;talk:Alice]]",
+      "title=Special:Contributions&amp;target=Example",
+      "User%253AExample",
+      "User\u200e:Example",
+      "Special:Log/Example",
+      "Special:Unblock/192.0.2.7",
+      "index.php?target=Example&title=Special:Contributions",
+      "target=SomeRealName&title=Special:ContributionsX",
+      "target=SomeRealName\nSpecial:Contributions on another line",
+      "{{ping|Example}}",
+      "{{ping|Example|Bob}}",
+      "{{subst:u|Example}}",
+      "{{subst:userbox|border=1}}",
+      "100%25 sure, no account"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
+  it should "find an account named through any HTML5 entity, a user parameter or a log subpage" in {
+    val named = Vector(
+      "[[User&colon;SomeRealName]]",
+      "[[User&ensp;talk:SomeRealName]]",
+      "[[User&lowbar;talk:SomeRealName]]",
+      "[[Special:Contributions&sol;SomeRealName]]",
+      "[[User&ThickSpace;talk:SomeRealName]]",
+      "[[User&emsp13;talk&Colon;SomeRealName]]",
+      "User&percnt;3ASomeRealName",
+      "[[Special:Log?user=SomeRealName]]",
+      "Special:ListFiles?limit=5&user=SomeRealName",
+      "Special:UserRights?user=SomeRealName",
+      "Special:DeletedContributions?user=SomeRealName",
+      "user=SomeRealName&title=Special:Log",
+      "Special:Log/block/SomeRealName",
+      "Special:Log/Block",
+      "Special:Log/blocks",
+      "Special:Log/ block",
+      "Special:Log//SomeRealName",
+      "Special:Log/SomeRealName/block",
+      "Special:Log/Example/SomeRealName",
+      "{{ping|{{!}}|SomeRealName}}",
+      "{{ping|Example|{{!}}}}",
+      "[[Help&spades;x]]",
+      "{{ping|Example&spades;}}",
+      "see https://example.org/wiki/Help&spades;x"
+    )
+    val placeholders = Vector(
+      "[[User&colon;Example]]",
+      "[[User&ensp;talk:Alice]]",
+      "Special:Log/block",
+      "Special:Log/delete",
+      "Special:Log/abusefilter",
+      "Special:Log/*",
+      "Special:Log/all",
+      "Special:Log/block/Example",
+      "Special:Log?user=Example",
+      "Special:Log?type=block&page=Main_Page",
+      "Special:ListFiles?user=192.0.2.7",
+      "a &spades; b in plain text",
+      "[[Help:Contents|a &spades; b]]",
+      "&lt;b&gt; and [[Help:A&amp;B]]",
+      "{{!}} and {{ping|Example}}"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
+  it should "find an account behind a comment, and read a log type at the end of an address" in {
+    val named = Vector(
+      "[[User<!-- x -->:SomeRealName]]",
+      "[[User:Example<!-- -->SomeRealName]]",
+      "[[User:Example<!--SomeRealName]]",
+      "[[Special:Log/block for SomeRealName]]",
+      "see Special:Log/block/SomeRealName for details",
+      "https://example.org/wiki/Special:Log/block/SomeRealName?limit=5",
+      "https://example.org/wiki/Special:Log/block_SomeRealName",
+      "https://example.org/wiki/Special:Log/Example_SomeRealName",
+      "Special_:Log/block_SomeRealName",
+      "listed at Special:Log/SomeRealName."
+    )
+    val placeholders = Vector(
+      "[[User<!-- x -->:Example]]",
+      "see Special:Log/block for details",
+      "listed at Special:Log/delete.",
+      "https://example.org/wiki/Special:Log/block?limit=5",
+      "(Special:Log/move)",
+      "<!-- a note --> [[User:Example]]"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
+  it should "read a documentation range whole and an account after decoding it" in {
+    val named = Vector(
+      "Special:Block/198.51.100.0/23",
+      "Special:Block?wpTarget=192.0.2.0/23",
+      "wpTarget=192.0.2.0/16&title=Special:Block",
+      "{{u|2001:db8::/31}}",
+      "Special:Log/block/192.0.2.0/23",
+      "{{ping|Some&#82;ealName}}",
+      "[[User:Some&#x52;ealName]]",
+      "[[User:Example&spades;]]"
+    )
+    val placeholders = Vector(
+      "Special:Block/198.51.100.0/24",
+      "Special:Contributions/192.0.2.0/28",
+      "Special:Block?wpTarget=2001:db8::/48",
+      "User:Example/sub",
+      "{{ping|Ex&#97;mple}}",
+      "[[User:Ex&#97;mple]]",
+      "[[User:Ex%61mple]]"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
+  it should "read a log subpage of spaces or a query as naming no account" in {
+    for text <- Vector("see Special:Log/ ", "Special:Log/?", "Special:Log/", "Special:Log/ ?x")
+    do withClue(text)(HelpFilter.namesAccount(text) shouldBe false)
+    HelpFilter.namesAccount("Special:Log/?user=SomeRealName") shouldBe true
+    HelpFilter.namesAccount("Special:Contributions/Example?target=SomeRealName") shouldBe true
+  }
+
+  it should "read a link opener before many log pages in linear time" in {
+    val text = "x " * 50000 + "[[Special:Log/block]] " * 4000
+    HelpFilter.namesAccount(text) shouldBe false
+  }
+
+  it should "drop an example whose query holds an entity the filter does not know" in {
+    val (kept, dropped) = HelpFilter(
+      optionsModule,
+      optionsHelp("optionvalue=Help&spades;x", "optionvalue=a&amp;b", "optionvalue=plain"),
+      filterConfig
+    )
+    kept.examples.map(_.query) shouldBe Vector("optionvalue=a&amp;b", "optionvalue=plain")
+    dropped shouldBe Vector("options#0")
   }
 
   it should "give the location of another text that names an account, without the name" in {

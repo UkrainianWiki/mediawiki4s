@@ -5,8 +5,9 @@ import java.util.Locale
 /** The Scala identifier rules, over the language-neutral `Words`. */
 object Naming:
 
-  /** Scala 3 hard keywords, with `macro` and `this`, which Scala 3 also reserves: a name that is
-    * one is written in backticks.
+  /** The words the Scala 3 scanner reads as keywords wherever they stand: the hard keywords, with
+    * `forSome`, `macro` and `this`, which the 3.9 parser also rejects as a name. A name that is one
+    * is written in backticks. The soft keywords are names (`using` aside, see `argument`).
     */
   val HardKeywords: Set[String] = Set(
     "abstract",
@@ -23,6 +24,7 @@ object Naming:
     "final",
     "finally",
     "for",
+    "forSome",
     "given",
     "if",
     "implicit",

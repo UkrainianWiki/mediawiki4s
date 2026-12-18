@@ -57,7 +57,8 @@ final class AllDeletedRevisionsParams private (
   def slotsAll(): AllDeletedRevisionsParams = withParam("adrslots", ParamValue.Single("*"))
 
   /** Limit how many revisions will be returned. If `adrprop=content`, `adrprop=parsetree`,
-    * `adrdiffto` or `adrdifftotext` is used, the limit is 50. If `adrparse` is used, the limit is 1.
+    * `adrdiffto` or `adrdifftotext` is used, the limit is 50. If `adrparse` is used, the limit is
+    * &#49;.
     *
     * `adrlimit`: limit; from 1 to 500 (5000 with `apihighlimits`).
     */
@@ -96,7 +97,8 @@ final class AllDeletedRevisionsParams private (
     if on then withParam("adrgeneratexml", ParamValue.Flag) else without("adrgeneratexml")
 
   /** Use `[[Special:ApiHelp/parse|action=parse]]` instead. Parse revision content (requires
-    * `adrprop=content`). For performance reasons, if this option is used, `adrlimit` is enforced to 1.
+    * `adrprop=content`). For performance reasons, if this option is used, `adrlimit` is enforced to
+    * &#49;.
     *
     * `adrparse`: boolean.
     */

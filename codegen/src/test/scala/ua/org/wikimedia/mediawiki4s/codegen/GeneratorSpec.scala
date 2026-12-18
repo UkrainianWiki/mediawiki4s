@@ -53,6 +53,25 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
     g.main("SamplesParams.scala") should include regex "/\\*\\* Only the id\\. \\*/\\n\\s+case Ids"
   }
 
+  it should "link a module of another set through the classes it is given, qualified" in {
+    val help = sample.help("query+samples")
+    val linking = help.copy(description =
+      Some(HelpEntry("See [[Special:ApiHelp/query+elsewhere|elsewhere]].", Vector.empty))
+    )
+    val set = sample.copy(help = sample.help + ("query+samples" -> linking))
+    Generator.generate(set, names, open).main("SamplesParams.scala") should
+      include("/** See `query+elsewhere`.")
+    val linked = Map("query+elsewhere" -> "example.core.ElsewhereParams")
+    Generator.generate(set, names, open, linked).main("SamplesParams.scala") should
+      include("/** See [[example.core.ElsewhereParams]].")
+  }
+
+  "links" should "name each generated module's class with the set's package" in {
+    val links = Generator.links(sample, names, open)
+    links("query+samples") shouldBe s"${sample.config.pkg}.SamplesParams"
+    links.keySet should not contain "json"
+  }
+
   it should "render a set without help exactly as before" in {
     val bare = Generator.generate(sample.copy(help = Map.empty), names, open)
     Vector("SamplesParams", "SampleeditParams", "OldlistParams").foreach { name =>

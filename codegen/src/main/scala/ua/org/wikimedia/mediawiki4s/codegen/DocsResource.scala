@@ -102,10 +102,11 @@ object DocsResource:
     val api = p.api
     def number(key: String, value: Option[Long]): (String, ujson.Value) =
       key -> value.fold[ujson.Value](ujson.Null) { n =>
-        if n.abs > MaxExact then
+        // Not `n.abs`: `Long.MinValue.abs` is negative.
+        if n > MaxExact || n < -MaxExact then
           throw GenerationError(
-            s"${model.path}: parameter ${Naming.stringLiteral(api.name)}: $key $n is too large " +
-              "for the docs resource"
+            s"${model.path}: parameter ${Naming.stringLiteral(api.name)}: $key $n is out of the " +
+              "range the docs resource holds exactly"
           )
         ujson.Num(n.toDouble)
       }

@@ -22,8 +22,20 @@ object Generator:
   private val NoWarn = "@nowarn(\"cat=deprecation\")"
   private val NoWarnImport = "import scala.annotation.nowarn"
 
-  /** File name to content for one set. Pure: no file is read or written. */
+  /** File name to content for one set, whose help links only to its own modules. */
   def generate(set: SnapshotSet, names: ModuleNames, open: OpenEnums): Generated =
+    generate(set, names, open, Map.empty)
+
+  /** File name to content for one set. Pure: no file is read or written. A link of the help to a
+    * module of the set is a link to its class; to a module of `linked` (path to a qualified class
+    * name, the core set's for a pack), a link to that class; to any other, a code span.
+    */
+  def generate(
+      set: SnapshotSet,
+      names: ModuleNames,
+      open: OpenEnums,
+      linked: Map[String, String]
+  ): Generated =
     val config = set.config
     val models =
       set.modules
@@ -34,7 +46,16 @@ object Generator:
     else
       val classes = classNames(models, names)
       val rendered = models.map(m =>
-        RenderedModule(m, Renderer.render(config.name, config.pkg, m, names, classes.get))
+        RenderedModule(
+          m,
+          Renderer.render(
+            config.name,
+            config.pkg,
+            m,
+            names,
+            p => classes.get(p).orElse(linked.get(p))
+          )
+        )
       )
       val registry = config.registry
       if !Naming.isIdentifier(registry) then
@@ -67,6 +88,13 @@ object Generator:
       val docs =
         config.docsOutput.map(_ => DocsResource.render(set, models, rendered.map(_.output)))
       Generated(main, test, warnings, docs)
+
+  /** The qualified class (`{package}.{Class}`) of each generated module of a set, by path: what a
+    * link to it from the help of another set becomes.
+    */
+  def links(set: SnapshotSet, names: ModuleNames, open: OpenEnums): Map[String, String] =
+    val models = set.modules.filter(ApiModel.isGenerated).map(ApiModel.module(_, open))
+    classNames(models, names).map((path, cls) => path -> s"${set.config.pkg}.$cls")
 
   /** The class of each module, by path: what a link of the help to a module of the set becomes. */
   def classNames(models: Vector[ApiModule], names: ModuleNames): Map[String, String] =

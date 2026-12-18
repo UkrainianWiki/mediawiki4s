@@ -59,6 +59,11 @@
       "values": []
     },
     {
+      "info": [],
+      "name": "pageid",
+      "values": []
+    },
+    {
       "description": {
         "messages": [
           {
@@ -70,6 +75,11 @@
       },
       "info": [],
       "name": "namespace",
+      "values": []
+    },
+    {
+      "info": [],
+      "name": "type",
       "values": []
     },
     {
@@ -87,6 +97,11 @@
       "values": []
     },
     {
+      "info": [],
+      "name": "start",
+      "values": []
+    },
+    {
       "description": {
         "messages": [
           {
@@ -98,6 +113,46 @@
       },
       "info": [],
       "name": "export",
+      "values": []
+    },
+    {
+      "info": [],
+      "name": "show",
+      "values": []
+    },
+    {
+      "info": [],
+      "name": "format",
+      "values": []
+    },
+    {
+      "info": [],
+      "name": "contentmodel",
+      "values": []
+    },
+    {
+      "info": [],
+      "name": "tags",
+      "values": []
+    },
+    {
+      "info": [],
+      "name": "offset-dir",
+      "values": []
+    },
+    {
+      "info": [],
+      "name": "wait",
+      "values": []
+    },
+    {
+      "info": [],
+      "name": "user",
+      "values": []
+    },
+    {
+      "info": [],
+      "name": "oldkey",
       "values": []
     },
     {
