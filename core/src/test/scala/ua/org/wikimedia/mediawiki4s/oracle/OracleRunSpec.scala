@@ -1,6 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.oracle
 
+import java.nio.file.{Files, Path}
 import java.time.Instant
+import java.util.Comparator
+
+import scala.concurrent.duration.DurationInt
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -360,4 +364,52 @@ class OracleRunSpec extends AnyFlatSpec with Matchers:
     val stale = OracleRun.stale(Seq(entry), Seq(run))
     stale shouldBe Vector(Finding.Stale(entry))
     OracleRun.verdict(Seq(run), stale).failing should contain(Finding.Stale(entry))
+  }
+
+  "OracleRun.outcome" should "judge each module, then find the stale entries of both tables and count the rows per state" in {
+    val entry = Accepted.Unread(Module, "query.users[].gone", "a reason")
+    val came = ExpectedRefusal(Module, Reader.Sysop, Shape.AllValues, "permissiondenied", "a")
+    val never = came.copy(reader = Reader.Suppressor)
+    val refusal = Refusal(Module, Reader.Sysop, Shape.AllValues, allRequest, "permissiondenied")
+    val observation = Observation(Vector(anonymousUnit, anonymousAll), Vector(refusal))
+    val states = Vector(Visible, StateId("lost"))
+    val outcome = OracleRun.outcome(
+      Vector(module -> observation),
+      seeded,
+      Seq(entry),
+      Seq(came, never),
+      states
+    )
+    val run =
+      OracleRun.judge(module, Vector(edits), observation, seeded, Seq(entry), Seq(came, never))
+    outcome shouldBe OracleRun.Outcome(
+      Vector(run),
+      Vector(Finding.Stale(entry), Finding.StaleRefusal(never)),
+      Vector(Visible -> 2, StateId("lost") -> 0)
+    )
+  }
+
+  "OracleRun.report" should "write the runs' facts, verdict, refusals and rows per state" in {
+    val temp = Files.createTempDirectory("oracle-run")
+    try
+      val dir = Files.createDirectory(temp.resolve("response-oracle"))
+      val refusal = Refusal(Module, Reader.Sysop, Shape.AllValues, allRequest, "permissiondenied")
+      val outcome = OracleRun.outcome(
+        Vector(module -> Observation(Vector(anonymousUnit), Vector(refusal))),
+        seeded,
+        Seq.empty,
+        Seq.empty,
+        Vector(Visible)
+      )
+      OracleRun.report(dir, outcome, Timings(1.second, 2.seconds, 3.seconds))
+      val summary = Files.readString(dir.resolve(Report.Summary))
+      val failing = OracleRun.verdict(outcome.runs, outcome.stale).failing
+      summary should include(s"## Failing findings (${failing.size})")
+      summary should include("## Refusals (1)")
+      summary should include("## Rows per state (1)")
+      summary should include(s"- ${Visible.name}: 1")
+    finally
+      val stream = Files.walk(temp)
+      try stream.sorted(Comparator.reverseOrder[Path]()).forEach(Files.delete(_))
+      finally stream.close()
   }
