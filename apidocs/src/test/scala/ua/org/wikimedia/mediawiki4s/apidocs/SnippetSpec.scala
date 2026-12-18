@@ -92,6 +92,14 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     unknown should include("ParamValue.Multi(Seq(\"<redacted>\"))")
   }
 
+  it should "not end a comment's first sentence at e.g." in {
+    val explain = ApiDocs(Vector("explain", "core"))
+    val request = ApiRequest("query", "list" -> Single("examplelist"), "excount" -> Single("3"))
+    val code = Snippet.render(request, explain, on)
+    code should include(".count(3L) // How many to list, e.g. Ten or fewer.\n")
+    code should not include "The rest"
+  }
+
   it should "write a one-module action" in {
     Snippet.render(
       "opensearch",
