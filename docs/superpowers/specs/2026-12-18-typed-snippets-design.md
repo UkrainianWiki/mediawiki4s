@@ -70,7 +70,7 @@ The owner asked for this ("having selected too would be good"). The choices made
 - for a selection binding: its named selections as values (`"ids" -> Revisions.ids`, …), and its `default` where it has one;
 - the entry form a request maps to (`B(params)`, `B(fields, params)`, and which one when the module needs a target);
 - **what the binding adds by itself**: the parameters it always sends that a request may lack, each with its value or rule (`BindingSupport.sized`'s `{prefix}limit=max`; `{prefix}slots=main` with content; `UserInfo`'s `uiprop=groups|rights|ratelimits`; `SiteInfo`'s fixed `siprop`; the explicit prop value of a default selection, such as `Search`'s `srprop`);
-- **what the binding can read**: the conditions on a request's parameters under which its decoder reads the answer (`SiteInfo` needs `siprop` absent or holding `general` and `namespaces`); a request outside them is raw.
+- **what the binding can read**: the conditions on a request's parameters under which its decoder reads the answer (`SiteInfo` needs `siprop` absent or holding `general`; the rows of revisions need `{prefix}slots` absent or holding `main` or `*`); a request outside them is raw.
 
 The table is in `apidocs`' main code, so it compiles against the bindings: a renamed binding or selection fails compilation.
 
@@ -102,8 +102,8 @@ Any other difference fails the spec, naming the example and the parameter. A dec
 
 ### API
 
-- `SnippetOptions` gains `typed: Boolean` (default `false`, so today's callers and the raw examples are unchanged). With `typed = true`, `Snippet.render` writes the typed form when there is one, else the raw form.
-- `Snippet.typed(request, docs, options): Either[Snippet.Raw, String]` gives the typed form or the reason it is raw (`Snippet.Raw`, a small enum of the reasons above), for callers that want to know.
+- `SnippetOptions` gains `typed: Boolean` (its two older `apply` forms give `typed = false`, so today's callers and the raw examples are unchanged). With `typed = true`, `Snippet.render` writes the typed form when there is one, else the raw form.
+- `Snippet.typed(request, docs, options): Either[Snippet.NotTyped, String]` gives the typed form or the reason it is raw (`Snippet.NotTyped`, a small enum of the reasons above, each with a one-line `summary`), for callers that want to know.
 - The typed form starts with the same `// import` lines as the raw form, for the bindings and params classes it uses, and assumes a `wiki: Wiki[Identity]` in scope (stated in the scaladoc).
 
 ### Examples as code
@@ -111,9 +111,9 @@ Any other difference fails the spec, naming the example and the parameter. A dec
 - `apidocsGen`'s `WriteExamples` also writes the `core` set's examples in the typed form, to `apidocs/src/test/scala/ua/org/wikimedia/mediawiki4s/apidocs/generated/CoreTypedExamples.scala` (`linguist-generated`): each entry the path, the index, the query, and a function `Wiki[Identity] => Any` that runs the snippet. An example with no typed form is left out of the file (it is in the raw file already).
 - A new spec, `TypedExamplesSpec`, runs each entry on a scripted wiki and checks what it sends:
   - a read is answered with a minimal answer that ends the read after one request (`batchcomplete`, no `continue`, an empty list or page set); a call shape whose decoder needs more (`siteinfo`'s `general` and `namespaces`) gets a minimal answer of its own, so the spec also shows that the call decodes;
-  - a write runs under `WikiConfig.dryRun` with the anonymous-write guard off, so nothing is sent and the request is read from `onDryRun`;
+  - a write runs under `WikiConfig.dryRun` (the guard on anonymous writes does not stop a dry run), so nothing is sent and the request is read from `onDryRun`;
   - the request sent must equal the example's request up to the allowed differences.
-- A table in the spec, `RawOnly`, lists each example of a module with an entry that is still raw, with its `Snippet.Raw` reason. It fails when stale, as `ExamplesSpec`'s `Unreproducible` does. So the number of typed examples cannot fall silently.
+- A table in the spec, `RawOnly`, lists each example of a module with an entry that is still raw, with its `Snippet.NotTyped` reason. It fails when stale, as `ExamplesSpec`'s `Unreproducible` does. So the number of typed examples cannot fall silently.
 
 ### The table's own check
 
@@ -136,7 +136,7 @@ A spec in `apidocs`' tests (which see `core`'s tests) checks the table against t
 
 ## Left to the builder
 
-- The exact names of the table's types, of `Snippet.Raw`'s cases and of the generated file's object.
+- The exact names of the table's types, of `Snippet.NotTyped`'s cases and of the generated file's object.
 - How the scripted wiki in `TypedExamplesSpec` answers (one shared minimal answer, or one per shape).
 - How the comments option (`comments = true`) lays out a typed call; the first sentence of each module's help on its `.prop(…)` or call line is the expected result.
 - Whether the table lists selections by reflection-free literal entries (expected) or by a helper that reads an object's `Fields` members; either way it compiles against the bindings.
