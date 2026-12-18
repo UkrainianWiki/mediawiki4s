@@ -307,15 +307,18 @@ private[mediawiki4s] object Run:
         )
       else if options.check then Right(check(request))
       else
-        val read = ResumeToken.Read(
-          request,
-          Rows.mode(request, options.raw),
-          Redact.secretsOf(request, facts, built.secrets).toSet
-        )
         for
           name <- wikiName
-          resume <- pagingOf(request, read)
+          asked <- pagingOf(request)
           endpoint <- endpointOf(name)
+          read = ResumeToken.Read(
+            request,
+            Rows.mode(request, options.raw),
+            Redact.secretsOf(request, facts, built.secrets).toSet,
+            endpoint,
+            credentials
+          )
+          resume <- asked.fold(Right(None))(token => owned(token, read).map(Some(_)))
           _ <- loginRefusal(endpoint)
           _ <- secretRefusal(request, built.secrets, endpoint)
           _ <- writeRefusal(request, endpoint)
@@ -410,14 +413,11 @@ private[mediawiki4s] object Run:
       findings.foreach(finding => io.err(finding.summary))
       if Diagnose.refused(findings) then ExitStatus.Failed else ExitStatus.Ok
 
-    /** The token of `--resume`, refused unless `read` printed it (another read would skip rows of
-      * its own). A write is never paged: it reads one answer, so `--resume`, `--rows` and `--all`
-      * are refused with it (a continued write would be another write).
+    /** The token of `--resume`, decoded. A write is never paged: it reads one answer, so
+      * `--resume`, `--rows` and `--all` are refused with it (a continued write would be another
+      * write).
       */
-    private def pagingOf(
-        request: ApiRequest,
-        read: ResumeToken.Read
-    ): Either[UsageError, Option[ResumeToken]] =
+    private def pagingOf(request: ApiRequest): Either[UsageError, Option[ResumeToken]] =
       val paging = Vector(
         Options.Resume -> options.resume.isDefined,
         Options.Rows -> options.rows.isDefined,
@@ -426,13 +426,14 @@ private[mediawiki4s] object Run:
       paging.filter(_ => request.write) match
         case Some(option) =>
           Left(UsageError(s"--${option.long} pages a read; a write sends one request"))
-        case None =>
-          options.resume.fold(Right(None)) { text =>
-            for
-              token <- ResumeToken.decode(text)
-              owned <- Either.cond(read.owns(token), token, ResumeToken.OtherRead)
-            yield Some(owned)
-          }
+        case None => options.resume.fold(Right(None))(ResumeToken.decode(_).map(Some(_)))
+
+    /** `token`, refused unless `read` printed it: another read (other words, another wiki or
+      * another account) would skip rows of its own. Checked once the endpoint is known, before
+      * anything is sent.
+      */
+    private def owned(token: ResumeToken, read: ResumeToken.Read): Either[UsageError, ResumeToken] =
+      Either.cond(read.owns(token), token, ResumeToken.OtherRead)
 
     /** The home folder of the aliases file: `HOME`, else the JVM's; none when neither is set. */
     private def home: Option[Path] = homeOf(env)

@@ -777,11 +777,11 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   private def row(n: Int): String = s"""{"pageid":$n,"ns":0,"title":"P$n"}"""
 
   /** The tokens of `mwx query list=allpages`, whatever its output and its row limit. */
-  private val allPagesRead = ResumeToken.Read(
-    ApiRequest("query", Vector("list" -> ParamValue.Single("allpages"))),
-    RowMode.ListItems("allpages"),
-    Set.empty
-  )
+  private val allPagesRequest =
+    ApiRequest("query", Vector("list" -> ParamValue.Single("allpages")))
+
+  private val allPagesRead =
+    TestReads.anonymous(allPagesRequest, RowMode.ListItems("allpages"), Set.empty)
 
   private val nextToken = Run.resumeLine(
     allPagesRead.at(Some(Continuation(Map("apcontinue" -> "P3", "continue" -> "-||"))), 0)
@@ -977,16 +977,70 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       withClue(line.mkString(" ")) {
         ran.status shouldBe ExitStatus.Usage
         ran.io.errText shouldBe Vector(
-          "mwx: the resume token belongs to another read: resume with the same action and " +
-            "parameters"
+          "mwx: the resume token belongs to another read: resume with the same wiki, account, " +
+            "action and parameters"
         )
         backend.sent shouldBe empty
       }
     }
   }
 
+  it should "refuse a token of the same words on another wiki or as another account" in {
+    val bot = TestSession.credentials
+    val asBot = TestReads.as(allPagesRequest, RowMode.ListItems("allpages"), bot)
+    val asOtherBot = TestReads.as(
+      allPagesRequest,
+      RowMode.ListItems("allpages"),
+      bot.copy(user = "ExampleUser@OtherBot")
+    )
+    Vector(
+      ("another wiki", anonymous, allPagesRead, Vector("--wiki", "other.example.org")),
+      ("logged in, anonymous token", withCredentials, allPagesRead, Vector.empty),
+      ("another account", withCredentials, asOtherBot, Vector.empty),
+      ("--no-login, the account's token", withCredentials, asBot, Vector("--no-login"))
+    ).foreach { (clue, env, read, options) =>
+      val backend = ScriptedBackend.sync()
+      val token = read.at(None, 3).encode
+      val line = Vector("query", "list=allpages", "--resume", token) ++ options
+      val ran = run(env, backend, line*)
+      withClue(clue) {
+        ran.status shouldBe ExitStatus.Usage
+        ran.io.errText shouldBe Vector(
+          "mwx: the resume token belongs to another read: resume with the same wiki, account, " +
+            "action and parameters"
+        )
+        backend.sent shouldBe empty
+      }
+    }
+  }
+
+  it should "resume a token on the same wiki, however it is named, as the same account" in {
+    val asBot =
+      TestReads.as(allPagesRequest, RowMode.ListItems("allpages"), TestSession.credentials)
+    val token = asBot.at(None, 1).encode
+    val backend = ScriptedBackend.sync(
+      (TestSession.login() :+ Step.user("action" -> "query", "list" -> "allpages", "maxlag" -> "5")(
+        pagesAnswer(1 to 2, None)
+      ))*
+    )
+    val ran = run(
+      withCredentials,
+      backend,
+      "query",
+      "list=allpages",
+      "--wiki",
+      "https://example.org/w/api.php",
+      "--resume",
+      token,
+      "--all"
+    )
+    backend.assertExhausted()
+    ran.status shouldBe ExitStatus.Ok
+    ran.io.outText shouldBe Vector(row(2))
+  }
+
   it should "resume a read whose secret changed its value, not one that lost the secret" in {
-    val read = ResumeToken.Read(
+    val read = TestReads.anonymous(
       ApiRequest("validatepassword", Vector("password" -> ParamValue.Single("first-v4lue"))),
       RowMode.Responses,
       Set("password")

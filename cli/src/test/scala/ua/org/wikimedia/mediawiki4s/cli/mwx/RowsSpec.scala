@@ -108,7 +108,7 @@ class RowsSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     Read(rows.toVector, ended)
 
   private def readOf(request: ApiRequest): ResumeToken.Read =
-    ResumeToken.Read(request, Rows.mode(request, raw = false), Set.empty)
+    TestReads.anonymous(request, Rows.mode(request, raw = false), Set.empty)
 
   /** The token of `request`'s read at `continue`, `skip` rows given. */
   private def at(continue: ujson.Obj, skip: Int, request: ApiRequest = allPages): ResumeToken =

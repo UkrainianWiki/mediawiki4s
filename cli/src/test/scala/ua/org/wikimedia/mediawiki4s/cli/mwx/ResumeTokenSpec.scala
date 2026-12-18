@@ -6,6 +6,8 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.session.Credentials
+import sttp.client4.UriContext
 
 class ResumeTokenSpec extends AnyFlatSpec with Matchers with EitherValues:
 
@@ -17,7 +19,7 @@ class ResumeTokenSpec extends AnyFlatSpec with Matchers with EitherValues:
     ApiRequest("query", Vector("list" -> single("allpages"), "aplimit" -> single("5")))
 
   private def readOf(request: ApiRequest, secrets: Set[String] = Set.empty): ResumeToken.Read =
-    ResumeToken.Read(request, Rows.mode(request, raw = false), secrets)
+    TestReads.anonymous(request, Rows.mode(request, raw = false), secrets)
 
   "ResumeToken" should "encode as compact JSON of its continue object, its read and its skip" in {
     ResumeToken(ujson.Obj("apcontinue" -> "B", "continue" -> "-||"), Digest, 3).encode shouldBe
@@ -130,16 +132,17 @@ class ResumeTokenSpec extends AnyFlatSpec with Matchers with EitherValues:
     readOf(allPages).owns(readOf(typed).at(None, 0)) shouldBe false
   }
 
-  it should "name a read by 16 hex digits of the SHA-256 of its action, mode and parameters" in {
-    // SHA-256 of ["query","list:allpages",[["list","allpages"]]], cut to 16 digits.
+  it should "name a read by 16 hex digits of the SHA-256 of its wiki, account, mode and request" in {
+    // SHA-256 of ["https://example.org/w/api.php",null,"query","list:allpages",
+    // [["list","allpages"]]], cut to 16 digits.
     val read = ApiRequest("query", Vector("list" -> single("allpages")))
     readOf(read).at(None, 2).encode shouldBe
-      """{"continue":{},"read":"3baa237b07168f38","skip":2}"""
+      """{"continue":{},"read":"5ece2b9d1cacafba","skip":2}"""
   }
 
   it should "depend on the row mode" in {
     val token = readOf(allPages).at(None, 3)
-    ResumeToken.Read(allPages, RowMode.Responses, Set.empty).owns(token) shouldBe false
+    TestReads.anonymous(allPages, RowMode.Responses, Set.empty).owns(token) shouldBe false
   }
 
   it should "take a secret's name but not its value" in {
@@ -157,4 +160,33 @@ class ResumeTokenSpec extends AnyFlatSpec with Matchers with EitherValues:
     val several =
       ApiRequest("query", Vector("list" -> ParamValue.Multi(Vector("allpages", "allusers"))))
     readOf(joined).owns(readOf(several).at(None, 1)) shouldBe true
+  }
+
+  it should "depend on the wiki's endpoint, without the user info of its address" in {
+    val mode = Rows.mode(allPages, raw = false)
+    val token = readOf(allPages).at(None, 3)
+    val other = uri"https://other.example.org/w/api.php"
+    ResumeToken.Read(allPages, mode, Set.empty, other, None).owns(token) shouldBe false
+    val withUser = uri"https://ExampleUser:x7Secret@example.org/w/api.php"
+    ResumeToken.Read(allPages, mode, Set.empty, withUser, None).owns(token) shouldBe true
+  }
+
+  it should "depend on the account the credentials name, not on a password or a token" in {
+    val mode = Rows.mode(allPages, raw = false)
+    val bot = Credentials.BotPassword("ExampleUser@ExampleBot", "p4ss")
+    val token = TestReads.as(allPages, mode, bot).at(None, 3)
+    TestReads
+      .as(allPages, mode, Credentials.BotPassword("ExampleUser@ExampleBot", "other-p4ss"))
+      .owns(token) shouldBe true
+    TestReads
+      .as(allPages, mode, Credentials.BotPassword("ExampleUser@OtherBot", "p4ss"))
+      .owns(token) shouldBe
+      false
+    readOf(allPages).owns(token) shouldBe false
+    TestReads
+      .as(allPages, mode, Credentials.Account("ExampleUser@ExampleBot", "p4ss"))
+      .owns(token) shouldBe false
+    val oauth = TestReads.as(allPages, mode, Credentials.OAuth2("t0ken")).at(None, 3)
+    TestReads.as(allPages, mode, Credentials.OAuth2("other-t0ken")).owns(oauth) shouldBe true
+    readOf(allPages).owns(oauth) shouldBe false
   }

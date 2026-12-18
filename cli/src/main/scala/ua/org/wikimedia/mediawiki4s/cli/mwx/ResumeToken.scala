@@ -6,9 +6,11 @@ import java.util.HexFormat
 
 import scala.util.Try
 
+import sttp.model.Uri
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.Continuation
 import ua.org.wikimedia.mediawiki4s.cli.UsageError
+import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** Where a stopped read goes on: the `continue` object of the request whose answer was being read
   * (`{}` for the first request), the read it belongs to and how many of that answer's rows were
@@ -76,16 +78,36 @@ private[mediawiki4s] object ResumeToken:
 
   /** Said when a token is given to a read other than the one that printed it. */
   val OtherRead: UsageError = UsageError(
-    "the resume token belongs to another read: resume with the same action and parameters"
+    "the resume token belongs to another read: resume with the same wiki, account, action and " +
+      "parameters"
   )
 
-  /** A read as its tokens name it: the action and the parameters of `request` as sent (wire names
-    * and values, sorted by name; of a name in `secrets` the name alone, so a digest cannot be
-    * searched for a password) and the row mode, without the parameters the library adds, `maxlag`
-    * and the keys a token's `continue` sets (a resume replaces them). The output format and the row
-    * limit are not part of it.
+  /** The account a read's digest names for an OAuth 2 login: the token is never part of it. */
+  private val OAuth2Account = "oauth2"
+
+  /** The account `credentials` log in as, by its kind and its user name (an OAuth 2 login by its
+    * kind alone): never a password or a token.
     */
-  private[mwx] final class Read(request: ApiRequest, mode: RowMode, secrets: Set[String]):
+  private def accountOf(credentials: Credentials): String = credentials match
+    case Credentials.BotPassword(user, _) => s"bot:$user"
+    case Credentials.Account(user, _)     => s"account:$user"
+    case Credentials.OAuth2(_)            => OAuth2Account
+
+  /** A read as its tokens name it: the wiki's endpoint (the api.php address, without the user info
+    * of the address), the account the credentials name (none for an anonymous read), the action and
+    * the parameters of `request` as sent (wire names and values, sorted by name; of a name in
+    * `secrets` the name alone, so a digest cannot be searched for a password) and the row mode,
+    * without the parameters the library adds, `maxlag` and the keys a token's `continue` sets (a
+    * resume replaces them). The output format and the row limit are not part of it, so a token of
+    * one wiki or account does not resume the same words on another.
+    */
+  private[mwx] final class Read(
+      request: ApiRequest,
+      mode: RowMode,
+      secrets: Set[String],
+      endpoint: Uri,
+      credentials: Option[Credentials]
+  ):
 
     /** The token of a request asked with `continuation` (none: the first request), `skip` rows of
       * its answer given; the keys in order, so one position always prints as one token.
@@ -108,7 +130,11 @@ private[mediawiki4s] object ResumeToken:
           if secrets(name) then ujson.Arr(name)
           else ujson.Arr(name, Replay.wire(value))
         }
-      val text = ujson.write(ujson.Arr(request.action, modeName, ujson.Arr.from(params)))
+      val wiki = endpoint.userInfo(None).toString
+      val account = credentials.fold[ujson.Value](ujson.Null)(c => ujson.Str(accountOf(c)))
+      val text = ujson.write(
+        ujson.Arr(wiki, account, request.action, modeName, ujson.Arr.from(params))
+      )
       val bytes =
         MessageDigest.getInstance(DigestAlgorithm).digest(text.getBytes(StandardCharsets.UTF_8))
       HexFormat.of().formatHex(bytes).take(DigestLength)
