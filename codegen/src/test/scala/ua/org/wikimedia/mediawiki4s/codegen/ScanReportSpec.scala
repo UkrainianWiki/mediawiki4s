@@ -124,6 +124,19 @@ class ScanReportSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   private def headings(text: String): Vector[String] =
     text.linesIterator.filter(_.startsWith("## ")).toVector
 
+  /** The words of a bash array `{name}=(…)` of `scripts/version-scan.sh`, which may span lines. */
+  private def scriptArray(name: String): Vector[String] =
+    val script = Files.readString(Path.of("scripts/version-scan.sh"))
+    val start = script.indexOf(s"\n$name=(")
+    start should be >= 0
+    val open = script.indexOf('(', start)
+    script.substring(open + 1, script.indexOf(')', open)).split("\\s+").filter(_.nonEmpty).toVector
+
+  "scripts/version-scan.sh" should "run the versions of each layer the report reads" in {
+    scriptArray("ALL_VERSIONS") shouldBe ScanReport.RequestVersions
+    scriptArray("RESPONSE_VERSIONS") shouldBe ScanReport.ResponseVersions
+  }
+
   "ScanReport" should "render the sections in order with an empty Conclusions" in {
     val text = render(evidence)
 

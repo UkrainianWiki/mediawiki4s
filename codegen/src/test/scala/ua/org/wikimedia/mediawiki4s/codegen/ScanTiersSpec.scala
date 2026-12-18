@@ -112,6 +112,21 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "rate a refusal of a family as works when any of 1.43's codes is of that family" in {
+    val baseline = probeJson(
+      "1.43",
+      result("query+users", "row", "refused", codes = Vector("badvalue", "permissiondenied"))
+    )
+    val probe = probeJson(
+      "1.35",
+      result("query+users", "row", "refused", codes = Vector("permissiondenied"))
+    )
+
+    ScanTiers
+      .request(Some(diffJson("1.35")), Some(probe), Some(baseline))
+      .map(_.tier) shouldBe Vector(Some(Tier.Works))
+  }
+
   it should "rate a warned outcome with neither codes nor older-form warnings as undetermined" in {
     val probe = probeJson("1.35", result("query+info", "row", "warned"))
 
@@ -322,6 +337,14 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
     ScanTiers.failure("IllegalStateException: Oracle {run}/A") shouldBe "IllegalStateException"
   }
 
+  it should "never quote the answer data a decode error carries" in {
+    ScanTiers.failure(
+      "DecodeError: expected string got int at index 12 (data: {\"title\":\"A page\",\"n\":1})"
+    ) shouldBe "DecodeError: expected string got int at index 12"
+    ScanTiers.failure("DecodeError: cannot read (data: 42) at the top") shouldBe
+      "DecodeError: cannot read"
+  }
+
   it should "rate an anonymous older permissiondenied by 1.43's refusal of the unit" in {
     val refused = observed("query+alldeletedrevisions").copy(refusals =
       Vector(refusal("Anonymous", "adrpermissiondenied"))
@@ -343,6 +366,28 @@ class ScanTiersSpec extends AnyFlatSpec with Matchers:
     ScanTiers.response(response, Vector.empty, Some(acceptedOn143)).map(_.tier) shouldBe
       Vector(Some(Tier.Request))
     ScanTiers.response(response, Vector.empty, None).map(_.tier) shouldBe Vector(Some(Tier.Works))
+  }
+
+  it should "rate a refusal of a family by any code 1.43 refused the unit with" in {
+    val refused = observed("query+alldeletedrevisions").copy(refusals =
+      Vector(refusal("Anonymous", "permissiondenied"))
+    )
+    val response = responseJson("1.27", modules = Vector(refused))
+    // sorted, 1.43's codes put badvalue first
+    val twoCodesOn143 = responseJson(
+      "1.43",
+      modules = Vector(
+        observed("query+alldeletedrevisions").copy(refusals =
+          Vector(
+            refusal("Anonymous", "permissiondenied", expected = true),
+            refusal("Anonymous", "badvalue", expected = true)
+          )
+        )
+      )
+    )
+
+    ScanTiers.response(response, Vector.empty, Some(twoCodesOn143)).map(_.tier) shouldBe
+      Vector(Some(Tier.Works))
   }
 
   it should "rate a stale entry whose state was not seeded as undetermined" in {

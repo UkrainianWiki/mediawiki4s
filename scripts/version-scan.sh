@@ -40,7 +40,8 @@ cd "$ROOT"
 IMAGE_DIR="$ROOT/docker/mediawiki/scan/1.48"
 IMAGE=mediawiki4s-scan/mediawiki:1.48
 
-# The minor versions of the request layer, and those of the response layer.
+# The minor versions of the request layer, and those of the response layer: the report's
+# ScanReport.RequestVersions and ResponseVersions, which ScanReportSpec checks they equal.
 ALL_VERSIONS=(1.27 1.28 1.29 1.30 1.31 1.32 1.33 1.34 1.35 1.36 1.37 1.38 1.39 1.40 1.41 1.42
   1.43 1.44 1.45 1.46 1.47 1.48)
 RESPONSE_VERSIONS=(1.27 1.31 1.35 1.39 1.43 1.47 1.48)

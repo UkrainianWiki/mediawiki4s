@@ -472,7 +472,7 @@ object ScanTiers:
     before match
       case None => (Some(Tier.Works), s"$fam, and $Baseline has no result for the unit")
       case Some(b) if b.outcome == Refused =>
-        if b.codes.headOption.flatMap(family).contains(fam) then
+        if b.codes.exists(code => family(code).contains(fam)) then
           (Some(Tier.Works), s"$fam, as $Baseline refused the unit")
         else (None, s"$fam, where $Baseline refused the unit otherwise")
       case Some(b) if b.outcome == Accepted || b.outcome == Warned =>
@@ -573,13 +573,18 @@ object ScanTiers:
   private val UnobservedEntries = "the module was not observed"
   private val GapEntries = "the version has a seed gap"
 
-  /** A failure's line (`{Class}: {message}`) as the report may quote it (ruling F22): a quoted text
-    * that names a seeded title written `"{title}"`, and the message cut before the first seeded
-    * title or name it still holds (a list of them, whose items vary from run to run), at the `: `
-    * that introduces it; the class alone when no such `: ` is left.
+  /** A failure's line (`{Class}: {message}`) as the report may quote it (ruling F22): cut before
+    * the answer data a decode error carries (ujson's `InvalidData` ends its message with
+    * ` (data: {value})`), a quoted text that names a seeded title written `"{title}"`, and the
+    * message cut before the first seeded title or name it still holds (a list of them, whose items
+    * vary from run to run), at the `: ` that introduces it; the class alone when no such `: ` is
+    * left.
     */
   def failure(detail: String): String =
-    val unquoted = QuotedSeeded.replaceAllIn(detail, Regex.quoteReplacement(TitlePlaceholder))
+    val data = detail.indexOf(AnswerData)
+    val withoutData = if data < 0 then detail else detail.substring(0, data)
+    val unquoted =
+      QuotedSeeded.replaceAllIn(withoutData, Regex.quoteReplacement(TitlePlaceholder))
     val at = unquoted.indexOf(Seeded)
     if at < 0 then unquoted
     else
@@ -587,6 +592,7 @@ object ScanTiers:
       if cut < 0 then SeededOnly else unquoted.substring(0, cut)
 
   private val Seeded = "{run}"
+  private val AnswerData = " (data: "
   private val QuotedSeeded: Regex = "\"[^\"]*\\{run\\}[^\"]*\"".r
   private val TitlePlaceholder = "\"{title}\""
   private val Introduces = ": "
