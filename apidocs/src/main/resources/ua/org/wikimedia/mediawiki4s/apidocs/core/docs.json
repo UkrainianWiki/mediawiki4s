@@ -30377,12 +30377,6 @@
         "wire": "interface-admin"
        },
        {
-        "case": "Oracle",
-        "deprecated": false,
-        "description": null,
-        "wire": "oracle"
-       },
-       {
         "case": "Suppress",
         "deprecated": false,
         "description": null,
@@ -30454,12 +30448,6 @@
         "deprecated": false,
         "description": null,
         "wire": "interface-admin"
-       },
-       {
-        "case": "Oracle",
-        "deprecated": false,
-        "description": null,
-        "wire": "oracle"
        },
        {
         "case": "Suppress",
@@ -36394,12 +36382,6 @@
         "wire": "interface-admin"
        },
        {
-        "case": "Oracle",
-        "deprecated": false,
-        "description": null,
-        "wire": "oracle"
-       },
-       {
         "case": "Suppress",
         "deprecated": false,
         "description": null,
@@ -36471,12 +36453,6 @@
         "deprecated": false,
         "description": null,
         "wire": "interface-admin"
-       },
-       {
-        "case": "Oracle",
-        "deprecated": false,
-        "description": null,
-        "wire": "oracle"
        },
        {
         "case": "Suppress",
@@ -69705,12 +69681,6 @@
         "wire": "interface-admin"
        },
        {
-        "case": "Oracle",
-        "deprecated": false,
-        "description": null,
-        "wire": "oracle"
-       },
-       {
         "case": "Suppress",
         "deprecated": false,
         "description": null,
@@ -69867,12 +69837,6 @@
         "deprecated": false,
         "description": null,
         "wire": "interface-admin"
-       },
-       {
-        "case": "Oracle",
-        "deprecated": false,
-        "description": null,
-        "wire": "oracle"
        },
        {
         "case": "Suppress",

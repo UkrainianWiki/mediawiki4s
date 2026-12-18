@@ -120,7 +120,7 @@ object ContributorsParams:
         "pcgroup",
         "enum",
         multi = true,
-        values = Vector("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop"),
+        values = Vector("bot", "bureaucrat", "interface-admin", "suppress", "sysop"),
         open = true
       ),
       ParamMeta(
@@ -128,7 +128,7 @@ object ContributorsParams:
         "pcexcludegroup",
         "enum",
         multi = true,
-        values = Vector("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop"),
+        values = Vector("bot", "bureaucrat", "interface-admin", "suppress", "sysop"),
         open = true
       ),
       ParamMeta(
@@ -337,7 +337,6 @@ object ContributorsParams:
     case Bot
     case Bureaucrat
     case InterfaceAdmin
-    case Oracle
     case Suppress
     case Sysop
     case Other(value: String)
@@ -347,9 +346,9 @@ object ContributorsParams:
 
   object Group:
     private val wires: Array[String] =
-      Array("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop")
+      Array("bot", "bureaucrat", "interface-admin", "suppress", "sysop")
     val known: Vector[Group] =
-      Vector(Bot, Bureaucrat, InterfaceAdmin, Oracle, Suppress, Sysop)
+      Vector(Bot, Bureaucrat, InterfaceAdmin, Suppress, Sysop)
     def of(value: String): Group =
       known.find(_.wire == value).getOrElse(Other(value))
 
@@ -358,7 +357,6 @@ object ContributorsParams:
     case Bot
     case Bureaucrat
     case InterfaceAdmin
-    case Oracle
     case Suppress
     case Sysop
     case Other(value: String)
@@ -368,9 +366,9 @@ object ContributorsParams:
 
   object Excludegroup:
     private val wires: Array[String] =
-      Array("bot", "bureaucrat", "interface-admin", "oracle", "suppress", "sysop")
+      Array("bot", "bureaucrat", "interface-admin", "suppress", "sysop")
     val known: Vector[Excludegroup] =
-      Vector(Bot, Bureaucrat, InterfaceAdmin, Oracle, Suppress, Sysop)
+      Vector(Bot, Bureaucrat, InterfaceAdmin, Suppress, Sysop)
     def of(value: String): Excludegroup =
       known.find(_.wire == value).getOrElse(Other(value))
 
