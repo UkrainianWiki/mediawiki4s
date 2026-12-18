@@ -1,0 +1,55 @@
+run php maintenance/run.php install --dbtype=sqlite --dbpath=/var/www/data --server=http://localhost:8080 --scriptpath= --lang=en --pass={secret} ExampleWiki ExampleAdmin
+append LocalSettings.php
+$wgEnableUploads = true;
+$wgPasswordAttemptThrottle = [];
+// The suppression rights of an oversighter, as a group of its own (stock MediaWiki has none).
+$wgGroupPermissions['suppress']['hideuser'] = true;
+$wgGroupPermissions['suppress']['suppressrevision'] = true;
+$wgGroupPermissions['suppress']['suppressionlog'] = true;
+$wgGroupPermissions['suppress']['viewsuppressed'] = true;
+$wgGroupPermissions['suppress']['deletedhistory'] = true;
+$wgGroupPermissions['suppress']['deletedtext'] = true;
+$wgGroupPermissions['suppress']['deleterevision'] = true;
+$wgGroupPermissions['suppress']['deletelogentry'] = true;
+// The response oracle's accounts seed without rate limits, as a group of their own; the other
+// accounts keep the stock limits.
+$wgGroupPermissions['oracle']['noratelimit'] = true;
+end
+run php maintenance/run.php createAndPromote --force --custom-groups suppress ExampleAdmin
+run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,highvolume,editpage,createeditmovepage,uploadfile,uploadeditmovefile,blockusers,viewdeleted,delete,protect,oversight ExampleAdmin {secret}
+run php maintenance/run.php createAndPromote --force ExampleVandal {secret}
+run php maintenance/run.php createAndPromote --force --sysop ExamplePatroller {secret}
+run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,editpage,createeditmovepage,delete ExampleVandal {secret}
+run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,editpage,createeditmovepage,delete,patrol ExamplePatroller {secret}
+run php maintenance/run.php createAndPromote --force --custom-groups oracle ExampleOracle {secret}
+run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,highvolume,editpage,createeditmovepage ExampleOracle {secret}
+run php maintenance/run.php createAndPromote --force --custom-groups oracle ExampleOracleBlocked {secret}
+run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,highvolume,editpage,createeditmovepage ExampleOracleBlocked {secret}
+run php maintenance/run.php createAndPromote --force --custom-groups oracle ExampleOracleHidden {secret}
+run php maintenance/run.php createBotPassword --appid ExampleBot --grants basic,highvolume,editpage,createeditmovepage ExampleOracleHidden {secret}
+run php maintenance/run.php sql --query INSERT INTO interwiki
+  (iw_prefix, iw_url, iw_api, iw_wikiid, iw_local, iw_trans) VALUES
+  ('de', 'https://de.example.org/wiki/$1', '', '', 0, 0),
+  ('fr', 'https://fr.example.org/wiki/$1', '', '', 0, 0)
+run php maintenance/run.php sql --json --query SELECT COUNT(*) AS n FROM interwiki
+  WHERE iw_prefix IN ('de', 'fr') AND iw_local = 0 AND iw_trans = 0
+run chown -R www-data:www-data /var/www/data images cache
+run umask 077
+write /var/www/data/mediawiki4s.env
+export MEDIAWIKI4S_CONTAINER=1
+export MEDIAWIKI4S_CONTAINER_URL=http://localhost:8080/api.php
+export MEDIAWIKI4S_CONTAINER_BOT_USER=ExampleAdmin@ExampleBot
+export MEDIAWIKI4S_CONTAINER_BOT_PASSWORD={secret}
+export MEDIAWIKI4S_CONTAINER_ADMIN_USER=ExampleAdmin
+export MEDIAWIKI4S_CONTAINER_ADMIN_PASSWORD={secret}
+export MEDIAWIKI4S_CONTAINER_VANDAL_USER=ExampleVandal@ExampleBot
+export MEDIAWIKI4S_CONTAINER_VANDAL_PASSWORD={secret}
+export MEDIAWIKI4S_CONTAINER_PATROLLER_USER=ExamplePatroller@ExampleBot
+export MEDIAWIKI4S_CONTAINER_PATROLLER_PASSWORD={secret}
+export MEDIAWIKI4S_CONTAINER_ORACLE_USER=ExampleOracle@ExampleBot
+export MEDIAWIKI4S_CONTAINER_ORACLE_PASSWORD={secret}
+export MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_USER=ExampleOracleBlocked@ExampleBot
+export MEDIAWIKI4S_CONTAINER_ORACLE_BLOCKED_PASSWORD={secret}
+export MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_USER=ExampleOracleHidden@ExampleBot
+export MEDIAWIKI4S_CONTAINER_ORACLE_HIDDEN_PASSWORD={secret}
+end

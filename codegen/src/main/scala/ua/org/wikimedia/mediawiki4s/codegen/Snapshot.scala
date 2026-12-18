@@ -260,20 +260,29 @@ object Snapshot:
     */
   private def readFile[A](directory: Path, file: String)(read: ujson.Value => A): A =
     val where = s"snapshots/${Shown(directory.getFileName.toString)}/${Shown(file)}"
+    try parseFile(directory.resolve(file))(read)
+    catch
+      case e: IllegalArgumentException =>
+        throw IllegalArgumentException(s"$where: ${e.getMessage}", Option(e.getCause).orNull)
+
+  /** Reads and parses one file; a failure of any kind becomes an `IllegalArgumentException` whose
+    * message is what failed alone, without the file (`readFile` adds it).
+    */
+  private def parseFile[A](file: Path)(read: ujson.Value => A): A =
     val text =
-      try Files.readString(directory.resolve(file), StandardCharsets.UTF_8)
+      try Files.readString(file, StandardCharsets.UTF_8)
       catch
         case e: IOException =>
-          throw IllegalArgumentException(s"$where: cannot be read (${e.getClass.getSimpleName})")
+          throw IllegalArgumentException(s"cannot be read (${e.getClass.getSimpleName})")
     val json =
       try ujson.read(text)
       catch
         case NonFatal(e) =>
-          throw IllegalArgumentException(s"$where: not valid JSON", e)
+          throw IllegalArgumentException("not valid JSON", e)
     try read(json)
     catch
       case NonFatal(e) =>
-        throw IllegalArgumentException(s"$where: ${describe(e)}", e)
+        throw IllegalArgumentException(describe(e), e)
 
   /** How much of a failure's first line a message quotes. */
   private val MessageLength = 120
@@ -335,7 +344,7 @@ object Snapshot:
           throw IllegalArgumentException(s"$file: the module's source is not a string")
 
   /** Every kept module has a path that is one safe file name, and no two share one. */
-  private def validatePaths(paths: Seq[Option[ujson.Value]]): Unit =
+  private[codegen] def validatePaths(paths: Seq[Option[ujson.Value]]): Unit =
     val strings = paths.map {
       case Some(ujson.Str(p)) if PathPattern.matches(p) => p
       case Some(ujson.Str(p))                           =>
@@ -704,24 +713,7 @@ object Snapshot:
         droppedExamples = optionalStrings(m, "droppedExamples")
       )
     }
-    val files = jsonFiles(directory, "modules")
-    val modules = files
-      .map { file =>
-        val name = file.getFileName.toString
-        val module = readFile(directory, s"modules/$name")(readModule)
-        if !PathPattern.matches(module.path) then
-          throw IllegalArgumentException(
-            s"snapshots/${Shown(directory.getFileName.toString)}/modules/${printable(name)}: " +
-              s"the module's path '${printable(module.path)}' is not a safe name"
-          )
-        if s"${module.path}.json" != name then
-          throw IllegalArgumentException(
-            s"snapshots/${Shown(directory.getFileName.toString)}/modules/${printable(name)}: " +
-              s"the module's path is '${printable(module.path)}', not the file name"
-          )
-        module
-      }
-      .sortBy(_.path)
+    val modules = readModules(directory)
     manifest.modules.groupBy(identity).collectFirst { case (p, l) if l.size > 1 => p }.foreach {
       p =>
         throw IllegalArgumentException(
@@ -741,6 +733,40 @@ object Snapshot:
         )
       }
     SnapshotSet(config, manifest, modules, readHelp(directory, manifest, modules))
+
+  /** The module files of a set alone, as `read` reads them: sorted by path, the first file that
+    * cannot be read failing with its place.
+    */
+  def readModules(directory: Path): Vector[SnapshotModule] =
+    jsonFiles(directory, "modules")
+      .map { file =>
+        val name = file.getFileName.toString
+        try readModuleFile(file)
+        catch
+          case e: IllegalArgumentException =>
+            throw IllegalArgumentException(
+              s"snapshots/${Shown(directory.getFileName.toString)}/modules/${printable(name)}: " +
+                e.getMessage,
+              Option(e.getCause).orNull
+            )
+      }
+      .sortBy(_.path)
+
+  /** One module file: its module, whose path must be a safe name and the file's name. A failure is
+    * an `IllegalArgumentException` whose message is what failed, without the file's place.
+    */
+  private[codegen] def readModuleFile(file: Path): SnapshotModule =
+    val name = file.getFileName.toString
+    val module = parseFile(file)(readModule)
+    if !PathPattern.matches(module.path) then
+      throw IllegalArgumentException(
+        s"the module's path '${printable(module.path)}' is not a safe name"
+      )
+    if s"${module.path}.json" != name then
+      throw IllegalArgumentException(
+        s"the module's path is '${printable(module.path)}', not the file name"
+      )
+    module
 
   private def optionalStrings(m: ujson.Value, key: String): Vector[String] =
     m.obj.get(key).map(_.arr.map(_.str).toVector).getOrElse(Vector.empty)

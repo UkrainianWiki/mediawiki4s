@@ -1,0 +1,5 @@
+run docker compose -p mediawiki4s-mediawiki -f docker/mediawiki/compose.yml --profile more up -d mediawiki
+run docker compose -p mediawiki4s-mediawiki -f docker/mediawiki/compose.yml --profile more exec -T mediawiki curl -sS -o /dev/null http://localhost/
+run docker compose -p mediawiki4s-mediawiki -f docker/mediawiki/compose.yml --profile more exec -T -e MEDIAWIKI4S_SERVER=http://localhost:8080 -e MEDIAWIKI4S_SITENAME=ExampleWiki -e MEDIAWIKI4S_VARIABLE_SUFFIX= mediawiki bash /setup.sh
+run curl -fsS http://localhost:8080/api.php?action=query&meta=siteinfo&format=json
+http://localhost:8080/api.php

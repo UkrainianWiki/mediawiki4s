@@ -23,45 +23,25 @@ class ResponseOracleSpec extends AnyFlatSpec with Matchers:
     val value = work
     Timed(value, FiniteDuration(System.nanoTime - started, NANOSECONDS))
 
-  private final case class Outcome(
-      runs: Vector[ModuleRun],
-      stale: Vector[Finding],
-      states: Vector[(StateId, Int)]
-  )
-
-  private lazy val outcome: Outcome =
+  private lazy val outcome: OracleRun.Outcome =
     val seeding = OracleContainer.shared
     val seeded = seeding.seeded
     val observer = Observer(OracleContainer.readers())
     val modules = OracleModules.all
     val observing = timed(modules.map(module => module -> observer.observe(module, seeded)))
-    val probing = timed {
-      val runs = observing.value.map((module, observation) =>
-        OracleRun.judge(
-          module,
-          module.units(seeded),
-          observation,
-          seeded,
-          OracleTable.entries,
-          OracleRefusals.entries
-        )
+    val probing = timed(
+      OracleRun.outcome(
+        observing.value,
+        seeded,
+        OracleTable.entries,
+        OracleRefusals.entries,
+        Catalogue.all
       )
-      Outcome(
-        runs,
-        OracleRun.stale(OracleTable.entries, runs) ++
-          OracleRun.staleRefusals(OracleRefusals.entries, runs),
-        OracleRun.rowsPerState(runs, seeded, Catalogue.all)
-      )
-    }
-    val runs = probing.value.runs
-    Report.write(
+    )
+    OracleRun.report(
       Report.directory,
-      runs.map(_.observed),
-      runs.flatMap(_.probes),
-      OracleRun.verdict(runs, probing.value.stale),
-      Timings(seeding.took, observing.took, probing.took, seeded.waits),
-      runs.flatMap(_.observation.refusals),
-      probing.value.states
+      probing.value,
+      Timings(seeding.took, observing.took, probing.took, seeded.waits)
     )
     info(
       s"seeding ${seeding.took.toMillis} ms, observing ${observing.took.toMillis} ms, " +

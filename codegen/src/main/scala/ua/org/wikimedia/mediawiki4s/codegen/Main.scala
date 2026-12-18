@@ -14,10 +14,14 @@ import sttp.client4.DefaultSyncBackend
 import sttp.client4.SyncBackend
 import sttp.model.Uri
 
-/** The generator's commands: `snapshot {set} [{endpoint}]`, `generate` and `coverage`. */
+/** The generator's commands: `snapshot {set} [{endpoint}]`, `generate`, `coverage` and the version
+  * scan's `scan-crawl {version} [{endpoint}]`, `scan-diff {version}` and `scan-report [{date}]`.
+  */
 object Main:
 
-  private val Usage = "usage: snapshot {set} [{endpoint}] | generate | coverage"
+  private val Usage =
+    "usage: snapshot {set} [{endpoint}] | generate | coverage | scan-crawl {version} [{endpoint}]" +
+      " | scan-diff {version} | scan-report [{date}]"
 
   def main(args: Array[String]): Unit =
     val status = execute(args.toList, Path.of("").toAbsolutePath, System.err)
@@ -47,6 +51,12 @@ object Main:
         snapshot(root, set, endpoint, sys.env, backend, LocalDate.now()): Unit
       finally backend.close()
     }
+    def scan(version: String, endpoint: Option[String]) = failing {
+      ScanPaths.requireVersion(version): Unit
+      val backend = DefaultSyncBackend()
+      try scanCrawl(root, version, endpoint, sys.env, backend, LocalDate.now())
+      finally backend.close()
+    }
     args match
       case List("snapshot", set)           => crawl(set, None)
       case List("snapshot", set, endpoint) => crawl(set, Some(endpoint))
@@ -58,6 +68,12 @@ object Main:
         )
       case List("coverage") =>
         failing(Coverage.write(root, ModuleNames.load()))
+      case List("scan-crawl", version)           => scan(version, None)
+      case List("scan-crawl", version, endpoint) => scan(version, Some(endpoint))
+      case List("scan-diff", version)            => failing(scanDiff(root, version))
+      case List("scan-report")                   => failing(scanReport(root, LocalDate.now()))
+      case List("scan-report", date)             =>
+        failing(scanReport(root, LocalDate.parse(date)))
       case _ =>
         err.println(Usage) // scalafix:ok DisableSyntax.println
         UsageExit
@@ -160,6 +176,104 @@ object Main:
       "dropped keys: " +
       s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
       (if changed then "changed" else "unchanged")
+
+  /** The scan's container: one wiki on the loopback port `MEDIAWIKI4S_SCAN_PORT`, by default 8090.
+    */
+  private val ScanPortVariable = "MEDIAWIKI4S_SCAN_PORT"
+  private val DefaultScanPort = 8090
+  private val MaxPort = 65535
+  private val PortPattern = "[1-9][0-9]{0,4}".r
+
+  /** The endpoint of the scan's container on its port. */
+  private def scanEndpoint(env: Map[String, String]): String =
+    val port = env.get(ScanPortVariable) match
+      case None                                                    => DefaultScanPort
+      case Some(p) if PortPattern.matches(p) && p.toInt <= MaxPort => p.toInt
+      case Some(p) => throw CrawlError(s"$ScanPortVariable is not a port: ${Shown(p)}")
+    s"http://localhost:$port/api.php"
+
+  /** Crawls the scan's container for `version` (`1.27` to `1.48`) and writes
+    * `target/version-scan/{version}/paraminfo/`, replacing it whole, never under `snapshots/`. The
+    * endpoint is the argument, else `http://localhost:{MEDIAWIKI4S_SCAN_PORT}/api.php` (8090), and
+    * must be on a loopback host; `MEDIAWIKI4S_CONTAINER_URL` is never read, since after the
+    * container's `env` it names the everyday wiki. The crawl goes on past a module the wiki will
+    * not describe (`Crawler.crawlTolerant`); a wiki that reports another version is refused and
+    * nothing is written. When `siteinfo` fails, `scan.json` alone is written, with the failure and
+    * no version.
+    */
+  def scanCrawl(
+      root: Path,
+      version: String,
+      endpoint: Option[String],
+      env: Map[String, String],
+      backend: SyncBackend,
+      today: LocalDate
+  ): Unit =
+    val directory = ScanPaths.of(root, version).resolve(ScanPaths.ParamInfo)
+    val target = parse(endpoint.getOrElse(scanEndpoint(env)))
+    if !target.host.exists(loopback) then
+      throw CrawlError(s"the scan reads a local container, but $target is not on a loopback host")
+    val agent = env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent)
+    val crawl = Crawler.crawlTolerant(target, agent, backend, CrawlLimits.Scan)
+    crawl.mediawiki.foreach { reported =>
+      if !reported.startsWith(s"$version.") then
+        throw CrawlError(s"the wiki reports MediaWiki $reported, not $version")
+    }
+    ScanSnapshot.write(directory, version, crawl, today)
+    val set = ScanSnapshot.read(directory)
+    // The crawl's one line of output, at the command line's edge.
+    println(scanLine(version, set)) // scalafix:ok DisableSyntax.println
+
+  /** The scan crawl's line of output: the counts of what it wrote. */
+  private def scanLine(version: String, set: ScanSet): String =
+    val unreadable =
+      if set.unreadable.isEmpty then "" else s"; ${set.unreadable.size} unreadable"
+    s"target/version-scan/$version/${ScanPaths.ParamInfo}: ${set.modules.size} modules of " +
+      s"MediaWiki ${set.mediawiki.getOrElse("(unknown)")}; ${set.failures.size} failures; " +
+      s"${set.repairs.size} repairs$unreadable"
+
+  /** The message of a `scan-diff` run before the export of what the bindings send. */
+  private val NoExport = "run the export first: scripts/version-scan.sh request does"
+
+  /** Compares the scan of `version` (`target/version-scan/{version}/paraminfo/`) with
+    * `snapshots/core/` and what the typed bindings send
+    * (`target/version-scan/binding-requests.json`) and writes
+    * `target/version-scan/{version}/request-diff.json`. A missing export fails with a `CrawlError`
+    * that says how to make it, and a `scan.json` of another version is refused; nothing is written
+    * then.
+    */
+  def scanDiff(root: Path, version: String): Unit =
+    val folder = ScanPaths.of(root, version)
+    val exported = ScanPaths.root(root).resolve(ScanPaths.BindingRequests)
+    if !Files.isRegularFile(exported) then throw CrawlError(NoExport)
+    val library = BindingRequests.read(exported)
+    val scanned = ScanSnapshot.read(folder.resolve(ScanPaths.ParamInfo))
+    if scanned.version != version then
+      throw CrawlError(s"the scan in ${ScanPaths.ParamInfo} is of ${scanned.version}, not $version")
+    val base = Snapshot.read(root.resolve("snapshots").resolve(CoreSet)).modules
+    val diff = ScanDiff(base, scanned, library)
+    Files.writeString(
+      folder.resolve(ScanPaths.RequestDiff),
+      Snapshot.render(diff.toJson),
+      StandardCharsets.UTF_8
+    ): Unit
+    // The diff's one line of output, at the command line's edge.
+    println(diffLine(diff)) // scalafix:ok DisableSyntax.println
+
+  /** The diff's line of output: the counts of what it wrote. */
+  private def diffLine(diff: RequestDiff): String =
+    s"target/version-scan/${diff.version}/${ScanPaths.RequestDiff}: ${diff.added.size} added, " +
+      s"${diff.removed.size} removed, ${diff.changed.size} changed modules; " +
+      s"${diff.library.size} library marks; " +
+      s"${diff.failures.size + diff.unreadable.size} failures"
+
+  /** Writes the version scan's report of `date` (`docs/version-scan/{date}-report.md`) and its
+    * copies of the layers' files from `target/version-scan/` ([[ScanReport.write]]).
+    */
+  def scanReport(root: Path, date: LocalDate): Unit =
+    val report = ScanReport.write(root, date)
+    // The report's one line of output, at the command line's edge.
+    println(s"${root.relativize(report)}") // scalafix:ok DisableSyntax.println
 
   /** One set's generated files and the directories its main and test files and its docs resource go
     * to.

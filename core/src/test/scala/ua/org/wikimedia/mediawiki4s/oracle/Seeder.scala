@@ -20,6 +20,7 @@ import ua.org.wikimedia.mediawiki4s.model.{
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
 import ua.org.wikimedia.mediawiki4s.modules.generated.UnblockParams
+import ua.org.wikimedia.mediawiki4s.oracle.scan.SeedAttempts
 import ua.org.wikimedia.mediawiki4s.{ApiError, ContainerWiki, Wiki}
 
 /** Creates the states of [[Catalogue]] on the container's wiki through the typed writes, every
@@ -43,13 +44,20 @@ import ua.org.wikimedia.mediawiki4s.{ApiError, ContainerWiki, Wiki}
   *   `ExampleOracleBlocked`, blocked by the seeding
   * @param hidden
   *   `ExampleOracleHidden`, blocked by the seeding with the name hidden
+  * @param attempts
+  *   how a failed step is taken: strictly (the failure ends the seeding, the response oracle's
+  *   mode), or skipped and recorded as a gap in [[Seeded.gaps]] (a version scan's). Each state's
+  *   writes are one step, named after the state, and the reads of its titles' log entries another
+  *   ([[Seeder.logsStep]], `{state} logs`); the shared steps ([[PurgeLinksStep]],
+  *   [[AwaitPurgeStep]], [[AwaitIndexStep]], [[ChangesStep]]) name no state.
   */
 final class Seeder(
     admin: Wiki[Identity],
     anonymous: Wiki[Identity],
     editor: Wiki[Identity],
     blocked: Wiki[Identity],
-    hidden: Wiki[Identity]
+    hidden: Wiki[Identity],
+    attempts: SeedAttempts = SeedAttempts.strict()
 ):
   import Catalogue.*
   import Seeder.*
@@ -59,7 +67,8 @@ final class Seeder(
 
   /** Creates every state under "Oracle {run}/" and returns what it made. A container an earlier run
     * seeded is fine: the pages, revisions and log entries are made anew under the run's prefix, and
-    * the accounts, which persist, are unblocked, edit once and are blocked again.
+    * the accounts, which persist, are unblocked, edit once and are blocked again. A step that
+    * [[attempts]] skips makes nothing: its state has no title, revision, log entry or target.
     */
   def seed(run: String): Seeded =
     val started = Instant.now
@@ -76,87 +85,142 @@ final class Seeder(
     val inFull = s"[[$fullCategory]]"
 
     val pages = Vector(
-      made(
-        OrdinaryPage,
-        ordinary,
-        Vector(save(editor, ordinary, "First version."), save(editor, ordinary, "Second version."))
+      ofState(OrdinaryPage)(
+        made(
+          OrdinaryPage,
+          ordinary,
+          Vector(
+            save(editor, ordinary, "First version."),
+            save(editor, ordinary, "Second version.")
+          )
+        )
       ),
-      created(Creation, page("Creation"), "The only revision."),
-      created(OtherNamespace, s"$TalkPrefix$ordinary", "A talk page."),
-      created(OtherNamespace, template, "Transcluded text."),
-      created(Redirect, page("Redirect"), s"#REDIRECT [[$ordinary]]"),
-      protectedPage(page("Protected")),
-      file(FileTwoVersions, twoVersions, inFull),
-      fileWithOldVersionDeleted(oldDeleted),
-      fileWithOldVersionHidden(OldVersionHidden, oldHidden, Suppress.No),
-      fileWithOldVersionHidden(OldVersionSuppressed, oldSuppressed, Suppress.Yes),
-      created(EmptyCategory, emptyCategory, s"A category without members. $inFull"),
-      created(FullCategory, fullCategory, "A category with a page, a subcategory and a file."),
-      created(
-        Linking,
-        page("Linking"),
-        s"[[$ordinary]] [[${page("Redirect")}]] {{${page("Template")}}} " +
-          s"[[$FilePrefix$twoVersions]] $inFull " +
-          LanguagePrefixes.map(language => s"[[$language:${page("Linking")}]]").mkString(" ")
+      ofState(Creation)(created(Creation, page("Creation"), "The only revision.")),
+      ofState(OtherNamespace)(created(OtherNamespace, s"$TalkPrefix$ordinary", "A talk page.")),
+      ofState(OtherNamespace)(created(OtherNamespace, template, "Transcluded text.")),
+      ofState(Redirect)(created(Redirect, page("Redirect"), s"#REDIRECT [[$ordinary]]")),
+      ofState(Protected)(protectedPage(page("Protected"))),
+      ofState(FileTwoVersions)(file(FileTwoVersions, twoVersions, inFull)),
+      ofState(OldVersionDeleted)(fileWithOldVersionDeleted(oldDeleted)),
+      ofState(OldVersionHidden)(
+        fileWithOldVersionHidden(OldVersionHidden, oldHidden, Suppress.No)
       ),
-      ipEdit(page("IP edit")),
-      hiddenParts(UserHidden, page("User hidden"), Seq(Hide.User), Suppress.No),
-      hiddenParts(CommentHidden, page("Comment hidden"), Seq(Hide.Comment), Suppress.No),
-      hiddenParts(TextHidden, page("Text hidden"), Seq(Hide.Content), Suppress.No),
-      hiddenParts(
-        Suppressed,
-        page("Suppressed"),
-        Seq(Hide.User, Hide.Comment, Hide.Content),
-        Suppress.Yes
+      ofState(OldVersionSuppressed)(
+        fileWithOldVersionHidden(OldVersionSuppressed, oldSuppressed, Suppress.Yes)
       ),
-      deletedPage(page("Deleted")),
-      deletedFirst(DeletedTextHidden, page("Deleted text hidden"), editor, Seq(Hide.Content)),
-      deletedFirst(
-        DeletedTextSuppressed,
-        page("Deleted text suppressed"),
-        editor,
-        Seq(Hide.Content),
-        Suppress.Yes
+      ofState(EmptyCategory)(
+        created(EmptyCategory, emptyCategory, s"A category without members. $inFull")
       ),
-      deletedFirst(DeletedIpEdit, page("Deleted IP edit"), anonymous, Seq.empty),
-      deletedFirst(
-        DeletedPartsHidden,
-        page("Deleted parts hidden"),
-        editor,
-        Seq(Hide.User, Hide.Comment)
+      ofState(FullCategory)(
+        created(FullCategory, fullCategory, "A category with a page, a subcategory and a file.")
       ),
-      deletedFirst(
-        DeletedPartsSuppressed,
-        page("Deleted parts suppressed"),
-        editor,
-        Seq(Hide.User, Hide.Comment),
-        Suppress.Yes
+      ofState(Linking)(
+        created(
+          Linking,
+          page("Linking"),
+          s"[[$ordinary]] [[${page("Redirect")}]] {{${page("Template")}}} " +
+            s"[[$FilePrefix$twoVersions]] $inFull " +
+            LanguagePrefixes.map(language => s"[[$language:${page("Linking")}]]").mkString(" ")
+        )
       ),
-      hiddenLogEntry(PerformerHidden, page("Performer hidden"), Seq(Hide.User), Suppress.No),
-      hiddenLogEntry(ActionHidden, page("Action hidden"), Seq(Hide.Content), Suppress.No),
-      hiddenLogEntry(LogCommentHidden, page("Log comment hidden"), Seq(Hide.Comment), Suppress.No),
-      hiddenLogEntry(
-        LogSuppressed,
-        page("Log suppressed"),
-        Seq(Hide.Content, Hide.Comment),
-        Suppress.Yes
+      ofState(IpEdit)(ipEdit(page("IP edit"))),
+      ofState(UserHidden)(
+        hiddenParts(UserHidden, page("User hidden"), Seq(Hide.User), Suppress.No)
+      ),
+      ofState(CommentHidden)(
+        hiddenParts(CommentHidden, page("Comment hidden"), Seq(Hide.Comment), Suppress.No)
+      ),
+      ofState(TextHidden)(
+        hiddenParts(TextHidden, page("Text hidden"), Seq(Hide.Content), Suppress.No)
+      ),
+      ofState(Suppressed)(
+        hiddenParts(
+          Suppressed,
+          page("Suppressed"),
+          Seq(Hide.User, Hide.Comment, Hide.Content),
+          Suppress.Yes
+        )
+      ),
+      ofState(DeletedPage)(deletedPage(page("Deleted"))),
+      ofState(DeletedTextHidden)(
+        deletedFirst(DeletedTextHidden, page("Deleted text hidden"), editor, Seq(Hide.Content))
+      ),
+      ofState(DeletedTextSuppressed)(
+        deletedFirst(
+          DeletedTextSuppressed,
+          page("Deleted text suppressed"),
+          editor,
+          Seq(Hide.Content),
+          Suppress.Yes
+        )
+      ),
+      ofState(DeletedIpEdit)(
+        deletedFirst(DeletedIpEdit, page("Deleted IP edit"), anonymous, Seq.empty)
+      ),
+      ofState(DeletedPartsHidden)(
+        deletedFirst(
+          DeletedPartsHidden,
+          page("Deleted parts hidden"),
+          editor,
+          Seq(Hide.User, Hide.Comment)
+        )
+      ),
+      ofState(DeletedPartsSuppressed)(
+        deletedFirst(
+          DeletedPartsSuppressed,
+          page("Deleted parts suppressed"),
+          editor,
+          Seq(Hide.User, Hide.Comment),
+          Suppress.Yes
+        )
+      ),
+      ofState(PerformerHidden)(
+        hiddenLogEntry(PerformerHidden, page("Performer hidden"), Seq(Hide.User), Suppress.No)
+      ),
+      ofState(ActionHidden)(
+        hiddenLogEntry(ActionHidden, page("Action hidden"), Seq(Hide.Content), Suppress.No)
+      ),
+      ofState(LogCommentHidden)(
+        hiddenLogEntry(
+          LogCommentHidden,
+          page("Log comment hidden"),
+          Seq(Hide.Comment),
+          Suppress.No
+        )
+      ),
+      ofState(LogSuppressed)(
+        hiddenLogEntry(
+          LogSuppressed,
+          page("Log suppressed"),
+          Seq(Hide.Content, Hide.Comment),
+          Suppress.Yes
+        )
       )
     )
     val accounts = Vector(
-      account(Editor, editor),
-      blockedAccount(Blocked, blocked, page("Blocked account's edit"), BlockParams(), run),
-      blockedAccount(
-        HiddenUser,
-        hidden,
-        page("Hidden account's edit"),
-        BlockParams().hidename(),
-        run
+      attempts.attempt(Editor.name, Editor)(account(Editor, editor)),
+      attempts.attempt(Blocked.name, Blocked)(
+        blockedAccount(Blocked, blocked, page("Blocked account's edit"), BlockParams(), run)
+      ),
+      attempts.attempt(HiddenUser.name, HiddenUser)(
+        blockedAccount(
+          HiddenUser,
+          hidden,
+          page("Hidden account's edit"),
+          BlockParams().hidename(),
+          run
+        )
       )
-    )
-    val written = (pages ++ accounts.map(_.made)).reduce(_ ++ _)
+    ).flatten
+    val written = joined(pages ++ accounts.map(_.made))
     val pageTitles = written.titles.keys.toVector
-    purgeLinks(pageTitles)
-    val logs = pageTitles.map(logsOf(written.titles)).reduce(_ ++ _)
+    attempts.attempt(PurgeLinksStep)(purgeLinks(pageTitles))
+    val logs = joined(pageTitles.map { title =>
+      val state = written.titles(title)
+      attempts
+        .attempt(logsStep(state), state)(logsOf(written.titles)(title))
+        .getOrElse(Made.empty)
+    })
     val withoutPages = Vector(
       titled(Missing, page("Missing")),
       titled(Invalid, page("<Invalid>")),
@@ -169,11 +233,13 @@ final class Seeder(
       named(MissingUser, s"Oracle $run nobody"),
       named(InvalidUser, s"Oracle $run <invalid>")
     )
-    val all = (Vector(logs, written) ++ withoutPages ++ names.map(_.made)).reduce(_ ++ _)
+    val all = joined(Vector(logs, written) ++ withoutPages ++ names.map(_.made))
     val users = (accounts ++ names).map(account => account.name -> account.state).toMap
-    awaitPurge(pageTitles, started)
-    awaitIndex(prefix)
-    val changes = changesOf(all.revisions, all.logs, started)
+    attempts.attempt(AwaitPurgeStep)(awaitPurge(pageTitles, started))
+    attempts.attempt(AwaitIndexStep)(awaitIndex(prefix))
+    val changes = attempts
+      .attempt(ChangesStep)(changesOf(all.revisions, all.logs, started))
+      .getOrElse(Map.empty)
     Seeded(
       run,
       prefix,
@@ -184,8 +250,13 @@ final class Seeder(
       users,
       all.targets,
       started,
-      waited.toVector
+      waited.toVector,
+      attempts.gaps
     )
+
+  /** What `work` made for `state`, or nothing when [[attempts]] skipped it. */
+  private def ofState(state: StateId)(work: => Made): Made =
+    attempts.attempt(state.name, state)(work).getOrElse(Made.empty)
 
   /** One saved edit's revision id. */
   private def save(wiki: Wiki[Identity], title: String, text: String): Long =
@@ -541,6 +612,20 @@ final class Seeder(
       case other => throw IllegalStateException(s"no block entry for $name: $other")
 
 object Seeder:
+  /** The steps of a seeding that make no state of their own: the links update of the run's pages,
+    * the waits for recentchanges ([[awaitNone]]) and the search index, and the read of the run's
+    * rows of recentchanges.
+    */
+  val PurgeLinksStep = "purge links"
+  val AwaitPurgeStep = "await purge"
+  val AwaitIndexStep = "await index"
+  val ChangesStep = "changes"
+
+  /** The step that reads a state's log entries by title, apart from the state's own writes, so that
+    * a gap of either is told by its step.
+    */
+  def logsStep(state: StateId): String = s"${state.name} logs"
+
   /** The edit summary and the log reason of every seeded write. */
   val Summary = "Response oracle seed"
   val Reason = "Response oracle seed"
@@ -688,6 +773,9 @@ object Seeder:
       Made(Map.empty, Map.empty, Map(id -> state), Map.empty)
     def target(state: StateId, target: String): Made =
       Made(Map.empty, Map.empty, Map.empty, Map(state -> Vector(target)))
+
+  /** Every one of `made` in one, a later one's entries winning; [[Made.empty]] for none. */
+  private def joined(made: Vector[Made]): Made = made.foldLeft(Made.empty)(_ ++ _)
 
   /** A page `title` of `state` with its `revisions`. */
   private def made(state: StateId, title: String, revisions: Vector[Long]): Made =
