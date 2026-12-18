@@ -130,7 +130,8 @@ final case class LibraryMark(
   * and what of it touches the typed bindings.
   *
   * @param failures
-  *   the crawl's failed steps; a module named there is neither removed nor marked
+  *   the crawl's failed steps; a module named there, or under one named there, is neither removed
+  *   nor marked
   * @param unreadable
   *   the module files that could not be read; treated as `failures`
   * @param added
@@ -202,9 +203,10 @@ object RequestDiff:
   * action, `query`'s `prop`, `list` and `meta` values, the generator) whose baseline parameter it
   * is: `{prefix}{name}`, `g{prefix}{name}` for the generator, a templated name by its pattern. A
   * name no selected module of the baseline has is left alone, as is a module the baseline lacks.
-  * The fixed and the session parameters are checked against `main` once, not per request. A module
-  * whose `paraminfo` failed, or every module when the whole crawl failed, is neither removed nor
-  * marked: the crawl's failure is reported instead.
+  * The fixed and the session parameters are checked once, not per request. A module the version
+  * lacks whose `paraminfo` failed, or whose parent's did (the crawl never asked it), or every
+  * module when the whole crawl failed, is neither removed nor marked: the crawl's failure is
+  * reported instead.
   */
 object ScanDiff:
 
@@ -273,7 +275,7 @@ object ScanDiff:
   def apply(base: Vector[SnapshotModule], scanned: ScanSet, library: BindingRequests): RequestDiff =
     val baseByPath = base.map(m => m.path -> m).toMap
     val scannedByPath = scanned.modules.map(m => m.path -> m).toMap
-    val failed = failedPaths(scanned)
+    val failed = failedUnder(failedPaths(scanned))
     val crawlFailed = scanned.modules.isEmpty && (scanned.failures ++ scanned.unreadable).nonEmpty
     val compared = Compared(baseByPath, scannedByPath, failed)
     val (added, removed, changed) =
@@ -308,12 +310,16 @@ object ScanDiff:
   private final case class Compared(
       base: Map[String, SnapshotModule],
       scanned: Map[String, SnapshotModule],
-      failed: Set[String]
+      failed: String => Boolean
   ):
 
-    /** The version's module, `Right(None)` when it lacks it; `Left` when its crawl failed. */
+    /** The version's module, `Right(None)` when it lacks it; `Left` when it lacks it and its crawl,
+      * or its parent's, failed.
+      */
     def scannedOf(path: String): Either[Unit, Option[SnapshotModule]] =
-      if failed(path) then Left(()) else Right(scanned.get(path))
+      scanned.get(path) match
+        case None if failed(path) => Left(())
+        case found                => Right(found)
 
   /** A mark before the labels are merged: `label` is the unit that sends it, if any. */
   private final case class Mark(
@@ -337,7 +343,17 @@ object ScanDiff:
         LibraryMark(kind, module, parameter, value, group.flatMap(_.label).distinct.sorted, detail)
       }
 
-  /** The paths a failure or an unreadable file names. */
+  /** Whether a path failed: it or one of its ancestors (`query+foo+bar` under `query+foo` and
+    * `query`) is in `paths`. The crawl reaches a submodule only through its parent's `submodules`,
+    * so the children of a failed parent were never asked, and their absence says nothing.
+    */
+  private def failedUnder(paths: Set[String]): String => Boolean =
+    path =>
+      path.split('+').inits.toVector.filter(_.nonEmpty).exists(parts => paths(parts.mkString("+")))
+
+  /** The paths a failure or an unreadable file names: `crawlTolerant` asks a failed batch again
+    * module by module, so a failure names one module (`paraminfo of {path}`), never a batch.
+    */
   private def failedPaths(scanned: ScanSet): Set[String] =
     (scanned.failures.map(_.what).collect {
       case what if what.startsWith(ParamInfoOf) => what.stripPrefix(ParamInfoOf)

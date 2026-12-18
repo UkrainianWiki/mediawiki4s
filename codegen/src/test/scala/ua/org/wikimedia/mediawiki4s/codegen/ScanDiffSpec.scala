@@ -409,6 +409,74 @@ class ScanDiffSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     diff.unreadable shouldBe failed.unreadable
   }
 
+  it should "not mark a submodule whose parent's paraminfo failed, since the crawl never asked it" in {
+    val parentFailed = ScanSet(
+      "1.35",
+      Some("1.35.14"),
+      Vector(main, json, edit),
+      Vector(CrawlFailure("paraminfo of query", "HTTP 500")),
+      Vector.empty,
+      Vector.empty
+    )
+    val units = library(
+      revisionsUnits.requests :+ request(
+        "query+categorymembers",
+        "generated",
+        "action" -> "query",
+        "generator" -> "categorymembers",
+        "gcmtitle" -> "Category:Example",
+        "prop" -> "revisions"
+      )*
+    )
+    val diff = ScanDiff(base, parentFailed, units)
+
+    diff.library shouldBe empty
+    diff.removed shouldBe empty
+  }
+
+  it should "still compare a submodule the version has under a failed parent" in {
+    val scanned = replaced(revisions, enumeration(1, "prop", "ids", "user").copy(multi = true))
+    val parentFailed = ScanSet(
+      "1.35",
+      Some("1.35.14"),
+      Vector(main, json, scanned, categoryMembers, edit),
+      Vector(CrawlFailure("paraminfo of query", "HTTP 500")),
+      Vector.empty,
+      Vector.empty
+    )
+
+    ScanDiff(base, parentFailed, revisionsUnits).library.map(m => (m.kind, m.value)) shouldBe
+      Vector(("value-missing", Some("slotsize")))
+  }
+
+  it should "treat an unreadable parent's submodules as failed too" in {
+    val parentUnreadable = ScanSet(
+      "1.35",
+      Some("1.35.14"),
+      Vector(main, json, edit),
+      Vector.empty,
+      Vector(CrawlFailure("modules/query.json", "not valid JSON")),
+      Vector.empty
+    )
+    val diff = ScanDiff(base, parentUnreadable, revisionsUnits)
+
+    diff.library shouldBe empty
+    diff.removed shouldBe empty
+  }
+
+  it should "still mark a module whose name only starts like a failed one" in {
+    val unrelated = ScanSet(
+      "1.35",
+      Some("1.35.14"),
+      Vector(main, json, query, categoryMembers, edit),
+      Vector(CrawlFailure("paraminfo of query+rev", "HTTP 500")),
+      Vector.empty,
+      Vector.empty
+    )
+
+    ScanDiff(base, unrelated, revisionsUnits).removed shouldBe Vector("query+revisions")
+  }
+
   it should "mark nothing when the whole crawl failed" in {
     val crawlFailed = ScanSet(
       "1.35",
@@ -610,6 +678,26 @@ class ScanDiffSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       (1, "run the export first: scripts/version-scan.sh request does\n")
     )
     Files.exists(ScanPaths.of(root, "1.35").resolve(ScanPaths.RequestDiff)) shouldBe false
+  }
+
+  it should "refuse a scan.json of another version, writing nothing" in {
+    val root = repository()
+    Files.writeString(
+      ScanPaths.root(root).resolve(ScanPaths.BindingRequests),
+      """{"requests":[],"writes":[]}""",
+      StandardCharsets.UTF_8
+    )
+    val other = ScanPaths.of(root, "1.36")
+    Files.createDirectories(other)
+    Files.move(
+      ScanPaths.of(root, "1.35").resolve(ScanPaths.ParamInfo),
+      other.resolve(ScanPaths.ParamInfo)
+    )
+
+    run(root, "scan-diff", "1.36") shouldBe (
+      (1, s"the scan in ${ScanPaths.ParamInfo} is of 1.35, not 1.36\n")
+    )
+    Files.exists(other.resolve(ScanPaths.RequestDiff)) shouldBe false
   }
 
   it should "refuse a version that is not one of the scan" in {
