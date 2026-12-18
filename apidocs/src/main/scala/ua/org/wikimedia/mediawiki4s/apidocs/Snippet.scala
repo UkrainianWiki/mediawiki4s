@@ -416,8 +416,10 @@ object Snippet:
 
   // Text
 
-  /** The end of the first sentence: a full stop before a capital letter or at the end. */
-  private val SentenceEnd = Pattern.compile("\\.(?=\\s+\\p{Lu}|$)")
+  /** The end of the first sentence: a full stop before a capital letter or at the end, but not the
+    * one that ends "e.g." or "i.e." in any case ("E.G.", "I.e.").
+    */
+  private val SentenceEnd = Pattern.compile("(?<!\\b(?i:e\\.g|i\\.e))\\.(?=\\s+\\p{Lu}|$)")
   private val Spaces = Pattern.compile("\\s+")
   private val Colon = ":"
   private val FullStop = "."

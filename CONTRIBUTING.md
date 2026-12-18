@@ -190,7 +190,8 @@ before it is written:
   as its subpage, `Special:Contributions/{name}`, `Contribs`, `DeletedContributions`,
   `EmailUser`, `Block`, `Unblock`, `CentralAuth`, `UserRights`, `ListFiles`, `Log/{name}` or
   `Log/{type}/{name}` (a subpage that is exactly a log type is a type, and outside a wiki link so
-  is one that is a log type up to a space, a `?` or trailing punctuation), or as its `target` or
+  is one that is a log type up to a space, a `?` or trailing punctuation; a link that starts with
+  an interwiki or language prefix, `[[w:Special:Log/…]]`, is a wiki link too), or as its `target` or
   `user`, `Special:Contributions?target={name}`, `&target=`, `wpTarget`, `Special:Log?user=`,
   before or after the page in one address; any unnamed or numbered argument of a template that
   links to an account, `{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:`
@@ -205,7 +206,13 @@ before it is written:
 - any other text of the help that names an account so (a description, a note, a value's text)
   makes the crawl fail, naming the help file and the place in it but not the name, before anything
   is written: the filter is fixed, never the file; `Snapshot.read` runs the same check on every
-  help file it reads, and a help file names every parameter of its module file or none;
+  help file it reads, and a help file names every parameter of its module file or none. So a
+  filter that is tightened can find a name in help already stored: `Snapshot.read`, and with it
+  `sbt generateModules` and CI's `generated` job, then refuses that set's help, naming the file and
+  the place, until the set is recorded again with the new filter (`core` from the container, the
+  Wikimedia sets by hand, as [Extension packs](#extension-packs) says). Run `sbt generateModules`
+  on a change of `HelpFilter` before opening it, and record the sets it refuses in the same pull
+  request;
 - a parameter recorded as a plain string (`enumsAsString`) keeps no text of its values;
 - the text of a module whose help is under a licence the project cannot carry is left out; its
   help file keeps the licence and the help links. A `licensetag` is compatible when it is an id of
@@ -329,8 +336,11 @@ Create `snapshots/{set}/set.json` with:
   such a name as a plain string, so the snapshot stores none of its values, and its help keeps no
   text of them;
 - `excludedExamples` (optional): examples of the help to leave out, as `{path}#{index}` (the
-  example's position in the module's help, from 0), for one the filter would keep but that must
-  not be recorded; an entry that names no example of a module the set keeps fails the recording,
+  example's position, from 0, among the examples the crawl reads for the module, before any is
+  dropped, as in `droppedExamples`: the stored help file holds only the kept ones, so after a drop
+  its positions differ; when the examples of the two help passes do not pair, they are merged one
+  per query, the wikitext pass's queries first, then the raw pass's not seen yet, and the index is
+  the place in that list), for one the filter would keep but that must not be recorded; an entry that names no example of a module the set keeps fails the recording,
   naming the entry;
 - `docsOutput` (optional): the directory, inside the repository, of the set's `docs.json`, one per
   set, under `apidocs/src/main/resources/ua/org/wikimedia/mediawiki4s/apidocs/{set}`; without it no

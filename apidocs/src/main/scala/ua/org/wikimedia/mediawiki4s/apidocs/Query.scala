@@ -155,6 +155,12 @@ final case class Owner(
     selectedBy: Option[String]
 ):
 
+  /** The hash of the module's set and path, `prefix` and `selectedBy`: equal owners have equal
+    * ones, and a layout's grouping by owner does not hash the module's whole docs (its parameters
+    * and help) each time.
+    */
+  override def hashCode: Int = (module.set, module.path, prefix, selectedBy).hashCode
+
   /** Whether the module is selected as the generator (its names carry `prefix`). */
   def generator: Boolean = prefix.nonEmpty
 

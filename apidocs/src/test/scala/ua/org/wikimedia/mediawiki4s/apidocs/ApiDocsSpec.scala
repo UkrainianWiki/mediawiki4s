@@ -212,3 +212,13 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     val error = the[IllegalArgumentException] thrownBy ApiDocs(Vector("../apidocs/core")).modules
     error.getMessage should include("../apidocs/core")
   }
+
+  "Owner" should "hash by the module's set and path, its prefix and selector, not its whole docs" in {
+    val module = docs.module(CategoryMembers).get
+    val shorn = module.copy(description = None, examples = Vector.empty, parameters = Vector.empty)
+    val owner = Owner(module, "g", Some("generator"))
+    Owner(shorn, "g", Some("generator")).hashCode shouldBe owner.hashCode
+    Owner(shorn, "g", Some("generator")) should not equal owner
+    Owner(module, "g", Some("generator")) shouldBe owner
+    Vector(owner, Owner(module, "g", Some("generator"))).distinct shouldBe Vector(owner)
+  }
