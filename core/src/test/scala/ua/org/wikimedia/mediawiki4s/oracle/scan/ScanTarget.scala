@@ -60,7 +60,8 @@ object ScanTarget:
 
   /** The endpoint the scan reads: the argument, else `http://localhost:{MEDIAWIKI4S_SCAN_PORT}/
     * api.php` (8090); either must be on a loopback host. `MEDIAWIKI4S_CONTAINER_URL` is never read:
-    * after the everyday container's `env` it names the 1.43 wiki on 8080, not the scan's.
+    * after the everyday container's `env` it names the everyday wiki on 8080 (1.47 by default), not
+    * the scan's.
     */
   def endpoint(argument: Option[String], env: Map[String, String]): Uri =
     ContainerWiki.requireLoopback(
@@ -87,8 +88,8 @@ object ScanTarget:
   /** The version the wiki reports (`1.39.10` of `MediaWiki 1.39.10`), read from the raw `siteinfo`
     * body rather than through the binding, so that a binding's difference on an old version is a
     * finding and not a stop; an `IllegalStateException` unless it starts with `{version}.`, so that
-    * nothing is recorded from a container of another version (the everyday 1.43 wiki, a leftover
-    * scan).
+    * nothing is recorded from a container of another version (the everyday wiki, 1.47 by default,
+    * or a leftover scan).
     */
   def requireGenerator(wiki: Wiki[Identity], version: String): String =
     requireVersion(version)

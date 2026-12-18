@@ -50,8 +50,8 @@ sealed abstract class BlockError(message: String) extends ModuleError(message)
 
 object BlockError:
 
-  /** `canthide`, the code the brief and the API's message catalogue name. Stock MediaWiki 1.43 does
-    * not raise it: an account without `hideuser`, or a grant without it, is refused as
+  /** `canthide`, the code the brief and the API's message catalogue name. Stock MediaWiki 1.43 to
+    * 1.47 does not raise it: an account without `hideuser`, or a grant without it, is refused as
     * `permissiondenied` or `badaccess-*` and reads as `NotAllowed`.
     */
   final case class CannotHide(info: String) extends BlockError(s"cannot hide: $info")
@@ -77,7 +77,7 @@ object BlockError:
 
   /** The blocking account is blocked itself: `BlockPermissionChecker::checkBlockPermissions`
     * answers `ipbblocked`, or `ipbnounblockself` for a blocked account that may not unblock itself
-    * (MediaWiki 1.43); `blocked` and `autoblocked` are the codes a block has elsewhere.
+    * (MediaWiki 1.43 to 1.47); `blocked` and `autoblocked` are the codes a block has elsewhere.
     */
   final case class Blocked(info: String) extends BlockError(s"blocked: $info")
   final case class RateLimited(attempts: Int)

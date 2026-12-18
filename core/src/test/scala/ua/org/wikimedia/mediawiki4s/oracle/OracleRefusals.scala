@@ -44,7 +44,9 @@ object OracleRefusals:
   /** `parsetree` beside the slots the binding sends (`ApiQueryRevisionsBase::parseParameters`). */
   private val ParseTree = "parsetree is refused beside {prefix}slots"
 
-  /** `inprop=preloadcontent` and `editintro` over several pages (`ApiQueryInfo.php:262-269`). */
+  /** `inprop=preloadcontent` and `editintro` over several pages (`ApiQueryInfo::execute`,
+    * `invalidparammix`).
+    */
   private val SinglePage = "refused for a request of several pages"
 
   /** `rcprop=patrolled` and its flags need `patrol` or `patrolmarks`. */

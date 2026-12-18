@@ -9,7 +9,7 @@ import scala.util.Try
 import ua.org.wikimedia.mediawiki4s.oracle.OracleModule
 import ua.org.wikimedia.mediawiki4s.oracle.OracleModules
 
-/** The prop values a scanned version's `paraminfo` crawl lists beyond the ones 1.43's snapshot has.
+/** The prop values a scanned version's `paraminfo` crawl lists beyond the ones 1.47's snapshot has.
   */
 object ScanPropValues:
 
@@ -25,10 +25,10 @@ object ScanPropValues:
   def available(directory: Path): Boolean =
     Files.isRegularFile(directory.resolve(Paraminfo).resolve(Manifest))
 
-  /** The module's prop values in the version's crawl, without its internal ones, that 1.43's lack,
-    * in the file's order. 1.43's are, for a module of a selection, those the oracle asks
-    * ([[OracleModules.propValues]]); for a fixed row, its 1.43 snapshot's
-    * ([[OracleModules.snapshotPropValues]]). Empty without a file, and for a module whose 1.43
+  /** The module's prop values in the version's crawl, without its internal ones, that 1.47's lack,
+    * in the file's order. 1.47's are, for a module of a selection, those the oracle asks
+    * ([[OracleModules.propValues]]); for a fixed row, its 1.47 snapshot's
+    * ([[OracleModules.snapshotPropValues]]). Empty without a file, and for a module whose 1.47
     * snapshot has no prop parameter.
     */
   def newer(directory: Path)(module: OracleModule): Vector[String] =

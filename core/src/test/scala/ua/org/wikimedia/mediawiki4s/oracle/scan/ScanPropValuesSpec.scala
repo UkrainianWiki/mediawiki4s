@@ -29,7 +29,7 @@ class ScanPropValuesSpec extends AnyFlatSpec with Matchers:
   private val users = module("query+users")
   private val siteInfo = module("query+siteinfo")
 
-  /** 1.43's values of the module's prop parameter, as its snapshot records them. */
+  /** 1.47's values of the module's prop parameter, as its snapshot records them. */
   private def snapshotValues(path: String): Vector[String] =
     CoreSnapshot
       .info(path)
@@ -46,7 +46,7 @@ class ScanPropValuesSpec extends AnyFlatSpec with Matchers:
     Files.createDirectories(directory.resolve("paraminfo"))
     Files.write(directory.resolve("paraminfo").resolve("scan.json"), "{}".getBytes)
 
-  "newer" should "give the version's values that 1.43's lack, in the file's order" in {
+  "newer" should "give the version's values that 1.47's lack, in the file's order" in {
     val directory = Files.createTempDirectory("scan-prop")
     val values = OracleModules.propValues(users) ++ Vector("newerprop", "zz")
     write(directory, "query+users", usersFile(values, None))
@@ -67,7 +67,7 @@ class ScanPropValuesSpec extends AnyFlatSpec with Matchers:
     ScanPropValues.newer(directory)(module("paraminfo")) shouldBe Vector.empty
   }
 
-  it should "give a fixed row's values that 1.43's snapshot lacks" in {
+  it should "give a fixed row's values that 1.47's snapshot lacks" in {
     val directory = Files.createTempDirectory("scan-prop")
     val values = snapshotValues(siteInfo.path) ++ Vector("newerinfo", "newerlist")
     snapshotValues(siteInfo.path) should not be empty
@@ -75,7 +75,15 @@ class ScanPropValuesSpec extends AnyFlatSpec with Matchers:
     ScanPropValues.newer(directory)(siteInfo) shouldBe Vector("newerinfo", "newerlist")
   }
 
-  it should "give none for a module whose 1.43 snapshot has no prop parameter" in {
+  it should "measure against the 1.47 snapshot, whose siteinfo values a 1.48 crawl lists too" in {
+    // sbom is a siteinfo value 1.47 added: a version listing it has no newer value for it
+    snapshotValues(siteInfo.path) should contain("sbom")
+    val directory = Files.createTempDirectory("scan-prop")
+    write(directory, siteInfo.path, propFile(siteInfo.path, snapshotValues(siteInfo.path)))
+    ScanPropValues.newer(directory)(siteInfo) shouldBe Vector.empty
+  }
+
+  it should "give none for a module whose 1.47 snapshot has no prop parameter" in {
     val directory = Files.createTempDirectory("scan-prop")
     write(directory, "paraminfo", propFile("paraminfo", Vector("modules", "zz")))
     ScanPropValues.newer(directory)(module("paraminfo")) shouldBe Vector.empty

@@ -34,13 +34,13 @@ class ScanReportSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   )
 
   private val control = VersionEvidence(
-    version = "1.43",
-    image = Some("image=mediawiki:1.43\nid=sha256:43\n"),
+    version = "1.47",
+    image = Some("image=mediawiki:1.47\nid=sha256:47\n"),
     setup = Vector.empty,
     upFailed = false,
     diff = Some(
       diffJson(
-        "1.43",
+        "1.47",
         changed = Vector(
           "query+allusers" -> Vector(change("values-added", Some("group"), None, Some("oracle")))
         )
@@ -48,7 +48,7 @@ class ScanReportSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ),
     probe = Some(
       probeJson(
-        "1.43",
+        "1.47",
         result("compare", "body", "refused", codes = Vector("nosuchrevid")),
         result("query+info", "row", "accepted"),
         result("query+users", "row", "accepted")
@@ -56,7 +56,7 @@ class ScanReportSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     ),
     response = Some(
       responseJson(
-        "1.43",
+        "1.47",
         modules = Vector(
           observed("query+info", finding("NeverSent", "touched", accepted = Some("Entry(a)"))),
           observed("query+users", finding("Unread", "hidden", accepted = Some("Entry(b)")))
@@ -190,16 +190,62 @@ class ScanReportSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val requestRows = section(text, "## Request layer").filter(_.startsWith("| `"))
 
     requestRows should not be empty
-    // the columns of 1.27, 1.30 and 1.43 among the 22; 1.43 is ok for each binding
+    // the columns of 1.27, 1.30 and 1.47 among the 22; 1.47 is ok for each binding
     val header = section(text, "## Request layer").find(_.startsWith("| Binding")).get
-    val column = header.split('|').map(_.trim).indexOf("1.43")
+    val column = header.split('|').map(_.trim).indexOf("1.47")
     requestRows.foreach(row => row.split('|').map(_.trim).apply(column) shouldBe "ok")
 
     val responseHeader = section(text, "## Response layer").find(_.startsWith("| Binding")).get
-    val responseColumn = responseHeader.split('|').map(_.trim).indexOf("1.43")
+    val responseColumn = responseHeader.split('|').map(_.trim).indexOf("1.47")
     section(text, "## Response layer")
       .filter(_.startsWith("| `"))
       .foreach(row => row.split('|').map(_.trim).apply(responseColumn) shouldBe "ok")
+  }
+
+  it should "rate 1.43 against the control 1.47, as an ordinary response version" in {
+    ScanReport.ResponseVersions should contain allOf ("1.43", "1.47")
+    val weird = result("query+users", "row", "refused", codes = Vector("weird"))
+    val v143 = VersionEvidence(
+      version = "1.43",
+      image = Some("image=mediawiki:1.43\nid=sha256:43\n"),
+      setup = Vector.empty,
+      upFailed = false,
+      diff = Some(diffJson("1.43")),
+      probe = Some(
+        probeJson(
+          "1.43",
+          result("compare", "body", "accepted"),
+          result("query+info", "row", "accepted"),
+          weird
+        )
+      ),
+      response = None
+    )
+    // the control refused the unit alike: 1.43's refusal is its outcome, and works
+    val refusing = control.copy(probe =
+      Some(
+        probeJson(
+          "1.47",
+          result("compare", "body", "refused", codes = Vector("nosuchrevid")),
+          result("query+info", "row", "accepted"),
+          weird
+        )
+      )
+    )
+    def usersCell(versions: Vector[VersionEvidence]): String =
+      val rows = section(render(versions), "## Request layer")
+      val header = rows.find(_.startsWith("| Binding")).get.split('|').map(_.trim)
+      rows
+        .find(_.startsWith("| `query+users`"))
+        .get
+        .split('|')
+        .map(_.trim)
+        .apply(header.indexOf("1.43"))
+
+    render(Vector(v143, refusing)) should include("1.47 is the control")
+    usersCell(Vector(v143, refusing)) shouldBe "ok"
+    // the control answered it: the same refusal is no longer 1.47's outcome
+    usersCell(Vector(v143, control)) should not be "ok"
   }
 
   it should "mark an old version's cells with their tiers and the undetermined" in {
@@ -242,12 +288,12 @@ class ScanReportSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
   it should "copy the layers' JSON and never paraminfo or response-oracle" in {
     val root = temp.create("scan-report")
-    val version = root.resolve("target/version-scan/1.43")
+    val version = root.resolve("target/version-scan/1.47")
     Files.createDirectories(version.resolve("paraminfo/modules"))
     Files.createDirectories(version.resolve("response-oracle"))
     Files.writeString(version.resolve("paraminfo/scan.json"), "{}")
     Files.writeString(version.resolve("response-oracle/summary.md"), "summary")
-    Files.writeString(version.resolve("image.txt"), "image=mediawiki:1.43\n")
+    Files.writeString(version.resolve("image.txt"), "image=mediawiki:1.47\n")
     Files.writeString(version.resolve("up-failed.txt"), "a stderr line")
     Files.writeString(version.resolve("setup-findings.tsv"), "")
     Files.writeString(version.resolve("request-diff.json"), ujson.write(control.diff.get))
@@ -277,10 +323,10 @@ class ScanReportSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     report shouldBe root.resolve("docs/version-scan/2026-12-18-report.md")
     Files.readString(report, StandardCharsets.UTF_8) should include(census)
     files(root.resolve("docs/version-scan/2026-12-18")) shouldBe Vector(
-      "1.43/request-diff.json",
-      "1.43/request-probe.json",
-      "1.43/response.json",
-      "1.43/setup-findings.tsv"
+      "1.47/request-diff.json",
+      "1.47/request-probe.json",
+      "1.47/response.json",
+      "1.47/setup-findings.tsv"
     )
   }
 
@@ -296,7 +342,7 @@ class ScanReportSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
 
     val error = intercept[CrawlError](ScanReport.write(root, date))
 
-    error.getMessage should include("1.43")
+    error.getMessage should include("1.47")
     Files.exists(root.resolve("docs/version-scan/2026-12-18-report.md")) shouldBe false
   }
 

@@ -1,0 +1,34 @@
+{
+  "keys": [
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "parse.text",
+      "presentWith": [
+        "text"
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    },
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
+      "path": "parse.tocdata",
+      "presentWith": [
+        "tocdata"
+      ],
+      "types": [
+        "object"
+      ],
+      "zeroOrEmptySeen": false
+    }
+  ],
+  "module": "parse",
+  "own": [
+    "parse.text",
+    "parse.tocdata"
+  ],
+  "probes": []
+}

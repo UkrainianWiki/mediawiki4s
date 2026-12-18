@@ -102,7 +102,8 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
       ) should matchPattern { case BlockResult.Blocked(Some(_), Some(_), "infinite", false) => }
 
       // The bot password's grants cannot carry `hideuser`, though the account holds the right:
-      // stock 1.43 answers `permissiondenied` (not `canthide`, which no source of it raises).
+      // stock 1.43 to 1.47 answers `permissiondenied` (not `canthide`, which no source of them
+      // raises).
       val refused = intercept[BlockError](
         wiki.call(
           Block(

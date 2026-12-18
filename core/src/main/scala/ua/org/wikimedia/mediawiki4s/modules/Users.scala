@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.model.{UserBlock, UserLookup}
-import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
+import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 
@@ -70,9 +70,24 @@ object Users:
   val gender: Fields["gender" *: EmptyTuple, String *: EmptyTuple] =
     required[String]("gender", Gate.anyOf("gender"))
 
-  /** `prop=blockinfo`: the block the user is under, `None` for a user who is not blocked. */
+  /** `prop=blockinfo`: the block the user is under, `None` for a user who is not blocked. Its
+    * `autoblocking` (since 1.46) and `hidden` (since 1.47) are read from keys older wikis do not
+    * send ([[UserBlock]]).
+    */
   val block: Fields["block" *: EmptyTuple, Option[UserBlock] *: EmptyTuple] =
     computed("block", Gate.anyOf("blockinfo"))(readBlock)
+
+  /** `prop=tempexpired` (since MediaWiki 1.46; new to the library with the 1.47 reference): whether
+    * a temporary account has expired. `ApiQueryUsers::execute` and `ApiQueryAllUsers::execute` send
+    * the key for every account when the prop is asked: `true` or `false`
+    * (`TempUserDetailsLookup::isExpired`) for a temporary account, `null` for any other
+    * (`TempUserConfig::isTempName` false), which reads as `None`; a wiki before 1.46 does not know
+    * the value and sends no key, also `None`. An `Option`, not a flag: `false` is a value the
+    * server sends (a temporary account still active), which a flag would merge with "not a
+    * temporary account".
+    */
+  val tempexpired: Fields["tempexpired" *: EmptyTuple, Option[Boolean] *: EmptyTuple] =
+    optional[Boolean]("tempexpired", Gate.anyOf("tempexpired"))
 
   val default: identity.type = identity
 
@@ -152,6 +167,8 @@ object Users:
     }
 
   /** A block is present when the item has `blockexpiry`; `blockid` may be null, `blockedby` empty.
+    * `blockautoblocking` (since 1.46) and `blockhidden` (since 1.47) are absent from older answers:
+    * [[UserBlock]] says how each reads then.
     */
   private def readBlock(obj: ujson.Obj): Option[UserBlock] =
     obj.value.get("blockexpiry").filter(_ != ujson.Null).map { expiry =>
@@ -160,6 +177,8 @@ object Users:
         obj.value.get("blockedby").collect { case ujson.Str(by) if by.nonEmpty => by },
         obj("blockreason").str,
         Instant.parse(obj("blockedtimestamp").str),
-        expiry.str
+        expiry.str,
+        obj.value.get("blockautoblocking").collect { case ujson.Bool(on) => on },
+        present(obj, "blockhidden")
       )
     }

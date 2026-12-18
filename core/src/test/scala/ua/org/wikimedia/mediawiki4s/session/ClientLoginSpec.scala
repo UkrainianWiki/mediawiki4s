@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 /** The `clientlogin` model (the decoder of an answer, the next step of the login machine and the
   * two requests) and the flow the session drives with it (`clientLogin`, `login` with an account).
-  * The answers are written by hand from `ApiAuthManagerHelper` of MediaWiki 1.43
+  * The answers are written by hand from `ApiAuthManagerHelper` of MediaWiki 1.43 and 1.47
   * (`formatAuthenticationResponse`, `formatRequests`, `formatFields`), with the keys it sets for
   * `loginmessageformat=wikitext`, and synthetic values.
   */
@@ -152,6 +152,22 @@ class ClientLoginSpec extends AnyFlatSpec with Matchers:
           ("exampleNull", "checkbox", None, Vector.empty),
           ("exampleCount", "string", Some("3"), Vector.empty)
         )
+      case other => fail(s"not one UI request: $other")
+  }
+
+  it should "read the empty message and label 1.47 sends for a UI answer and a field without them" in {
+    // MediaWiki 1.47's newUI may be given no message, and a null-type field may have no label:
+    // formatAuthenticationResponse and formatFields then send "" (a RawMessage of '')
+    val bare =
+      """{"clientlogin":{"status":"UI","message":"","messagecode":"rawmessage",""" +
+        """"requests":[{"id":"ExampleNoticeRequest","metadata":{},"required":"required",""" +
+        """"provider":"Notice","account":"ExampleNoticeRequest","fields":{""" +
+        """"notice":{"type":"null","value":"Read this.","label":"","help":"A notice.",""" +
+        """"optional":false,"sensitive":false}}}]}}"""
+    decode(answer(bare)) match
+      case Status.Ui(message, Vector(request)) =>
+        message shouldBe ""
+        request.fields.map(f => (f.name, f.label)) shouldBe Vector("notice" -> "")
       case other => fail(s"not one UI request: $other")
   }
 

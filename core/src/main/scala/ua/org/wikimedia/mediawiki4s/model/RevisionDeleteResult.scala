@@ -19,8 +19,8 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
   * @param userHidden
   *   the item's user is hidden now
   *
-  * The wiki reports no per-item `suppressed` flag (stock MediaWiki 1.43), so there is none here:
-  * read `Revisions.suppressed` to learn it.
+  * The wiki reports no per-item `suppressed` flag (stock MediaWiki 1.43 to 1.47), so there is none
+  * here: read `Revisions.suppressed` to learn it.
   */
 final case class RevDelItem(
     id: Long,

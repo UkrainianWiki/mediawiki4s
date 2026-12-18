@@ -377,15 +377,17 @@ object WikiSiteReader:
   private val Unseen: Set[String] =
     Set("missingcontent", "nosuchrevid", "permissiondenied", "readapidenied")
 
-  /** `blockpartial` is sent with every block (`ApiBlockInfoTrait::getBlockDetails`, MediaWiki
-    * 1.43); `Users.block` does not read it.
+  /** `blockpartial` is sent with every block (`ApiBlockInfoTrait::getBlockDetails`, MediaWiki 1.43
+    * to 1.47, where it calls `ApiBlockInfoHelper::getBlockDetails`); `Users.block` does not read
+    * it.
     */
   private val AccountFields = Users.identity ++ Users.editcount ++ Users.block ++
     Fields.flag("blockpartial", Gate.anyOf("blockinfo"))
 
-  /** `ApiQueryUserContribs::extractRowInfo` (MediaWiki 1.43) sends `texthidden` and `userhidden`
-    * whatever `ucprop` says, `commenthidden` with `comment`, and `suppressed` when one of those it
-    * sent is set and the revision is restricted; `UserContribs` offers only `commenthidden`.
+  /** `ApiQueryUserContribs::extractRowInfo` (MediaWiki 1.43 to 1.47) sends `texthidden` and
+    * `userhidden` whatever `ucprop` says, `commenthidden` with `comment`, and `suppressed` when one
+    * of those it sent is set and the revision is restricted; `UserContribs` offers only
+    * `commenthidden`.
     */
   private val ContribHidden =
     Fields.flag("texthidden", Gate.Always) ++ Fields.flag("userhidden", Gate.Always) ++

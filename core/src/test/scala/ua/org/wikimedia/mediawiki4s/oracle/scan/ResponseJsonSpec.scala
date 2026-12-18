@@ -55,7 +55,7 @@ class ResponseJsonSpec extends AnyFlatSpec with Matchers:
       stale: Vector[Finding] = Vector.empty,
       stateGaps: Vector[String] = Vector.empty
   ): ujson.Obj =
-    ResponseJson("1.43", "1.43.13", blocked, gaps, modules, stale, stateGaps, Some(Run))
+    ResponseJson("1.47", "1.47.1", blocked, gaps, modules, stale, stateGaps, Some(Run))
 
   private val decodeFailed = Finding.DecodeFailed(Path, "ids", "missing key revid")
   private val neverSent = Finding.NeverSent(Path, "ids", KeyPath.parse("query.pages[].revisions"))
@@ -94,8 +94,8 @@ class ResponseJsonSpec extends AnyFlatSpec with Matchers:
     written("blocked")("exchange")("status").num shouldBe Ok
     written("modules").arr shouldBe empty
     written("gaps").arr shouldBe empty
-    written("version").str shouldBe "1.43"
-    written("mediawiki").str shouldBe "1.43.13"
+    written("version").str shouldBe "1.47"
+    written("mediawiki").str shouldBe "1.47.1"
     json()("blocked") shouldBe ujson.Null
   }
 
@@ -299,8 +299,8 @@ class ResponseJsonSpec extends AnyFlatSpec with Matchers:
     def outcome(findings: Vector[Finding]) =
       ModuleOutcome.Observed(run(Vector.empty, findings))
     val first = ResponseJson(
-      "1.43",
-      "1.43.13",
+      "1.47",
+      "1.47.1",
       None,
       gaps,
       Vector(outcome(Vector(omitted, unread, neverSent)), other),
@@ -309,8 +309,8 @@ class ResponseJsonSpec extends AnyFlatSpec with Matchers:
       Some(Run)
     )
     val second = ResponseJson(
-      "1.43",
-      "1.43.13",
+      "1.47",
+      "1.47.1",
       None,
       gaps.reverse,
       Vector(other, outcome(Vector(neverSent, unread, omitted))),

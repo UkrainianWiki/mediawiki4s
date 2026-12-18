@@ -15,8 +15,9 @@ enum Shape:
   /** The prop parameter with this value alone. */
   case PropValue(value: String)
 
-  /** A prop value the scanned version lists and 1.43 lacks, asked alone; its answers inform the
-    * shapes, never a rating.
+  /** A prop value the scanned version lists and 1.47 lacks, asked alone; its answers inform the
+    * shapes, never a rating. It is any value the version lists that the 1.47 snapshot lacks,
+    * whether newer than 1.47 or removed since.
     */
   case NewerPropValue(value: String)
   case AllValues

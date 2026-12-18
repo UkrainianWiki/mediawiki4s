@@ -500,7 +500,7 @@ class ScanDiffSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     }
   }
 
-  it should "find nothing against the 1.43 snapshot itself" in {
+  it should "find nothing against the 1.47 snapshot itself" in {
     val core = Snapshot.read(Path.of("snapshots/core")).modules
     val library = BindingRequests.read(fixture)
 
@@ -508,7 +508,7 @@ class ScanDiffSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     library.writes should contain("edit")
     val diff = ScanDiff(
       core,
-      ScanSet("1.43", Some("1.43.0"), core, Vector.empty, Vector.empty, Vector.empty),
+      ScanSet("1.47", Some("1.47.1"), core, Vector.empty, Vector.empty, Vector.empty),
       library
     )
     diff.library shouldBe empty

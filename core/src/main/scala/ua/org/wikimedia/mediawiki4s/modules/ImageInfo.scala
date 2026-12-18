@@ -70,17 +70,29 @@ object ImageInfo:
     optional[String]("url") ++ optional[String]("descriptionurl", Gate.anyOf("url")) ++
       optional[String]("descriptionshorturl", Gate.anyOf("url"))
 
-  /** The thumbnail's address and size. The server fills them only when `urlwidth` or `urlheight`
-    * was asked for, otherwise they are `None`. Not part of [[all]]. A thumbnail the server could
-    * not make reads as `None` (its `thumberror` is not read).
+  /** The thumbnail's address, size and HTML attributes. The server fills them only when `urlwidth`
+    * or `urlheight` was asked for, otherwise they are `None`. Not part of [[all]]. A thumbnail the
+    * server could not make reads as `None` (its `thumberror` is not read).
+    *
+    * `thumbattribs` (since MediaWiki 1.47) are the attributes of the thumbnail's `img` element as
+    * `ApiQueryImageInfo::getInfo` writes them from `MediaTransformOutput::getAttribs`, beside
+    * `thumburl`: `src`, `decoding`, `width` and `height` (numbers), `srcset` and the others
+    * `ThumbnailImage::getAttribs` sets, or what a media handler's own output gives. `None` before
+    * 1.47 and whenever `thumburl` is; an output without attributes (the base
+    * `MediaTransformOutput::getAttribs`, PHP's empty array written as `[]`) reads as an empty
+    * object.
     */
   val thumb: Fields[
-    "thumburl" *: "thumbwidth" *: "thumbheight" *: EmptyTuple,
-    Option[String] *: Option[Int] *: Option[Int] *: EmptyTuple
+    "thumburl" *: "thumbwidth" *: "thumbheight" *: "thumbattribs" *: EmptyTuple,
+    Option[String] *: Option[Int] *: Option[Int] *: Option[ujson.Obj] *: EmptyTuple
   ] =
     optional[String]("thumburl", Gate.anyOf("url")) ++
       optional[Int]("thumbwidth", Gate.anyOf("url")) ++
-      optional[Int]("thumbheight", Gate.anyOf("url"))
+      optional[Int]("thumbheight", Gate.anyOf("url")) ++
+      optional[ujson.Obj]("thumbattribs", Gate.anyOf("url"))(using thumbAttributes)
+
+  private def thumbAttributes: FieldReader[ujson.Obj] = value =>
+    BindingSupport.answerObjectOf(value, "thumbattribs")
 
   /** The size in bytes, the width and the height. */
   val size: Fields[

@@ -171,10 +171,11 @@ object OracleTable:
     def absent(state: String)(labels: String*): Vector[Accepted] =
       labels.toVector.map(label => PresenceNotSeeded(module, label, s"$rows.$label", state))
     // A hidden old version still sends these four (`getInfo` writes them before it checks what the
-    // reader may see), so only a missing file omits them; the other keys a missing file omits are
-    // seen omitted from the hidden old versions of `old version hidden` and `old version
-    // suppressed`.
-    omitted("a file version whose file is missing")(
+    // reader may see), so only a missing file omits them (in 1.47 an old version whose file is
+    // missing still sends them while it has a database record, `OldLocalFile::hasDbRecord`); the
+    // other keys a missing file omits are seen omitted from the hidden old versions of `old
+    // version hidden` and `old version suppressed`.
+    omitted("a file version whose file is missing (in 1.47, a version without a database record)")(
       "timestamp" -> "timestamp",
       "bytes" -> "size",
       "width" -> "width",

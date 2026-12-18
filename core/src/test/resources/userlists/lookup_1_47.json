@@ -1,0 +1,95 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "users": [
+      {
+        "userid": 1001,
+        "name": "ExampleUser"
+      },
+      {
+        "userid": 1003,
+        "name": "ExampleBlocked",
+        "blockid": 5,
+        "blockedby": "ExampleAdmin",
+        "blockedbyid": 1004,
+        "blockreason": "Example reason",
+        "blockedtimestamp": "2026-01-02T03:04:05Z",
+        "blockexpiry": "infinite",
+        "blockpartial": false,
+        "blocknocreate": true,
+        "blockanononly": false,
+        "blockemail": false,
+        "blockowntalk": false,
+        "blockautoblocking": true,
+        "blockedtimestampformatted": "03:04, 2 January 2026"
+      },
+      {
+        "userid": 1005,
+        "name": "ExampleHidden",
+        "blockid": 7,
+        "blockedby": "ExampleAdmin",
+        "blockedbyid": 1004,
+        "blockreason": "Example reason",
+        "blockedtimestamp": "2026-01-02T03:04:05Z",
+        "blockexpiry": "infinite",
+        "blockpartial": false,
+        "blocknocreate": true,
+        "blockanononly": false,
+        "blockemail": false,
+        "blockowntalk": false,
+        "blockhidden": true,
+        "blockautoblocking": false,
+        "blockedtimestampformatted": "03:04, 2 January 2026",
+        "hidden": true
+      },
+      {
+        "userid": 1006,
+        "name": "ExampleBot",
+        "blockid": null,
+        "blockedby": "",
+        "blockedbyid": 0,
+        "blockreason": "There are multiple blocks against your account and/or IP address.",
+        "blockedtimestamp": "2026-01-02T03:04:05Z",
+        "blockexpiry": "infinite",
+        "blockpartial": false,
+        "blocknocreate": true,
+        "blockanononly": false,
+        "blockemail": false,
+        "blockowntalk": false,
+        "blockedtimestampformatted": "03:04, 2 January 2026",
+        "blockcomponents": [
+          {
+            "blockid": 8,
+            "blockedby": "ExampleAdmin",
+            "blockedbyid": 1004,
+            "blockreason": "Example reason",
+            "blockedtimestamp": "2026-01-02T03:04:05Z",
+            "blockexpiry": "infinite",
+            "blockpartial": false,
+            "blocknocreate": true,
+            "blockanononly": false,
+            "blockemail": false,
+            "blockowntalk": false,
+            "blockautoblocking": true,
+            "blockedtimestampformatted": "03:04, 2 January 2026"
+          },
+          {
+            "blockid": 9,
+            "blockedby": "ExampleAdmin",
+            "blockedbyid": 1004,
+            "blockreason": "Example reason",
+            "blockedtimestamp": "2026-01-02T03:04:05Z",
+            "blockexpiry": "infinite",
+            "blockpartial": true,
+            "blocknocreate": false,
+            "blockanononly": false,
+            "blockemail": false,
+            "blockowntalk": false,
+            "blockautoblocking": false,
+            "blockedtimestampformatted": "03:04, 2 January 2026"
+          }
+        ]
+      }
+    ]
+  }
+}

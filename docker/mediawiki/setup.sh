@@ -198,7 +198,8 @@ mw install --dbtype=sqlite --dbpath=/var/www/data \
 append_to LocalSettings.php <<'PHP'
 $wgEnableUploads = true;
 $wgPasswordAttemptThrottle = [];
-// The suppression rights of an oversighter, as a group of its own (stock MediaWiki has none).
+// The suppression rights of an oversighter in the group `suppress`, stock from MediaWiki 1.34;
+// set here on every version, with `deletedhistory` and `deletedtext` beyond the stock rights.
 $wgGroupPermissions['suppress']['hideuser'] = true;
 $wgGroupPermissions['suppress']['suppressrevision'] = true;
 $wgGroupPermissions['suppress']['suppressionlog'] = true;

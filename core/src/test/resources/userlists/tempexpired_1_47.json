@@ -1,0 +1,22 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "users": [
+      {
+        "userid": 1001,
+        "name": "ExampleUser",
+        "tempexpired": null
+      },
+      {
+        "userid": 1007,
+        "name": "~2026-1",
+        "tempexpired": false
+      },
+      {
+        "userid": 1008,
+        "name": "~2026-2",
+        "tempexpired": true
+      }
+    ]
+  }
+}

@@ -669,9 +669,11 @@ object HelpFilter:
       s"((?:[^|\\]#&\\n\\[{}<>]|$Reference)*)").r
 
   /** The log types `Special:Log/{type}` takes as a type rather than an account, compared exactly as
-    * `SpecialLog::parseParams` compares them (`*` and `all` too): MediaWiki 1.43's, from the core
-    * snapshot's `letype`, and those of the extensions the Wikimedia wikis run. A type not listed
-    * reads as an account, which fails closed.
+    * `SpecialLog::parseParams` compares them (`*` and `all` too; in 1.47 through `resolveLogType`,
+    * whose hook lets an extension rewrite the type): MediaWiki 1.47's, from the core snapshot's
+    * `letype` (1.43's and `interwiki`, which core took over from the Interwiki extension), and
+    * those of the extensions the Wikimedia wikis run. A type not listed reads as an account, which
+    * fails closed.
     */
   val LogTypes: Set[String] = Set(
     "*",
@@ -681,6 +683,7 @@ object HelpFilter:
     "create",
     "delete",
     "import",
+    "interwiki",
     "managetags",
     "merge",
     "move",
@@ -697,7 +700,6 @@ object HelpFilter:
     "gblrename",
     "gblrights",
     "globalauth",
-    "interwiki",
     "massmessage",
     "newsletter",
     "notifytranslators",

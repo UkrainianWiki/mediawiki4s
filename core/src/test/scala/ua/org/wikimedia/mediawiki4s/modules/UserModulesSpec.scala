@@ -30,6 +30,21 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
 
   private val lookupNames = Seq("ExampleUser", "ExampleBlocked", "NoSuchUser", "<bad>")
 
+  private val blockNames = Seq("ExampleUser", "ExampleBlocked", "ExampleHidden", "ExampleBot")
+
+  private val compositeReason = "There are multiple blocks against your account and/or IP address."
+
+  /** A block of `lookup_1_47`: the composite one (no id) has no blocker and the composite reason.
+    */
+  private def blockOf(
+      id: Option[Long],
+      by: Option[String],
+      autoblocking: Option[Boolean],
+      hidden: Boolean
+  ): UserBlock =
+    val reason = if id.isEmpty then compositeReason else "Example reason"
+    UserBlock(id, by, reason, timestamp, "infinite", autoblocking, hidden)
+
   "Users" should "tell found, missing and invalid users apart" in {
     val backend = ScriptedBackend.sync(
       Step.api(
@@ -50,7 +65,17 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         "ExampleBlocked",
         3L,
         standard,
-        Some(UserBlock(Some(5L), Some("ExampleAdmin"), "Example reason", timestamp, "infinite"))
+        Some(
+          UserBlock(
+            Some(5L),
+            Some("ExampleAdmin"),
+            "Example reason",
+            timestamp,
+            "infinite",
+            None,
+            false
+          )
+        )
       )
     )
     result should contain(UserLookup.MissingName("NoSuchUser"))
@@ -260,9 +285,94 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       .collect { case UserLookup.Found(r) => r.block }
     items shouldBe Vector(
       None,
-      Some(UserBlock(None, Some("ExampleAdmin"), "Example reason", timestamp, "infinite")),
-      Some(UserBlock(Some(6L), None, "", timestamp, "2027-01-02T03:04:05Z"))
+      Some(
+        UserBlock(None, Some("ExampleAdmin"), "Example reason", timestamp, "infinite", None, false)
+      ),
+      Some(UserBlock(Some(6L), None, "", timestamp, "2027-01-02T03:04:05Z", None, false))
     )
+  }
+
+  it should "read the autoblocking and hidden flags of MediaWiki 1.47's block details" in {
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "users",
+        "ususers" -> blockNames.mkString("|"),
+        "usprop" -> "blockinfo"
+      )(reply("lookup_1_47"))
+    )
+    val found = Wiki(TestWiki.config, backend)
+      .pager(Users.byNames(blockNames, Users.identity ++ Users.block))
+      .all
+      .collect { case UserLookup.Found(r) => (r.name, r.block) }
+    found shouldBe Vector(
+      ("ExampleUser", None),
+      ("ExampleBlocked", Some(blockOf(Some(5L), Some("ExampleAdmin"), Some(true), false))),
+      ("ExampleHidden", Some(blockOf(Some(7L), Some("ExampleAdmin"), Some(false), true))),
+      ("ExampleBot", Some(blockOf(None, None, None, false)))
+    )
+    backend.assertExhausted()
+  }
+
+  it should "read the same flags in AllUsers' rows" in {
+    val users = ujson.read(Fixtures.load("/userlists", "lookup_1_47"))("query")("users")
+    val rows = AllUsers(AllUsers.identity ++ AllUsers.block).decodeBatch(
+      response(ujson.write(ujson.Obj("query" -> ujson.Obj("allusers" -> users))))
+    )
+    rows.map(r => r.block.map(b => (b.autoblocking, b.hidden))) shouldBe Vector(
+      None,
+      Some((Some(true), false)),
+      Some((Some(false), true)),
+      Some((None, false))
+    )
+  }
+
+  it should "read the block details of MediaWiki 1.43, which lack both flags, as None and false" in {
+    val decoded = Users
+      .byNames(lookupNames, Users.identity ++ Users.block)
+      .decodeBatch(response(Fixtures.load("/userlists", "lookup")))
+    decoded.collect { case UserLookup.Found(r) =>
+      r.block.map(b => (b.autoblocking, b.hidden))
+    } shouldBe
+      Vector(None, Some((None, false)))
+  }
+
+  it should "send tempexpired and read MediaWiki 1.47's expiry of a temporary account" in {
+    val names = Seq("ExampleUser", "~2026-1", "~2026-2")
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "users",
+        "ususers" -> names.mkString("|"),
+        "usprop" -> "tempexpired"
+      )(reply("tempexpired_1_47"))
+    )
+    val found = Wiki(TestWiki.config, backend)
+      .pager(Users.byNames(names, Users.identity ++ Users.tempexpired))
+      .all
+      .collect { case UserLookup.Found(r) => (r.name, r.tempexpired) }
+    found shouldBe Vector(("ExampleUser", None), ("~2026-1", Some(false)), ("~2026-2", Some(true)))
+    backend.assertExhausted()
+  }
+
+  it should "send tempexpired as auprop and read it in AllUsers' rows" in {
+    val list = AllUsers(AllUsers.identity ++ AllUsers.tempexpired)
+    list.params.toMap.apply("auprop") shouldBe Multi(Seq("tempexpired"))
+    val users = ujson.read(Fixtures.load("/userlists", "tempexpired_1_47"))("query")("users")
+    val rows = list.decodeBatch(
+      response(ujson.write(ujson.Obj("query" -> ujson.Obj("allusers" -> users))))
+    )
+    rows.map(_.tempexpired) shouldBe Vector(None, Some(false), Some(true))
+  }
+
+  it should "read an answer without tempexpired, a wiki before 1.46, as None" in {
+    val decoded = Users
+      .byNames(lookupNames, Users.identity ++ Users.tempexpired)
+      .decodeBatch(response(Fixtures.load("/userlists", "lookup")))
+    decoded.collect { case UserLookup.Found(r) => r.tempexpired } shouldBe Vector(None, None)
+    val rows = AllUsers(AllUsers.identity ++ AllUsers.tempexpired)
+      .decodeBatch(response(Fixtures.load("/userlists", "allusers")))
+    rows.map(_.tempexpired) shouldBe Vector(None, None)
   }
 
   it should "fail naming the list and the key for an invalid or missing item without it" in {

@@ -22,8 +22,8 @@ export generated.AllUsersParams
   *
   * Lists the registered users in name order; a row is a named tuple of the selected fields. The
   * fields are those of [[Users]] that `auprop` knows (`identity`, `editcount`, `registration`,
-  * `groups`, `implicitgroups`, `rights` and `block`; `emailable` and `gender` are `list=users`
-  * only). MediaWiki continues the list with `aufrom`; it is not a generator.
+  * `groups`, `implicitgroups`, `rights`, `block` and `tempexpired`; `emailable` and `gender` are
+  * `list=users` only). MediaWiki continues the list with `aufrom`; it is not a generator.
   */
 object AllUsers:
 
@@ -34,6 +34,7 @@ object AllUsers:
   val implicitgroups: Users.implicitgroups.type = Users.implicitgroups
   val rights: Users.rights.type = Users.rights
   val block: Users.block.type = Users.block
+  val tempexpired: Users.tempexpired.type = Users.tempexpired
 
   private val recentactions: Fields["recentactions" *: EmptyTuple, Int *: EmptyTuple] =
     required[Int]("recentactions", Gate.Always)

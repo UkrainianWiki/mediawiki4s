@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets
 import ua.org.wikimedia.mediawiki4s.ApiError
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 
-/** What MediaWiki 1.43 does with a request that has a finding. */
+/** What MediaWiki 1.43 to 1.47 does with a request that has a finding. */
 enum Severity:
 
   /** The server fails the request with a validation error. */
@@ -44,8 +44,8 @@ enum RangeReason:
 /** How a multi-value reaches a single-valued parameter (`Finding.NotMulti`). */
 enum MultiForm:
 
-  /** Sent starting with U+001F (a value holding `|`, or one written so): MediaWiki 1.43 refuses it
-    * (`badvalue`, its message `notmulti`) before any other check of the value.
+  /** Sent starting with U+001F (a value holding `|`, or one written so): MediaWiki 1.43 to 1.47
+    * refuses it (`badvalue`, its message `notmulti`) before any other check of the value.
     */
   case Separated
 
@@ -229,9 +229,9 @@ object Explanation:
   *     or is outside `min` and the caller's maximum, and a text longer than `maxBytes` or
   *     `maxChars` where the docs give them (`OutOfRange`).
   *
-  * Each finding has a `Severity`: what MediaWiki 1.43's `ApiParamValidator` does with it. The
-  * server refuses a request only for a `Refused` finding; the others it answers with a warning (an
-  * unknown name ignored, a bad value of a multi-valued parameter dropped, a number out of range
+  * Each finding has a `Severity`: what `ApiParamValidator` of MediaWiki 1.43 to 1.47 does with it.
+  * The server refuses a request only for a `Refused` finding; the others it answers with a warning
+  * (an unknown name ignored, a bad value of a multi-valued parameter dropped, a number out of range
   * clamped). `refusals` is the check before sending: the findings that would fail the request.
   *
   * The bounds are the caller's `Limits`: the forms without them are those of a caller without
@@ -241,19 +241,23 @@ object Explanation:
   */
 object Explain:
 
-  /** Error codes of parameter validation in MediaWiki 1.43 (ParamValidator and ApiParamValidator).
+  /** Error codes of parameter validation in MediaWiki 1.43 to 1.47 (ParamValidator and
+    * ApiParamValidator).
     *
-    * Read from REL1_43: the fatal failures of `includes/libs/ParamValidator/ParamValidator.php` and
-    * its `TypeDef.php` and the files of `TypeDef/` (`BooleanDef`, `EnumDef`, `ExpiryDef`,
-    * `FloatDef`, `IntegerDef`, `NumericDef`, `StringDef`, `TimestampDef`, `UploadDef`); those of
-    * MediaWiki's own type definitions that `includes/api/Validator/ApiParamValidator.php` registers
-    * (`includes/ParamValidator/TypeDef/`: `ArrayDef`, `TagsDef`, `TitleDef`, `UserDef`), which
-    * passes each failure's code on as the API's error code. `ExpiryDef`'s duration failure has no
-    * code of its own, so its code is the message key. The non-fatal failures (warnings:
-    * `unrecognizedvalues`, `deprecated-value`, `param-deprecated`, `param-sensitive`,
-    * `unclearnowtimestamp`) never fail a request and are left out. `paramempty` (the code of
-    * MediaWiki before ParamValidator) and `notmulti` (the message of a U+001F value of a
-    * single-valued parameter, sent as `badvalue` in 1.43) are kept for older wikis and callers.
+    * Read from REL1_43 and REL1_47, which raise the same codes: the fatal failures of
+    * `includes/libs/ParamValidator/ParamValidator.php` and its `TypeDef.php` and the files of
+    * `TypeDef/` (`BooleanDef`, `EnumDef`, `ExpiryDef`, `FloatDef`, `IntegerDef`, `NumericDef`,
+    * `StringDef`, `TimestampDef`, `UploadDef`, and 1.47's `BinaryBooleanDef`, whose one code is
+    * `BooleanDef`'s `badbool`); those of MediaWiki's own type definitions
+    * (`includes/ParamValidator/TypeDef/`: `ArrayDef`, `TagsDef`, `TitleDef`, `UserDef`) that
+    * `ApiParamValidator.php` registers (`includes/api/Validator/` in 1.43,
+    * `includes/Api/Validator/` in 1.47), which passes each failure's code on as the API's error
+    * code. `ExpiryDef`'s duration failure has no code of its own, so its code is the message key.
+    * The non-fatal failures (warnings: `unrecognizedvalues`, `deprecated-value`,
+    * `param-deprecated`, `param-sensitive`, `unclearnowtimestamp`) never fail a request and are
+    * left out. `paramempty` (the code of MediaWiki before ParamValidator) and `notmulti` (the
+    * message of a U+001F value of a single-valued parameter, sent as `badvalue` in 1.43 to 1.47)
+    * are kept for older wikis and callers.
     */
   val ValidationCodes: Set[String] = Set(
     // ParamValidator.php
@@ -303,14 +307,16 @@ object Explain:
   /** IntegerDef's whole number (`/^[+-]?\d+$/D`, ASCII digits). */
   private val WholeNumber = "[+-]?[0-9]+".r
 
-  /** The parameters of MediaWiki 1.43's format modules, which no snapshot records (a format module
-    * is never generated): `ApiFormatJson`'s `callback`, `utf8`, `ascii` and `formatversion`
-    * (`ApiFormatPhp` has `formatversion` too), `ApiFormatXml`'s `xslt` and `includexmlnamespace`,
-    * and `ApiFormatBase`'s `wrappedhtml` of the HTML formats. A name of these that no module of the
-    * request has is not checked, whatever `format` is (the pipeline sends `json`).
+  /** The parameters of MediaWiki 1.47's format modules, which no snapshot records (a format module
+    * is never generated): `ApiFormatJson`'s `callback`, `utf8`, `ascii` and `formatversion`,
+    * `ApiFormatXml`'s `includexmlnamespace`, and `ApiFormatBase`'s `wrappedhtml` of the HTML
+    * formats. A name of these that no module of the request has is not checked, whatever `format`
+    * is (the pipeline sends `json`). `ApiFormatXml`'s `xslt`, which 1.35 to 1.45 take, is not among
+    * them: 1.46 and 1.47 ignore it with a warning, so it is an unknown name here. `ApiFormatPhp`
+    * (up to 1.46) took only `formatversion`, which `ApiFormatJson` still takes.
     */
   val FormatParameters: Set[String] =
-    Set("callback", "utf8", "ascii", "formatversion", "xslt", "includexmlnamespace", "wrappedhtml")
+    Set("callback", "utf8", "ascii", "formatversion", "includexmlnamespace", "wrappedhtml")
 
   /** The code ApiMain's validation of `action` gives for an action it does not know. */
   private val BadValue = "badvalue"

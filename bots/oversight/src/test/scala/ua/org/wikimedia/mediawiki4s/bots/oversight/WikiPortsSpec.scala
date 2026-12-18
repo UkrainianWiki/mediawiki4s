@@ -1162,8 +1162,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "redact the current text when the wiki will not undo a revision whose text is hidden" in {
-    // ApiEditPage (MediaWiki 1.43) answers `nosuchrevid` for an undo of a revision whose text an
-    // administrator has hidden, so the undo cannot clean the page; the redaction still can.
+    // ApiEditPage (MediaWiki 1.43 to 1.47) answers `nosuchrevid` for an undo of a revision whose
+    // text an administrator has hidden, so the undo cannot clean the page; the redaction still can.
     val edit = CleanEdit(site, 7, "Example page", 106, CleanKind.Undo(Vector(105)), "preview")
     write(
       TestSession.csrf(),

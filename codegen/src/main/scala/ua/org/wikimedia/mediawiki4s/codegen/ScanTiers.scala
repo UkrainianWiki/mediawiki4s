@@ -87,9 +87,11 @@ object ScanTiers:
   val Permission: Regex = "[a-z]*permissiondenied".r
 
   /** The groups the scan's container adds (setup.sh): a value of a group enumeration that is one of
-    * them is the container's, not the API's.
+    * them is the container's, not the API's. `suppress`, which setup.sh also gives rights, is not
+    * among them: it is a stock group from MediaWiki 1.34 (`GroupPermissions`), and setup.sh makes
+    * it on the older versions too, so no version's group list differs from 1.47's by it.
     */
-  val ContainerGroups: Set[String] = Set("oracle", "suppress")
+  val ContainerGroups: Set[String] = Set("oracle")
 
   /** The setup findings that record how a step was made rather than something the version lacks;
     * they are listed but never quoted as a gap's evidence.
@@ -97,7 +99,7 @@ object ScanTiers:
   val SetupMethods: Set[String] = Set("botpassword-made-by-eval")
 
   /** The version scanned against, whose probe outcomes count as works on every version. */
-  val Baseline: String = "1.43"
+  val Baseline: String = "1.47"
 
   /** The kind of a rating of a blocked response layer. */
   val BlockedKind: String = "blocked"
@@ -461,9 +463,9 @@ object ScanTiers:
   private val PermissionFamily = "permission"
   private val TargetFamily = "missing target"
 
-  /** How a refusal of a family rates against 1.43's result for the same unit (ruling T11b): works
-    * when 1.43 refused it in the same family or has no result for it; a request change when 1.43
-    * answered it; undetermined when 1.43 refused it otherwise or could not read it.
+  /** How a refusal of a family rates against 1.47's result for the same unit (ruling T11b): works
+    * when 1.47 refused it in the same family or has no result for it; a request change when 1.47
+    * answered it; undetermined when 1.47 refused it otherwise or could not read it.
     */
   private def againstBaseline(
       fam: String,
@@ -718,7 +720,7 @@ object ScanTiers:
           case _           => rated(None, "a finding the rules do not know")
 
   /** An unexpected refusal's rating, by its code and not its reader, so that one cause met by
-    * several readers is one change: a code of a family by 1.43's refusals of the same unit
+    * several readers is one change: a code of a family by 1.47's refusals of the same unit
     * ([[againstBaseline]]'s rule), a validation code a request change.
     */
   private def refusalRating(
@@ -767,7 +769,7 @@ object ScanTiers:
         }
         .groupMap((unit, _) => unit)((_, code) => code)
 
-    /** The codes 1.43 refused the unit with, empty when it answered it; `None` when it has no
+    /** The codes 1.47 refused the unit with, empty when it answered it; `None` when it has no
       * result for it (the module not observed, or the run blocked).
       */
     def of(unit: ResponseUnit): Option[Vector[String]] =

@@ -141,13 +141,22 @@ class ExplainSpec extends AnyFlatSpec with Matchers:
       .param("callback", Single("f"))
     Explain.check(formatted, docs) shouldBe empty
     Explain.check(
-      formatted.param("format", Single("xml")).param("xslt", Single("X")),
+      formatted.param("format", Single("xml")).param("includexmlnamespace", Flag),
       docs
     ) shouldBe
       empty
     Explain
       .check(formatted.param("format", Single("json")).param("cmtitel", Single("X")), docs)
       .collect { case Finding.UnknownParameter(wire, _, _) => wire } shouldBe Vector("cmtitel")
+  }
+
+  it should "check xslt, which no format module of 1.47 takes, as an unknown name" in {
+    // ApiFormatXml took `xslt` up to 1.45 (REL1_45); REL1_46 and REL1_47 dropped it, so 1.47
+    // ignores it with a warning
+    val findings =
+      Explain.check(valid.param("format", Single("xml")).param("xslt", Single("X")), docs)
+    findings.collect { case Finding.UnknownParameter(wire, _, _) => wire } shouldBe Vector("xslt")
+    findings.map(_.severity).distinct shouldBe Vector(Severity.Warned)
   }
 
   it should "find an unknown parameter and suggest the nearest" in {

@@ -206,7 +206,7 @@ object ScanOracle:
 
   /** The readers, the seeder and the tolerant seeding, each a step whose failure blocks the run;
     * then every module judged on its own, the prop values the version in `directory` lists beyond
-    * 1.43's asked too, read once before the modules are observed ([[ScanPropValues.read]]; none
+    * 1.47's asked too, read once before the modules are observed ([[ScanPropValues.read]]; none
     * when they cannot be read).
     */
   private def scan(

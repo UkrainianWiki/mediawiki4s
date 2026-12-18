@@ -3,12 +3,18 @@
   "parameters": [
     {
       "index": 1,
+      "internalvalues": [
+        "headitems"
+      ],
       "multi": true,
       "name": "prop",
       "type": [
         "text",
         "tocdata",
-        "jsconfigvars"
+        "jsconfigvars",
+        "parsoidhtml",
+        "displaytitle",
+        "headitems"
       ]
     }
   ],

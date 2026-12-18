@@ -3,6 +3,18 @@
     {
       "absentIn": [],
       "fromExamplesOnly": false,
+      "path": "query.general.fallback8bitEncoding",
+      "presentWith": [
+        ""
+      ],
+      "types": [
+        "string"
+      ],
+      "zeroOrEmptySeen": false
+    },
+    {
+      "absentIn": [],
+      "fromExamplesOnly": false,
       "path": "query.general.sitename",
       "presentWith": [
         ""
@@ -27,6 +39,7 @@
   ],
   "module": "query+siteinfo",
   "own": [
+    "query.general.fallback8bitEncoding",
     "query.general.sitename",
     "query.general.wikiid"
   ],

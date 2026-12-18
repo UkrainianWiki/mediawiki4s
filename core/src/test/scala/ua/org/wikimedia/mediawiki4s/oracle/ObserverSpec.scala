@@ -64,7 +64,7 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
     alone shouldBe Some(allValues(Values.filterNot(_ == Excluded)).param(Prop, Multi(Seq("ids"))))
   }
 
-  "plan" should "ask each newer value alone, in its own shape, after 1.43's values" in {
+  "plan" should "ask each newer value alone, in its own shape, after 1.47's values" in {
     val planned = Observer.plan(selected, seeded, Reader.Sysop, Values, Newer, Documented)
     planned.map(_.shape).filter(isNewer) shouldBe Vector(Shape.NewerPropValue(NewerValue))
     val shapes = planned.map(_.shape)
@@ -112,7 +112,7 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
       )
   }
 
-  it should "ask no newer value of a fixed row whose 1.43 snapshot has no prop parameter" in {
+  it should "ask no newer value of a fixed row whose 1.47 snapshot has no prop parameter" in {
     val paramInfo = siteInfo.copy(
       path = ParamInfoPath,
       units = _ => Vector(ClaimUnit(ParamInfoPath, Claims.Row, None, siteInfoRequest, _ => ()))
@@ -511,7 +511,7 @@ object ObserverSpec:
   private val SiteInfoPath = "query+siteinfo"
   private val ParamInfoPath = "paraminfo"
 
-  /** siteinfo's prop parameter, as its 1.43 snapshot names it. */
+  /** siteinfo's prop parameter, as its 1.47 snapshot names it. */
   private val SiProp = "siprop"
   private val Sbom = "sbom"
 

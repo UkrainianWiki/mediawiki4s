@@ -1,0 +1,11 @@
+{
+  "date": "2026-12-18",
+  "droppedKeys": [],
+  "failures": [],
+  "mediawiki": "1.48.0-alpha",
+  "modules": [
+    "parse"
+  ],
+  "repairs": [],
+  "version": "1.48"
+}
