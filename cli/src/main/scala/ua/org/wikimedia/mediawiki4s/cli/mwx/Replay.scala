@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.cli.mwx
 
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+
 import cats.syntax.all.*
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
@@ -61,19 +64,22 @@ private[mediawiki4s] object Replay:
 
   /** The request of `query` (a query string, or an address with one after `?`; a fragment left
     * out), read as `Query.parse` reads the help's examples: its first non-empty `action` (refused
-    * without one), its parameters without any `action`, without those the library sets itself
-    * (listed in `dropped`) and without `maxlag` (in `maxLag`, a whole number). A secret (by name,
-    * or marked sensitive in the docs) whose value is `""` or `<redacted>` takes the value of
-    * `MWX_{NAME}` (refused when unset); any other value of a secret is refused, the message naming
-    * the parameter and never its value.
+    * without one), its parameters, typed by that action, without any `action`, without those the
+    * library sets itself (listed in `dropped`) and without `maxlag` (in `maxLag`, a whole number).
+    * A secret (by name, or marked sensitive in the docs) whose value is `""` or `<redacted>` takes
+    * the value of `MWX_{NAME}` (refused when unset); any other value of a secret is refused, the
+    * message naming the parameter and never its value.
     */
   def read(query: String, facts: Facts, env: Map[String, String]): Either[UsageError, Replayed] =
-    val pairs = Query.parse(queryOf(query), facts.docs)
-    val action = pairs.collectFirst {
+    val text = queryOf(query)
+    val action = Query.parse(text, facts.docs).collectFirst {
       case (Layout.ActionName, ParamValue.Single(name)) if name.nonEmpty => name
     }
     action.toRight(UsageError("the query string has no action")).flatMap { name =>
-      val rest = pairs.filterNot((param, _) => param == Layout.ActionName)
+      // `Query.parse` types the fields by the query's first `action`, empty or not: led by the
+      // action chosen, the query is typed by the action the request is sent as.
+      val led = s"${Layout.ActionName}=${URLEncoder.encode(name, StandardCharsets.UTF_8)}&$text"
+      val rest = Query.parse(led, facts.docs).filterNot((param, _) => param == Layout.ActionName)
       val dropped = rest.map((param, _) => param).filter(Dropped).distinct
       val kept = rest.filterNot((param, _) => Dropped(param))
       val layout = Layout(Some(name), kept.map((param, value) => param -> wire(value)), facts.docs)
