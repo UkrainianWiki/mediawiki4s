@@ -196,6 +196,53 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
           Some(flags)
       }
 
+    // The files whose old version has its file, uploader and comment hidden (or suppressed) by
+    // revision deletion: every reader still gets its timestamp and the flags; the anonymous reader
+    // nothing of the hidden parts, and no reader the file's address or hash (getInfo returns early
+    // for a hidden file). Their log entries are ordinary.
+    val oldVersionStates = Set(Catalogue.OldVersionHidden, Catalogue.OldVersionSuppressed)
+    seeded.logs.values.filter(oldVersionStates) shouldBe empty
+    val hiddenVersionFlags = Vector("filehidden", "userhidden", "commenthidden")
+    def versions(
+        wiki: Wiki[Identity],
+        state: StateId
+    ): Vector[collection.Map[String, ujson.Value]] =
+      wiki
+        .request(
+          ApiRequest(
+            "query",
+            "prop" -> Multi(Seq("imageinfo")),
+            "titles" -> Multi(Seq(only(state))),
+            "iiprop" -> Multi(Seq("timestamp", "user", "comment", "url", "sha1")),
+            "iilimit" -> Single("max")
+          )
+        )
+        .body("query")("pages")(0)("imageinfo")
+        .arr
+        .toVector
+        .map(_.obj)
+    for (state, suppressed) <- Vector(
+        Catalogue.OldVersionHidden -> false,
+        Catalogue.OldVersionSuppressed -> true
+      )
+    do
+      withClue(state) {
+        versions(reader, state) match
+          case Vector(current, old) =>
+            hiddenVersionFlags.map(old.get) shouldBe hiddenVersionFlags.map(_ => Some(ujson.True))
+            old.contains("timestamp") shouldBe true
+            Vector("user", "comment", "url", "sha1").filter(old.contains) shouldBe empty
+            old.get("suppressed").contains(ujson.True) shouldBe suppressed
+            Vector("user", "url", "sha1").filterNot(current.contains) shouldBe empty
+            (hiddenVersionFlags :+ "suppressed").filter(current.contains) shouldBe empty
+          case other => fail(s"not two versions: $other")
+        versions(admin, state) match
+          case Vector(_, old) =>
+            Vector("url", "sha1").filter(old.contains) shouldBe empty
+            Vector("user", "comment").filterNot(old.contains) shouldBe empty
+          case other => fail(s"not two versions: $other")
+      }
+
     val hiddenUser =
       seeded.revisions.collect { case (id, Catalogue.UserHidden) => id }.toVector match
         case Vector(id) => id

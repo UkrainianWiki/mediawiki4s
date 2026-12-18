@@ -95,6 +95,47 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
       )
   }
 
+  private def runAs(kind: Type, target: String, id: String, fixture: String) =
+    val params = RevisionDeleteParams(kind, Seq(id)).target(target).hide(Hide.Content)
+    val step = Step.write(
+      "action" -> "revisiondelete",
+      "type" -> kind.wire,
+      "ids" -> id,
+      "target" -> target,
+      "hide" -> "content"
+    )(Reply.fixture("/oversight", fixture))
+    val fx = TestSession.loggedIn(TestSession.csrf(), step)
+    try fx.wiki.call(RevisionDelete(params))
+    finally fx.backend.assertExhausted()
+
+  it should "read a file version's hidden file as textHidden" in {
+    runAs(Type.Oldimage, "File:Example.png", "20261201000000", "revisiondelete-oldimage") shouldBe
+      RevisionDeleteResult.Done(
+        Vector(RevDelItem(20261201000000L, true, Vector.empty, true, true, true))
+      )
+  }
+
+  it should "read a log entry's hidden action as textHidden" in {
+    runAs(Type.Logging, "Example page", "9001", "revisiondelete-logging") shouldBe
+      RevisionDeleteResult.Done(Vector(RevDelItem(9001, true, Vector.empty, true, false, false)))
+  }
+
+  it should "read no hidden flag of a refused item as false" in {
+    runAs(Type.Oldimage, "File:Example.png", "20261201000000", "revisiondelete-refused") shouldBe
+      RevisionDeleteResult.Done(
+        Vector(
+          RevDelItem(
+            20261201000000L,
+            false,
+            Vector("revdelete-hide-current"),
+            false,
+            false,
+            false
+          )
+        )
+      )
+  }
+
   it should "map its error codes, keeping the API error as the cause" in {
     def failed(code: String) = intercept[RevisionDeleteError](run(err(code)))
     failed("needtarget") shouldBe a[RevisionDeleteError.NeedTarget]
