@@ -382,23 +382,24 @@ object Help:
   * (`Special:Contributions/{name}`, `Contribs`, `DeletedContributions`, `EmailUser`, `Block`,
   * `Unblock`, `CentralAuth`, `UserRights`, `ListFiles`; `Log/{name}` or `Log/{type}/{name}`, a
   * subpage that is exactly one of `LogTypes` being a type, and outside a wiki link one that is a
-  * type up to a space, a `?` or trailing punctuation) or as its `target` or `user` parameter
-  * (`Special:Contributions?target={name}`, `&target=`, `wpTarget`, `Special:Log?user={name}`,
-  * before or after the page in one address), or any unnamed or numbered argument of a template that
-  * links to an account (`{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:`
-  * before it; one holding a nested template call fails closed). The namespace is read in any case,
-  * a space also written `_`, `+`, a Unicode space (a non-breaking one too) or percent-encoded, bidi
-  * marks dropped, the text read again with its HTML comments dropped (an unclosed one to the end)
-  * and with their markers alone dropped, and after up to three rounds of decoding its entities (the
-  * HTML5 names of the characters a name or a link is told by too, `&colon;`, `&sol;`, `&lowbar;`,
-  * `&ensp;`) and its runs of well-formed percent escapes (a malformed `%` elsewhere
-  * notwithstanding), the name ending at `|`, `]`, `/`, `#`, `&` or the end. A named reference
-  * neither decoder knows in a wiki link's target, a template call, a URL or an example's query
-  * fails closed. An account is accepted when it is a placeholder or a documentation address. Any
-  * other text of the help that names an account so is found by `accountLink`, and the recording
-  * refuses it rather than edit it. A licence link on a loopback host (the container's own page) is
-  * not kept. A value text of a parameter recorded as a string (`enumsAsString`) is dropped by
-  * `Help.fromReply(reply, written)`, not here.
+  * type up to a space, a `?` or trailing punctuation, a link that starts with an interwiki or
+  * language prefix, `[[w:Special:Log/…]]`, being a wiki link too) or as its `target` or `user`
+  * parameter (`Special:Contributions?target={name}`, `&target=`, `wpTarget`,
+  * `Special:Log?user={name}`, before or after the page in one address), or any unnamed or numbered
+  * argument of a template that links to an account (`{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`,
+  * ..., `subst:` or `safesubst:` before it; one holding a nested template call fails closed). The
+  * namespace is read in any case, a space also written `_`, `+`, a Unicode space (a non-breaking
+  * one too) or percent-encoded, bidi marks dropped, the text read again with its HTML comments
+  * dropped (an unclosed one to the end) and with their markers alone dropped, and after up to three
+  * rounds of decoding its entities (the HTML5 names of the characters a name or a link is told by
+  * too, `&colon;`, `&sol;`, `&lowbar;`, `&ensp;`) and its runs of well-formed percent escapes (a
+  * malformed `%` elsewhere notwithstanding), the name ending at `|`, `]`, `/`, `#`, `&` or the end.
+  * A named reference neither decoder knows in a wiki link's target, a template call, a URL or an
+  * example's query fails closed. An account is accepted when it is a placeholder or a documentation
+  * address. Any other text of the help that names an account so is found by `accountLink`, and the
+  * recording refuses it rather than edit it. A licence link on a loopback host (the container's own
+  * page) is not kept. A value text of a parameter recorded as a string (`enumsAsString`) is dropped
+  * by `Help.fromReply(reply, written)`, not here.
   */
 object HelpFilter:
 
@@ -818,15 +819,25 @@ object HelpFilter:
       user.replace('_', ' ').replace('+', ' ')
     }
 
-  /** Whether a wiki link opens right before `at`, over any spaces and colons, read backward from
-    * `at` without copying the text before it.
+  /** Whether a wiki link opens before `at`, over any spaces and colons and any interwiki or
+    * language prefixes, each before a colon (`[[w:`, `[[:w:en:`), read backward from `at` without
+    * copying the text before it.
     */
   private def opensLink(text: String, at: Int): Boolean =
-    @tailrec def start(i: Int): Int =
-      if i > 0 && (text.charAt(i - 1).isWhitespace || text.charAt(i - 1) == ':') then start(i - 1)
-      else i
-    val from = start(at) - LinkOpening.length
-    from >= 0 && text.startsWith(LinkOpening, from)
+    @tailrec def skip(i: Int, over: Char => Boolean): Int =
+      if i > 0 && over(text.charAt(i - 1)) then skip(i - 1, over) else i
+    @tailrec def opens(end: Int): Boolean =
+      val start = skip(end, c => c.isWhitespace || c == ':')
+      val from = start - LinkOpening.length
+      if from >= 0 && text.startsWith(LinkOpening, from) then true
+      else if (start until end).exists(text.charAt(_) == ':') then
+        val prefix = skip(start, prefixChar)
+        prefix < start && opens(prefix)
+      else false
+    opens(at)
+
+  /** A character of an interwiki or language prefix (`w`, `en`, `zh-min-nan`, `foundationsite`). */
+  private def prefixChar(c: Char): Boolean = c.isLetterOrDigit || c == '-' || c == '_' || c == '.'
 
   /** A name with its references and escapes decoded, `NameRounds` times at most, bidi marks
     * dropped; as it is when it does not settle, or when a named reference neither decoder knows is

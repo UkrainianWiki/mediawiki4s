@@ -190,7 +190,8 @@ before it is written:
   as its subpage, `Special:Contributions/{name}`, `Contribs`, `DeletedContributions`,
   `EmailUser`, `Block`, `Unblock`, `CentralAuth`, `UserRights`, `ListFiles`, `Log/{name}` or
   `Log/{type}/{name}` (a subpage that is exactly a log type is a type, and outside a wiki link so
-  is one that is a log type up to a space, a `?` or trailing punctuation), or as its `target` or
+  is one that is a log type up to a space, a `?` or trailing punctuation; a link that starts with
+  an interwiki or language prefix, `[[w:Special:Log/…]]`, is a wiki link too), or as its `target` or
   `user`, `Special:Contributions?target={name}`, `&target=`, `wpTarget`, `Special:Log?user=`,
   before or after the page in one address; any unnamed or numbered argument of a template that
   links to an account, `{{user|{name}}}`, `{{u|…}}`, `{{ping|…}}`, ..., `subst:` or `safesubst:`

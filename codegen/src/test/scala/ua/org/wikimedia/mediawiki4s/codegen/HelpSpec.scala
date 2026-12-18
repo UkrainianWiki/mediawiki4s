@@ -756,6 +756,24 @@ class HelpSpec extends AnyFlatSpec with Matchers:
     HelpFilter.namesAccount("Special:Contributions/Example?target=SomeRealName") shouldBe true
   }
 
+  it should "read a log page after an interwiki or language prefix as inside the link" in {
+    val named = Vector(
+      "[[w:Special:Log/block SomeRealName]]",
+      "[[:w:en:Special:Log/block SomeRealName]]",
+      "[[ w : Special:Log/block SomeRealName|the log]]",
+      "[[zh-min-nan:Special:Log/block SomeRealName]]"
+    )
+    val placeholders = Vector(
+      "[[w:Special:Log/block]]",
+      "[[w:en:Special:Log/block|the log]]",
+      "see w:Special:Log/block for details",
+      "[[w:Example]] Special:Log/block for details",
+      "[[w:Special:Log/block/Example]]"
+    )
+    named.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe true))
+    placeholders.foreach(t => withClue(t)(HelpFilter.namesAccount(t) shouldBe false))
+  }
+
   it should "read a link opener before many log pages in linear time" in {
     val text = "x " * 50000 + "[[Special:Log/block]] " * 4000
     HelpFilter.namesAccount(text) shouldBe false
