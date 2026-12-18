@@ -39,8 +39,8 @@ object OracleContainer:
     * kept and given to every later spec, never seeded again. sbt runs the suites side by side, and
     * two seedings at once would interfere: each unblocks the persistent blocked and hidden accounts
     * for its edit (un-hiding the hidden name), which the other's reads could see, and each makes
-    * two anonymous edits, which MediaWiki 1.43 counts twice against an IP address's limit (8 per 60
-    * s).
+    * two anonymous edits, which MediaWiki 1.43 counted twice against an IP address's limit (8 per
+    * 60 s; not re-checked on 1.47).
     */
   private lazy val once: Try[Seeding] = Try {
     val started = System.nanoTime

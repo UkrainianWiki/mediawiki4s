@@ -34,10 +34,10 @@ import ua.org.wikimedia.mediawiki4s.{ApiError, ContainerWiki, Wiki}
   * @param anonymous
   *   never logged in, with `anonymousWrites`, for the IP address's edits: two per run (the
   *   [[Catalogue.IpEdit]] page and the first revision of [[Catalogue.DeletedIpEdit]]). MediaWiki
-  *   1.43 counts each anonymous edit twice against stock MediaWiki's limit for an IP address
-  *   (`$wgRateLimits['edit']['ip']`, 8 per 60 s, which the container keeps), so a run takes 4 of
-  *   the 8 and two seedings fit in one minute; a third waits out the pipeline's `ratelimited`
-  *   retries ([[OracleContainer.shared]])
+  *   1.43 counted each anonymous edit twice against stock MediaWiki's limit for an IP address
+  *   (`$wgRateLimits['edit']['ip']`, 8 per 60 s, which the container keeps; not re-checked on
+  *   1.47), so a run takes 4 of the 8 and two seedings fit in one minute; a third waits out the
+  *   pipeline's `ratelimited` retries ([[OracleContainer.shared]])
   * @param editor
   *   `ExampleOracle`, the author of the pages
   * @param blocked
