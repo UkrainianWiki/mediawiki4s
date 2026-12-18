@@ -169,6 +169,11 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       Left(NotTyped.Unreadable("query+alldeletedrevisions"))
   }
 
+  it should "have no typed form for a page set that names a page twice, which the engine sends once" in {
+    for (wire, value) <- Vector("titles" -> "A|B|A", "pageids" -> "1|1", "revids" -> "7|8|7") do
+      typed(s"action=query&prop=info&$wire=$value") shouldBe Left(NotTyped.StrayParameter(wire))
+  }
+
   it should "compare an addition's value as sent, its values in order" in {
     typed("action=query&meta=userinfo&uiprop=ratelimits|groups|rights") shouldBe
       Left(NotTyped.Changed("query+userinfo", "uiprop"))

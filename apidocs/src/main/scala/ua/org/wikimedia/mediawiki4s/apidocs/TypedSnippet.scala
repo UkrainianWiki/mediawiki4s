@@ -238,9 +238,11 @@ private[apidocs] object TypedSnippet:
           val ids =
             values.map(v => v.toLongOption.filter(_.toString == v).map(_.toString + LongSuffix))
           Option.when(ids.forall(_.isDefined))(ids.flatten)
-      // An empty page set would be dropped by the engine: it sends no page set of no pages.
+      // The engine sends no page set of no pages, and each page of a page set once
+      // (`QueryBuilder.plan` takes its values `distinct`): an empty page set or a repeated value
+      // would not be sent as the request sends it.
       items
-        .filter(_ => Wire.of(value).isDefined && values.nonEmpty)
+        .filter(_ => Wire.of(value).isDefined && values.nonEmpty && values.distinct == values)
         .map(list =>
           Written(
             s".${PageSets(name)}(${list.mkString("Seq(", ", ", ")")})",
