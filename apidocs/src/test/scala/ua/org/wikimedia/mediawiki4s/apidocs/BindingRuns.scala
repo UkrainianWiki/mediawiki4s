@@ -22,10 +22,11 @@ import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
 import ua.org.wikimedia.mediawiki4s.query.PropModule
 import ua.org.wikimedia.mediawiki4s.testkit.TestWiki
 
-/** Runs a binding's value, built by reflection, through the call a typed snippet writes for it, on
-  * a backend that records each request's parameters (from the query string and a form body, as the
-  * test kit's `ScriptedBackend` reads them) and answers with an empty answer of every shape; a
-  * write runs under `dryRun`, its request recorded from `onDryRun`.
+/** Runs a binding's value, built by reflection, through the call a typed snippet writes for it (or
+  * any code over a `wiki`, `recorded`), on a backend that records each request's parameters (from
+  * the query string and a form body, as the test kit's `ScriptedBackend` reads them) and answers
+  * with an empty answer of every shape (or the caller's); a write runs under `dryRun`, its request
+  * recorded from `onDryRun`.
   */
 object BindingRuns:
 
@@ -52,27 +53,37 @@ object BindingRuns:
 
   /** Runs `value`, the binding's value for module `name` at `place`. */
   def run(place: Place, name: String, value: AnyRef): Run =
+    recorded(place == Place.Write, _ => emptyAnswer(name)) { wiki =>
+      place match
+        case Place.Prop =>
+          // The name of a prop module is a singleton type; the row is not read.
+          val module = value.asInstanceOf[PropModule["example", Any]]
+          wiki.query.titles(Seq(Example)).prop(module).pages.all
+        case Place.Generator =>
+          wiki.query.generator(value.asInstanceOf[GeneratorModule]).pages.all
+        case Place.List               => wiki.pager(value.asInstanceOf[PagedCall[Any]]).all
+        case Place.Call | Place.Write => wiki.call(value.asInstanceOf[ApiCall[Any]])
+    }
+
+  /** Runs `body` on a wiki whose backend records each request's parameters and answers it with
+    * `answer` of them; under `dryRun` a write is recorded from `onDryRun` and not sent.
+    */
+  def recorded(dryRun: Boolean, answer: Map[String, String] => String)(
+      body: Wiki[Identity] => Any
+  ): Run =
     val log = AtomicReference(Vector.empty[Map[String, String]])
     def record(params: Map[String, String]): Unit = log.updateAndGet(_ :+ params): Unit
     val backend = BackendStub[Identity](IdentityMonad).whenAnyRequest.thenRespondF {
       (request: GenericRequest[?, ?]) =>
-        record(paramsOf(request))
-        ResponseStub.adjust(emptyAnswer(name))
+        val params = paramsOf(request)
+        record(params)
+        ResponseStub.adjust(answer(params))
     }
     val config = TestWiki.config.copy(
-      dryRun = place == Place.Write,
+      dryRun = dryRun,
       onDryRun = request => record(dryRunParams(request))
     )
-    val wiki = Wiki(config, backend)
-    val outcome = Try(place match
-      case Place.Prop =>
-        // The name of a prop module is a singleton type; the row is not read.
-        val module = value.asInstanceOf[PropModule["example", Any]]
-        wiki.query.titles(Seq(Example)).prop(module).pages.all
-      case Place.Generator =>
-        wiki.query.generator(value.asInstanceOf[GeneratorModule]).pages.all
-      case Place.List               => wiki.pager(value.asInstanceOf[PagedCall[Any]]).all
-      case Place.Call | Place.Write => wiki.call(value.asInstanceOf[ApiCall[Any]]))
+    val outcome = Try(body(Wiki(config, backend)))
     Run(log.get, outcome)
 
   private def dryRunParams(request: ApiRequest): Map[String, String] =
