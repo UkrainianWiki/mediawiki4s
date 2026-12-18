@@ -451,15 +451,17 @@ private[mediawiki4s] object Run:
     /** Why a request may not go out: it carries a secret (a name `ApiRequest.isSecret` holds, one
       * the docs mark sensitive, or one of `secrets`, read from the environment), which over plain
       * http to a host that is not loopback would cross in clear; the message names the parameters,
-      * never their values.
+      * never their values. A dry-run write (a write without `--confirm`) sends nothing and is not
+      * refused: its line shows the secret as `<redacted>`.
       */
     private def secretRefusal(
         request: ApiRequest,
         secrets: Set[String],
         endpoint: Uri
     ): Either[UsageError, Unit] =
-      val carried = Redact.secretsOf(request, facts, secrets)
-      if carried.nonEmpty && !Endpoints.secure(endpoint) then
+      val sent = !request.write || options.confirm
+      lazy val carried = Redact.secretsOf(request, facts, secrets)
+      if sent && !Endpoints.secure(endpoint) && carried.nonEmpty then
         Left(
           UsageError(
             s"a request with a secret (${carried.mkString(", ")}) sends it in clear over http: " +

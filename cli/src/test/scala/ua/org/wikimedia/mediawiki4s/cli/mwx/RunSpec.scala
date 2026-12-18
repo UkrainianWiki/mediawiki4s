@@ -617,6 +617,42 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     backend.sent shouldBe empty
   }
 
+  it should "dry-run a write with a secret over plain http, which sends nothing" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      anonymous + ("MWX_CREATETOKEN" -> "t0ken-from-env"),
+      backend,
+      "--wiki",
+      "http://example.org/w/api.php",
+      "createaccount",
+      "createreturnurl=https://example.org/"
+    )
+    ran.status shouldBe ExitStatus.Ok
+    backend.sent shouldBe empty
+    ran.io.errText shouldBe Vector(
+      "dry run, not sent: createaccount createreturnurl=https://example.org/ " +
+        "createtoken=<redacted>"
+    )
+  }
+
+  it should "refuse a confirmed write with a secret over plain http before sending anything" in {
+    val backend = ScriptedBackend.sync()
+    val ran = run(
+      anonymous + ("MWX_CREATETOKEN" -> "t0ken-from-env"),
+      backend,
+      "--wiki",
+      "http://example.org/w/api.php",
+      "createaccount",
+      "createreturnurl=https://example.org/",
+      "--confirm"
+    )
+    ran.status shouldBe ExitStatus.Usage
+    backend.sent shouldBe empty
+    ran.io.errText shouldBe Vector(
+      "mwx: a request with a secret (createtoken) sends it in clear over http: use https"
+    )
+  }
+
   it should "refuse a secret of a replay over plain http to a host that is not loopback" in {
     val backend = ScriptedBackend.sync()
     val ran = run(
