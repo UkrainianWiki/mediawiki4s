@@ -104,7 +104,13 @@ object ScanShapes:
     * read.
     */
   def read(scanRoot: Path, snapshotRoot: Path): Either[String, Vector[VersionInput]] =
-    val folders = versionFolders(scanRoot)
+    attempt(scanRoot)(versionFolders(scanRoot)).flatMap(readFolders(_, scanRoot, snapshotRoot))
+
+  private def readFolders(
+      folders: Vector[Path],
+      scanRoot: Path,
+      snapshotRoot: Path
+  ): Either[String, Vector[VersionInput]] =
     if folders.isEmpty then
       Left(
         s"no response output under ${Shown(scanRoot.toString)}: run " +

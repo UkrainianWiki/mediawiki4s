@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import java.io.{ByteArrayOutputStream, PrintStream}
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
+import java.nio.file.attribute.{PosixFileAttributeView, PosixFilePermission}
 
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -196,6 +197,20 @@ class ScanShapesSpec extends AnyFlatSpec with Matchers with EitherValues with Be
     val message = ScanShapes.read(fixture("blocked-reference"), core).left.value
     message should include("1.43")
     message should include("blocked")
+  }
+
+  it should "fail naming the folder when the folder cannot be listed" in {
+    val unreadable = temp.create("scan-shapes-unreadable")
+    val view = Option(Files.getFileAttributeView(unreadable, classOf[PosixFileAttributeView]))
+      .getOrElse(cancel("no POSIX permissions on this file system"))
+    val kept = view.readAttributes().permissions()
+    view.setPermissions(Set.empty[PosixFilePermission].asJava)
+    try
+      assume(!Files.isReadable(unreadable), "the user reads a folder of mode 000 (root)")
+      val message = ScanShapes.read(unreadable, core).left.value
+      message should include(unreadable.getFileName.toString)
+      message should include("cannot be read")
+    finally view.setPermissions(kept)
   }
 
   it should "stand snapshots/core in for 1.43's prop values without its paraminfo" in {

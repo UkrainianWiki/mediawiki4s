@@ -386,7 +386,9 @@ test, and commit there.
     columns.
 - [ ] **Step 4: Run** `scripts/version-scan.sh shapes` again and `cmp` the two `shapes.md`.
   Expected: identical.
-- [ ] **Step 5: Strict oracle unchanged:** `scripts/mediawiki-container.sh up`,
+- [ ] **Step 5: Strict oracle unchanged:** only while the everyday project
+  (`docker compose -p mediawiki4s-mediawiki ps -a`) has no container, since `down` removes its volumes too;
+  if it has one, skip this step and say so. `scripts/mediawiki-container.sh up`,
   `eval "$(scripts/mediawiki-container.sh env)"` (its output holds passwords: never print it),
   `sbt "core/testOnly *ResponseOracleSpec *SeedContainerSpec *ObserverContainerSpec"`. Expected: as
   before (36/36), then `scripts/mediawiki-container.sh down`.
