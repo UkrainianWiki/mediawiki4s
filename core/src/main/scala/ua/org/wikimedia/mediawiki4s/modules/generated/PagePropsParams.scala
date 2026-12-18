@@ -5,10 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
-import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
+import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
 /** Get various page properties defined in the page content.
   *

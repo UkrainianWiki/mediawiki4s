@@ -5,11 +5,13 @@ package ua.org.wikimedia.mediawiki4s.wikibase.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
-import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
-import ua.org.wikimedia.mediawiki4s.modules.WireValue
+import ua.org.wikimedia.mediawiki4s.modules.{
+  ModuleGroup,
+  ModuleMeta,
+  ParamMeta,
+  ParamsSupport,
+  WireValue
+}
 
 /** Parameters of `query+entityterms` (prefix `wbet`). */
 final class EntityTermsParams private (private val underlying: Vector[(String, ParamValue)]):

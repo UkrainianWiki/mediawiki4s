@@ -5,11 +5,13 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.modules.ModuleGroup
-import ua.org.wikimedia.mediawiki4s.modules.ModuleMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamMeta
-import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
-import ua.org.wikimedia.mediawiki4s.modules.WireValue
+import ua.org.wikimedia.mediawiki4s.modules.{
+  ModuleGroup,
+  ModuleMeta,
+  ParamMeta,
+  ParamsSupport,
+  WireValue
+}
 
 /** Parameters of `query+coordinates` (prefix `co`). */
 final class CoordinatesParams private (private val underlying: Vector[(String, ParamValue)]):
