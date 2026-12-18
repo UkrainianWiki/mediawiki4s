@@ -103,14 +103,23 @@ object ExchangeLog:
     case _                => None
 
 /** What a scan's evidence may hold: no secret. A value under a key that `ApiRequest.isSecret` names
-  * (any key containing `token` or `password`, or `retype`) is `<redacted>` at any depth, and a body
-  * is cut at [[MaxBody]] characters.
+  * (any key containing `token` or `password`, or `retype`) or that [[SessionKeys]] holds is
+  * `<redacted>` at any depth, and a body is cut at [[MaxBody]] characters.
   */
 object Evidence:
 
   val MaxBody = 4096
 
   val Redacted = "<redacted>"
+
+  /** Secret keys `ApiRequest.isSecret` does not name: the session id an older `action=login` answers
+    * a successful login with (REL1_27's `ApiLogin` adds `sessionid`, beside `lgtoken` and
+    * `cookieprefix`, as deprecated outputs).
+    */
+  val SessionKeys: Set[String] = Set("sessionid")
+
+  /** Whether the evidence hides the value of a key or parameter of this name. */
+  def isSecret(name: String): Boolean = ApiRequest.isSecret(name) || SessionKeys(name)
 
   /** The body with every value under a secret key replaced by [[Redacted]], at any depth: a scalar
     * under such a key, or anywhere inside an object or array under one.
@@ -120,14 +129,14 @@ object Evidence:
   private def hidden(value: ujson.Value, secret: Boolean): ujson.Value = value match
     case ujson.Obj(fields) =>
       ujson.Obj.from(
-        fields.iterator.map((key, v) => key -> hidden(v, secret || ApiRequest.isSecret(key)))
+        fields.iterator.map((key, v) => key -> hidden(v, secret || isSecret(key)))
       )
     case ujson.Arr(items) => ujson.Arr.from(items.map(hidden(_, secret)))
     case other            => if secret then ujson.Str(Redacted) else other
 
   /** The parameters with the value of each secret one replaced by [[Redacted]]. */
   def params(pairs: Vector[(String, String)]): Vector[(String, String)] =
-    pairs.map((name, value) => name -> (if ApiRequest.isSecret(name) then Redacted else value))
+    pairs.map((name, value) => name -> (if isSecret(name) then Redacted else value))
 
   /** A JSON string's key and value, as `"key":"value"` with any spacing. */
   private val QuotedPair: Regex =
@@ -145,7 +154,7 @@ object Evidence:
           text,
           found =>
             Regex.quoteReplacement(
-              if ApiRequest.isSecret(found.group(1)) then
+              if isSecret(found.group(1)) then
                 s""""${found.group(1)}"${found.group(2)}"$Redacted""""
               else found.matched
             )

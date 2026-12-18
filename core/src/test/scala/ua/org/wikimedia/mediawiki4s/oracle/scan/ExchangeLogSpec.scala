@@ -70,3 +70,14 @@ class ExchangeLogSpec extends AnyFlatSpec with Matchers:
     val text = """Warning: x<br>{"login":{"lgtoken":"abc"},"ok":"y"}"""
     Evidence.body(text) shouldBe """Warning: x<br>{"login":{"lgtoken":"<redacted>"},"ok":"y"}"""
   }
+
+  it should "hide the session id of an older login's answer" in {
+    // REL1_27's ApiLogin answers a successful login with lgtoken, cookieprefix and sessionid.
+    val answer =
+      """{"login":{"result":"Success","lgtoken":"t1","cookieprefix":"wiki","sessionid":"s1"}}"""
+    Evidence.body(answer) shouldBe
+      """{"login":{"result":"Success","lgtoken":"<redacted>","cookieprefix":"wiki",""" +
+      """"sessionid":"<redacted>"}}"""
+    Evidence.body(s"Notice: x<br>$answer") should not include "s1"
+    Evidence.params(Vector("sessionid" -> "s1")) shouldBe Vector("sessionid" -> Evidence.Redacted)
+  }

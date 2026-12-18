@@ -43,8 +43,8 @@ enum ModuleOutcome:
   *
   * Every text that may hold a title, a name or a file name of the run goes through [[placeholder]]
   * (the run's id as `{run}`), a time in a request's parameters is written `{time}` and a private
-  * IPv4 address in an answer's body `{ip}`, so that two runs that find the same differ only in the
-  * answers' own times. An exchange's parameters and body go through [[Evidence]] again, so no
+  * IPv4 address in any text, an answer's body, a request's parameters or a failure's message, `{ip}`,
+  * so that two runs that find the same differ only in the answers' own times. An exchange's parameters and body go through [[Evidence]] again, so no
   * secret is written whatever the exchange holds. Arrays are sorted: the gaps by step, the modules
   * by path, a module's findings by kind, label and path, its refusals by reader, shape and code,
   * the stale entries by module, kind and entry.
@@ -57,7 +57,7 @@ object ResponseJson:
   /** What a time in a request's parameters is written as. */
   val TimePlaceholder = "{time}"
 
-  /** What a private IPv4 address in an answer's body is written as. */
+  /** What a private IPv4 address is written as, wherever it occurs. */
   val AddressPlaceholder = "{ip}"
 
   /** An ISO 8601 time in UTC, as the library sends one (`ModuleMeta.instant`) and MediaWiki
@@ -164,7 +164,11 @@ object ResponseJson:
   /** The writing of one run's values, its id masked. */
   private final class Writer(run: Option[String]):
 
-    def text(value: String): String = Time.replaceAllIn(placeholder(value, run), TimePlaceholder)
+    def text(value: String): String =
+      PrivateAddress.replaceAllIn(
+        Time.replaceAllIn(placeholder(value, run), TimePlaceholder),
+        AddressPlaceholder
+      )
 
     private def body(value: String): String =
       PrivateAddress.replaceAllIn(placeholder(Evidence.body(value), run), AddressPlaceholder)

@@ -267,6 +267,29 @@ class ResponseJsonSpec extends AnyFlatSpec with Matchers:
     written("exchange")("body").str should not include "172.18"
   }
 
+  it should "mask a private address in a failure's text and a request's parameters" in {
+    val gap = SeedGap(
+      Vector(Catalogue.OrdinaryPage),
+      "ordinary page",
+      Layer.Seeding,
+      None,
+      "InvalidData: expected a string (data: {\"user\":\"10.0.2.15\"})",
+      Some(exchange("{}", "user" -> "192.168.1.20"))
+    )
+    val other = ModuleOutcome.NotObserved("query+users", Layer.Pipeline, "user 172.18.0.1", None)
+    val text = ScanJson.render(json(gaps = Vector(gap), modules = Vector(other)))
+    Vector("10.0.2.15", "192.168.1.20", "172.18.0.1").foreach(text should not include _)
+    text should include("user {ip}")
+  }
+
+  it should "write a blocked run with the gaps the seeding recorded before it" in {
+    val gap = SeedGap(Vector(Catalogue.Creation), "creation", Layer.Write, None, "a", None)
+    val blocked = Blocked(Layer.Seeding, ScanOracle.SeedingStep, None, "b", None)
+    val written = json(blocked = Some(blocked), gaps = Vector(gap))
+    written("blocked")("step").str shouldBe ScanOracle.SeedingStep
+    written("gaps").arr.map(_("step").str) shouldBe Vector("creation")
+  }
+
   it should "give the same text for the same input in any order" in {
     val gaps = Vector(
       SeedGap(Vector(Catalogue.Creation), "creation", Layer.Write, None, "a", None),

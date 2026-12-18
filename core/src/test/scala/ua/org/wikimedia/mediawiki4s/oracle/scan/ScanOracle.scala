@@ -37,7 +37,7 @@ import ua.org.wikimedia.mediawiki4s.{ContainerWiki, Wiki}
   * [[Layer]]), and writes `target/version-scan/{version}/response-oracle/` ([[Report.write]]'s
   * files) and `response.json` ([[ResponseJson]]). A failed login of the readers or of the seeding,
   * or a failure that escapes the tolerant seeding, is [[Blocked]]: `response.json` then has no
-  * modules and the report folder is removed.
+  * modules, only the gaps the seeding recorded before it, and the report folder is removed.
   *
   * Run with `MEDIAWIKI4S_SCAN_VERSION={version} sbt "core/Test/runMain
   * ua.org.wikimedia.mediawiki4s.oracle.scan.ScanOracle [{endpoint}]"` after `eval "$(
@@ -120,7 +120,9 @@ object ScanOracle:
     val runId = Seeder.runId(Instant.now, Random())
     val report = directory.resolve(ReportFolder)
     val file = directory.resolve(FileName)
-    scan(log, runId) match
+    // Kept here, so that a run blocked after the seeding started still writes the gaps it recorded.
+    val attempts = SeedAttempts.tolerant(log)
+    scan(log, attempts, runId) match
       case Left(blocked) =>
         remove(report)
         ScanJson.write(
@@ -129,7 +131,7 @@ object ScanOracle:
             version,
             mediawiki,
             Some(blocked),
-            Vector.empty,
+            attempts.gaps,
             Vector.empty,
             Vector.empty,
             Vector.empty,
@@ -190,10 +192,14 @@ object ScanOracle:
   /** The readers, the seeder and the tolerant seeding, each a step whose failure blocks the run;
     * then every module judged on its own.
     */
-  private def scan(log: ExchangeLog, runId: String): Either[Blocked, Scanned] =
+  private def scan(
+      log: ExchangeLog,
+      attempts: SeedAttempts,
+      runId: String
+  ): Either[Blocked, Scanned] =
     for
       readers <- step(log, ReadersStep)(OracleContainer.readers(log))
-      seeder <- step(log, SeederStep)(OracleContainer.seeder(log, SeedAttempts.tolerant(log)))
+      seeder <- step(log, SeederStep)(OracleContainer.seeder(log, attempts))
       seeding <- step(log, SeedingStep)(timed(seeder.seed(runId)))
     yield
       val observer = Observer(readers)
