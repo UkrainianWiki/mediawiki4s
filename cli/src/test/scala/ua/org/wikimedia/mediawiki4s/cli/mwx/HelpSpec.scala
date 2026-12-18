@@ -19,6 +19,7 @@ class HelpSpec extends AnyFlatSpec with Matchers with EitherValues with OptionVa
     text should include("whoami")
     text should include("--trace")
     text should include("-o, --output jsonl|json|table|csv")
+    text should include("--version")
     lines.exists(_.matches("\\s+query\\s+.*")) shouldBe true
     text should include("actions (core)")
     text should include("actions (wikibase)")

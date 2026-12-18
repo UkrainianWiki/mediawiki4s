@@ -466,6 +466,19 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     far.io.errText shouldBe empty
   }
 
+  it should "print its version on stdout and exit 0, unknown when run from classes" in {
+    Vector(Vector("--version"), Vector("query", "list=allpages", "--version")).foreach { line =>
+      val backend = ScriptedBackend.sync()
+      val ran = run(anonymous, backend, line*)
+      withClue(line.mkString(" ")) {
+        ran.status shouldBe ExitStatus.Ok
+        backend.sent shouldBe empty
+        ran.io.outText shouldBe Vector("mwx (version unknown)")
+        ran.io.errText shouldBe empty
+      }
+    }
+  }
+
   it should "give the help of a command of the tool, with or without --unknown" in {
     for
       command <- CommandLine.Commands

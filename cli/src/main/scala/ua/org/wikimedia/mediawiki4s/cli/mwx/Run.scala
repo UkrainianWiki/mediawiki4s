@@ -142,8 +142,9 @@ private[mediawiki4s] object Run:
   )(using ApiRuntime[Identity]): ExitStatus =
     val options = invocation.options
     val run = Running(options, env, io, backend, facts, stop)
-    nearLacking(invocation.command, options.unknown, io, facts)
+    if !options.version then nearLacking(invocation.command, options.unknown, io, facts)
     val outcome: Either[UsageError, ExitStatus] = invocation.command match
+      case _ if options.version => Right(print(io)(Vector(Version.line(Version.current))))
       case Command.Action(name, words) if options.help =>
         Help.forLine(name, words, facts, io.width, options.unknown).map(print(io))
       case Command.Help(words) =>
