@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.logging.Logger
 
 import scala.jdk.CollectionConverters.*
@@ -158,6 +159,33 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       "-"
     )
     ran.status shouldBe ExitStatus.Usage
+  }
+
+  it should "refuse a second query on stdin without reading the lines after it" in {
+    val pulled = AtomicInteger(0)
+    // An open pipe: its lines after the second query would never end.
+    val lines = Iterator("action=query", "", "action=parse", "action=edit").map { line =>
+      pulled.incrementAndGet()
+      line
+    }
+    val err = ByteArrayOutputStream()
+    val status = Run.line(
+      Vector("request", "-"),
+      anonymous,
+      Io.streams(
+        PrintStream(ByteArrayOutputStream(), true, StandardCharsets.UTF_8),
+        PrintStream(err, true, StandardCharsets.UTF_8),
+        lines,
+        false,
+        Io.DefaultWidth
+      ),
+      ScriptedBackend.sync(),
+      Facts.default,
+      StopSignal()
+    )
+    status shouldBe ExitStatus.Usage
+    pulled.get shouldBe 3
+    err.toString(StandardCharsets.UTF_8) should include("stdin holds more than one line")
   }
 
   it should "run a write without --confirm as a dry run: only the login is sent" in {

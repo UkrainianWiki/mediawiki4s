@@ -45,6 +45,9 @@ private[mediawiki4s] object Run:
   private val HomeVariable = "HOME"
   private val HomeProperty = "user.home"
 
+  /** How many nonblank lines of stdin are read at most: one query, and one more that refuses it. */
+  private val StdinLinesRead = 2
+
   /** Said after a transport failure of a write that was sent. */
   val UnknownOutcome: String = "the outcome of this write is unknown"
 
@@ -255,9 +258,12 @@ private[mediawiki4s] object Run:
   private def leftOut(io: Io, dropped: Vector[String]): Unit =
     if dropped.nonEmpty then io.err(s"left out, set by the library: ${dropped.mkString(", ")}")
 
-  /** The one query string of stdin, blank lines and the spaces around it ignored. */
+  /** The one query string of stdin, blank lines and the spaces around it ignored. Reading stops at
+    * a second nonblank line, which is refused at once (an open pipe need not end first); one line
+    * waits for the end of stdin, which shows that it is the only one.
+    */
   private def stdinQuery(io: Io): Either[UsageError, String] =
-    io.stdin.map(_.strip).filter(_.nonEmpty).toVector match
+    io.stdin.map(_.strip).filter(_.nonEmpty).take(StdinLinesRead).toVector match
       case Vector(query) => Right(query)
       case Vector()      => Left(UsageError("no query string on stdin"))
       case _ => Left(UsageError("stdin holds more than one line: give one query string"))
