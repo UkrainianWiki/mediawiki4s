@@ -10,7 +10,6 @@ import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
 import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.Fields.computed
 import ua.org.wikimedia.mediawiki4s.query.Fields.flag
-import ua.org.wikimedia.mediawiki4s.query.Fields.optional
 import ua.org.wikimedia.mediawiki4s.query.Fields.required
 import ua.org.wikimedia.mediawiki4s.query.Gate
 import ua.org.wikimedia.mediawiki4s.query.ListModule
@@ -36,9 +35,11 @@ export generated.AbuseLogParams
   * wiki without AbuseFilter the pager fails with `ModuleUnavailable("query+abuselog")`.
   *
   * The fields are decided from AbuseFilter's `QueryAbuseLog::execute` on its master branch (commit
-  * `3a6b2fb`, 2026-12-15): each prop's keys are set whenever the prop is asked for, except `revid`
-  * (only for an entry tied to a revision) and `filter_id` (`""` to a reader who may not see the
-  * filter's details). A central wiki's `wiki` prop is not read: the raw tier has it.
+  * `86b31a6`) and on REL1_43 (commit `95a7be2`): each prop's keys are set whenever the prop is
+  * asked for, except `revid` (only for an entry tied to a revision, and `""` on REL1_43 to a reader
+  * without the right to see the filter's details), `filter_id` (`""` to a reader who may not see
+  * the filter's details) and `details` (`[]` to such a reader, read as `{}`). A central wiki's
+  * `wiki` prop is not read: the raw tier has it.
   * {{{
   * wiki.pager(AbuseLog.byUser("ExampleUser", AbuseLog.ids)).all.map(_.map(_.id))
   * }}}
@@ -91,17 +92,26 @@ object AbuseLog:
     flag("hidden", Gate.anyOf("hidden"))
 
   /** `aflprop=revid`: the revision the entry is tied to, `None` for an entry tied to none (the
-    * server leaves the key out when `afl_rev_id` is null).
+    * server leaves the key out when `afl_rev_id` is null), and `None` also for REL1_43's `""` to a
+    * reader who may not see the filter's details.
     */
   val revid: Fields["revid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optional[Long]("revid", Gate.anyOf("revid"))
+    BindingSupport.optionalBy("revid", Gate.anyOf("revid"), "revid") {
+      case ujson.Str("") => None
+      case other         => Some(BindingSupport.wholeNumber.read(other))
+    }
 
-  /** `aflprop=details`: the variables the filter saw, as the server exports them (an empty array
-    * when the reader may not see the filter's details, a protected variable's value `""` when the
-    * reader may not see it).
+  /** `aflprop=details`: the variables the filter saw, as the server exports them: always an object,
+    * `{}` when the reader may not see the filter's details (the server's `[]`); a protected
+    * variable's value is `""` when the reader may not see it.
     */
-  val details: Fields["details" *: EmptyTuple, ujson.Value *: EmptyTuple] =
-    required[ujson.Value]("details", Gate.anyOf("details"))
+  val details: Fields["details" *: EmptyTuple, ujson.Obj *: EmptyTuple] =
+    computed("details", Gate.anyOf("details")) { entry =>
+      BindingSupport.answerObjectOf(
+        entry.value.getOrElse("details", throw IllegalArgumentException("key details is absent")),
+        "abuselog"
+      )
+    }
 
   /** The server's default props: `ids|user|title|action|result|timestamp|hidden|revid`. */
   val default: Fields[
