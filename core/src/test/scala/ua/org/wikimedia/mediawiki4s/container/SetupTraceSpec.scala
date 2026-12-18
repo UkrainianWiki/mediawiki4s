@@ -34,7 +34,7 @@ object SetupTrace:
       out
     finally Files.deleteIfExists(errors)
 
-class SetupTraceSpec extends AnyFlatSpec with Matchers:
+class SetupTraceSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
 
   "setup.sh on 1.43" should "trace exactly the golden actions" in {
     SetupTrace.run("1.43") shouldBe Files.readString(

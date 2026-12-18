@@ -9,28 +9,35 @@
 #             ({kind}\t{detail} lines), nothing when it recorded nothing
 # Options, before or after the command:
 #   --scan         the version scan's wiki instead: the compose project mediawiki4s-version-scan,
-#                  one wiki (ExampleWiki) on the loopback port MEDIAWIKI4S_SCAN_PORT (8090); up
-#                  refuses to start while that project has a container left from an earlier run
-#                  (exit status 3: nothing was started) or cannot be listed (exit status 1)
+#                  one wiki (ExampleWiki) on the loopback port MEDIAWIKI4S_SCAN_PORT (8090), whatever
+#                  MEDIAWIKI4S_CONTAINER_WIKIS says; up refuses to start while that project has a
+#                  container left from an earlier run, or cannot be listed
 #   --version {v}  (up only) the MediaWiki version, 1.27 to 1.48: the image mediawiki:{v}, or for
 #                  1.48 the local mediawiki4s-scan/mediawiki:1.48 (scripts/version-scan.sh image);
-#                  without it the image is MEDIAWIKI4S_CONTAINER_IMAGE, else mediawiki:1.43
+#                  without it the image is MEDIAWIKI4S_CONTAINER_IMAGE, else mediawiki:1.43. Without
+#                  --scan, up refuses it while the everyday project has a container, or cannot be
+#                  listed, rather than replace that wiki with another version
 # MEDIAWIKI4S_CONTAINER_WIKIS (1 to 3, default 1) is how many wikis up starts: wiki n is the service
 # mediawiki (n = 1) or mediawiki{n}, named ExampleWiki, ExampleWiki2, ExampleWiki3, on the loopback
 # port MEDIAWIKI4S_CONTAINER_PORT (8080), MEDIAWIKI4S_CONTAINER_PORT2 (8081) or
 # MEDIAWIKI4S_CONTAINER_PORT3 (8082).
+# Exit status: 0 done; 2 a usage error (nothing was started); 3 up refused before compose's up ran
+# (a container in the way, a project that cannot be listed, the 1.48 image not built: nothing was
+# started); 1 any other failure, every failure of up once compose's up has run among them (it may
+# have started containers: run down).
 # With MEDIAWIKI4S_CONTAINER_TRACE=1 the script runs no docker, curl or sleep: each goes through run
 # or fetch, which print it as `run {command…}` on a descriptor of their own (the commands' own
 # redirections and the script's captures would swallow stdout), and a command whose output the
 # script reads gets a stub answer: `compose ps` the services asked, `compose ps -a -q` nothing (an
 # id with MEDIAWIKI4S_CONTAINER_TRACE_LEFTOVER=1), the environment file
 # `export MEDIAWIKI4S_CONTAINER=1`, and the siteinfo check the sitename it looks for. A traced
-# command that contains the text of MEDIAWIKI4S_CONTAINER_TRACE_FAIL fails.
+# command that contains the text of MEDIAWIKI4S_CONTAINER_TRACE_FAIL fails, with the status
+# MEDIAWIKI4S_CONTAINER_TRACE_FAIL_STATUS (1 when unset).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 TRACE="${MEDIAWIKI4S_CONTAINER_TRACE:-}"
-# The status of a scan's up refused over a leftover project.
-LEFTOVER=3
+# The status of an up refused before compose's up ran: nothing was started.
+NOT_STARTED=3
 if [ -n "$TRACE" ]; then exec 3>&1; fi
 
 usage() {
@@ -72,13 +79,7 @@ if [ -n "$VERSION" ]; then
   UP_ENV+=("MEDIAWIKI4S_CONTAINER_IMAGE=$IMAGE")
 fi
 if [ -n "$SCAN" ]; then
-  case "${MEDIAWIKI4S_CONTAINER_WIKIS:-1}" in
-    1) ;;
-    *)
-      echo "mediawiki-container: --scan starts one wiki; MEDIAWIKI4S_CONTAINER_WIKIS must be unset or 1" >&2
-      exit 2
-      ;;
-  esac
+  # The scan's project has one wiki: MEDIAWIKI4S_CONTAINER_WIKIS, the everyday setup's, is not read.
   PROJECT=mediawiki4s-version-scan
   PORT1="${MEDIAWIKI4S_SCAN_PORT:-8090}"
   SELF="scripts/mediawiki-container.sh --scan"
@@ -114,7 +115,9 @@ run() {
   if [ -z "$TRACE" ]; then "$@"; return; fi
   echo "run $*" >&3
   local fail="${MEDIAWIKI4S_CONTAINER_TRACE_FAIL:-}"
-  if [ -n "$fail" ] && [[ "$*" == *"$fail"* ]]; then return 1; fi
+  if [ -n "$fail" ] && [[ "$*" == *"$fail"* ]]; then
+    return "${MEDIAWIKI4S_CONTAINER_TRACE_FAIL_STATUS:-1}"
+  fi
   case "$*" in
     *" ps -a -q") if [ -n "${MEDIAWIKI4S_CONTAINER_TRACE_LEFTOVER:-}" ]; then echo 0123456789ab; fi ;;
     *" ps --services "*) for n in $(seq 1 "$WIKIS"); do service "$n"; done ;;
@@ -176,19 +179,17 @@ install() {
   fi
 }
 
-# A scan's up starts only on an empty project: a container left by an earlier run (perhaps kept
-# for inspection, perhaps of another version) is never removed or reused here. A project that
-# cannot be listed is refused too, and a leftover gets a status of its own, LEFTOVER, so a caller
-# knows that nothing was started.
-refuse_leftover() {
+# refuse_existing {what} {message}: refuses up (NOT_STARTED) while the project has a container, or
+# cannot be listed. A container there is never removed or reused here.
+refuse_existing() {
   local ids
   if ! ids="$(compose ps -a -q)"; then
-    echo "mediawiki-container: cannot list the containers of the scan project $PROJECT" >&2
-    exit 1
+    echo "mediawiki-container: cannot list the containers of the $1 $PROJECT" >&2
+    exit "$NOT_STARTED"
   fi
   if [ -n "$ids" ]; then
-    echo "mediawiki-container: a scan container is left from an earlier run: run $SELF down" >&2
-    exit "$LEFTOVER"
+    echo "mediawiki-container: $2" >&2
+    exit "$NOT_STARTED"
   fi
 }
 
@@ -197,16 +198,25 @@ require_image() {
   if [ "${IMAGE:-}" = mediawiki4s-scan/mediawiki:1.48 ] &&
     ! run docker image inspect "$IMAGE" > /dev/null 2>&1; then
     echo "mediawiki-container: the image $IMAGE is not present: build it with scripts/version-scan.sh image" >&2
-    exit 1
+    exit "$NOT_STARTED"
   fi
 }
 
+# A scan's up starts only on an empty project: a container left by an earlier run (perhaps kept
+# for inspection, perhaps of another version) is in the way. Without --scan, --version starts only
+# on an empty everyday project, so the developer's wiki is never replaced by another version. Once
+# compose's up has run, a failure is 1 whatever compose's status, so NOT_STARTED always means that
+# nothing was started.
 up() {
   local services=() n
-  if [ -n "$SCAN" ]; then refuse_leftover; fi
+  if [ -n "$SCAN" ]; then
+    refuse_existing "scan project" "a scan container is left from an earlier run: run $SELF down"
+  elif [ -n "$VERSION" ]; then
+    refuse_existing "project" "--version would replace the wiki of the project $PROJECT, which has a container: run $SELF down first"
+  fi
   require_image
   for n in $(seq 1 "$WIKIS"); do services+=("$(service "$n")"); done
-  compose_up "${services[@]}"
+  if ! compose_up "${services[@]}"; then exit 1; fi
   for n in $(seq 1 "$WIKIS"); do install "$n"; done
   for n in $(seq 1 "$WIKIS"); do url "$n"; done
 }

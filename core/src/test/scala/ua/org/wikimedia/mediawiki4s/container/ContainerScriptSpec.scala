@@ -43,15 +43,17 @@ object ContainerScript:
       Traced(status, out, Files.readString(errors))
     finally Files.deleteIfExists(errors)
 
-class ContainerScriptSpec extends AnyFlatSpec with Matchers:
+class ContainerScriptSpec extends AnyFlatSpec with Matchers with NeedsHostBash:
 
   import ContainerScript.{trace, traceWith}
 
   private val Usage = 2
   private val Refused = 1
 
-  /** The status of a scan's up refused over a leftover project: nothing was started. */
-  private val Leftover = 3
+  /** The status of an up refused before compose's up ran: nothing was started. */
+  private val NotStarted = 3
+  private val DevCompose =
+    "docker compose -p mediawiki4s-mediawiki -f docker/mediawiki/compose.yml --profile more"
   private val ScanCompose =
     "docker compose -p mediawiki4s-version-scan -f docker/mediawiki/compose.yml --profile more"
 
@@ -124,7 +126,7 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers:
       "--version",
       "1.35"
     )
-    result.exit shouldBe Leftover
+    result.exit shouldBe NotStarted
     result.stderr shouldBe "mediawiki-container: a scan container is left from an earlier " +
       "run: run scripts/mediawiki-container.sh --scan down\n"
     result.stdout should not include ("down")
@@ -139,18 +141,24 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers:
       "--version",
       "1.35"
     )
-    result.exit shouldBe Refused
+    result.exit shouldBe NotStarted
     result.stderr shouldBe "mediawiki-container: cannot list the containers of the scan " +
       "project mediawiki4s-version-scan\n"
     result.stdout should not include (" up -d")
   }
 
-  it should "start one wiki only" in {
-    traceWith(Map("MEDIAWIKI4S_CONTAINER_WIKIS" -> "1"), "--scan", "up").exit shouldBe 0
-    Vector("2", "3").foreach { wikis =>
-      val result = traceWith(Map("MEDIAWIKI4S_CONTAINER_WIKIS" -> wikis), "--scan", "up")
-      result.exit shouldBe Usage
-      result.stdout shouldBe ""
+  it should "start one wiki only, whatever MEDIAWIKI4S_CONTAINER_WIKIS says" in {
+    Vector("1", "2", "3", "x").foreach { wikis =>
+      traceWith(Map("MEDIAWIKI4S_CONTAINER_WIKIS" -> wikis), "--scan", "up") shouldBe
+        traceWith(Map.empty, "--scan", "up")
+    }
+  }
+
+  it should "take down, read and describe its wiki whatever MEDIAWIKI4S_CONTAINER_WIKIS says" in {
+    Vector(Vector("down"), Vector("env"), Vector("url"), Vector("findings")).foreach { command =>
+      val result = traceWith(Map("MEDIAWIKI4S_CONTAINER_WIKIS" -> "3"), ("--scan" +: command)*)
+      result.exit shouldBe 0
+      result.stdout shouldBe trace(("--scan" +: command)*)
     }
   }
 
@@ -189,6 +197,49 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "refuse, without --scan, to replace the everyday wiki while it has a container" in {
+    val up = trace("up", "--version", "1.39")
+    up should startWith(s"run $DevCompose ps -a -q\n")
+    up.indexOf("ps -a -q") should be < up.indexOf(" up -d ")
+    val result = traceWith(
+      Map("MEDIAWIKI4S_CONTAINER_TRACE_LEFTOVER" -> "1"),
+      "up",
+      "--version",
+      "1.39"
+    )
+    result.exit shouldBe NotStarted
+    result.stderr shouldBe "mediawiki-container: --version would replace the wiki of the " +
+      "project mediawiki4s-mediawiki, which has a container: run scripts/mediawiki-container.sh " +
+      "down first\n"
+    result.stdout should not include (" up -d")
+    result.stdout should not include ("down")
+  }
+
+  it should "refuse --version without --scan when it cannot list the everyday project" in {
+    val result =
+      traceWith(Map("MEDIAWIKI4S_CONTAINER_TRACE_FAIL" -> "ps -a -q"), "up", "--version", "1.39")
+    result.exit shouldBe NotStarted
+    result.stderr shouldBe "mediawiki-container: cannot list the containers of the project " +
+      "mediawiki4s-mediawiki\n"
+    result.stdout should not include (" up -d")
+  }
+
+  "up" should "never give the status 3 once compose's up has run" in {
+    Vector("1", "2", "3").foreach { status =>
+      Vector(Vector("up"), Vector("--scan", "up", "--version", "1.35")).foreach { args =>
+        val result = traceWith(
+          Map(
+            "MEDIAWIKI4S_CONTAINER_TRACE_FAIL" -> " up -d ",
+            "MEDIAWIKI4S_CONTAINER_TRACE_FAIL_STATUS" -> status
+          ),
+          args*
+        )
+        result.exit shouldBe Refused
+        result.stdout should not include (" exec ")
+      }
+    }
+  }
+
   it should "leave the image unset without --version" in {
     traceWith(Map("MEDIAWIKI4S_CONTAINER_IMAGE" -> "mediawiki:1.40"), "up").stdout shouldBe
       golden("up")
@@ -203,7 +254,7 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers:
       "--version",
       "1.48"
     )
-    result.exit shouldBe Refused
+    result.exit shouldBe NotStarted
     result.stderr should include("build it with scripts/version-scan.sh image")
     result.stdout should not include (" up -d")
   }
@@ -245,4 +296,16 @@ class ContainerScriptSpec extends AnyFlatSpec with Matchers:
       .map(_.trim)
       .filter(_.startsWith("image:"))
     images shouldBe Seq.fill(3)("image: ${MEDIAWIKI4S_CONTAINER_IMAGE:-mediawiki:1.43}")
+  }
+
+  "version-scan.sh" should "unset MEDIAWIKI4S_CONTAINER_WIKIS and check the status of every eval" in {
+    val lines = Files
+      .readAllLines(RepositoryRoot.find().resolve("scripts/version-scan.sh"))
+      .asScala
+      .map(_.trim)
+      .toVector
+    lines should contain("unset MEDIAWIKI4S_CONTAINER_WIKIS")
+    val evals = lines.filter(_.startsWith("eval "))
+    evals should not be empty
+    all(evals) should endWith("|| exit 1")
   }

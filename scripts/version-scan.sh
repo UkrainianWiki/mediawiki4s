@@ -32,6 +32,8 @@
 #           included. Each layer runs as its own invocation, so a failed version or layer does not
 #           stop the next; exits 1 when any failed.
 set -euo pipefail
+# The scan's wiki is one wiki: the everyday setup's count of wikis is not passed on.
+unset MEDIAWIKI4S_CONTAINER_WIKIS
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
@@ -44,8 +46,10 @@ ALL_VERSIONS=(1.27 1.28 1.29 1.30 1.31 1.32 1.33 1.34 1.35 1.36 1.37 1.38 1.39 1
 RESPONSE_VERSIONS=(1.27 1.31 1.35 1.39 1.43 1.47 1.48)
 
 CONTAINER=scripts/mediawiki-container.sh
-# The status of the container script's --scan up refused over a leftover project (nothing started).
-UP_LEFTOVER=3
+# The container script's statuses that mean its up started nothing: a usage error, and a refusal
+# before compose's up ran (a leftover container, a project it cannot list, the 1.48 image missing).
+UP_USAGE=2
+UP_NOT_STARTED=3
 SCAN_PROJECT=mediawiki4s-version-scan
 OUTPUT="$ROOT/target/version-scan"
 # How much of a failed up's stderr is kept in up-failed.txt.
@@ -141,12 +145,13 @@ start_version() {
   # up's stdout goes on to ours; its stderr is shown and kept for up-failed.txt.
   { "$CONTAINER" --scan up --version "$v" 2>&1 1>&3 3>&- | tee "$err" >&2; } 3>&1 ||
     up_status=$?
-  if [ "$up_status" -eq "$UP_LEFTOVER" ]; then
-    # A container appeared after the check: up started nothing, so nothing is taken down or
-    # recorded, and the run stops.
+  if [ "$up_status" -eq "$UP_NOT_STARTED" ] || [ "$up_status" -eq "$UP_USAGE" ]; then
+    # Up started nothing (a container that appeared after the check, a project it cannot list,
+    # the image missing, or a usage error), so nothing is taken down or recorded, and the run
+    # stops: what refused it is above.
     STARTED=""
     rm -f "$err"
-    echo "version-scan: $v: up refused a leftover scan container; the run stops" >&2
+    echo "version-scan: $v: up refused to start (status $up_status, see above); the run stops" >&2
     exit 1
   fi
   if [ "$up_status" -ne 0 ]; then
@@ -205,7 +210,7 @@ response_version() {
   start_version "$v" || return 1
   if ! (
     scan_env="$("$CONTAINER" --scan env)" || exit 1
-    eval "$scan_env"
+    eval "$scan_env" || exit 1
     unset scan_env
     MEDIAWIKI4S_SCAN_VERSION="$v" sbt \
       "core/Test/runMain ua.org.wikimedia.mediawiki4s.oracle.scan.ScanOracle $URL"
