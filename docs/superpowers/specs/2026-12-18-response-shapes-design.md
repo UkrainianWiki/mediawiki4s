@@ -87,13 +87,16 @@ scanned version's own `paraminfo`, which each scan already records, gives its pr
 The version's values come from `target/version-scan/{version}/paraminfo/modules/{path}.json`, the
 request layer's crawl, which uses the same format as a snapshot module file. They are read the way
 `OracleModules.valuesOf` reads 1.43's: the unprefixed parameter `prop` (on the wire `siprop`,
-`uiprop` and so on), its values without its `internalvalues`. A module with no prop parameter, a
-fixed row, gets no newer values.
+`uiprop` and so on), its values without its `internalvalues`. A module with no prop parameter
+(`paraminfo`) gets no newer values. A module whose binding is a fixed row but which has a prop
+parameter (`siteinfo`, `userinfo`, `categorymembers`) gets the version's values that 1.43's
+snapshot lacks, since its binding names no prop values of its own (amended during execution).
 
-**How they are asked.** Each newer value is asked alone: the module's AllValues request with the
-prop parameter set to that one value, which `Observer.plan` already makes for every value it gets,
-for each of the three readers, like 1.43's values (an anonymous reader skips a module's
-`restrictedValues`).
+**How they are asked.** Each newer value is asked alone: for a module of a selection, the module's
+AllValues request with the prop parameter set to that one value, which `Observer.plan` already
+makes for every value it gets; for a fixed row with a prop parameter, the module's unit request
+with that parameter replaced by the one value. Each is asked for each of the three readers, like
+1.43's values (an anonymous reader skips a module's `restrictedValues`).
 The AllValues request itself keeps 1.43's values. A newer value that a version refuses in a
 several-page request then fails alone and spoils nothing else.
 
