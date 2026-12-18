@@ -63,6 +63,10 @@ catches those.
   own rules. Its syntactic rules need nothing from the compiler; its semantic rules
   (`OrganizeImports` with `removeUnused`, `ExplicitResultTypes`) read SemanticDB, which
   `styleChecks` turns on (`semanticdbEnabled := true`) only for the projects it covers.
+  sbt-scalafix caches its results by a configuration file's own text, not the files it
+  `include`s: after a change to `.scalafix.conf`, the bots' results (`bots/.scalafix.conf`) are
+  stale locally until `sbt 'set Global / scalafixCaching := false' scalafixAll` (CI starts
+  without a cache).
 - **The three local rules** live as source in `scalafix-rules/` and are loaded with
   `"file:scalafix-rules/{Rule}.scala"`: Scalafix compiles them itself (Scala 2.13 source against
   `scalafix-core`), so the build has no rules project. All three are syntactic. `NoQualifiedName`

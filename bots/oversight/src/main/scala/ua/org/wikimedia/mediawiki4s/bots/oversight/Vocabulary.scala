@@ -1,10 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
-import ua.org.wikimedia.mediawiki4s.modules.generated.LogEventsParams
-import ua.org.wikimedia.mediawiki4s.modules.generated.RecentChangesParams
-import ua.org.wikimedia.mediawiki4s.title.Namespace
-import ua.org.wikimedia.mediawiki4s.title.Title
-import ua.org.wikimedia.mediawiki4s.title.UserName
+import ua.org.wikimedia.mediawiki4s.modules.generated.{LogEventsParams, RecentChangesParams}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
 
 /** The log types and actions the bot reads, the types as the wiki enumerates them
   * (`LogEventsParams.Type`).
