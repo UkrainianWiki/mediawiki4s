@@ -337,6 +337,44 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       Vector(None, Some((None, false)))
   }
 
+  it should "send tempexpired and read MediaWiki 1.47's expiry of a temporary account" in {
+    val names = Seq("ExampleUser", "~2026-1", "~2026-2")
+    val backend = ScriptedBackend.sync(
+      Step.api(
+        "action" -> "query",
+        "list" -> "users",
+        "ususers" -> names.mkString("|"),
+        "usprop" -> "tempexpired"
+      )(reply("tempexpired_1_47"))
+    )
+    val found = Wiki(TestWiki.config, backend)
+      .pager(Users.byNames(names, Users.identity ++ Users.tempexpired))
+      .all
+      .collect { case UserLookup.Found(r) => (r.name, r.tempexpired) }
+    found shouldBe Vector(("ExampleUser", None), ("~2026-1", Some(false)), ("~2026-2", Some(true)))
+    backend.assertExhausted()
+  }
+
+  it should "send tempexpired as auprop and read it in AllUsers' rows" in {
+    val list = AllUsers(AllUsers.identity ++ AllUsers.tempexpired)
+    list.params.toMap.apply("auprop") shouldBe Multi(Seq("tempexpired"))
+    val users = ujson.read(Fixtures.load("/userlists", "tempexpired_1_47"))("query")("users")
+    val rows = list.decodeBatch(
+      response(ujson.write(ujson.Obj("query" -> ujson.Obj("allusers" -> users))))
+    )
+    rows.map(_.tempexpired) shouldBe Vector(None, Some(false), Some(true))
+  }
+
+  it should "read an answer without tempexpired, a wiki before 1.46, as None" in {
+    val decoded = Users
+      .byNames(lookupNames, Users.identity ++ Users.tempexpired)
+      .decodeBatch(response(Fixtures.load("/userlists", "lookup")))
+    decoded.collect { case UserLookup.Found(r) => r.tempexpired } shouldBe Vector(None, None)
+    val rows = AllUsers(AllUsers.identity ++ AllUsers.tempexpired)
+      .decodeBatch(response(Fixtures.load("/userlists", "allusers")))
+    rows.map(_.tempexpired) shouldBe Vector(None, None)
+  }
+
   it should "fail naming the list and the key for an invalid or missing item without it" in {
     val list = Users.byNames(Seq("A"))
     val invalid = the[IllegalArgumentException] thrownBy

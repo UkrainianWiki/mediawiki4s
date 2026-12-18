@@ -458,7 +458,8 @@ private[apidocs] object TypedBindings:
         Selection.of("groups", AllUsers.groups),
         Selection.of("implicitgroups", AllUsers.implicitgroups),
         Selection.of("rights", AllUsers.rights),
-        Selection.of("block", AllUsers.block)
+        Selection.of("block", AllUsers.block),
+        Selection.of("tempexpired", AllUsers.tempexpired)
       ),
       // `AllUsers()` sends `Users.default`, which is `Users.identity`.
       Some("identity")
@@ -478,7 +479,8 @@ private[apidocs] object TypedBindings:
         Selection.of("rights", Users.rights),
         Selection.of("emailable", Users.emailable),
         Selection.of("gender", Users.gender),
-        Selection.of("block", Users.block)
+        Selection.of("block", Users.block),
+        Selection.of("tempexpired", Users.tempexpired)
       ),
       Some("identity")
     ),
