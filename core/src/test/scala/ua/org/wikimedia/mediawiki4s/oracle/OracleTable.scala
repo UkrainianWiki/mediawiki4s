@@ -15,6 +15,10 @@ object OracleTable:
   /** Props of `parse` and `expandtemplates` without fields (CLAUDE.md, "Known gaps"). */
   private val PropWithoutFields = "a prop without fields (a known gap): the raw tier has it"
 
+  private val RedirectHit =
+    "a hit through a redirect from an engine that reports it, such as CirrusSearch: the stock database engines never do (SqlSearchResult, through RevisionSearchResultTrait::getRedirectTitle, returns null)"
+  private val SectionHit =
+    "a hit in a section from an engine that reports it, such as CirrusSearch: the stock database engines never do (SqlSearchResult, through RevisionSearchResultTrait::getSectionTitle, returns null)"
   private val TemporaryAccount = "an action of a temporary account (temporary accounts are off)"
 
   private def unread(module: String, reason: String)(paths: String*): Vector[Accepted] =
@@ -294,25 +298,25 @@ object OracleTable:
         "query+search",
         "redirecttitle",
         "query.search[].redirecttitle",
-        "a hit matched through a redirect"
+        RedirectHit
       ),
       PresenceNotSeeded(
         "query+search",
         "redirectsnippet",
         "query.search[].redirectsnippet",
-        "a hit matched through a redirect"
+        RedirectHit
       ),
       PresenceNotSeeded(
         "query+search",
         "sectiontitle",
         "query.search[].sectiontitle",
-        "a hit matched in a section"
+        SectionHit
       ),
       PresenceNotSeeded(
         "query+search",
         "sectionsnippet",
         "query.search[].sectionsnippet",
-        "a hit matched in a section"
+        SectionHit
       ),
       PresenceNotSeeded(
         "query+search",
