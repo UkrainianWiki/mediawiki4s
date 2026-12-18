@@ -48,7 +48,6 @@ private[apidocs] object TypedSnippet:
   private val FormOrder: Vector[EntryForm] =
     Vector(EntryForm.Empty, EntryForm.Fields, EntryForm.Params, EntryForm.FieldsParams)
 
-  private val Indent = "  "
   private val Join = " ++ "
   private val LongSuffix = "L"
 
@@ -160,7 +159,7 @@ private[apidocs] object TypedSnippet:
       val help = if options.comments then Snippet.comment(written.help) else ""
       val code = place match
         case Place.Call            => s"wiki.call(${written.text})$help"
-        case _ if options.comments => s"wiki.pager(${written.text})$help\n$Indent.all"
+        case _ if options.comments => s"wiki.pager(${written.text})$help\n${Snippet.Indent}.all"
         case Place.List | Place.Prop | Place.Generator => s"wiki.pager(${written.text}).all"
       header(Vector(written)) + code
 
@@ -190,8 +189,8 @@ private[apidocs] object TypedSnippet:
       val code =
         if !options.comments then s"wiki.query${steps.map(_.text).mkString}.pages.all"
         else
-          ("wiki.query" +: steps.map(s => Indent + s.text + Snippet.comment(s.help)) :+
-            s"$Indent.pages" :+ s"$Indent.all").mkString("\n")
+          ("wiki.query" +: steps.map(s => Snippet.Indent + s.text + Snippet.comment(s.help)) :+
+            s"${Snippet.Indent}.pages" :+ s"${Snippet.Indent}.all").mkString("\n")
       header(steps) + code
 
   /** `.titles(Seq(…))`, `.pageIds(Seq(…L))` or `.revIds(Seq(…L))`. */
@@ -204,8 +203,9 @@ private[apidocs] object TypedSnippet:
           val ids =
             values.map(v => v.toLongOption.filter(_.toString == v).map(_.toString + LongSuffix))
           Option.when(ids.forall(_.isDefined))(ids.flatten)
+      // An empty page set would be dropped by the engine: it sends no page set of no pages.
       items
-        .filter(_ => Wire.of(value).isDefined)
+        .filter(_ => Wire.of(value).isDefined && values.nonEmpty)
         .map(list =>
           Written(
             s".${PageSets(name)}(${list.mkString("Seq(", ", ", ")")})",
@@ -224,6 +224,8 @@ private[apidocs] object TypedSnippet:
     val path = owner.module.path
     for
       entry <- TypedBindings.byPath(path).filter(fits(_, place)).toRight(NotTyped.NoBinding(path))
+      // The generator form is held to the refusals of the binding's other forms too: conservative,
+      // since a request it might have taken stays raw.
       _ <- refusal(entry, owner, pairs).toLeft(())
       propWire = owner.prefix + owner.module.prefix + PropName
       prop = Option
@@ -370,14 +372,21 @@ private[apidocs] object TypedSnippet:
           )
         }
         val named = entry.forms.toVector.collect { case n: EntryForm.Named => n }.sortBy(_.method)
-        (FormOrder.filter(entry.forms) ++ named)
+        val forms = FormOrder.filter(entry.forms) ++ named
+        // The pair no form carries: neither as params nor as an addition it sends itself.
+        def uncarried = rest
+          .collectFirst {
+            case pair @ (name, _)
+                if forms.forall(form => !carriesParams(form) && carried(form).contains(pair)) =>
+              name
+          }
+          .getOrElse(propWire)
+        forms
           .map(form => form -> carried(form))
           .find((form, params) =>
             (params.isEmpty || carriesParams(form)) && (!needsFields || carriesFields(form))
           )
-          .toRight(
-            NotTyped.Changed(path, rest.headOption.fold(propWire)((name, _) => name))
-          )
+          .toRight(NotTyped.Changed(path, uncarried))
 
   private def carriesParams(form: EntryForm): Boolean = form match
     case EntryForm.Params | EntryForm.FieldsParams | EntryForm.Named(_) => true

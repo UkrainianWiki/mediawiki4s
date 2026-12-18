@@ -136,6 +136,33 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       "wiki.query.generator(Templates.generator(TemplatesParams())).prop(Info()).pages.all"
   }
 
+  it should "keep the order prop= names its modules in" in {
+    call("action=query&prop=info|categories&titles=X") shouldBe
+      "wiki.query.titles(Seq(\"X\")).prop(Info()).prop(Categories()).pages.all"
+    call("action=query&prop=categories|info&titles=X") shouldBe
+      "wiki.query.titles(Seq(\"X\")).prop(Categories()).prop(Info()).pages.all"
+  }
+
+  it should "leave rvslots=main with content to the binding, which sends it itself" in {
+    call("action=query&prop=revisions&titles=X&rvprop=content&rvslots=main") shouldBe
+      "wiki.query.titles(Seq(\"X\")).prop(Revisions(Revisions.content)).pages.all"
+  }
+
+  it should "compare an addition's value as sent, its values in order" in {
+    typed("action=query&meta=userinfo&uiprop=ratelimits|groups|rights") shouldBe
+      Left(NotTyped.Changed("query+userinfo", "uiprop"))
+  }
+
+  it should "name the parameter no form carries" in {
+    typed("action=query&meta=userinfo&uiprop=groups|rights|ratelimits&uiattachedwiki=x") shouldBe
+      Left(NotTyped.Changed("query+userinfo", "uiattachedwiki"))
+  }
+
+  it should "have no typed form for an empty page set" in {
+    for wire <- Vector("titles", "pageids", "revids") do
+      typed(s"action=query&prop=info&$wire=") shouldBe Left(NotTyped.QueryParameter(wire))
+  }
+
   it should "leave out the library's own parameters" in {
     call("action=query&list=allpages&maxlag=5&format=json&formatversion=2&continue=") shouldBe
       "wiki.pager(AllPages()).all"
@@ -236,11 +263,17 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   }
 
   "Snippet.render" should "write the raw form as before without typed" in {
-    for query <- all do
-      val raw = Snippet.render(request(query), docs, SnippetOptions(comments = false))
-      Snippet.render(request(query), docs, typedOn.copy(typed = false)) shouldBe raw
-      SnippetOptions(comments = false).typed shouldBe false
-      SnippetOptions(comments = false, redactSecrets = false).typed shouldBe false
+    val rawOff = typedOn.copy(typed = false)
+    Snippet.render(request(listQuery), docs, rawOff) shouldBe
+      "QueryParams.meta.request(QueryParams().list(QueryParams.List.Categorymembers).toParams ++ " +
+      "CategoryMembersParams().title(\"Category:Physics\").toParams)"
+    Snippet.render(request(revisionsQuery), docs, rawOff) shouldBe
+      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions)" +
+      ".titles(\"API\", \"Main Page\").toParams ++ RevisionsParams().slotsAll()" +
+      ".prop(RevisionsParams.Prop.Timestamp, RevisionsParams.Prop.User, " +
+      "RevisionsParams.Prop.Comment, RevisionsParams.Prop.Content).toParams)"
+    SnippetOptions(comments = false).typed shouldBe false
+    SnippetOptions(comments = false, redactSecrets = false).typed shouldBe false
   }
 
   it should "write the typed form with typed, and the raw form when there is none" in {

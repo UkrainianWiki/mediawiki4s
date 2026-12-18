@@ -48,6 +48,9 @@ private[apidocs] object Selection:
 /** A parameter a binding sends by itself when the params lack it: its unprefixed name, its value as
   * sent (several values joined by `|`), the prop value that must be selected for it to be sent
   * (`None`: whatever is selected), and the entry form that sends it (`None`: every form).
+  *
+  * A request's value is the addition's only when it is the same as sent, its values in the same
+  * order: `uiprop=ratelimits|groups|rights` is not `UserInfo`'s `groups|rights|ratelimits`.
   */
 private[apidocs] final case class Addition(
     wire: String,

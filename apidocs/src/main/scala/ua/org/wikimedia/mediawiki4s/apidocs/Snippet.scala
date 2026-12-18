@@ -135,6 +135,7 @@ object Snippet:
     /** A secret kept as a value (`SnippetOptions.redactSecrets` off). */
     case Secret(wire: String)
 
+    /** The reason in one line, for a message: wire names and actions as Scala string literals. */
     def summary: String = this match
       case UnknownAction(action)     => s"the docs do not know the action ${literal(action)}"
       case NoBinding(path)           => s"no typed binding of core takes ${literal(path)} here"
@@ -163,7 +164,7 @@ object Snippet:
 
   private[apidocs] val ImportLine = "// import "
   private val CommentStart = " // "
-  private val Indent = "  "
+  private[apidocs] val Indent = "  "
   private val Max = "max"
 
   /** The words the Scala 3 scanner reads as keywords wherever they stand
