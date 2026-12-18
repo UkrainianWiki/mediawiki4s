@@ -58,6 +58,12 @@ object RevisionDelete:
   /** A log entry's hidden action. */
   private val ActionHidden = "actionhidden"
 
+  /** A hidden comment. */
+  private val CommentHidden = "commenthidden"
+
+  /** A hidden user. */
+  private val UserHidden = "userhidden"
+
   private def flag(item: ujson.Value, key: String): Boolean =
     item.obj.get(key).exists(_.boolOpt.contains(true))
 
@@ -69,8 +75,8 @@ object RevisionDelete:
       ok,
       errors,
       flag(item, TextHidden) || flag(item, ContentHidden) || flag(item, ActionHidden),
-      flag(item, "commenthidden"),
-      flag(item, "userhidden")
+      flag(item, CommentHidden),
+      flag(item, UserHidden)
     )
 
 /** What `action=revisiondelete` can fail with as a whole, beyond the errors every request has. Each

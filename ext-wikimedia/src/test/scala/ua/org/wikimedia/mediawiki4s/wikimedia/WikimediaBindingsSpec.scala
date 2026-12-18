@@ -504,9 +504,11 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         Reply.json("""{"batchcomplete":true,"query":{"abuselog":[{"id":9,"details":[1]}]}}""")
       )
     )
-    the[DecodeError] thrownBy wiki(backend)
+    val failure = the[DecodeError] thrownBy wiki(backend)
       .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.details))
       .all
+    failure.getMessage should include("details")
+    backend.assertExhausted()
   }
 
   it should "read REL1_43's revid of a hidden filter as None" in {
@@ -524,7 +526,12 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         Reply.json("""{"batchcomplete":true,"query":{"abuselog":[{"id":9,"revid":"x"}]}}""")
       )
     )
-    the[DecodeError] thrownBy wiki(bad).pager(AbuseLog.byUser("ExampleVandal", AbuseLog.revid)).all
+    val failure =
+      the[DecodeError] thrownBy wiki(bad)
+        .pager(AbuseLog.byUser("ExampleVandal", AbuseLog.revid))
+        .all
+    failure.getMessage should include("revid")
+    bad.assertExhausted()
   }
 
   it should "fail with ModuleUnavailable on a wiki without AbuseFilter" in {
