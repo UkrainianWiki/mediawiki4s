@@ -15,12 +15,13 @@
 #           started. Anonymous: no env is evaluated. Exits 1 when any version failed.
 #   response [{version}…]
 #           the response layer of each version given (every version of RESPONSE_VERSIONS when
-#           none is), one at a time on a fresh scan container as request does (its setup findings,
-#           image and up-failed.txt alike), after recording the version's paraminfo crawl when
-#           target/version-scan/{version}/paraminfo/scan.json is missing: the response oracle's reporting mode (ScanOracle) into
-#           target/version-scan/{version}/response.json and response-oracle/. The container's env,
-#           which holds its passwords, is evaluated in a subshell around that one sbt only, and
-#           never printed or saved. Exits 1 when any version failed.
+#           none is), one at a time on a fresh scan container as request does (its setup
+#           findings, image and up-failed.txt alike), after recording the version's paraminfo
+#           crawl when target/version-scan/{version}/paraminfo/scan.json is missing: the
+#           response oracle's reporting mode (ScanOracle) into
+#           target/version-scan/{version}/response.json and response-oracle/. The container's
+#           env, which holds its passwords, is evaluated in a subshell around that one sbt only,
+#           and never printed or saved. Exits 1 when any version failed.
 #   report [{date}]
 #           the dated report from what target/version-scan/ holds (sbt "codegen/run scan-report
 #           {date}", today when no date is given): docs/version-scan/{date}-report.md, and each
@@ -31,9 +32,9 @@
 #           from what target/version-scan/ holds. Takes no argument (exit 2 with any).
 #   all [{version}…]
 #           request, then response (of the versions given, those of the response layer; every
-#           version of each layer when none is given), then report, then shapes. 1.43, the control, is always
-#           included. Each layer runs as its own invocation, so a failed version or layer does not
-#           stop the next; exits 1 when any failed.
+#           version of each layer when none is given), then report, then shapes. 1.43, the
+#           control, is always included. Each layer runs as its own invocation, so a failed
+#           version or layer does not stop the next; exits 1 when any failed.
 set -euo pipefail
 # The scan's wiki is one wiki: the everyday setup's count of wikis is not passed on.
 unset MEDIAWIKI4S_CONTAINER_WIKIS
