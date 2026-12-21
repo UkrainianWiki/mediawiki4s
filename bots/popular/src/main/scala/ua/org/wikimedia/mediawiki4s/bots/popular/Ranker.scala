@@ -21,15 +21,17 @@ final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[Strin
 
   def rank(selection: Selection): Ranking =
     @tailrec
-    def go(taken: Int, known: Map[Long, PageNow]): Ranking =
-      val articles = merged(known)
+    def go(taken: Int, known: Map[Long, PageNow], current: Map[Long, Article]): Ranking =
+      val articles = merged(known, current)
       val floor = lastViews(selection, articles.filterNot(isExcluded))
       val next = order
         .slice(taken, taken + Step)
         .takeWhile(id => floor.forall(viewsOf(id).total * Parts >= _))
       if next.isEmpty then result(selection, articles, known)
-      else go(taken + next.size, known ++ directory.lookup(next))
-    go(0, Map.empty)
+      else
+        val more = known ++ directory.lookup(next)
+        go(taken + next.size, more, settled(more, current))
+    go(0, Map.empty, Map.empty)
 
   private def viewsOf(id: Long): Views = tally.pages.get(id).fold(Views.Zero)(_.views)
 
@@ -39,20 +41,43 @@ final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[Strin
       case Selection.Top(count)     => articles.lift(count - 1).map(_.views.total)
       case Selection.AtLeast(views) => Some(views)
 
-  /** The articles behind the known ids, most viewed first. */
-  private def merged(known: Map[Long, PageNow]): Vector[Ranked] =
-    val parts = known.toVector.flatMap {
+  /** Each article behind the known ids with the ids whose views it takes. */
+  private def parts(known: Map[Long, PageNow]): Vector[(Article, Long)] =
+    known.toVector.flatMap {
       case (id, PageNow.Current(article))        => Vector(article -> id)
       case (id, PageNow.Redirect(Some(article))) => Vector(article -> id, article -> article.pageId)
       case _                                     => Vector.empty
     }
-    parts
+
+  /** `current` with the articles that come with two titles (renamed between two lookups) looked up
+    * again, each once: the title the wiki gives now.
+    */
+  private def settled(known: Map[Long, PageNow], current: Map[Long, Article]): Map[Long, Article] =
+    val renamed = parts(known)
+      .groupBy((article, _) => article.pageId)
+      .collect {
+        case (pageId, same)
+            if !current
+              .contains(pageId) && same.map((article, _) => article.title).distinct.size > 1 =>
+          pageId
+      }
+      .toVector
+      .sorted
+    if renamed.isEmpty then current
+    else
+      current ++ directory.lookup(renamed).collect { case (id, PageNow.Current(article)) =>
+        id -> article
+      }
+
+  /** The articles behind the known ids, most viewed first. */
+  private def merged(known: Map[Long, PageNow], current: Map[Long, Article]): Vector[Ranked] =
+    parts(known)
       // By id: a page renamed between two lookups comes with two titles.
       .groupBy((article, _) => article.pageId)
-      .values
-      .map { same =>
+      .map { (pageId, same) =>
         val views = same.map((_, id) => id).distinct.map(viewsOf).foldLeft(Views.Zero)(_ + _)
-        Ranked(same.map((article, _) => article).minBy(_.title), views, None)
+        val article = current.getOrElse(pageId, same.map((article, _) => article).minBy(_.title))
+        Ranked(article, views, None)
       }
       .toVector
       .sortBy(r => (-r.views.total, r.article.pageId))

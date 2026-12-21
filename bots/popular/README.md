@@ -82,4 +82,3 @@ views and the reason, and a title of the `--exclude` file that no page had (a ty
   Articles popular in Ukraine that the Ukrainian Wikipedia lacks are
   [listed daily](https://uk.wikipedia.org/wiki/Вікіпедія:Проєкт:Популярність/Статті_до_створення/Популярні_в_Україні)
   by another tool.
-- The wikitext table's headings are in Ukrainian.

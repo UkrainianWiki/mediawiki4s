@@ -63,6 +63,23 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     ranking.rows.map(row => row.article.pageId -> row.views.total) shouldBe Vector(2L -> 130L)
   }
 
+  it should "keep the title a page has now when it was renamed between two lookups" in {
+    // Page 2 is "Old name" when first asked and "New name" after; redirect 1 already sees the new.
+    val asked = AtomicReference(Set.empty[Long])
+    val wiki = new PageDirectory:
+      def lookup(ids: Vector[Long]): Map[Long, PageNow] =
+        val before = asked.getAndUpdate(_ ++ ids)
+        ids.map {
+          case 1L               => 1L -> PageNow.Redirect(Some(Article(2, "New name")))
+          case 2L if before(2L) => 2L -> PageNow.Current(Article(2, "New name"))
+          case 2L               => 2L -> PageNow.Current(Article(2, "Old name"))
+          case id               => id -> PageNow.Current(article(id))
+        }.toMap
+      def redirectsTo(article: Article): Vector[String] = Vector.empty
+    val ranking = Ranker(tally(1L -> 40, 2L -> 90), wiki, Map.empty).rank(Selection.Top(5))
+    titles(ranking) shouldBe Vector("New name" -> 130L)
+  }
+
   it should "not look up pages far below the last place" in {
     val wiki = Wiki()
     val many = (1L to 500L).map(id => id -> 100L) ++ (501L to 2000L).map(id => id -> 40L)
