@@ -53,33 +53,25 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  private def linking(rows: String) = query(
-    "list" -> "backlinks",
-    "bltitle" -> "New",
-    "blfilterredir" -> "redirects",
-    "bllimit" -> "max"
-  )(s"""{"batchcomplete":true,"query":{"backlinks":[$rows]}}""")
-
-  "redirectsTo" should "list the redirects that lead to the article, not those that only link" in {
+  "redirectsOf" should "give the redirects that lead to each page, none for a page without" in {
     directory(
-      linking(
-        """{"pageid":2,"ns":0,"title":"Old","redirect":true},
-          |{"pageid":3,"ns":0,"title":"Alias","redirect":true}""".stripMargin
-      ),
-      query("prop" -> "info", "pageids" -> "2|3")(
+      query(
+        "prop" -> "redirects",
+        "pageids" -> "7|8",
+        "rdlimit" -> "max",
+        "rdprop" -> "pageid|title"
+      )(
         """{"batchcomplete":true,"query":{"pages":[
-          |{"pageid":2,"ns":0,"title":"Old","redirect":true},
-          |{"pageid":3,"ns":0,"title":"Alias","redirect":true}]}}""".stripMargin
-      ),
-      query("prop" -> "info", "titles" -> "Old|Alias", "redirects" -> "")(
-        """{"batchcomplete":true,"query":{
-          |"redirects":[{"from":"Old","to":"New"},{"from":"Alias","to":"Other"}],
-          |"pages":[{"pageid":7,"ns":0,"title":"New"},{"pageid":8,"ns":0,"title":"Other"}]}}""".stripMargin
-      ),
-      siteinfo
-    )(_.redirectsTo(Article(7, "New"))) shouldBe Vector("Old")
+          |{"pageid":7,"ns":0,"title":"New","redirects":[
+          |{"pageid":2,"ns":0,"title":"Old"},{"pageid":3,"ns":0,"title":"Alias"}]},
+          |{"pageid":8,"ns":0,"title":"Other"}]}}""".stripMargin
+      )
+    )(_.redirectsOf(Vector(7, 8))) shouldBe Map(
+      7L -> Vector(RedirectPage(2, "Old"), RedirectPage(3, "Alias")),
+      8L -> Vector.empty
+    )
   }
 
-  it should "ask nothing more when there are none" in {
-    directory(linking(""))(_.redirectsTo(Article(7, "New"))) shouldBe empty
+  it should "ask nothing for no pages" in {
+    directory()(_.redirectsOf(Vector.empty)) shouldBe empty
   }

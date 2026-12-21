@@ -53,10 +53,14 @@ else, such as no connection.
   same period reads the network only to see whether a file changed, and a version of the bot that
   counts differently makes its own counts from the kept part, without downloading it again.
 - **Redirects and renames are merged**, because the dumps give the id of the page that was shown. A
-  page that has since become a redirect gives its views to its target.
+  page that has since become a redirect (an article merged into another) gives its views to its
+  target: the bot asks the wiki for the redirects of every article it looks up and adds their ids'
+  views. For 2025's top 1,000 of uk.wikipedia that added 54,785 views to 688 articles and brought one
+  article into the list; the run took 54 s instead of 33 s.
 - **The total is checked:** the dumps' views of the whole wiki are compared with the
   [REST API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/)'s.
-- **All traffic** is asked of the REST API for the article's title and each redirect to it today.
+- **All traffic** is asked of the REST API for the article's title and each redirect that leads to it
+  today (the wiki's `prop=redirects`).
 
 ## What a person decides
 
@@ -73,10 +77,9 @@ views and the reason, and a title of the `--exclude` file that no page had (a ty
 ## Known gaps
 
 - The dumps come a day or two late, a month's file on the first days of the next month.
-- When a page became a redirect during or after the period, its own views are added to the target only
-  if they are at least half of the last place's, so an article just under the last place or the
-  threshold can be missed. It is rare: of the 8,000 most viewed page ids of 2025, two are redirects
-  now. A typed `prop=redirects` binding in `core` would close it.
+- Page ids are looked up down to half of the last place's views. An article whose views are split
+  between two ids is always found, since one of them has at least half; one split between three ids
+  or more, each under half of the last place, can be missed.
 - A page deleted since the period is listed in the notes, not in the list.
 - Not there yet: lists of one category or topic, the rule "1,000 views in a day", lists per country.
   Articles popular in Ukraine that the Ukrainian Wikipedia lacks are

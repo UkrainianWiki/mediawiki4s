@@ -22,9 +22,16 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     def lookup(ids: Vector[Long]): Map[Long, PageNow] =
       asked.updateAndGet(_ ++ ids)
       ids.map(id => id -> special.toMap.getOrElse(id, PageNow.Current(article(id)))).toMap
-    def redirectsTo(article: Article): Vector[String] = Vector.empty
+    val redirectsAsked = AtomicReference(Vector.empty[Long])
+    def redirectsOf(ids: Vector[Long]): Map[Long, Vector[RedirectPage]] =
+      redirectsAsked.updateAndGet(_ ++ ids)
+      ids.flatMap(id => Redirected.get(id).map(id -> _)).toMap
 
   private def article(id: Long) = Article(id, s"Article $id")
+
+  /** The redirects the fake wiki has: 7003, a merged article, now leads to 7002. */
+  private val Redirected: Map[Long, Vector[RedirectPage]] =
+    Map(7002L -> Vector(RedirectPage(7003, "Merged into 7002")))
 
   private def tally(views: (Long, Long)*): Tally =
     val pages = views.map((id, n) => PageViews(id, s"Read_as_$id", Views(n - n / 2, n / 2)))
@@ -75,9 +82,18 @@ class RankerSpec extends AnyFlatSpec with Matchers:
           case 2L               => 2L -> PageNow.Current(Article(2, "Old name"))
           case id               => id -> PageNow.Current(article(id))
         }.toMap
-      def redirectsTo(article: Article): Vector[String] = Vector.empty
+      def redirectsOf(ids: Vector[Long]): Map[Long, Vector[RedirectPage]] = Map.empty
     val ranking = Ranker(tally(1L -> 40, 2L -> 90), wiki, Map.empty).rank(Selection.Top(5))
     titles(ranking) shouldBe Vector("New name" -> 130L)
+  }
+
+  it should "add the views of an article's redirects, however few, without looking them up" in {
+    val wiki = Wiki()
+    val ranking = Ranker(tally(7001L -> 100, 7002L -> 50, 7003L -> 35), wiki, Map.empty)
+      .rank(Selection.AtLeast(80))
+    titles(ranking) shouldBe Vector("Article 7001" -> 100, "Article 7002" -> 85)
+    wiki.asked.get should not contain 7003L
+    wiki.redirectsAsked.get.sorted shouldBe Vector(7001L, 7002L)
   }
 
   it should "not look up pages far below the last place" in {

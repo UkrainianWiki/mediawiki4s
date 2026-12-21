@@ -39,10 +39,11 @@ final class Run(
 
   /** The views of the article's title and of every redirect to it. */
   private def withAllTraffic(rows: Vector[Ranked]): Vector[Ranked] =
+    val redirects = directory.redirectsOf(rows.map(_.article.pageId))
     FanOut
       .each(rows, Some(Run.Readers)) { row =>
-        val title = row.article.title
-        val all = (title +: directory.redirectsTo(row.article)).map(views.allTraffic).sum
+        val titles = redirects.getOrElse(row.article.pageId, Vector.empty).map(_.title)
+        val all = (row.article.title +: titles).map(views.allTraffic).sum
         row.copy(allTraffic = Some(all))
       }
       .map(_.fold(error => throw error, identity))
