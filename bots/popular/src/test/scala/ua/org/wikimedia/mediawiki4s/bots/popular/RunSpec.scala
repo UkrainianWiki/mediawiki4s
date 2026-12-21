@@ -31,8 +31,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
   private object Wiki extends PageDirectory:
     def lookup(ids: Vector[Long]): Map[Long, PageNow] =
       ids.map(id => id -> PageNow.Current(Article(id, if id == 1 then "One" else "Two"))).toMap
-    def redirectsTo(title: String): Vector[String] =
-      if title == "One" then Vector("Uno") else Vector.empty
+    def redirectsTo(article: Article): Vector[String] =
+      if article.title == "One" then Vector("Uno") else Vector.empty
 
   private final class Source(total: Long) extends ViewSource:
     def allTraffic(title: String): Long = Map("One" -> 150L, "Uno" -> 7L, "Two" -> 46L)(title)

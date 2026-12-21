@@ -56,8 +56,10 @@ takes the ones to drop. The notes list everything left out, with its views and t
 ## Known gaps
 
 - The dumps come a day or two late, a month's file on the first days of the next month.
-- An article whose views are split between several page ids is found when one of them has at least
-  half of the last place's views.
+- When a page became a redirect during or after the period, its own views are added to the target only
+  if they are at least half of the last place's, so an article just under the last place or the
+  threshold can be missed. It is rare: of the 8,000 most viewed page ids of 2025, two are redirects
+  now. A typed `prop=redirects` binding in `core` would close it.
 - A page deleted since the period is listed in the notes, not in the list.
 - Not there yet: lists of one category or topic, the rule "1,000 views in a day", lists per country.
   Articles popular in Ukraine that the Ukrainian Wikipedia lacks are

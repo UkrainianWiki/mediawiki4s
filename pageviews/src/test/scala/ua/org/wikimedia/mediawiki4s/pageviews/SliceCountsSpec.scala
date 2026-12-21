@@ -38,6 +38,14 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
     counts.total shouldBe 995
   }
 
+  it should "name a page by its most viewed title, views without an id included" in {
+    count(
+      "xx.wiki A 1 desktop 5 A5",
+      "xx.wiki B 1 desktop 4 A4",
+      "xx.wiki B null desktop 100 A100"
+    ).pages shouldBe Vector(PageViews(1, "B", Views(109, 0)))
+  }
+
   it should "refuse a row it cannot read" in {
     a[PageviewsError.Damaged] should be thrownBy count("xx.wiki Приклад")
     a[PageviewsError.Damaged] should be thrownBy count("xx.wiki Приклад 7 desktop many A1")
@@ -58,6 +66,15 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
     store.load(counts.wiki, counts.file, "v1") shouldBe Some(counts)
     store.load(counts.wiki, counts.file, "v2") shouldBe None
     store.load("yy.wiki", counts.file, "v1") shouldBe None
+  }
+
+  it should "ignore a file that is not gzipped" in inFolder { folder =>
+    Files.createDirectories(folder.resolve("xx.wiki"))
+    Files.write(
+      folder.resolve("xx.wiki").resolve("pageviews-202601-user.tsv.gz"),
+      Array[Byte](1, 2)
+    )
+    SliceStore(folder).load(counts.wiki, counts.file, "v1") shouldBe None
   }
 
   it should "ignore a damaged file" in inFolder { folder =>

@@ -14,7 +14,7 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     def lookup(ids: Vector[Long]): Map[Long, PageNow] =
       asked.updateAndGet(_ ++ ids)
       ids.map(id => id -> special.toMap.getOrElse(id, PageNow.Current(article(id)))).toMap
-    def redirectsTo(title: String): Vector[String] = Vector.empty
+    def redirectsTo(article: Article): Vector[String] = Vector.empty
 
   private def article(id: Long) = Article(id, s"Article $id")
 
@@ -47,6 +47,12 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     val ranking = Ranker(tally(many ++ Vector(1001L -> 55L, 1002L -> 54L)*), wiki, Map.empty)
       .rank(Selection.Top(3))
     titles(ranking).head shouldBe ("Article 1002" -> 109)
+  }
+
+  it should "count a page renamed between two lookups once" in {
+    val wiki = Wiki(1L -> PageNow.Redirect(Some(Article(2, "New name"))))
+    val ranking = Ranker(tally(1L -> 40, 2L -> 90), wiki, Map.empty).rank(Selection.Top(5))
+    ranking.rows.map(row => row.article.pageId -> row.views.total) shouldBe Vector(2L -> 130L)
   }
 
   it should "not look up pages far below the last place" in {

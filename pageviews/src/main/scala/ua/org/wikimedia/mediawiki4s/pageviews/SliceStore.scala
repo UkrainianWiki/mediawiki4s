@@ -20,9 +20,14 @@ final class SliceStore(folder: Path):
     if !Files.exists(path) then None
     else
       try
-        Using.resource(
-          BufferedReader(InputStreamReader(GZIPInputStream(Files.newInputStream(path)), UTF_8))
-        )(in => read(in, wiki, file, version))
+        Using.resource(Files.newInputStream(path))(raw =>
+          read(
+            BufferedReader(InputStreamReader(GZIPInputStream(raw), UTF_8)),
+            wiki,
+            file,
+            version
+          )
+        )
       catch case _: IOException => None
 
   def save(counts: SliceCounts): Unit =
@@ -30,12 +35,13 @@ final class SliceStore(folder: Path):
     Files.createDirectories(path.getParent): Unit
     val partial = Files.createTempFile(path.getParent, counts.file, ".partial")
     try
-      Using.resource(
-        OutputStreamWriter(GZIPOutputStream(Files.newOutputStream(partial)), UTF_8)
-      ) { out =>
+      Using.resource(Files.newOutputStream(partial)) { raw =>
+        val out = OutputStreamWriter(GZIPOutputStream(raw), UTF_8)
         def line(cells: Any*): Unit = out.write(cells.mkString("", "\t", "\n"))
         line(Format, counts.version, counts.pages.size, counts.unattributed)
         counts.pages.foreach(p => line(p.pageId, p.views.desktop, p.views.mobile, p.title))
+        // Ends the gzip stream; a failure before this leaves only the partial file, removed below.
+        out.close()
       }
       Files.move(partial, path, ATOMIC_MOVE, REPLACE_EXISTING): Unit
     finally Files.deleteIfExists(partial): Unit
@@ -72,5 +78,5 @@ final class SliceStore(folder: Path):
 
 object SliceStore:
   /** Changes when the layout or the way the views are summed does. */
-  private val Format = "pageviews-slice-1"
+  private val Format = "pageviews-slice-2"
   private val Columns = 4

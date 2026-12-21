@@ -53,16 +53,33 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
     )
   }
 
-  "redirectsTo" should "list the redirects to a title" in {
+  private def linking(rows: String) = query(
+    "list" -> "backlinks",
+    "bltitle" -> "New",
+    "blfilterredir" -> "redirects",
+    "bllimit" -> "max"
+  )(s"""{"batchcomplete":true,"query":{"backlinks":[$rows]}}""")
+
+  "redirectsTo" should "list the redirects that lead to the article, not those that only link" in {
     directory(
-      query(
-        "list" -> "backlinks",
-        "bltitle" -> "New",
-        "blfilterredir" -> "redirects",
-        "bllimit" -> "max"
-      )(
-        """{"batchcomplete":true,"query":{"backlinks":[
-          |{"pageid":2,"ns":0,"title":"Old","redirect":true}]}}""".stripMargin
-      )
-    )(_.redirectsTo("New")) shouldBe Vector("Old")
+      linking(
+        """{"pageid":2,"ns":0,"title":"Old","redirect":true},
+          |{"pageid":3,"ns":0,"title":"Alias","redirect":true}""".stripMargin
+      ),
+      query("prop" -> "info", "pageids" -> "2|3")(
+        """{"batchcomplete":true,"query":{"pages":[
+          |{"pageid":2,"ns":0,"title":"Old","redirect":true},
+          |{"pageid":3,"ns":0,"title":"Alias","redirect":true}]}}""".stripMargin
+      ),
+      query("prop" -> "info", "titles" -> "Old|Alias", "redirects" -> "")(
+        """{"batchcomplete":true,"query":{
+          |"redirects":[{"from":"Old","to":"New"},{"from":"Alias","to":"Other"}],
+          |"pages":[{"pageid":7,"ns":0,"title":"New"},{"pageid":8,"ns":0,"title":"Other"}]}}""".stripMargin
+      ),
+      siteinfo
+    )(_.redirectsTo(Article(7, "New"))) shouldBe Vector("Old")
+  }
+
+  it should "ask nothing more when there are none" in {
+    directory(linking(""))(_.redirectsTo(Article(7, "New"))) shouldBe empty
   }

@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.io.IOException
+import java.io.{IOException, PrintStream}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.{LocalDate, ZoneOffset}
@@ -22,13 +22,18 @@ object Main:
   def main(args: Array[String]): Unit =
     val today = LocalDate.now(ZoneOffset.UTC)
     val status = Options.parse(args.toVector, today, defaultCache(sys.env)) match
-      case Left(text) =>
-        tell(text)
-        ExitStatus.Usage
+      case Left(stop) =>
+        tell(stop.text)
+        if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage
       case Right(options) => guarded(run(options))
     sys.exit(status.code)
 
   private def tell(line: String): Unit = System.err.print(line + "\n")
+
+  /** A `PrintStream` keeps a failed write to itself. */
+  private[popular] def write(out: PrintStream, text: String): Unit =
+    out.print(text)
+    if out.checkError() then throw IOException("the list was not written whole")
 
   private[popular] def defaultCache(env: Map[String, String]): Path =
     val caches = env.get("XDG_CACHE_HOME").filter(_.nonEmpty).map(Path.of(_))
@@ -82,6 +87,6 @@ object Main:
       val list = Render.list(report.ranking, options.format)
       options.out match
         case Some(path) => Files.writeString(path, list): Unit
-        case None       => System.out.print(list)
+        case None       => write(System.out, list)
       Render.notes(report).foreach(tell)
     finally backend.close()

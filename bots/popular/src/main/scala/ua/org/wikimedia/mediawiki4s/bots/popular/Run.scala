@@ -36,7 +36,7 @@ final class Run(
     FanOut
       .each(rows, Some(Run.Readers)) { row =>
         val title = row.article.title
-        val all = (title +: directory.redirectsTo(title)).map(views.allTraffic).sum
+        val all = (title +: directory.redirectsTo(row.article)).map(views.allTraffic).sum
         row.copy(allTraffic = Some(all))
       }
       .map(_.fold(error => throw error, identity))

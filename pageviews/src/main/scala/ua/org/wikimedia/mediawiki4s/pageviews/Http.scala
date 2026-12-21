@@ -1,12 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
+import java.time.Instant
+
 import scala.annotation.tailrec
 import scala.concurrent.duration.*
 
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
 
 /** Sends requests to the page view services, one attempt after another: a busy or failing server
   * (429, 5xx) and a broken connection are tried again, after the server's `Retry-After` or a
@@ -15,8 +17,10 @@ import ua.org.wikimedia.mediawiki4s.UserAgent
 final class Http(backend: Backend[Identity], userAgent: UserAgent, pause: FiniteDuration => Unit):
   import Http.*
 
-  def get(uri: Uri, headers: Map[String, String]): Response[Array[Byte]] =
-    send(basicRequest.get(uri).headers(headers).response(asByteArrayAlways), 1)
+  /** The answer with at most `limit` bytes of its body; what is longer is not downloaded. */
+  def get(uri: Uri, headers: Map[String, String], limit: Int): Response[Array[Byte]] =
+    val body = asInputStreamAlways(_.readNBytes(limit))
+    send(basicRequest.get(uri).headers(headers).response(body), 1)
 
   def head(uri: Uri): Response[Array[Byte]] =
     send(basicRequest.head(uri).response(asByteArrayAlways), 1)
@@ -55,9 +59,8 @@ object Http:
   private def retryAfter(response: Response[?]): Option[FiniteDuration] =
     response
       .header(HeaderNames.RetryAfter)
-      .flatMap(_.toLongOption)
-      .filter(_ >= 0)
-      .map(_.seconds.min(LongestWait))
+      .flatMap(HttpError.parseRetryAfter(_, Instant.now()))
+      .map(_.min(LongestWait))
 
   private def interrupted(error: Throwable): Boolean =
     Thread.currentThread.isInterrupted ||

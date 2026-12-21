@@ -42,11 +42,17 @@ object Options:
   private val FourDigits = 1000 to 9999
   private val WikiName = "[a-z][a-z-]*\\.wik[a-z]+".r
 
-  /** The options of `args`, or the text to show: the help, or what is wrong with them. `today` is
-    * the current day in UTC, whose views are not counted yet.
+  /** Why there are no options: the help was asked for, or the command line is wrong. */
+  final case class Stop(text: String, helpWanted: Boolean)
+
+  /** The options of `args`, or what to show instead. `today` is the current day in UTC, whose views
+    * are not counted yet.
     */
-  def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[String, Options] =
-    command(today, defaultCache).parse(args, Map.empty).left.map(_.toString)
+  def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[Stop, Options] =
+    command(today, defaultCache)
+      .parse(args, Map.empty)
+      .left
+      .map(help => Stop(help.toString, help.errors.isEmpty))
 
   private def command(today: LocalDate, defaultCache: Path) =
     Command("popular", "The most read articles of a Wikimedia wiki over a period.")(

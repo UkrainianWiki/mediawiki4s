@@ -52,7 +52,7 @@ final class PageviewsApi(http: Http, root: Uri):
 
   /** The answer's `items`; `None` for a 404, the service's answer for no data. */
   private def items(uri: Uri): Option[Vector[ujson.Value]] =
-    val answer = http.get(uri, Map.empty)
+    val answer = http.get(uri, Map.empty, LongestAnswer)
     if answer.code == StatusCode.NotFound then None
     else if !answer.code.isSuccess then throw PageviewsError.Http(answer.code.code, uri.toString)
     else Some(ujson.read(String(answer.body, UTF_8))("items").arr.toVector)
@@ -64,5 +64,8 @@ object PageviewsApi:
   private val TwoDigitMonth = DateTimeFormatter.ofPattern("MM")
   private val TwoDigitDay = DateTimeFormatter.ofPattern("dd")
   private val FirstHour = "00"
+
+  /** Far over any answer: eleven years of days are under 1 MB. */
+  private val LongestAnswer = 16 * 1024 * 1024
 
   private def spaced(title: String): String = title.replace('_', ' ')

@@ -35,7 +35,7 @@ trait PageDirectory:
   def lookup(ids: Vector[Long]): Map[Long, PageNow]
 
   /** The titles that redirect to an article. */
-  def redirectsTo(title: String): Vector[String]
+  def redirectsTo(article: Article): Vector[String]
 
 /** Where the views come from. */
 trait ViewSource:

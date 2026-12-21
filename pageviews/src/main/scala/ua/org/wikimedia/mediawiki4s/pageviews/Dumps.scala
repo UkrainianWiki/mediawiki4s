@@ -16,7 +16,8 @@ final class Dumps(http: Http, store: SliceStore, root: Uri):
       WikiSlice(source, wiki, Dumps.Connections)
         .foreach(line => collector.add(SliceCounts.Row.parse(line)))
       val counts = collector.result(wiki, file.name, source.version)
-      if counts.pages.isEmpty then throw PageviewsError.NoWiki(wiki, file.path)
+      if counts.pages.isEmpty && counts.unattributed == 0 then
+        throw PageviewsError.NoWiki(wiki, file.path)
       store.save(counts)
       counts
     }
@@ -52,7 +53,7 @@ object Dumps:
 
     def read(from: Long, length: Int): Array[Byte] =
       val last = math.min(from + length, size) - 1
-      val answer = http.get(uri, Map(HeaderNames.Range -> s"bytes=$from-$last"))
+      val answer = http.get(uri, Map(HeaderNames.Range -> s"bytes=$from-$last"), length)
       if answer.code != StatusCode.PartialContent then
         throw PageviewsError.Http(answer.code.code, uri.toString)
       else if !answer.header(HeaderNames.Etag).contains(version) then

@@ -51,12 +51,25 @@ final class WikiPageDirectory(wiki: Wiki[Identity]) extends PageDirectory:
         }
         .toMap
 
-  def redirectsTo(title: String): Vector[String] =
-    wiki
+  /** The wiki lists the redirects that link to the title anywhere; those that lead elsewhere are
+    * dropped.
+    */
+  def redirectsTo(article: Article): Vector[String] =
+    val linking = wiki
       .pager(
         Backlinks(
-          BacklinksParams().title(title).filterredir(BacklinksParams.Filterredir.Redirects)
+          BacklinksParams().title(article.title).filterredir(BacklinksParams.Filterredir.Redirects)
         )
       )
       .all
-      .map(_.title)
+    if linking.isEmpty then Vector.empty
+    else
+      val now = lookup(linking.map(_.pageId))
+      linking
+        .filter(link =>
+          now.get(link.pageId).exists {
+            case PageNow.Redirect(target) => target.exists(_.pageId == article.pageId)
+            case _                        => false
+          }
+        )
+        .map(_.title)

@@ -75,26 +75,28 @@ object SliceCounts:
       sums.update(key, sums.getOrElse(key, Views.Zero) + views)
 
     def result(wiki: String, file: String, version: String): SliceCounts =
-      val pages = mutable.LongMap.empty[PageViews]
-      val best = mutable.LongMap.empty[PageViews]
       val owners = mutable.HashMap.empty[String, PageViews]
       named.foreach { case (Named(id, title), views) =>
         val one = PageViews(id, title, views)
-        pages.update(id, pages.get(id).fold(one)(p => p.copy(views = p.views + views)))
-        if best.get(id).forall(better(one, _)) then best.update(id, one)
         if title != NoTitle && owners.get(title).forall(better(one, _)) then
           owners.update(title, one)
       }
       val lost = unnamed.iterator.map { case (title, views) =>
         owners.get(title) match
           case Some(owner) =>
-            val page = pages(owner.pageId)
-            pages.update(owner.pageId, page.copy(views = page.views + views))
+            add(named, Named(owner.pageId, title), views)
             0L
           case None => views.total
       }.sum
-      val all = pages.valuesIterator.map(p => p.copy(title = best(p.pageId).title)).toVector
-      SliceCounts(wiki, file, version, all.sortBy(p => (-p.views.total, p.pageId)), lost)
+      val sums = mutable.LongMap.empty[Views]
+      val best = mutable.LongMap.empty[PageViews]
+      named.foreach { case (Named(id, title), views) =>
+        val one = PageViews(id, title, views)
+        sums.update(id, sums.getOrElse(id, Views.Zero) + views)
+        if best.get(id).forall(better(one, _)) then best.update(id, one)
+      }
+      val pages = best.valuesIterator.map(p => p.copy(views = sums(p.pageId))).toVector
+      SliceCounts(wiki, file, version, pages.sortBy(p => (-p.views.total, p.pageId)), lost)
 
     /** A recorded title before none, then the more viewed, then an order that is always the same.
       */

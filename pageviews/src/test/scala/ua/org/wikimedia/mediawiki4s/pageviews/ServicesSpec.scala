@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
 import java.nio.file.{Files, Path}
-import java.time.{LocalDate, YearMonth}
+import java.time.format.DateTimeFormatter
+import java.time.{LocalDate, YearMonth, ZoneOffset, ZonedDateTime}
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -91,6 +92,17 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
       Dumps(server.http, store, uri"https://example.org").counts("xx.wiki", dump)
   }
 
+  it should "keep a slice whose views belong to no page" in withStore { store =>
+    val only = DumpBytes.bzip2(Seq("xx.wiki Special:Search null desktop 50 A50"))
+    val headers = Seq(Header("ETag", "\"a\""), Header("Content-Length", only.length.toString))
+    val server = Server {
+      case r if r.method == Method.HEAD =>
+        ResponseStub.adjust(Array.emptyByteArray, StatusCode.Ok, headers)
+      case _ => ResponseStub.adjust(only, StatusCode.PartialContent, headers)
+    }
+    Dumps(server.http, store, uri"https://example.org").counts("xx.wiki", dump).total shouldBe 50
+  }
+
   it should "tell a missing file and a missing wiki" in withStore { store =>
     a[PageviewsError.NoFile] should be thrownBy
       Dumps(Server { case _ => failure(StatusCode.NotFound) }.http, store, uri"https://example.org")
@@ -113,6 +125,24 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
     server.sent.peek.uri.toString shouldBe
       "https://example.org/views/per-article/xx.wiki/all-access/all-agents/" +
       "%D0%9F%D1%80%D0%B8%D0%BA%D0%BB%D0%B0%D0%B4_%2F_1/daily/20260102/20260103"
+  }
+
+  it should "read a Retry-After that is a date" in {
+    val at = ZonedDateTime.now(ZoneOffset.UTC).plusSeconds(90)
+    val date = DateTimeFormatter.RFC_1123_DATE_TIME.format(at)
+    val replies = Iterator(
+      failure(StatusCode.TooManyRequests, Header("Retry-After", date)),
+      json("""{"items":[{"views":3}]}""")
+    )
+    val server = Server { case _ => replies.next() }
+    val day = LocalDate.of(2026, 1, 2)
+    PageviewsApi(server.http, uri"https://example.org").total("xx.wiki", Agent.User, day, day)
+    server.waits.peek.toSeconds should (be >= 80L and be <= 90L)
+  }
+
+  it should "keep no more of an answer than asked for" in {
+    val server = Server { case _ => json("0123456789") }
+    server.http.get(uri"https://example.org", Map.empty, 4).body.length shouldBe 4
   }
 
   it should "give up in the end" in {

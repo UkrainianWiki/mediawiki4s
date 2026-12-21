@@ -9,8 +9,9 @@ import ua.org.wikimedia.mediawiki4s.pageviews.Views
   * The ids are looked up on the wiki in the order of their views. A redirect's views go to its
   * target: an id is a redirect's only when the page was an article of its own for some of the
   * period, since a reader who followed a redirect is counted under the target's id. The lookup goes
-  * on to half of the views of the list's last article, so an article whose views are split between
-  * two ids is found whichever of them is larger.
+  * on to half of the views of the list's last article. Every id with more is counted; the views of
+  * a redirect's id with fewer are not added to its target, so an article just under the last place
+  * can be missed. (Of the 8,000 most viewed ids of uk.wikipedia in 2025, two were redirects.)
   */
 final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[String, String]):
   import Ranker.*
@@ -46,10 +47,13 @@ final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[Strin
       case _                                     => Vector.empty
     }
     parts
-      .groupMap((article, _) => article)((_, id) => id)
-      .map((article, ids) =>
-        Ranked(article, ids.distinct.map(viewsOf).foldLeft(Views.Zero)(_ + _), None)
-      )
+      // By id: a page renamed between two lookups comes with two titles.
+      .groupBy((article, _) => article.pageId)
+      .values
+      .map { same =>
+        val views = same.map((_, id) => id).distinct.map(viewsOf).foldLeft(Views.Zero)(_ + _)
+        Ranked(same.map((article, _) => article).minBy(_.title), views, None)
+      }
       .toVector
       .sortBy(r => (-r.views.total, r.article.pageId))
 
@@ -81,5 +85,5 @@ private object Ranker:
   /** Ids looked up before the list is judged again. */
   private val Step = 500
 
-  /** An article is found when one of its ids has at least one in so many of its views. */
+  /** Ids are looked up down to one in so many of the last article's views. */
   private val Parts = 2

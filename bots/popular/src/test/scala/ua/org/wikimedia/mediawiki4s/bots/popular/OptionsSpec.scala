@@ -11,7 +11,8 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
   private val today = LocalDate.of(2026, 12, 21)
   private val cache = Path.of("cache")
   private def parse(args: String*) = Options.parse(args, today, cache)
-  private def refused(args: String*): String = parse(args*).left.toOption.get
+  private def refused(args: String*): String =
+    parse(args*).left.toOption.filterNot(_.helpWanted).get.text
 
   "parse" should "read a year with the defaults" in {
     parse("--year", "2025") shouldBe Right(
@@ -54,6 +55,12 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
     refused("--from", "2026-02-02", "--to", "2026-02-01") should include("before the first")
     refused("--from", "2026-02-02") should include("--to")
     refused() should include("--year")
+  }
+
+  it should "tell a request for help from an error" in {
+    val stop = parse("--help").left.toOption.get
+    stop.helpWanted shouldBe true
+    stop.text should include("--min-views")
   }
 
   it should "refuse other wrong values" in {
