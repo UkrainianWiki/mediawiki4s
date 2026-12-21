@@ -30,14 +30,15 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         wikiExclusions = true,
         Format.Text,
         out = None,
-        cache
+        cache,
+        connections = 3
       )
     )
   }
 
   it should "read every option" in {
     val args = "--wiki xx.wikibooks --from 2026-02-24 --to 2026-05-24 --min-views 10000 " +
-      "--all-traffic --exclude out.txt --no-default-exclusions --format wiki --out list.txt --cache here"
+      "--all-traffic --exclude out.txt --no-default-exclusions --format wiki --out list.txt --cache here --connections 2"
     parse(args.split(' ')*) shouldBe Right(
       Options(
         "xx.wikibooks",
@@ -49,7 +50,8 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         wikiExclusions = false,
         Format.Wiki,
         Some(Path.of("list.txt")),
-        Path.of("here")
+        Path.of("here"),
+        connections = 2
       )
     )
   }
@@ -80,5 +82,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
     refused("--year", "2025", "--top", "0") should include("at least 1")
     refused("--year", "2025", "--wiki", "https://x") should include("{language}.{project}")
     refused("--year", "2025", "--format", "pdf") should include("text, wiki or tsv")
+    refused("--year", "2025", "--connections", "4") should include("1 to 3")
+    refused("--year", "2025", "--connections", "0") should include("1 to 3")
     refused("--from", "soon", "--to", "2026-02-01") should include("--from is a date")
   }

@@ -32,6 +32,7 @@ Wikimedia asks for a contact in the User-Agent; without one the bot does not sta
 | `--no-default-exclusions` | leave out the wiki's own list |
 | `--format text`, `wiki` or `tsv` | the list's form |
 | `--out FILE` | write the list there instead of the standard output |
+| `--connections N` | connections to the dumps' site at once, 1 to 3 (3): [the site](https://dumps.wikimedia.org/) caps them at 3 per address and may block a client that uses more |
 | `--cache DIR` | where the wiki's parts of the dumps are kept (`$XDG_CACHE_HOME/mediawiki4s/pageviews`, else `~/.cache/mediawiki4s/pageviews`) |
 
 The list goes to the standard output, and what a person should check to the standard error. Exit

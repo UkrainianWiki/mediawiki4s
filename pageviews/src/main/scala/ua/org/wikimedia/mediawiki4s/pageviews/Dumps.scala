@@ -6,17 +6,27 @@ import ox.flow.Flow
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
 
-/** The `pageview_complete` dumps of dumps.wikimedia.org: one wiki's part of a file, counted, and
-  * kept in `store`. The site allows three connections per address: every read of this value shares
-  * them, however many files are read at once.
+/** The `pageview_complete` dumps at `root`: one wiki's part of a file, counted, and kept in
+  * `store`. Every read of this value shares `connections`, however many files are read at once; at
+  * [[Dumps.Root]] they are at most [[Dumps.SiteConnections]].
   */
-final class Dumps(http: Http, store: SliceStore, root: Uri):
+final class Dumps(http: Http, store: SliceStore, root: Uri, connections: Int):
   import Dumps.*
 
-  /** The dumps at [[Dumps.Root]]. */
-  def this(http: Http, store: SliceStore) = this(http, store, Dumps.Root)
+  require(connections >= 1, "at least one connection")
+  require(
+    root != Root || connections <= SiteConnections,
+    s"dumps.wikimedia.org allows ${SiteConnections.toString} connections per address"
+  )
 
-  private val connections = Semaphore(Connections)
+  /** The dumps at [[Dumps.Root]], through as many connections as the site allows. */
+  def this(http: Http, store: SliceStore) = this(http, store, Dumps.Root, Dumps.SiteConnections)
+
+  /** The dumps at [[Dumps.Root]] through `connections`, at most [[Dumps.SiteConnections]]. */
+  def this(http: Http, store: SliceStore, connections: Int) =
+    this(http, store, Dumps.Root, connections)
+
+  private val free = Semaphore(connections)
 
   /** The counts of `wiki` (as the dumps name it: a language code and a project) in `file`, from the
     * store when it has this version, else counted from the wiki's lines (see [[lines]]).
@@ -48,7 +58,7 @@ final class Dumps(http: Http, store: SliceStore, root: Uri):
     val source = open(file)
     if !store.readLines(wiki, file, source.version)(use) then
       store.writeLines(wiki, file, source.version) { keep =>
-        WikiSlice(source, wiki, Connections).foreachPart(lines =>
+        WikiSlice(source, wiki, connections).foreachPart(lines =>
           Kept(lines, SliceStore.pack(lines))
         ) { kept =>
           keep(kept.packed)
@@ -69,7 +79,7 @@ final class Dumps(http: Http, store: SliceStore, root: Uri):
   private def downloaded(source: RangeSource, wiki: String, file: DumpFile): SliceCounts =
     val collector = SliceCounts.Collector()
     store.writeLines(wiki, file, source.version) { keep =>
-      WikiSlice(source, wiki, Connections).foreachPart(lines =>
+      WikiSlice(source, wiki, connections).foreachPart(lines =>
         Part(lines.map(SliceCounts.Row.parse), SliceStore.pack(lines))
       ) { part =>
         keep(part.packed)
@@ -80,9 +90,9 @@ final class Dumps(http: Http, store: SliceStore, root: Uri):
 
   /** A request through one of the connections, waiting for one to be free. */
   private def connected[A](request: => A): A =
-    connections.acquire()
+    free.acquire()
     try request
-    finally connections.release()
+    finally free.release()
 
   /** The file as it is now, by a HEAD request; [[PageviewsError.NoFile]] when there is none. */
   private[pageviews] def open(file: DumpFile): RangeSource =
@@ -105,8 +115,10 @@ final class Dumps(http: Http, store: SliceStore, root: Uri):
       facts.getOrElse(throw PageviewsError.Damaged(s"${file.path} has no size or ETag"))
 
 object Dumps:
-  /** The site's limit of connections per address. */
-  private val Connections = 3
+  /** dumps.wikimedia.org's cap of connections per address, which it may enforce by blocking
+    * (https://dumps.wikimedia.org/).
+    */
+  val SiteConnections: Int = 3
 
   /** Files read at once: one searches for the wiki while others are read and counted. */
   val FilesAtOnce: Int = 3

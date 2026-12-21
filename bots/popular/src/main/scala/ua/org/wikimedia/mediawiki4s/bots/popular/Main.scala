@@ -68,7 +68,7 @@ object Main:
     val backend = DefaultSyncBackend()
     try
       val http = Http(backend)
-      val dumps = Dumps(http, SliceStore(options.cache))
+      val dumps = Dumps(http, SliceStore(options.cache), options.connections)
       val api = PageviewsApi(http)
       val views = new ViewSource:
         def allTraffic(title: String): Long =

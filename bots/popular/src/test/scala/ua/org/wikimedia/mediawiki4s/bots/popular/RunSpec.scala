@@ -19,7 +19,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
     wikiExclusions = true,
     Format.Text,
     out = None,
-    Path.of("cache")
+    Path.of("cache"),
+    connections = 3
   )
 
   private def counts(file: DumpFile): SliceCounts =

@@ -76,7 +76,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
   "Dumps" should "count a wiki's part of a file, and read it from the network once" in withStore {
     store =>
       val server = dumpServer(_ => "\"a\"")
-      val dumps = Dumps(server.http, store, uri"https://example.org/dumps")
+      val dumps = Dumps(server.http, store, uri"https://example.org/dumps", 3)
       val counts = dumps.counts("xx.wiki", dump)
       counts.pages.size shouldBe 500
       counts.total shouldBe (1 to 500).sum
@@ -91,7 +91,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
 
   it should "count again from the kept lines, not from the network" in withFolder { folder =>
     val server = dumpServer(_ => "\"a\"")
-    val dumps = Dumps(server.http, SliceStore(folder), uri"https://example.org")
+    val dumps = Dumps(server.http, SliceStore(folder), uri"https://example.org", 3)
     val counts = dumps.counts("xx.wiki", dump)
     // As after a change of the way of counting: the counts are gone, the lines kept.
     Files.delete(folder.resolve("xx.wiki").resolve("pageviews-202601-user.counts-2.tsv.gz"))
@@ -102,7 +102,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
 
   it should "read the network again when the kept lines are damaged" in withFolder { folder =>
     val server = dumpServer(_ => "\"a\"")
-    val dumps = Dumps(server.http, SliceStore(folder), uri"https://example.org")
+    val dumps = Dumps(server.http, SliceStore(folder), uri"https://example.org", 3)
     val counts = dumps.counts("xx.wiki", dump)
     val kept = folder.resolve("xx.wiki").resolve("pageviews-202601-user.lines.gz")
     Files.write(kept, Files.readAllBytes(kept).dropRight(12))
@@ -113,7 +113,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give the wiki's lines as the dump has them" in withStore { store =>
-    val dumps = Dumps(dumpServer(_ => "\"a\"").http, store, uri"https://example.org")
+    val dumps = Dumps(dumpServer(_ => "\"a\"").http, store, uri"https://example.org", 3)
     val expected = DumpBytes.rows("xx.wiki", 500).toVector
     def read() =
       val got = Vector.newBuilder[String]
@@ -147,7 +147,7 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
       val files =
         (1 to 4).map(month => DumpFile(DumpSpan.Month(YearMonth.of(2026, month)), Agent.User))
       val seen = Vector.newBuilder[DumpFile]
-      Dumps(server.http, store, uri"https://example.org").counts("xx.wiki", files) { slice =>
+      Dumps(server.http, store, uri"https://example.org", 3).counts("xx.wiki", files) { slice =>
         slice.total shouldBe (1 to 500).sum
         seen += slice.file
       }
@@ -155,10 +155,25 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
       most.get should be <= 3
   }
 
+  it should "take another number of connections, at most the site's at its address" in withStore {
+    store =>
+      val http = dumpServer(_ => "\"a\"").http
+      Dumps(http, store, uri"https://example.org", 1).counts("xx.wiki", dump).total shouldBe
+        (1 to 500).sum
+      an[IllegalArgumentException] should be thrownBy Dumps(http, store, 4)
+      an[IllegalArgumentException] should be thrownBy Dumps(
+        http,
+        store,
+        uri"https://example.org",
+        0
+      )
+      Dumps(http, store, uri"https://mirror.example.org", 8): Unit
+  }
+
   it should "stop when the file is replaced while it is read" in withStore { store =>
     val server = dumpServer(n => if n < 3 then "\"a\"" else "\"b\"")
     a[PageviewsError.Replaced] should be thrownBy
-      Dumps(server.http, store, uri"https://example.org").counts("xx.wiki", dump)
+      Dumps(server.http, store, uri"https://example.org", 3).counts("xx.wiki", dump)
   }
 
   it should "keep a slice whose views belong to no page" in withStore { store =>
@@ -169,15 +184,21 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
         ResponseStub.adjust(Array.emptyByteArray, StatusCode.Ok, headers)
       case _ => ResponseStub.adjust(only, StatusCode.PartialContent, headers)
     }
-    Dumps(server.http, store, uri"https://example.org").counts("xx.wiki", dump).total shouldBe 50
+    Dumps(server.http, store, uri"https://example.org", 3).counts("xx.wiki", dump).total shouldBe 50
   }
 
   it should "tell a missing file and a missing wiki" in withStore { store =>
     a[PageviewsError.NoFile] should be thrownBy
-      Dumps(Server { case _ => failure(StatusCode.NotFound) }.http, store, uri"https://example.org")
+      Dumps(
+        Server { case _ => failure(StatusCode.NotFound) }.http,
+        store,
+        uri"https://example.org",
+        3
+      )
         .counts("xx.wiki", dump)
     a[PageviewsError.NoWiki] should be thrownBy
-      Dumps(dumpServer(_ => "\"a\"").http, store, uri"https://example.org").counts("mm.wiki", dump)
+      Dumps(dumpServer(_ => "\"a\"").http, store, uri"https://example.org", 3)
+        .counts("mm.wiki", dump)
   }
 
   "Http" should "wait as the server asks and try again" in {

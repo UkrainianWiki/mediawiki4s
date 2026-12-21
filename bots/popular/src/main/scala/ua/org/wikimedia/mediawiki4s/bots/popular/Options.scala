@@ -8,7 +8,7 @@ import scala.util.Try
 import cats.data.{Validated, ValidatedNel}
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
-import ua.org.wikimedia.mediawiki4s.pageviews.DumpFile
+import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, Dumps}
 
 /** How the list is written. */
 enum Format:
@@ -24,6 +24,8 @@ enum Format:
   *   whether the list kept for the wiki in the bot's resources applies
   * @param out
   *   where the list goes; the standard output when `None`
+  * @param connections
+  *   connections to the dumps' site at once, at most the site's cap
   */
 final case class Options(
     wiki: String,
@@ -35,7 +37,8 @@ final case class Options(
     wikiExclusions: Boolean,
     format: Format,
     out: Option[Path],
-    cache: Path
+    cache: Path,
+    connections: Int
 )
 
 object Options:
@@ -78,9 +81,11 @@ object Options:
         Opts.option[Path]("out", "write the list to this file").orNone,
         Opts
           .option[Path]("cache", "folder for the counted parts of the dumps")
-          .withDefault(defaultCache)
-      ).mapN { case (wiki, (from, to), selection, all, exclude, kept, format, out, cache) =>
-        Options(wiki, from, to, selection, all, exclude, kept, format, out, cache)
+          .withDefault(defaultCache),
+        connections
+      ).mapN {
+        case (wiki, (from, to), selection, all, exclude, kept, format, out, cache, connections) =>
+          Options(wiki, from, to, selection, all, exclude, kept, format, out, cache, connections)
       }
     )
 
@@ -135,6 +140,13 @@ object Options:
       .validate("--min-views is at least 1")(_ >= 1)
       .map(Selection.AtLeast(_))
     top.orElse(atLeast).withDefault(Selection.Top(DefaultTop))
+
+  private val connections: Opts[Int] =
+    val most = Dumps.SiteConnections
+    Opts
+      .option[Int]("connections", s"connections to the dumps at once ($most, the site's cap)")
+      .withDefault(most)
+      .validate(s"--connections is 1 to $most: the dumps' site blocks more")((1 to most).contains)
 
   private val format: Opts[Format] =
     Opts
