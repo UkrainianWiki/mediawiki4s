@@ -78,8 +78,10 @@ views and the reason, and a title of the `--exclude` file that no page had (a ty
 
 - The dumps come a day or two late, a month's file on the first days of the next month.
 - Page ids are looked up down to half of the last place's views. An article whose views are split
-  between two ids is always found, since one of them has at least half; one split between three ids
-  or more, each under half of the last place, can be missed.
+  between itself and a redirect that leads to it is always found, since one of them has at least
+  half; one split between three ids or more, each under half of the last place, can be missed, and
+  so can one reached through a chain of redirects (a double redirect: the wiki's `prop=redirects`
+  lists only the redirects that lead to the page itself).
 - A page deleted since the period is listed in the notes, not in the list.
 - Not there yet: lists of one category or topic, the rule "1,000 views in a day", lists per country.
   Articles popular in Ukraine that the Ukrainian Wikipedia lacks are

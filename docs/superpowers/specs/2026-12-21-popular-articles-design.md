@@ -63,8 +63,8 @@ reader came through a redirect, so summing by id merges redirects and renames.
 - A page that is now a redirect gives its views to its target; a page deleted since is listed, not
   dropped silently. Candidates are resolved down to half of the last place's views, and the
   views of every found article's redirects (`prop=redirects`) are added however few, so an article
-  split between two ids is never missed; one split between three ids or more, each under half of
-  the last place, can be.
+  split between itself and a redirect that leads to it is never missed; one split between three ids
+  or more, each under half of the last place, or reached through a double redirect, can be.
 - **Technical traffic is a person's decision:** the tool shows the mobile share and flags one under
   5% or over 95%; an exclusion file takes titles with reasons, and the report lists them.
 - At most three connections to the dumps, the site's limit; the User-Agent must carry a contact.

@@ -31,7 +31,10 @@ class RankerSpec extends AnyFlatSpec with Matchers:
 
   /** The redirects the fake wiki has: 7003, a merged article, now leads to 7002. */
   private val Redirected: Map[Long, Vector[RedirectPage]] =
-    Map(7002L -> Vector(RedirectPage(7003, "Merged into 7002")))
+    Map(
+      7002L -> Vector(RedirectPage(7003, "Merged into 7002")),
+      7101L -> Vector(RedirectPage(7103, "Retargeted from 7101 to 7102"))
+    )
 
   private def tally(views: (Long, Long)*): Tally =
     val pages = views.map((id, n) => PageViews(id, s"Read_as_$id", Views(n - n / 2, n / 2)))
@@ -94,6 +97,14 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     titles(ranking) shouldBe Vector("Article 7001" -> 100, "Article 7002" -> 85)
     wiki.asked.get should not contain 7003L
     wiki.redirectsAsked.get.sorted shouldBe Vector(7001L, 7002L)
+  }
+
+  it should "count a redirect's views once, where the wiki's answer about it leads" in {
+    // 7103 is listed under 7101 but, asked about itself, leads to 7102.
+    val wiki = Wiki(7103L -> PageNow.Redirect(Some(article(7102))))
+    val ranking = Ranker(tally(7101L -> 200, 7102L -> 70, 7103L -> 60), wiki, Map.empty)
+      .rank(Selection.AtLeast(100))
+    titles(ranking) shouldBe Vector("Article 7101" -> 200, "Article 7102" -> 130)
   }
 
   it should "not look up pages far below the last place" in {

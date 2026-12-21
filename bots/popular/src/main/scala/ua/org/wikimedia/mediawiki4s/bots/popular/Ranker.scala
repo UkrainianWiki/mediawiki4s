@@ -11,8 +11,12 @@ import ua.org.wikimedia.mediawiki4s.pageviews.Views
   * period (a merged article), since a reader who followed a redirect is counted under the target's
   * id. The lookup goes on to half of the views of the list's last article, and the wiki is asked
   * for the redirects of every article it finds, whose ids' views are added however few they are. An
-  * article whose views are split between two ids is therefore never missed: one of the two has at
-  * least half. One split between three ids or more, each under half of the last place, can be.
+  * article whose views are split between itself and a redirect that leads to it is therefore never
+  * missed: one of the two has at least half. One split between three ids or more, each under half
+  * of the last place, can be, and so can one reached through a chain of redirects (a double
+  * redirect, which `prop=redirects` does not follow). Each id's views are counted once: an id the
+  * wiki was asked about itself goes where that answer leads, before a redirect listed under an
+  * article.
   */
 final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[String, String]):
   import Ranker.*
@@ -101,6 +105,8 @@ final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[Strin
         redirects.getOrElse(article.pageId, Vector.empty).map(article -> _)
       )
     (own ++ throughRedirects)
+      // One owner per id: a redirect that changed target between two rounds counts once.
+      .distinctBy((_, id) => id)
       // By id: a page renamed between two lookups comes with two titles.
       .groupBy((article, _) => article.pageId)
       .map { (pageId, same) =>

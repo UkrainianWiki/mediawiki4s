@@ -43,7 +43,8 @@ final class Run(
     FanOut
       .each(rows, Some(Run.Readers)) { row =>
         val titles = redirects.getOrElse(row.article.pageId, Vector.empty).map(_.title)
-        val all = (row.article.title +: titles).map(views.allTraffic).sum
+        // Renamed after the ranking, the stored title is now one of the redirects.
+        val all = (row.article.title +: titles).distinct.map(views.allTraffic).sum
         row.copy(allTraffic = Some(all))
       }
       .map(_.fold(error => throw error, identity))
