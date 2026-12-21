@@ -1,0 +1,161 @@
+package ua.org.wikimedia.mediawiki4s.pageviews
+
+import java.io.{IOException, OutputStreamWriter}
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+import java.time.YearMonth
+import java.util.zip.GZIPOutputStream
+
+import scala.jdk.CollectionConverters.*
+import scala.util.Using
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+
+class SliceCountsSpec extends AnyFlatSpec with Matchers:
+
+  private val GzipMagic = Array[Byte](0x1f, 0x8b.toByte, 8)
+
+  private def count(lines: String*): SliceCounts =
+    val collector = SliceCounts.Collector()
+    lines.foreach(line => collector.add(SliceCounts.Row.parse(line)))
+    collector.result("xx.wiki", DumpFile(DumpSpan.Month(YearMonth.of(2026, 1)), Agent.User), "v1")
+
+  private val counts = count(
+    "xx.wiki Приклад 7 desktop 10 A10",
+    "xx.wiki Приклад 7 mobile-web 20 A20",
+    "xx.wiki Приклад 7 mobile-app 1 A1",
+    "xx.wiki Стара_назва 7 desktop 4 A4", // a redirect: the target's id
+    "xx.wiki - 7 desktop 900 A900", // a title that was not recorded
+    "xx.wiki Приклад null desktop 2 A2", // no id, but the title is a page's
+    "xx.wiki Приклад desktop 3 A3", // no id column at all
+    "xx.wiki Спеціальна:Пошук null desktop 50 A50",
+    "xx.wiki Інша 8 desktop 5 A5"
+  )
+
+  "Collector" should "sum a page's views under every title and access method" in {
+    counts.pages shouldBe Vector(
+      PageViews(7, "Приклад", Views(desktop = 919, mobile = 21)),
+      PageViews(8, "Інша", Views(5, 0))
+    )
+  }
+
+  it should "keep the views that belong to no page as a sum" in {
+    counts.unattributed shouldBe 50
+    counts.total shouldBe 995
+  }
+
+  it should "name a page by its most viewed title, views without an id included" in {
+    count(
+      "xx.wiki A 1 desktop 5 A5",
+      "xx.wiki B 1 desktop 4 A4",
+      "xx.wiki B null desktop 100 A100"
+    ).pages shouldBe Vector(PageViews(1, "B", Views(109, 0)))
+  }
+
+  it should "refuse a row it cannot read" in {
+    a[PageviewsError.Damaged] should be thrownBy count("xx.wiki Приклад")
+    a[PageviewsError.Damaged] should be thrownBy count("xx.wiki Приклад 7 desktop many A1")
+  }
+
+  private def inFolder(test: Path => Unit): Unit =
+    val folder = Files.createTempDirectory("slices")
+    try test(folder)
+    finally
+      val files = Files.walk(folder)
+      try files.iterator.asScala.toVector.reverse.foreach(Files.delete)
+      finally files.close()
+
+  "SliceStore" should "give back what it saved, for the same version only" in inFolder { folder =>
+    val store = SliceStore(folder)
+    store.load(counts.wiki, counts.file, "v1") shouldBe None
+    store.save(counts)
+    store.load(counts.wiki, counts.file, "v1") shouldBe Some(counts)
+    store.load(counts.wiki, counts.file, "v2") shouldBe None
+    store.load("yy.wiki", counts.file, "v1") shouldBe None
+  }
+
+  it should "ignore a file that is not gzipped" in inFolder { folder =>
+    Files.createDirectories(folder.resolve("xx.wiki"))
+    Files.write(
+      folder.resolve("xx.wiki").resolve("pageviews-202601-user.counts-2.tsv.gz"),
+      Array[Byte](1, 2)
+    )
+    SliceStore(folder).load(counts.wiki, counts.file, "v1") shouldBe None
+  }
+
+  it should "leave the counts of another format where they are" in inFolder { folder =>
+    val other = folder.resolve("xx.wiki").resolve("pageviews-202601-user.counts-1.tsv.gz")
+    Files.createDirectories(other.getParent)
+    Files.write(other, Array[Byte](1, 2, 3))
+    SliceStore(folder).save(counts)
+    Files.readAllBytes(other).toVector shouldBe Vector[Byte](1, 2, 3)
+  }
+
+  "SliceStore" should "give back the kept lines of the same version only" in inFolder { folder =>
+    val store = SliceStore(folder)
+    val lines =
+      Vector("xx.wiki A 1 desktop 5 A5", "xx.wiki B 2 desktop 4 A4", "xx.wiki C 3 desktop 1 A1")
+    store.writeLines("xx.wiki", counts.file, "v1") { keep =>
+      keep(SliceStore.pack(lines.take(2)))
+      keep(SliceStore.pack(lines.drop(2)))
+    }
+    def read(version: String) =
+      val got = Vector.newBuilder[String]
+      val kept = store.readLines("xx.wiki", counts.file, version)(got += _)
+      (kept, got.result())
+    read("v1") shouldBe (true, lines)
+    read("v2") shouldBe (false, Vector.empty)
+  }
+
+  it should "read kept lines in one gzip stream, as they were first kept" in inFolder { folder =>
+    val path = folder.resolve("xx.wiki").resolve("pageviews-202601-user.lines.gz")
+    Files.createDirectories(path.getParent)
+    Using.resource(OutputStreamWriter(GZIPOutputStream(Files.newOutputStream(path)), UTF_8))(
+      _.write("pageviews-lines-1\tv1\nxx.wiki A 1 desktop 5 A5\n")
+    )
+    val got = Vector.newBuilder[String]
+    SliceStore(folder).readLines("xx.wiki", counts.file, "v1")(got += _) shouldBe true
+    got.result() shouldBe Vector("xx.wiki A 1 desktop 5 A5")
+  }
+
+  it should "remove kept lines that lack their end, and say so" in inFolder { folder =>
+    val store = SliceStore(folder)
+    store.writeLines("xx.wiki", counts.file, "v1")(
+      _(SliceStore.pack(Vector("xx.wiki A 1 desktop 5 A5")))
+    )
+    val path = folder.resolve("xx.wiki").resolve("pageviews-202601-user.lines.gz")
+    val bytes = Files.readAllBytes(path)
+    // Each member starts with gzip's magic bytes: without the last one, the end mark is gone.
+    val lastMember = bytes.indices.filter(i => bytes.slice(i, i + 3).sameElements(GzipMagic)).last
+    Files.write(path, bytes.take(lastMember))
+    a[PageviewsError.Damaged] should be thrownBy store.readLines("xx.wiki", counts.file, "v1")(_ =>
+      ()
+    )
+    Files.exists(path) shouldBe false
+  }
+
+  it should "leave a failure of the caller's own to the caller" in inFolder { folder =>
+    val store = SliceStore(folder)
+    store.writeLines("xx.wiki", counts.file, "v1")(
+      _(SliceStore.pack(Vector("xx.wiki A 1 desktop 5 A5")))
+    )
+    an[IOException] should be thrownBy
+      store.readLines("xx.wiki", counts.file, "v1")(_ => throw IOException("the caller's disk"))
+    store.readLines("xx.wiki", counts.file, "v1")(_ => ()) shouldBe true
+  }
+
+  "defaultFolder" should "follow XDG_CACHE_HOME, else the home folder" in {
+    SliceStore.defaultFolder(Map("XDG_CACHE_HOME" -> "/cache")) shouldBe
+      Path.of("/cache", "mediawiki4s", "pageviews")
+    SliceStore.defaultFolder(Map("XDG_CACHE_HOME" -> "")) shouldBe
+      Path.of(sys.props("user.home"), ".cache", "mediawiki4s", "pageviews")
+  }
+
+  "SliceStore" should "ignore a damaged file" in inFolder { folder =>
+    val store = SliceStore(folder)
+    store.save(counts)
+    val saved = folder.resolve("xx.wiki").resolve("pageviews-202601-user.counts-2.tsv.gz")
+    Files.write(saved, Files.readAllBytes(saved).dropRight(12))
+    store.load(counts.wiki, counts.file, "v1") shouldBe None
+  }

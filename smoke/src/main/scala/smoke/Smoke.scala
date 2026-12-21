@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.cli.mwx.Mwx
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.given
 import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
+import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
 import ua.org.wikimedia.mediawiki4s.title.TitleCodec
@@ -59,6 +60,11 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   require(helpStatus == ExitStatus.Ok && helpLines.exists(_.startsWith("usage: mwx")), "mwx --help")
   val (checkStatus, checkLines) = mwx("query", "list=allpages", "--check")
   require(checkStatus == ExitStatus.Ok, s"mwx --check: $checkStatus $checkLines")
+
+  // mediawiki4s-pageviews: the dump files a period needs, offline
+  val spans = DumpSpan.covering(java.time.LocalDate.of(2025, 12, 30), java.time.LocalDate.of(2026, 2, 1))
+  val names = spans.map(DumpFile(_, Agent.User).name)
+  require(names.size == 4 && names(2) == "pageviews-202601-user.bz2", s"pageviews: $names")
 
   // the effect adapters compile against the published artifacts
   locally:

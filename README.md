@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Eleven artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Twelve artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -19,6 +19,7 @@ Eleven artifacts, all under the organization `ua.org.wikimedia` and all at one v
 | `mediawiki4s-ext-wikimedia` | the Wikimedia extension modules |
 | `mediawiki4s-apidocs` | the API's own help for every generated module, requests written as code, and checks of a request |
 | `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
+| `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 
 ```
 libraryDependencies += "ua.org.wikimedia" %% "mediawiki4s-core" % "{version}"
@@ -177,6 +178,25 @@ println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 ```
 
 `wiki.site.require` fails with `ModuleUnavailable` for the first module the wiki lacks; a typed call of an absent module fails the same way. A pack describes Wikidata or Commons on the day of its snapshot: another wiki may have other parameters. Wikibase edits and a Wikibase datamodel are not provided.
+
+## Page views
+
+`mediawiki4s-pageviews` reads how often the pages of a Wikimedia wiki were viewed, from both of Wikimedia's sources. `PageviewsApi` asks the [analytics API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for a page's or a wiki's views over some days, or a month's or a day's 1,000 most viewed pages. `Dumps` reads the [`pageview_complete` dumps](https://dumps.wikimedia.org/other/pageview_complete/readme.html), which count every page, not only the first 1,000: a file holds every wiki (4 to 5 GB for a month), so `Dumps` downloads only the wiki's part of it, by byte ranges, and keeps those lines and their counts in a folder (`SliceStore`), reading the network again only when Wikimedia publishes the file anew. It is blocking code, on a synchronous sttp backend.
+
+```scala
+import java.time.{LocalDate, YearMonth}
+import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.pageviews.*
+
+val http = Http(DefaultSyncBackend())
+val (from, to) = (LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31))
+println(PageviewsApi(http).total("uk.wikipedia", Agent.User, from, to))
+val dumps = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)))
+val december = DumpFile(DumpSpan.Month(YearMonth.of(2025, 12)), Agent.User)
+dumps.counts("uk.wikipedia", december).pages.take(10).foreach(page => println(page.title))
+```
+
+The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's do; Wikimedia asks for a way to reach the operator in it. [The popular-articles bot](bots/popular/README.md) is built on it.
 
 ## API help and request checks
 

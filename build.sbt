@@ -25,6 +25,7 @@ val ZioVersion = "2.1.25"
 val PekkoVersion = "1.1.3"
 val OxVersion = "1.1.3"
 val DeclineVersion = "2.6.2"
+val CommonsCompressVersion = "1.28.0"
 
 // Live-API tests (Integration) and disposable-container tests (Container) run only on request.
 lazy val integrationSettings = Seq(
@@ -277,6 +278,7 @@ lazy val examples = project
     cats,
     extWikibase,
     extWikimedia,
+    pageviews,
     apidocs,
     // MwxReadmeSpec runs the tool on cli's recording streams
     cli % "compile->compile;test->test"
@@ -389,9 +391,42 @@ lazy val botsOversight = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+// Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.
+lazy val pageviews = project
+  .in(file("pageviews"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    integrationSettings,
+    styleChecks,
+    name := "mediawiki4s-pageviews",
+    description := "Page views of Wikimedia wikis for mediawiki4s: the analytics API and one wiki's part of the pageview dumps",
+    libraryDependencies ++= Seq(
+      "com.softwaremill.ox" %% "core" % OxVersion,
+      "org.apache.commons" % "commons-compress" % CommonsCompressVersion,
+      "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    )
+  )
+
+// The popular-articles bot: the most read articles of a wiki over a period. It only reads.
+lazy val botsPopular = project
+  .in(file("bots/popular"))
+  .dependsOn(botsCommon % "compile->compile;test->test", cli, pageviews)
+  .settings(
+    compatNotPublished,
+    integrationSettings,
+    styleChecks,
+    botsChecks,
+    name := "mediawiki4s-bots-popular",
+    publish / skip := true,
+    Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.Main"),
+    run / fork := true,
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 lazy val bots = project
   .in(file("bots"))
-  .aggregate(botsCommon, botsOversight)
+  .aggregate(botsCommon, botsOversight, botsPopular)
   .settings(compatNotPublished, publish / skip := true)
 
 // The effect-library adapters live under integrations/; the aggregate itself is not published.
@@ -409,6 +444,7 @@ lazy val root = project
     integrations,
     extWikibase,
     extWikimedia,
+    pageviews,
     apidocs,
     apidocsGen,
     cli,

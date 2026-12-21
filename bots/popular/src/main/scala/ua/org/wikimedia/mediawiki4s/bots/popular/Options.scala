@@ -1,0 +1,160 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular
+
+import java.nio.file.Path
+import java.time.LocalDate
+
+import scala.util.Try
+
+import cats.data.{Validated, ValidatedNel}
+import cats.syntax.all.*
+import com.monovore.decline.{Command, Opts}
+import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, Dumps}
+
+/** How the list is written. */
+enum Format:
+  case Text, Wiki, Tsv
+
+/** What was asked for on the command line.
+  *
+  * @param wiki
+  *   the wiki as the dumps name it: its language code and project, `{language}.{project}`
+  * @param exclusions
+  *   a file of titles to leave out, beside the wiki's own list
+  * @param wikiExclusions
+  *   whether the list kept for the wiki in the bot's resources applies
+  * @param out
+  *   where the list goes; the standard output when `None`
+  * @param connections
+  *   connections to the dumps' site at once, at most the site's cap
+  */
+final case class Options(
+    wiki: String,
+    from: LocalDate,
+    to: LocalDate,
+    selection: Selection,
+    allTraffic: Boolean,
+    exclusions: Option[Path],
+    wikiExclusions: Boolean,
+    format: Format,
+    out: Option[Path],
+    cache: Path,
+    connections: Int
+)
+
+object Options:
+  private val DefaultTop = 50
+  private val December = 12
+
+  /** Asked for anywhere, the help is the answer: decline adds the line's other errors to it. */
+  private val HelpFlags = Set("--help", "-h")
+  private val FourDigits = 1000 to 9999
+  private val WikiName = "[a-z][a-z-]*\\.wik[a-z]+".r
+
+  /** Why there are no options: the help was asked for, or the command line is wrong. */
+  final case class Stop(text: String, helpWanted: Boolean)
+
+  /** The options of `args`, or what to show instead. `today` is the current day in UTC, whose views
+    * are not counted yet.
+    */
+  def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[Stop, Options] =
+    command(today, defaultCache)
+      .parse(args, Map.empty)
+      .left
+      .map(help => Stop(help.toString, help.errors.isEmpty || args.exists(HelpFlags.contains)))
+
+  private def command(today: LocalDate, defaultCache: Path) =
+    Command("popular", "The most read articles of a Wikimedia wiki over a period.")(
+      (
+        wiki,
+        period(today),
+        selection,
+        Opts
+          .flag("all-traffic", "also count views by crawlers and scripts (REST API, slower)")
+          .orFalse,
+        Opts
+          .option[Path]("exclude", "file of titles to leave out: title, a tab, the reason")
+          .orNone,
+        Opts
+          .flag("no-default-exclusions", "leave out the list of titles kept for the wiki")
+          .orTrue,
+        format,
+        Opts.option[Path]("out", "write the list to this file").orNone,
+        Opts
+          .option[Path]("cache", "folder for the counted parts of the dumps")
+          .withDefault(defaultCache),
+        connections
+      ).mapN {
+        case (wiki, (from, to), selection, all, exclude, kept, format, out, cache, connections) =>
+          Options(wiki, from, to, selection, all, exclude, kept, format, out, cache, connections)
+      }
+    )
+
+  private val wiki: Opts[String] =
+    Opts
+      .option[String]("wiki", "the wiki: {language}.{project}", metavar = "name")
+      .validate("--wiki is a language code and a project, {language}.{project}")(WikiName.matches)
+
+  private def date(name: String, help: String): Opts[LocalDate] =
+    Opts
+      .option[String](name, help, metavar = "yyyy-mm-dd")
+      .mapValidated(text =>
+        Validated
+          .fromOption(Try(LocalDate.parse(text)).toOption, s"--$name is a date")
+          .toValidatedNel
+      )
+
+  private def period(today: LocalDate): Opts[(LocalDate, LocalDate)] =
+    val year = Opts
+      .option[Int]("year", "a whole year", metavar = "yyyy")
+      .validate("--year is a year of four digits")(FourDigits.contains)
+      .map(y => (LocalDate.of(y, 1, 1), LocalDate.of(y, December, 1).plusMonths(1).minusDays(1)))
+    val dates = (date("from", "the first day"), date("to", "the last day")).tupled
+    year.orElse(dates).mapValidated(checked(_, today))
+
+  private def checked(
+      period: (LocalDate, LocalDate),
+      today: LocalDate
+  ): ValidatedNel[String, (LocalDate, LocalDate)] =
+    val (from, to) = period
+    (
+      Validated.condNel(
+        !from.isBefore(DumpFile.Earliest),
+        from,
+        s"page views are counted from ${DumpFile.Earliest.toString}"
+      ),
+      Validated.condNel(!to.isBefore(from), to, "the last day is before the first"),
+      Validated.condNel(
+        to.isBefore(today),
+        to,
+        s"the period must end before today, ${today.toString} (UTC); give --from and --to"
+      )
+    ).mapN((first, last, _) => (first, last))
+
+  private val selection: Opts[Selection] =
+    val top = Opts
+      .option[Int]("top", s"how many articles ($DefaultTop)", metavar = "n")
+      .validate("--top is at least 1")(_ >= 1)
+      .map(Selection.Top(_))
+    val atLeast = Opts
+      .option[Long]("min-views", "every article with at least so many views", metavar = "n")
+      .validate("--min-views is at least 1")(_ >= 1)
+      .map(Selection.AtLeast(_))
+    top.orElse(atLeast).withDefault(Selection.Top(DefaultTop))
+
+  private val connections: Opts[Int] =
+    val most = Dumps.SiteConnections
+    Opts
+      .option[Int]("connections", s"connections to the dumps at once ($most, the site's cap)")
+      .withDefault(most)
+      .validate(s"--connections is 1 to $most: the dumps' site blocks more")((1 to most).contains)
+
+  private val format: Opts[Format] =
+    Opts
+      .option[String]("format", "text, wiki (a wikitext table) or tsv (text)")
+      .withDefault("text")
+      .mapValidated {
+        case "text" => Format.Text.validNel
+        case "wiki" => Format.Wiki.validNel
+        case "tsv"  => Format.Tsv.validNel
+        case _      => "--format is text, wiki or tsv".invalidNel
+      }
