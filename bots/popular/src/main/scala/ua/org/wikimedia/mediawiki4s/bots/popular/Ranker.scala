@@ -8,10 +8,15 @@ import ua.org.wikimedia.mediawiki4s.pageviews.Views
   *
   * The ids are looked up on the wiki in the order of their views. A redirect's views go to its
   * target: an id is a redirect's only when the page was an article of its own for some of the
-  * period, since a reader who followed a redirect is counted under the target's id. The lookup goes
-  * on to half of the views of the list's last article. Every id with more is counted; the views of
-  * a redirect's id with fewer are not added to its target, so an article just under the last place
-  * can be missed. (Of the 8,000 most viewed ids of uk.wikipedia in 2025, two were redirects.)
+  * period (a merged article), since a reader who followed a redirect is counted under the target's
+  * id. The lookup goes on to half of the views of the list's last article, and the wiki is asked
+  * for the redirects of every article it finds, whose ids' views are added however few they are. An
+  * article whose views are split between itself and a redirect that leads to it is therefore never
+  * missed: one of the two has at least half. One split between three ids or more, each under half
+  * of the last place, can be, and so can one reached through a chain of redirects (a double
+  * redirect, which `prop=redirects` does not follow). Each id's views are counted once: an id the
+  * wiki was asked about itself goes where that answer leads, before a redirect listed under an
+  * article.
   */
 final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[String, String]):
   import Ranker.*
@@ -21,8 +26,13 @@ final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[Strin
 
   def rank(selection: Selection): Ranking =
     @tailrec
-    def go(taken: Int, known: Map[Long, PageNow], current: Map[Long, Article]): Ranking =
-      val articles = merged(known, current)
+    def go(
+        taken: Int,
+        known: Map[Long, PageNow],
+        current: Map[Long, Article],
+        redirects: Map[Long, Vector[Long]]
+    ): Ranking =
+      val articles = merged(known, current, redirects)
       val floor = lastViews(selection, articles.filterNot(isExcluded))
       val next = order
         .slice(taken, taken + Step)
@@ -30,8 +40,8 @@ final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[Strin
       if next.isEmpty then result(selection, articles, known)
       else
         val more = known ++ directory.lookup(next)
-        go(taken + next.size, more, settled(more, current))
-    go(0, Map.empty, Map.empty)
+        go(taken + next.size, more, settled(more, current), withRedirects(more, redirects))
+    go(0, Map.empty, Map.empty, Map.empty)
 
   private def viewsOf(id: Long): Views = tally.pages.get(id).fold(Views.Zero)(_.views)
 
@@ -69,9 +79,34 @@ final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[Strin
         id -> article
       }
 
-  /** The articles behind the known ids, most viewed first. */
-  private def merged(known: Map[Long, PageNow], current: Map[Long, Article]): Vector[Ranked] =
-    parts(known)
+  /** `redirects` with the redirects' ids of each article behind the known ids that it lacks, asked
+    * of the wiki at once.
+    */
+  private def withRedirects(
+      known: Map[Long, PageNow],
+      redirects: Map[Long, Vector[Long]]
+  ): Map[Long, Vector[Long]] =
+    val asked =
+      parts(known).map((article, _) => article.pageId).distinct.filterNot(redirects.contains)
+    val found = directory.redirectsOf(asked)
+    redirects ++ asked.map(id => id -> found.getOrElse(id, Vector.empty).map(_.pageId))
+
+  /** The articles behind the known ids, with the views of their redirects' ids, most viewed first.
+    */
+  private def merged(
+      known: Map[Long, PageNow],
+      current: Map[Long, Article],
+      redirects: Map[Long, Vector[Long]]
+  ): Vector[Ranked] =
+    val own = parts(known)
+    val articles = own.map((article, _) => article).distinctBy(_.pageId)
+    val throughRedirects =
+      articles.flatMap(article =>
+        redirects.getOrElse(article.pageId, Vector.empty).map(article -> _)
+      )
+    (own ++ throughRedirects)
+      // One owner per id: a redirect that changed target between two rounds counts once.
+      .distinctBy((_, id) => id)
       // By id: a page renamed between two lookups comes with two titles.
       .groupBy((article, _) => article.pageId)
       .map { (pageId, same) =>

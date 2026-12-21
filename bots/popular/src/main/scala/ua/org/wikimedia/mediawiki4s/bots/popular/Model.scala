@@ -15,6 +15,9 @@ enum Selection:
 /** An article of the wiki as it is now. */
 final case class Article(pageId: Long, title: String)
 
+/** A redirect page of the wiki as it is now. */
+final case class RedirectPage(pageId: Long, title: String)
+
 /** What a page id of the dumps is on the wiki now. */
 enum PageNow:
   case Current(article: Article)
@@ -34,8 +37,10 @@ trait PageDirectory:
   /** What each id is now. */
   def lookup(ids: Vector[Long]): Map[Long, PageNow]
 
-  /** The titles that redirect to an article. */
-  def redirectsTo(article: Article): Vector[String]
+  /** The redirects that lead to each of the pages `ids`, by page id; none for a page without any,
+    * which may be left out.
+    */
+  def redirectsOf(ids: Vector[Long]): Map[Long, Vector[RedirectPage]]
 
 /** Where the views come from. */
 trait ViewSource:

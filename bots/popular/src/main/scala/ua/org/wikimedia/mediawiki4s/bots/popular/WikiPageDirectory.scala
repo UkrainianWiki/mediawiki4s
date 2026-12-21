@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.modules.{Backlinks, BacklinksParams, Info}
+import ua.org.wikimedia.mediawiki4s.modules.{Info, Redirects}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -51,25 +51,18 @@ final class WikiPageDirectory(wiki: Wiki[Identity]) extends PageDirectory:
         }
         .toMap
 
-  /** The wiki lists the redirects that link to the title anywhere; those that lead elsewhere are
-    * dropped.
+  /** The wiki's `prop=redirects` of the pages: the redirects that lead to each, in any namespace;
+    * interwiki redirects are not there.
     */
-  def redirectsTo(article: Article): Vector[String] =
-    val linking = wiki
-      .pager(
-        Backlinks(
-          BacklinksParams().title(article.title).filterredir(BacklinksParams.Filterredir.Redirects)
-        )
-      )
-      .all
-    if linking.isEmpty then Vector.empty
+  def redirectsOf(ids: Vector[Long]): Map[Long, Vector[RedirectPage]] =
+    if ids.isEmpty then Map.empty
     else
-      val now = lookup(linking.map(_.pageId))
-      linking
-        .filter(link =>
-          now.get(link.pageId).exists {
-            case PageNow.Redirect(target) => target.exists(_.pageId == article.pageId)
-            case _                        => false
-          }
-        )
-        .map(_.title)
+      wiki.query
+        .pageIds(ids)
+        .prop(Redirects(Redirects.pageid ++ Redirects.title))
+        .pages
+        .all
+        .collect { case PageResult.Found(id, _, _, props, _) =>
+          id -> props.redirects.map(row => RedirectPage(row.pageid, row.title))
+        }
+        .groupMapReduce((id, _) => id)((_, pages) => pages)(_ ++ _)
