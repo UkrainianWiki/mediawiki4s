@@ -1,0 +1,89 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular
+
+import java.util.concurrent.atomic.AtomicReference
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.pageviews.{PageViews, SliceCounts, Views}
+
+class RankerSpec extends AnyFlatSpec with Matchers:
+
+  /** Pages by id: `Article {id}` unless `special` says otherwise. */
+  private final class Wiki(special: (Long, PageNow)*) extends PageDirectory:
+    val asked = AtomicReference(Vector.empty[Long])
+    def lookup(ids: Vector[Long]): Map[Long, PageNow] =
+      asked.updateAndGet(_ ++ ids)
+      ids.map(id => id -> special.toMap.getOrElse(id, PageNow.Current(article(id)))).toMap
+    def redirectsTo(title: String): Vector[String] = Vector.empty
+
+  private def article(id: Long) = Article(id, s"Article $id")
+
+  private def tally(views: (Long, Long)*): Tally =
+    val pages = views.map((id, n) => PageViews(id, s"Read_as_$id", Views(n - n / 2, n / 2)))
+    Tally.of(Iterator(SliceCounts("xx.wiki", "f", "v", pages.toVector, 3)))
+
+  private def titles(ranking: Ranking) =
+    ranking.rows.map(row => row.article.title -> row.views.total)
+
+  "rank" should "take the most viewed articles and pass over other pages" in {
+    val wiki = Wiki(1L -> PageNow.NotArticle)
+    val ranking = Ranker(tally(1L -> 900, 2L -> 50, 3L -> 70, 4L -> 60), wiki, Map.empty)
+      .rank(Selection.Top(2))
+    titles(ranking) shouldBe Vector("Article 3" -> 70, "Article 4" -> 60)
+    ranking.leftOut shouldBe empty
+  }
+
+  it should "add a redirect's views to its target, which may rank below the redirect" in {
+    val wiki = Wiki(1L -> PageNow.Redirect(Some(article(9))), 2L -> PageNow.Redirect(None))
+    val ranking = Ranker(tally(1L -> 100, 2L -> 95, 3L -> 90, 4L -> 80, 9L -> 5), wiki, Map.empty)
+      .rank(Selection.Top(2))
+    titles(ranking) shouldBe Vector("Article 9" -> 105, "Article 3" -> 90)
+  }
+
+  it should "find an article whose views are split between two ids below the last place" in {
+    // 600 pages of 100 fill the first lookup; the split article has 55 + 54.
+    val many = (1L to 600L).map(id => id -> 100L)
+    val wiki = Wiki(1001L -> PageNow.Redirect(Some(article(1002))))
+    val ranking = Ranker(tally(many ++ Vector(1001L -> 55L, 1002L -> 54L)*), wiki, Map.empty)
+      .rank(Selection.Top(3))
+    titles(ranking).head shouldBe ("Article 1002" -> 109)
+  }
+
+  it should "not look up pages far below the last place" in {
+    val wiki = Wiki()
+    val many = (1L to 500L).map(id => id -> 100L) ++ (501L to 2000L).map(id => id -> 40L)
+    Ranker(tally(many*), wiki, Map.empty).rank(Selection.Top(500)).rows.size shouldBe 500
+    wiki.asked.get.size shouldBe 500
+  }
+
+  it should "take every article over a threshold, the threshold included" in {
+    val ranking = Ranker(tally(1L -> 100, 2L -> 60, 3L -> 59), Wiki(), Map.empty)
+      .rank(Selection.AtLeast(60))
+    titles(ranking) shouldBe Vector("Article 1" -> 100, "Article 2" -> 60)
+  }
+
+  it should "leave out excluded and deleted pages, fill their places and say so" in {
+    val exclusions = Map("Article 1" -> "a link from an app", "Artcle 2" -> "misspelt")
+    val ranking =
+      Ranker(tally(1L -> 100, 2L -> 90, 3L -> 80, 4L -> 1), Wiki(2L -> PageNow.Gone), exclusions)
+        .rank(Selection.Top(1))
+    titles(ranking) shouldBe Vector("Article 3" -> 80)
+    ranking.leftOut shouldBe Vector(
+      LeftOut("Article 1", 100, Reason.Excluded("a link from an app")),
+      LeftOut("Read as 2", 90, Reason.Deleted)
+    )
+    ranking.unusedExclusions shouldBe Vector("Artcle 2")
+  }
+
+  it should "give what there is when the wiki has fewer articles" in {
+    titles(Ranker(tally(1L -> 5), Wiki(), Map.empty).rank(Selection.Top(50))) shouldBe
+      Vector("Article 1" -> 5)
+  }
+
+  "Tally" should "sum the slices, and count views without a page in the total only" in {
+    val slice = SliceCounts("xx.wiki", "f", "v", Vector(PageViews(1, "Old", Views(1, 2))), 4)
+    val next = slice.copy(pages = Vector(PageViews(1, "New", Views(10, 20))))
+    val sum = Tally.of(Iterator(slice, next))
+    sum.pages(1) shouldBe PageViews(1, "New", Views(11, 22))
+    sum.total shouldBe 41
+  }

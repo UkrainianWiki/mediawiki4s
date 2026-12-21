@@ -1,0 +1,85 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular
+
+import scala.annotation.tailrec
+
+import ua.org.wikimedia.mediawiki4s.pageviews.Views
+
+/** Turns the views of page ids into a list of today's articles.
+  *
+  * The ids are looked up on the wiki in the order of their views. A redirect's views go to its
+  * target: an id is a redirect's only when the page was an article of its own for some of the
+  * period, since a reader who followed a redirect is counted under the target's id. The lookup goes
+  * on to half of the views of the list's last article, so an article whose views are split between
+  * two ids is found whichever of them is larger.
+  */
+final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[String, String]):
+  import Ranker.*
+
+  private val order =
+    tally.pages.valuesIterator.toVector.sortBy(p => (-p.views.total, p.pageId)).map(_.pageId)
+
+  def rank(selection: Selection): Ranking =
+    @tailrec
+    def go(taken: Int, known: Map[Long, PageNow]): Ranking =
+      val articles = merged(known)
+      val floor = lastViews(selection, articles.filterNot(isExcluded))
+      val next = order
+        .slice(taken, taken + Step)
+        .takeWhile(id => floor.forall(viewsOf(id).total * Parts >= _))
+      if next.isEmpty then result(selection, articles, known)
+      else go(taken + next.size, known ++ directory.lookup(next))
+    go(0, Map.empty)
+
+  private def viewsOf(id: Long): Views = tally.pages.get(id).fold(Views.Zero)(_.views)
+
+  /** The views the list's last article has or must have; `None` while the list is not full. */
+  private def lastViews(selection: Selection, articles: Vector[Ranked]): Option[Long] =
+    selection match
+      case Selection.Top(count)     => articles.lift(count - 1).map(_.views.total)
+      case Selection.AtLeast(views) => Some(views)
+
+  /** The articles behind the known ids, most viewed first. */
+  private def merged(known: Map[Long, PageNow]): Vector[Ranked] =
+    val parts = known.toVector.flatMap {
+      case (id, PageNow.Current(article))        => Vector(article -> id)
+      case (id, PageNow.Redirect(Some(article))) => Vector(article -> id, article -> article.pageId)
+      case _                                     => Vector.empty
+    }
+    parts
+      .groupMap((article, _) => article)((_, id) => id)
+      .map((article, ids) =>
+        Ranked(article, ids.distinct.map(viewsOf).foldLeft(Views.Zero)(_ + _), None)
+      )
+      .toVector
+      .sortBy(r => (-r.views.total, r.article.pageId))
+
+  private def isExcluded(row: Ranked): Boolean = exclusions.contains(row.article.title)
+
+  private def result(
+      selection: Selection,
+      articles: Vector[Ranked],
+      known: Map[Long, PageNow]
+  ): Ranking =
+    val kept = articles.filterNot(isExcluded)
+    val rows = selection match
+      case Selection.Top(count)     => kept.take(count)
+      case Selection.AtLeast(views) => kept.takeWhile(_.views.total >= views)
+    val floor = lastViews(selection, kept).getOrElse(0L)
+    val excluded = articles.filter(_.views.total >= floor).flatMap { row =>
+      val title = row.article.title
+      exclusions.get(title).map(why => LeftOut(title, row.views.total, Reason.Excluded(why)))
+    }
+    val deleted = known
+      .collect { case (id, PageNow.Gone) => tally.pages(id) }
+      .filter(_.views.total >= floor)
+      .map(p => LeftOut(p.title.replace('_', ' '), p.views.total, Reason.Deleted))
+    val leftOut = (excluded ++ deleted).sortBy(out => (-out.views, out.title))
+    val unused = exclusions.keySet -- excluded.map(_.title)
+    Ranking(rows, leftOut, unused.toVector.sorted)
+
+private object Ranker:
+  /** Ids looked up before the list is judged again. */
+  private val Step = 500
+
+  /** An article is found when one of its ids has at least one in so many of its views. */
+  private val Parts = 2

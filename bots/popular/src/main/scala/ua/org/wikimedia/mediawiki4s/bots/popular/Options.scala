@@ -1,0 +1,135 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular
+
+import java.nio.file.Path
+import java.time.LocalDate
+
+import scala.util.Try
+
+import cats.data.{Validated, ValidatedNel}
+import cats.syntax.all.*
+import com.monovore.decline.{Command, Opts}
+import ua.org.wikimedia.mediawiki4s.pageviews.DumpFile
+
+/** How the list is written. */
+enum Format:
+  case Text, Wiki, Tsv
+
+/** What was asked for on the command line.
+  *
+  * @param wiki
+  *   the wiki as the dumps name it, `uk.wikipedia`
+  * @param exclusions
+  *   a file of titles to leave out
+  * @param out
+  *   where the list goes; the standard output when `None`
+  */
+final case class Options(
+    wiki: String,
+    from: LocalDate,
+    to: LocalDate,
+    selection: Selection,
+    allTraffic: Boolean,
+    exclusions: Option[Path],
+    format: Format,
+    out: Option[Path],
+    cache: Path
+)
+
+object Options:
+  private val DefaultWiki = "uk.wikipedia"
+  private val DefaultTop = 50
+  private val December = 12
+  private val FourDigits = 1000 to 9999
+  private val WikiName = "[a-z][a-z-]*\\.wik[a-z]+".r
+
+  /** The options of `args`, or the text to show: the help, or what is wrong with them. `today` is
+    * the current day in UTC, whose views are not counted yet.
+    */
+  def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[String, Options] =
+    command(today, defaultCache).parse(args, Map.empty).left.map(_.toString)
+
+  private def command(today: LocalDate, defaultCache: Path) =
+    Command("popular", "The most read articles of a Wikimedia wiki over a period.")(
+      (
+        wiki,
+        period(today),
+        selection,
+        Opts
+          .flag("all-traffic", "also count views by crawlers and scripts (REST API, slower)")
+          .orFalse,
+        Opts
+          .option[Path]("exclude", "file of titles to leave out: title, a tab, the reason")
+          .orNone,
+        format,
+        Opts.option[Path]("out", "write the list to this file").orNone,
+        Opts
+          .option[Path]("cache", "folder for the counted parts of the dumps")
+          .withDefault(defaultCache)
+      ).mapN { case (wiki, (from, to), selection, all, exclude, format, out, cache) =>
+        Options(wiki, from, to, selection, all, exclude, format, out, cache)
+      }
+    )
+
+  private val wiki: Opts[String] =
+    Opts
+      .option[String]("wiki", s"the wiki ($DefaultWiki)", metavar = "name")
+      .withDefault(DefaultWiki)
+      .validate("--wiki is a name such as uk.wikipedia")(WikiName.matches)
+
+  private def date(name: String, help: String): Opts[LocalDate] =
+    Opts
+      .option[String](name, help, metavar = "yyyy-mm-dd")
+      .mapValidated(text =>
+        Validated
+          .fromOption(Try(LocalDate.parse(text)).toOption, s"--$name is a date")
+          .toValidatedNel
+      )
+
+  private def period(today: LocalDate): Opts[(LocalDate, LocalDate)] =
+    val year = Opts
+      .option[Int]("year", "a whole year", metavar = "yyyy")
+      .validate("--year is a year of four digits")(FourDigits.contains)
+      .map(y => (LocalDate.of(y, 1, 1), LocalDate.of(y, December, 1).plusMonths(1).minusDays(1)))
+    val dates = (date("from", "the first day"), date("to", "the last day")).tupled
+    year.orElse(dates).mapValidated(checked(_, today))
+
+  private def checked(
+      period: (LocalDate, LocalDate),
+      today: LocalDate
+  ): ValidatedNel[String, (LocalDate, LocalDate)] =
+    val (from, to) = period
+    (
+      Validated.condNel(
+        !from.isBefore(DumpFile.Earliest),
+        from,
+        s"page views are counted from ${DumpFile.Earliest.toString}"
+      ),
+      Validated.condNel(!to.isBefore(from), to, "the last day is before the first"),
+      Validated.condNel(
+        to.isBefore(today),
+        to,
+        s"the period must end before today, ${today.toString} (UTC); give --from and --to"
+      )
+    ).mapN((first, last, _) => (first, last))
+
+  private val selection: Opts[Selection] =
+    val top = Opts
+      .option[Int]("top", s"how many articles ($DefaultTop)", metavar = "n")
+      .validate("--top is at least 1")(_ >= 1)
+      .map(Selection.Top(_))
+    val atLeast = Opts
+      .option[Long]("min-views", "every article with at least so many views", metavar = "n")
+      .validate("--min-views is at least 1")(_ >= 1)
+      .map(Selection.AtLeast(_))
+    top.orElse(atLeast).withDefault(Selection.Top(DefaultTop))
+
+  private val format: Opts[Format] =
+    Opts
+      .option[String]("format", "text, wiki (a wikitext table) or tsv (text)")
+      .withDefault("text")
+      .mapValidated {
+        case "text" => Format.Text.validNel
+        case "wiki" => Format.Wiki.validNel
+        case "tsv"  => Format.Tsv.validNel
+        case _      => "--format is text, wiki or tsv".invalidNel
+      }
