@@ -259,6 +259,15 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
         "redirects"
       )
     strings(redirects, "to") shouldBe Vector(only(Catalogue.OrdinaryPage))
+    val toOrdinary = query(
+      reader,
+      "prop" -> Multi(Seq("redirects")),
+      "rdprop" -> Multi(Seq("title", "fragment")),
+      "titles" -> Multi(Seq(only(Catalogue.OrdinaryPage)))
+    )("pages")(0)("redirects")
+    strings(toOrdinary, "title").toSet shouldBe
+      Set(only(Catalogue.Redirect), only(Catalogue.SectionRedirect))
+    strings(toOrdinary, "fragment") shouldBe Vector(Catalogue.SectionFragment)
 
     val linking = query(
       reader,

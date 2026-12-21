@@ -338,6 +338,31 @@ class ObserverSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
+  "Observer.labelled" should "pair PHP's empty row, [], with its shadow's row and label it" in {
+    val rows = KeyPath.parse("query.pages[].redirects[]")
+    val body = ujson.read("""{"query":{"pages":[{"redirects":[[],{"fragment":"F"}]}]}}""")
+    val shadow = ujson.read(
+      s"""{"query":{"pages":[{"redirects":[{"title":"$Title"},{"title":"$Title","fragment":"F"}]}]}}"""
+    )
+    val state = ujson.Str(Ordinary.name)
+    Observer.labelled(body, shadow, rows, seeded) shouldBe Some(
+      ujson.Obj(
+        "query" -> ujson.Obj(
+          "pages" -> ujson.Arr(
+            ujson.Obj(
+              "redirects" -> ujson.Arr(
+                ujson.Obj(Seeded.StateKey -> state),
+                ujson.Obj("fragment" -> "F", Seeded.StateKey -> state)
+              )
+            )
+          )
+        )
+      )
+    )
+    val notEmpty = ujson.read("""{"query":{"pages":[{"redirects":[[1],{"fragment":"F"}]}]}}""")
+    Observer.labelled(notEmpty, shadow, rows, seeded) shouldBe None
+  }
+
   "Observer.shadowOf" should "send no shadow for a baseline, which asks no module" in {
     Observer.shadowOf(identified, Planned(Shape.Baseline, userRequest, Set.empty)) shouldBe None
     Observer.shadowOf(identified, Planned(Shape.Unit("user"), userRequest, Set("user"))) shouldBe

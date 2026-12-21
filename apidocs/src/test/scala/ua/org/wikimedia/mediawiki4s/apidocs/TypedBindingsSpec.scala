@@ -291,6 +291,7 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
     "Images" -> Right("imimages" -> "File:Example.png"),
     "Categories" -> Right("clcategories" -> "Category:Example"),
     "LangLinks" -> Right("lllang" -> "de"),
+    "Redirects" -> Right("rdnamespace" -> "0"),
     "CategoryMembers" -> Right("cmtitle" -> "Category:Example"),
     "EmbeddedIn" -> Right("eititle" -> "Template:Example"),
     "AllPages" -> Right("apprefix" -> "Example"),

@@ -70,6 +70,7 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
     "query+categories#1" -> NotTyped.PageSetWithGenerator,
     "query+images#1" -> NotTyped.PageSetWithGenerator,
     "query+links#1" -> NotTyped.PageSetWithGenerator,
+    "query+redirects#1" -> NotTyped.PageSetWithGenerator,
     "query+templates#1" -> NotTyped.PageSetWithGenerator,
     // An upload from a `url`, which `Upload.publish` does not stand for.
     "upload#0" -> NotTyped.Unreadable("upload"),

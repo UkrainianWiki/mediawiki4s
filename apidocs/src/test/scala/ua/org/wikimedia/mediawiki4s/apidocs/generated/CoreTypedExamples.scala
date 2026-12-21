@@ -335,6 +335,12 @@ object CoreTypedExamples:
           .all
     ),
     (
+      "query+redirects",
+      0,
+      "action=query&prop=redirects&titles=Main%20Page",
+      wiki => wiki.query.titles(Seq("Main Page")).prop(Redirects()).pages.all
+    ),
+    (
       "query+revisions",
       0,
       "action=query&prop=revisions&titles=API|Main%20Page&rvslots=*&rvprop=timestamp|user|comment|content",

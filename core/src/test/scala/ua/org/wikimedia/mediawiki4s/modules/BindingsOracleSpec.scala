@@ -182,7 +182,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Categories(
         Categories.title ++ Categories.sortkey ++ Categories.timestamp ++ Categories.hidden
       ),
-      LangLinks(LangLinks.link ++ LangLinks.url ++ LangLinks.langname ++ LangLinks.autonym)
+      LangLinks(LangLinks.link ++ LangLinks.url ++ LangLinks.langname ++ LangLinks.autonym),
+      Redirects(Redirects.pageid ++ Redirects.title ++ Redirects.fragment)
     )
     linkModules.foreach { m =>
       check(
@@ -195,7 +196,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       (Links.generator(), "links"),
       (Templates.generator(), "templates"),
       (Images.generator(), "images"),
-      (Categories.generator(), "categories")
+      (Categories.generator(), "categories"),
+      (Redirects.generator(), "redirects")
     ).foreach { (g, name) =>
       ParamInfoOracle.generatorViolations(
         g.generatorParams,

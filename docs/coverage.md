@@ -3,7 +3,7 @@
 
 | Set | Snapshot of | MediaWiki | Modules reachable | With generated parameters | Typed responses |
 |---|---|---|---|---|---|
-| core | stock-container | 1.47.1 | 123 | 115 | 36 |
+| core | stock-container | 1.47.1 | 123 | 115 | 37 |
 | wikibase | www.wikidata.org | 1.48.0-wmf.8 | 44 | 35 | 2 |
 | wikimedia | commons.wikimedia.org | 1.48.0-wmf.8 | 28 | 28 | 7 |
 
@@ -39,6 +39,7 @@ Reachable: every module of the set can be called through `wiki.request`. With ge
 | `query+links` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Links.scala` |
 | `query+logevents` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/LogEvents.scala` |
 | `query+recentchanges` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/RecentChanges.scala` |
+| `query+redirects` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Redirects.scala` |
 | `query+revisions` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Revisions.scala` |
 | `query+search` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Search.scala` |
 | `query+siteinfo` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/SiteInfo.scala` |

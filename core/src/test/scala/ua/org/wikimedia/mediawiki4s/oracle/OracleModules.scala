@@ -128,6 +128,9 @@ object OracleModules:
   /** The prop value of `recentchanges` that brings a log row's `logid`. */
   private val LogInfo = "loginfo"
 
+  /** The prop value of `redirects` that brings a row's `title`. */
+  private val RedirectTitle = "title"
+
   /** The identity values by module ([[OracleModule.identityValues]]). */
   private val Identity: Map[String, Set[String]] = Map(
     RevisionsParams.meta.path -> Set(Ids),
@@ -135,7 +138,9 @@ object OracleModules:
     AllDeletedRevisionsParams.meta.path -> Set(Ids),
     UserContribsParams.meta.path -> Set(Ids),
     LogEventsParams.meta.path -> Set(Ids),
-    RecentChangesParams.meta.path -> Set(Ids, LogInfo)
+    RecentChangesParams.meta.path -> Set(Ids, LogInfo),
+    // A redirect is known by its title, which only `rdprop=title` brings.
+    RedirectsParams.meta.path -> Set(RedirectTitle)
   )
 
   private def identityOf(meta: ModuleMeta): Set[String] = Identity.getOrElse(meta.path, Set.empty)
@@ -557,6 +562,7 @@ object OracleModules:
     ),
     selectedProp(InfoParams.meta, Info, Pages)(Info(_)),
     selectedProp(LangLinksParams.meta, LangLinks, pageRows("langlinks"))(LangLinks(_)),
+    selectedProp(RedirectsParams.meta, Redirects, pageRows("redirects"))(Redirects(_)),
     fixedProp(LinksParams.meta, pageRows("links"))(Links()),
     fixedProp(TemplatesParams.meta, pageRows("templates"))(Templates()),
     fixedProp(ImagesParams.meta, pageRows("images"))(Images()),

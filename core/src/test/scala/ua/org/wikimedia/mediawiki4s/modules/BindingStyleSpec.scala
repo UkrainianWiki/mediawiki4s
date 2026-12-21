@@ -29,6 +29,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     "Backlinks" -> "fixed",
     "Block" -> "fixed",
     "Categories" -> "selected",
+    "Redirects" -> "selected",
     "CategoryInfo" -> "fixed",
     "CategoryMembers" -> "fixed",
     "Compare" -> "selected",
@@ -187,6 +188,17 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     form("Categories.apply(Fields)", CategoriesParams.meta)(Categories(Categories.hidden).params),
     form("Categories.apply(Fields, CategoriesParams)", CategoriesParams.meta)(
       Categories(Categories.hidden, CategoriesParams().show(CategoriesParams.Show.Hidden)).params
+    ),
+    form("Redirects.apply()", RedirectsParams.meta)(Redirects().params),
+    form("Redirects.apply(Fields)", RedirectsParams.meta)(Redirects(Redirects.fragment).params),
+    form("Redirects.apply(Fields, RedirectsParams)", RedirectsParams.meta)(
+      Redirects(Redirects.title, RedirectsParams().show(RedirectsParams.Show.NotFragment)).params
+    ),
+    generatorForm("Redirects.generator()", RedirectsParams.meta)(
+      Redirects.generator().generatorParams
+    ),
+    generatorForm("Redirects.generator(RedirectsParams)", RedirectsParams.meta)(
+      Redirects.generator(RedirectsParams().namespace(0)).generatorParams
     ),
     generatorForm("Categories.generator()", CategoriesParams.meta)(
       Categories.generator().generatorParams
@@ -430,7 +442,9 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Images.generator(),
       Images.generator(ImagesParams()),
       Categories.generator(),
-      Categories.generator(CategoriesParams())
+      Categories.generator(CategoriesParams()),
+      Redirects.generator(),
+      Redirects.generator(RedirectsParams())
     )
     val ids: Seq[Vector[Long]] = Seq(
       Revisions(Revisions.ids).decode(page).map(_.revid),
