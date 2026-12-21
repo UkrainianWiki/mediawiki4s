@@ -1,5 +1,7 @@
 # The oversight bot
 
+(The other bot, the most read articles of a wiki, has [its own page](popular/README.md).)
+
 `bots/oversight` (the sbt project `botsOversight`) is a command-line program for one job: an
 account has posted someone's personal data (an address, a real name, an insult) on one wiki or on
 many, and every copy has to go. Given the account and the sensitive strings, the bot finds every
