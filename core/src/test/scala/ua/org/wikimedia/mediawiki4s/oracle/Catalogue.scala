@@ -12,6 +12,14 @@ object Catalogue:
   /** A redirect to [[OrdinaryPage]]. */
   val Redirect: StateId = StateId("redirect")
 
+  /** A redirect to a section of [[OrdinaryPage]] ([[SectionFragment]]), so that the page's
+    * redirects hold one with a fragment and one without.
+    */
+  val SectionRedirect: StateId = StateId("section redirect")
+
+  /** The section [[SectionRedirect]] leads to. */
+  val SectionFragment: String = "Example section"
+
   /** A page protected against editing and moving. */
   val Protected: StateId = StateId("protected")
 
@@ -144,6 +152,7 @@ object Catalogue:
     OrdinaryPage,
     OtherNamespace,
     Redirect,
+    SectionRedirect,
     Protected,
     EmptyCategory,
     FullCategory,

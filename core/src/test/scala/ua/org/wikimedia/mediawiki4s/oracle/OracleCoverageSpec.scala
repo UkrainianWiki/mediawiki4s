@@ -21,7 +21,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     OracleModules.all.map(_.path).toSet shouldBe typedCorePaths -- OracleModules.Writes
   }
 
-  it should "name 27 modules, in path order" in {
+  it should "name 28 modules, in path order" in {
     OracleModules.all.size shouldBe ReadModules
     OracleModules.all.map(_.path) shouldBe OracleModules.all.map(_.path).sorted
   }
@@ -252,6 +252,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
       "query+allrevisions" -> Set("ids"),
       "query+logevents" -> Set("ids"),
       "query+recentchanges" -> Set("ids", "loginfo"),
+      "query+redirects" -> Set("title"),
       "query+revisions" -> Set("ids"),
       "query+usercontribs" -> Set("ids")
     )
@@ -473,7 +474,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
 
 object OracleCoverageSpec:
 
-  val ReadModules = 27
+  val ReadModules = 28
 
   /** The forms of `compare`: the ordinary page and the same reversed, three pairs of states in both
     * orders, a text on either side.
@@ -563,6 +564,7 @@ object OracleCoverageSpec:
     "query+images" -> Some("query.pages[].images[]"),
     "query+info" -> Some("query.pages[]"),
     "query+langlinks" -> Some("query.pages[].langlinks[]"),
+    "query+redirects" -> Some("query.pages[].redirects[]"),
     "query+links" -> Some("query.pages[].links[]"),
     "query+logevents" -> Some("query.logevents[]"),
     "query+recentchanges" -> Some("query.recentchanges[]"),

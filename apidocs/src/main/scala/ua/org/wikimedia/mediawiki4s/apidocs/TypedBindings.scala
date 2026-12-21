@@ -339,6 +339,20 @@ private[apidocs] object TypedBindings:
         Selection.of("autonym", LangLinks.autonym)
       ),
       Some("link")
+    ).copy(refused = PropRefused),
+    selected(
+      "query+redirects",
+      Redirects,
+      Shape.Prop,
+      Set(EntryForm.Empty, EntryForm.Fields, EntryForm.FieldsParams),
+      Some(Generator),
+      Vector(
+        Selection.of("pageid", Redirects.pageid),
+        Selection.of("title", Redirects.title),
+        Selection.of("fragment", Redirects.fragment),
+        Selection.of("default", Redirects.default)
+      ),
+      Some("default")
     ).copy(refused = PropRefused)
   )
 

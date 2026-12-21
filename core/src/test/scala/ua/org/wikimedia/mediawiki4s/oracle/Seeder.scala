@@ -99,6 +99,13 @@ final class Seeder(
       ofState(OtherNamespace)(created(OtherNamespace, s"$TalkPrefix$ordinary", "A talk page.")),
       ofState(OtherNamespace)(created(OtherNamespace, template, "Transcluded text.")),
       ofState(Redirect)(created(Redirect, page("Redirect"), s"#REDIRECT [[$ordinary]]")),
+      ofState(SectionRedirect)(
+        created(
+          SectionRedirect,
+          page("Section redirect"),
+          s"#REDIRECT [[$ordinary#$SectionFragment]]"
+        )
+      ),
       ofState(Protected)(protectedPage(page("Protected"))),
       ofState(FileTwoVersions)(file(FileTwoVersions, twoVersions, inFull)),
       ofState(OldVersionDeleted)(fileWithOldVersionDeleted(oldDeleted)),

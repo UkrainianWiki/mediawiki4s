@@ -295,11 +295,13 @@ object Observer:
 
   /** The body with each row under `rows` paired with the shadow's row at the same position: kept,
     * with the shadow row's seeded state under [[Seeded.StateKey]], when that state is defined, else
-    * dropped; an element that is not an object is kept. None (unaligned) when the two hold
-    * different counts of rows, or when a pair differs: the shadow's row must hold every key of the
-    * body's row with the same value (a superset), and an element that is not an object must equal
-    * its shadow's. A container above the rows whose rows were all dropped is dropped too
-    * ([[Seeded.pruneEmptied]]).
+    * dropped; an element that is not an object is kept. An empty array is PHP's empty row (an
+    * object without keys, which `prop=redirects` with `rdprop=fragment` alone writes for a redirect
+    * to the whole page): it pairs with any object and is kept as an object of the state alone. None
+    * (unaligned) when the two hold different counts of rows, or when a pair differs: the shadow's
+    * row must hold every key of the body's row with the same value (a superset), and an element
+    * that is not an object must equal its shadow's. A container above the rows whose rows were all
+    * dropped is dropped too ([[Seeded.pruneEmptied]]).
     */
   def labelled(
       body: ujson.Value,
@@ -323,7 +325,8 @@ object Observer:
   private def pairs(row: ujson.Value, shadow: ujson.Value): Boolean = (row, shadow) match
     case (ujson.Obj(fields), ujson.Obj(shadowFields)) =>
       fields.forall((key, value) => shadowFields.get(key).contains(value))
-    case _ => row == shadow
+    case (ujson.Arr(items), ujson.Obj(_)) => items.isEmpty
+    case _                                => row == shadow
 
   private def rowElements(rows: KeyPath): KeyPath =
     if rows.segments.lastOption.contains(KeyPath.Elements) then rows else rows.elements
@@ -343,6 +346,8 @@ object Observer:
               state.map(found =>
                 ujson.Obj.from(fields.toSeq :+ (Seeded.StateKey -> ujson.Str(found.name)))
               )
+            case ujson.Arr(empty) if empty.isEmpty =>
+              state.map(found => ujson.Obj(Seeded.StateKey -> ujson.Str(found.name)))
             case other => Some(other)
         })
       case (ujson.Arr(items), KeyPath.Elements +: rest) =>
