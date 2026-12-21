@@ -392,16 +392,15 @@ lazy val botsOversight = project
   )
 
 // Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.
-// Unpublished until its API settles.
 lazy val pageviews = project
   .in(file("pageviews"))
   .dependsOn(core % "compile->compile;test->test")
   .settings(
-    compatNotPublished,
+    compatSettings,
     integrationSettings,
     styleChecks,
     name := "mediawiki4s-pageviews",
-    publish / skip := true,
+    description := "Page views of Wikimedia wikis for mediawiki4s: the analytics API and one wiki's part of the pageview dumps",
     libraryDependencies ++= Seq(
       "com.softwaremill.ox" %% "core" % OxVersion,
       "org.apache.commons" % "commons-compress" % CommonsCompressVersion,

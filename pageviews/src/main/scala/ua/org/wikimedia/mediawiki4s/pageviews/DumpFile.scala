@@ -31,12 +31,15 @@ object DumpSpan:
 final case class DumpFile(span: DumpSpan, agent: Agent):
   require(Agent.InDumps(agent), s"the dumps have no ${agent.wire} files")
 
-  /** `pageviews-202512-user.bz2` or `pageviews-20251231-user.bz2`. */
-  def name: String =
+  /** The name without its extension: `pageviews-202512-user` or `pageviews-20251231-user`. */
+  def stem: String =
     val date = span match
       case DumpSpan.Month(month) => month.format(DumpFile.MonthDigits)
       case DumpSpan.Day(day)     => day.format(DumpFile.DayDigits)
-    s"pageviews-$date-${agent.wire}.bz2"
+    s"pageviews-$date-${agent.wire}"
+
+  /** `pageviews-202512-user.bz2` or `pageviews-20251231-user.bz2`. */
+  def name: String = stem + DumpFile.Extension
 
   /** The path under the dumps' folder. */
   def path: String = span match
@@ -46,6 +49,9 @@ final case class DumpFile(span: DumpSpan, agent: Agent):
 object DumpFile:
   /** The first whole month counted by the current definition of a page view. */
   val Earliest: LocalDate = LocalDate.of(2015, 7, 1)
+
+  /** The files are compressed with bzip2. */
+  val Extension: String = ".bz2"
 
   private val MonthDigits = DateTimeFormatter.ofPattern("yyyyMM")
   private val DayDigits = DateTimeFormatter.ofPattern("yyyyMMdd")

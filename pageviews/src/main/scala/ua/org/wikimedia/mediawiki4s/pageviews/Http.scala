@@ -17,12 +17,20 @@ import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
 final class Http(backend: Backend[Identity], userAgent: UserAgent, pause: FiniteDuration => Unit):
   import Http.*
 
+  /** The User-Agent of `MEDIAWIKI4S_USER_AGENT` ([[UserAgent.fromEnv]]), waiting with a sleep. */
+  def this(backend: Backend[Identity]) =
+    this(backend, UserAgent.fromEnv, wait => Thread.sleep(wait.toMillis))
+
   /** The answer with at most `limit` bytes of its body; what is longer is not downloaded. */
-  def get(uri: Uri, headers: Map[String, String], limit: Int): Response[Array[Byte]] =
+  private[pageviews] def get(
+      uri: Uri,
+      headers: Map[String, String],
+      limit: Int
+  ): Response[Array[Byte]] =
     val body = asInputStreamAlways(_.readNBytes(limit))
     send(basicRequest.get(uri).headers(headers).response(body), 1)
 
-  def head(uri: Uri): Response[Array[Byte]] =
+  private[pageviews] def head(uri: Uri): Response[Array[Byte]] =
     send(basicRequest.head(uri).response(asByteArrayAlways), 1)
 
   @tailrec

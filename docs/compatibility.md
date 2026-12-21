@@ -1,6 +1,6 @@
 # Compatibility
 
-This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia`, `-apidocs` and `-cli`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
+This page is the policy for the published artifacts: `mediawiki4s-model`, `-core`, `-testkit`, `-cats`, `-zio`, `-pekko`, `-ox`, `-ext-wikibase`, `-ext-wikimedia`, `-apidocs`, `-cli` and `-pageviews`. `sbt compatCheck` (CI's `compat` job) enforces the binary and TASTy part against the last release.
 
 ## Versions
 

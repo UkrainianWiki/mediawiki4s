@@ -26,7 +26,7 @@ final case class PageViews(pageId: Long, title: String, views: Views)
   */
 final case class SliceCounts(
     wiki: String,
-    file: String,
+    file: DumpFile,
     version: String,
     pages: Vector[PageViews],
     unattributed: Long
@@ -74,7 +74,7 @@ object SliceCounts:
     private def add[K](sums: mutable.HashMap[K, Views], key: K, views: Views): Unit =
       sums.update(key, sums.getOrElse(key, Views.Zero) + views)
 
-    def result(wiki: String, file: String, version: String): SliceCounts =
+    def result(wiki: String, file: DumpFile, version: String): SliceCounts =
       val owners = mutable.HashMap.empty[String, PageViews]
       named.foreach { case (Named(id, title), views) =>
         val one = PageViews(id, title, views)

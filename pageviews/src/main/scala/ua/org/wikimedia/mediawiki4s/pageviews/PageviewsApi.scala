@@ -10,11 +10,15 @@ import sttp.model.{StatusCode, Uri}
 /** A row of a [[PageviewsApi.top]] list: a title as it was read, redirects apart. */
 final case class TopPage(title: String, views: Long, rank: Int)
 
-/** The page view part of Wikimedia's analytics API. A wiki is named `uk.wikipedia`.
+/** The page view part of Wikimedia's analytics API. A wiki is named by its language code and its
+  * project, `{language}.{project}`.
   * https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/
   */
 final class PageviewsApi(http: Http, root: Uri):
   import PageviewsApi.*
+
+  /** The service at [[PageviewsApi.Root]]. */
+  def this(http: Http) = this(http, PageviewsApi.Root)
 
   /** The month's most viewed pages, at most 1,000, people's views only; `None` when the service has
     * no list for it (the current month, and some past ones).

@@ -1,10 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicReference
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.pageviews.{PageViews, SliceCounts, Views}
+import ua.org.wikimedia.mediawiki4s.pageviews.{
+  Agent,
+  DumpFile,
+  DumpSpan,
+  PageViews,
+  SliceCounts,
+  Views
+}
 
 class RankerSpec extends AnyFlatSpec with Matchers:
 
@@ -20,7 +28,7 @@ class RankerSpec extends AnyFlatSpec with Matchers:
 
   private def tally(views: (Long, Long)*): Tally =
     val pages = views.map((id, n) => PageViews(id, s"Read_as_$id", Views(n - n / 2, n / 2)))
-    Tally.of(Iterator(SliceCounts("xx.wiki", "f", "v", pages.toVector, 3)))
+    Tally.of(Vector(SliceCounts("xx.wiki", RankerSpec.File, "v", pages.toVector, 3)).foreach)
 
   private def titles(ranking: Ranking) =
     ranking.rows.map(row => row.article.title -> row.views.total)
@@ -87,9 +95,13 @@ class RankerSpec extends AnyFlatSpec with Matchers:
   }
 
   "Tally" should "sum the slices, and count views without a page in the total only" in {
-    val slice = SliceCounts("xx.wiki", "f", "v", Vector(PageViews(1, "Old", Views(1, 2))), 4)
+    val slice =
+      SliceCounts("xx.wiki", RankerSpec.File, "v", Vector(PageViews(1, "Old", Views(1, 2))), 4)
     val next = slice.copy(pages = Vector(PageViews(1, "New", Views(10, 20))))
-    val sum = Tally.of(Iterator(slice, next))
+    val sum = Tally.of(Vector(slice, next).foreach)
     sum.pages(1) shouldBe PageViews(1, "New", Views(11, 22))
     sum.total shouldBe 41
   }
+
+object RankerSpec:
+  val File: DumpFile = DumpFile(DumpSpan.Month(YearMonth.of(2026, 1)), Agent.User)

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import java.util.concurrent.atomic.LongAdder
+
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.pageviews.{PageViews, SliceCounts}
@@ -11,15 +13,15 @@ final case class Tally(pages: collection.Map[Long, PageViews], total: Long)
 
 object Tally:
 
-  /** Reads the slices one at a time, so that only their sum is held. */
-  def of(slices: Iterator[SliceCounts]): Tally =
+  /** Adds the slices that `read` gives one at a time, so that only their sum is held. */
+  def of(read: (SliceCounts => Unit) => Unit): Tally =
     val pages = mutable.LongMap.empty[PageViews]
-    val totals = slices.map { slice =>
+    val total = LongAdder()
+    read { slice =>
       slice.pages.foreach { page =>
         val sum = pages.get(page.pageId).fold(page.views)(_.views + page.views)
         pages.update(page.pageId, page.copy(views = sum))
       }
-      slice.total
+      total.add(slice.total)
     }
-    val total = totals.sum
-    Tally(pages, total)
+    Tally(pages, total.sum)

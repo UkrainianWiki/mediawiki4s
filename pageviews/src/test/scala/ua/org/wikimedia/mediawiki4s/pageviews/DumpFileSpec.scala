@@ -27,6 +27,11 @@ class DumpFileSpec extends AnyFlatSpec with Matchers:
     DumpSpan.covering(date("2026-01-02"), date("2026-01-01")) shouldBe empty
   }
 
+  "name" should "be the stem and the extension" in {
+    val file = DumpFile(Month(YearMonth.of(2025, 12)), Agent.User)
+    (file.stem, file.name) shouldBe ("pageviews-202512-user", "pageviews-202512-user.bz2")
+  }
+
   "path" should "be where the dumps keep the file" in {
     DumpFile(Month(YearMonth.of(2025, 12)), Agent.User).path shouldBe
       "monthly/2025/2025-12/pageviews-202512-user.bz2"

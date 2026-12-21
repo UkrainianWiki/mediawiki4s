@@ -59,6 +59,12 @@ object Ranked:
   private val FewMobile = 0.05
   private val MostMobile = 0.95
 
+/** Titles to leave out, each with its reason: the list kept for the wiki and the operator's file,
+  * whose reason wins for a title in both.
+  */
+final case class Exclusions(wiki: Map[String, String], operator: Map[String, String]):
+  def all: Map[String, String] = wiki ++ operator
+
 /** Why a page with enough views is not in the list. */
 enum Reason:
   case Excluded(why: String)

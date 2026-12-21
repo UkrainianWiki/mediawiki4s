@@ -1,26 +1,32 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import java.nio.charset.StandardCharsets.UTF_8
+
 import ua.org.wikimedia.mediawiki4s.bots.FanOut
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan, SliceCounts}
 
 /** One run: counts the period's dump files, ranks the articles and, when asked, adds all traffic.
   *
   * @param counts
-  *   the wiki's part of a dump file, counted
+  *   gives the counts of the wiki's part of each dump file, in their order
   */
 final class Run(
     options: Options,
-    counts: DumpFile => SliceCounts,
+    counts: (Vector[DumpFile], SliceCounts => Unit) => Unit,
     views: ViewSource,
     directory: PageDirectory,
-    exclusions: Map[String, String]
+    exclusions: Exclusions
 ):
 
   def report(): Report =
     val files =
       DumpSpan.covering(options.from, options.to).map(DumpFile(_, Agent.User))
-    val tally = Tally.of(files.iterator.map(counts))
-    val ranking = Ranker(tally, directory, exclusions).rank(options.selection)
+    val tally = Tally.of(counts(files, _))
+    val ranked = Ranker(tally, directory, exclusions.all).rank(options.selection)
+    // The wiki's own list names pages that are not read in every period: only the operator's
+    // titles are checked for typing errors.
+    val ranking =
+      ranked.copy(unusedExclusions = ranked.unusedExclusions.filter(exclusions.operator.contains))
     val rows = if options.allTraffic then withAllTraffic(ranking.rows) else ranking.rows
     Report(
       options.wiki,
@@ -44,6 +50,15 @@ final class Run(
 object Run:
   /** Articles whose traffic is asked for at once. */
   private val Readers = 4
+
+  /** The list kept for `wiki` in the bot's resources (`exclusions/{wiki}.tsv`); empty when it has
+    * none.
+    */
+  def wikiExclusions(wiki: String): Map[String, String] =
+    Option(getClass.getResourceAsStream(s"exclusions/$wiki.tsv")).fold(Map.empty) { in =>
+      try exclusions(String(in.readAllBytes, UTF_8).linesIterator.toVector)
+      finally in.close()
+    }
 
   /** The lines of an exclusion file: a title, then after a tab the reason. Blank lines and lines
     * that start with `#` are skipped.

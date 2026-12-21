@@ -6,12 +6,12 @@ object Render:
   private val Percent = 100
   private val SmallGap = 0.01
 
-  def list(ranking: Ranking, format: Format): String =
+  def list(ranking: Ranking, format: Format, labels: Labels): String =
     val rows = ranking.rows.zipWithIndex.map((row, index) => (index + 1, row))
     val lines = format match
       case Format.Text => text(rows)
       case Format.Tsv  => tsv(rows)
-      case Format.Wiki => wiki(rows)
+      case Format.Wiki => wiki(rows, labels)
     lines.mkString("", "\n", "\n")
 
   private def hasAll(rows: Vector[(Int, Ranked)]) =
@@ -49,10 +49,11 @@ object Render:
       ).mkString("\t")
     )
 
-  private def wiki(rows: Vector[(Int, Ranked)]): Vector[String] =
+  private def wiki(rows: Vector[(Int, Ranked)], labels: Labels): Vector[String] =
     def number(n: Long) = s"{{formatnum:${n.toString}}}"
-    val all = Option.when(hasAll(rows))(" !! Усі перегляди, з ботами").getOrElse("")
-    Vector("{| class=\"wikitable sortable\"", s"! № !! Стаття !! Перегляди читачів$all") ++
+    val header = Vector(labels.rank, labels.article, labels.readers) ++
+      Option.when(hasAll(rows))(labels.all)
+    Vector("{| class=\"wikitable sortable\"", header.mkString("! ", " !! ", "")) ++
       rows.flatMap((rank, row) =>
         Vector(
           "|-",

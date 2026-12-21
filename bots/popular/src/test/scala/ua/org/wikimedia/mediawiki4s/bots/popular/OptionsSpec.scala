@@ -10,19 +10,24 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
 
   private val today = LocalDate.of(2026, 12, 21)
   private val cache = Path.of("cache")
-  private def parse(args: String*) = Options.parse(args, today, cache)
+
+  /** With a wiki unless the arguments name one. */
+  private def parse(args: String*) =
+    val wiki = if args.contains("--wiki") then Vector.empty else Vector("--wiki", "xx.wikipedia")
+    Options.parse(wiki ++ args, today, cache)
   private def refused(args: String*): String =
     parse(args*).left.toOption.filterNot(_.helpWanted).get.text
 
   "parse" should "read a year with the defaults" in {
     parse("--year", "2025") shouldBe Right(
       Options(
-        "uk.wikipedia",
+        "xx.wikipedia",
         LocalDate.of(2025, 1, 1),
         LocalDate.of(2025, 12, 31),
         Selection.Top(50),
         allTraffic = false,
         exclusions = None,
+        wikiExclusions = true,
         Format.Text,
         out = None,
         cache
@@ -32,7 +37,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
 
   it should "read every option" in {
     val args = "--wiki xx.wikibooks --from 2026-02-24 --to 2026-05-24 --min-views 10000 " +
-      "--all-traffic --exclude out.txt --format wiki --out list.txt --cache here"
+      "--all-traffic --exclude out.txt --no-default-exclusions --format wiki --out list.txt --cache here"
     parse(args.split(' ')*) shouldBe Right(
       Options(
         "xx.wikibooks",
@@ -41,11 +46,17 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         Selection.AtLeast(10000),
         allTraffic = true,
         Some(Path.of("out.txt")),
+        wikiExclusions = false,
         Format.Wiki,
         Some(Path.of("list.txt")),
         Path.of("here")
       )
     )
+  }
+
+  it should "ask for the wiki" in {
+    Options.parse(Vector("--year", "2025"), today, cache).left.toOption.get.text should
+      include("--wiki")
   }
 
   it should "refuse a period without counted views" in {
@@ -58,7 +69,8 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell a request for help from an error" in {
-    val stop = parse("--help").left.toOption.get
+    Options.parse(Vector("--help"), today, cache).left.toOption.get.helpWanted shouldBe true
+    val stop = parse("--year", "2025", "--help").left.toOption.get
     stop.helpWanted shouldBe true
     stop.text should include("--min-views")
   }
@@ -66,7 +78,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
   it should "refuse other wrong values" in {
     refused("--year", "2000000000") should include("four digits")
     refused("--year", "2025", "--top", "0") should include("at least 1")
-    refused("--year", "2025", "--wiki", "https://x") should include("uk.wikipedia")
+    refused("--year", "2025", "--wiki", "https://x") should include("{language}.{project}")
     refused("--year", "2025", "--format", "pdf") should include("text, wiki or tsv")
     refused("--from", "soon", "--to", "2026-02-01") should include("--from is a date")
   }

@@ -31,7 +31,15 @@ class WikiSliceSpec extends AnyFlatSpec with Matchers:
       read(DumpBytes.InMemory(file), wiki) shouldBe empty
   }
 
-  it should "refuse a file that ends inside a block" in {
+  "foreachPart" should "give the work's results in the file's order, every line once" in {
+    val parts = Vector.newBuilder[Vector[String]]
+    WikiSlice(DumpBytes.InMemory(file), "xx.wiki", 3).foreachPart(identity)(parts += _)
+    val all = parts.result()
+    all.size should be > 1
+    all.flatten shouldBe wanted
+  }
+
+  "foreach" should "refuse a file that ends inside a block" in {
     val cut = DumpBytes.InMemory(file.dropRight(5000))
     a[PageviewsError.Damaged] should be thrownBy read(cut, "zz.example")
   }

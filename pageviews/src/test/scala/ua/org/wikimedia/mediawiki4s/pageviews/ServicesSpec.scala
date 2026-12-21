@@ -46,8 +46,11 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
       case other                      => fail(s"no range: $other")
 
   private def withStore(test: SliceStore => Unit): Unit =
+    withFolder(folder => test(SliceStore(folder)))
+
+  private def withFolder(test: Path => Unit): Unit =
     val folder: Path = Files.createTempDirectory("dumps")
-    try test(SliceStore(folder))
+    try test(folder)
     finally
       val files = Files.walk(folder)
       try files.iterator.asScala.toVector.reverse.foreach(Files.delete)
@@ -84,6 +87,72 @@ class ServicesSpec extends AnyFlatSpec with Matchers:
       server.sent.clear()
       dumps.counts("xx.wiki", dump) shouldBe counts
       server.sent.asScala.map(_.method).toVector shouldBe Vector(Method.HEAD)
+  }
+
+  it should "count again from the kept lines, not from the network" in withFolder { folder =>
+    val server = dumpServer(_ => "\"a\"")
+    val dumps = Dumps(server.http, SliceStore(folder), uri"https://example.org")
+    val counts = dumps.counts("xx.wiki", dump)
+    // As after a change of the way of counting: the counts are gone, the lines kept.
+    Files.delete(folder.resolve("xx.wiki").resolve("pageviews-202601-user.counts-2.tsv.gz"))
+    server.sent.clear()
+    dumps.counts("xx.wiki", dump) shouldBe counts
+    server.sent.asScala.map(_.method).toVector shouldBe Vector(Method.HEAD)
+  }
+
+  it should "read the network again when the kept lines are damaged" in withFolder { folder =>
+    val server = dumpServer(_ => "\"a\"")
+    val dumps = Dumps(server.http, SliceStore(folder), uri"https://example.org")
+    val counts = dumps.counts("xx.wiki", dump)
+    val kept = folder.resolve("xx.wiki").resolve("pageviews-202601-user.lines.gz")
+    Files.write(kept, Files.readAllBytes(kept).dropRight(12))
+    Files.delete(folder.resolve("xx.wiki").resolve("pageviews-202601-user.counts-2.tsv.gz"))
+    server.sent.clear()
+    dumps.counts("xx.wiki", dump) shouldBe counts
+    server.sent.asScala.count(_.method == Method.GET) should be > 0
+  }
+
+  it should "give the wiki's lines as the dump has them" in withStore { store =>
+    val dumps = Dumps(dumpServer(_ => "\"a\"").http, store, uri"https://example.org")
+    val expected = DumpBytes.rows("xx.wiki", 500).toVector
+    def read() =
+      val got = Vector.newBuilder[String]
+      dumps.lines("xx.wiki", dump)(got += _)
+      got.result()
+    read() shouldBe expected
+    read() shouldBe expected
+  }
+
+  it should "count several files at once, in their order, through three connections" in withStore {
+    store =>
+      val open = AtomicInteger(0)
+      val most = AtomicInteger(0)
+      val server = Server { case request =>
+        most.accumulateAndGet(open.incrementAndGet(), math.max): Unit
+        try
+          if request.method == Method.HEAD then
+            ResponseStub.adjust(
+              Array.emptyByteArray,
+              StatusCode.Ok,
+              Seq(Header("ETag", "\"a\""), Header("Content-Length", file.length.toString))
+            )
+          else
+            ResponseStub.adjust(
+              range(request),
+              StatusCode.PartialContent,
+              Seq(Header("ETag", "\"a\""))
+            )
+        finally open.decrementAndGet(): Unit
+      }
+      val files =
+        (1 to 4).map(month => DumpFile(DumpSpan.Month(YearMonth.of(2026, month)), Agent.User))
+      val seen = Vector.newBuilder[DumpFile]
+      Dumps(server.http, store, uri"https://example.org").counts("xx.wiki", files) { slice =>
+        slice.total shouldBe (1 to 500).sum
+        seen += slice.file
+      }
+      seen.result() shouldBe files
+      most.get should be <= 3
   }
 
   it should "stop when the file is replaced while it is read" in withStore { store =>

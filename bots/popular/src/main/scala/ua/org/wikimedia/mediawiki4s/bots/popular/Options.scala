@@ -17,9 +17,11 @@ enum Format:
 /** What was asked for on the command line.
   *
   * @param wiki
-  *   the wiki as the dumps name it, `uk.wikipedia`
+  *   the wiki as the dumps name it: its language code and project, `{language}.{project}`
   * @param exclusions
-  *   a file of titles to leave out
+  *   a file of titles to leave out, beside the wiki's own list
+  * @param wikiExclusions
+  *   whether the list kept for the wiki in the bot's resources applies
   * @param out
   *   where the list goes; the standard output when `None`
   */
@@ -30,15 +32,18 @@ final case class Options(
     selection: Selection,
     allTraffic: Boolean,
     exclusions: Option[Path],
+    wikiExclusions: Boolean,
     format: Format,
     out: Option[Path],
     cache: Path
 )
 
 object Options:
-  private val DefaultWiki = "uk.wikipedia"
   private val DefaultTop = 50
   private val December = 12
+
+  /** Asked for anywhere, the help is the answer: decline adds the line's other errors to it. */
+  private val HelpFlags = Set("--help", "-h")
   private val FourDigits = 1000 to 9999
   private val WikiName = "[a-z][a-z-]*\\.wik[a-z]+".r
 
@@ -52,7 +57,7 @@ object Options:
     command(today, defaultCache)
       .parse(args, Map.empty)
       .left
-      .map(help => Stop(help.toString, help.errors.isEmpty))
+      .map(help => Stop(help.toString, help.errors.isEmpty || args.exists(HelpFlags.contains)))
 
   private def command(today: LocalDate, defaultCache: Path) =
     Command("popular", "The most read articles of a Wikimedia wiki over a period.")(
@@ -66,21 +71,23 @@ object Options:
         Opts
           .option[Path]("exclude", "file of titles to leave out: title, a tab, the reason")
           .orNone,
+        Opts
+          .flag("no-default-exclusions", "leave out the list of titles kept for the wiki")
+          .orTrue,
         format,
         Opts.option[Path]("out", "write the list to this file").orNone,
         Opts
           .option[Path]("cache", "folder for the counted parts of the dumps")
           .withDefault(defaultCache)
-      ).mapN { case (wiki, (from, to), selection, all, exclude, format, out, cache) =>
-        Options(wiki, from, to, selection, all, exclude, format, out, cache)
+      ).mapN { case (wiki, (from, to), selection, all, exclude, kept, format, out, cache) =>
+        Options(wiki, from, to, selection, all, exclude, kept, format, out, cache)
       }
     )
 
   private val wiki: Opts[String] =
     Opts
-      .option[String]("wiki", s"the wiki ($DefaultWiki)", metavar = "name")
-      .withDefault(DefaultWiki)
-      .validate("--wiki is a name such as uk.wikipedia")(WikiName.matches)
+      .option[String]("wiki", "the wiki: {language}.{project}", metavar = "name")
+      .validate("--wiki is a language code and a project, {language}.{project}")(WikiName.matches)
 
   private def date(name: String, help: String): Opts[LocalDate] =
     Opts

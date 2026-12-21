@@ -38,11 +38,22 @@ reader came through a redirect, so summing by id merges redirects and renames.
 
 ## The design
 
-- `pageviews` (package `pageviews`, unpublished until its API settles; direct style): `Bzip2` (block
-  marks at any bit, one block decoded alone), `RangeSource`, `WikiSlice` (bisects for the wiki, then
-  reads forward), `SliceCounts` (views per page id), `SliceStore` (the counts on disk, keyed by the
-  file's ETag, because dumps are regenerated), `Dumps`, and `PageviewsApi` (`top`, `article`,
-  `total`).
+- `pageviews` (`mediawiki4s-pageviews`, published; direct style): `Bzip2` (block marks at any bit,
+  one block decoded alone), `RangeSource`, `WikiSlice` (bisects for the wiki, then reads forward),
+  `SliceCounts` (views per page id), `SliceStore` (on disk, keyed by the file's ETag, because dumps
+  are regenerated: the wiki's lines as the dump has them, shared by every version, and their counts
+  under the counting format's name, so versions that count differently keep theirs side by side and
+  a change of counting never downloads again), `Dumps` (`counts`, and `lines` for a rule the counts
+  do not keep, such as the views of one day), and `PageviewsApi` (`top`, `article`, `total`).
+- **Speed:** three files at once over the site's three shared connections, and the per-block work on
+  several cores; measured on uk.wikipedia: a year downloads in about 3 minutes (39 s a month read one
+  after another before: the search for the wiki's start, about ten sequential range reads, took 11.6 s
+  of December's 15.8 s) and is counted again from the kept lines in 1 minute 21 s (4 minutes 7 s
+  before). gzip stays: zstd reads the lines 0.5 s a month faster and would bring a native library;
+  writing, where gzip was slow (8 s a month), is spread over the cores as one member per block.
+- **Exclusions are configured:** a list per wiki kept with the bot (`exclusions/{wiki}.tsv`, changed
+  by pull request), an operator's file added for one run, and a flag that leaves the wiki's list
+  out.
 - `bots/popular` (package `bots.popular`): the period as whole months and single days, `Ranker` over
   a `PageDirectory` port, the report, the command line. It reads only: no login, no edits.
 - **Ranked by human views** (`user`), with all traffic (`all-agents`, the page and its redirects, as

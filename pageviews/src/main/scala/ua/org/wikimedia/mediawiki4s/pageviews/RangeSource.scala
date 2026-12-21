@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
 /** A file read by byte ranges. */
-trait RangeSource:
+private[pageviews] trait RangeSource:
 
   /** The path, for messages. */
   def path: String
