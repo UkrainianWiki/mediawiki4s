@@ -430,7 +430,7 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
         csrf,
         purgeStep,
         TestSession.readText("Other")(
-          Reply.json(TestSession.pageJson("Other", 8, 20, T, "other"))
+          Reply.json(TestSession.pageJson("Other", PageId(8), 20, T, "other"))
         ),
         read(10, "old"),
         write(10, "old!")(saved)

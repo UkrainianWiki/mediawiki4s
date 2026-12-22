@@ -332,6 +332,19 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     backend.sent shouldBe empty
   }
 
+  it should "resume a page-id set from its offset, on another wiki" in {
+    val ids = (1L to 51L).map(PageId(_))
+    val (backend1, wiki1) =
+      setup(q("pageids" -> (1 to 50).mkString("|"))(numberedJson(numbered.take(50))))
+    val saved = wiki1.query.pageIds(ids).batches.step(None).next.get.params
+    saved shouldBe Map(Key -> "50")
+    backend1.assertExhausted()
+    val (backend2, wiki2) = setup(q("pageids" -> "51")(numberedJson(Seq("T51"))))
+    val resumed = wiki2.query.pageIds(ids).pages.step(Some(Continuation(saved))).items
+    resumed.collect { case Found(id, _, _, _, _) => id } shouldBe Vector(PageId(51))
+    backend2.assertExhausted()
+  }
+
   "A continuation that fragments takes inside a batch" should "be marked and refused by pages and batches inside F" in {
     val (backend, wiki) = setup(three(0))
     val token = two(wiki).fragments.step(None).next.get

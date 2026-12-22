@@ -962,7 +962,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       "prop" -> "revisions",
       "rvprop" -> "content|ids|timestamp",
       "rvslots" -> "main"
-    )(Reply.json(TestSession.pageJson(title, 7, revId, time, text)))
+    )(Reply.json(TestSession.pageJson(title, PageId(7), revId, time, text)))
 
   /** The redacting edit of page 7, guarded by the revision read. */
   private def redacting(text: String, baseRev: Long, time: String)(reply: Reply): Step =
