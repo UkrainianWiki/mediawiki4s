@@ -20,7 +20,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
     Format.Text,
     out = None,
     Path.of("cache"),
-    connections = 3
+    connections = 3,
+    cards = None
   )
 
   private def counts(file: DumpFile): SliceCounts =

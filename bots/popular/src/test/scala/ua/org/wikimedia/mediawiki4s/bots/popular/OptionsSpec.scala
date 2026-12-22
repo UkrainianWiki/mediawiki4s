@@ -31,7 +31,8 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         Format.Text,
         out = None,
         cache,
-        connections = 3
+        connections = 3,
+        cards = None
       )
     )
   }
@@ -51,9 +52,37 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         Format.Wiki,
         Some(Path.of("list.txt")),
         Path.of("here"),
-        connections = 2
+        connections = 2,
+        cards = None
       )
     )
+  }
+
+  it should "read the cards' options" in {
+    parse("--year", "2025", "--cards", "out", "--names", "n.tsv", "--bar-width", "600")
+      .map(_.cards) shouldBe Right(
+      Some(CardOptions(Path.of("out"), Some(Path.of("n.tsv")), Some(600)))
+    )
+    parse("--year", "2025", "--cards", "out").map(_.cards) shouldBe Right(
+      Some(CardOptions(Path.of("out"), None, None))
+    )
+  }
+
+  it should "refuse a list written where a card goes" in {
+    refused("--year", "2025", "--cards", "out", "--out", "out/blue-square.svg") should
+      include("--out")
+    refused("--year", "2025", "--cards", "out", "--out", "./out/../out/cards.csv") should
+      include("--out")
+    parse("--year", "2025", "--cards", "out", "--out", "out/list.txt").isRight shouldBe true
+  }
+
+  it should "refuse the cards' options without --cards" in {
+    refused("--year", "2025", "--names", "n.tsv") should include(
+      "--names and --bar-width need --cards"
+    )
+    refused("--year", "2025", "--bar-width", "600") should include("need --cards")
+    refused("--year", "2025", "--cards", "out", "--bar-width", "0") should
+      include("--bar-width is at least 1")
   }
 
   it should "ask for the wiki" in {

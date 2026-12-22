@@ -33,11 +33,52 @@ Wikimedia asks for a contact in the User-Agent; without one the bot does not sta
 | `--format text`, `wiki` or `tsv` | the list's form |
 | `--out FILE` | write the list there instead of the standard output |
 | `--connections N` | connections to the dumps' site at once, 1 to 3 (3): [the site](https://dumps.wikimedia.org/) caps them at 3 per address and may block a client that uses more |
+| `--cards DIR` | also write the top 10 as SVG cards and a sheet there ([Cards](#cards)) |
+| `--names FILE` | the cards' names, one a line: the title, a tab, the name (with `--cards`) |
+| `--bar-width PX` | the longest bar of the Figma template the sheet fills (with `--cards`; the square card's, 952) |
 | `--cache DIR` | where the wiki's parts of the dumps are kept (`$XDG_CACHE_HOME/mediawiki4s/pageviews`, else `~/.cache/mediawiki4s/pageviews`) |
 
 The list goes to the standard output, and what a person should check to the standard error. Exit
 statuses: 0 done, 1 a source failed or a file could not be written, 2 a wrong option, 3 anything
 else, such as no connection.
+
+## Cards
+
+`--cards DIR` writes the list's first ten articles as four cards and a sheet, after the list itself:
+
+- `blue-square.svg` and `blue-story.svg`: the blue look of Wikimedia Ukraine's earlier cards, in
+  Montserrat;
+- `codex-square.svg` and `codex-story.svg`: the colours and type of
+  [Codex](https://doc.wikimedia.org/codex/latest/), Wikimedia's design system, in Noto Sans;
+- `cards.csv`: `rank,name,views,bar` for the Figma plugin
+  [Google Sheets Sync](https://docs.sheetssync.app/special-data-types.md), each `bar` a width
+  such as `612w`.
+
+A square card is 1080 by 1080 pixels, a story 1080 by 1920. A bar's length follows its views. A
+name too long for its bar goes onto two lines inside it; on a story the names stand above the bars.
+A bar above a longer name is lengthened, so the bars keep the list's order. A name that does not fit
+even so is cut with `…` and named on the standard error (`name cut on a card`): give it a shorter
+name with `--names`.
+
+A card names an article by its item's label on Wikidata in the wiki's language, else by its title;
+a line of `--names` wins over both. In Ukrainian a person's name loses its patronymic: three
+capitalised words of which exactly one of the last two ends as a patronymic does (`-ич`, `-іч`,
+`-івна`, `-ївна`, `-овна`, `-ична`) become the given name and the surname, so
+`Шевченко Тарас Григорович` and `Юлія Анатоліївна Свириденко` read `Тарас Шевченко` and
+`Юлія Свириденко`; each shortened name is named on the standard error, and a name from
+`--names` is kept as it is. The title and the footer come from the wiki's language file
+(`labels/{language}.tsv`), English otherwise. The fonts are fetched once from commits pinned with
+their SHA-256 and kept under `{cache}/fonts` (both are under the SIL Open Font Licence). The logos
+are fetched from Commons as PNG at each run; a logo that cannot be fetched leaves its place empty
+and is named on the standard error. When the cards fail, the list is already written: the bot
+prints `cards not written: …`, naming the font or address that failed, and ends with status 1. An
+empty list (a `--min-views` that nothing reaches) writes no cards and says so.
+
+The cards name their fonts and do not hold them: open them where Montserrat and Noto Sans are
+installed (Figma has both). Each part has an id that Google Sheets Sync can fill (`#title`,
+`#period`, `#bar.1` to `#bar.10`, `#rank.n`, `#name.n`, `#views.n`, `#logo.1`, `#logo.2`,
+`#footer`). To fill a Figma template of your own: import `cards.csv` into a Google Sheet, name the
+template's layers as the ids, set `--bar-width` to the template's longest bar, and sync.
 
 ## How the views are counted
 
@@ -83,6 +124,10 @@ views and the reason, and a title of the `--exclude` file that no page had (a ty
   so can one reached through a chain of redirects (a double redirect: the wiki's `prop=redirects`
   lists only the redirects that lead to the page itself).
 - A page deleted since the period is listed in the notes, not in the list.
+- Whether Figma keeps an SVG's ids as the names of its layers on import has not been checked; if it
+  does not, the layers of a card imported into Figma are named by hand.
+- The cards' texts exist in Ukrainian and English only, and a card's title in Ukrainian only for
+  Wikipedia.
 - Not there yet: lists of one category or topic, the rule "1,000 views in a day", lists per country.
   Articles popular in Ukraine that the Ukrainian Wikipedia lacks are
   [listed daily](https://uk.wikipedia.org/wiki/Вікіпедія:Проєкт:Популярність/Статті_до_створення/Популярні_в_Україні)
