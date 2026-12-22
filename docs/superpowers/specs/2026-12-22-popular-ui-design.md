@@ -70,6 +70,21 @@ Pages:
    `attr`.
 4. **StAX, as the SVG cards are written, rejected by the owner:** verbose and hard to read.
 
+Look: **Wikimedia Codex, CSS-only** (asked by the owner). Codex's CSS-only components are its
+Vue components' styles with suggested markup, used without JavaScript: "Most of the Vue components
+have a corresponding CSS-only version. These components can be used without JavaScript"
+(https://doc.wikimedia.org/codex/latest/components/overview.html), and "For CSS-only components,
+you only need the stylesheet" (https://doc.wikimedia.org/codex/latest/using-codex/developing.html).
+The page loads `dist/codex.style.css` of `@wikimedia/codex` 2.9.0 (2026-12-10), pinned by version
+and SHA-256 (`e5bef377a6be29d5fc8fb6b61d8e73b3c36c9e47147ab9dc13824a95c76f49ed`) and kept in the bot's resources like
+htmx; its classes cover what the page uses: `cdx-table` with `cdx-table__table` and
+`cdx-table__table__cell--align-number`, `cdx-text-input`, `cdx-select`, `cdx-checkbox`, `cdx-field`
+(label, help text, validation message), `cdx-button` (`--action-progressive`, `--weight-primary`),
+`cdx-message` and `cdx-progress-bar`. Its licence is GPL-2.0-or-later, which the project's
+GPL-3.0-or-later can take; the file keeps its header and the resource folder a note of its source
+and licence. Icons are a Less mixin in CSS-only Codex, so the few the page needs (a flag) are
+inline SVG from `@wikimedia/codex-icons` (MIT). The look matches the cards' Codex look.
+
 Front end: **htmx 4** (4.0.0 of 2026-08-28; the newest 4.0.x when the plan is written), pinned by
 version and SHA-256 like the cards' fonts, kept in the bot's resources and served by the bot; no CDN
 at run time. Progress is polled (`hx-trigger="every 1s"` on the progress fragment), not pushed: SSE
@@ -130,13 +145,14 @@ state is cheap to read.
 ## Calls made by the author, for the owner to check
 
 - The `html"…"` interpolator for pages (the owner rejected StAX; the alternatives are above).
+- Codex's stylesheet served from the bot, pinned, rather than from a CDN; icons as inline SVG.
 - Progress by polling rather than SSE.
 - One count at a time per server.
 - The UI comes in a pull request after the review table's, which it builds on.
 
 ## Left to the builder
 
-- The router's shape and the handlers' names; the page's CSS (Codex's colours, plain CSS in the
-  bot's resources).
+- The router's shape and the handlers' names; the page's own CSS, kept to layout (the grid of
+  the five steps) beside Codex's stylesheet, with Codex's classes for every component.
 - How the run's lines reach the page (a bounded buffer the run writes to and the poll reads).
 - Opening the browser (`java.awt.Desktop` when supported, else only the printed address).
