@@ -17,8 +17,9 @@ class SvgSpec extends AnyFlatSpec with Matchers:
       .newDocumentBuilder()
       .parse(ByteArrayInputStream(document.getBytes(UTF_8)))
 
-  "escape" should "replace the characters XML reserves" in {
-    Svg.escape("AT&T <\"x\">") shouldBe "AT&amp;T &lt;&quot;x&quot;&gt;"
+  "fragment" should "escape what XML reserves, in a text and in an attribute" in {
+    Svg.fragment(Svg.text("A&B", 0, 0, "AT&T <\"x\">", face, 10, "#000", Anchor.Start)) should
+      (include("id=\"A&amp;B\"") and include(">AT&amp;T &lt;\"x\"&gt;</text>"))
   }
 
   "document" should "parse with every element" in {
@@ -35,26 +36,41 @@ class SvgSpec extends AnyFlatSpec with Matchers:
   }
 
   "image" should "give its address in both the SVG 2 and the XLink attribute" in {
-    val image = Svg.image("#logo.1", 0, 0, 10, 10, Array[Byte](1, 2, 3))
+    val image = Svg.fragment(Svg.image("#logo.1", 0, 0, 10, 10, Array[Byte](1, 2, 3)))
     image should (include(" href=\"data:image/png;base64,AQID\"") and
       include("xlink:href=\"data:image/png;base64,AQID\""))
-    Svg.document(10, 10, Vector(image)) should
+    Svg.document(10, 10, Vector(Svg.image("#logo.1", 0, 0, 10, 10, Array[Byte](1, 2, 3)))) should
       include("xmlns:xlink=\"http://www.w3.org/1999/xlink\"")
   }
 
+  it should "drop the characters XML forbids, so the file stays well-formed" in {
+    val name = "a\u0001b\ud800c\ufffed"
+    val parsed = parses(
+      Svg.document(10, 10, Vector(Svg.text("#t", 0, 0, name, face, 10, "#000", Anchor.Start)))
+    )
+    parsed.getElementsByTagName("text").item(0).getTextContent shouldBe "abcd"
+  }
+
   "text" should "name the family and the weight" in {
-    Svg.text("#t", 0, 0, "x", face, 10, "#000", Anchor.End) should
+    Svg.fragment(Svg.text("#t", 0, 0, "x", face, 10, "#000", Anchor.End)) should
       (include("font-family=\"Example Sans\"") and include("font-weight=\"700\"") and
         include("text-anchor=\"end\""))
-    Svg.text("#t", 0, 0, "x", Face("Example Sans", Weight.Italic), 10, "#000", Anchor.Start) should
+    Svg.fragment(
+      Svg.text("#t", 0, 0, "x", Face("Example Sans", Weight.Italic), 10, "#000", Anchor.Start)
+    ) should
       include("font-style=\"italic\"")
-    Svg.text("#t", 0, 0, "x", Face("Example Sans", Weight.Medium), 10, "#000", Anchor.Start) should
+    Svg.fragment(
+      Svg.text("#t", 0, 0, "x", Face("Example Sans", Weight.Medium), 10, "#000", Anchor.Start)
+    ) should
       include("font-weight=\"500\"")
   }
 
   "numbers" should "use a full stop whatever the default locale" in {
     val before = Locale.getDefault
     Locale.setDefault(Locale.forLanguageTag("uk"))
-    try Svg.rect(None, 1.5, 2.25, 3.125, 4, 0, "#fff", 1) should include("x=\"1.5\" y=\"2.25\"")
+    try
+      Svg.fragment(Svg.rect(None, 1.5, 2.25, 3.125, 4, 0, "#fff", 1)) should include(
+        "x=\"1.5\" y=\"2.25\""
+      )
     finally Locale.setDefault(before)
   }

@@ -41,6 +41,13 @@ fills a designer's own Figma template.
 - **Chosen:** the bot writes the SVG itself (a background, texts, rounded rectangles and two images;
   no library), measuring text with the JDK's `java.awt.Font`, and a CSV in the shape Google Sheets
   Sync reads.
+- **Amended (owner's request, after the branch review):** the SVG's XML is written through the
+  JDK's StAX writer (`javax.xml.stream.XMLStreamWriter`), which escapes every value and declares the
+  namespaces, rather than as strings; the characters XML 1.0 forbids, which StAX writes as they are,
+  are dropped first. Compared with it: Scalatags (typed SVG names, a dependency last released in
+  April 2024), scala-xml (verbose without XML literals, which Scala 3 means to drop), the JDK's DOM
+  with a `Transformer` (a whole tree for no gain) and JFreeSVG or Batik (Java2D drawing, no named
+  layers).
 
 ## The design
 
