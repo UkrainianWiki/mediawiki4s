@@ -1,5 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
+import java.lang.Long.parseLong
+
+import scala.annotation.tailrec
 import scala.collection.mutable
 
 /** Views on the desktop site, and on the mobile site and in the apps. */
@@ -42,16 +45,68 @@ object SliceCounts:
 
   private[pageviews] object Row:
     private val Desktop = "desktop"
+    private val Space = ' '
+    private val Decimal = 10
 
+    /** Reads a row of five or six cells by where its spaces are, cutting out only the title: a
+      * year's dumps are billions of rows. A number is read as `toLongOption` reads it.
+      */
     def parse(line: String): Row =
-      def views(access: String, count: String) =
-        val n = count.toLongOption.getOrElse(malformed(line))
-        if access == Desktop then Views(n, 0) else Views(0, n)
-      line.split(' ') match
-        case Array(_, title, id, access, count, _) =>
-          Row(title, id.toLongOption, views(access, count))
-        case Array(_, title, access, count, _) => Row(title, None, views(access, count))
-        case _                                 => malformed(line)
+      val end = contentEnd(line, line.length)
+      val first = spaceFrom(line, 0, end)
+      val second = after(line, first, end)
+      val third = after(line, second, end)
+      val fourth = after(line, third, end)
+      val fifth = after(line, fourth, end)
+      if fourth < 0 || after(line, fifth, end) >= 0 then malformed(line)
+      else if fifth < 0 then
+        Row(line.substring(first + 1, second), None, views(line, second, third, fourth))
+      else
+        Row(
+          line.substring(first + 1, second),
+          id(line, second + 1, third),
+          views(line, third, fourth, fifth)
+        )
+
+    /** Where the spaces at the end of `line` begin, which are no cells: `split` drops them. */
+    @tailrec private def contentEnd(line: String, end: Int): Int =
+      if end > 0 && line.charAt(end - 1) == Space then contentEnd(line, end - 1) else end
+
+    /** The first space from `from` before `end`; -1 when there is none. */
+    private def spaceFrom(line: String, from: Int, end: Int): Int =
+      val at = line.indexOf(Space, from)
+      if at < end then at else -1
+
+    /** The next space after `at` before `end`; -1 when there is none, or none at `at`. */
+    private def after(line: String, at: Int, end: Int): Int =
+      if at < 0 then at else spaceFrom(line, at + 1, end)
+
+    /** The views of the access cell after `access` and the count cell after `count`, which ends at
+      * `end`.
+      */
+    private def views(line: String, access: Int, count: Int, end: Int): Views =
+      val n =
+        try parseLong(line, count + 1, end, Decimal)
+        catch case _: NumberFormatException => malformed(line)
+      val desktop =
+        count - access - 1 == Desktop.length && line.startsWith(Desktop, access + 1)
+      if desktop then Views(n, 0) else Views(0, n)
+
+    /** The id in `line(from until to)`; `None` for one that is not a whole number (`null`), or too
+      * large for a `Long`. Checked before it is parsed: rows without an id are many, and an
+      * exception for each would cost more than the row.
+      */
+    private def id(line: String, from: Int, to: Int): Option[Long] =
+      val signed = from < to && (line.charAt(from) == '+' || line.charAt(from) == '-')
+      val digits = if signed then from + 1 else from
+      val whole =
+        digits < to && (digits until to).forall(at =>
+          Character.digit(line.charAt(at), Decimal) >= 0
+        )
+      if !whole then None
+      else
+        try Some(parseLong(line, from, to, Decimal))
+        catch case _: NumberFormatException => None
 
     private def malformed(line: String): Nothing =
       throw PageviewsError.Damaged(s"a row of ${line.count(_ == ' ') + 1} columns cannot be read")

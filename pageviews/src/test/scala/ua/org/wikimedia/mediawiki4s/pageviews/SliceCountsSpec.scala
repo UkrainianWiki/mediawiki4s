@@ -13,6 +13,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
 class SliceCountsSpec extends AnyFlatSpec with Matchers:
+  import SliceCounts.Row
 
   private val GzipMagic = Array[Byte](0x1f, 0x8b.toByte, 8)
 
@@ -53,7 +54,42 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
     ).pages.toVector shouldBe Vector(PageViews(1, "B", Views(109, 0)))
   }
 
-  it should "refuse a row it cannot read" in {
+  "Row.parse" should "read a row with an id, with null for one and without the column" in {
+    Row.parse("xx.wiki Приклад 7 desktop 10 A10") shouldBe Row("Приклад", Some(7), Views(10, 0))
+    Row.parse("xx.wiki Приклад 7 mobile-web 20 A20") shouldBe Row("Приклад", Some(7), Views(0, 20))
+    Row.parse("xx.wiki Приклад 7 mobile-app 1 A1") shouldBe Row("Приклад", Some(7), Views(0, 1))
+    Row.parse("xx.wiki Приклад null desktop 2 A2") shouldBe Row("Приклад", None, Views(2, 0))
+    Row.parse("xx.wiki Приклад desktop 3 A3") shouldBe Row("Приклад", None, Views(3, 0))
+  }
+
+  it should "leave out spaces at the end of a row, as split does" in {
+    Row.parse("xx.wiki A 7 desktop 1 A1  ") shouldBe Row("A", Some(7), Views(1, 0))
+    Row.parse("xx.wiki A desktop 1 A1 ") shouldBe Row("A", None, Views(1, 0))
+    a[PageviewsError.Damaged] should be thrownBy Row.parse("xx.wiki A desktop 1 ")
+  }
+
+  it should "read an id that is not a whole number, or is too large for one, as none" in {
+    Row.parse("xx.wiki A x7 desktop 1 A1").pageId shouldBe None
+    Row.parse("xx.wiki A 7x desktop 1 A1").pageId shouldBe None
+    Row.parse("xx.wiki A 99999999999999999999 desktop 1 A1").pageId shouldBe None
+    Row.parse("xx.wiki A +7 desktop 1 A1").pageId shouldBe Some(7)
+    Row.parse("xx.wiki A \u0667 desktop 1 A1").pageId shouldBe Some(7) // ARABIC-INDIC DIGIT SEVEN
+    Row.parse("xx.wiki A - desktop 1 A1").pageId shouldBe None
+  }
+
+  it should "refuse a count that is not a whole number, and a row of other columns" in {
+    Vector(
+      "",
+      "xx.wiki A desktop",
+      "xx.wiki A 7 desktop 1.5 A1",
+      "xx.wiki A 7 desktop  A1",
+      "xx.wiki A 7 desktop 99999999999999999999 A1",
+      "xx.wiki A 7 desktop 1 A1 more",
+      "xx.wiki A desktop x A1"
+    ).foreach(line => a[PageviewsError.Damaged] should be thrownBy Row.parse(line))
+  }
+
+  "Collector" should "refuse a row it cannot read" in {
     a[PageviewsError.Damaged] should be thrownBy count("xx.wiki Приклад")
     a[PageviewsError.Damaged] should be thrownBy count("xx.wiki Приклад 7 desktop many A1")
   }
