@@ -18,9 +18,6 @@ private[cards] object Shaping:
     /** With no width, passed over when the shaper looks for a pair to kern. */
     case Ignorable
 
-    /** With no width, and no pair kerned across it. */
-    case Invisible
-
   /** The width HarfBuzz gives a space the font lacks, drawn with the space's glyph. */
   enum SpaceWidth:
     /** An em divided into so many parts, rounded. */
@@ -41,14 +38,17 @@ private[cards] object Shaping:
     /** The font's space. */
     case Space
 
-  /** HarfBuzz's default ignorables (`is_default_ignorable`, as the JDK's copy has it) that it hides
-    * and passes over; the hidden ones below are hidden too but stop a pair.
+  /** HarfBuzz's default ignorables (`is_default_ignorable`), which it hides and passes over, as the
+    * copy the JDK bundles does (Temurin, Oracle's, GraalVM's and Liberica's JDKs). A JDK built on
+    * the system's HarfBuzz (a Linux distribution's) may let the Mongolian variation selectors and
+    * the tag characters stop a pair.
     */
   private val PassedOver: Vector[Range] = Vector(
     0x00ad to 0x00ad,
+    0x034f to 0x034f,
     0x061c to 0x061c,
     0x17b4 to 0x17b5,
-    0x180e to 0x180e,
+    0x180b to 0x180e,
     0x200b to 0x200f,
     0x202a to 0x202e,
     0x2060 to 0x206f,
@@ -56,14 +56,8 @@ private[cards] object Shaping:
     0xfeff to 0xfeff,
     0xfff0 to 0xfff8,
     0x1d173 to 0x1d17a,
-    0xe0000 to 0xe001f,
-    0xe0080 to 0xe0fff
+    0xe0000 to 0xe0fff
   )
-
-  /** Default ignorables HarfBuzz hides but treats as glyphs when it looks for a pair: the Mongolian
-    * variation selectors and the tag characters.
-    */
-  private val Stopping: Vector[Range] = Vector(0x180b to 0x180d, 0xe0020 to 0xe007f)
 
   /** The format characters the JDK draws with its invisible glyph when the font lacks them
     * (`CMap.getFormatCharGlyph`); those that are not default ignorables (the line and paragraph
@@ -105,6 +99,9 @@ private[cards] object Shaping:
     InvisibleWhenMissing.exists(_.contains(codePoint))
 
   def kindOf(codePoint: Int): Kind =
-    if PassedOver.exists(_.contains(codePoint)) then Kind.Ignorable
-    else if Stopping.exists(_.contains(codePoint)) then Kind.Invisible
-    else Kind.Drawn
+    if passedOver(codePoint) then Kind.Ignorable else Kind.Drawn
+
+  /** A default ignorable: also of no script, as the JDK's own table of scripts has them all
+    * (`sun.font.ScriptRunData`), where Java's puts some in a script (U+180B in Mongolian).
+    */
+  def passedOver(codePoint: Int): Boolean = PassedOver.exists(_.contains(codePoint))

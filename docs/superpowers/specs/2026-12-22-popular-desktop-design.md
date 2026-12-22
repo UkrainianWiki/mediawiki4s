@@ -90,9 +90,12 @@ that holds a pair winning, PairPos formats 1 and 2 (an extension unwrapped), mar
 lookup ignores them (GDEF class 3). `ScriptRuns` cuts a text into script runs as the JDK's
 `sun.font.ScriptRun` does (a character of no script joins its run; a closing bracket or quote is read
 in the script of its opening one, and when that is not the run's it starts the next run, its pair
-closed), and no pair is kerned across two runs. `Shaping` draws what the JDK's shaper draws without a
-glyph of the character's own: the default ignorables and the format characters a font lacks with no
-width, and the spaces and hyphen a font lacks with the space's or hyphen's glyph at HarfBuzz's width.
+closed; one kept in its run drops the opening bracket below its pair too, as the JDK's code does),
+and no pair is kerned across two runs. `Shaping` draws what the JDK's shaper draws without a glyph of
+the character's own: the default ignorables (passed over when a pair is looked for, and of no script)
+and the format characters a font lacks with no width, and the spaces and hyphen a font lacks with the
+space's or hyphen's glyph at HarfBuzz's width. The reference is the HarfBuzz the JDK bundles
+(Temurin, on which CI runs the specs, and Oracle's, GraalVM's and Liberica's JDKs).
 A width is the advances (`hmtx` through the `cmap`) and the kerning scaled in the
 fixed-point steps of the JDK's FreeType scaler and HarfBuzz shaper (the size in 26.6, an advance in
 16.16, a kerning value by the size in 16.16, the positions summed as `Float`s run by run): a plain
@@ -233,6 +236,14 @@ one part that may come near the limit. The library's retries are checked to wait
   otherwise than in the JDK when the next character kerns with it. Wikipedia's titles and
   Wikidata's labels are in NFC, where a mark follows a letter only when no precomposed letter
   exists (a stress mark on `і`); `FontMeasureSpec` pins one such case.
+- A character's script is Java's (`Character.UnicodeScript`), where the JDK cuts its runs by its
+  own older table (`sun.font.ScriptRunData`, from ICU): the two disagree on some 650 ranges, among
+  them the Cyrillic Supplement (U+0510–052F), Latin U+0234–024F and the micro sign, which one gives a
+  script and the other none. Beside such a character a pair may be kerned otherwise than in the JDK;
+  the default ignorables, where the difference showed, have no script here as there.
+- A JDK built on a Linux distribution's own HarfBuzz (Ubuntu's OpenJDK) lets the Mongolian
+  variation selectors and the tag characters stop a pair, where the bundled HarfBuzz passes over
+  them; the measurer follows the bundled one, and the specs compare those characters with it only.
 - The widths follow the JDK's own rounding as JDK 21 and 25 do it; a JDK that changed its scaler's
   or shaper's fixed-point steps would lay a card out differently from this measurer by a hundredth of
   a pixel, which only a comparison like the specs' would show.

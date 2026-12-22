@@ -106,6 +106,22 @@ class FontMeasureSpec extends AnyFlatSpec with Matchers:
     mine.width("\u00ee)", face, EmSize) shouldBe awt.width(text, face, EmSize)
   }
 
+  it should "kern a pair across a default ignorable, as the JDK's bundled HarfBuzz does" in {
+    // A JDK built on a Linux distribution's HarfBuzz may stop the pair at the Mongolian variation
+    // selectors and the tag characters, so these are not compared with the JDK that runs the spec.
+    val fonts = TestFonts.require()
+    val mine = FontMeasure(fonts)
+    val between = Vector(0x034f, 0x180b, 0x180c, 0x180d, 0x180e, 0xe0020, 0xe007f)
+    val unlike = for
+      face <- fonts.keySet.toVector
+      pair <- Vector("AV", "Та")
+      codePoint <- between
+      text = pair.take(1) + String(Character.toChars(codePoint)) + pair.drop(1)
+      if mine.width(text, face, EmSize) != mine.width(pair, face, EmSize)
+    yield s"${face.toString} ${Integer.toHexString(codePoint)} $pair"
+    unlike shouldBe empty
+  }
+
   it should "not kern across a change of script" in {
     val blue = Look.Blue.regular
     val fonts = FontMeasure(TestFonts.require())

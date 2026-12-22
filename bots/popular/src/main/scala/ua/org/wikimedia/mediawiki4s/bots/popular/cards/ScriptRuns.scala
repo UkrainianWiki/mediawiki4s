@@ -70,7 +70,8 @@ object ScriptRuns:
   private final case class Opened(pair: Int, script: Option[UnicodeScript])
 
   private def scriptOf(codePoint: Int): Option[UnicodeScript] =
-    Option(UnicodeScript.of(codePoint)).filterNot(NoScript)
+    if Shaping.passedOver(codePoint) then None
+    else Option(UnicodeScript.of(codePoint)).filterNot(NoScript)
 
   private def tagOf(script: Option[UnicodeScript]): String =
     script.flatMap(Tags.get).getOrElse(Default)

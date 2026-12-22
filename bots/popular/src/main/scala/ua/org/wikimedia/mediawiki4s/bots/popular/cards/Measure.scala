@@ -72,7 +72,6 @@ private final case class FontMetrics(
   private def shaped(codePoint: Int, scaling: Scaling): Shaped =
     Shaping.kindOf(codePoint) match
       case Shaping.Kind.Ignorable => Shaped(Kerning.Ignorable, 0)
-      case Shaping.Kind.Invisible => Shaped(Kerning.Invisible, 0)
       case Shaping.Kind.Drawn     =>
         val glyph = cmap.getGlyphId(codePoint)
         if glyph != FontMetrics.MissingGlyph then drawn(glyph, scaling)
