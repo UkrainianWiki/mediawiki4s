@@ -43,6 +43,18 @@ trait PageDirectory:
     */
   def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]]
 
+  /** Every redirect of the wiki that leads into the article namespace, from any namespace, each
+    * with the title it names, and the instant they were read; redirects to other wikis are left
+    * out.
+    */
+  def redirectTargets(): RedirectTargets
+
+  /** The article each of `titles` is now, following redirects to the end; `None` for a title that
+    * leads to no article (no page, the main page, a page outside the article namespace). Every
+    * title is a key.
+    */
+  def articlesAt(titles: Vector[String]): Map[String, Option[Article]]
+
 /** Where the views come from. */
 trait ViewSource:
 

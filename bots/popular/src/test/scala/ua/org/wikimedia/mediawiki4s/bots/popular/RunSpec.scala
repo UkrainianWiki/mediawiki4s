@@ -41,7 +41,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
   private def inOrder(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
     files.foreach(file => use(counts(file)))
 
-  private object Wiki extends PageDirectory:
+  private object Wiki extends NoRedirectList:
     def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
       ids
         .map(id => id -> PageNow.Current(Article(id, if id == PageId(1) then "One" else "Two")))

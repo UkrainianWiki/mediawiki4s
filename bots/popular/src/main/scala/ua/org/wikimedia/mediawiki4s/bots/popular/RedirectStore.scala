@@ -103,8 +103,7 @@ final class RedirectStore(folder: Path):
             lines <- body(Vector.empty)
           yield use(readAt, lines)
         }
-      catch
-        case _: IOException | _: NumberFormatException | _: IllegalArgumentException => None
+      catch case _: IOException | _: NumberFormatException | _: IllegalArgumentException => None
 
   private def write(path: Path, kind: String, wiki: String, readAt: Instant)(
       lines: (String => Unit) => Unit

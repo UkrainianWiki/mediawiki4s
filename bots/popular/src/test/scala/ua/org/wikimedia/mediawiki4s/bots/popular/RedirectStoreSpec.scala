@@ -31,7 +31,9 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
   private def folder(): Path = Files.createTempDirectory("redirect-store")
 
   private def lines(path: Path): Vector[String] =
-    Using.resource(BufferedReader(InputStreamReader(GZIPInputStream(Files.newInputStream(path)), UTF_8)))(
+    Using.resource(
+      BufferedReader(InputStreamReader(GZIPInputStream(Files.newInputStream(path)), UTF_8))
+    )(
       _.lines.iterator.asScala.toVector
     )
 
@@ -96,7 +98,9 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
   it should "leave no temporary file behind" in {
     val root = folder()
     RedirectStore(root).saveRedirects(Wiki, targets(3L -> "A"))
-    Using.resource(Files.list(root))(_.iterator.asScala.map(_.getFileName.toString).toVector) shouldBe
+    Using.resource(Files.list(root))(
+      _.iterator.asScala.map(_.getFileName.toString).toVector
+    ) shouldBe
       Vector(s"$Wiki.redirects.tsv.gz")
   }
 

@@ -21,7 +21,7 @@ class RankerSpec extends AnyFlatSpec with Matchers:
   /** Pages by id: `Article {id}` unless `special` says otherwise; the ids it was asked about are
     * kept as numbers.
     */
-  private final class Wiki(special: (Long, PageNow)*) extends PageDirectory:
+  private final class Wiki(special: (Long, PageNow)*) extends NoRedirectList:
     val asked = AtomicReference(Vector.empty[Long])
     def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
       asked.updateAndGet(_ ++ ids.map(_.value))
@@ -84,7 +84,7 @@ class RankerSpec extends AnyFlatSpec with Matchers:
   it should "keep the title a page has now when it was renamed between two lookups" in {
     // Page 2 is "Old name" when first asked and "New name" after; redirect 1 already sees the new.
     val asked = AtomicReference(Set.empty[Long])
-    val wiki = new PageDirectory:
+    val wiki = new NoRedirectList:
       def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
         val before = asked.getAndUpdate(_ ++ ids.map(_.value))
         ids.map { id =>

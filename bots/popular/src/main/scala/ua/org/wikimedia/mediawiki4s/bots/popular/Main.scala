@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import java.io.{IOException, PrintStream}
 import java.nio.file.Files
-import java.time.{LocalDate, ZoneOffset}
+import java.time.{Instant, LocalDate, ZoneOffset}
 
 import scala.util.control.NonFatal
 
@@ -87,7 +87,9 @@ object Main:
           tell(s"counted ${slice.file.name}")
           use(slice)
         }
-      val report = Run(options, counts, views, WikiPageDirectory(Wiki(config, backend))).report()
+      val report =
+        Run(options, counts, views, WikiPageDirectory(Wiki(config, backend), () => Instant.now()))
+          .report()
       val reviewed = Review(report.ranking.rows, decisions, options.selection)
       if reviewed.conflicts.nonEmpty then
         val file = options.review.fold("the review")(_.toString)
