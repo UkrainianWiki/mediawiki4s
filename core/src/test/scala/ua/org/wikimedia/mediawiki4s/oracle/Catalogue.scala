@@ -20,9 +20,9 @@ object Catalogue:
   /** The section [[SectionRedirect]] leads to. */
   val SectionFragment: String = "Example section"
 
-  /** A redirect to a page of another wiki, [[InterwikiTarget]] under the run's prefix there, through
-    * the interwiki prefix `Seeder.InterwikiPrefix`, so that `allredirects` has a row with an
-    * `interwiki`; the row's title, the other wiki's, is labelled with this state too.
+  /** A redirect to a page of another wiki, [[InterwikiTarget]] under the run's prefix there,
+    * through the interwiki prefix `Seeder.InterwikiPrefix`, so that `allredirects` has a row with
+    * an `interwiki`; the row's title, the other wiki's, is labelled with this state too.
     */
   val InterwikiRedirect: StateId = StateId("interwiki redirect")
 

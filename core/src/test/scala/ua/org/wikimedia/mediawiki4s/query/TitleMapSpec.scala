@@ -40,6 +40,24 @@ class TitleMapSpec extends AnyFlatSpec with Matchers:
     loop.resolve("A") shouldBe "B"
   }
 
+  "path" should "give every title resolve passes through, the asked one first" in {
+    m.path("main_Page") shouldBe Vector("main_Page", "Main Page", "Example Home")
+    m.path("Other") shouldBe Vector("Other")
+    val c = TitleMap.fromQuery(
+      ujson
+        .read(
+          """{"normalized":[{"from":"a_1","to":"A 1"}],"converted":[{"from":"A 1","to":"B 1"}],"redirects":[{"from":"B 1","to":"C"},{"from":"C","to":"D","tointerwiki":"fr"}]}"""
+        )
+        .obj
+    )
+    c.path("a_1") shouldBe Vector("a_1", "A 1", "B 1", "C")
+    c.path("a_1").last shouldBe c.resolve("a_1")
+    val loop = TitleMap.fromQuery(
+      ujson.read("""{"redirects":[{"from":"A","to":"B"},{"from":"B","to":"A"}]}""").obj
+    )
+    loop.path("A") shouldBe Vector("A", "B")
+  }
+
   "fromQuery" should "treat absent sections as empty" in {
     TitleMap.fromQuery(ujson.Obj()) shouldBe TitleMap.empty
   }

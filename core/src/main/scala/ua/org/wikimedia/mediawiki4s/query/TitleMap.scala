@@ -15,15 +15,22 @@ final case class TitleMap(
   /** Applies `normalized`, then `converted`, then `redirects` until a title repeats. Local titles
     * only: a redirect to another wiki is not followed, see `redirects(title).interwiki`.
     */
-  def resolve(title: String): String =
-    val start =
-      converted.getOrElse(normalized.getOrElse(title, title), normalized.getOrElse(title, title))
+  def resolve(title: String): String = path(title).last
+
+  /** Every title [[resolve]] passes through, from `title` to the one it gives: the normalized and
+    * converted forms that differ from the title before them, then each redirect's target; so a
+    * change to any page of the path can change where the title leads.
+    */
+  def path(title: String): Vector[String] =
+    val named = normalized.getOrElse(title, title)
+    val start = converted.getOrElse(named, named)
     @tailrec
-    def follow(current: String, seen: Set[String]): String =
+    def follow(current: String, seen: Set[String], passed: Vector[String]): Vector[String] =
       redirects.get(current) match
-        case Some(r) if r.interwiki.isEmpty && !seen.contains(r.to) => follow(r.to, seen + r.to)
-        case _                                                      => current
-    follow(start, Set(start))
+        case Some(r) if r.interwiki.isEmpty && !seen.contains(r.to) =>
+          follow(r.to, seen + r.to, passed :+ r.to)
+        case _ => passed
+    follow(start, Set(start), Vector(title, named, start).distinct)
 
   /** Where both name the same key, `that` (the later batch) wins. */
   def ++(that: TitleMap): TitleMap =
