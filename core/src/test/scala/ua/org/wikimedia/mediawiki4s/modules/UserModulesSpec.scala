@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.{ActiveUser, UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class UserModulesSpec extends AnyFlatSpec with Matchers:
 
@@ -454,7 +455,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     rows.map(r =>
       (r.userid, r.user, r.pageid, r.revid, r.parentid, r.ns, r.title, r.timestamp)
     ) shouldBe Vector(
-      (Some(1001L), "ExampleUser", 101L, 5002L, Some(5000L), 0, "Example page", timestamp),
+      (Some(1001L), "ExampleUser", PageId(101), 5002L, Some(5000L), 0, "Example page", timestamp),
       (
         Some(1001L),
         "ExampleUser",

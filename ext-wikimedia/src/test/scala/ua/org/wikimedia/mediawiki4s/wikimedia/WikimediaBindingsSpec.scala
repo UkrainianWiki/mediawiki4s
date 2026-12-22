@@ -26,6 +26,7 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
 import java.nio.file.Path
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
   * extensions' PHP source (CentralAuth `ApiQueryGlobalUserInfo`, GlobalUsage `ApiQueryGlobalUsage`,
@@ -285,12 +286,18 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         Some(ImageSource("https://upload.example.org/Example.jpg", Some(800), Some(600)))
       )
     file.globalusage.map(u => (u.title, u.wiki, u.url, u.pageid, u.ns)) shouldBe Vector(
-      ("Example_page", "en.example.org", Some("https://en.example.org/wiki/Example_page"), 201L, 0),
+      (
+        "Example_page",
+        "en.example.org",
+        Some("https://en.example.org/wiki/Example_page"),
+        PageId(201),
+        0
+      ),
       (
         "Project:Example_two",
         "uk.example.org",
         Some("https://uk.example.org/wiki/Project:Example_two"),
-        202L,
+        PageId(202),
         4
       )
     )
@@ -309,7 +316,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       """{"pageid":101,"ns":6,"title":"File:Example.jpg","globalusage":[{"title":"Example_page","wiki":"en.example.org","url":"","pageid":201,"ns":0}]}"""
     )
     GlobalUsage(everyUse).decode(page).map(u => (u.url, u.pageid, u.ns)) shouldBe
-      Vector((None, 201L, 0))
+      Vector((None, PageId(201), 0))
   }
 
   it should "read an extract beyond the limit, and a page without one, as None" in {

@@ -47,7 +47,8 @@ object ImageInfo:
 
   val user: Fields["user" *: EmptyTuple, Option[String] *: EmptyTuple] = optional[String]("user")
 
-  val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] = optionalId("userid")
+  val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
+    optionalId[Long]("userid")
 
   /** true when the server reports user id 0: an IP address or a name without a local account. */
   val unregistered: Fields["unregistered" *: EmptyTuple, Boolean *: EmptyTuple] =

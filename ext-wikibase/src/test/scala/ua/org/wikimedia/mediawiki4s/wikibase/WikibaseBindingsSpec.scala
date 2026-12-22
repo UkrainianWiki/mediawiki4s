@@ -19,6 +19,7 @@ import ua.org.wikimedia.mediawiki4s.wikibase.model.{EntityLookup, WbSearchHit, W
 import java.nio.file.Path
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The response sides of the Wikibase pack, scripted on hand-built answers whose keys follow
   * Wikibase's PHP source (`GetEntities`, `ResultBuilder`, `AddPageInfo`, the entity serializers,
@@ -73,7 +74,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     val e = found(result.head)
     (e.id, e.entityType, e.redirectedFrom) shouldBe ("Q101", "item", None)
     (e.pageid, e.ns, e.title, e.lastrevid, e.modified) shouldBe
-      (101L, 0, "Q101", 5001L, at("2026-01-02T03:04:05Z"))
+      (PageId(101), 0, "Q101", 5001L, at("2026-01-02T03:04:05Z"))
     e.labels.get("en")("value").str shouldBe "Example item"
     result(1) shouldBe EntityLookup.MissingId("Q102")
     backend.assertExhausted()
@@ -128,7 +129,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
       WbGetEntities(WbGetEntities.identity ++ WbGetEntities.info, WbGetEntitiesParams().ids("Q103"))
         .decode(answer)
     )
-    (e.id, e.redirectedFrom, e.pageid) shouldBe ("Q101", Some("Q103"), 101L)
+    (e.id, e.redirectedFrom, e.pageid) shouldBe ("Q101", Some("Q103"), PageId(101))
   }
 
   it should "read as None the terms, statements and sitelinks an entity type does not have" in {

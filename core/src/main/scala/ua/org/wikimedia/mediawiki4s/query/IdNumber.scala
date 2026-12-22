@@ -1,0 +1,15 @@
+package ua.org.wikimedia.mediawiki4s.query
+
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
+/** The number of an id, so that [[Fields.optionalId]] can read MediaWiki's 0 for "none" as `None`
+  * whatever type the id has.
+  */
+trait IdNumber[A]:
+  def number(id: A): Long
+
+object IdNumber:
+  /** An id still held as a plain number. */
+  given IdNumber[Long] = id => id
+
+  given IdNumber[PageId] = _.value

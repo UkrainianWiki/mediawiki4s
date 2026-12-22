@@ -21,7 +21,7 @@ class ProbeSpec extends AnyFlatSpec with Matchers:
   }
   private val fields =
     Fields.required[Long]("revid", Gate.anyOf("ids")) ++ Fields.optional[String]("user") ++
-      Fields.optionalId("parentid", Gate.anyOf("ids")) ++
+      Fields.optionalId[Long]("parentid", Gate.anyOf("ids")) ++
       Fields.flag("minor", Gate.anyOf("flags")) ++ content
   private val body = ujson.read(
     """{"query":{"pages":[{"title":"Oracle 1/A","revisions":[{"revid":5,"parentid":4,

@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 
 import BindingSupport.{objectOf, propParameter, wireName}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `action=parse`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Parsing_wikitext
@@ -43,15 +44,15 @@ object Parse:
     * A selection of only this (or [[visibility]]) asks for no prop, so the server parses with its
     * own default props, which it then sends unread.
     */
-  val title: Fields["title" *: "pageid" *: EmptyTuple, String *: Option[Long] *: EmptyTuple] =
-    required[String]("title", Gate.Always) ++ optionalId("pageid", Gate.Always)
+  val title: Fields["title" *: "pageid" *: EmptyTuple, String *: Option[PageId] *: EmptyTuple] =
+    required[String]("title", Gate.Always) ++ optionalId[PageId]("pageid", Gate.Always)
 
   /** `prop=revid`: the revision parsed, `None` for a text (the server sends it only when it parsed
     * a page or a revision, `$oldid` in `ApiParse::execute`); a request by `oldid` gets it whatever
     * the props.
     */
   val revid: Fields["revid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId("revid", Gate.anyOf("revid"))
+    optionalId[Long]("revid", Gate.anyOf("revid"))
 
   /** `prop=text`: the HTML, sent whenever asked for. */
   val text: Fields["text" *: EmptyTuple, String *: EmptyTuple] =

@@ -42,7 +42,7 @@ object Info:
     optional[String]("contentmodel", Gate.Always) ++
       optional[String]("pagelanguage", Gate.Always) ++
       optional[Instant]("touched", Gate.Always) ++
-      optionalId("lastrevid", Gate.Always) ++
+      optionalId[Long]("lastrevid", Gate.Always) ++
       optional[Int]("length", Gate.Always) ++
       flag("redirect", Gate.Always) ++
       flag("newpage", Gate.Always, "new")
@@ -63,7 +63,8 @@ object Info:
     optional[Vector[Protection]]("protection") ++
       optional[Vector[String]]("restrictiontypes", Gate.anyOf("protection"))
 
-  val talkid: Fields["talkid" *: EmptyTuple, Option[Long] *: EmptyTuple] = optionalId("talkid")
+  val talkid: Fields["talkid" *: EmptyTuple, Option[PageId] *: EmptyTuple] =
+    optionalId[PageId]("talkid")
 
   val displaytitle: Fields["displaytitle" *: EmptyTuple, Option[String] *: EmptyTuple] =
     optional[String]("displaytitle")

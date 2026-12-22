@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, re
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 
 import BindingSupport.{answerObjectOf, propParameter, wireName}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `action=compare`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Compare
@@ -55,10 +56,13 @@ object Compare:
     */
   val ids: Fields[
     "fromid" *: "fromrevid" *: "toid" *: "torevid" *: EmptyTuple,
-    Option[Long] *: Option[Long] *: Option[Long] *: Option[Long] *: EmptyTuple
+    Option[PageId] *: Option[Long] *: Option[PageId] *: Option[Long] *: EmptyTuple
   ] =
-    optionalId("fromid", Gate.anyOf("ids")) ++ optional[Long]("fromrevid", Gate.anyOf("ids")) ++
-      optionalId("toid", Gate.anyOf("ids")) ++ optional[Long]("torevid", Gate.anyOf("ids"))
+    optionalId[PageId]("fromid", Gate.anyOf("ids")) ++ optional[Long](
+      "fromrevid",
+      Gate.anyOf("ids")
+    ) ++
+      optionalId[PageId]("toid", Gate.anyOf("ids")) ++ optional[Long]("torevid", Gate.anyOf("ids"))
 
   /** `prop=title`: each side's namespace and prefixed title, `None` for a side given as a text. */
   val title: Fields[
@@ -109,11 +113,14 @@ object Compare:
     "fromuser" *: "fromuserid" *: "touser" *: "touserid" *: EmptyTuple,
     Option[String] *: Option[Long] *: Option[String] *: Option[Long] *: EmptyTuple
   ] =
-    optional[String]("fromuser", Gate.anyOf("user")) ++ optionalId(
+    optional[String]("fromuser", Gate.anyOf("user")) ++ optionalId[Long](
       "fromuserid",
       Gate.anyOf("user")
     ) ++
-      optional[String]("touser", Gate.anyOf("user")) ++ optionalId("touserid", Gate.anyOf("user"))
+      optional[String]("touser", Gate.anyOf("user")) ++ optionalId[Long](
+        "touserid",
+        Gate.anyOf("user")
+      )
 
   /** `prop=comment`: each side's edit summary, `None` when it is hidden from this reader and for a
     * side given as a text.
@@ -168,7 +175,7 @@ object Compare:
       "totitle" *: "fromtexthidden" *: "fromuserhidden" *: "fromcommenthidden" *:
       "fromsuppressed" *: "totexthidden" *: "touserhidden" *: "tocommenthidden" *: "tosuppressed" *:
       "fromarchive" *: "toarchive" *: EmptyTuple,
-    String *: Option[Long] *: Option[Long] *: Option[Long] *: Option[Long] *: Option[Int] *:
+    String *: Option[PageId] *: Option[Long] *: Option[PageId] *: Option[Long] *: Option[Int] *:
       Option[String] *: Option[Int] *: Option[String] *: Boolean *: Boolean *: Boolean *: Boolean *:
       Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: EmptyTuple
   ] = diff ++ ids ++ title ++ visibility ++ archive

@@ -242,7 +242,7 @@ private[mediawiki4s] object BindingSupport:
     * CentralAuth's `editcount` of an unattached account). A JSON number is taken while it is exact
     * (up to 2 to the 53rd in size); anything else (a fraction, text, another JSON type) fails with
     * an `IllegalArgumentException` that shows the value. Pass it to a field as its reader:
-    * `Fields.required[Long]("pageid", gate)(using BindingSupport.wholeNumber)`.
+    * `Fields.required[PageId]("pageid", gate)(using BindingSupport.wholeNumber.map(PageId(_)))`.
     */
   val wholeNumber: FieldReader[Long] = value =>
     val number = value match

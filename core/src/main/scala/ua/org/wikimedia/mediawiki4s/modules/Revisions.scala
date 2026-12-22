@@ -43,7 +43,7 @@ object Revisions:
   // edit) as None; `unregistered` tells an id 0 from an absent one.
 
   val ids: Fields["revid" *: "parentid" *: EmptyTuple, Long *: Option[Long] *: EmptyTuple] =
-    required[Long]("revid", Gate.anyOf("ids")) ++ optionalId("parentid", Gate.anyOf("ids"))
+    required[Long]("revid", Gate.anyOf("ids")) ++ optionalId[Long]("parentid", Gate.anyOf("ids"))
 
   val timestamp: Fields["timestamp" *: EmptyTuple, Instant *: EmptyTuple] =
     required[Instant]("timestamp")
@@ -51,7 +51,7 @@ object Revisions:
   val user: Fields["user" *: EmptyTuple, Option[String] *: EmptyTuple] = optional[String]("user")
 
   val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId("userid")
+    optionalId[Long]("userid")
 
   /** true when the server reports user id 0: an IP address or a name without a local account. */
   val unregistered: Fields["unregistered" *: EmptyTuple, Boolean *: EmptyTuple] =

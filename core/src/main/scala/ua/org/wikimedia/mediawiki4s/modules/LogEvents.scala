@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
 import ujson.Obj
 
 import BindingSupport.{selectedList, sized}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `list=logevents`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Logevents
@@ -42,10 +43,10 @@ object LogEvents:
     */
   val ids: Fields[
     "logid" *: "pageid" *: "logpage" *: "revid" *: EmptyTuple,
-    Long *: Option[Long] *: Option[Long] *: Option[Long] *: EmptyTuple
+    Long *: Option[PageId] *: Option[PageId] *: Option[Long] *: EmptyTuple
   ] =
-    required[Long]("logid", Gate.anyOf("ids")) ++ optionalId("pageid", Gate.anyOf("ids")) ++
-      optionalId("logpage", Gate.anyOf("ids")) ++ optional[Long]("revid", Gate.anyOf("ids"))
+    required[Long]("logid", Gate.anyOf("ids")) ++ optionalId[PageId]("pageid", Gate.anyOf("ids")) ++
+      optionalId[PageId]("logpage", Gate.anyOf("ids")) ++ optional[Long]("revid", Gate.anyOf("ids"))
 
   /** `leprop=title`: the target's namespace and prefixed title, `None` when the action is hidden
     * from this reader.
@@ -73,7 +74,7 @@ object LogEvents:
     * and when the performer is hidden from this reader.
     */
   val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId("userid", Gate.anyOf("userid"))
+    optionalId[Long]("userid", Gate.anyOf("userid"))
 
   /** `leprop=timestamp`, sent for every entry. */
   val timestamp: Fields["timestamp" *: EmptyTuple, Instant *: EmptyTuple] =
@@ -153,8 +154,8 @@ object LogEvents:
     ),
     (
         Long,
-        Option[Long],
-        Option[Long],
+        Option[PageId],
+        Option[PageId],
         Option[Long],
         Option[Int],
         Option[String],

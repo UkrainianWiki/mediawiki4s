@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, re
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
 
 import BindingSupport.{optionalText, selectedGenerator, sized}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `list=recentchanges`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:RecentChanges
@@ -52,10 +53,13 @@ object RecentChanges:
     */
   val ids: Fields[
     "rcid" *: "pageid" *: "revid" *: "old_revid" *: EmptyTuple,
-    Long *: Option[Long] *: Option[Long] *: Option[Long] *: EmptyTuple
+    Long *: Option[PageId] *: Option[Long] *: Option[Long] *: EmptyTuple
   ] =
-    required[Long]("rcid", Gate.anyOf("ids")) ++ optionalId("pageid", Gate.anyOf("ids")) ++
-      optionalId("revid", Gate.anyOf("ids")) ++ optionalId("old_revid", Gate.anyOf("ids"))
+    required[Long]("rcid", Gate.anyOf("ids")) ++ optionalId[PageId]("pageid", Gate.anyOf("ids")) ++
+      optionalId[Long]("revid", Gate.anyOf("ids")) ++ optionalId[Long](
+        "old_revid",
+        Gate.anyOf("ids")
+      )
 
   /** `rcprop=user`: the performer's name, `None` when it is hidden from this reader; `anon` for an
     * unregistered performer and `temp` for a temporary account, both `false` when the performer is
@@ -72,7 +76,7 @@ object RecentChanges:
     * and when the performer is hidden from this reader.
     */
   val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId("userid", Gate.anyOf("userid"))
+    optionalId[Long]("userid", Gate.anyOf("userid"))
 
   /** `rcprop=flags`: a bot's change, a page creation (`newpage`, the key `new`), a minor edit. */
   val flags: Fields[
@@ -193,7 +197,7 @@ object RecentChanges:
         Option[String],
         Instant,
         Long,
-        Option[Long],
+        Option[PageId],
         Option[Long],
         Option[Long],
         Boolean
