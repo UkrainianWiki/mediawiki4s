@@ -83,12 +83,20 @@ from one run under the tracing agent):
 ### 1. Text measurement with FontBox
 
 `FontMeasure` reads widths from the pinned TrueType files with Apache FontBox (pure Java, Apache-2.0,
-no native code) instead of `java.awt.Font`: a text's width is the sum of its glyphs' advance widths
-(`hmtx` through the `cmap`) scaled by the size over `unitsPerEm`, as AWT gives it without kerning,
-which the bot does not ask for. The cards of the existing specs stay byte for byte what they are; if
-a width differs from AWT's by rounding, the builder records which and by how much, and the owner
-decides before the golden files change. `java.desktop` then leaves the bot's dependencies, which also
-shrinks a later `jlink` image.
+no native code) instead of `java.awt.Font`. AWT measured with kerning on, and the six fonts kern only
+in their GPOS tables, which FontBox does not read, so `Kerning` reads the pair adjustments of the
+`kern` feature itself: the lookups of the run's script (else `DFLT`), in order, the first subtable
+that holds a pair winning, PairPos formats 1 and 2 (an extension unwrapped), marks skipped where a
+lookup ignores them (GDEF class 3). `ScriptRuns` splits a text by script as the JDK's shaper does
+(a character of no script joins the run before it, else the one after), and no pair is kerned across
+two runs. A width is the advances (`hmtx` through the `cmap`) and the kerning scaled in the
+fixed-point steps of the JDK's FreeType scaler and HarfBuzz shaper (the size in 26.6, an advance in
+16.16, a kerning value by the size in 16.16, the positions summed as `Float`s): a plain
+`units × size / unitsPerEm` was off by up to 0.02 px at the cards' fitted sizes and moved a card's
+names by 0.01. The specs compare it with AWT on every pair of the Ukrainian and Latin letters, digits
+and punctuation and on the cards' texts, at the em size and at the cards' sizes, and find every width
+equal; the cards of a run are byte for byte main's. `java.desktop` then leaves the bot's main code,
+which also shrinks a later `jlink` image.
 
 ### 2. The local UI
 
@@ -206,6 +214,11 @@ one part that may come near the limit. The library's retries are checked to wait
   cards' upload at the wiki, after the list was saved.
 - Reachability metadata that a code path never taken by the tracing run needs shows up only at run
   time: the CI run of the executable is what guards it.
+- No tablet or phone app: Tauri runs a sidecar only on the desktop, and a count of a year's dumps is
+  too heavy for a phone. The way there is a hosted UI, a later design.
+- The widths follow the JDK's own rounding as JDK 21 and 25 do it; a JDK that changed its scaler's
+  or shaper's fixed-point steps would lay a card out differently from this measurer by a hundredth of
+  a pixel, which only a comparison like the specs' would show.
 
 ## Calls made by the author, for the owner to check
 
