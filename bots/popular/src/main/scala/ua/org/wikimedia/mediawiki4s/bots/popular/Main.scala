@@ -10,10 +10,11 @@ import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.*
-import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, SafeError, Site}
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, SafeError, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.*
+import ua.org.wikimedia.mediawiki4s.session.Credentials
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 
 /** The entry point: the list goes to the standard output or `--out`, the notes and the progress to
@@ -64,6 +65,50 @@ object Main:
         ExitStatus.Usage
       case Right(decisions) => counted(options, decisions)
 
+  /** The wiki's pages; its redirects from the newest database dump and the recent changes since
+    * (else the wiki's API), kept with their articles under the cache for a day.
+    */
+  private def directory(options: Options, wiki: Wiki[Identity], http: Http): PageDirectory =
+    val store = RedirectStore(options.cache.resolve(RedirectStore.Folder))
+    val now = () => Instant.now()
+    val read = new PageDirectory:
+      private val directory = WikiPageDirectory(wiki, now)
+      def lookup(ids: Vector[PageId]): Map[PageId, PageNow] = directory.lookup(ids)
+      def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
+        directory.redirectsOf(ids)
+      def redirectTargets(): RedirectTargets =
+        tell("reading the wiki's redirects")
+        val redirects = directory.redirectTargets()
+        tell(s"${redirects.size.toString} redirects")
+        redirects
+      def redirectChangesSince(since: Instant): RedirectChanges =
+        tell(s"reading the changes to redirects since ${since.toString}")
+        directory.redirectChangesSince(since)
+      def resolve(titles: Vector[String]): Map[String, Resolution] =
+        tell(s"resolving ${titles.size.toString} redirect targets")
+        directory.resolve(titles)
+    val table = RedirectTable(RedirectDump(http), options.wiki)
+    CachedDirectory(
+      DumpedRedirects(read, table, now, step => tell(told(step))),
+      store,
+      options.wiki,
+      now
+    )
+
+  private def told(step: RedirectStep): String = step match
+    case RedirectStep.FromDump(run, rows) =>
+      s"the dump of ${run.toString}: ${rows.toString} rows of its redirect table"
+    case RedirectStep.ChangedSince(since, removed, redirects) =>
+      s"since ${since.toString}: ${removed.toString} pages may no longer be redirects, " +
+        s"${redirects.toString} are"
+    case RedirectStep.HiddenChanges(since, entries) =>
+      s"${entries.toString} log entries since ${since.toString} are hidden from this reader, " +
+        "so the wiki's own list is read"
+    case RedirectStep.NoDump          => "no dump of the redirect table"
+    case RedirectStep.DumpTooOld(run) =>
+      s"the newest dump of the redirect table, of ${run.toString}, is older than the recent changes"
+    case RedirectStep.DumpUnreadable(why) => s"the dump of the redirect table was not read: $why"
+
   private def counted(options: Options, decisions: Vector[Decision]): ExitStatus =
     val userAgent = UserAgent.fromEnv
     val config = BotConfig.forSite(
@@ -73,35 +118,54 @@ object Main:
     )
     val backend = DefaultSyncBackend()
     try
-      val http = Http(backend)
-      val dumps = Dumps(http, SliceStore(options.cache), options.connections)
-      val api = PageviewsApi(http)
-      val views = new ViewSource:
-        def allTraffic(title: String): Long =
-          api.article(options.wiki, title, Agent.All, options.from, options.to)
-        def wikiTotal: Long =
-          api.total(options.wiki, Agent.User, options.from, options.to)
-      def counts(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
-        tell(s"reading ${files.size.toString} files, ${Dumps.FilesAtOnce.toString} at once")
-        dumps.counts(options.wiki, files) { slice =>
-          tell(s"counted ${slice.file.name}")
-          use(slice)
-        }
-      val report =
-        Run(options, counts, views, WikiPageDirectory(Wiki(config, backend), () => Instant.now()))
-          .report()
-      val reviewed = Review(report.ranking.rows, decisions, options.selection)
-      if reviewed.conflicts.nonEmpty then
-        val file = options.review.fold("the review")(_.toString)
-        reviewed.conflicts.foreach(title =>
-          tell(s"$file: two rows for $title, one by page_id and one by title alone: keep one")
-        )
-        ExitStatus.Usage
-      else if reviewed.shortBy > 0 then
-        tell(s"list short by ${reviewed.shortBy.toString}: raise --spare")
-        ExitStatus.Failed
-      else written(options, decisions, report, reviewed, backend, userAgent)
+      // Logged in before anything is counted, so a wrong password costs no download.
+      val reading = Sites.reader(Credentials.fromEnv, config, backend)
+      try ranked(options, decisions, reading, backend, userAgent)
+      finally reading.close()
     finally backend.close()
+
+  /** What a logged-in reader may ask in one request, said before the reads. */
+  private def readingAs(reading: ReadingSite): String =
+    val limits =
+      if reading.highLimits then "500 titles and 5,000 rows a request"
+      else "50 titles and 500 rows a request"
+    reading.user.fold(s"reading anonymously: $limits")(user => s"reading as ${user.name}: $limits")
+
+  private def ranked(
+      options: Options,
+      decisions: Vector[Decision],
+      reading: ReadingSite,
+      backend: Backend[Identity],
+      userAgent: UserAgent
+  ): ExitStatus =
+    tell(readingAs(reading))
+    val http = Http(backend)
+    val dumps = Dumps(http, SliceStore(options.cache), options.connections)
+    val api = PageviewsApi(http)
+    val views = new ViewSource:
+      def allTraffic(title: String): Long =
+        api.article(options.wiki, title, Agent.All, options.from, options.to)
+      def wikiTotal: Long =
+        api.total(options.wiki, Agent.User, options.from, options.to)
+    def counts(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
+      tell(s"reading ${files.size.toString} files, ${Dumps.FilesAtOnce.toString} at once")
+      dumps.counts(options.wiki, files) { slice =>
+        tell(s"counted ${slice.file.name}")
+        use(slice)
+      }
+    val report = Run(options, counts, views, directory(options, reading.wiki, http)).report()
+    tell(s"redirects from ${report.ranking.redirectsAt.toString}")
+    val reviewed = Review(report.ranking.rows, decisions, options.selection)
+    if reviewed.conflicts.nonEmpty then
+      val file = options.review.fold("the review")(_.toString)
+      reviewed.conflicts.foreach(title =>
+        tell(s"$file: two rows for $title, one by page_id and one by title alone: keep one")
+      )
+      ExitStatus.Usage
+    else if reviewed.shortBy > 0 then
+      tell(s"list short by ${reviewed.shortBy.toString}: raise --spare")
+      ExitStatus.Failed
+    else written(options, decisions, report, reviewed, backend, userAgent)
 
   /** The list, the review table, the notes and the cards of a whole list. */
   private def written(

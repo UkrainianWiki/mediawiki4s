@@ -19,6 +19,38 @@ final case class Article(pageId: PageId, title: String)
 /** A redirect page of the wiki as it is now. */
 final case class RedirectPage(pageId: PageId, title: String)
 
+/** Where a title leads now: its article, `None` when it leads to none (no page, the main page, a
+  * page outside the article namespace), and the titles passed on the way (its normalized form and
+  * each redirect's target, the title itself left out); a change to any of them, to the title or to
+  * the article can change where it leads.
+  */
+final case class Resolution(article: Option[Article], via: Vector[String]):
+
+  /** Whether a change to one of `titles` can change where `title`, which this resolves, leads. */
+  def touchedBy(titles: Set[String], title: String): Boolean =
+    titles.contains(title) || via.exists(titles.contains) ||
+      article.exists(found => titles.contains(found.title))
+
+/** The pages changed since an instant that can make or unmake a redirect, as the wiki has them now:
+  * `removed`, the ids of pages that may no longer be redirects (edited into other pages, blanked or
+  * deleted); `redirects`, the pages that are redirects now, each with its title, which leads on to
+  * its target; `touched`, every title whose page changed so (made, moved, deleted, restored,
+  * imported or merged), the titles of both lists among them; and `hidden`, the log entries of those
+  * kinds whose page this reader may not see. A list read before applies `removed`, then
+  * `redirects`.
+  */
+final case class RedirectChanges(
+    removed: Set[PageId],
+    redirects: Vector[RedirectPage],
+    touched: Set[String],
+    hidden: Int
+)
+
+object RedirectChanges:
+
+  /** Nothing changed. */
+  val None: RedirectChanges = RedirectChanges(Set.empty, Vector.empty, Set.empty, 0)
+
 /** What a page id of the dumps is on the wiki now. */
 enum PageNow:
   case Current(article: Article)
@@ -49,11 +81,13 @@ trait PageDirectory:
     */
   def redirectTargets(): RedirectTargets
 
-  /** The article each of `titles` is now, following redirects to the end; `None` for a title that
-    * leads to no article (no page, the main page, a page outside the article namespace). Every
-    * title is a key.
+  /** Where each of `titles` leads now, following redirects to the end. Every title is a key. */
+  def resolve(titles: Vector[String]): Map[String, Resolution]
+
+  /** What changed since `since` that can make a page a redirect or stop it being one, as the wiki
+    * has it now.
     */
-  def articlesAt(titles: Vector[String]): Map[String, Option[Article]]
+  def redirectChangesSince(since: Instant): RedirectChanges
 
 /** Where the views come from. */
 trait ViewSource:
@@ -76,6 +110,17 @@ enum Reason:
 
 final case class LeftOut(title: String, views: Long, reason: Reason)
 
+/** Where a list of redirects ([[RedirectTargets]]) came from. */
+enum RedirectSource:
+
+  /** The wiki's API (`list=allredirects`), read whole. */
+  case Api
+
+  /** The database dump of the run of `run` (its `redirect` table), with the pages made redirects or
+    * edited since that day.
+    */
+  case Dump(run: LocalDate)
+
 /** One of the page ids whose views an article of the list took: the title and views the dumps give
   * it.
   */
@@ -93,12 +138,15 @@ final case class Combined(parts: Vector[Part], more: Int)
   *   views came from more than one
   * @param redirectsAt
   *   when the wiki's redirects that grouped the views were read
+  * @param redirectSource
+  *   where they were read from
   */
 final case class Ranking(
     rows: Vector[Ranked],
     deleted: Vector[LeftOut],
     combined: Map[PageId, Combined],
-    redirectsAt: Instant
+    redirectsAt: Instant,
+    redirectSource: RedirectSource
 )
 
 /** The result of a run.

@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 import java.io.{BufferedReader, InputStreamReader, OutputStreamWriter}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.Instant
+import java.time.{Instant, LocalDate}
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 
 import scala.jdk.CollectionConverters.*
@@ -19,7 +19,10 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
   private val Wiki = "xx.wikipedia"
 
   private def targets(pairs: (Long, String)*): RedirectTargets =
-    val builder = RedirectTargets.builder(At)
+    targetsFrom(RedirectSource.Api, pairs*)
+
+  private def targetsFrom(source: RedirectSource, pairs: (Long, String)*): RedirectTargets =
+    val builder = RedirectTargets.builder(At, source)
     pairs.foreach((id, target) => builder.add(PageId(id), target))
     builder.result()
 
@@ -91,8 +94,17 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
     val saved = lines(path)
     rewrite(path, saved.dropRight(1))
     store.loadRedirects(Wiki, At.plusSeconds(60)) shouldBe None
-    rewrite(path, saved.updated(0, saved.head.replace("\t1\t", "\t2\t")))
+    rewrite(path, saved.updated(0, saved.head.replace("\t2\t", "\t1\t")))
     store.loadRedirects(Wiki, At.plusSeconds(60)) shouldBe None
+  }
+
+  it should "keep where the redirects came from" in {
+    val store = RedirectStore(folder())
+    val dumped = RedirectSource.Dump(LocalDate.of(2026, 1, 1))
+    store.saveRedirects(Wiki, targetsFrom(dumped, 3L -> "A"))
+    store.loadRedirects(Wiki, At.plusSeconds(60)).map(_.source) shouldBe Some(dumped)
+    store.saveRedirects(Wiki, targets(3L -> "A"))
+    store.loadRedirects(Wiki, At.plusSeconds(60)).map(_.source) shouldBe Some(RedirectSource.Api)
   }
 
   it should "leave no temporary file behind" in {
@@ -104,12 +116,13 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
       Vector(s"$Wiki.redirects.tsv.gz")
   }
 
-  it should "give back the resolved articles for the same redirect list only" in {
+  it should "give back the resolved titles, with the titles they passed, for the same list only" in {
     val store = RedirectStore(folder())
     val articles = Map(
-      "A" -> Some(Article(PageId(7), "Приклад")),
-      "Old A" -> Some(Article(PageId(7), "Приклад")),
-      "Main Page" -> None
+      "A" -> Resolution(Some(Article(PageId(7), "Приклад")), Vector("Приклад")),
+      "Old A" -> Resolution(Some(Article(PageId(7), "Приклад")), Vector("A", "Приклад")),
+      "Elsewhere" -> Resolution(None, Vector("Project:Elsewhere")),
+      "Main Page" -> Resolution(None, Vector.empty)
     )
     store.saveArticles(Wiki, At, articles)
     store.loadArticles(Wiki, At) shouldBe articles

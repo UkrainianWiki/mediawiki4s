@@ -11,15 +11,17 @@ import ua.org.wikimedia.mediawiki4s.pageviews.Views
   * was an article of its own for some of the period (a merged article), since a reader who followed
   * a redirect is counted under the target's id. The ranker first takes the wiki's redirects into
   * the article namespace ([[PageDirectory.redirectTargets]]) and resolves the targets of those with
-  * views, each distinct title once and a chain of redirects to its end
-  * ([[PageDirectory.articlesAt]]), so an article's views from all its redirects are known however
-  * many there are and however few views each has.
+  * views, each distinct title once and a chain of redirects to its end ([[PageDirectory.resolve]]),
+  * so an article's views from all its redirects are known however many there are and however few
+  * views each has.
   *
   * The ids are then looked up on the wiki in the order of their totals (own views and those of the
   * redirects that lead to them), down to the list's last place, and the wiki is asked for the
   * redirects of every article it finds ([[PageDirectory.redirectsOf]]), which adds a redirect made
-  * since the list was read. Each id's views are counted once: an id the wiki was asked about itself
-  * goes where that answer leads, before the redirect list, and before a redirect listed under an
+  * since the list was read; the wiki is also asked about every listed redirect counted toward an
+  * article that reaches the last place, so a redirect the list still has and the wiki no longer
+  * does adds nothing. Each id's views are counted once: an id the wiki was asked about itself goes
+  * where that answer leads, before the redirect list, and before a redirect listed under an
   * article. A page deleted since is reported ([[Ranking.deleted]]), not joined to anything.
   */
 final class Ranker(tally: Tally, directory: PageDirectory):
@@ -43,12 +45,22 @@ final class Ranker(tally: Tally, directory: PageDirectory):
     ): Ranking =
       val articles = merged(joined ++ known, current, redirects)
       val floor = lastViews(selection, articles.map(_.ranked))
-      val next = rest.take(Step).takeWhile(id => floor.forall(totalOf(id) >= _)).toVector
+      // The listed redirects counted toward an article that reaches the last place, which the
+      // wiki has not been asked about: a change the list missed (a suppressed deletion is in no
+      // log a reader sees) could only add views to an article, so asking about these is enough.
+      val unasked = articles
+        .filter(article => floor.forall(article.ranked.views.total >= _))
+        .flatMap(_.ids)
+        .filter(id => joined.contains(id) && !known.contains(id))
+        .distinct
+      val next =
+        if unasked.nonEmpty then unasked
+        else rest.take(Step).takeWhile(id => floor.forall(totalOf(id) >= _)).toVector
       if next.isEmpty then result(selection, articles, known, listed)
       else
         val more = known ++ directory.lookup(next)
         go(
-          rest.drop(next.size),
+          if unasked.nonEmpty then rest else rest.drop(next.size),
           more,
           settled(joined ++ more, current),
           withRedirects(more, redirects)
@@ -64,8 +76,10 @@ final class Ranker(tally: Tally, directory: PageDirectory):
       if tally.pages.viewsOf(id).nonEmpty then viewed.addOne(id -> target): Unit
     )
     val pairs = viewed.result()
-    val articles = directory.articlesAt(pairs.map((_, target) => target).distinct)
-    pairs.map((id, target) => id -> PageNow.Redirect(articles.getOrElse(target, None))).toMap
+    val resolved = directory.resolve(pairs.map((_, target) => target).distinct)
+    pairs
+      .map((id, target) => id -> PageNow.Redirect(resolved.get(target).flatMap(_.article)))
+      .toMap
 
   /** The ids in the order of their totals, most first: the table's order, which is that of their
     * own views, with the ids that redirects add views to taken out and merged back in by their
@@ -195,7 +209,7 @@ final class Ranker(tally: Tally, directory: PageDirectory):
       .sortBy(out => (-out.views, out.title))
     val combined =
       kept.flatMap(article => combinedOf(article).map(article.ranked.article.pageId -> _)).toMap
-    Ranking(kept.map(_.ranked), deleted, combined, listed.readAt)
+    Ranking(kept.map(_.ranked), deleted, combined, listed.readAt, listed.source)
 
 private object Ranker:
   /** Ids looked up before the list is judged again. */

@@ -5,7 +5,8 @@ any period since 2015-07-01: for a yearly list such as the one Wikimedia Ukraine
 campaign that takes articles by their views. The wiki is named as the dumps name it, its language
 code and project (`{language}.{project}`), and nothing in the bot is particular to one wiki. What
 a list leaves out and how a card names an article are a person's decisions, kept in a review table
-([below](#the-review-table)). It reads only: no login, no edits.
+([below](#the-review-table)). It reads only: it makes no edits, and it logs in only to read more at
+once.
 
 The bot is one jar, run on Java 21 or newer: build it with `sbt botsPopular/assembly`, which writes
 `bots/popular/target/mediawiki4s-popular.jar`.
@@ -23,6 +24,16 @@ java -jar "$JAR" --wiki {language}.wikipedia --from 2026-01-01 --to 2026-11-30 \
 ```
 
 Wikimedia asks for a contact in the User-Agent; without one the bot does not start.
+
+Without credentials the bot reads the wiki anonymously. With a bot password in the environment
+(`MEDIAWIKI4S_BOT_USER` as `{account}@{bot name}` and `MEDIAWIKI4S_BOT_PASSWORD`, or an OAuth 2
+token in `MEDIAWIKI4S_OAUTH2_TOKEN`) it logs in first, before anything is counted, and reads as that
+account. An account with `apihighlimits` (the groups `bot` and `sysop`; for a bot password, with
+its "high-volume" grant) asks for 5,000 redirects and 500 page ids or titles a request, ten times
+what an anonymous reader or any other account may (500 and 50), and is less likely to be told to
+slow down (HTTP 429), which the bot waits out. The first line after the start says which: `reading
+anonymously` or `reading as {account}`, with the limits. The bot needs no right beyond reading, and
+logs out at the end.
 
 | Option | Meaning |
 |---|---|
@@ -103,10 +114,38 @@ template's layers as the ids, set `--bar-width` to the template's longest bar, a
   same period reads the network only to see whether a file changed, and a version of the bot that
   counts differently makes its own counts from the kept part, without downloading it again.
 - **Redirects and renames are merged**, because the dumps give the id of the page that was shown. A
-  page that has since become a redirect (an article merged into another) gives its views to its
-  target: the bot asks the wiki for the redirects of every article it looks up and adds their ids'
-  views. For 2025's top 1,000 of uk.wikipedia that added 54,785 views to 688 articles and brought one
-  article into the list; the run took 54 s instead of 33 s.
+  page that has since become a redirect (an article merged into another, a title renamed) gives its
+  views to the article its target is today. Before ranking, the bot reads every redirect of the wiki
+  into the article namespace with the title it names: from the newest dump of the wiki's
+  [`redirect` table](https://www.mediawiki.org/wiki/Manual:Redirect_table) on
+  [dumps.wikimedia.org](https://dumps.wikimedia.org/) (made twice a month), one download instead of
+  one request per 500 redirects, with every change since the dump's day read from the wiki and
+  applied; without a dump of the last 29 days (the recent changes reach back 30,
+  [`$wgRCMaxAge`](https://www.mediawiki.org/wiki/Manual:$wgRCMaxAge)) from the API
+  (`list=allredirects`). The changes are read so that the list is the wiki's as it is now, not as it
+  was on the dump's day:
+  - the pages that are redirects now and were made so or edited since (`rcshow=redirect`), each with
+    its own title, which leads through it to its target;
+  - the edits that turned a redirect into another page, tagged `mw-removed-redirect`, or blanked it,
+    tagged `mw-blank` (MediaWiki tests blanking first:
+    [`ContentHandler::getChangeType`](https://gerrit.wikimedia.org/g/mediawiki/core/+/refs/heads/master/includes/content/ContentHandler.php));
+  - the articles created since, whose titles may now end a chain that led nowhere;
+  - the deletion, move, import and merge logs: a deleted page by the id its entry keeps, a page
+    restored, moved (both titles: a move may or may not leave a redirect behind), imported (an import
+    makes no recent change) or merged asked of the wiki as it is now.
+
+  A log entry of those kinds whose page is hidden from the reader leaves the change unknown, so the
+  bot then reads the API's list instead. The targets of the redirects with views are resolved, each
+  title once and a chain of redirects to its end, and the list and the resolved titles, each with the
+  titles it passed, are kept under `{cache}/redirects/` for a day; a later run that day reads only
+  the changes since and resolves again the titles they touched. A suppressed deletion is in no log an
+  anonymous reader sees, so the wiki is also asked about every listed redirect counted toward an
+  article that reaches the last place: a redirect the list still has and the wiki no longer does adds
+  nothing. An article's views from all its redirects are therefore known however many there are and
+  however few views each has, and the ids are looked up only down to the list's last place. The notes
+  give the instant the redirects were read and where from and, for each article of the list whose
+  views came from more than one id, those ids' titles and views (`combined:`, the ten most viewed and
+  how many more).
 - **The total is checked:** the dumps' views of the whole wiki are compared with the
   [REST API](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/)'s.
 - **All traffic** is asked of the REST API for the article's title and each redirect that leads to it
@@ -175,12 +214,9 @@ The wikitable's column headers are in the wiki's language where the bot has them
 ## Known gaps
 
 - The dumps come a day or two late, a month's file on the first days of the next month.
-- Page ids are looked up down to half of the last place's views. An article whose views are split
-  between itself and a redirect that leads to it is always found, since one of them has at least
-  half; one split between three ids or more, each under half of the last place, can be missed, and
-  so can one reached through a chain of redirects (a double redirect: the wiki's `prop=redirects`
-  lists only the redirects that lead to the page itself).
-- A page deleted since the period is listed in the notes, not in the list.
+- A page deleted since the period is listed in the notes, not in the list, and is not joined to the
+  article it may have led to: a wrong title that drew readers and was deleted after a rename is
+  lost to its article.
 - Whether Figma keeps an SVG's ids as the names of its layers on import has not been checked; if it
   does not, the layers of a card imported into Figma are named by hand.
 - The cards' texts exist in Ukrainian and English only, and a card's title in Ukrainian only for

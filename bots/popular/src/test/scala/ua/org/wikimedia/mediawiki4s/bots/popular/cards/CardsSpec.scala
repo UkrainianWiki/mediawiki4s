@@ -29,7 +29,8 @@ class CardsSpec extends AnyFlatSpec with Matchers:
         ),
         Vector.empty,
         Map.empty,
-        Instant.EPOCH
+        Instant.EPOCH,
+        RedirectSource.Api
       ),
       1,
       1

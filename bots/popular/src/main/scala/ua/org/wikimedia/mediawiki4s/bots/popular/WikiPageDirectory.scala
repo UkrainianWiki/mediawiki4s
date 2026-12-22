@@ -5,12 +5,13 @@ import java.time.Instant
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.modules.{AllRedirects, AllRedirectsParams, Info, Redirects}
-import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.modules.*
+import ua.org.wikimedia.mediawiki4s.query.{PageResult, QueryBatch}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** [[PageDirectory]] over the wiki's API, without a login. */
 final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends PageDirectory:
+  import WikiPageDirectory.*
 
   private lazy val mainPage: String = wiki.site.info.general.mainpage
 
@@ -33,37 +34,108 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
 
   /** The articles that redirects lead to, by the redirect's title. */
   private def targetsOf(titles: Vector[String]): Map[String, Article] =
-    articlesAt(titles).collect { case (title, Some(article)) => title -> article }
+    resolve(titles).collect { case (title, Resolution(Some(article), _)) => title -> article }
 
-  def articlesAt(titles: Vector[String]): Map[String, Option[Article]] =
+  /** Where the titles one batch was asked lead: those it normalized, converted or followed, and the
+    * pages it found; so no title is matched against another batch's pages.
+    */
+  private def resolvedIn(batch: QueryBatch[?]): Vector[(String, Resolution)] =
+    val articles = batch.pages.collect { case PageResult.Found(id, ns, title, _, _) =>
+      title -> current(id, ns, title)
+    }.toMap
+    val map = batch.titles
+    val asked =
+      map.normalized.keySet ++ map.converted.keySet ++ map.redirects.keySet ++ articles.keySet
+    asked.toVector.map { title =>
+      val path = map.path(title)
+      val article = articles.get(path.last).collect { case PageNow.Current(found) => found }
+      title -> Resolution(article, path.drop(1))
+    }
+
+  def resolve(titles: Vector[String]): Map[String, Resolution] =
     if titles.isEmpty then Map.empty
     else
-      // Each batch resolves the titles it was asked: those it normalized, converted or followed,
-      // and the pages it found; so no title is matched against another batch's pages.
-      val resolved = wiki.query
-        .titles(titles)
-        .redirects()
-        .prop(Info())
-        .batches
-        .all
-        .flatMap { batch =>
-          val articles = batch.pages.collect { case PageResult.Found(id, ns, title, _, _) =>
-            title -> current(id, ns, title)
-          }.toMap
-          val map = batch.titles
-          val asked = map.normalized.keySet ++ map.converted.keySet ++ map.redirects.keySet ++
-            articles.keySet
-          asked.iterator.flatMap(title =>
-            articles.get(map.resolve(title)).collect { case PageNow.Current(article) =>
-              title -> article
-            }
-          )
-        }
-        .toMap
-      titles.map(title => title -> resolved.get(title)).toMap
+      val batches = wiki.query.titles(titles).redirects().prop(Info()).batches.all
+      val resolved = batches.flatMap(resolvedIn).toMap
+      titles.map(title => title -> resolved.getOrElse(title, Resolution(None, Vector.empty))).toMap
+
+  /** Read from the wiki's recent changes and logs since `since` (MediaWiki core's rules, which the
+    * bot's README cites): an edit that turns a redirect into another page is tagged
+    * `mw-removed-redirect`, or `mw-blank` when it blanks it; a page made a redirect or retargeted
+    * is in the recent changes of pages that are redirects now; an article created at a title that
+    * led nowhere is a new page; a deletion keeps the page's id in the deletion log, and a page
+    * moved, restored, imported or merged is asked about by the titles its log names, since a log
+    * entry does not say whether the page is a redirect now (an import writes no recent change at
+    * all).
+    */
+  def redirectChangesSince(since: Instant): RedirectChanges =
+    import RecentChangesParams.{Show, Type}
+    val recent = RecentChangesParams().start(since).dir(RecentChangesParams.Dir.Newer)
+    val redirectsNow = changed(recent.show(Show.Redirect).`type`(Type.Edit, Type.New))
+    val unredirected = ChangeTags.flatMap(tag => changed(recent.tag(tag).`type`(Type.Edit)))
+    val created = wiki
+      .pager(
+        RecentChanges(
+          RecentChanges.title,
+          recent.`type`(Type.New).namespace(Namespace.Main).show(Show.NotRedirect)
+        )
+      )
+      .foldLeft(Vector.empty[String])((seen, change) => seen ++ change.title)
+    val logged = LoggedKinds.flatMap(kind => entries(kind, since))
+    val now = pagesAt(logged.flatMap(_.ask).distinct)
+    val redirectsThere = now.collect { case Now(id, title, true) => RedirectPage(id, title) }
+    RedirectChanges(
+      removed = (unredirected.map(_.pageId) ++ logged.flatMap(_.removed) ++
+        now.collect { case Now(id, _, false) => id }).toSet,
+      redirects = newestOf(redirectsNow ++ redirectsThere),
+      touched = (redirectsNow.map(_.title) ++ unredirected.map(_.title) ++ created ++
+        logged.flatMap(_.touched)).toSet,
+      hidden = logged.count(_.hidden)
+    )
+
+  /** The pages of the recent changes `params` asks for, oldest first, with the title of each. */
+  private def changed(params: RecentChangesParams): Vector[RedirectPage] =
+    wiki
+      .pager(RecentChanges(RecentChanges.ids ++ RecentChanges.title, params))
+      .foldLeft(Vector.empty[RedirectPage]) { (seen, change) =>
+        (change.pageid, change.title) match
+          case (Some(id), Some(title)) => seen :+ RedirectPage(id, title)
+          case _                       => seen
+      }
+
+  /** The entries of the log `kind` since `since`, each as what it changed. */
+  private def entries(kind: LogEventsParams.Type, since: Instant): Vector[Logged] =
+    val fields = LogEvents.ids ++ LogEvents.title ++ LogEvents.`type`
+    val params = LogEventsParams().`type`(kind).start(since).dir(LogEventsParams.Dir.Newer)
+    if kind == LogEventsParams.Type.Move then
+      wiki.pager(LogEvents(fields ++ LogEvents.details, params)).foldLeft(Vector.empty[Logged]) {
+        (seen, entry) =>
+          val target = entry.params.flatMap(_.value.get(MoveTarget)).flatMap(_.strOpt)
+          seen :+ entry.title.fold(Logged.Hidden)(title => Logged.asked(title +: target.toVector))
+      }
+    else
+      wiki.pager(LogEvents(fields, params)).foldLeft(Vector.empty[Logged]) { (seen, entry) =>
+        val deletion = kind == LogEventsParams.Type.Delete
+        val logged =
+          if deletion && Deletions.contains(entry.action) then
+            entry.title.fold(Logged.Hidden)(title =>
+              Logged(Vector.empty, entry.logpage.toVector, Vector(title), hidden = false)
+            )
+          else if deletion && entry.action != Restore then Logged.Unchanged
+          else entry.title.fold(Logged.Hidden)(title => Logged.asked(Vector(title)))
+        seen :+ logged
+      }
+
+  /** The pages at `titles` now, without following redirects; a title without a page is left out. */
+  private def pagesAt(titles: Vector[String]): Vector[Now] =
+    if titles.isEmpty then Vector.empty
+    else
+      wiki.query.titles(titles).prop(Info()).pages.all.collect {
+        case PageResult.Found(id, _, title, props, _) => Now(id, title, props.info.redirect)
+      }
 
   def redirectTargets(): RedirectTargets =
-    val builder = RedirectTargets.builder(now())
+    val builder = RedirectTargets.builder(now(), RedirectSource.Api)
     val fields = AllRedirects.ids ++ AllRedirects.title ++ AllRedirects.interwiki
     wiki
       .pager(AllRedirects(fields, AllRedirectsParams().namespace(Namespace.Main)))
@@ -88,3 +160,53 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
           id -> props.redirects.map(row => RedirectPage(row.pageid, row.title))
         }
         .groupMapReduce((id, _) => id)((_, pages) => pages)(_ ++ _)
+
+private object WikiPageDirectory:
+
+  /** The tags MediaWiki gives an edit that leaves a redirect another page
+    * (`ContentHandler::getChangeType`: blanking is tested first, so a blanked redirect has
+    * `mw-blank`).
+    */
+  private val ChangeTags = Vector("mw-removed-redirect", "mw-blank")
+
+  /** The logs whose entries can make or unmake a redirect. */
+  private val LoggedKinds = Vector(
+    LogEventsParams.Type.Delete,
+    LogEventsParams.Type.Move,
+    LogEventsParams.Type.Import,
+    LogEventsParams.Type.Merge
+  )
+
+  /** The deletion log's actions that delete a page; `delete_redir` deletes the redirect a page is
+    * moved over.
+    */
+  private val Deletions = Set("delete", "delete_redir", "delete_redir2")
+
+  /** The deletion log's action that restores a page. */
+  private val Restore = "restore"
+
+  /** The move log's parameter naming where the page went, with its namespace's prefix. */
+  private val MoveTarget = "target_title"
+
+  /** What one log entry changed: the titles to ask about, the ids it removed and the titles it
+    * touched; `hidden` when the reader may not see its page.
+    */
+  private final case class Logged(
+      ask: Vector[String],
+      removed: Vector[PageId],
+      touched: Vector[String],
+      hidden: Boolean
+  )
+
+  private object Logged:
+    val Unchanged: Logged = Logged(Vector.empty, Vector.empty, Vector.empty, hidden = false)
+    val Hidden: Logged = Logged(Vector.empty, Vector.empty, Vector.empty, hidden = true)
+    def asked(titles: Vector[String]): Logged = Logged(titles, Vector.empty, titles, hidden = false)
+
+  /** A page as it is now: its id, its title and whether it is a redirect. */
+  private final case class Now(id: PageId, title: String, redirect: Boolean)
+
+  /** Each page once, with the title of its last appearance, in the order of its first. */
+  private def newestOf(pages: Vector[RedirectPage]): Vector[RedirectPage] =
+    val newest = pages.groupMapReduce(_.pageId)(identity)((_, later) => later)
+    pages.map(_.pageId).distinct.map(newest)

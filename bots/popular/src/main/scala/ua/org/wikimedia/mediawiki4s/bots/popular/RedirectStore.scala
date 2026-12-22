@@ -1,18 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.io.{
-  BufferedOutputStream,
-  BufferedReader,
-  IOException,
-  InputStreamReader,
-  OutputStream,
-  OutputStreamWriter
-}
+import java.io.*
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
 import java.nio.file.{Files, Path}
 import java.time.format.DateTimeParseException
-import java.time.{Duration, Instant}
+import java.time.{Duration, Instant, LocalDate}
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 
@@ -24,23 +17,25 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 /** A wiki's redirects ([[RedirectTargets]]) and the titles resolved from them, kept for a day in
   * `folder`, one pair of files per wiki.
   *
-  * `{wiki}.redirects.tsv.gz` holds a header (the format, the wiki and the instant the redirects
-  * were read), one `{id}\t{target}` line per redirect in the order of the ids, and an end mark with
-  * their count, so that a file cut short is noticed. `{wiki}.targets.tsv.gz` holds the targets
-  * resolved to articles for that list (the header names the instant of the list): a
-  * `{title}\t{id}\t{article}` line per title that leads to an article, a `{title}` line per title
-  * that leads to none, and the end mark. A title holds no tab and no line break (MediaWiki refuses
-  * them). Each file is written to a partial file and moved into place, so it is there whole or not
-  * at all; one that does not read whole, of another format or of another wiki is as good as none.
+  * `{wiki}.redirects.tsv.gz` holds a header (the format, the wiki, the instant the redirects were
+  * read and where from), one `{id}\t{target}` line per redirect in the order of the ids, and an end
+  * mark with their count, so that a file cut short is noticed. `{wiki}.targets.tsv.gz` holds the
+  * targets resolved for that list (the header names the instant of the list): a
+  * `{title}\t{id}\t{article}\t{via}…` line per title, the id and the article empty for a title that
+  * leads to none, then each title it passed on the way, and the end mark. A title holds no tab and
+  * no line break (MediaWiki refuses them). Each file is written to a partial file and moved into
+  * place, so it is there whole or not at all; one that does not read whole, of another format or of
+  * another wiki is as good as none.
   */
 final class RedirectStore(folder: Path):
   import RedirectStore.*
 
   /** The redirects kept for `wiki`, when they were read less than [[MaxAge]] before `now`. */
   def loadRedirects(wiki: String, now: Instant): Option[RedirectTargets] =
-    read(redirectsPath(wiki), RedirectsKind, wiki) { (readAt, lines) =>
+    read(redirectsPath(wiki), RedirectsKind, wiki) { (stamp, lines) =>
+      val readAt = stamp.readAt
       Option.when(!readAt.isAfter(now) && now.isBefore(readAt.plus(MaxAge))) {
-        val builder = RedirectTargets.builder(readAt)
+        val builder = RedirectTargets.builder(readAt, stamp.source)
         lines.foreach { line =>
           val (id, target) = split(line)
           builder.add(PageId(id.toLong), target)
@@ -50,29 +45,31 @@ final class RedirectStore(folder: Path):
     }.flatten
 
   def saveRedirects(wiki: String, redirects: RedirectTargets): Unit =
-    write(redirectsPath(wiki), RedirectsKind, wiki, redirects.readAt) { line =>
-      redirects.foreach((id, target) => line(s"${id.value.toString}\t$target"))
+    write(redirectsPath(wiki), RedirectsKind, wiki, Stamp(redirects.readAt, redirects.source)) {
+      line =>
+        redirects.foreach((id, target) => line(s"${id.value.toString}\t$target"))
     }
 
   /** The titles resolved for the redirects read at `redirectsReadAt`; empty when none are kept for
     * that list.
     */
-  def loadArticles(wiki: String, redirectsReadAt: Instant): Map[String, Option[Article]] =
-    read(targetsPath(wiki), TargetsKind, wiki) { (readAt, lines) =>
-      Option.when(readAt == redirectsReadAt)(lines.map(articleOf).toMap)
+  def loadArticles(wiki: String, redirectsReadAt: Instant): Map[String, Resolution] =
+    read(targetsPath(wiki), TargetsKind, wiki) { (stamp, lines) =>
+      Option.when(stamp.readAt == redirectsReadAt)(lines.map(resolutionOf).toMap)
     }.flatten.getOrElse(Map.empty)
 
   def saveArticles(
       wiki: String,
       redirectsReadAt: Instant,
-      articles: Map[String, Option[Article]]
+      articles: Map[String, Resolution]
   ): Unit =
-    write(targetsPath(wiki), TargetsKind, wiki, redirectsReadAt) { line =>
-      articles.foreach {
-        case (title, Some(article)) =>
-          line(s"$title\t${article.pageId.value.toString}\t${article.title}")
-        case (title, None) => line(title)
-      }
+    write(targetsPath(wiki), TargetsKind, wiki, Stamp(redirectsReadAt, RedirectSource.Api)) {
+      line =>
+        articles.foreach { (title, resolution) =>
+          val id = resolution.article.fold("")(_.pageId.value.toString)
+          val article = resolution.article.fold("")(_.title)
+          line((Vector(title, id, article) ++ resolution.via).mkString("\t"))
+        }
     }
 
   private def redirectsPath(wiki: String): Path = folder.resolve(s"$wiki$RedirectsExtension")
@@ -80,7 +77,7 @@ final class RedirectStore(folder: Path):
 
   /** `use` of the file's instant and lines when it reads whole as `kind` of `wiki`, else `None`. */
   private def read[A](path: Path, kind: String, wiki: String)(
-      use: (Instant, Vector[String]) => A
+      use: (Stamp, Vector[String]) => A
   ): Option[A] =
     if !Files.exists(path) then None
     else
@@ -99,13 +96,13 @@ final class RedirectStore(folder: Path):
             case None       => None
           for
             header <- Option(in.readLine())
-            readAt <- instantOf(header, kind, wiki)
+            stamp <- stampOf(header, kind, wiki)
             lines <- body(Vector.empty)
-          yield use(readAt, lines)
+          yield use(stamp, lines)
         }
       catch case _: IOException | _: NumberFormatException | _: IllegalArgumentException => None
 
-  private def write(path: Path, kind: String, wiki: String, readAt: Instant)(
+  private def write(path: Path, kind: String, wiki: String, stamp: Stamp)(
       lines: (String => Unit) => Unit
   ): Unit =
     atomically(path) { raw =>
@@ -114,7 +111,10 @@ final class RedirectStore(folder: Path):
       def line(text: String): Unit =
         out.write(text)
         out.write('\n')
-      line(Vector(Magic, kind, Format.toString, wiki, readAt.toString).mkString("\t"))
+      line(
+        Vector(Magic, kind, Format.toString, wiki, stamp.readAt.toString, sourceText(stamp.source))
+          .mkString("\t")
+      )
       lines { text =>
         line(text)
         count.incrementAndGet(): Unit
@@ -138,21 +138,36 @@ object RedirectStore:
   val MaxAge: Duration = Duration.ofDays(1)
 
   /** The folder under the bot's cache that holds the files. */
-  val Folder = "redirects"
+  val Folder: String = "redirects"
 
   private val Magic = "mediawiki4s-redirects"
   private val RedirectsKind = "redirects"
   private val TargetsKind = "targets"
-  private val Format = 1
+  private val Format = 2
+  private val ApiSource = "api"
+  private val DumpSource = "dump-"
   private val EndTag = "end\t"
   private val RedirectsExtension = ".redirects.tsv.gz"
   private val TargetsExtension = ".targets.tsv.gz"
 
-  /** The instant of a header of `kind` and `wiki` in this format. */
-  private def instantOf(header: String, kind: String, wiki: String): Option[Instant] =
+  /** When a list was read, and from where; a list's resolved titles carry its instant. */
+  private final case class Stamp(readAt: Instant, source: RedirectSource)
+
+  private def sourceText(source: RedirectSource): String = source match
+    case RedirectSource.Api       => ApiSource
+    case RedirectSource.Dump(run) => s"$DumpSource${run.toString}"
+
+  /** The stamp of a header of `kind` and `wiki` in this format. */
+  private def stampOf(header: String, kind: String, wiki: String): Option[Stamp] =
     header.split('\t').toVector match
-      case Vector(Magic, `kind`, format, `wiki`, readAt) if format == Format.toString =>
-        try Some(Instant.parse(readAt))
+      case Vector(Magic, `kind`, format, `wiki`, readAt, source) if format == Format.toString =>
+        try
+          val from = source match
+            case ApiSource                           => Some(RedirectSource.Api)
+            case text if text.startsWith(DumpSource) =>
+              Some(RedirectSource.Dump(LocalDate.parse(text.drop(DumpSource.length))))
+            case _ => None
+          from.map(Stamp(Instant.parse(readAt), _))
         catch case _: DateTimeParseException => None
       case _ => None
 
@@ -161,8 +176,12 @@ object RedirectStore:
     if tab < 0 then throw IllegalArgumentException("a line without a tab")
     else (line.take(tab), line.drop(tab + 1))
 
-  private def articleOf(line: String): (String, Option[Article]) =
-    line.split('\t').toVector match
-      case Vector(title)              => title -> None
-      case Vector(title, id, article) => title -> Some(Article(PageId(id.toLong), article))
-      case _ => throw IllegalArgumentException("a line of neither one cell nor three")
+  /** A line of the resolved titles: the title, the article's id and title (both empty for none),
+    * then the titles passed.
+    */
+  private def resolutionOf(line: String): (String, Resolution) =
+    line.split("\t", -1).toVector match
+      case title +: "" +: "" +: via      => title -> Resolution(None, via)
+      case title +: id +: article +: via =>
+        title -> Resolution(Some(Article(PageId(id.toLong), article)), via)
+      case _ => throw IllegalArgumentException("a resolved title without its article's fields")

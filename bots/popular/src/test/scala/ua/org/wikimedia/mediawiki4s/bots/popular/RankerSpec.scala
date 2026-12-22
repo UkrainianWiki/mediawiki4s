@@ -45,12 +45,13 @@ class RankerSpec extends AnyFlatSpec with Matchers:
       redirectsAsked.updateAndGet(_ ++ ids.map(_.value))
       ids.flatMap(id => Redirected.get(id.value).map(id -> _)).toMap
     def redirectTargets(): RedirectTargets =
-      val builder = RedirectTargets.builder(ListedAt)
+      val builder = RedirectTargets.builder(ListedAt, RedirectSource.Api)
       list.foreach((id, target) => builder.add(PageId(id), target))
       builder.result()
-    def articlesAt(titles: Vector[String]): Map[String, Option[Article]] =
+    def redirectChangesSince(since: Instant): RedirectChanges = RedirectChanges.None
+    def resolve(titles: Vector[String]): Map[String, Resolution] =
       titlesAsked.updateAndGet(_ ++ titles)
-      titles.map(title => title -> resolve(title)).toMap
+      titles.map(title => title -> Resolution(resolve(title), Vector.empty)).toMap
     private def resolve(title: String): Option[Article] =
       resolves.getOrElse(
         title,
@@ -192,13 +193,33 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     titles(ranking) shouldBe Vector("New name" -> 130L)
   }
 
-  it should "add the views of an article's redirects, however few, without looking them up" in {
+  it should "add the views of an article's redirects, however few, asking the wiki about each" in {
     val wiki = Wiki(Map(7003L -> "Article 7002"), Map.empty)
     val ranking = Ranker(tally(7001L -> 100, 7002L -> 50, 7003L -> 35), wiki)
       .rank(Selection.AtLeast(80))
     titles(ranking) shouldBe Vector("Article 7001" -> 100, "Article 7002" -> 85)
-    wiki.asked.get should not contain 7003L
+    wiki.asked.get should contain(7003L)
     wiki.redirectsAsked.get.sorted shouldBe Vector(7001L, 7002L)
+  }
+
+  it should "not count a listed redirect the wiki says no longer leads to the article" in {
+    // 7203 was deleted since the list was read (a suppressed deletion is in no log a reader
+    // sees), and 7204 now leads to 7201; the list still leads both to 7202.
+    val wiki = Wiki(
+      Map(7203L -> "Article 7202", 7204L -> "Article 7202"),
+      Map.empty,
+      7203L -> PageNow.Gone,
+      7204L -> PageNow.Redirect(Some(article(7201)))
+    )
+    val ranking = Ranker(tally(7201L -> 100, 7202L -> 50, 7203L -> 35, 7204L -> 20), wiki)
+      .rank(Selection.AtLeast(80))
+    titles(ranking) shouldBe Vector("Article 7201" -> 120)
+  }
+
+  it should "ask about the listed redirects only of articles that reach the last place" in {
+    val wiki = Wiki(Map(8003L -> "Article 8002"), Map.empty)
+    Ranker(tally(8001L -> 100, 8002L -> 10, 8003L -> 1), wiki).rank(Selection.AtLeast(80))
+    wiki.asked.get should not contain 8003L
   }
 
   it should "count a redirect's views once, where the wiki's answer about it leads" in {

@@ -7,6 +7,12 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 /** The [[PageDirectory]] the bot runs on: `directory`'s redirect list and the titles resolved from
   * it kept in `store` for `wiki`, for [[RedirectStore.MaxAge]]; the lookups of pages go to
   * `directory`.
+  *
+  * A kept list is brought up to date with the changes since it was read
+  * ([[PageDirectory.redirectChangesSince]]), and a kept resolution is used only when no change
+  * since touched its title, a title it passed or its article ([[Resolution.touchedBy]]); both are
+  * kept again as of this run. When a change since is hidden from the reader, so that what it
+  * changed is not known, the list is read again and no kept resolution is used.
   */
 final class CachedDirectory(
     directory: PageDirectory,
@@ -15,27 +21,46 @@ final class CachedDirectory(
     now: () => Instant
 ) extends PageDirectory:
 
-  /** The store's list when it has a fresh one, else the wiki's, saved; once per instance. */
+  /** The store's list with the changes since, else the wiki's, saved; once per instance. */
   private lazy val redirects: RedirectTargets =
-    store.loadRedirects(wiki, now()).getOrElse {
-      val read = directory.redirectTargets()
-      store.saveRedirects(wiki, read)
-      read
-    }
+    val at = now()
+    store.loadRedirects(wiki, at) match
+      case Some(kept) =>
+        val changes = directory.redirectChangesSince(kept.readAt)
+        if changes.hidden > 0 then fresh()
+        else
+          val updated = kept.updated(changes, at)
+          val resolved = store
+            .loadArticles(wiki, kept.readAt)
+            .filterNot((title, resolution) => resolution.touchedBy(changes.touched, title))
+          store.saveRedirects(wiki, updated)
+          store.saveArticles(wiki, updated.readAt, resolved)
+          updated
+      case None => fresh()
+
+  private def fresh(): RedirectTargets =
+    val read = directory.redirectTargets()
+    store.saveRedirects(wiki, read)
+    read
 
   def redirectTargets(): RedirectTargets = redirects
 
   /** The titles the store resolved for this redirect list from the store, the rest from the wiki,
     * then all of them saved.
     */
-  def articlesAt(titles: Vector[String]): Map[String, Option[Article]] =
+  def resolve(titles: Vector[String]): Map[String, Resolution] =
     val kept = store.loadArticles(wiki, redirects.readAt)
     val asked = titles.distinct.filterNot(kept.contains)
-    val fresh = if asked.isEmpty then Map.empty else directory.articlesAt(asked)
+    val fresh = if asked.isEmpty then Map.empty else directory.resolve(asked)
     if fresh.nonEmpty then store.saveArticles(wiki, redirects.readAt, kept ++ fresh)
-    titles.map(title => title -> (kept ++ fresh).getOrElse(title, None)).toMap
+    titles
+      .map(title => title -> (kept ++ fresh).getOrElse(title, Resolution(None, Vector.empty)))
+      .toMap
 
   def lookup(ids: Vector[PageId]): Map[PageId, PageNow] = directory.lookup(ids)
 
   def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
     directory.redirectsOf(ids)
+
+  def redirectChangesSince(since: Instant): RedirectChanges =
+    directory.redirectChangesSince(since)

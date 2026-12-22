@@ -121,3 +121,53 @@ only the redirects that lead to the page itself). The owner asked to close that 
   wiki once, then the store; after a day the wiki again; only unresolved titles asked); the notes.
 - The response oracle on the container reads `allredirects` with every field claimed.
 - The 2025 list of the Ukrainian Wikipedia run again and compared with the list verified before.
+
+## Amendments
+
+Made with the owner after the first version of the branch was measured, on 2026-12-22.
+
+- **An optional login:** with credentials in the environment the bot reads as that account
+  (`Sites.reader`), so an account with `apihighlimits` asks for 5,000 redirects a request instead of
+  500; without them it reads anonymously, as before.
+- **The redirect table's dump, with the changes since (replaces "the redirects come from the API"
+  where a dump is recent):** the API's list took most of a 30-minute run anonymously. The bot now
+  reads the newest `redirect` table of the wiki's database dump (`pageviews`' `RedirectDump` over a
+  general reader of MariaDB dumps, `SqlDump`, and `DatabaseDumps`, the run named by the table's feed)
+  when its run started within 29 days (`DumpedRedirects.Reach`; the recent changes keep 30), and
+  the API's list otherwise, or when the dump cannot be read.
+- **Only exact methods (the owner: no approximate speed-ups):** a list read on the dump's day is
+  brought to the wiki's state now by reading every change since that can make or unmake a redirect
+  (`PageDirectory.redirectChangesSince`, a `RedirectChanges`), checked in MediaWiki's source:
+  - pages that are redirects now and were made so or edited since (`rcshow=redirect`,
+    `rctype=edit|new`), each put in with its own title, which leads through it to its target;
+  - edits tagged `mw-removed-redirect`, or `mw-blank` (`ContentHandler::getChangeType` tests
+    blanking first, so a blanked redirect has only that tag; the tags are set for every edit through
+    `PageUpdater`): their pages taken out;
+  - articles created in the article namespace (`rcshow=!redirect`, `rctype=new`): a title only,
+    touched, since a chain that led nowhere may lead to it now;
+  - the deletion log (`delete`, `delete_redir` (a page moved over a redirect deletes it),
+    `delete_redir2`: the page's id, kept as `logpage`, taken out; `restore`: asked), the move log
+    (the old and the new title asked: `suppressredirect` says whether a redirect was left, and the
+    page may have changed since), the import log (an import writes no recent change) and the merge
+    log (each entry's own title asked, which covers both `merge` and `merge-into`); a title asked is
+    read with `prop=info` without following redirects: a redirect is put in, any other page taken
+    out.
+  The pages taken out are removed first, then the redirects put in. A log entry of those kinds whose
+  page is hidden from the reader (`RedirectChanges.hidden`) leaves the change unknown, so the API's
+  list is read instead. A suppressed deletion is logged in the `suppress` log, which an anonymous
+  reader cannot read at all: such a redirect stays in the list.
+- **The guard for what no reader sees:** the ranker asks the wiki about every listed redirect counted
+  toward an article that reaches the last place before it takes the next candidates, so a redirect
+  the list still has and the wiki no longer does adds nothing. A list that misses a change can only
+  add views to an article (a redirect missing from the list keeps its views on its own id, which is
+  looked up in its turn), so asking about these is enough to make the totals exact. This replaces the
+  first version's "a redirect with a handful of views is added without being looked up".
+- **Resolutions keep their path:** a resolved title keeps the titles it passed
+  (`Resolution.via`, from the query engine's new `TitleMap.path`), so the cached directory brings a
+  kept list up to date with the changes since its time and drops every kept resolution whose title,
+  passed title or article a change touched (`Resolution.touchedBy`); with a hidden change it reads
+  the list again and keeps no resolution.
+- **Measured on the Ukrainian Wikipedia's dumps of 2026-12-01:** the page table agreed with the API
+  on 137,586 of 137,677 resolved titles; every one of the 91 others involved a page changed since the
+  dump. Whether to read the page table too (to resolve titles offline) is left until the exact path
+  is measured.

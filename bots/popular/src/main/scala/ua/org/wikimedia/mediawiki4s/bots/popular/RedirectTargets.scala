@@ -9,7 +9,7 @@ import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The redirects of a wiki into its article namespace, each redirect's own id with the title it
-  * names, as read at `readAt`.
+  * names, as read at `readAt` from `source`.
   *
   * Held as arrays: the ids in order, beside each the index of its target in a table of distinct
   * titles, whose UTF-8 bytes lie end to end, so a list of a million redirects is a few objects and
@@ -20,7 +20,8 @@ final class RedirectTargets private (
     targets: Array[Int],
     starts: Array[Int],
     bytes: Array[Byte],
-    val readAt: Instant
+    val readAt: Instant,
+    val source: RedirectSource
 ):
 
   def size: Int = ids.length
@@ -34,6 +35,15 @@ final class RedirectTargets private (
   def foreach(use: (PageId, String) => Unit): Unit =
     ids.indices.foreach(at => use(PageId(ids(at)), title(targets(at))))
 
+  /** This list with `changes` applied, read at `readAt`: the ids `changes.removed` taken out, then
+    * `changes.redirects` put in, each with its own title.
+    */
+  def updated(changes: RedirectChanges, readAt: Instant): RedirectTargets =
+    val builder = RedirectTargets.builder(readAt, source)
+    foreach((id, target) => if !changes.removed.contains(id) then builder.add(id, target))
+    changes.redirects.foreach(page => builder.add(page.pageId, page.title))
+    builder.result()
+
   /** The bytes of the distinct titles, which a spec reads to see a title kept once. */
   private[popular] def titleByteCount: Int = bytes.length
 
@@ -42,10 +52,10 @@ final class RedirectTargets private (
 
 object RedirectTargets:
 
-  def builder(readAt: Instant): Builder = Builder(readAt)
+  def builder(readAt: Instant, source: RedirectSource): Builder = Builder(readAt, source)
 
   /** Collects redirects in any order; a later redirect of an id already added replaces it. */
-  final class Builder private[RedirectTargets] (readAt: Instant):
+  final class Builder private[RedirectTargets] (readAt: Instant, source: RedirectSource):
     private val ids = mutable.ArrayBuilder.make[Long]
     private val targets = mutable.ArrayBuilder.make[Int]
     private val indexOf = mutable.HashMap.empty[String, Int]
@@ -70,5 +80,6 @@ object RedirectTargets:
         kept.map(at => allTargets(order(at))).toArray,
         starts,
         encoded.toArray.flatten,
-        readAt
+        readAt,
+        source
       )

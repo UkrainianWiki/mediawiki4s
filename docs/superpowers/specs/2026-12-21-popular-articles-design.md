@@ -55,16 +55,20 @@ reader came through a redirect, so summing by id merges redirects and renames.
   by pull request), an operator's file added for one run, and a flag that leaves the wiki's list
   out.
 - `bots/popular` (package `bots.popular`): the period as whole months and single days, `Ranker` over
-  a `PageDirectory` port, the report, the command line. It reads only: no login, no edits.
+  a `PageDirectory` port, the report, the command line. It reads only: no edits, and a login only when
+  credentials are set, to read with an account's limits (`Sites.reader`).
 - **Ranked by human views** (`user`), with all traffic (`all-agents`, the page and its redirects, as
   the published list counts) in a second column on request.
 - Views without a page id go to the page that has the same title in the same file; the rest (special
   pages, files) are reported as a sum.
 - A page that is now a redirect gives its views to its target; a page deleted since is listed, not
-  dropped silently. Candidates are resolved down to half of the last place's views, and the
-  views of every found article's redirects (`prop=redirects`) are added however few, so an article
-  split between itself and a redirect that leads to it is never missed; one split between three ids
-  or more, each under half of the last place, or reached through a double redirect, can be.
+  dropped silently. The wiki's redirects into the article namespace are read with their targets
+  first (from the redirect table's dump with every change since applied, else `list=allredirects`;
+  kept for a day), every viewed redirect joins the article its target is today, chains followed,
+  the candidates are resolved down to the last place's views, and every listed redirect counted
+  toward an article that reaches it is asked of the wiki, so no article split between any number of
+  ids is missed and none keeps a redirect it no longer has
+  ([the design of that](2026-12-22-popular-exact-redirects-design.md)).
 - **Technical traffic is a person's decision:** the tool shows the mobile share and flags one under
   5% or over 95%; an exclusion file takes titles with reasons, and the report lists them.
 - At most three connections to the dumps, the site's limit; the User-Agent must carry a contact.

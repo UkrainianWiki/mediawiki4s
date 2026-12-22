@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import java.nio.file.Path
-import java.time.LocalDate
+import java.time.{Instant, LocalDate}
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -117,6 +117,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
     notes(165, MobileFlag.Default) shouldBe Vector(
       "xx.wiki, 2026-01-01 to 2026-02-01: 2 articles, ranked by readers' views",
       "check: the dumps' 165 views are the REST API's total",
+      "redirects read 1970-01-01T00:00:00Z from the wiki's API",
       "look at: Two (0% mobile), perhaps not readers",
       "list: 2 of 2 articles (0 left out, 0 spare unused)"
     )
@@ -133,4 +134,35 @@ class RunSpec extends AnyFlatSpec with Matchers:
       "left out: One, 100 views, excluded: technical",
       "list: 1 of 1 articles (1 left out, 0 spare unused)"
     )
+  }
+
+  they should "say which ids an article's views came from, and when the redirects were read" in {
+    def part(id: Long, views: Long) = Part(PageId(id), s"Read as ${id.toString}", views)
+    def row(id: Long, views: Long) =
+      Ranked(Article(PageId(id), s"Article ${id.toString}"), Views(views, 0), None)
+    val rows = Vector(row(30, 1050), row(10, 120), row(20, 100))
+    val ranking = Ranking(
+      rows,
+      Vector.empty,
+      Map(
+        PageId(10) -> Combined(Vector(part(10, 40), part(11, 40), part(12, 40)), 0),
+        PageId(30) -> Combined(part(30, 50) +: (2001L to 2009L).map(part(_, 1)).toVector, 991)
+      ),
+      Instant.parse("2026-01-02T03:04:05Z"),
+      RedirectSource.Dump(LocalDate.of(2026, 1, 1))
+    )
+    val counted = Report("xx.wiki", options.from, options.to, ranking, 1270, 1270)
+    val lines = Render.notes(
+      counted,
+      Review(rows, Vector.empty, Selection.Top(3)),
+      Selection.Top(3),
+      MobileFlag(0, 100)
+    )
+    lines.slice(2, 5) shouldBe Vector(
+      "redirects read 2026-01-02T03:04:05Z: the dump of 2026-01-01 and the recent changes since",
+      "combined: Article 30 = Read as 30 50 + " +
+        (2001 to 2009).map(id => s"Read as ${id.toString} 1").mkString(" + ") + " + 991 more",
+      "combined: Article 10 = Read as 10 40 + Read as 11 40 + Read as 12 40"
+    )
+    lines.filter(_.startsWith("combined:")).size shouldBe 2
   }

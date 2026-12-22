@@ -3,9 +3,11 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 import java.time.Instant
 
 /** A fake wiki's part of [[PageDirectory]] for specs that need no redirect list: none, and no title
-  * leads to an article.
+  * leads to an article, and nothing changed since any instant.
   */
 trait NoRedirectList extends PageDirectory:
-  def redirectTargets(): RedirectTargets = RedirectTargets.builder(Instant.EPOCH).result()
-  def articlesAt(titles: Vector[String]): Map[String, Option[Article]] =
-    titles.map(_ -> None).toMap
+  def redirectTargets(): RedirectTargets =
+    RedirectTargets.builder(Instant.EPOCH, RedirectSource.Api).result()
+  def resolve(titles: Vector[String]): Map[String, Resolution] =
+    titles.map(_ -> Resolution(None, Vector.empty)).toMap
+  def redirectChangesSince(since: Instant): RedirectChanges = RedirectChanges.None
