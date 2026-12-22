@@ -188,6 +188,22 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
       Path.of(sys.props("user.home"), ".cache", "mediawiki4s", "pageviews")
   }
 
+  it should "ignore a file with more rows than its header counts, also of one page" in inFolder {
+    folder =>
+      val saved = folder.resolve("xx.wiki").resolve("pageviews-202601-user.counts-2.tsv.gz")
+      Files.createDirectories(saved.getParent)
+      def write(text: String): Unit =
+        val gzip = GZIPOutputStream(Files.newOutputStream(saved))
+        try gzip.write(text.getBytes(UTF_8))
+        finally gzip.close()
+      val store = SliceStore(folder)
+      write("counts-2\tv1\t1\t0\n1\t10\t0\tA\n")
+      store.load(counts.wiki, counts.file, "v1").map(_.pages.toVector) shouldBe
+        Some(Vector(PageViews(1, "A", Views(10, 0))))
+      write("counts-2\tv1\t1\t0\n1\t10\t0\tA\n1\t10\t0\tA\n")
+      store.load(counts.wiki, counts.file, "v1") shouldBe None
+  }
+
   "SliceStore" should "ignore a damaged file" in inFolder { folder =>
     val store = SliceStore(folder)
     store.save(counts)

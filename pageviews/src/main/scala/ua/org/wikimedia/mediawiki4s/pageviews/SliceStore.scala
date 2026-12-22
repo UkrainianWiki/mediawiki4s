@@ -138,17 +138,17 @@ final class SliceStore(folder: Path):
       Iterator.continually(in.readLine()).takeWhile(_ != null) // scalafix:ok DisableSyntax.null
     lines.nextOption().map(_.split('\t')) match
       case Some(Array(Format, `version`, size, unattributed)) =>
-        val pages =
-          try
-            val table = PageTable.Builder()
-            lines.foreach(line => addPage(table, line))
-            Some(table.result())
+        val table = PageTable.Builder()
+        // The rows read are checked against the header, not the pages they make: two rows of one
+        // page would make one, and the file would pass with that page's views counted twice.
+        val rows =
+          try Some(lines.foldLeft(0)((read, line) => { addPage(table, line); read + 1 }))
           catch case _: NumberFormatException => None
         for
-          read <- pages
-          count <- size.toIntOption if count == read.size
+          read <- rows
+          count <- size.toIntOption if count == read
           lost <- unattributed.toLongOption
-        yield SliceCounts(wiki, file, version, read, lost)
+        yield SliceCounts(wiki, file, version, table.result(), lost)
       case _ => None
 
   /** Adds a row `id desktop mobile title` to `table`, read without cutting the line into strings
