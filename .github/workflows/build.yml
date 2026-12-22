@@ -49,6 +49,11 @@ jobs:
         run: sbt -Dsbt.color=false "scalafixAll --check"
       - name: Test
         run: sbt -Dsbt.color=false test
+      # The popular bot's one jar builds and starts (bots/popular/README.md)
+      - name: Bot jar
+        run: |
+          sbt -Dsbt.color=false botsPopular/assembly
+          java -jar bots/popular/target/mediawiki4s-popular.jar --help > /dev/null
 
   # The binary (MiMa) and TASTy (TASTy-MiMa) compatibility of every published artifact with the last
   # release (docs/compatibility.md). Until a baseline is set in build.sbt both checks pass without

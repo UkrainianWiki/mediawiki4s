@@ -421,8 +421,27 @@ lazy val botsPopular = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.Main"),
     run / fork := true,
-    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
+    // One jar to run the bot with `java -jar` (sbt botsPopular/assembly); CI's test runs the tests.
+    assembly / assemblyJarName := "mediawiki4s-popular.jar",
+    assembly / assemblyOutputPath := target.value / (assembly / assemblyJarName).value,
+    assembly / mainClass := (Compile / mainClass).value,
+    assembly / test := {},
+    assembly / assemblyMergeStrategy := {
+      case PathList("module-info.class")                            => MergeStrategy.discard
+      case PathList("META-INF", "versions", _, "module-info.class") => MergeStrategy.discard
+      case PathList("META-INF", "services", _*) => MergeStrategy.filterDistinctLines
+      case PathList(path @ _*) if LicenceFiles.contains(path.last.toUpperCase) =>
+        MergeStrategy.rename
+      case other =>
+        val default = (assembly / assemblyMergeStrategy).value
+        default(other)
+    }
   )
+
+/** The libraries' licence files, kept apart in the bot's jar (each renamed after its library). */
+lazy val LicenceFiles =
+  Set("LICENSE", "LICENSE.TXT", "LICENSE.MD", "NOTICE", "NOTICE.TXT", "NOTICE.MD", "COPYING")
 
 lazy val bots = project
   .in(file("bots"))
