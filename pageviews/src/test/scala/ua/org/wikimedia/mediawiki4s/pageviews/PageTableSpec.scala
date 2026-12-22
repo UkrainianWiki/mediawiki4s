@@ -34,7 +34,7 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
     )
     tied.mostViewed shouldBe Seq(2L, 8L, 9L)
     table.mostViewed shouldBe Seq(3L, 5L, 9L)
-    table.toVector.map(_.pageId) shouldBe Vector(3L, 5L, 9L)
+    table.toVector.map(_.pageId) shouldBe Vector(PageId(3), PageId(5), PageId(9))
   }
 
   it should "give the most viewed pages, as many as asked and as there are" in {

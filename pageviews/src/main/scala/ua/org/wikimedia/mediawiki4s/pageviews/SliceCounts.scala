@@ -41,7 +41,7 @@ object SliceCounts:
   /** A row: `wiki title [page id] access total hourly`. Rows without an id have `null` there or, in
     * some files, no such column (the dumps' readme).
     */
-  private[pageviews] final case class Row(title: String, pageId: Option[Long], views: Views)
+  private[pageviews] final case class Row(title: String, pageId: Option[PageId], views: Views)
 
   private[pageviews] object Row:
     private val Desktop = "desktop"
@@ -96,7 +96,7 @@ object SliceCounts:
       * large for a `Long`. Checked before it is parsed: rows without an id are many, and an
       * exception for each would cost more than the row.
       */
-    private def id(line: String, from: Int, to: Int): Option[Long] =
+    private def id(line: String, from: Int, to: Int): Option[PageId] =
       val signed = from < to && (line.charAt(from) == '+' || line.charAt(from) == '-')
       val digits = if signed then from + 1 else from
       val whole =
@@ -105,7 +105,7 @@ object SliceCounts:
         )
       if !whole then None
       else
-        try Some(parseLong(line, from, to, Decimal))
+        try Some(PageId(parseLong(line, from, to, Decimal)))
         catch case _: NumberFormatException => None
 
     private def malformed(line: String): Nothing =
@@ -114,7 +114,7 @@ object SliceCounts:
   /** The title of rows whose title was not recorded. */
   private val NoTitle = "-"
 
-  private final case class Named(pageId: Long, title: String)
+  private final case class Named(pageId: PageId, title: String)
 
   /** Sums rows by page id. */
   private[pageviews] final class Collector:
@@ -132,23 +132,23 @@ object SliceCounts:
     def result(wiki: String, file: DumpFile, version: String): SliceCounts =
       val owners = mutable.HashMap.empty[String, PageViews]
       named.foreach { case (Named(id, title), views) =>
-        val one = PageViews(PageId(id), title, views)
+        val one = PageViews(id, title, views)
         if title != NoTitle && owners.get(title).forall(better(one, _)) then
           owners.update(title, one)
       }
       val lost = unnamed.iterator.map { case (title, views) =>
         owners.get(title) match
           case Some(owner) =>
-            add(named, Named(owner.pageId.value, title), views)
+            add(named, Named(owner.pageId, title), views)
             0L
           case None => views.total
       }.sum
       val sums = mutable.LongMap.empty[Views]
       val best = mutable.LongMap.empty[PageViews]
       named.foreach { case (Named(id, title), views) =>
-        val one = PageViews(PageId(id), title, views)
-        sums.update(id, sums.getOrElse(id, Views.Zero) + views)
-        if best.get(id).forall(better(one, _)) then best.update(id, one)
+        val one = PageViews(id, title, views)
+        sums.update(id.value, sums.getOrElse(id.value, Views.Zero) + views)
+        if best.get(id.value).forall(better(one, _)) then best.update(id.value, one)
       }
       val pages = PageTable.Builder()
       best.valuesIterator.foreach(p => pages.add(p.pageId, p.title, sums(p.pageId.value)))

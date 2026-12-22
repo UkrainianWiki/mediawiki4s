@@ -46,7 +46,7 @@ class MapBenchmark:
   def sum(): Int =
     val sums = Sums(map)
     rows.ids.indices.foreach { row =>
-      sums.add(rows.ids(row), rows.titles(row), rows.desktop(row), rows.mobile(row))
+      sums.add(PageId(rows.ids(row)), rows.titles(row), rows.desktop(row), rows.mobile(row))
     }
     sums.pages
 
@@ -81,7 +81,7 @@ object KeyedRows:
 
 /** Views summed by page id and title. */
 trait Sums:
-  def add(id: Long, title: String, onDesktop: Long, onMobile: Long): Unit
+  def add(id: PageId, title: String, onDesktop: Long, onMobile: Long): Unit
   def pages: Int
 
 object Sums:
@@ -90,19 +90,19 @@ object Sums:
     case "java-pairs"  => JavaPairs()
     case other         => Indexed(IdIndex(other))
 
-  private final case class Key(id: Long, title: String)
+  private final case class Key(id: PageId, title: String)
 
   /** The collector today: one map keyed by the id and title, of immutable views. */
   private final class ScalaPairs extends Sums:
     private val sums = mutable.HashMap.empty[Key, Views]
-    def add(id: Long, title: String, onDesktop: Long, onMobile: Long): Unit =
+    def add(id: PageId, title: String, onDesktop: Long, onMobile: Long): Unit =
       val key = Key(id, title)
       sums.update(key, sums.getOrElse(key, Views.Zero) + Views(onDesktop, onMobile))
     def pages: Int = sums.size
 
   private final class JavaPairs extends Sums:
     private val sums = JavaHashMap[Key, Views]()
-    def add(id: Long, title: String, onDesktop: Long, onMobile: Long): Unit =
+    def add(id: PageId, title: String, onDesktop: Long, onMobile: Long): Unit =
       sums.merge(Key(id, title), Views(onDesktop, onMobile), _ + _): Unit
     def pages: Int = sums.size
 
@@ -115,7 +115,7 @@ object Sums:
     private val mobile = LongColumn()
     private val others = mutable.HashMap.empty[Key, Int]
 
-    def add(id: Long, title: String, onDesktop: Long, onMobile: Long): Unit =
+    def add(id: PageId, title: String, onDesktop: Long, onMobile: Long): Unit =
       val found = index.rowOf(id)
       val row =
         if found < 0 then
@@ -134,8 +134,8 @@ object Sums:
 
 /** Page ids to rows; `rowOf` gives -1 for an id not put. */
 trait IdIndex:
-  def rowOf(id: Long): Int
-  def put(id: Long, row: Int): Unit
+  def rowOf(id: PageId): Int
+  def put(id: PageId, row: Int): Unit
 
 object IdIndex:
   private val Absent = -1
@@ -144,29 +144,29 @@ object IdIndex:
     case "scala-longmap" =>
       new IdIndex:
         private val rows = mutable.LongMap.empty[Int]
-        def rowOf(id: Long): Int = rows.getOrElse(id, Absent)
-        def put(id: Long, row: Int): Unit = rows.update(id, row)
+        def rowOf(id: PageId): Int = rows.getOrElse(id.value, Absent)
+        def put(id: PageId, row: Int): Unit = rows.update(id.value, row)
     case "java-boxed" =>
       new IdIndex:
         private val rows = JavaHashMap[Long, Int]()
-        def rowOf(id: Long): Int = rows.getOrDefault(id, Absent)
-        def put(id: Long, row: Int): Unit = rows.put(id, row): Unit
+        def rowOf(id: PageId): Int = rows.getOrDefault(id.value, Absent)
+        def put(id: PageId, row: Int): Unit = rows.put(id.value, row): Unit
     case "eclipse" =>
       new IdIndex:
         private val rows = EclipseLongIntMap()
-        def rowOf(id: Long): Int = rows.getIfAbsent(id, Absent)
-        def put(id: Long, row: Int): Unit = rows.put(id, row)
+        def rowOf(id: PageId): Int = rows.getIfAbsent(id.value, Absent)
+        def put(id: PageId, row: Int): Unit = rows.put(id.value, row)
     case "fastutil" =>
       new IdIndex:
         private val rows = Long2IntOpenHashMap()
         rows.defaultReturnValue(Absent)
-        def rowOf(id: Long): Int = rows.get(id)
-        def put(id: Long, row: Int): Unit = rows.put(id, row): Unit
+        def rowOf(id: PageId): Int = rows.get(id.value)
+        def put(id: PageId, row: Int): Unit = rows.put(id.value, row): Unit
     case "hppc" =>
       new IdIndex:
         private val rows = HppcLongIntMap()
-        def rowOf(id: Long): Int = rows.getOrDefault(id, Absent)
-        def put(id: Long, row: Int): Unit = rows.put(id, row): Unit
+        def rowOf(id: PageId): Int = rows.getOrDefault(id.value, Absent)
+        def put(id: PageId, row: Int): Unit = rows.put(id.value, row): Unit
     case "handwritten" => OpenIndex()
     case other         => throw IllegalArgumentException(s"no map $other")
 
@@ -176,15 +176,15 @@ object IdIndex:
 final class OpenIndex extends IdIndex:
   private val table = Array(OpenIndex.Table(OpenIndex.Start))
 
-  def rowOf(id: Long): Int =
+  def rowOf(id: PageId): Int =
     val current = table(0)
-    current.rows(current.slotOf(id))
+    current.rows(current.slotOf(id.value))
 
-  def put(id: Long, row: Int): Unit =
+  def put(id: PageId, row: Int): Unit =
     val current = table(0)
-    val slot = current.slotOf(id)
+    val slot = current.slotOf(id.value)
     if current.rows(slot) < 0 then current.size(0) += 1
-    current.keys(slot) = id
+    current.keys(slot) = id.value
     current.rows(slot) = row
     if current.size(0) * OpenIndex.Fill > current.keys.length then table(0) = current.doubled
 
