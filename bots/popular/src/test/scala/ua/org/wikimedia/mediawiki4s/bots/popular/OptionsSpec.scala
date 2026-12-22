@@ -26,9 +26,10 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         LocalDate.of(2025, 1, 1),
         LocalDate.of(2025, 12, 31),
         Selection.Top(50),
+        spare = 50,
         allTraffic = false,
-        exclusions = None,
-        wikiExclusions = true,
+        review = None,
+        reviewOut = None,
         MobileFlag.Default,
         Format.Text,
         out = None,
@@ -41,7 +42,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
 
   it should "read every option" in {
     val args = "--wiki xx.wikibooks --from 2026-02-24 --to 2026-05-24 --min-views 10000 " +
-      "--all-traffic --exclude out.txt --no-default-exclusions --flag-mobile-below 10 " +
+      "--all-traffic --review r.tsv --review-out r.tsv --flag-mobile-below 10 " +
       "--flag-mobile-above 90 --format wiki --out list.txt --cache here --connections 2"
     parse(args.split(' ')*) shouldBe Right(
       Options(
@@ -49,9 +50,10 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         LocalDate.of(2026, 2, 24),
         LocalDate.of(2026, 5, 24),
         Selection.AtLeast(10000),
+        spare = 0,
         allTraffic = true,
-        Some(Path.of("out.txt")),
-        wikiExclusions = false,
+        Some(Path.of("r.tsv")),
+        Some(Path.of("r.tsv")),
         MobileFlag(10, 90),
         Format.Wiki,
         Some(Path.of("list.txt")),
@@ -78,12 +80,12 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read the cards' options" in {
-    parse("--year", "2025", "--cards", "out", "--names", "n.tsv", "--bar-width", "600")
+    parse("--year", "2025", "--cards", "out", "--bar-width", "600")
       .map(_.cards) shouldBe Right(
-      Some(CardOptions(Path.of("out"), Some(Path.of("n.tsv")), Some(600), CardSvg.DefaultRows))
+      Some(CardOptions(Path.of("out"), Some(600), CardSvg.DefaultRows))
     )
     parse("--year", "2025", "--cards", "out", "--card-rows", "5").map(_.cards) shouldBe Right(
-      Some(CardOptions(Path.of("out"), None, None, 5))
+      Some(CardOptions(Path.of("out"), None, 5))
     )
   }
 
@@ -108,6 +110,34 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
       true
   }
 
+  it should "read the spare rows" in {
+    parse("--year", "2025", "--top", "10", "--spare", "0").map(_.counted) shouldBe
+      Right(Selection.Top(10))
+    parse("--year", "2025", "--top", "10", "--spare", "5").map(_.counted) shouldBe
+      Right(Selection.Top(15))
+    parse("--year", "2025", "--min-views", "10").map(_.counted) shouldBe
+      Right(Selection.AtLeast(10))
+  }
+
+  it should "refuse spare rows below 0 or beside --min-views" in {
+    refused("--year", "2025", "--spare", "-1") should include("--spare is at least 0")
+    refused("--year", "2025", "--min-views", "10", "--spare", "5") should
+      include("--spare goes with --top")
+  }
+
+  it should "refuse the options the review table replaced" in {
+    refused("--year", "2025", "--exclude", "x.tsv") should include("--exclude")
+    refused("--year", "2025", "--names", "n.tsv") should include("--names")
+    refused("--year", "2025", "--no-default-exclusions") should include("--no-default-exclusions")
+  }
+
+  it should "write the list, the table and the cards to different files" in {
+    val apart = "--out, --review-out and the cards' files are all different"
+    refused("--year", "2025", "--out", "t.tsv", "--review-out", "t.tsv") should include(apart)
+    refused("--year", "2025", "--cards", "d", "--review-out", "d/cards.csv") should include(apart)
+    parse("--year", "2025", "--review", "t.tsv", "--review-out", "t.tsv").isRight shouldBe true
+  }
+
   it should "refuse a list written where a card goes" in {
     refused("--year", "2025", "--cards", "out", "--out", "out/blue-square.svg") should
       include("--out")
@@ -117,10 +147,9 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse the cards' options without --cards" in {
-    refused("--year", "2025", "--names", "n.tsv") should include(
-      "--names, --bar-width and --card-rows need --cards"
+    refused("--year", "2025", "--bar-width", "600") should include(
+      "--bar-width and --card-rows need --cards"
     )
-    refused("--year", "2025", "--bar-width", "600") should include("need --cards")
     refused("--year", "2025", "--cards", "out", "--bar-width", "0") should
       include("--bar-width is at least 1")
   }

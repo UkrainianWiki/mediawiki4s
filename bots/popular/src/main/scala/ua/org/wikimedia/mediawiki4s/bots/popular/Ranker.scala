@@ -18,7 +18,7 @@ import ua.org.wikimedia.mediawiki4s.pageviews.Views
   * wiki was asked about itself goes where that answer leads, before a redirect listed under an
   * article.
   */
-final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[String, String]):
+final class Ranker(tally: Tally, directory: PageDirectory):
   import Ranker.*
 
   private val order =
@@ -33,7 +33,7 @@ final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[Strin
         redirects: Map[Long, Vector[Long]]
     ): Ranking =
       val articles = merged(known, current, redirects)
-      val floor = lastViews(selection, articles.filterNot(isExcluded))
+      val floor = lastViews(selection, articles)
       val next = order
         .slice(taken, taken + Step)
         .takeWhile(id => floor.forall(viewsOf(id).total * Parts >= _))
@@ -117,29 +117,22 @@ final class Ranker(tally: Tally, directory: PageDirectory, exclusions: Map[Strin
       .toVector
       .sortBy(r => (-r.views.total, r.article.pageId))
 
-  private def isExcluded(row: Ranked): Boolean = exclusions.contains(row.article.title)
-
   private def result(
       selection: Selection,
       articles: Vector[Ranked],
       known: Map[Long, PageNow]
   ): Ranking =
-    val kept = articles.filterNot(isExcluded)
     val rows = selection match
-      case Selection.Top(count)     => kept.take(count)
-      case Selection.AtLeast(views) => kept.takeWhile(_.views.total >= views)
-    val floor = lastViews(selection, kept).getOrElse(0L)
-    val excluded = articles.filter(_.views.total >= floor).flatMap { row =>
-      val title = row.article.title
-      exclusions.get(title).map(why => LeftOut(title, row.views.total, Reason.Excluded(why)))
-    }
+      case Selection.Top(count)     => articles.take(count)
+      case Selection.AtLeast(views) => articles.takeWhile(_.views.total >= views)
+    val floor = lastViews(selection, articles).getOrElse(0L)
     val deleted = known
       .collect { case (id, PageNow.Gone) => tally.pages(id) }
       .filter(_.views.total >= floor)
       .map(p => LeftOut(p.title.replace('_', ' '), p.views.total, Reason.Deleted))
-    val leftOut = (excluded ++ deleted).sortBy(out => (-out.views, out.title))
-    val unused = exclusions.keySet -- excluded.map(_.title)
-    Ranking(rows, leftOut, unused.toVector.sorted)
+      .toVector
+      .sortBy(out => (-out.views, out.title))
+    Ranking(rows, deleted)
 
 private object Ranker:
   /** Ids looked up before the list is judged again. */

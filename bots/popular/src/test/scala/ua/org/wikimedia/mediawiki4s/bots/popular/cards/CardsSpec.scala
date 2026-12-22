@@ -26,7 +26,6 @@ class CardsSpec extends AnyFlatSpec with Matchers:
         Vector.tabulate(rows)(i =>
           Ranked(Article(i + 1L, s"Стаття ${i + 1}"), Views(1000L - i, 2000L - i), None)
         ),
-        Vector.empty,
         Vector.empty
       ),
       1,

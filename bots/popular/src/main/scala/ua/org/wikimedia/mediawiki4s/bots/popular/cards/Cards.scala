@@ -17,7 +17,7 @@ final class CardsFailure(message: String, cause: Option[Throwable])
 /** The files written, and the names some card had to cut. */
 final case class Written(files: Vector[Path], cut: Vector[String])
 
-/** Writes a report's top 10 as the four cards and the sheet. */
+/** Writes a list's first rows as the four cards and the sheet. */
 object Cards:
 
   /** The logos' thumbnails are asked this wide: twice the widest slot. */

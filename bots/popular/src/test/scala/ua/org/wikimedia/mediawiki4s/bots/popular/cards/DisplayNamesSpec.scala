@@ -42,40 +42,33 @@ class DisplayNamesSpec extends AnyFlatSpec with Matchers:
     labels()(Vector.empty) shouldBe Map.empty
   }
 
-  "names" should "take the operator's name, else the label, else the title" in {
+  "names" should "take the label, else the title" in {
     val source = new NameSource:
       def labels(titles: Vector[String]): Map[String, String] =
         Map("A" -> "Label A", "B" -> "Label B")
-    DisplayNames.names(Vector("A", "B", "C"), source, Map("B" -> "Mine"), "en").map(_.name) shouldBe
-      Vector("Label A", "Mine", "C")
+    DisplayNames.names(Vector("A", "B", "C"), source, "en").map(_.name) shouldBe
+      Vector("Label A", "Label B", "C")
   }
 
-  it should "shorten a person's label or title but never the operator's name" in {
+  it should "shorten a person's label or title" in {
     val source = new NameSource:
       def labels(titles: Vector[String]) =
         Map("Шевченко Тарас Григорович" -> "Шевченко Тарас Григорович")
     DisplayNames.names(
-      Vector("Шевченко Тарас Григорович", "Усик Олександр Олександрович", "Гіга Степан Петрович"),
+      Vector("Шевченко Тарас Григорович", "Усик Олександр Олександрович"),
       source,
-      Map("Гіга Степан Петрович" -> "Степан Петрович Гіга"),
       "uk"
     ) shouldBe Vector(
       DisplayName("Тарас Шевченко", Some("Шевченко Тарас Григорович")),
-      DisplayName("Олександр Усик", Some("Усик Олександр Олександрович")),
-      DisplayName("Степан Петрович Гіга", None)
+      DisplayName("Олександр Усик", Some("Усик Олександр Олександрович"))
     )
   }
 
   it should "start a label with a capital, as a title does" in {
     val source = new NameSource:
       def labels(titles: Vector[String]) = Map("Українська мова" -> "українська мова")
-    DisplayNames.names(Vector("Українська мова"), source, Map.empty, "uk").map(_.name) shouldBe
+    DisplayNames.names(Vector("Українська мова"), source, "uk").map(_.name) shouldBe
       Vector("Українська мова")
-  }
-
-  "read" should "read a title, a tab and a name, skipping comments" in {
-    DisplayNames.read(Vector("# a comment", "", "Довга_Назва\tКоротка", "Bad line")) shouldBe
-      Map("Довга Назва" -> "Коротка")
   }
 
   "SiteId" should "name the wiki as Wikidata's sitelinks do" in {

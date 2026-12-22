@@ -54,27 +54,18 @@ trait ViewSource:
 /** An article of the list; `allTraffic` when it was asked for. */
 final case class Ranked(article: Article, views: Views, allTraffic: Option[Long])
 
-/** Titles to leave out, each with its reason: the list kept for the wiki and the operator's file,
-  * whose reason wins for a title in both.
+/** Why a page with enough views is not in the list: the review table left it out, or it was deleted
+  * since.
   */
-final case class Exclusions(wiki: Map[String, String], operator: Map[String, String]):
-  def all: Map[String, String] = wiki ++ operator
-
-/** Why a page with enough views is not in the list. */
 enum Reason:
   case Excluded(why: String)
   case Deleted
 
 final case class LeftOut(title: String, views: Long, reason: Reason)
 
-/** @param unusedExclusions
-  *   excluded titles that no page of the list had: a typing error, or an article too little read
+/** The counted articles, most read first, and the pages with as many views that were deleted since.
   */
-final case class Ranking(
-    rows: Vector[Ranked],
-    leftOut: Vector[LeftOut],
-    unusedExclusions: Vector[String]
-)
+final case class Ranking(rows: Vector[Ranked], deleted: Vector[LeftOut])
 
 /** The result of a run.
   *

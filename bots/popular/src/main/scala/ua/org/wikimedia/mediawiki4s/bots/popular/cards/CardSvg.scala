@@ -253,7 +253,7 @@ object CardSvg:
       .zip(widths)
       .map((row, width) => (rowText(row, card, width, look, shape, measure), width))
 
-  /** The names a card shows cut, to be given shorter (`--names`). */
+  /** The names a card shows cut, to be given shorter (the review table's `card_name`). */
   def cut(card: Card, look: Look, shape: Shape, measure: Measure): Vector[String] =
     card.rows.zip(laidOut(card, look, shape, measure)).collect {
       case (row, (text, _)) if words(text.lines.mkString(" ")) != words(row.name) => row.name
