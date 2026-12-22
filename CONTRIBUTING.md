@@ -506,6 +506,24 @@ scripts/version-scan.sh all [{version}…]         # request, response, report a
 - **A full run takes about 2 hours:** the request layer 22 × about 3.5 min, the response layer 7 × about 6 min, the report under a minute; about 2.5 hours on a machine without the images (21 pulls of about 250 MB and the 1.48 build of 10 to 20 min). A version whose install fails gets `up-failed.txt` and the run goes on with the next.
 - **The census** (`docs/version-scan/census.md`) is no part of the tool: it is refreshed by hand, with one read-only request per site and the project's User-Agent, and copied into each report verbatim. The report's "Conclusions" section is written empty: the conclusions are a person's.
 
+## Benchmarks
+
+`benchmarks/` holds JMH benchmarks (sbt-jmh) of the page views' hot paths: a dump row's parsing,
+against the `split` parser it replaced, and the tally's `PageTable` built, merged and ranked. They
+run on rows made up from a fixed seed, so they need no cache and no network. They are local and on
+demand: CI's `build` job compiles and checks their sources with the rest of the build, but no job
+runs them, since a shared runner's timings are not steady enough to judge a change by.
+
+```bash
+sbt "benchmarks/Jmh/run"                           # every benchmark, about a minute and a half
+sbt "benchmarks/Jmh/run -i 10 RowParseBenchmark"   # one class, with more measured iterations
+```
+
+Run them on an otherwise idle machine, one run at a time, and compare a change with the commit
+before it on the same machine. Quote a score with its error and the JDK that JMH prints, and give a
+document's numbers their date and machine, as the popular bot's
+[desktop design](docs/superpowers/specs/2026-12-22-popular-desktop-design.md) does.
+
 ## Private strings
 
 Commits must not carry personal data or local paths: names of people, account names, personal
