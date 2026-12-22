@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
 import java.io.*
+import java.lang.Long.parseLong
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
 import java.nio.file.{Files, Path}
@@ -137,22 +138,35 @@ final class SliceStore(folder: Path):
       Iterator.continually(in.readLine()).takeWhile(_ != null) // scalafix:ok DisableSyntax.null
     lines.nextOption().map(_.split('\t')) match
       case Some(Array(Format, `version`, size, unattributed)) =>
-        val pages = lines.flatMap(page).toVector
+        val table = PageTable.Builder()
+        // The rows read are checked against the header, not the pages they make: two rows of one
+        // page would make one, and the file would pass with that page's views counted twice.
+        val rows =
+          try Some(lines.foldLeft(0)((read, line) => { addPage(table, line); read + 1 }))
+          catch case _: NumberFormatException => None
         for
-          count <- size.toIntOption if count == pages.size
+          read <- rows
+          count <- size.toIntOption if count == read
           lost <- unattributed.toLongOption
-        yield SliceCounts(wiki, file, version, pages, lost)
+        yield SliceCounts(wiki, file, version, table.result(), lost)
       case _ => None
 
-  private def page(line: String): Option[PageViews] =
-    line.split("\t", Columns) match
-      case Array(id, desktop, mobile, title) =>
-        for
-          pageId <- id.toLongOption
-          onDesktop <- desktop.toLongOption
-          onMobile <- mobile.toLongOption
-        yield PageViews(pageId, title, Views(onDesktop, onMobile))
-      case _ => None
+  /** Adds a row `id desktop mobile title` to `table`, read without cutting the line into strings
+    * but the title: the counts of a year are tens of millions of rows. A row that does not read
+    * throws `NumberFormatException`.
+    */
+  private def addPage(table: PageTable.Builder, line: String): Unit =
+    val first = line.indexOf(Tab)
+    val second = line.indexOf(Tab, first + 1)
+    val third = line.indexOf(Tab, second + 1)
+    if first < 0 || second < 0 || third < 0 then
+      throw NumberFormatException("a row without four cells")
+    table.add(
+      parseLong(line, 0, first, Decimal),
+      line.substring(third + 1).getBytes(UTF_8),
+      parseLong(line, first + 1, second, Decimal),
+      parseLong(line, second + 1, third, Decimal)
+    )
 
 object SliceStore:
 
@@ -204,4 +218,5 @@ object SliceStore:
 
   /** The lines: gzipped text. */
   private val LinesExtension = ".lines.gz"
-  private val Columns = 4
+  private val Tab = '\t'
+  private val Decimal = 10

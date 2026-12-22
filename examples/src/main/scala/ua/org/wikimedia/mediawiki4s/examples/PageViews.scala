@@ -13,4 +13,4 @@ object PageViews:
     println(PageviewsApi(http).total("uk.wikipedia", Agent.User, from, to))
     val dumps = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)))
     val december = DumpFile(DumpSpan.Month(YearMonth.of(2025, 12)), Agent.User)
-    dumps.counts("uk.wikipedia", december).pages.take(10).foreach(page => println(page.title))
+    dumps.counts("uk.wikipedia", december).pages.top(10).foreach(page => println(page.title))

@@ -6,7 +6,7 @@ import java.time.LocalDate
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review}
-import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, PageViews, SliceCounts, Views}
+import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, PageTable, PageViews, SliceCounts, Views}
 
 class RunSpec extends AnyFlatSpec with Matchers:
 
@@ -32,7 +32,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       case "pageviews-202601-user.bz2" =>
         Vector(PageViews(1, "One", Views(30, 70)), PageViews(2, "Two", Views(40, 0)))
       case "pageviews-20260201-user.bz2" => Vector(PageViews(2, "Two", Views(5, 0)))
-    SliceCounts("xx.wiki", file, "v", pages, 10)
+    SliceCounts("xx.wiki", file, "v", PageTable(pages), 10)
 
   private def inOrder(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
     files.foreach(file => use(counts(file)))

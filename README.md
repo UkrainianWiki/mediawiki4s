@@ -193,7 +193,7 @@ val (from, to) = (LocalDate.of(2025, 1, 1), LocalDate.of(2025, 12, 31))
 println(PageviewsApi(http).total("uk.wikipedia", Agent.User, from, to))
 val dumps = Dumps(http, SliceStore(SliceStore.defaultFolder(sys.env)))
 val december = DumpFile(DumpSpan.Month(YearMonth.of(2025, 12)), Agent.User)
-dumps.counts("uk.wikipedia", december).pages.take(10).foreach(page => println(page.title))
+dumps.counts("uk.wikipedia", december).pages.top(10).foreach(page => println(page.title))
 ```
 
 The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's do; Wikimedia asks for a way to reach the operator in it. [The popular-articles bot](bots/popular/README.md) is built on it.

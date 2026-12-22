@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.pageviews.{
   Agent,
   DumpFile,
   DumpSpan,
+  PageTable,
   PageViews,
   SliceCounts,
   Views
@@ -38,7 +39,7 @@ class RankerSpec extends AnyFlatSpec with Matchers:
 
   private def tally(views: (Long, Long)*): Tally =
     val pages = views.map((id, n) => PageViews(id, s"Read_as_$id", Views(n - n / 2, n / 2)))
-    Tally.of(Vector(SliceCounts("xx.wiki", RankerSpec.File, "v", pages.toVector, 3)).foreach)
+    Tally.of(Vector(SliceCounts("xx.wiki", RankerSpec.File, "v", PageTable(pages), 3)).foreach)
 
   private def titles(ranking: Ranking) =
     ranking.rows.map(row => row.article.title -> row.views.total)
@@ -135,10 +136,16 @@ class RankerSpec extends AnyFlatSpec with Matchers:
 
   "Tally" should "sum the slices, and count views without a page in the total only" in {
     val slice =
-      SliceCounts("xx.wiki", RankerSpec.File, "v", Vector(PageViews(1, "Old", Views(1, 2))), 4)
-    val next = slice.copy(pages = Vector(PageViews(1, "New", Views(10, 20))))
+      SliceCounts(
+        "xx.wiki",
+        RankerSpec.File,
+        "v",
+        PageTable(Vector(PageViews(1, "Old", Views(1, 2)))),
+        4
+      )
+    val next = slice.copy(pages = PageTable(Vector(PageViews(1, "New", Views(10, 20)))))
     val sum = Tally.of(Vector(slice, next).foreach)
-    sum.pages(1) shouldBe PageViews(1, "New", Views(11, 22))
+    sum.pages.find(1) shouldBe Some(PageViews(1, "New", Views(11, 22)))
     sum.total shouldBe 41
   }
 

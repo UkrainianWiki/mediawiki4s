@@ -161,6 +161,47 @@ closes, so the app's window ends it.
 - A sbt task builds it locally (`botsPopular/nativeImage` or as the builder names it), finding the
   kit through `GRAALVM_HOME`.
 
+#### Measurements, 2026-12-22
+
+The year's list of uk.wikipedia (2026-01-01 to 2026-12-19, `--top 12 --spare 8 --cards`), its 30
+files' counts already kept, so the run is counting (gzipped TSV), ranking (the wiki's API) and the
+cards. One machine (Linux x64, 12 threads, 62 GB), one run at a time; every run's list and cards
+were byte for byte the JVM's. "Before" is the bot with a `PageViews` object per page and a map for
+the tally (at the peak 5.9 million pages, each a `PageViews`, a `Views` and a `String`: about 1 GB
+of small objects alive); "after" holds the pages as a few dozen large arrays
+(`pageviews.PageTable`).
+
+| Build | GC | Wall before | Wall after | GC time after | Kernel time after |
+|---|---|---|---|---|---|
+| JVM (OpenJDK 21) | G1 | 24.4 s | 27.6 s * | 0.2 s (pauses; 1.7 s before) | 6.5 s |
+| JVM (OpenJDK 21) | Serial | 37.4 s | 30.6 s | 5.2 s (15.8 s before) | 5.0 s |
+| GraalVM CE 25.6.5.1 | Serial | 55–60 s | 39.2 s | 2.2 s (33.8 s before) | 14.5 s |
+| Liberica NIK 25.0.5.1 | `--gc=parallel` | 52.5 s | 45.7 s | 1.4 s (25.7 s before) | 18.1 s |
+| Oracle GraalVM 25.0.4 | `--gc=G1` | 27.3 s | 26.1 s | not reported | 2.6 s |
+
+\* Another program was busy at the start of that run (load average 4.2).
+
+- Before the change, the native images lost the time to the collector: the Serial collector
+  walked those millions of live objects at each complete collection. After it, collection takes
+  1–2 s in every image, and Community and Liberica are still slower than the JVM because of the
+  time in the kernel: the Community image takes 10.4 million minor page faults against Oracle's
+  1.3 million. A larger young generation (`-Xmn1g -Xms4g`) halved the collections and left the
+  kernel time as it was; so did keeping up to 4 GB of freed heap (`-XX:MaxHeapFree`). Not yet
+  verified: the tally's merge allocates a new set of arrays of a few hundred MB per file, which
+  these collectors may map afresh each time; merging into two sets of arrays used in turn would
+  test it.
+- Counting ends at 17 s with Oracle's G1 and at 29 s and 35 s with the other two; ranking (about
+  9 s, the wiki's API) and the cards (about 1 s) cost the same in all.
+- Oracle GraalVM's G1 is the fastest native build, and as fast as the JVM, but it is under the
+  GraalVM Free Terms and Conditions, not an open-source licence, and its G1 is for Linux only
+  (https://www.graalvm.org/latest/reference-manual/native-image/optimizations-and-performance/MemoryManagement/).
+  The executable is 63 MB, against 36 MB (Community) and 50 MB (Liberica).
+- Building the three images at once took 185–222 s each; Oracle's alone took 98 s.
+- The benchmarks (`sbt "benchmarks/Jmh/run"`, JMH 1.37 on OpenJDK 21): a dump row by `indexOf` and
+  `parseLong` 153 ± 7 ns against 211 ± 8 ns by `split`; a day of 400,000 pages merged into a
+  tally of 1,000,000 in 42 ms; a day's table built from pages in no order in 120 ms; a tally of
+  1,000,000 ranked in 144 ms.
+
 ### 5. The Tauri app
 
 - A Tauri 2 project in `apps/popular-desktop/` (Rust, with no front end of its own beyond a page that

@@ -21,8 +21,7 @@ import ua.org.wikimedia.mediawiki4s.pageviews.Views
 final class Ranker(tally: Tally, directory: PageDirectory):
   import Ranker.*
 
-  private val order =
-    tally.pages.valuesIterator.toVector.sortBy(p => (-p.views.total, p.pageId)).map(_.pageId)
+  private val order = tally.pages.mostViewed
 
   def rank(selection: Selection): Ranking =
     @tailrec
@@ -37,13 +36,14 @@ final class Ranker(tally: Tally, directory: PageDirectory):
       val next = order
         .slice(taken, taken + Step)
         .takeWhile(id => floor.forall(viewsOf(id).total * Parts >= _))
+        .toVector
       if next.isEmpty then result(selection, articles, known)
       else
         val more = known ++ directory.lookup(next)
         go(taken + next.size, more, settled(more, current), withRedirects(more, redirects))
     go(0, Map.empty, Map.empty, Map.empty)
 
-  private def viewsOf(id: Long): Views = tally.pages.get(id).fold(Views.Zero)(_.views)
+  private def viewsOf(id: Long): Views = tally.pages.viewsOf(id).getOrElse(Views.Zero)
 
   /** The views the list's last article has or must have; `None` while the list is not full. */
   private def lastViews(selection: Selection, articles: Vector[Ranked]): Option[Long] =
@@ -127,7 +127,8 @@ final class Ranker(tally: Tally, directory: PageDirectory):
       case Selection.AtLeast(views) => articles.takeWhile(_.views.total >= views)
     val floor = lastViews(selection, articles).getOrElse(0L)
     val deleted = known
-      .collect { case (id, PageNow.Gone) => tally.pages(id) }
+      .collect { case (id, PageNow.Gone) => id }
+      .flatMap(tally.pages.find)
       .filter(_.views.total >= floor)
       .map(p => LeftOut(p.title.replace('_', ' '), p.views.total, Reason.Deleted))
       .toVector
