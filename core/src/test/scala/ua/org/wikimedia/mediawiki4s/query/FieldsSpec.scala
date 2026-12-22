@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.{typeCheckErrors, typeChecks}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{CategoryInfo, Info}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
 
@@ -56,18 +57,27 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
   }
 
   "optionalId" should "read an absent, a null and a 0 id as None, and a positive id as Some" in {
-    val parent = Fields.optionalId("parentid", Gate.anyOf("ids"))
+    val parent = Fields.optionalId[Long]("parentid", Gate.anyOf("ids"))
     val id: Fields["parentid" *: EmptyTuple, Option[Long] *: EmptyTuple] = parent
     (id.labels, id.values) shouldBe (Vector("parentid"), Set("ids"))
     parent.decode(o()).parentid shouldBe None
     parent.decode(o("parentid" -> ujson.Null)).parentid shouldBe None
     parent.decode(o("parentid" -> 0)).parentid shouldBe None
     parent.decode(o("parentid" -> 42)).parentid shouldBe Some(42L)
-    Fields.optionalId("userid").decode(o("userid" -> 7)).userid shouldBe Some(7L)
-    val renamed = Fields.optionalId("owner", Gate.anyOf("ids"), "ownerid")
+    Fields.optionalId[Long]("userid").decode(o("userid" -> 7)).userid shouldBe Some(7L)
+    val renamed = Fields.optionalId[Long]("owner", Gate.anyOf("ids"), "ownerid")
     renamed.decode(o("ownerid" -> 3)).owner shouldBe Some(3L)
     val wrong = intercept[IllegalArgumentException](renamed.decode(o("ownerid" -> "abc")))
     wrong.getMessage should (include("field owner") and include("key ownerid"))
+  }
+
+  it should "read a page id the same way, as a PageId" in {
+    val page = Fields.optionalId[PageId]("pageid", Gate.Always)
+    val typed: Fields["pageid" *: EmptyTuple, Option[PageId] *: EmptyTuple] = page
+    typed.decode(o("pageid" -> 7)).pageid shouldBe Some(PageId(7))
+    page.decode(o("pageid" -> 0)).pageid shouldBe None
+    page.decode(o("pageid" -> ujson.Null)).pageid shouldBe None
+    page.decode(o()).pageid shouldBe None
   }
 
   "a renamed field" should "read its key and keep its label" in {

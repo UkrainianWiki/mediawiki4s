@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.EditResult
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class EditSpec extends AnyFlatSpec with Matchers:
 
@@ -91,10 +92,10 @@ class EditSpec extends AnyFlatSpec with Matchers:
   it should "decode a saved edit, a created page and an unchanged page" in {
     val at = Instant.parse("2026-01-02T03:04:05Z")
     run(Reply.fixture("/edit", "saved")) shouldBe
-      EditResult.Saved(7, "Sandbox", Some(10), 11, at, created = false)
+      EditResult.Saved(PageId(7L), "Sandbox", Some(10), 11, at, created = false)
     run(Reply.fixture("/edit", "created")) shouldBe
-      EditResult.Saved(8, "New page", None, 12, at, created = true)
-    run(Reply.fixture("/edit", "nochange")) shouldBe EditResult.Unchanged(7, "Sandbox")
+      EditResult.Saved(PageId(8L), "New page", None, 12, at, created = true)
+    run(Reply.fixture("/edit", "nochange")) shouldBe EditResult.Unchanged(PageId(7L), "Sandbox")
   }
 
   it should "turn a result other than Success into EditError.Other" in {

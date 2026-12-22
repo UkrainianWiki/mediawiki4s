@@ -4,6 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.SearchAnswer
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
@@ -42,9 +43,10 @@ object Search:
   /** Always sent: the page's namespace, prefixed title and id (a hit without a page is skipped by
     * the server).
     */
-  val page: Fields["ns" *: "title" *: "pageid" *: EmptyTuple, Int *: String *: Long *: EmptyTuple] =
+  val page
+      : Fields["ns" *: "title" *: "pageid" *: EmptyTuple, Int *: String *: PageId *: EmptyTuple] =
     required[Int]("ns", Gate.Always) ++ required[String]("title", Gate.Always) ++
-      required[Long]("pageid", Gate.Always)
+      required[PageId]("pageid", Gate.Always)
 
   /** `srprop=size`, labelled `bytes`: the page's length in bytes. */
   val size: Fields["bytes" *: EmptyTuple, Long *: EmptyTuple] =
@@ -109,7 +111,7 @@ object Search:
   /** What MediaWiki sends without `srprop` (`size`, `wordcount`, `timestamp`, `snippet`). */
   val default: Fields[
     ("ns", "title", "pageid", "bytes", "wordcount", "timestamp", "snippet"),
-    (Int, String, Long, Long, Long, Instant, Option[String])
+    (Int, String, PageId, Long, Long, Instant, Option[String])
   ] = page ++ size ++ wordcount ++ timestamp ++ snippet
 
   /** The pages that match `query`, the [[default]] selection, `srlimit=max`. */

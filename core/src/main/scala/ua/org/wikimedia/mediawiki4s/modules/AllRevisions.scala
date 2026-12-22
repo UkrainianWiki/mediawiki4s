@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.PageRevisions
 import ua.org.wikimedia.mediawiki4s.query.{Fields, GeneratorModule, ListModule, RowOf}
 
@@ -53,7 +54,7 @@ object AllRevisions:
     val list = ListModule(meta.name, listParams) { item =>
       val page = objectOf(item, meta.name)
       PageRevisions(
-        pageId = page("pageid").num.toLong,
+        pageId = PageId(page("pageid").num.toLong),
         ns = page("ns").num.toInt,
         title = page("title").str,
         revisions = fields.decodeArray(page, "revisions")

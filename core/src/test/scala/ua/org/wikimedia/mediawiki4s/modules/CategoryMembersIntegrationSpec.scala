@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
 import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 @Slow
 class CategoryMembersIntegrationSpec extends AnyFlatSpec with Matchers:
@@ -15,7 +16,7 @@ class CategoryMembersIntegrationSpec extends AnyFlatSpec with Matchers:
     val result = Wiki(host).pager(CategoryMembers(category)).all
     result.size should be > 1000
     result.foreach { m =>
-      m.pageid should be > 0L
+      m.pageid.value should be > 0L
       m.title should not be empty
     }
   }

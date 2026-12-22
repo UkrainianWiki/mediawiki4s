@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import upickle.default.*
 import upickle.implicits.key
 
@@ -8,7 +9,7 @@ import upickle.implicits.key
   * for a redirect: `ApiQueryBacklinks::runFirstQuery`).
   */
 final case class Backlink(
-    @key("pageid") pageId: Long,
+    @key("pageid") pageId: PageId,
     ns: Int,
     title: String,
     redirect: Boolean = false
@@ -26,7 +27,7 @@ object Backlink:
   * server follows one level only.
   */
 final case class BacklinkWithVia(
-    @key("pageid") pageId: Long,
+    @key("pageid") pageId: PageId,
     ns: Int,
     title: String,
     redirect: Boolean = false,

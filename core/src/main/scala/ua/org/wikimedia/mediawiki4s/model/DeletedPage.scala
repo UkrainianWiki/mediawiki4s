@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
 /** A page of `list=alldeletedrevisions`: its deleted revisions, read through a selection as `R`.
   *
   * @param pageId
@@ -12,4 +14,9 @@ package ua.org.wikimedia.mediawiki4s.model
   *   the prefixed title; the server sends it with every page (`ApiQueryAllDeletedRevisions::run`
   *   adds it through `ApiQueryBase::addTitleInfo`), so a page without it fails to decode
   */
-final case class DeletedPage[+R](pageId: Option[Long], ns: Int, title: String, revisions: Vector[R])
+final case class DeletedPage[+R](
+    pageId: Option[PageId],
+    ns: Int,
+    title: String,
+    revisions: Vector[R]
+)

@@ -60,7 +60,7 @@ object Report:
       val state = this.state(sp, out, check, declined)
       val cleanLine = out.fold(s"clean edits: ${sp.clean.size} planned, not applied") { o =>
         val failed = o.clean.collect {
-          case CleanOutcome(e, r) if r != Outcome.Done => s"page ${e.pageId}: ${outcome(r)}"
+          case CleanOutcome(e, r) if r != Outcome.Done => s"page ${e.pageId.value}: ${outcome(r)}"
         }
         val between = o.intermediate.collect {
           case i if i.outcome != Outcome.Done => s"${item(i.item)}: ${outcome(i.outcome)}"
@@ -233,10 +233,10 @@ object Report:
             case CleanKind.Restore(rev) => s"restore:$rev"
             case CleanKind.Undo(revs)   => s"undo:${revs.mkString(",")}"
             case CleanKind.Redact       => "redact"
-          s"clean $id page=${e.pageId} base=${e.baseRevId} kind=$kind"
+          s"clean $id page=${e.pageId.value} base=${e.baseRevId} kind=$kind"
         } ++
         sp.suppressions.map { s =>
-          val page = s.pageId.fold("")(p => s" page=$p")
+          val page = s.pageId.fold("")(p => s" page=${p.value}")
           s"suppress $id type=${s.itemType.toString}$page ids=${s.ids.mkString(",")} " +
             s"hide=${parts(s.hide, ",")}"
         } ++

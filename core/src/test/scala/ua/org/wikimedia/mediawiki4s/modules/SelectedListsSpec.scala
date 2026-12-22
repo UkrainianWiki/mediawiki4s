@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, PagedCall}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
@@ -44,7 +45,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
   "LogEvents" should "decode an entry and keep its details as JSON" in {
     val first = logRows.head
     (first.logid, first.pageid, first.logpage, first.revid) shouldBe
-      (7001L, Some(101L), Some(101L), None)
+      (7001L, Some(PageId(101)), Some(PageId(101)), None)
     (first.ns, first.title, first.logtype, first.action) shouldBe
       (Some(0), Some("Example page"), "move", "move")
     (first.user, first.userid, first.anon, first.temp) shouldBe
@@ -59,7 +60,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
   it should "read a hidden user and comment as None with their flags, and a page id of 0 as None" in {
     val second = logRows(1)
     (second.pageid, second.logpage, second.user, second.userid) shouldBe
-      (None, Some(102L), None, None)
+      (None, Some(PageId(102)), None, None)
     (second.comment, second.parsedcomment, second.tags) shouldBe
       (None, None, Vector("example-tag"))
     (second.userhidden, second.commenthidden, second.suppressed, second.actionhidden) shouldBe
@@ -169,7 +170,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     val edit = changeRows.head
     (edit.changetype, edit.ns, edit.title, edit.rcid) shouldBe
       ("edit", Some(0), Some("Example page"), 9002L)
-    (edit.pageid, edit.revid, edit.old_revid) shouldBe (Some(101L), Some(5002L), Some(5001L))
+    (edit.pageid, edit.revid, edit.old_revid) shouldBe (Some(PageId(101)), Some(5002L), Some(5001L))
     (edit.user, edit.userid, edit.anon, edit.temp) shouldBe
       (Some("ExampleUser"), Some(1001L), false, false)
     (edit.bot, edit.newpage, edit.minor, edit.oldlen, edit.newlen) shouldBe
@@ -312,7 +313,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     )(fixture("search"))
     val (full, bare) = (hits(0), hits(1))
     (full.ns, full.title, full.pageid, full.bytes, full.wordcount, full.timestamp) shouldBe
-      (0, "Example page", 101L, 120L, 20L, at(5))
+      (0, "Example page", PageId(101), 120L, 20L, at(5))
     full.snippet shouldBe Some("An <span class=\"searchmatch\">example</span> page")
     full.titlesnippet shouldBe Some("<span class=\"searchmatch\">Example</span> page")
     (full.categorysnippet, full.redirecttitle, full.sectiontitle, full.sectionsnippet) shouldBe
@@ -320,7 +321,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     full.redirectsnippet shouldBe Some("<span class=\"searchmatch\">Example</span> redirect")
     full.isfilematch shouldBe false
     (bare.title, bare.pageid, bare.bytes, bare.snippet, bare.titlesnippet) shouldBe
-      ("Example page two", 102L, 0L, None, None)
+      ("Example page two", PageId(102), 0L, None, None)
     (bare.redirecttitle, bare.redirectsnippet, bare.sectiontitle, bare.sectionsnippet) shouldBe
       (None, None, None, None)
   }

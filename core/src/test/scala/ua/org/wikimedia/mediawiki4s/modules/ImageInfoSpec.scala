@@ -13,6 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, PropModule, QueryTestKit, Row
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import upickle.default.read
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class ImageInfoSpec extends AnyFlatSpec with Matchers:
 
@@ -46,7 +47,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       wiki(backend).query.titles(Seq("File:A.jpg", "File:Missing.jpg")).prop(module).pages.all
     result should have size 2
     result(0) match
-      case Found(1001L, 6, "File:A.jpg", p, _) =>
+      case Found(PageId(1001L), 6, "File:A.jpg", p, _) =>
         p.imageinfo.map(_.timestamp) shouldBe Vector(
           at("2024-03-01T00:00:00Z"),
           at("2024-02-01T00:00:00Z"),

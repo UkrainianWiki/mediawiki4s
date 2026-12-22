@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class InfoSpec extends AnyFlatSpec with Matchers:
 
@@ -32,7 +33,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(info("prop" -> "info")(pages))
     val results = wiki(backend).query.titles(titles).prop(Info()).pages.all
     byTitle(results, "Main Page") match
-      case Found(101L, 0, "Main Page", p, _) =>
+      case Found(PageId(101L), 0, "Main Page", p, _) =>
         (
           p.info.contentmodel,
           p.info.touched,
@@ -60,7 +61,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
       case Found(_, _, _, p, _) =>
         p.info.fullurl shouldBe Some("https://example.org/wiki/Main_Page")
         p.info.protection.get.head shouldBe Protection("edit", "sysop", "infinity")
-        p.info.talkid shouldBe Some(102L)
+        p.info.talkid shouldBe Some(PageId(102))
       case other => fail(s"not the found page: $other")
     backend.assertExhausted()
   }

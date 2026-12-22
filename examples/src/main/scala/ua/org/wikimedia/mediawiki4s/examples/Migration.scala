@@ -8,6 +8,7 @@ object Migration:
   import sttp.shared.Identity
   import ua.org.wikimedia.mediawiki4s.{AssertAs, Wiki, WikiConfig}
   import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+  import ua.org.wikimedia.mediawiki4s.id.PageId
   import ua.org.wikimedia.mediawiki4s.modules.*
   import ua.org.wikimedia.mediawiki4s.session.Credentials
 
@@ -27,7 +28,7 @@ object Migration:
       .pages
     println(rows.take(100))
 
-  def idsThenDetails(ids: Seq[Long]): Unit =
+  def idsThenDetails(ids: Seq[PageId]): Unit =
     val rows = wiki.query
       .pageIds(ids)
       .prop(Info())
@@ -39,7 +40,7 @@ object Migration:
     val changes = wiki.pages.revisionIds(CategoryMembers("Category:Example files"))
     println(changes.all)
 
-  def deleted(titles: Seq[String], ids: Seq[Long]): Unit =
+  def deleted(titles: Seq[String], ids: Seq[PageId]): Unit =
     println(wiki.pages.exists(titles))
     println(wiki.query.pageIds(ids).pages.all)
 

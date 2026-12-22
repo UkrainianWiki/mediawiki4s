@@ -21,6 +21,9 @@ object Gate:
 trait FieldReader[A]:
   def read(value: ujson.Value): A
 
+  /** The value read, then turned by `f` (a number read as an id). */
+  def map[B](f: A => B): FieldReader[B] = value => f(read(value))
+
 private[query] trait LowPriorityFieldReaders:
   given fromUpickle[A](using reader: upickle.default.Reader[A]): FieldReader[A] =
     // without the trace, the failure carries upickle's own message rather than only a JSON path
@@ -171,9 +174,10 @@ object Fields:
   /** An id for which MediaWiki sends 0 to mean "none" (a page creation's `parentid`, an anonymous
     * edit's `userid`): `None` for an absent or `null` key and for 0.
     */
-  def optionalId: Define[Long, Option[Long]] =
+  def optionalId[A](using id: IdNumber[A]): Define[A, Option[A]] =
     new Define(
-      (label, key, reader) => obj => readOptional(label, key, reader)(obj).filter(_ != 0L),
+      (label, key, reader) =>
+        obj => readOptional(label, key, reader)(obj).filter(value => id.number(value) != 0L),
       (earlier, later) => earlier.orElse(later)
     )
 

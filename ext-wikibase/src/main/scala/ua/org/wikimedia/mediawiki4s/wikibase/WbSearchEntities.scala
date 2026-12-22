@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.wikibase
 
 import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.wikibase.model.{WbSearchHit, WbSearchPage}
 
@@ -66,7 +67,7 @@ object WbSearchEntities:
     WbSearchHit(
       id = requiredKey[String](hit, "search", "id"),
       title = requiredKey[String](hit, "search", "title"),
-      pageId = optionalKey[Long](hit, "search", "pageid").filter(_ != 0L),
+      pageId = optionalKey[Long](hit, "search", "pageid").filter(_ != 0L).map(PageId(_)),
       conceptUri = requiredKey[String](hit, "search", "concepturi"),
       url = requiredKey[String](hit, "search", "url"),
       label = optionalKey[String](hit, "search", "label"),

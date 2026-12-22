@@ -1,8 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import upickle.default.*
 
-case class CategoryMember(pageid: Long, ns: Int, title: String)
+case class CategoryMember(pageid: PageId, ns: Int, title: String)
 
 object CategoryMember {
   implicit val rw: Reader[CategoryMember] = macroR[CategoryMember]

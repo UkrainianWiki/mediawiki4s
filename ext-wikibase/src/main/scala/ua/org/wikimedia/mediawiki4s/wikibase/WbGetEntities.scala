@@ -4,6 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
@@ -68,9 +69,9 @@ object WbGetEntities:
     */
   val info: Fields[
     "pageid" *: "ns" *: "title" *: "lastrevid" *: "modified" *: EmptyTuple,
-    Long *: Int *: String *: Long *: Instant *: EmptyTuple
+    PageId *: Int *: String *: Long *: Instant *: EmptyTuple
   ] =
-    required[Long]("pageid", Gate.anyOf("info")) ++ required[Int]("ns", Gate.anyOf("info")) ++
+    required[PageId]("pageid", Gate.anyOf("info")) ++ required[Int]("ns", Gate.anyOf("info")) ++
       required[String]("title", Gate.anyOf("info")) ++
       required[Long]("lastrevid", Gate.anyOf("info")) ++
       required[Instant]("modified", Gate.anyOf("info"))
@@ -124,7 +125,7 @@ object WbGetEntities:
     "id" *: "entityType" *: "redirectedFrom" *: "pageid" *: "ns" *: "title" *: "lastrevid" *:
       "modified" *: "labels" *: "descriptions" *: "aliases" *: "claims" *: "sitelinks" *:
       "datatype" *: EmptyTuple,
-    String *: String *: Option[String] *: Long *: Int *: String *: Long *: Instant *:
+    String *: String *: Option[String] *: PageId *: Int *: String *: Long *: Instant *:
       Option[ujson.Value] *: Option[ujson.Value] *: Option[ujson.Value] *: Option[ujson.Value] *:
       Option[ujson.Value] *: Option[String] *: EmptyTuple
   ] = identity ++ info ++ labels ++ descriptions ++ aliases ++ claims ++ sitelinks ++ datatype

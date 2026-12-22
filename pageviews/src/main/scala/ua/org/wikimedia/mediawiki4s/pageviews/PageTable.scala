@@ -9,6 +9,8 @@ import scala.annotation.tailrec
 import scala.collection.immutable.ArraySeq
 import scala.collection.mutable.ArrayBuilder
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
 /** Pages with their views and titles, one row per page id, sorted by page id.
   *
   * The rows are held in a few arrays (the ids, the desktop and the mobile views, the titles' UTF-8

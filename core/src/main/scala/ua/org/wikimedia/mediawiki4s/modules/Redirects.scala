@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.query.Fields.{optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, PropModule, RowOf}
 
@@ -28,8 +29,8 @@ export generated.RedirectsParams
 object Redirects:
 
   /** `rdprop=pageid`: the redirect page's id. */
-  val pageid: Fields["pageid" *: EmptyTuple, Long *: EmptyTuple] =
-    required[Long]("pageid", Gate.anyOf("pageid"))
+  val pageid: Fields["pageid" *: EmptyTuple, PageId *: EmptyTuple] =
+    required[PageId]("pageid", Gate.anyOf("pageid"))
 
   /** `rdprop=title`: the redirect page's namespace and prefixed title. */
   val title: Fields["ns" *: "title" *: EmptyTuple, Int *: String *: EmptyTuple] =
@@ -44,7 +45,7 @@ object Redirects:
   /** The server's default props, `pageid|title`. */
   val default: Fields[
     "pageid" *: "ns" *: "title" *: EmptyTuple,
-    Long *: Int *: String *: EmptyTuple
+    PageId *: Int *: String *: EmptyTuple
   ] = pageid ++ title
 
   def apply(): PropModule["redirects", Vector[default.Row]] = module(default, RedirectsParams())

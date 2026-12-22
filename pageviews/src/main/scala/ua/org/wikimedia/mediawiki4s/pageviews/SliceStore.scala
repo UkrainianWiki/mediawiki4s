@@ -12,6 +12,8 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 import scala.annotation.tailrec
 import scala.util.Using
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
 /** Keeps two gzipped text files under `folder` for each wiki and dump file: the wiki's lines as the
   * dump has them (`{stem}.lines.gz`, [[DumpFile.stem]]), and their counts
   * (`{stem}.{format}.tsv.gz`). The lines are read from the network once and shared by every version

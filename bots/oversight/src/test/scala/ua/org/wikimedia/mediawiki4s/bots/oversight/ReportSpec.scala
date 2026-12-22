@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserRight
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class ReportSpec extends AnyFlatSpec with Matchers:
   import RunScene.*
@@ -113,7 +114,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
   "planFile" should "write one action per line, with ids and part names only" in {
     val a = Site("a", uri"http://localhost/a/api.php")
     val b = Site("b", uri"http://localhost/b/api.php")
-    val ref = ItemRef(a, ItemType.Revision, 12, Some(3), Some("Title"))
+    val ref = ItemRef(a, ItemType.Revision, 12, Some(PageId(3)), Some("Title"))
     val plan = Plan(
       Some(Stop.GlobalLock(true)),
       Vector(
@@ -122,9 +123,9 @@ class ReportSpec extends AnyFlatSpec with Matchers:
           2,
           Some(Stop.LocalBlock(a, hideName = false, reblock = false)),
           Vector(
-            CleanEdit(a, 3, "Title", 12, CleanKind.Restore(11), "pre █"),
-            CleanEdit(a, 4, "Title", 14, CleanKind.Undo(Vector(14, 13)), "pre"),
-            CleanEdit(a, 5, "Title", 15, CleanKind.Redact, "pre")
+            CleanEdit(a, PageId(3), "Title", 12, CleanKind.Restore(11), "pre █"),
+            CleanEdit(a, PageId(4), "Title", 14, CleanKind.Undo(Vector(14, 13)), "pre"),
+            CleanEdit(a, PageId(5), "Title", 15, CleanKind.Redact, "pre")
           ),
           Vector(
             Suppression(a, ItemType.Revision, None, Vector(10, 12), Set(Part.Summary, Part.Text)),
@@ -179,7 +180,14 @@ class ReportSpec extends AnyFlatSpec with Matchers:
           None,
           Vector.empty,
           Vector(
-            Suppression(a, ItemType.Revision, None, Vector(10, 12), Set(Part.Text), Some(3)),
+            Suppression(
+              a,
+              ItemType.Revision,
+              None,
+              Vector(10, 12),
+              Set(Part.Text),
+              Some(PageId(3))
+            ),
             Suppression(a, ItemType.Logging, None, Vector(30), Set(Part.Target))
           ),
           Vector.empty

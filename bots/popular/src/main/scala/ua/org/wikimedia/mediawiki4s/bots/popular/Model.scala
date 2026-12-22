@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.pageviews.{PageId, Views}
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.pageviews.Views
 
 /** Which articles the list takes. */
 enum Selection:

@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.model.RevisionSlot
 import ua.org.wikimedia.mediawiki4s.query.{PropModule, QueryTestKit}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class RevisionsSpec extends AnyFlatSpec with Matchers:
 
@@ -59,7 +60,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val (backend, wiki) = setup(script*)
     revs(wiki).pages.all match
-      case Vector(Found(15580374L, 0, "Main Page", p, _)) =>
+      case Vector(Found(PageId(15580374L), 0, "Main Page", p, _)) =>
         p.revisions.map(_.revid) shouldBe Vector(1182154321L, 1182154000L)
         p.revisions.head.timestamp shouldBe Instant.parse("2023-10-27T14:55:10Z")
         (p.revisions.head.user, p.revisions.head.parentid) shouldBe
@@ -79,7 +80,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       base("pageids" -> "15580374")(fixture("page1")),
       base(Seq("pageids" -> "15580374") ++ cont*)(fixture("page2"))
     )
-    wiki.query.pageIds(Seq(15580374L)).prop(Revisions(meta)).pages.all.head match
+    wiki.query.pageIds(Seq(PageId(15580374L))).prop(Revisions(meta)).pages.all.head match
       case Found(_, _, _, p, _) => p.revisions should have size 2
       case other                => fail(s"not a found page: $other")
     backend.assertExhausted()
@@ -138,7 +139,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       .all
     result should have size 3
     result(0) match
-      case Found(11791L, 0, "Main Page", p, _) =>
+      case Found(PageId(11791L), 0, "Main Page", p, _) =>
         val r = p.revisions.head
         (r.revid, r.user, r.comment, r.userhidden, r.commenthidden) shouldBe
           (1L, None, None, true, true)
@@ -381,7 +382,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       base(first ++ cont("T2")*)(page1With("T3"))
     )
     wiki
-      .pager(Revisions.historyById(15580374L, meta, RevisionsParams().limit(3)))
+      .pager(Revisions.historyById(PageId(15580374L), meta, RevisionsParams().limit(3)))
       .take(3) should have size 3
     backend.assertExhausted()
   }
@@ -398,7 +399,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       base("pageids" -> "999999999", "rvlimit" -> "max")(fixture("missing_pageid")),
       base("titles" -> "A", "rvlimit" -> "max")(fixture("no_query"))
     )
-    wiki.pager(Revisions.historyById(999999999L, meta)).all shouldBe empty
+    wiki.pager(Revisions.historyById(PageId(999999999L), meta)).all shouldBe empty
     wiki.pager(Revisions.history("A", meta)).all shouldBe empty
     backend.assertExhausted()
   }

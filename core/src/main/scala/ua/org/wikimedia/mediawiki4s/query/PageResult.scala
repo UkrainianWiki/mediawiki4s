@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.query
 
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** How one page of a `query` response is classified. */
 sealed trait PageResult[+R]:
@@ -10,7 +11,7 @@ sealed trait PageResult[+R]:
 object PageResult:
 
   /** A page with a row on this wiki. */
-  final case class Found[+R](pageId: Long, ns: Int, title0: String, props: R, raw: ujson.Obj)
+  final case class Found[+R](pageId: PageId, ns: Int, title0: String, props: R, raw: ujson.Obj)
       extends PageResult[R]:
     def title: Option[String] = Some(title0)
     def map[B](f: R => B): PageResult[B] = copy(props = f(props))
@@ -21,7 +22,7 @@ object PageResult:
     def title: Option[String] = Some(title0)
     def map[B](f: R => B): PageResult[B] = copy(props = f(props))
 
-  final case class Missing(title0: Option[String], pageId: Option[Long])
+  final case class Missing(title0: Option[String], pageId: Option[PageId])
       extends PageResult[Nothing]:
     def title: Option[String] = title0
     def map[B](f: Nothing => B): PageResult[B] = this
@@ -74,12 +75,12 @@ object PageResult:
     if flag(page, "invalid") then Invalid(required, reason(page))
     else if flag(page, "special") then Special(required)
     else if flag(page, "missing") && !flag(page, "known") then
-      Missing(title, page.value.get("pageid").collect { case ujson.Num(n) => n.toLong })
+      Missing(title, page.value.get("pageid").collect { case ujson.Num(n) => PageId(n.toLong) })
     else if flag(page, "missing") then Known(ns, required, props, page)
     else
       val id = page.value
         .get("pageid")
-        .collect { case ujson.Num(n) => n.toLong }
+        .collect { case ujson.Num(n) => PageId(n.toLong) }
         .getOrElse(fail("pageid"))
       Found(id, ns, required, props, page)
 

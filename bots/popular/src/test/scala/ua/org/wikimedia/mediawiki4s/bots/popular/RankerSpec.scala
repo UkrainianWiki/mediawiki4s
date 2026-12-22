@@ -5,11 +5,11 @@ import java.util.concurrent.atomic.AtomicReference
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.{
   Agent,
   DumpFile,
   DumpSpan,
-  PageId,
   PageTable,
   PageViews,
   SliceCounts,

@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.modules.EmbeddedIn
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class PageOpsSpec extends AnyFlatSpec with Matchers:
 
@@ -45,7 +46,9 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
 
   "text" should "return the current revision's text" in {
     val (backend, wiki) = sync(text("Example")(Reply.json(one)))
-    wiki.pages.text("Example") shouldBe Some(PageText(101L, "Example", 201L, at, "Example text"))
+    wiki.pages.text("Example") shouldBe Some(
+      PageText(PageId(101L), "Example", 201L, at, "Example text")
+    )
     backend.assertExhausted()
   }
 
@@ -144,7 +147,8 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     )
     val r = wiki.pages.texts(titles).all
     r should have size 51
-    r.last.map(_.content) should matchPattern { case Found(101L, 0, "Example", "Example text", _) =>
+    r.last.map(_.content) should matchPattern {
+      case Found(PageId(101L), 0, "Example", "Example text", _) =>
     }
     backend.assertExhausted()
   }
@@ -246,7 +250,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.revisionIds(EmbeddedIn("Template:Example")).all shouldBe
-      Vector(PageRevision(101L, "Example", 201L, at))
+      Vector(PageRevision(PageId(101L), "Example", 201L, at))
     backend.assertExhausted()
   }
 
@@ -268,7 +272,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.text("Redirect") shouldBe
-      Some(PageText(102L, "Redirect", 202L, at, "#REDIRECT [[Example]]"))
+      Some(PageText(PageId(102L), "Redirect", 202L, at, "#REDIRECT [[Example]]"))
     backend.assertExhausted()
   }
 
@@ -296,7 +300,9 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
         )
       )
     )
-    wiki.pages.text("main_Page") shouldBe Some(PageText(101L, "Main Page", 201L, at, "Main text"))
+    wiki.pages.text("main_Page") shouldBe Some(
+      PageText(PageId(101L), "Main Page", 201L, at, "Main text")
+    )
     backend.assertExhausted()
   }
 
@@ -371,8 +377,8 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.revisionIds(EmbeddedIn("Template:Example")).all shouldBe Vector(
-      PageRevision(101L, "Example", 201L, at),
-      PageRevision(102L, "Second", 202L, at)
+      PageRevision(PageId(101L), "Example", 201L, at),
+      PageRevision(PageId(102L), "Second", 202L, at)
     )
     backend.assertExhausted()
   }

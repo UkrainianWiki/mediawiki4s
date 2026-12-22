@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
 import cats.syntax.all.*
-import ua.org.wikimedia.mediawiki4s.pageviews.PageId
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A person's decisions on one article, read from a review table: `pageId` when the row has one,
   * else the article is found by `title`; a name for the cards instead of the suggested one, and a

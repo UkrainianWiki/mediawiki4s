@@ -4,6 +4,7 @@ import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The fixed texts the bot sends; each may be overridden by an option. */
 final case class Texts(
@@ -134,7 +135,7 @@ object Applier:
       stop: StopSignal
   ): SiteOutcome =
     require(writers.nonEmpty, "at least one writer")
-    def work[A, B](items: Vector[A])(pageOf: A => Option[Long])(
+    def work[A, B](items: Vector[A])(pageOf: A => Option[PageId])(
         act: (SiteWriter, A) => B
     ): Vector[B] = Dealing.deal(writers, items)(pageOf)(act)
     val first = writers.head
@@ -276,7 +277,7 @@ object Applier:
     catch case NonFatal(e) => CleanResult(Outcome.Failed(SafeError.describe(e)))
 
   /** The page that decides a suppression's writer: a revision suppression's page id. */
-  private def pageOf(s: Suppression): Option[Long] =
+  private def pageOf(s: Suppression): Option[PageId] =
     s.pageId.filter(_ => s.itemType == ItemType.Revision)
 
   /** The suppressions in two steps, each through `send`: the summaries' step (log entries whole,

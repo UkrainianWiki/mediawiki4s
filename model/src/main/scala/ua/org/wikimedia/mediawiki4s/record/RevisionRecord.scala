@@ -2,10 +2,12 @@ package ua.org.wikimedia.mediawiki4s.record
 
 import java.time.Instant
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
 /** A revision, from any source. `content` and `contentModel` are the main slot's. */
 final case class RevisionRecord(
     revId: Long,
-    pageId: Option[Long],
+    pageId: Option[PageId],
     parentId: Option[Long],
     timestamp: Instant,
     contributor: Option[Contributor],

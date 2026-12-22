@@ -26,7 +26,7 @@ class CatsIntegrationSpec extends AnyFlatSpec with Matchers:
 
     members should have size 1000
     members.foreach { m =>
-      m.pageid should be > 0L
+      m.pageid.value should be > 0L
       m.title should not be empty
     }
   }

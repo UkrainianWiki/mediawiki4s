@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.generated.{LogEventsParams, RecentChangesParams}
 import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title, UserName}
 
@@ -31,8 +32,8 @@ private[oversight] object ChangeKinds:
 
 /** The links of a hand-off, made of ids only: never a title. */
 private[oversight] object Links:
-  def deletePage(pageId: Long): String = s"index.php?curid=$pageId&action=delete"
-  def history(pageId: Long): String = s"index.php?curid=$pageId&action=history"
+  def deletePage(pageId: PageId): String = s"index.php?curid=${pageId.value}&action=delete"
+  def history(pageId: PageId): String = s"index.php?curid=${pageId.value}&action=history"
   def abuseLog(id: Long): String = s"Special:AbuseLog/$id"
 
 /** The account's own pages, `User:{name}` and `User talk:{name}`, under the canonical prefixes

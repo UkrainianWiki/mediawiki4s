@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.api.PipelineTesting.{CountingLimiters, Gated
 import ua.org.wikimedia.mediawiki4s.model.EditResult
 import ua.org.wikimedia.mediawiki4s.modules.{Edit, EditError, EditParams, UploadOptions}
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** When the writes of `wiki.pages` go out: `save` and `edit` wait for the wiki's write slot first,
   * then read the page, then send the write at once in the slot they waited for; each conflict retry
@@ -255,7 +256,7 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
         await(wiki.request(purge))
         Await.ready(unused(wiki), 5.seconds).value match
           case Some(Failure(e)) => withClue(e.toString)(expected(e) shouldBe true)
-          case other            => other shouldBe Some(Success(EditResult.Unchanged(7, "Sandbox")))
+          case other => other shouldBe Some(Success(EditResult.Unchanged(PageId(7L), "Sandbox")))
         await(wiki.request(purge))
         await(time.slept) shouldBe Vector(s10)
         backend.assertExhausted()
@@ -429,7 +430,7 @@ class PageOpsPacingSpec extends AnyFlatSpec with Matchers:
         csrf,
         purgeStep,
         TestSession.readText("Other")(
-          Reply.json(TestSession.pageJson("Other", 8, 20, T, "other"))
+          Reply.json(TestSession.pageJson("Other", PageId(8), 20, T, "other"))
         ),
         read(10, "old"),
         write(10, "old!")(saved)

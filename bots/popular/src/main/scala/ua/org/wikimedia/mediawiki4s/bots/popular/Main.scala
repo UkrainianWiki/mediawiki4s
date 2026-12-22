@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.*
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.*
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 

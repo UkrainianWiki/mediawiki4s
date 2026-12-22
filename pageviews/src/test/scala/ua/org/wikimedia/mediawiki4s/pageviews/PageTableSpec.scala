@@ -4,6 +4,7 @@ import scala.compiletime.testing.typeCheckErrors
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class PageTableSpec extends AnyFlatSpec with Matchers:
 

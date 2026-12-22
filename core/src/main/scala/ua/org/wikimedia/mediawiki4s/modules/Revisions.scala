@@ -4,6 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
@@ -42,7 +43,7 @@ object Revisions:
   // edit) as None; `unregistered` tells an id 0 from an absent one.
 
   val ids: Fields["revid" *: "parentid" *: EmptyTuple, Long *: Option[Long] *: EmptyTuple] =
-    required[Long]("revid", Gate.anyOf("ids")) ++ optionalId("parentid", Gate.anyOf("ids"))
+    required[Long]("revid", Gate.anyOf("ids")) ++ optionalId[Long]("parentid", Gate.anyOf("ids"))
 
   val timestamp: Fields["timestamp" *: EmptyTuple, Instant *: EmptyTuple] =
     required[Instant]("timestamp")
@@ -50,7 +51,7 @@ object Revisions:
   val user: Fields["user" *: EmptyTuple, Option[String] *: EmptyTuple] = optional[String]("user")
 
   val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId("userid")
+    optionalId[Long]("userid")
 
   /** true when the server reports user id 0: an IP address or a name without a local account. */
   val unregistered: Fields["unregistered" *: EmptyTuple, Boolean *: EmptyTuple] =
@@ -161,7 +162,7 @@ object Revisions:
   /** The record of a revision without its content: `content` and `contentModel` are `None`, and the
     * content counts as hidden when the server hid its `sha1`.
     */
-  def toRecord(row: recordFields.Row, pageId: Option[Long] = None): RevisionRecord =
+  def toRecord(row: recordFields.Row, pageId: Option[PageId] = None): RevisionRecord =
     revisionRecord(
       pageId,
       row.revid,
@@ -183,7 +184,7 @@ object Revisions:
     */
   def toRecordWithContent(
       row: recordFieldsWithContent.Row,
-      pageId: Option[Long] = None
+      pageId: Option[PageId] = None
   ): RevisionRecord =
     revisionRecord(
       pageId,
@@ -241,17 +242,17 @@ object Revisions:
 
   /** [[history]] of the page with this id. */
   def historyById[N <: Tuple, V <: Tuple](
-      pageId: Long,
+      pageId: PageId,
       fields: Fields[N, V]
   ): PagedCall[RowOf[N, V]] =
     historyById(pageId, fields, RevisionsParams())
 
   def historyById[N <: Tuple, V <: Tuple](
-      pageId: Long,
+      pageId: PageId,
       fields: Fields[N, V],
       params: RevisionsParams
   ): PagedCall[RowOf[N, V]] =
-    historyOf("pageids" -> Multi(Seq(pageId.toString)), fields, params)
+    historyOf("pageids" -> Multi(Seq(pageId.value.toString)), fields, params)
 
   /** [[history]] with the page: one [[model.PageRevisions]] per answer, the page's id, namespace
     * and prefixed title (as the wiki writes it: normalised, or after a move) with the answer's
@@ -273,17 +274,17 @@ object Revisions:
 
   /** [[historyWithPage]] of the page with this id. */
   def historyWithPageById[N <: Tuple, V <: Tuple](
-      pageId: Long,
+      pageId: PageId,
       fields: Fields[N, V]
   ): PagedCall[PageRevisions[RowOf[N, V]]] =
     historyWithPageById(pageId, fields, RevisionsParams())
 
   def historyWithPageById[N <: Tuple, V <: Tuple](
-      pageId: Long,
+      pageId: PageId,
       fields: Fields[N, V],
       params: RevisionsParams
   ): PagedCall[PageRevisions[RowOf[N, V]]] =
-    pagesOf("pageids" -> Multi(Seq(pageId.toString)), fields, params)
+    pagesOf("pageids" -> Multi(Seq(pageId.value.toString)), fields, params)
 
   /** The parameters `RevisionsParams` can set that put the module in enumeration mode, where it
     * pages through one page's history (paraminfo marks them `singlepageonly`); the prop form
@@ -324,7 +325,7 @@ object Revisions:
       pagesIn(response).flatMap { value =>
         val page = objectOf(value, "page")
         val absent = NoPage.exists(page.value.contains)
-        Option.unless(absent)(page("pageid").num.toLong).map { id =>
+        Option.unless(absent)(PageId(page("pageid").num.toLong)).map { id =>
           PageRevisions(
             id,
             page("ns").num.toInt,
@@ -361,7 +362,7 @@ object Revisions:
 
   /** `mainSlot` is `None` when no content was selected, `Some(None)` when no main slot was sent. */
   private def revisionRecord(
-      pageId: Option[Long],
+      pageId: Option[PageId],
       revid: Long,
       parentid: Option[Long],
       timestamp: Instant,

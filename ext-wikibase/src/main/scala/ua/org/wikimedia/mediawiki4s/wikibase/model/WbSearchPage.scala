@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikibase.model
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
 /** One hit of `action=wbsearchentities`, decided from Wikibase's `SearchEntities` (master,
   * `buildTermSearchMatchPageEntry` and `buildTermSearchMatchDisplayEntry`) and its search
   * controllers:
@@ -33,7 +35,7 @@ package ua.org.wikimedia.mediawiki4s.wikibase.model
 final case class WbSearchHit(
     id: String,
     title: String,
-    pageId: Option[Long],
+    pageId: Option[PageId],
     conceptUri: String,
     url: String,
     label: Option[String],

@@ -15,6 +15,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.model.EditResult
 import ua.org.wikimedia.mediawiki4s.modules.EditError
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** `wiki.pages.save`, `edit` and `addSection` on a logged-in scripted wiki. Every case scripts the
   * exact parameters of each request, counts the edits sent and ends with `assertExhausted()`.
@@ -78,7 +79,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
   "save" should "guard an existing page with baserevid, starttimestamp and nocreate" in {
     val fx = logged(read(10, "old"), csrf, write(10, "new")(saved))
     exhausted(fx)(fx.wiki.pages.save("Sandbox", "new", "s")) shouldBe EditResult.Saved(
-      7,
+      PageId(7L),
       "Sandbox",
       Some(10),
       11,
@@ -119,7 +120,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
   it should "send nothing and say so when the transform returns the same text" in {
     val fx = logged(read(10, "old"))
     exhausted(fx)(fx.wiki.pages.edit("Sandbox", "s")(identity)) shouldBe
-      EditResult.Unchanged(7, "Sandbox")
+      EditResult.Unchanged(PageId(7L), "Sandbox")
     fx.sent should have size 1
   }
 
@@ -201,7 +202,7 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     val result = exhausted(fx) {
       fx.wiki.pages.edit("Sandbox", "s")(text => if text.endsWith("!") then text else text + "!")
     }
-    result shouldBe EditResult.Unchanged(7, "Sandbox")
+    result shouldBe EditResult.Unchanged(PageId(7L), "Sandbox")
     edits(fx) shouldBe 1
   }
 

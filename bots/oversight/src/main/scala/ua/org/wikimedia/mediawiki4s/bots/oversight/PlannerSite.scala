@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import ua.org.wikimedia.mediawiki4s.cli.Masking
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
@@ -130,7 +131,7 @@ private[oversight] final class PlannerSite(
   /** The finding as it is suppressed: a current revision whose page gets no clean edit loses `Text`
     * (the current version cannot be hidden).
     */
-  private def toHide(cleaned: Set[Long])(f: Finding): Option[Finding] =
+  private def toHide(cleaned: Set[PageId])(f: Finding): Option[Finding] =
     val keepsText = !f.current || f.item.pageId.exists(cleaned)
     val parts = if keepsText then f.parts else f.parts - Part.Text
     Option.when(parts.nonEmpty)(f.copy(parts = parts))

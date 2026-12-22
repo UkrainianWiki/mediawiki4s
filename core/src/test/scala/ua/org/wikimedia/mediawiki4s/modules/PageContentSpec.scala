@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The page-content actions, each a selection: `parse`, `expandtemplates` and `compare`. */
 class PageContentSpec extends AnyFlatSpec with Matchers:
@@ -93,7 +94,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       )
     )
     (page.title, page.pageid, page.revid, page.text) shouldBe
-      (("Example page", Some(101L), Some(5001L), "<p>x</p>"))
+      (("Example page", Some(PageId(101)), Some(5001L), "<p>x</p>"))
     val deleted = run(
       Parse(Parse.revid ++ Parse.text ++ Parse.visibility, ParseParams().oldid(5001L)),
       "action" -> "parse",
@@ -292,9 +293,9 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       "torev" -> "5002"
     )(fixture("compare-revisions"))
     (r.fromid, r.fromrevid, r.fromns, r.fromtitle) shouldBe
-      ((Some(101L), Some(5001L), Some(0), Some("Example page")))
+      ((Some(PageId(101)), Some(5001L), Some(0), Some("Example page")))
     (r.toid, r.torevid, r.tons, r.totitle) shouldBe
-      ((Some(101L), Some(5002L), Some(0), Some("Example page")))
+      ((Some(PageId(101)), Some(5002L), Some(0), Some("Example page")))
     (r.fromsize, r.tosize, r.fromtimestamp, r.totimestamp) shouldBe
       ((Some(120L), Some(139L), Some(at(5)), Some(at(6))))
     (r.fromuser, r.fromuserid, r.touser, r.touserid) shouldBe
@@ -327,7 +328,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     )
     (r.fromid, r.fromrevid, r.fromtexthidden, r.fromarchive) shouldBe
       ((None, Some(5001L), true, true))
-    (r.toid, r.toarchive, r.body) shouldBe ((Some(101L), false, ""))
+    (r.toid, r.toarchive, r.body) shouldBe ((Some(PageId(101)), false, ""))
   }
 
   it should "read an answer the server writes as an empty array, rel alone with no neighbour" in {

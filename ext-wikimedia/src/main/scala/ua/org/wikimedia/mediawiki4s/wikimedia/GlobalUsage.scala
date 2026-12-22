@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
 import ua.org.wikimedia.mediawiki4s.query.Fields.required
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
@@ -44,8 +45,8 @@ object GlobalUsage:
   /** `guprop=pageid`: the page's id on its wiki, sent as the database gives it (a number or a
     * string of digits).
     */
-  val pageid: Fields["pageid" *: EmptyTuple, Long *: EmptyTuple] =
-    required[Long]("pageid", Gate.anyOf("pageid"))(using wholeNumber)
+  val pageid: Fields["pageid" *: EmptyTuple, PageId *: EmptyTuple] =
+    required[PageId]("pageid", Gate.anyOf("pageid"))(using wholeNumber.map(PageId(_)))
 
   /** `guprop=namespace`: the page's namespace on its wiki (the key `ns`), sent as the database
     * gives it (a number or a string of digits).

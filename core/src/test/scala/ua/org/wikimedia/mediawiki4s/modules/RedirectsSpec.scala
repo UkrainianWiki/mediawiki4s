@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class RedirectsSpec extends AnyFlatSpec with Matchers:
 
@@ -28,12 +29,15 @@ class RedirectsSpec extends AnyFlatSpec with Matchers:
       .decode(page("full", 101))
       .map(r => (r.pageid, r.ns, r.title, r.fragment)) shouldBe
       Vector(
-        (201L, 0, "Example redirect", None),
-        (202L, 0, "Example section redirect", Some("History"))
+        (PageId(201), 0, "Example redirect", None),
+        (PageId(202), 0, "Example section redirect", Some("History"))
       )
     Redirects().decode(page("plain", 101)).map(r => (r.pageid, r.title)) shouldBe
-      Vector((201L, "Example redirect"), (202L, "Example section redirect"))
-    Redirects(Redirects.pageid).decode(page("plain", 101)).map(_.pageid) shouldBe Vector(201L, 202L)
+      Vector((PageId(201), "Example redirect"), (PageId(202), "Example section redirect"))
+    Redirects(Redirects.pageid).decode(page("plain", 101)).map(_.pageid) shouldBe Vector(
+      PageId(201),
+      PageId(202)
+    )
   }
 
   it should "read the empty row of a redirect without a fragment, which PHP writes as []" in {

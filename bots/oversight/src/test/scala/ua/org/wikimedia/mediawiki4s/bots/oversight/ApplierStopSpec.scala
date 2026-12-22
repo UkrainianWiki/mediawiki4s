@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The applier under a stop: a unit of writes started runs to its end, with the follow-ups that
   * cover what the bot itself just did; no other unit starts.
@@ -102,7 +103,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val cur: Long =
       fake.edit("Page", "ExamplePatroller", s"ONE\n$Street\ntwo\nmore", "z", t0.plusSeconds(3))
     val other: Long = fake.edit("Other", Name, s"c\n$Street\nd", "new", t0.plusSeconds(4))
-    val page: Long = fake.pageId("Page")
+    val page: PageId = fake.pageId("Page")
     val plan: SitePlan = SitePlan(
       site,
       1,

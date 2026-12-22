@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, SearchAnswer}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** `AllRevisions`, `Revisions.historyWithPage` and `Search.answers`, with `PagedCall.posted`. */
 class RevisionListsSpec extends AnyFlatSpec with Matchers:
@@ -80,7 +81,11 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
       )
     )
     val call =
-      Revisions.historyWithPageById(11L, rows, RevisionsParams().dir(RevisionsParams.Dir.Newer))
+      Revisions.historyWithPageById(
+        PageId(11L),
+        rows,
+        RevisionsParams().dir(RevisionsParams.Dir.Newer)
+      )
     Wiki(TestWiki.config, backend)
       .pager(call)
       .all
@@ -98,12 +103,12 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
 
   it should "give nothing for a missing page, and a page whose rows are filtered out without rows" in {
     val missing = response("""{"query":{"pages":[{"pageid":11,"missing":true}]}}""")
-    Revisions.historyWithPageById(11L, rows).decodeBatch(missing) shouldBe Vector.empty
+    Revisions.historyWithPageById(PageId(11L), rows).decodeBatch(missing) shouldBe Vector.empty
     val filtered = response(
       """{"query":{"pages":[{"pageid":11,"ns":0,"title":"Example"}]}}"""
     )
     Revisions.historyWithPage("Example", rows).decodeBatch(filtered) shouldBe
-      Vector(PageRevisions(11L, 0, "Example", Vector.empty))
+      Vector(PageRevisions(PageId(11L), 0, "Example", Vector.empty))
   }
 
   "Search.answers" should "give each answer with the engine's count, posted when asked" in {

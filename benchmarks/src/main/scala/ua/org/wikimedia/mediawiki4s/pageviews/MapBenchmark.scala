@@ -11,6 +11,7 @@ import com.carrotsearch.hppc.LongIntHashMap as HppcLongIntMap
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap
 import org.eclipse.collections.impl.map.mutable.primitive.LongIntHashMap as EclipseLongIntMap
 import org.openjdk.jmh.annotations.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The counting collector's map: views summed by page id and title, as counting a month of a dump
   * does, in several maps. `pairs` keys one map by the id and title together (the collector today);

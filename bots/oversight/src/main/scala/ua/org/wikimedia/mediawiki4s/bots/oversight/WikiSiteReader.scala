@@ -9,6 +9,7 @@ import scala.util.matching.Regex
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.{Continuation, Pager}
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, UserLookup}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PageResult}
@@ -193,7 +194,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
   /** The revision at or before `since` (one request, `rvdir=older`, `rvlimit=1`), then every later
     * one, oldest first; the last is the page's current revision.
     */
-  def history(pageId: Long, since: Instant): Vector[Rev] =
+  def history(pageId: PageId, since: Instant): Vector[Rev] =
     val before =
       RevisionsParams().dir(RevisionsParams.Dir.Older).start(since).limit(1)
     val after = RevisionsParams().dir(RevisionsParams.Dir.Newer).start(since)
@@ -303,7 +304,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
   /** The query engine's page set of `pageIds` (split by the multi-value limit), without a prop: the
     * ids it finds.
     */
-  def existing(pageIds: Seq[Long]): Set[Long] =
+  def existing(pageIds: Seq[PageId]): Set[PageId] =
     if pageIds.isEmpty then Set.empty
     else
       wiki.query
@@ -417,7 +418,7 @@ object WikiSiteReader:
     RecentChanges.user ++ RecentChanges.comment ++ RecentChanges.loginfo ++
     RecentChanges.timestamp ++ RecentChanges.visibility
 
-  private def rev(pageId: Long, ns: Int, title: String, r: RevFields.Row, current: Boolean): Rev =
+  private def rev(pageId: PageId, ns: Int, title: String, r: RevFields.Row, current: Boolean): Rev =
     Rev(
       pageId,
       ns,

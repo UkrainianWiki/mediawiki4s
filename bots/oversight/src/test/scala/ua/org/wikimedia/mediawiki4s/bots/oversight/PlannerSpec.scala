@@ -7,6 +7,7 @@ import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
 
@@ -26,7 +27,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
 
   private def rev(page: Long, id: Long, user: String, current: Boolean = false): Rev =
     Rev(
-      page,
+      PageId(page),
       0,
       s"Page $page",
       id,
@@ -352,7 +353,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
         siteA,
         Some(LocalAccount(7, 10, false, false)),
         Vector(preAttack, logFinding(siteA, 30, Part.Summary)),
-        titleHits = Vector(PageRef(8, 0, Street)),
+        titleHits = Vector(PageRef(PageId(8), 0, Street)),
         abuseLog = Vector(5, 6),
         unreadable = Vector(archived)
       ),
@@ -380,7 +381,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   it should "hand off each file the account uploaded, by the page id of the file's history" in {
     val input = SiteInput(
       found(siteA, Some(LocalAccount(7, 10, false, false)), Vector.empty)
-        .copy(uploads = Vector(FileUpload(40, Some(9)), FileUpload(41, None))),
+        .copy(uploads = Vector(FileUpload(40, Some(PageId(9))), FileUpload(41, None))),
       oversighter,
       0
     )
@@ -389,7 +390,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     files shouldBe Vector(
       HandOff(
         siteA,
-        Some(ItemRef(siteA, ItemType.Logging, 40, Some(9), None)),
+        Some(ItemRef(siteA, ItemType.Logging, 40, Some(PageId(9)), None)),
         Set.empty,
         HandOffReason.FileUploaded,
         Some("index.php?curid=9&action=history")
@@ -457,7 +458,9 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val b = Scene(siteB)
     val bInput = b.input()
     val withTitle =
-      bInput.copy(findings = bInput.findings.copy(titleHits = Vector(PageRef(8, 0, "Title"))))
+      bInput.copy(findings =
+        bInput.findings.copy(titleHits = Vector(PageRef(PageId(8), 0, "Title")))
+      )
     val p = plan(
       Set.empty,
       global(10, siteA, siteB),
@@ -508,7 +511,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       pages.distinct shouldBe Vector(s.pageId)
       s.pageId should not be empty
     }
-    byType(ItemType.Revision).flatMap(_.pageId).toSet shouldBe Set(1L, 2L)
+    byType(ItemType.Revision).flatMap(_.pageId).toSet shouldBe Set(PageId(1), PageId(2))
     byType(ItemType.Archive).map(_.pageId) shouldBe Vector(None)
     byType(ItemType.Logging).map(_.pageId) shouldBe Vector(None)
   }

@@ -9,7 +9,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
-import ua.org.wikimedia.mediawiki4s.pageviews.{PageId, Views}
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.pageviews.Views
 
 class CardsSpec extends AnyFlatSpec with Matchers:
 

@@ -478,10 +478,10 @@ sealed trait PageResult[+R]:
   def title: Option[String]
   def map[B](f: R => B): PageResult[B]
 object PageResult:
-  final case class Found[+R](pageId: Long, ns: Int, title0: String, props: R, raw: ujson.Obj)
+  final case class Found[+R](pageId: PageId, ns: Int, title0: String, props: R, raw: ujson.Obj)
   /** No row in this wiki but readable: a file from a shared repository, a default message. */
   final case class Known[+R](ns: Int, title0: String, props: R, raw: ujson.Obj)
-  final case class Missing(title0: Option[String], pageId: Option[Long])
+  final case class Missing(title0: Option[String], pageId: Option[PageId])
   final case class Invalid(title0: String, reason: Option[String])
   final case class Special(title0: String)
   final case class Interwiki(title0: String, prefix: String)
@@ -527,7 +527,7 @@ Pins between projects 2, 3 and 4:
 package ua.org.wikimedia.mediawiki4s
 
 /** The current revision's text, as a read-modify-write cycle needs it. */
-final case class PageText(pageId: Long, title: String, revId: Long, timestamp: Instant, content: String)
+final case class PageText(pageId: PageId, title: String, revId: Long, timestamp: Instant, content: String)
 
 final class PageOps[F[_]] /* file PageOps.scala; created by project 2, extended by project 3 */:
   // project 2
@@ -543,7 +543,7 @@ final class PageOps[F[_]] /* file PageOps.scala; created by project 2, extended 
   def upload(fileName: String, bytes: Array[Byte], text: String, comment: String,
       options: UploadOptions): F[UploadResult]       // content type, ignorewarnings, chunk size
 
-final case class PageRevision(pageId: Long, title: String, revId: Long, timestamp: Instant)
+final case class PageRevision(pageId: PageId, title: String, revId: Long, timestamp: Instant)
 
 final class SiteOps[F[_]] /* file SiteOps.scala; project 2 */:
   def info: F[SiteInfo]              // fetched once per Wiki, then cached in a Cell
@@ -589,11 +589,11 @@ final case class Visibility(contentHidden: Boolean = false, commentHidden: Boole
     contributorHidden: Boolean = false)
 
 /** Identity is required; everything a source may not carry is an Option. */
-final case class PageRecord(pageId: Long, title: Title, redirect: Option[Boolean] = None,
+final case class PageRecord(pageId: PageId, title: Title, redirect: Option[Boolean] = None,
     redirectTarget: Option[Title] = None, latestRevId: Option[Long] = None,
     length: Option[Long] = None, contentModel: Option[String] = None, touched: Option[Instant] = None)
 
-final case class RevisionRecord(revId: Long, pageId: Option[Long], parentId: Option[Long],
+final case class RevisionRecord(revId: Long, pageId: Option[PageId], parentId: Option[Long],
     timestamp: Instant, contributor: Option[Contributor], comment: Option[String],
     minor: Option[Boolean], bytes: Option[Long], sha1: Option[Sha1], content: Option[String],
     contentModel: Option[String], visibility: Visibility = Visibility())
@@ -604,12 +604,12 @@ final case class FileVersionRecord(file: Title, timestamp: Option[Instant],
     url: Option[String], archiveName: Option[String], visibility: Visibility = Visibility())
 
 /** A file as a whole, as opposed to one of its versions. */
-final case class FileSummary(file: Title, pageId: Option[Long] = None, fileId: Option[Long] = None,
+final case class FileSummary(file: Title, pageId: Option[PageId] = None, fileId: Option[Long] = None,
     first: Option[FileVersionRecord] = None, latest: Option[FileVersionRecord] = None,
     versions: Option[Int] = None)
 object FileSummary:
   /** From every version of one file, in any order; None for an empty list. */
-  def fromVersions(file: Title, versions: Seq[FileVersionRecord], pageId: Option[Long] = None): Option[FileSummary]
+  def fromVersions(file: Title, versions: Seq[FileVersionRecord], pageId: Option[PageId] = None): Option[FileSummary]
 
 /** An account. `localId` belongs to one wiki; `globalId` is the same on all wikis that share accounts. */
 final case class AccountRecord(name: String, localId: Option[Long] = None, globalId: Option[Long] = None,

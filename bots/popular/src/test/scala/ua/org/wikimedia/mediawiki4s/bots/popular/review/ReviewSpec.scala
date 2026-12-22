@@ -3,7 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.review
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
-import ua.org.wikimedia.mediawiki4s.pageviews.{PageId, Views}
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.pageviews.Views
 
 class ReviewSpec extends AnyFlatSpec with Matchers:
 

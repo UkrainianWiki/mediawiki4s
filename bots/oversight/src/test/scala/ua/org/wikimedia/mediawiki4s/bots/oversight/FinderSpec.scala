@@ -8,6 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class FinderSpec extends AnyFlatSpec with Matchers:
 
@@ -616,7 +617,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       inner: SiteReader,
       lock: ReentrantLock,
       index: Int,
-      entered: (Int, Long) => Unit
+      entered: (Int, PageId) => Unit
   ) extends SiteReader:
     private def locked[A](read: => A): A =
       lock.lock()
@@ -635,7 +636,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def window[S](since: Instant, zero: S)(
         step: (S, Vector[Change]) => S
     ): S = step(zero, locked(Forwarding.rows(inner, since)))
-    def history(pageId: Long, since: Instant) =
+    def history(pageId: PageId, since: Instant) =
       entered(index, pageId)
       locked(inner.history(pageId, since))
     def revisions(revIds: Seq[Long]) = locked(inner.revisions(revIds))
@@ -646,7 +647,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def search(query: String) = locked(inner.search(query))
     def abuseLog(name: String) = locked(inner.abuseLog(name))
     def bots(names: Seq[String]) = locked(inner.bots(names))
-    def existing(pageIds: Seq[Long]) = locked(inner.existing(pageIds))
+    def existing(pageIds: Seq[PageId]) = locked(inner.existing(pageIds))
     def pages(titles: Seq[String]) = locked(inner.pages(titles))
 
   "Finder over several readers" should "find what one reader finds" in {
@@ -654,7 +655,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val one = scene.find()
     val fake = scene.fake
     val lock = ReentrantLock()
-    val read = ConcurrentLinkedQueue[(Int, Long)]()
+    val read = ConcurrentLinkedQueue[(Int, PageId)]()
     val workers =
       Vector.tabulate(3)(i => Worker(fake.reader(), lock, i, (w, p) => read.add(w -> p)))
     Finder.find(workers, sensitive, defaults, t(100)) shouldBe one

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
-import ua.org.wikimedia.mediawiki4s.pageviews.PageId
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A count with the review table's decisions applied.
   *
