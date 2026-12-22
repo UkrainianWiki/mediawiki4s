@@ -42,6 +42,11 @@ object KerningCorpus:
     "«Я [f) А» f",
     "«Я (f] А» f",
     "(Я «f» А) f",
+    "А(Б(В)T)А",
+    "Я (Б (В) T) А",
+    "«А (Б) T» А",
+    "(Т(а)V)A",
+    "Т [а (Б) V] у",
     // Several runs at once
     "Taylor Swift альбом",
     "Ліга чемпіонів UEFA",

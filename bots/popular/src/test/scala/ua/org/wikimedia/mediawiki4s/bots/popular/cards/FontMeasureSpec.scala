@@ -94,6 +94,18 @@ class FontMeasureSpec extends AnyFlatSpec with Matchers:
     (leftOut -- wrong).toVector.sorted.map(Integer.toHexString) shouldBe empty
   }
 
+  it should "measure a letter and a combining mark apart, where the JDK composes them (a known gap)" in {
+    // HarfBuzz composes i and U+0302 into î, which Noto Sans kerns with a closing bracket. The
+    // measurer does not compose: the desktop design's known gaps. Fails once it does.
+    val fonts = TestFonts.require()
+    val mine = FontMeasure(fonts)
+    val awt = AwtMeasure(fonts)
+    val face = Look.Codex.regular
+    val text = "i\u0302)"
+    awt.width(text, face, EmSize) - mine.width(text, face, EmSize) shouldBe 50.0
+    mine.width("\u00ee)", face, EmSize) shouldBe awt.width(text, face, EmSize)
+  }
+
   it should "not kern across a change of script" in {
     val blue = Look.Blue.regular
     val fonts = FontMeasure(TestFonts.require())

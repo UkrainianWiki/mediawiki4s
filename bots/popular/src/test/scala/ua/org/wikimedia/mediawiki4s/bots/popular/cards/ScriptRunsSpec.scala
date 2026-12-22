@@ -35,6 +35,11 @@ class ScriptRunsSpec extends AnyFlatSpec with Matchers:
     runsOf("Я (Т) f") shouldBe Vector((0, 6, Cyrillic), (6, 7, Latin))
   }
 
+  it should "drop the opening bracket below a pair closed inside its run, as the JDK does" in {
+    // The JDK's ScriptRun.next pops the matched pair while it searches and once more after it.
+    runsOf("А(Б(В)T)А") shouldBe Vector((0, 6, Cyrillic), (6, 8, Latin), (8, 9, Cyrillic))
+  }
+
   it should "match a closing bracket with its own kind, past unclosed ones" in {
     runsOf("Я (f [b) Т") shouldBe Vector((0, 3, Cyrillic), (3, 7, Latin), (7, 10, Cyrillic))
     runsOf("Я (f [b] Т") shouldBe Vector((0, 3, Cyrillic), (3, 9, Latin), (9, 10, Cyrillic))

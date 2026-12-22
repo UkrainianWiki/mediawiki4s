@@ -226,6 +226,13 @@ one part that may come near the limit. The library's retries are checked to wait
   into ones it has (Greek with tonos in Montserrat, `≠`), Thai, Lao and Khmer vowels, and the
   ligature characters `ﬁ` and `ﬂ` in Montserrat Bold measure otherwise than in the JDK;
   `FontMeasureSpec` lists them. A card's text in Ukrainian or English holds none of them.
+- Nor does it follow what HarfBuzz does with a letter and a combining mark after it: it composes
+  them into the font's precomposed glyph where there is one, which then kerns with its neighbour
+  (`i` and U+0302 before `)` in Noto Sans), and Noto Sans Bold and Italic draw `і` and `ј` dotless
+  before a mark (`ccmp`); the measurer keeps the letter and the mark apart, so such a pair measures
+  otherwise than in the JDK when the next character kerns with it. Wikipedia's titles and
+  Wikidata's labels are in NFC, where a mark follows a letter only when no precomposed letter
+  exists (a stress mark on `і`); `FontMeasureSpec` pins one such case.
 - The widths follow the JDK's own rounding as JDK 21 and 25 do it; a JDK that changed its scaler's
   or shaper's fixed-point steps would lay a card out differently from this measurer by a hundredth of
   a pixel, which only a comparison like the specs' would show.

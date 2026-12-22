@@ -24,11 +24,12 @@ object ScriptRuns:
 
   private val NoScript: Set[UnicodeScript] = Set(UnicodeScript.COMMON, UnicodeScript.INHERITED)
 
-  /** The text's runs, as the JDK's `sun.font.ScriptRun` cuts them: a character of no script joins
-    * the run it is in, and the first run starts with any such characters before its first letter. A
-    * closing bracket or quote is read in the script of its opening one (past any opening ones left
-    * unclosed), and closes the pair. When that script is the run's, it stays in the run; otherwise
-    * it starts the next run and, its pair closed, has no script there.
+  /** The text's runs, as the JDK's `sun.font.ScriptRun.next` cuts them: a character of no script
+    * joins the run it is in, and the first run starts with any such characters before its first
+    * letter. A closing bracket or quote is read in the script of its opening one (past any opening
+    * ones left unclosed, which it drops), and closes the pair. When that script is the run's, it
+    * stays in the run, and the opening bracket below the pair is dropped too, as the JDK's code
+    * does; otherwise it starts the next run and, its pair closed, has no script there.
     */
   def runs(codePoints: Vector[Int]): Vector[ScriptRun] =
     val end = codePoints.indices.foldLeft(Cutting.Start)((state, index) =>
@@ -61,6 +62,9 @@ object ScriptRuns:
       .map(chars => Pair(chars.codePointAt(0), chars.codePointBefore(chars.length)))
 
   private final case class Pair(open: Int, close: Int)
+
+  /** Entries a closing bracket kept in its run pops: its pair and the opening bracket below. */
+  private val PoppedOnClose = 2
 
   /** An opening bracket or quote not yet closed: which pair, and the script of its run. */
   private final case class Opened(pair: Int, script: Option[UnicodeScript])
@@ -96,9 +100,11 @@ object ScriptRuns:
           if script.isEmpty && own.isDefined then
             stack.map(entry => if entry.script.isEmpty then entry.copy(script = own) else entry)
           else stack
+        // The JDK's search has popped the pair already, and it pops once more here: the opening
+        // bracket below the pair goes too (`ScriptRun.next`).
         copy(
           script = script.orElse(own),
-          opened = if closing >= 0 && known.nonEmpty then known.tail else known
+          opened = if closing >= 0 && known.nonEmpty then known.drop(PoppedOnClose) else known
         )
       else
         val popped = if closing >= 0 && stack.nonEmpty then stack.tail else stack

@@ -101,12 +101,15 @@ with no change in behaviour, before any page is written:
 
 - `botsPopular` (`bots/popular/core`), the engine: counting, ranking, the review table, the list,
   the cards and, later, publishing; the run's sequence that `Main` holds today moves here as a call
-  both front ends make, giving typed results and its lines through a sink the caller passes. No
-  `Main`, no printing to a console, no server.
+  both front ends make, giving typed results and its lines through a sink the caller passes. The
+  run's settings (`Options`, which `Run` takes) and their checks are the engine's too, so both
+  front ends build the same value and refuse by the same rules. No `Main`, no reading of arguments,
+  no printing to a console, no server.
 - `botsPopularUi` (`bots/popular/ui`), on the engine: the server, the router, the pages, and the
   htmx and Codex files it serves.
-- `botsPopularCli` (`bots/popular/cli`), on both: `Options` and `Main`, whose `ui` command starts
-  the server; it builds the one jar (`mediawiki4s-popular.jar`) and later the one native executable.
+- `botsPopularCli` (`bots/popular/cli`), on both: the reading of the command line into the engine's
+  `Options` (decline) and `Main`, whose `ui` command starts the server; it builds the one jar
+  (`mediawiki4s-popular.jar`) and later the one native executable.
 
 The compiler then holds the boundaries: the engine cannot reach a front end, and the UI reaches the
 run only through the engine. A hosted UI later reuses the engine and the UI unchanged.
