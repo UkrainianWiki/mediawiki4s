@@ -71,6 +71,13 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
       Map(1L -> "Uno")
   }
 
+  it should "note every article of the threshold it leaves out, the last one too" in {
+    val reviewed =
+      Review(counted.take(4), Vector(leaveOut(Some(4), "Four", "x")), Selection.AtLeast(300))
+    ids(reviewed.list) shouldBe Vector(1, 2, 3)
+    reviewed.leftOut shouldBe Vector(LeftOut("Four", 300, Reason.Excluded("x")))
+  }
+
   it should "list every article of the threshold" in {
     val reviewed =
       Review(counted.take(4), Vector(leaveOut(Some(2), "Two", "x")), Selection.AtLeast(300))

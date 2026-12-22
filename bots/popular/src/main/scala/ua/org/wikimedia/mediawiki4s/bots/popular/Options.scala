@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.nio.file.Path
+import java.io.IOException
+import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
 import scala.util.Try
@@ -160,11 +161,25 @@ object Options:
       case (Selection.Top(count), Some(card)) => card.rows <= count
       case _                                  => true
 
+  /** The file a path names, links followed: its real path when it exists, else its folder's real
+    * path with its name, so two paths to one file compare equal.
+    */
+  private def identity(path: Path): Path =
+    val absolute = path.toAbsolutePath.normalize
+    def real(p: Path): Option[Path] =
+      try Option.when(Files.exists(p))(p.toRealPath())
+      catch case _: IOException => None
+    real(absolute)
+      .orElse(
+        Option(absolute.getParent).flatMap(real).map(_.resolve(absolute.getFileName.toString))
+      )
+      .getOrElse(absolute)
+
   /** Whether the list, the review table and the cards go to different files, so none replaces
     * another, and none of them replaces the review read in, which may only be the one written.
     */
   private def filesApart(options: Options): Boolean =
-    def absolute(path: Path) = path.toAbsolutePath.normalize
+    def absolute(path: Path) = identity(path)
     val written = (options.out.toVector ++ options.reviewOut ++
       options.cards.toVector.flatMap(card => Cards.files(card.folder))).map(absolute)
     val review = options.review.map(absolute).filterNot(options.reviewOut.map(absolute).contains)
@@ -264,7 +279,11 @@ object Options:
       .validate("--spare is at least 0")(_ >= 0)
       .orNone
     (selection, spare).tupled.mapValidated {
-      case (top: Selection.Top, asked)        => (top, asked.getOrElse(DefaultSpare)).validNel
+      case (top: Selection.Top, asked) =>
+        val spare = asked.getOrElse(DefaultSpare)
+        if top.count.toLong + spare > Int.MaxValue then
+          "--top and --spare together are too many articles".invalidNel
+        else (top, spare).validNel
       case (atLeast: Selection.AtLeast, None) => (atLeast, 0).validNel
       case (_: Selection.AtLeast, Some(_))    =>
         "--spare goes with --top, not --min-views: the list is every article above it".invalidNel

@@ -212,6 +212,13 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
     for look <- Look.All do CardSvg.cut(long, look, Shape.Story, FixedMeasure) shouldBe empty
   }
 
+  "a card of fewer rows" should "keep the sizes of the default, so its texts stay inside" in {
+    for n <- 1 until CardSvg.DefaultRows; shape <- Shape.values do
+      withClue(s"$shape, ${n.toString} rows: ") {
+        CardSvg.smallestText(shape, n) shouldBe CardSvg.smallestText(shape, CardSvg.DefaultRows)
+      }
+  }
+
   "RowRange" should "keep every text of a row legible on both shapes, and end where it stops" in {
     CardSvg.RowRange.start shouldBe 1
     CardSvg.RowRange.contains(CardSvg.DefaultRows) shouldBe true

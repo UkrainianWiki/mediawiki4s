@@ -132,11 +132,13 @@ object Main:
       tell(s"review table: ${path.toString}")
     }
     Render.notes(report, reviewed, options.selection, options.flag).foreach(tell)
-    options.cards.fold(ExitStatus.Ok)(cards =>
+    // A failed lookup leaves the table without suggestions and the cards unwritten: not done.
+    val lookup = if names.isDefined then ExitStatus.Ok else ExitStatus.Failed
+    options.cards.fold(lookup)(cards =>
       (Cards.skipped(reviewed.list), names) match
         case (Some(why), _) =>
           tell(why)
-          ExitStatus.Ok
+          lookup
         case (None, None) =>
           tell("cards not written: no names to give them")
           ExitStatus.Failed

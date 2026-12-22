@@ -7,9 +7,15 @@ import ua.org.wikimedia.mediawiki4s.pageviews.Views
   */
 final case class MobileFlag(below: Int, above: Int):
 
+  /** Compared in whole numbers (the mobile views a hundred times against the total times the
+    * cut-off), so a share exactly at a cut-off is not marked; an article without views has a share
+    * of 0.
+    */
   def flags(views: Views): Boolean =
-    val percent = views.mobileShare * MobileFlag.Percent
-    percent < below || percent > above
+    val total = views.total
+    val mobile = views.mobile * MobileFlag.Percent
+    if total == 0 then below > 0
+    else mobile < below * total || mobile > above * total
 
 object MobileFlag:
   private val Percent = 100

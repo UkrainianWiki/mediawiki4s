@@ -39,10 +39,12 @@ object Review:
     val (list, shortBy) = selection match
       case Selection.Top(count) => (stays.take(count), math.max(0, count - stays.size))
       case Selection.AtLeast(_) => (stays, 0)
-    // The list's end in the count: after its last article, or the whole count when it is short.
-    val end =
-      if shortBy > 0 then counted.size
-      else list.lastOption.fold(counted.size)(last => counted.indexOf(last) + 1)
+    // The list's end in the count: after its last article, or the whole count when it is short or
+    // is every article of a threshold.
+    val end = selection match
+      case Selection.Top(_) if shortBy == 0 =>
+        list.lastOption.fold(counted.size)(last => counted.indexOf(last) + 1)
+      case _ => counted.size
     val leftOut = counted.take(end).flatMap { row =>
       decisionOf(row.article, decisions)
         .flatMap(_.leaveOut)

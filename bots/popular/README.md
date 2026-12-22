@@ -39,7 +39,7 @@ Wikimedia asks for a contact in the User-Agent; without one the bot does not sta
 | `--out FILE` | write the list there instead of the standard output |
 | `--connections N` | connections to the dumps' site at once, 1 to 3 (3): [the site](https://dumps.wikimedia.org/) caps them at 3 per address and may block a client that uses more |
 | `--cards DIR` | also write the list's first articles as SVG cards and a sheet there ([Cards](#cards)) |
-| `--card-rows N` | the articles of a card, 1 to 13 (10; with `--cards`, at most `--top`) |
+| `--card-rows N` | the articles of a card, 1 to 13 (10; with `--cards`, at most `--top`); fewer than 10 keep the sizes of 10 |
 | `--bar-width PX` | the longest bar of the Figma template the sheet fills (with `--cards`; the square card's, 952) |
 | `--cache DIR` | where the wiki's parts of the dumps are kept (`$XDG_CACHE_HOME/mediawiki4s/pageviews`, else `~/.cache/mediawiki4s/pageviews`) |
 
@@ -80,7 +80,7 @@ are fetched from Commons as PNG at each run; a logo that cannot be fetched leave
 and is named on the standard error. When the cards fail, the list is already written: the bot
 prints `cards not written: …`, naming the font or address that failed, and ends with status 1; so
 does a failed Wikidata lookup (`suggested names not looked up: …`), which leaves the review table
-without suggestions. An
+without suggestions, also when no cards were asked for. An
 empty list (a `--min-views` that nothing reaches) writes no cards and says so.
 
 The cards name their fonts and do not hold them: open them where Montserrat and Noto Sans are

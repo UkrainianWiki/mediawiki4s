@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.nio.file.Path
+import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -138,6 +138,29 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
     refused("--year", "2025", "--review", "t.tsv", "--out", "t.tsv") should include(apart)
     refused("--year", "2025", "--cards", "d", "--review", "d/cards.csv") should include(apart)
     parse("--year", "2025", "--review", "t.tsv", "--review-out", "t.tsv").isRight shouldBe true
+  }
+
+  it should "refuse a count beyond the largest whole number" in {
+    refused("--year", "2025", "--top", "1", "--spare", Int.MaxValue.toString) should
+      include("--top and --spare")
+  }
+
+  it should "tell a file reached through a link from the file itself" in {
+    val folder = Files.createTempDirectory("options")
+    val review = Files.writeString(folder.resolve("review.tsv"), "title\tleave_out\n")
+    val link = Files.createSymbolicLink(folder.resolve("list.txt"), review)
+    refused("--year", "2025", "--review", review.toString, "--out", link.toString) should
+      include("are all different")
+    val newOut = folder.resolve("sub")
+    Files.createSymbolicLink(newOut, folder)
+    refused(
+      "--year",
+      "2025",
+      "--review-out",
+      review.toString,
+      "--out",
+      newOut.resolve("review.tsv").toString
+    ) should include("are all different")
   }
 
   it should "refuse a list written where a card goes" in {

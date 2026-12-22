@@ -8,7 +8,8 @@ final case class Logo(png: Array[Byte], width: Int, height: Int)
 
 /** What a card shows; `logos` by their file names on Commons, each look taking its own. */
 /** A card's texts, its rows and its logos; `slots` is how many rows it is laid out for, the bars'
-  * pitch, so a short list keeps the card's look.
+  * pitch, so a short list keeps the card's look. Fewer slots than [[CardSvg.DefaultRows]] keep the
+  * default's pitch, the rows from the top.
   */
 final case class Card(
     text: CardText,
@@ -174,7 +175,8 @@ object CardSvg:
 
   private def bars(shape: Shape, slots: Int): Bars =
     val g = geometry(shape)
-    val pitch = (g.rowsBottom - g.rowsTop) / slots
+    // Fewer rows than the default keep its sizes: larger texts would leave the card.
+    val pitch = (g.rowsBottom - g.rowsTop) / math.max(slots, DefaultRows)
     val widest = slots.toString
     if g.namesAbove then
       val nameSize = pitch * NameShare
