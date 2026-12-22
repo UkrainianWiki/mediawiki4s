@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.model.EditResult
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `action=edit`, generated from the snapshot, in the order they were set. The
   * token is the session's. https://www.mediawiki.org/wiki/API:Edit
@@ -35,7 +36,7 @@ object Edit:
   private def read(edit: ujson.Value): EditResult =
     edit("result").str match
       case "Success" =>
-        val pageId = edit("pageid").num.toLong
+        val pageId = PageId(edit("pageid").num.toLong)
         val title = edit("title").str
         if edit.obj.get("nochange").exists(_.boolOpt.contains(true)) then
           EditResult.Unchanged(pageId, title)

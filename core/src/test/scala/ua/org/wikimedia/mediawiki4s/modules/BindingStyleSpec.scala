@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
 import java.nio.file.{Files, Path}
 import java.util.Arrays
 import scala.compiletime.testing.typeCheckErrors
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** What every hand-written binding file shares, so that the bindings read alike. */
 class BindingStyleSpec extends AnyFlatSpec with Matchers:
@@ -291,10 +292,10 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Revisions.history("Example", revisions, RevisionsParams().slotsAll()).request.params
     ),
     form("Revisions.historyById(long, Fields)", RevisionsParams.meta)(
-      Revisions.historyById(1L, revisions).request.params
+      Revisions.historyById(PageId(1L), revisions).request.params
     ),
     form("Revisions.historyById(long, Fields, RevisionsParams)", RevisionsParams.meta)(
-      Revisions.historyById(1L, revisions, RevisionsParams().slotsAll()).request.params
+      Revisions.historyById(PageId(1L), revisions, RevisionsParams().slotsAll()).request.params
     ),
     form("Revisions.historyWithPage(String, Fields)", RevisionsParams.meta)(
       Revisions.historyWithPage("Example", revisions).request.params
@@ -303,10 +304,13 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Revisions.historyWithPage("Example", revisions, RevisionsParams().slotsAll()).request.params
     ),
     form("Revisions.historyWithPageById(long, Fields)", RevisionsParams.meta)(
-      Revisions.historyWithPageById(1L, revisions).request.params
+      Revisions.historyWithPageById(PageId(1L), revisions).request.params
     ),
     form("Revisions.historyWithPageById(long, Fields, RevisionsParams)", RevisionsParams.meta)(
-      Revisions.historyWithPageById(1L, revisions, RevisionsParams().slotsAll()).request.params
+      Revisions
+        .historyWithPageById(PageId(1L), revisions, RevisionsParams().slotsAll())
+        .request
+        .params
     ),
     form("Search.answers(String, Fields)", SearchParams.meta)(
       Search.answers("example", hits).request.params
@@ -451,8 +455,11 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Revisions(Revisions.ids, RevisionsParams()).decode(page).map(_.revid),
       Revisions.history("A", Revisions.ids).decodeBatch(batch).map(_.revid),
       Revisions.history("A", Revisions.ids, RevisionsParams()).decodeBatch(batch).map(_.revid),
-      Revisions.historyById(1L, Revisions.ids).decodeBatch(batch).map(_.revid),
-      Revisions.historyById(1L, Revisions.ids, RevisionsParams()).decodeBatch(batch).map(_.revid),
+      Revisions.historyById(PageId(1L), Revisions.ids).decodeBatch(batch).map(_.revid),
+      Revisions
+        .historyById(PageId(1L), Revisions.ids, RevisionsParams())
+        .decodeBatch(batch)
+        .map(_.revid),
       AllUsers.active().decodeBatch(batch).map(_.user.userid),
       AllUsers.active(Users.editcount).decodeBatch(batch).map(_.user.editcount),
       AllUsers.active(Users.editcount, AllUsersParams()).decodeBatch(batch).map(_.user.editcount),

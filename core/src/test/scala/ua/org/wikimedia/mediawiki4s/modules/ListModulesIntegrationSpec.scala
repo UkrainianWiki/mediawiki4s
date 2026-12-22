@@ -6,6 +6,7 @@ import org.scalatest.tags.Slow
 import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
 import ua.org.wikimedia.mediawiki4s.model.UserLookup
 import ua.org.wikimedia.mediawiki4s.query.PageResult
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 @Slow
 class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
@@ -34,13 +35,13 @@ class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
   "AllPages" should "list pages of a live wiki" taggedAs Integration in {
     val pages = wiki.pager(AllPages(AllPagesParams().limit(3))).take(3)
     pages should have size 3
-    pages.foreach(_.pageId should be > 0L)
+    pages.foreach(_.pageId.value should be > 0L)
   }
 
   "Backlinks" should "list the pages that link to the main page" taggedAs Integration in {
     val pages = wiki.pager(Backlinks(BacklinksParams().title("Main Page").limit(2))).take(2)
     pages should have size 2
-    pages.foreach(_.pageId should be > 0L)
+    pages.foreach(_.pageId.value should be > 0L)
   }
 
   "UserInfo" should "report an anonymous session" taggedAs Integration in {

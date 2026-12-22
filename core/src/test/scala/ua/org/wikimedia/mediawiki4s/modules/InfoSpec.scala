@@ -33,7 +33,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(info("prop" -> "info")(pages))
     val results = wiki(backend).query.titles(titles).prop(Info()).pages.all
     byTitle(results, "Main Page") match
-      case Found(101L, 0, "Main Page", p, _) =>
+      case Found(PageId(101L), 0, "Main Page", p, _) =>
         (
           p.info.contentmodel,
           p.info.touched,

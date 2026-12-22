@@ -286,7 +286,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
       case Vector(Found(pageId, 0, "Example", page, _)) =>
         Revisions.toRecord(
           page.revisions.head,
-          pageId = Some(PageId(pageId))
+          pageId = Some(pageId)
         ) shouldBe RevisionRecord(
           501L,
           Some(PageId(7)),

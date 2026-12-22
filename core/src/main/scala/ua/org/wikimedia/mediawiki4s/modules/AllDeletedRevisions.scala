@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, ListModule, RowOf}
 
 import BindingSupport.{mainSlot, objectOf, propParameter, requiredKey, sized}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `list=alldeletedrevisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Alldeletedrevisions
@@ -40,7 +41,8 @@ object AllDeletedRevisions:
     ListModule(meta.name, propParameter(meta, fields, own) ++ mainSlot(meta, fields, own)) { item =>
       val page = objectOf(item, meta.name)
       DeletedPage(
-        pageId = page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L),
+        pageId =
+          page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L).map(PageId(_)),
         ns = requiredKey[Int](page, meta.name, "ns"),
         title = requiredKey[String](page, meta.name, "title"),
         revisions = fields.decodeArray(page, "revisions")

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** One page of `action=purge`'s page set, as `ApiPurge::execute` and
   * `ApiPageSet::getInvalidTitlesAndRevisions` report it.
@@ -21,7 +22,7 @@ enum PurgedPage:
   case Missing(ns: Int, title: String)
 
   /** No page has this id (`pageids`). */
-  case MissingId(pageId: Long)
+  case MissingId(pageId: PageId)
 
   /** No revision has this id (`revids`). */
   case MissingRevision(revId: Long)

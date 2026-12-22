@@ -15,6 +15,9 @@ object PageId:
 
   extension (id: PageId) def value: Long = id
 
+  /** The number, so that a pattern can match an id: `case PageId(7L) =>`. */
+  def unapply(id: PageId): Some[Long] = Some(id)
+
   given Ordering[PageId] = Ordering.Long
 
   /** Read and written as the number. */

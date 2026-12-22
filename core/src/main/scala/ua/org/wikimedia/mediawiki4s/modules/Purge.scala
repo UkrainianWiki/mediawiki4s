@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.model.{PurgeResult, PurgedPage}
 
 import BindingSupport.{flagOf, objectOf, requiredKey}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `action=purge`, generated from the snapshot, in the order they were set.
   * https://www.mediawiki.org/wiki/API:Purge
@@ -54,7 +55,7 @@ object Purge:
       PurgedPage.Interwiki(title, requiredKey[String](page, "purge", "iw"))
     else if flagOf(page, "missing") then
       if page.value.contains("pageid") then
-        PurgedPage.MissingId(requiredKey[Long](page, "purge", "pageid"))
+        PurgedPage.MissingId(PageId(requiredKey[Long](page, "purge", "pageid")))
       else if page.value.contains("revid") then
         PurgedPage.MissingRevision(requiredKey[Long](page, "purge", "revid"))
       else PurgedPage.Missing(ns, title)

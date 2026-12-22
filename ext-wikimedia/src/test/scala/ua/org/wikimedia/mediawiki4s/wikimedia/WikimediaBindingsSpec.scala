@@ -272,7 +272,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       .pages
       .all
     val rows = results.collect { case PageResult.Found(id, _, _, r, _) => id -> r }.toMap
-    val file = rows(101L)
+    val file = rows(PageId(101))
     (file.pageimages.pageimage, file.pageimages.thumbnail, file.pageimages.original) shouldBe
       (
         Some("Example.jpg"),
@@ -302,7 +302,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )
     )
     file.extracts shouldBe None
-    val page = rows(102L)
+    val page = rows(PageId(102))
     page.extracts shouldBe Some("Example extract.")
     (page.pageimages.pageimage, page.pageimages.thumbnail, page.pageimages.original) shouldBe
       (None, None, None)

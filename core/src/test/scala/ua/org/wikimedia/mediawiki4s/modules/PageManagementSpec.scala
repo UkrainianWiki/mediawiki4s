@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.model.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import scala.concurrent.duration.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The page-management writes `move`, `delete`, `undelete`, `protect` and `purge`, scripted. */
 class PageManagementSpec extends AnyFlatSpec with Matchers:
@@ -408,7 +409,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
     val step = Step.user("action" -> "purge", "pageids" -> "101")(
       json("""{"batchcomplete":true,"purge":[{"pageid":101,"missing":true}]}""")
     )
-    runPurge(call, step) shouldBe PurgeResult.Purged(Vector(PurgedPage.MissingId(101L)))
+    runPurge(call, step) shouldBe PurgeResult.Purged(Vector(PurgedPage.MissingId(PageId(101L))))
     val byRev = Purge(PurgeParams().revids(5001L))
     val revStep = Step.user("action" -> "purge", "revids" -> "5001")(
       json("""{"batchcomplete":true,"purge":[{"revid":5001,"missing":true}]}""")

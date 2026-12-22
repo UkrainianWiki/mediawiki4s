@@ -28,7 +28,7 @@ println(rows.take(100))
 
 ## Ids first, then details in slices of 50
 
-Give the ids to the query: it splits them by 50, or by 500 with `apihighlimits`.
+Give the ids (`PageId` values, `PageId(101)`) to the query: it splits them by 50, or by 500 with `apihighlimits`.
 
 ```scala
 val rows = wiki.query

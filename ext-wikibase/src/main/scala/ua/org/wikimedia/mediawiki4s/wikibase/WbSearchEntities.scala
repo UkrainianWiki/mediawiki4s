@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.wikibase.model.{WbSearchHit, WbSearchPage}
 
 import BindingSupport.{objectOf, optionalKey, requiredKey, sized, wireName}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `action=wbsearchentities` (Wikibase), generated from the Wikibase snapshot.
   * https://www.wikidata.org/wiki/Special:ApiHelp/wbsearchentities
@@ -66,7 +67,7 @@ object WbSearchEntities:
     WbSearchHit(
       id = requiredKey[String](hit, "search", "id"),
       title = requiredKey[String](hit, "search", "title"),
-      pageId = optionalKey[Long](hit, "search", "pageid").filter(_ != 0L),
+      pageId = optionalKey[Long](hit, "search", "pageid").filter(_ != 0L).map(PageId(_)),
       conceptUri = requiredKey[String](hit, "search", "concepturi"),
       url = requiredKey[String](hit, "search", "url"),
       label = optionalKey[String](hit, "search", "label"),

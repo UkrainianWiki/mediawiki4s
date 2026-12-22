@@ -265,7 +265,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     p.hits.head shouldBe WbSearchHit(
       id = "Q101",
       title = "Q101",
-      pageId = Some(101L),
+      pageId = Some(PageId(101)),
       conceptUri = "http://www.example.org/entity/Q101",
       url = "//www.example.org/wiki/Q101",
       label = Some("Example item"),

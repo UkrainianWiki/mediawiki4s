@@ -242,17 +242,17 @@ object Revisions:
 
   /** [[history]] of the page with this id. */
   def historyById[N <: Tuple, V <: Tuple](
-      pageId: Long,
+      pageId: PageId,
       fields: Fields[N, V]
   ): PagedCall[RowOf[N, V]] =
     historyById(pageId, fields, RevisionsParams())
 
   def historyById[N <: Tuple, V <: Tuple](
-      pageId: Long,
+      pageId: PageId,
       fields: Fields[N, V],
       params: RevisionsParams
   ): PagedCall[RowOf[N, V]] =
-    historyOf("pageids" -> Multi(Seq(pageId.toString)), fields, params)
+    historyOf("pageids" -> Multi(Seq(pageId.value.toString)), fields, params)
 
   /** [[history]] with the page: one [[model.PageRevisions]] per answer, the page's id, namespace
     * and prefixed title (as the wiki writes it: normalised, or after a move) with the answer's
@@ -274,17 +274,17 @@ object Revisions:
 
   /** [[historyWithPage]] of the page with this id. */
   def historyWithPageById[N <: Tuple, V <: Tuple](
-      pageId: Long,
+      pageId: PageId,
       fields: Fields[N, V]
   ): PagedCall[PageRevisions[RowOf[N, V]]] =
     historyWithPageById(pageId, fields, RevisionsParams())
 
   def historyWithPageById[N <: Tuple, V <: Tuple](
-      pageId: Long,
+      pageId: PageId,
       fields: Fields[N, V],
       params: RevisionsParams
   ): PagedCall[PageRevisions[RowOf[N, V]]] =
-    pagesOf("pageids" -> Multi(Seq(pageId.toString)), fields, params)
+    pagesOf("pageids" -> Multi(Seq(pageId.value.toString)), fields, params)
 
   /** The parameters `RevisionsParams` can set that put the module in enumeration mode, where it
     * pages through one page's history (paraminfo marks them `singlepageonly`); the prop form
@@ -325,7 +325,7 @@ object Revisions:
       pagesIn(response).flatMap { value =>
         val page = objectOf(value, "page")
         val absent = NoPage.exists(page.value.contains)
-        Option.unless(absent)(page("pageid").num.toLong).map { id =>
+        Option.unless(absent)(PageId(page("pageid").num.toLong)).map { id =>
           PageRevisions(
             id,
             page("ns").num.toInt,

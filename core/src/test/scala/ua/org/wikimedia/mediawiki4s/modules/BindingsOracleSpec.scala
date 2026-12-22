@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.session.{ClientLogin, Credentials, SessionCo
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
@@ -65,8 +66,8 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
         .requests(50)
         .head
         .continued(c("rvcontinue")),
-      wiki.query.pageIds(Seq(1L, 2L)).prop(Revisions(meta)).requests(50).head,
-      Revisions.historyById(1L, meta).request,
+      wiki.query.pageIds(Seq(PageId(1L), PageId(2L))).prop(Revisions(meta)).requests(50).head,
+      Revisions.historyById(PageId(1L), meta).request,
       Revisions
         .history("A", everyProp, RevisionsParams().limit(5).dir(RevisionsParams.Dir.Newer))
         .request,
@@ -425,7 +426,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     all.foreach(r => check(r, "query", "allrevisions") shouldBe empty)
     Seq(
       Revisions.historyWithPage("Example", allRevisionFields).request,
-      Revisions.historyWithPageById(1L, Revisions.ids, RevisionsParams().limit(1)).request
+      Revisions.historyWithPageById(PageId(1L), Revisions.ids, RevisionsParams().limit(1)).request
     ).foreach(r => check(r, "query", "revisions") shouldBe empty)
 
     check(ParamInfo("query+revisions").request, "paraminfo") shouldBe empty

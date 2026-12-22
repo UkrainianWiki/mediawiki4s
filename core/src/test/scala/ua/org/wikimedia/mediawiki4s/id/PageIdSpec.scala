@@ -20,3 +20,10 @@ class PageIdSpec extends AnyFlatSpec with Matchers:
     typeCheckErrors("val p: PageId = 5L") should not be empty
     typeCheckErrors("PageId(1) == 1L") should not be empty
   }
+
+  it should "match by its number in a pattern" in {
+    val matched = PageId(7) match
+      case PageId(7L) => true
+      case _          => false
+    matched shouldBe true
+  }

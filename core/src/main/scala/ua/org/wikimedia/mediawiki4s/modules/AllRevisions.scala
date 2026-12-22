@@ -5,6 +5,7 @@ import ua.org.wikimedia.mediawiki4s.model.PageRevisions
 import ua.org.wikimedia.mediawiki4s.query.{Fields, GeneratorModule, ListModule, RowOf}
 
 import BindingSupport.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `list=allrevisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Allrevisions
@@ -53,7 +54,7 @@ object AllRevisions:
     val list = ListModule(meta.name, listParams) { item =>
       val page = objectOf(item, meta.name)
       PageRevisions(
-        pageId = page("pageid").num.toLong,
+        pageId = PageId(page("pageid").num.toLong),
         ns = page("ns").num.toInt,
         title = page("title").str,
         revisions = fields.decodeArray(page, "revisions")

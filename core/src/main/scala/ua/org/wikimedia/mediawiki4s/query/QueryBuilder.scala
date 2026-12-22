@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.query
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi}
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, Pager, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** One composed `action=query` request: a page set, the prop modules in call order and whether
   * redirects are resolved. `N` and `V` are the labels and types of a page's row, one per prop
@@ -22,7 +23,7 @@ final class QueryBuilder[F[_], N <: Tuple, V <: Tuple] private[mediawiki4s] (
   def titles(titles: Seq[String]): QueryBuilder[F, N, V] = withPageSet(PageSet.Titles(titles))
 
   /** Replaces the page set. */
-  def pageIds(ids: Seq[Long]): QueryBuilder[F, N, V] = withPageSet(PageSet.PageIds(ids))
+  def pageIds(ids: Seq[PageId]): QueryBuilder[F, N, V] = withPageSet(PageSet.PageIds(ids))
 
   /** Replaces the page set. */
   def revIds(ids: Seq[Long]): QueryBuilder[F, N, V] = withPageSet(PageSet.RevIds(ids))
@@ -109,7 +110,7 @@ final class QueryBuilder[F[_], N <: Tuple, V <: Tuple] private[mediawiki4s] (
       case PageSet.Unset =>
         throw IllegalArgumentException("no page set: call titles, pageIds, revIds or generator")
       case PageSet.Titles(values)    => explicit("titles", values)
-      case PageSet.PageIds(values)   => explicit("pageids", values.map(_.toString))
+      case PageSet.PageIds(values)   => explicit("pageids", values.map(_.value.toString))
       case PageSet.RevIds(values)    => explicit("revids", values.map(_.toString))
       case PageSet.Generated(module) => QueryPlan.Generated(request(module.generatorParams))
 

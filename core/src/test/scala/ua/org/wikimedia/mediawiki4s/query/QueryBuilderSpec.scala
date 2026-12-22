@@ -6,6 +6,7 @@ import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import QueryTestKit.*
 
@@ -38,10 +39,23 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
   it should "split titles, page ids and revision ids by the limit" in {
     sizes(wiki.query.titles((1 to 120).map(i => s"T$i")).requests(50), "titles") shouldBe
       Vector(50, 50, 20)
-    wiki.query.pageIds(1L to 51L).requests(50).map(_.params.head).map((name, _) => name) shouldBe
+    wiki.query
+      .pageIds((1L to 51L).map(PageId(_)))
+      .requests(50)
+      .map(_.params.head)
+      .map((name, _) => name) shouldBe
       Vector("pageids", "pageids")
     wiki.query.revIds(Seq(7L)).requests(50).head.params shouldBe
       Vector("revids" -> Multi(Seq("7")))
+  }
+
+  it should "send a typed page set as its numbers" in {
+    wiki.query.pageIds(Seq(PageId(1), PageId(2))).requests(50).head.params shouldBe
+      Vector("pageids" -> Multi(Seq("1", "2")))
+  }
+
+  it should "refuse plain numbers as a page set" in {
+    typeCheckErrors("wiki.query.pageIds(Seq(1L))") should not be empty
   }
 
   it should "send a repeated value once" in {
@@ -63,7 +77,7 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
   it should "keep only the last page set" in {
     wiki.query
       .titles(Seq("A"))
-      .pageIds(Seq(1L))
+      .pageIds(Seq(PageId(1)))
       .requests(50)
       .head
       .params

@@ -2,13 +2,14 @@ package ua.org.wikimedia.mediawiki4s.model
 
 import upickle.default.*
 import upickle.implicits.key
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A page that links to the target of `list=backlinks`: its id, namespace and prefixed title, which
   * the server sends for every row, and whether it is a redirect (the server sends `redirect` only
   * for a redirect: `ApiQueryBacklinks::runFirstQuery`).
   */
 final case class Backlink(
-    @key("pageid") pageId: Long,
+    @key("pageid") pageId: PageId,
     ns: Int,
     title: String,
     redirect: Boolean = false
@@ -26,7 +27,7 @@ object Backlink:
   * server follows one level only.
   */
 final case class BacklinkWithVia(
-    @key("pageid") pageId: Long,
+    @key("pageid") pageId: PageId,
     ns: Int,
     title: String,
     redirect: Boolean = false,

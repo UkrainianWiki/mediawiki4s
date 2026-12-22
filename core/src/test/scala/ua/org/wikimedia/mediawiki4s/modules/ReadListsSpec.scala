@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia, PageEntry}
 import ua.org.wikimedia.mediawiki4s.session
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The read lists of fixed rows (`allpages`, `backlinks`) and `meta=userinfo`. */
 class ReadListsSpec extends AnyFlatSpec with Matchers:
@@ -35,7 +36,10 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
       )
     )
     Wiki(TestWiki.config, backend).pager(AllPages()).all shouldBe
-      Vector(PageEntry(101L, 0, "Example page"), PageEntry(102L, 0, "Example page two"))
+      Vector(
+        PageEntry(PageId(101L), 0, "Example page"),
+        PageEntry(PageId(102L), 0, "Example page two")
+      )
     backend.assertExhausted()
   }
 
@@ -79,8 +83,8 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
       (backlinks :+ ("bllimit" -> "2"))*
     )(fixture("backlinks"))
     rows shouldBe Vector(
-      Backlink(103L, 0, "Example redirect", true),
-      Backlink(105L, 1, "Talk:Example page", false)
+      Backlink(PageId(103L), 0, "Example redirect", true),
+      Backlink(PageId(105L), 1, "Talk:Example page", false)
     )
   }
 
@@ -118,17 +122,17 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
     )(fixture("backlinks_redirects"))
     rows shouldBe Vector(
       BacklinkWithVia(
-        103L,
+        PageId(103L),
         0,
         "Example redirect",
         true,
         Vector(
-          Backlink(104L, 0, "Example linker", false),
-          Backlink(106L, 0, "Example double redirect", true)
+          Backlink(PageId(104L), 0, "Example linker", false),
+          Backlink(PageId(106L), 0, "Example double redirect", true)
         )
       ),
-      BacklinkWithVia(105L, 1, "Talk:Example page", false, Vector.empty),
-      BacklinkWithVia(107L, 0, "Example lone redirect", true, Vector.empty)
+      BacklinkWithVia(PageId(105L), 1, "Talk:Example page", false, Vector.empty),
+      BacklinkWithVia(PageId(107L), 0, "Example lone redirect", true, Vector.empty)
     )
   }
 

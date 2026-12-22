@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import sttp.shared.Identity
 import PageResult.*
 import QueryTestKit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class QueryRunSpec extends AnyFlatSpec with Matchers:
 
@@ -57,13 +58,14 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val result = two(wiki).pages.all
     result.map(_.title) shouldBe Vector(Some("Example A"), Some("Example B"))
     result(0) match
-      case Found(1L, 0, "Example A", p, raw) =>
+      case Found(PageId(1L), 0, "Example A", p, raw) =>
         (p.alpha, p.beta) shouldBe (Vector(1), Vector(10, 11))
         raw("beta").arr.map(_.num.toInt) shouldBe Seq(10, 11)
       case other => fail(s"not the found page A: $other")
     result(1) match
-      case Found(2L, 0, "Example B", p, _) => (p.alpha, p.beta) shouldBe (Vector(2), Vector(20))
-      case other                           => fail(s"not the found page B: $other")
+      case Found(PageId(2L), 0, "Example B", p, _) =>
+        (p.alpha, p.beta) shouldBe (Vector(2), Vector(20))
+      case other => fail(s"not the found page B: $other")
     backend.assertExhausted()
   }
 
@@ -72,8 +74,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val f = two(wiki).fragments.all
     f should have size 6
     f(2) match
-      case Found(1L, _, "Example A", p, _) => p.beta shouldBe empty
-      case other                           => fail(s"not page A of the second response: $other")
+      case Found(PageId(1L), _, "Example A", p, _) => p.beta shouldBe empty
+      case other => fail(s"not page A of the second response: $other")
     backend.assertExhausted()
   }
 
@@ -190,9 +192,9 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       q("pageids" -> "999999998|999999999")(Reply.fixture("/revisions", "missing_pageids")),
       q("titles" -> "A")(Reply.fixture("/revisions", "no_query"))
     )
-    wiki.query.pageIds(Seq(999999998L, 999999999L)).pages.all shouldBe Vector(
-      Missing(None, Some(999999998L)),
-      Missing(None, Some(999999999L))
+    wiki.query.pageIds(Seq(PageId(999999998L), PageId(999999999L))).pages.all shouldBe Vector(
+      Missing(None, Some(PageId(999999998L))),
+      Missing(None, Some(PageId(999999999L)))
     )
     wiki.query.titles(Seq("A")).pages.all shouldBe empty
     backend.assertExhausted()
@@ -356,7 +358,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     second.next.map(_.params) shouldBe
       Some(Map("betacontinue" -> "b2", "continue" -> "||alpha", Key -> "0:2/partial"))
     val third = two(wiki).fragments.step(second.next)
-    third.items.collect { case Found(1L, _, _, p, _) => p.beta } shouldBe Vector(Vector(11))
+    third.items.collect { case Found(PageId(1L), _, _, p, _) => p.beta } shouldBe Vector(Vector(11))
     third.next shouldBe None
     backend.assertExhausted()
   }
@@ -501,8 +503,8 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.query.titles(Seq("Example A")).prop(alphaDecliner).pages.all match
-      case Vector(Found(1L, 0, "Example A", p, _)) => p.alpha shouldBe Vector(1)
-      case other                                   => fail(s"not one found page: $other")
+      case Vector(Found(PageId(1L), 0, "Example A", p, _)) => p.alpha shouldBe Vector(1)
+      case other                                           => fail(s"not one found page: $other")
     backend.assertExhausted()
   }
 
@@ -580,7 +582,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.query.titles(Seq("Example A")).prop(alphaDecliner).prop(counter("beta")).pages.all match
-      case Vector(Found(1L, 0, "Example A", p, _)) =>
+      case Vector(Found(PageId(1L), 0, "Example A", p, _)) =>
         (p.alpha, p.beta) shouldBe (Vector(1), Vector(10, 11))
       case other => fail(s"not one found page: $other")
     backend.assertExhausted()
