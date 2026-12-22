@@ -93,7 +93,7 @@ object Main:
         case None       => write(System.out, list)
       Render.notes(report, options.flag).foreach(tell)
       options.cards.fold(ExitStatus.Ok)(cards =>
-        Cards.skipped(report) match
+        Cards.skipped(report.ranking.rows) match
           case Some(why) =>
             tell(why)
             ExitStatus.Ok
@@ -123,7 +123,7 @@ object Main:
     val files = Look.All.flatMap(_.logoFiles).distinct
     val logos = Logos.load(wiki(Commons), files, Cards.LogoWidth, fetch)
     files.filterNot(logos.contains).foreach(file => tell(s"logo not found on Commons: $file"))
-    val titles = report.ranking.rows.take(CardSvg.CardRows).map(_.article.title)
+    val titles = report.ranking.rows.take(cards.rows).map(_.article.title)
     val language = options.wiki.takeWhile(_ != '.')
     val overrides = cards.names.fold(Map.empty)(path =>
       DisplayNames.read(Files.readAllLines(path, UTF_8).asScala.toVector)
@@ -141,6 +141,15 @@ object Main:
     )
     val text = CardText.forWiki(options.wiki, options.from, options.to)
     val written =
-      Cards.write(cards.folder, report, names.map(_.name), text, logos, fonts, cards.barWidth)
+      Cards.write(
+        cards.folder,
+        report.ranking.rows,
+        names.map(_.name),
+        text,
+        logos,
+        fonts,
+        cards.barWidth,
+        cards.rows
+      )
     written.files.foreach(file => tell(s"card: ${file.toString}"))
     written.cut.foreach(name => tell(s"name cut on a card: $name; give a shorter one with --names"))

@@ -8,7 +8,7 @@ import scala.util.Try
 import cats.data.{Validated, ValidatedNel}
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
-import ua.org.wikimedia.mediawiki4s.bots.popular.cards.Cards
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{CardSvg, Cards}
 import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, Dumps}
 
 /** How the list is written. */
@@ -24,8 +24,10 @@ enum Format:
   * @param barWidth
   *   the longest bar of the Figma template the sheet fills, in pixels; the square card's when
   *   `None`
+  * @param rows
+  *   the rows a card holds, one of [[CardSvg.RowRange]]
   */
-final case class CardOptions(folder: Path, names: Option[Path], barWidth: Option[Int])
+final case class CardOptions(folder: Path, names: Option[Path], barWidth: Option[Int], rows: Int)
 
 /** What was asked for on the command line.
   *
@@ -136,8 +138,14 @@ object Options:
           )
       }.validate("--out is one of the files --cards writes: give the list another place")(
         listApart
-      )
+      ).validate("--card-rows is at most --top")(rowsWithinTop)
     )
+
+  /** Whether a card holds no more rows than the list has. */
+  private def rowsWithinTop(options: Options): Boolean =
+    (options.selection, options.cards) match
+      case (Selection.Top(count), Some(card)) => card.rows <= count
+      case _                                  => true
 
   /** Whether the list's file is none of the files of the cards, which would replace it. */
   private def listApart(options: Options): Boolean =
@@ -159,11 +167,23 @@ object Options:
           metavar = "px"
         )
         .validate("--bar-width is at least 1")(_ >= 1)
+        .orNone,
+      Opts
+        .option[Int](
+          "card-rows",
+          s"the rows of a card (${CardSvg.DefaultRows.toString})",
+          metavar = "n"
+        )
+        .validate(
+          s"--card-rows is ${CardSvg.RowRange.start.toString} to ${CardSvg.RowRange.end.toString}: " +
+            "more would set the names too small"
+        )(CardSvg.RowRange.contains)
         .orNone
     ).tupled.mapValidated {
-      case (Some(folder), names, width) => Some(CardOptions(folder, names, width)).validNel
-      case (None, None, None)           => None.validNel
-      case _                            => "--names and --bar-width need --cards".invalidNel
+      case (Some(folder), names, width, rows) =>
+        Some(CardOptions(folder, names, width, rows.getOrElse(CardSvg.DefaultRows))).validNel
+      case (None, None, None, None) => None.validNel
+      case _ => "--names, --bar-width and --card-rows need --cards".invalidNel
     }
 
   private val wiki: Opts[String] =

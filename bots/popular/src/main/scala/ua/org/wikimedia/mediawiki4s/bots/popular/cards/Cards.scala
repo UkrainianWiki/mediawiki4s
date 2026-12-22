@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path, StandardCopyOption}
 
 import ua.org.wikimedia.mediawiki4s.bots.SafeError
-import ua.org.wikimedia.mediawiki4s.bots.popular.Report
+import ua.org.wikimedia.mediawiki4s.bots.popular.Ranked
 
 /** A failure of the cards whose text names only what the bot itself fixed: a pinned file, an
   * address, a status.
@@ -35,9 +35,9 @@ object Cards:
   private def svgFile(folder: Path, look: Look, shape: Shape): Path =
     folder.resolve(s"${look.name}-${shape.fileName}.svg")
 
-  /** Why no cards are made for this report: an empty list (a narrow `--min-views`). */
-  def skipped(report: Report): Option[String] =
-    Option.when(report.ranking.rows.isEmpty)("no articles: no cards written")
+  /** Why no cards are made for this list: an empty one (a narrow `--min-views`). */
+  def skipped(rows: Vector[Ranked]): Option[String] =
+    Option.when(rows.isEmpty)("no articles: no cards written")
 
   /** A failure as the operator reads it: a [[CardsFailure]]'s own text, which names the file or
     * address, else the class and code only.
@@ -46,21 +46,22 @@ object Cards:
     case failure: CardsFailure => failure.getMessage
     case other                 => SafeError.describe(other)
 
-  /** The files written (none for an empty list) and the names cut on some card. `names` are the
-    * display names of the report's first rows, in order; `barWidth` is the longest bar of the
-    * sheet's template, the square card's when `None`.
+  /** The files written (none for an empty list) and the names cut on some card. A card holds the
+    * list's first `slots` rows; `names` are their display names, in order; `barWidth` is the
+    * longest bar of the sheet's template, the square card's when `None`.
     */
   def write(
       folder: Path,
-      report: Report,
+      list: Vector[Ranked],
       names: Vector[String],
       text: CardText,
       logos: Map[String, Logo],
       fonts: Map[Face, Array[Byte]],
-      barWidth: Option[Int]
+      barWidth: Option[Int],
+      slots: Int
   ): Written =
-    val rows = report.ranking.rows
-      .take(CardSvg.CardRows)
+    val rows = list
+      .take(slots)
       .zip(names)
       .zipWithIndex
       .map { case ((row, name), index) => CardRow(index + 1, name, row.views.total) }
@@ -68,7 +69,7 @@ object Cards:
     else
       Files.createDirectories(folder)
       val measure = FontMeasure(fonts)
-      val card = Card(text, rows, logos)
+      val card = Card(text, rows, logos, slots)
       val svgs = for
         look <- Look.All
         shape <- Shape.values.toVector

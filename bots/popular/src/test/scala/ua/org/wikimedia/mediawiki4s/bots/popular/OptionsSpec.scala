@@ -5,6 +5,7 @@ import java.time.LocalDate
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.CardSvg
 
 class OptionsSpec extends AnyFlatSpec with Matchers:
 
@@ -79,11 +80,32 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
   it should "read the cards' options" in {
     parse("--year", "2025", "--cards", "out", "--names", "n.tsv", "--bar-width", "600")
       .map(_.cards) shouldBe Right(
-      Some(CardOptions(Path.of("out"), Some(Path.of("n.tsv")), Some(600)))
+      Some(CardOptions(Path.of("out"), Some(Path.of("n.tsv")), Some(600), CardSvg.DefaultRows))
     )
-    parse("--year", "2025", "--cards", "out").map(_.cards) shouldBe Right(
-      Some(CardOptions(Path.of("out"), None, None))
+    parse("--year", "2025", "--cards", "out", "--card-rows", "5").map(_.cards) shouldBe Right(
+      Some(CardOptions(Path.of("out"), None, None, 5))
     )
+  }
+
+  it should "refuse a card's rows out of range, above --top or without --cards" in {
+    val past = (CardSvg.RowRange.end + 1).toString
+    refused("--year", "2025", "--cards", "out", "--card-rows", "0") should include("--card-rows")
+    refused("--year", "2025", "--cards", "out", "--card-rows", past) should
+      include(s"1 to ${CardSvg.RowRange.end.toString}")
+    refused("--year", "2025", "--card-rows", "5") should include("need --cards")
+    refused("--year", "2025", "--top", "4", "--cards", "out", "--card-rows", "5") should
+      include("--card-rows is at most --top")
+    parse(
+      "--year",
+      "2025",
+      "--min-views",
+      "4",
+      "--cards",
+      "out",
+      "--card-rows",
+      "5"
+    ).isRight shouldBe
+      true
   }
 
   it should "refuse a list written where a card goes" in {
@@ -96,7 +118,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse the cards' options without --cards" in {
     refused("--year", "2025", "--names", "n.tsv") should include(
-      "--names and --bar-width need --cards"
+      "--names, --bar-width and --card-rows need --cards"
     )
     refused("--year", "2025", "--bar-width", "600") should include("need --cards")
     refused("--year", "2025", "--cards", "out", "--bar-width", "0") should
