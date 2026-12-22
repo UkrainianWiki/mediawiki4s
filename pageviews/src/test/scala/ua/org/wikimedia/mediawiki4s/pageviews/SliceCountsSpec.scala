@@ -202,6 +202,10 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
         Some(Vector(PageViews(1, "A", Views(10, 0))))
       write("counts-2\tv1\t1\t0\n1\t10\t0\tA\n1\t10\t0\tA\n")
       store.load(counts.wiki, counts.file, "v1") shouldBe None
+      // A damaged header that claims far more rows than the file holds is refused, without
+      // asking for arrays of the size it claims.
+      write("counts-2\tv1\t2000000000\t0\n1\t10\t0\tA\n")
+      store.load(counts.wiki, counts.file, "v1") shouldBe None
   }
 
   "SliceStore" should "ignore a damaged file" in inFolder { folder =>

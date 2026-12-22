@@ -72,6 +72,55 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
     table.merge(PageTable.Empty) shouldBe table
   }
 
+  it should "merge into arrays of exactly its rows and titles" in {
+    val newer =
+      PageTable(Vector(PageViews(5, "Нова", Views(1, 1)), PageViews(4, "Чотири", Views(2, 0))))
+    table.merge(newer) shouldBe PageTable(table.toVector ++ newer.toVector)
+  }
+
+  "PageTable.Builder" should "give the same table whatever room it is told to expect" in {
+    def built(builder: PageTable.Builder) =
+      (1 to 50).foreach(id => builder.add(id.toLong, s"Сторінка $id", Views(id, 0)))
+      builder.result()
+    built(PageTable.Builder(3, 2)) shouldBe built(PageTable.Builder())
+    built(PageTable.Builder(50, 1000)) shouldBe built(PageTable.Builder())
+  }
+
+  "PageTable.Sum" should "sum tables as merging them one after another does" in {
+    val tables = Vector(
+      table,
+      PageTable(Vector(PageViews(5, "Нова", Views(1, 1)), PageViews(1, "Один", Views(7, 0)))),
+      PageTable.Empty,
+      PageTable(
+        Vector(PageViews(9, "Дев'ять", Views(4, 4)), PageViews(20, "Двадцять", Views(0, 1)))
+      )
+    )
+    val sum = PageTable.Sum()
+    tables.foreach(sum.add)
+    sum.result() shouldBe tables.foldLeft(PageTable.Empty)(_.merge(_))
+    PageTable.Sum().result() shouldBe PageTable.Empty
+  }
+
+  it should "grow its arrays when a sum outgrows them" in {
+    val days = (1 to 20).map { day =>
+      PageTable(
+        (1 to day * 7).map(id => PageViews(id.toLong * day, s"Сторінка $id", Views(day, 1)))
+      )
+    }
+    val sum = PageTable.Sum(2, 3)
+    days.foreach(sum.add)
+    sum.result() shouldBe days.foldLeft(PageTable.Empty)(_.merge(_))
+  }
+
+  it should "give a result that later sums leave as it was" in {
+    val sum = PageTable.Sum()
+    sum.add(table)
+    val first = sum.result()
+    sum.add(PageTable(Vector(PageViews(3, "Інша", Views(1, 1)))))
+    sum.add(PageTable(Vector(PageViews(4, "Чотири", Views(1, 1)))))
+    first shouldBe table
+  }
+
   it should "equal a table of the same pages, whatever order they were given in" in {
     PageTable(table.toVector.reverse) shouldBe table
     PageTable(table.toVector.reverse).hashCode shouldBe table.hashCode
