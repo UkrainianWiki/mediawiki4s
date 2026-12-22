@@ -6,14 +6,8 @@ import java.time.LocalDate
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review}
-import ua.org.wikimedia.mediawiki4s.pageviews.{
-  DumpFile,
-  PageId,
-  PageTable,
-  PageViews,
-  SliceCounts,
-  Views
-}
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, PageTable, PageViews, SliceCounts, Views}
 
 class RunSpec extends AnyFlatSpec with Matchers:
 

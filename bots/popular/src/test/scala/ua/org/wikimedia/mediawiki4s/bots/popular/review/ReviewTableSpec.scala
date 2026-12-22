@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.pageviews.PageId
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class ReviewTableSpec extends AnyFlatSpec with Matchers:
 

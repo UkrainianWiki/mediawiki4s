@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.pageviews
 
 import java.util.SplittableRandom
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** Rows shaped like one wiki's rows of a `pageview_complete` dump, made up from a fixed seed:
   * titles in Cyrillic and Latin, most with a page id, some with `null` and a few without the

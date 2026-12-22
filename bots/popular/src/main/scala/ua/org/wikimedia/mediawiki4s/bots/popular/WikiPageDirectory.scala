@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.modules.{Info, Redirects}
-import ua.org.wikimedia.mediawiki4s.pageviews.PageId
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 

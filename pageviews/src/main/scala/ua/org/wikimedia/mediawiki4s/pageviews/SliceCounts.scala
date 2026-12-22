@@ -4,6 +4,7 @@ import java.lang.Long.parseLong
 
 import scala.annotation.tailrec
 import scala.collection.mutable
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** Views on the desktop site, and on the mobile site and in the apps. */
 final case class Views(desktop: Long, mobile: Long):

@@ -2,7 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.pageviews.{PageId, Views}
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.pageviews.Views
 
 /** Turns the views of page ids into a list of today's articles.
   *
