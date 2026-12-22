@@ -3,3 +3,6 @@ rank	№
 article	Стаття
 readers	Перегляди читачів
 all	Усі перегляди, з ботами
+# The cards' texts: the title by project, the footer with the period's first and last day.
+card.title.wikipedia	Найпопулярніші статті української Вікіпедії
+card.footer	Перегляди читачів з {from} до {to}, разом із перенаправленнями, без ботів і краулерів. Джерело: дампи переглядів Вікімедіа (dumps.wikimedia.org).
