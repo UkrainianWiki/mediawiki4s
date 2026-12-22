@@ -94,6 +94,23 @@ at run time. Progress is polled (`hx-trigger="every 1s"` on the progress fragmen
 is an extension in htmx 4, events sent to a background tab are lost unless replayed, and a run's
 state is cheap to read.
 
+## Three projects
+
+The UI's pull request starts by splitting `botsPopular` into three sbt projects (the owner's call),
+with no change in behaviour, before any page is written:
+
+- `botsPopular` (`bots/popular/core`), the engine: counting, ranking, the review table, the list,
+  the cards and, later, publishing; the run's sequence that `Main` holds today moves here as a call
+  both front ends make, giving typed results and its lines through a sink the caller passes. No
+  `Main`, no printing to a console, no server.
+- `botsPopularUi` (`bots/popular/ui`), on the engine: the server, the router, the pages, and the
+  htmx and Codex files it serves.
+- `botsPopularCli` (`bots/popular/cli`), on both: `Options` and `Main`, whose `ui` command starts
+  the server; it builds the one jar (`mediawiki4s-popular.jar`) and later the one native executable.
+
+The compiler then holds the boundaries: the engine cannot reach a front end, and the UI reaches the
+run only through the engine. A hosted UI later reuses the engine and the UI unchanged.
+
 ## The page
 
 ```
