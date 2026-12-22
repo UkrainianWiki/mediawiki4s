@@ -35,6 +35,8 @@ final case class CardOptions(folder: Path, names: Option[Path], barWidth: Option
   *   a file of titles to leave out, beside the wiki's own list
   * @param wikiExclusions
   *   whether the list kept for the wiki in the bot's resources applies
+  * @param flag
+  *   the mobile shares that mark an article for a person to look at
   * @param out
   *   where the list goes; the standard output when `None`
   * @param connections
@@ -50,6 +52,7 @@ final case class Options(
     allTraffic: Boolean,
     exclusions: Option[Path],
     wikiExclusions: Boolean,
+    flag: MobileFlag,
     format: Format,
     out: Option[Path],
     cache: Path,
@@ -93,6 +96,7 @@ object Options:
         Opts
           .flag("no-default-exclusions", "leave out the list of titles kept for the wiki")
           .orTrue,
+        flag,
         format,
         Opts.option[Path]("out", "write the list to this file").orNone,
         Opts
@@ -108,6 +112,7 @@ object Options:
               all,
               exclude,
               kept,
+              flag,
               format,
               out,
               cache,
@@ -122,6 +127,7 @@ object Options:
             all,
             exclude,
             kept,
+            flag,
             format,
             out,
             cache,
@@ -211,6 +217,27 @@ object Options:
       .validate("--min-views is at least 1")(_ >= 1)
       .map(Selection.AtLeast(_))
     top.orElse(atLeast).withDefault(Selection.Top(DefaultTop))
+
+  private def percent(name: String, help: String, default: Int): Opts[Int] =
+    Opts
+      .option[Int](name, s"$help (${default.toString})", metavar = "percent")
+      .withDefault(default)
+      .validate(s"--$name is a whole percent, 0 to 100")(MobileFlag.Range.contains)
+
+  private val flag: Opts[MobileFlag] =
+    (
+      percent(
+        "flag-mobile-below",
+        "mark an article with a smaller mobile share",
+        MobileFlag.Default.below
+      ),
+      percent(
+        "flag-mobile-above",
+        "mark an article with a larger mobile share",
+        MobileFlag.Default.above
+      )
+    ).mapN(MobileFlag(_, _))
+      .validate("--flag-mobile-below is less than --flag-mobile-above")(f => f.below < f.above)
 
   private val connections: Opts[Int] =
     val most = Dumps.SiteConnections

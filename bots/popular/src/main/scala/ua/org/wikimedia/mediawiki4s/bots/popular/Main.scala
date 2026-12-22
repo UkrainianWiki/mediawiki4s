@@ -86,11 +86,12 @@ object Main:
         }
       val report =
         Run(options, counts, views, WikiPageDirectory(Wiki(config, backend)), exclusions).report()
-      val list = Render.list(report.ranking, options.format, Labels.forWiki(options.wiki))
+      val list =
+        Render.list(report.ranking, options.format, Labels.forWiki(options.wiki), options.flag)
       options.out match
         case Some(path) => Files.writeString(path, list): Unit
         case None       => write(System.out, list)
-      Render.notes(report).foreach(tell)
+      Render.notes(report, options.flag).foreach(tell)
       options.cards.fold(ExitStatus.Ok)(cards =>
         Cards.skipped(report) match
           case Some(why) =>

@@ -52,17 +52,7 @@ trait ViewSource:
   def wikiTotal: Long
 
 /** An article of the list; `allTraffic` when it was asked for. */
-final case class Ranked(article: Article, views: Views, allTraffic: Option[Long]):
-
-  /** Whether hardly any view, or nearly every one, came from the mobile site, which is rarely so
-    * with readers: a person should look at it.
-    */
-  def isLopsided: Boolean =
-    views.mobileShare < Ranked.FewMobile || views.mobileShare > Ranked.MostMobile
-
-object Ranked:
-  private val FewMobile = 0.05
-  private val MostMobile = 0.95
+final case class Ranked(article: Article, views: Views, allTraffic: Option[Long])
 
 /** Titles to leave out, each with its reason: the list kept for the wiki and the operator's file,
   * whose reason wins for a title in both.

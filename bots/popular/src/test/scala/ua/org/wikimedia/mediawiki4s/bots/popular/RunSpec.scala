@@ -17,6 +17,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
     allTraffic = true,
     exclusions = None,
     wikiExclusions = true,
+    MobileFlag.Default,
     Format.Text,
     out = None,
     Path.of("cache"),
@@ -60,12 +61,12 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   "Render" should "write the list in every format" in {
     val ranking = report(165).ranking
-    Render.list(ranking, Format.Text, Labels.English) shouldBe
+    Render.list(ranking, Format.Text, Labels.English, MobileFlag.Default) shouldBe
       """#  readers  all  mobile  article
         |1      100  157     70%  One
         |2       45   46    0% ?  Two
         |""".stripMargin
-    Render.list(ranking, Format.Wiki, Labels.English) shouldBe
+    Render.list(ranking, Format.Wiki, Labels.English, MobileFlag.Default) shouldBe
       """{| class="wikitable sortable"
         |! # !! Article !! Readers' views !! All views, bots included
         ||-
@@ -74,8 +75,19 @@ class RunSpec extends AnyFlatSpec with Matchers:
         || 2 || [[Two]] || {{formatnum:45}} || {{formatnum:46}}
         ||}
         |""".stripMargin
-    Render.list(ranking, Format.Tsv, Labels.English).linesIterator.drop(1).next() shouldBe
+    Render
+      .list(ranking, Format.Tsv, Labels.English, MobileFlag.Default)
+      .linesIterator
+      .drop(1)
+      .next() shouldBe
       "1\tOne\t1\t100\t30\t70\t157"
+  }
+
+  it should "flag by the cut-offs it is given" in {
+    val ranking = report(165).ranking
+    val wide = Render.list(ranking, Format.Text, Labels.English, MobileFlag(0, 100))
+    wide should not include "?"
+    Render.notes(report(165), MobileFlag(0, 100)) should have size 2
   }
 
   "Labels" should "be the wiki's language's, English for what it lacks" in {
@@ -85,13 +97,13 @@ class RunSpec extends AnyFlatSpec with Matchers:
   }
 
   "notes" should "tell whether the totals agree, and which articles to look at" in {
-    Render.notes(report(165)) shouldBe Vector(
+    Render.notes(report(165), MobileFlag.Default) shouldBe Vector(
       "xx.wiki, 2026-01-01 to 2026-02-01: 2 articles, ranked by readers' views",
       "check: the dumps' 165 views are the REST API's total",
       "look at: Two (0% mobile), perhaps not readers"
     )
-    Render.notes(report(166))(1) should include("less than 1% apart")
-    Render.notes(report(170))(1) should startWith("WARNING")
+    Render.notes(report(166), MobileFlag.Default)(1) should include("less than 1% apart")
+    Render.notes(report(170), MobileFlag.Default)(1) should startWith("WARNING")
   }
 
   "exclusions" should "leave out titles of both lists, and check only the operator's" in {

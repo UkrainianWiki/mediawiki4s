@@ -6,10 +6,10 @@ object Render:
   private val Percent = 100
   private val SmallGap = 0.01
 
-  def list(ranking: Ranking, format: Format, labels: Labels): String =
+  def list(ranking: Ranking, format: Format, labels: Labels, flag: MobileFlag): String =
     val rows = ranking.rows.zipWithIndex.map((row, index) => (index + 1, row))
     val lines = format match
-      case Format.Text => text(rows)
+      case Format.Text => text(rows, flag)
       case Format.Tsv  => tsv(rows)
       case Format.Wiki => wiki(rows, labels)
     lines.mkString("", "\n", "\n")
@@ -20,12 +20,12 @@ object Render:
   private def share(row: Ranked): String =
     s"${math.round(row.views.mobileShare * Percent).toString}%"
 
-  private def text(rows: Vector[(Int, Ranked)]): Vector[String] =
+  private def text(rows: Vector[(Int, Ranked)], flag: MobileFlag): Vector[String] =
     val header = Vector("#", "readers") ++ Option.when(hasAll(rows))("all") ++
       Vector("mobile", "article")
     val cells = rows.map((rank, row) =>
       Vector(rank.toString, row.views.total.toString) ++ row.allTraffic.map(_.toString) ++
-        Vector(share(row) + (if row.isLopsided then " ?" else ""), row.article.title)
+        Vector(share(row) + (if flag.flags(row.views) then " ?" else ""), row.article.title)
     )
     val table = header +: cells
     val widths = header.indices.map(column => table.map(_(column).length).max)
@@ -74,14 +74,14 @@ object Render:
     else s"WARNING: $both; the list may be incomplete"
 
   /** What a person must know about the list, a line each. */
-  def notes(report: Report): Vector[String] =
+  def notes(report: Report, flag: MobileFlag): Vector[String] =
     val ranking = report.ranking
     val period =
       s"${report.wiki}, ${report.from.toString} to ${report.to.toString}: " +
         s"${ranking.rows.size.toString} articles, ranked by readers' views"
     val check = totals(report.dumpTotal, report.apiTotal)
     val lopsided = ranking.rows
-      .filter(_.isLopsided)
+      .filter(row => flag.flags(row.views))
       .map(row => s"look at: ${row.article.title} (${share(row)} mobile), perhaps not readers")
     val leftOut = ranking.leftOut.map { out =>
       val why = out.reason match

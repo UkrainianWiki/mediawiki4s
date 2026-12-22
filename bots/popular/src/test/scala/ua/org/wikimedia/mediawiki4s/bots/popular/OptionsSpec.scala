@@ -28,6 +28,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         allTraffic = false,
         exclusions = None,
         wikiExclusions = true,
+        MobileFlag.Default,
         Format.Text,
         out = None,
         cache,
@@ -39,7 +40,8 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
 
   it should "read every option" in {
     val args = "--wiki xx.wikibooks --from 2026-02-24 --to 2026-05-24 --min-views 10000 " +
-      "--all-traffic --exclude out.txt --no-default-exclusions --format wiki --out list.txt --cache here --connections 2"
+      "--all-traffic --exclude out.txt --no-default-exclusions --flag-mobile-below 10 " +
+      "--flag-mobile-above 90 --format wiki --out list.txt --cache here --connections 2"
     parse(args.split(' ')*) shouldBe Right(
       Options(
         "xx.wikibooks",
@@ -49,6 +51,7 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         allTraffic = true,
         Some(Path.of("out.txt")),
         wikiExclusions = false,
+        MobileFlag(10, 90),
         Format.Wiki,
         Some(Path.of("list.txt")),
         Path.of("here"),
@@ -56,6 +59,21 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
         cards = None
       )
     )
+  }
+
+  it should "refuse mobile cut-offs out of order or out of range" in {
+    refused(
+      "--year",
+      "2025",
+      "--flag-mobile-below",
+      "95",
+      "--flag-mobile-above",
+      "5"
+    ) should include(
+      "--flag-mobile-below is less than --flag-mobile-above"
+    )
+    refused("--year", "2025", "--flag-mobile-above", "101") should include("0 to 100")
+    refused("--year", "2025", "--flag-mobile-below", "-1") should include("0 to 100")
   }
 
   it should "read the cards' options" in {
