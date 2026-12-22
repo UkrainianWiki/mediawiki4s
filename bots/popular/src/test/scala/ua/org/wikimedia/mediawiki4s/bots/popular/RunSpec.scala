@@ -6,7 +6,14 @@ import java.time.LocalDate
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review}
-import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, PageTable, PageViews, SliceCounts, Views}
+import ua.org.wikimedia.mediawiki4s.pageviews.{
+  DumpFile,
+  PageId,
+  PageTable,
+  PageViews,
+  SliceCounts,
+  Views
+}
 
 class RunSpec extends AnyFlatSpec with Matchers:
 
@@ -30,21 +37,26 @@ class RunSpec extends AnyFlatSpec with Matchers:
   private def counts(file: DumpFile): SliceCounts =
     val pages = file.name match
       case "pageviews-202601-user.bz2" =>
-        Vector(PageViews(1, "One", Views(30, 70)), PageViews(2, "Two", Views(40, 0)))
-      case "pageviews-20260201-user.bz2" => Vector(PageViews(2, "Two", Views(5, 0)))
+        Vector(
+          PageViews(PageId(1), "One", Views(30, 70)),
+          PageViews(PageId(2), "Two", Views(40, 0))
+        )
+      case "pageviews-20260201-user.bz2" => Vector(PageViews(PageId(2), "Two", Views(5, 0)))
     SliceCounts("xx.wiki", file, "v", PageTable(pages), 10)
 
   private def inOrder(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
     files.foreach(file => use(counts(file)))
 
   private object Wiki extends PageDirectory:
-    def lookup(ids: Vector[Long]): Map[Long, PageNow] =
-      ids.map(id => id -> PageNow.Current(Article(id, if id == 1 then "One" else "Two"))).toMap
-    def redirectsOf(ids: Vector[Long]): Map[Long, Vector[RedirectPage]] =
+    def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
+      ids
+        .map(id => id -> PageNow.Current(Article(id, if id == PageId(1) then "One" else "Two")))
+        .toMap
+    def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
       // "One" also redirects: the stored title of an article renamed since, counted once.
       ids
-        .filter(_ == 1L)
-        .map(id => id -> Vector(RedirectPage(9, "Uno"), RedirectPage(10, "One")))
+        .filter(_ == PageId(1))
+        .map(id => id -> Vector(RedirectPage(PageId(9), "Uno"), RedirectPage(PageId(10), "One")))
         .toMap
 
   private final class Source(total: Long) extends ViewSource:
@@ -56,8 +68,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   "report" should "count the spare rows, sum months and days, and count redirects in all traffic" in {
     report(165).ranking.rows shouldBe Vector(
-      Ranked(Article(1, "One"), Views(30, 70), Some(157)),
-      Ranked(Article(2, "Two"), Views(45, 0), Some(46))
+      Ranked(Article(PageId(1), "One"), Views(30, 70), Some(157)),
+      Ranked(Article(PageId(2), "Two"), Views(45, 0), Some(46))
     )
   }
 
@@ -120,7 +132,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
 
   they should "name what the review left out, and the deleted pages" in {
     val counted = report(165)
-    val decisions = Vector(Decision(Some(1), "One", None, Some("technical")))
+    val decisions = Vector(Decision(Some(PageId(1)), "One", None, Some("technical")))
     val reviewed = Review(counted.ranking.rows, decisions, Selection.Top(1))
     Render.notes(counted, reviewed, Selection.Top(1), MobileFlag.Default) should contain allOf (
       "xx.wiki, 2026-01-01 to 2026-02-01: 1 articles, ranked by readers' views",

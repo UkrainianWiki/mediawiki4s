@@ -17,7 +17,7 @@ object Views:
   val Zero: Views = Views(0, 0)
 
 /** A page's views, under every title it was read by; `title` is the one with the most views. */
-final case class PageViews(pageId: Long, title: String, views: Views)
+final case class PageViews(pageId: PageId, title: String, views: Views)
 
 /** One wiki's part of one dump file, summed by page.
   *
@@ -132,26 +132,26 @@ object SliceCounts:
     def result(wiki: String, file: DumpFile, version: String): SliceCounts =
       val owners = mutable.HashMap.empty[String, PageViews]
       named.foreach { case (Named(id, title), views) =>
-        val one = PageViews(id, title, views)
+        val one = PageViews(PageId(id), title, views)
         if title != NoTitle && owners.get(title).forall(better(one, _)) then
           owners.update(title, one)
       }
       val lost = unnamed.iterator.map { case (title, views) =>
         owners.get(title) match
           case Some(owner) =>
-            add(named, Named(owner.pageId, title), views)
+            add(named, Named(owner.pageId.value, title), views)
             0L
           case None => views.total
       }.sum
       val sums = mutable.LongMap.empty[Views]
       val best = mutable.LongMap.empty[PageViews]
       named.foreach { case (Named(id, title), views) =>
-        val one = PageViews(id, title, views)
+        val one = PageViews(PageId(id), title, views)
         sums.update(id, sums.getOrElse(id, Views.Zero) + views)
         if best.get(id).forall(better(one, _)) then best.update(id, one)
       }
       val pages = PageTable.Builder()
-      best.valuesIterator.foreach(p => pages.add(p.pageId, p.title, sums(p.pageId)))
+      best.valuesIterator.foreach(p => pages.add(p.pageId, p.title, sums(p.pageId.value)))
       SliceCounts(wiki, file, version, pages.result(), lost)
 
     /** A recorded title before none, then the more viewed, then an order that is always the same
@@ -164,4 +164,4 @@ object SliceCounts:
       else if one.views.total != other.views.total then one.views.total > other.views.total
       else
         val byTitle = one.title.compareTo(other.title)
-        if byTitle != 0 then byTitle < 0 else one.pageId < other.pageId
+        if byTitle != 0 then byTitle < 0 else one.pageId.value < other.pageId.value

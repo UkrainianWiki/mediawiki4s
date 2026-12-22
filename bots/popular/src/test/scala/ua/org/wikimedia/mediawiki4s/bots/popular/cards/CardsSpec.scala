@@ -9,7 +9,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
-import ua.org.wikimedia.mediawiki4s.pageviews.Views
+import ua.org.wikimedia.mediawiki4s.pageviews.{PageId, Views}
 
 class CardsSpec extends AnyFlatSpec with Matchers:
 
@@ -24,7 +24,7 @@ class CardsSpec extends AnyFlatSpec with Matchers:
       to,
       Ranking(
         Vector.tabulate(rows)(i =>
-          Ranked(Article(i + 1L, s"Стаття ${i + 1}"), Views(1000L - i, 2000L - i), None)
+          Ranked(Article(PageId(i + 1L), s"Стаття ${i + 1}"), Views(1000L - i, 2000L - i), None)
         ),
         Vector.empty
       ),

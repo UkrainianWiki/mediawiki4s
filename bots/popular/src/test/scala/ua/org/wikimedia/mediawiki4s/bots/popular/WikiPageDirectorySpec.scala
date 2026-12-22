@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.pageviews.PageId
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 /** The port over the library, scripted with the exact parameters it sends. */
@@ -43,13 +44,13 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
           |{"pageid":8,"ns":4,"title":"Project:Away"}]}}""".stripMargin
       ),
       siteinfo
-    )(_.lookup(Vector(1, 2, 3, 4, 5, 6))) shouldBe Map(
-      1L -> PageNow.Current(Article(1, "One")),
-      2L -> PageNow.Redirect(Some(Article(7, "New"))),
-      3L -> PageNow.NotArticle,
-      4L -> PageNow.Gone,
-      5L -> PageNow.NotArticle,
-      6L -> PageNow.Redirect(None)
+    )(_.lookup(Vector(1L, 2L, 3L, 4L, 5L, 6L).map(PageId(_)))) shouldBe Map(
+      PageId(1) -> PageNow.Current(Article(PageId(1), "One")),
+      PageId(2) -> PageNow.Redirect(Some(Article(PageId(7), "New"))),
+      PageId(3) -> PageNow.NotArticle,
+      PageId(4) -> PageNow.Gone,
+      PageId(5) -> PageNow.NotArticle,
+      PageId(6) -> PageNow.Redirect(None)
     )
   }
 
@@ -66,9 +67,9 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
           |{"pageid":2,"ns":0,"title":"Old"},{"pageid":3,"ns":0,"title":"Alias"}]},
           |{"pageid":8,"ns":0,"title":"Other"}]}}""".stripMargin
       )
-    )(_.redirectsOf(Vector(7, 8))) shouldBe Map(
-      7L -> Vector(RedirectPage(2, "Old"), RedirectPage(3, "Alias")),
-      8L -> Vector.empty
+    )(_.redirectsOf(Vector(PageId(7), PageId(8)))) shouldBe Map(
+      PageId(7) -> Vector(RedirectPage(PageId(2), "Old"), RedirectPage(PageId(3), "Alias")),
+      PageId(8) -> Vector.empty
     )
   }
 

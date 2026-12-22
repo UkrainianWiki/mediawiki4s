@@ -42,7 +42,7 @@ final class SliceStore(folder: Path):
       val out = OutputStreamWriter(GZIPOutputStream(raw), UTF_8)
       def line(cells: Any*): Unit = out.write(cells.mkString("", "\t", "\n"))
       line(Format, counts.version, counts.pages.size, counts.unattributed)
-      counts.pages.foreach(p => line(p.pageId, p.views.desktop, p.views.mobile, p.title))
+      counts.pages.foreach(p => line(p.pageId.value, p.views.desktop, p.views.mobile, p.title))
       // Ends the gzip stream; a failure before this leaves only the partial file, removed below.
       out.close()
     }
@@ -166,7 +166,7 @@ final class SliceStore(folder: Path):
     if first < 0 || second < 0 || third < 0 then
       throw NumberFormatException("a row without four cells")
     table.add(
-      parseLong(line, 0, first, Decimal),
+      PageId(parseLong(line, 0, first, Decimal)),
       line.substring(third + 1).getBytes(UTF_8),
       parseLong(line, first + 1, second, Decimal),
       parseLong(line, second + 1, third, Decimal)

@@ -53,7 +53,7 @@ object DumpRows:
     Vector.fill(count) {
       val id = random.nextInt(idsBelow).toLong
       PageViews(
-        id,
+        PageId(id),
         s"${Words(random.nextInt(Words.size))}_${id.toString}",
         Views(random.nextInt(MostViews), random.nextInt(MostViews))
       )

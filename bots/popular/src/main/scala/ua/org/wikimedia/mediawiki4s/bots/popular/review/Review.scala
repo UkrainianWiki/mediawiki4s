@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
+import ua.org.wikimedia.mediawiki4s.pageviews.PageId
 
 /** A count with the review table's decisions applied.
   *
@@ -23,7 +24,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.*
 final case class Reviewed(
     list: Vector[Ranked],
     leftOut: Vector[LeftOut],
-    cardNames: Map[Long, String],
+    cardNames: Map[PageId, String],
     kept: Vector[Decision],
     shortBy: Int,
     spareUnused: Int,
@@ -77,7 +78,7 @@ object Review:
   def table(
       counted: Vector[Ranked],
       decisions: Vector[Decision],
-      suggested: Map[Long, String],
+      suggested: Map[PageId, String],
       flag: MobileFlag
   ): Vector[TableRow] =
     val rows = counted.zipWithIndex.map { (row, index) =>

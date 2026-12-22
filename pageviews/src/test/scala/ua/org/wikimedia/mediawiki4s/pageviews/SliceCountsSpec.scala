@@ -36,8 +36,8 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
 
   "Collector" should "sum a page's views under every title and access method" in {
     counts.pages.toVector shouldBe Vector(
-      PageViews(7, "Приклад", Views(desktop = 919, mobile = 21)),
-      PageViews(8, "Інша", Views(5, 0))
+      PageViews(PageId(7), "Приклад", Views(desktop = 919, mobile = 21)),
+      PageViews(PageId(8), "Інша", Views(5, 0))
     )
   }
 
@@ -51,19 +51,22 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
       "xx.wiki A 1 desktop 5 A5",
       "xx.wiki B 1 desktop 4 A4",
       "xx.wiki B null desktop 100 A100"
-    ).pages.toVector shouldBe Vector(PageViews(1, "B", Views(109, 0)))
+    ).pages.toVector shouldBe Vector(PageViews(PageId(1), "B", Views(109, 0)))
   }
 
   it should "break a tie of views by title, then by the lower page id" in {
     count("xx.wiki Б 1 desktop 5 A5", "xx.wiki А 1 desktop 5 A5").pages.toVector shouldBe
-      Vector(PageViews(1, "А", Views(10, 0)))
+      Vector(PageViews(PageId(1), "А", Views(10, 0)))
     // One title read under two ids, as often: the views without an id go to the lower id.
     count(
       "xx.wiki Спільна 2 desktop 5 A5",
       "xx.wiki Спільна 1 desktop 5 A5",
       "xx.wiki Спільна null desktop 7 A7"
     ).pages.toVector shouldBe
-      Vector(PageViews(1, "Спільна", Views(12, 0)), PageViews(2, "Спільна", Views(5, 0)))
+      Vector(
+        PageViews(PageId(1), "Спільна", Views(12, 0)),
+        PageViews(PageId(2), "Спільна", Views(5, 0))
+      )
   }
 
   "Row.parse" should "read a row with an id, with null for one and without the column" in {
@@ -211,7 +214,7 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
       val store = SliceStore(folder)
       write("counts-2\tv1\t1\t0\n1\t10\t0\tA\n")
       store.load(counts.wiki, counts.file, "v1").map(_.pages.toVector) shouldBe
-        Some(Vector(PageViews(1, "A", Views(10, 0))))
+        Some(Vector(PageViews(PageId(1), "A", Views(10, 0))))
       write("counts-2\tv1\t1\t0\n1\t10\t0\tA\n1\t10\t0\tA\n")
       store.load(counts.wiki, counts.file, "v1") shouldBe None
       // A damaged header that claims far more rows than the file holds is refused, without

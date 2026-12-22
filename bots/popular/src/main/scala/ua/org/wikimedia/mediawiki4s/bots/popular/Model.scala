@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import java.time.LocalDate
 
-import ua.org.wikimedia.mediawiki4s.pageviews.Views
+import ua.org.wikimedia.mediawiki4s.pageviews.{PageId, Views}
 
 /** Which articles the list takes. */
 enum Selection:
@@ -13,10 +13,10 @@ enum Selection:
   case AtLeast(views: Long)
 
 /** An article of the wiki as it is now. */
-final case class Article(pageId: Long, title: String)
+final case class Article(pageId: PageId, title: String)
 
 /** A redirect page of the wiki as it is now. */
-final case class RedirectPage(pageId: Long, title: String)
+final case class RedirectPage(pageId: PageId, title: String)
 
 /** What a page id of the dumps is on the wiki now. */
 enum PageNow:
@@ -35,12 +35,12 @@ enum PageNow:
 trait PageDirectory:
 
   /** What each id is now. */
-  def lookup(ids: Vector[Long]): Map[Long, PageNow]
+  def lookup(ids: Vector[PageId]): Map[PageId, PageNow]
 
   /** The redirects that lead to each of the pages `ids`, by page id; none for a page without any,
     * which may be left out.
     */
-  def redirectsOf(ids: Vector[Long]): Map[Long, Vector[RedirectPage]]
+  def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]]
 
 /** Where the views come from. */
 trait ViewSource:

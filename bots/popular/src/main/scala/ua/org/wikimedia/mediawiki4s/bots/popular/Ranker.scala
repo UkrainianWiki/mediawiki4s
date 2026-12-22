@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.pageviews.Views
+import ua.org.wikimedia.mediawiki4s.pageviews.{PageId, Views}
 
 /** Turns the views of page ids into a list of today's articles.
   *
@@ -27,9 +27,9 @@ final class Ranker(tally: Tally, directory: PageDirectory):
     @tailrec
     def go(
         taken: Int,
-        known: Map[Long, PageNow],
-        current: Map[Long, Article],
-        redirects: Map[Long, Vector[Long]]
+        known: Map[PageId, PageNow],
+        current: Map[PageId, Article],
+        redirects: Map[PageId, Vector[PageId]]
     ): Ranking =
       val articles = merged(known, current, redirects)
       val floor = lastViews(selection, articles)
@@ -43,7 +43,7 @@ final class Ranker(tally: Tally, directory: PageDirectory):
         go(taken + next.size, more, settled(more, current), withRedirects(more, redirects))
     go(0, Map.empty, Map.empty, Map.empty)
 
-  private def viewsOf(id: Long): Views = tally.pages.viewsOf(id).getOrElse(Views.Zero)
+  private def viewsOf(id: PageId): Views = tally.pages.viewsOf(id).getOrElse(Views.Zero)
 
   /** The views the list's last article has or must have; `None` while the list is not full. */
   private def lastViews(selection: Selection, articles: Vector[Ranked]): Option[Long] =
@@ -52,7 +52,7 @@ final class Ranker(tally: Tally, directory: PageDirectory):
       case Selection.AtLeast(views) => Some(views)
 
   /** Each article behind the known ids with the ids whose views it takes. */
-  private def parts(known: Map[Long, PageNow]): Vector[(Article, Long)] =
+  private def parts(known: Map[PageId, PageNow]): Vector[(Article, PageId)] =
     known.toVector.flatMap {
       case (id, PageNow.Current(article))        => Vector(article -> id)
       case (id, PageNow.Redirect(Some(article))) => Vector(article -> id, article -> article.pageId)
@@ -62,7 +62,10 @@ final class Ranker(tally: Tally, directory: PageDirectory):
   /** `current` with the articles that come with two titles (renamed between two lookups) looked up
     * again, each once: the title the wiki gives now.
     */
-  private def settled(known: Map[Long, PageNow], current: Map[Long, Article]): Map[Long, Article] =
+  private def settled(
+      known: Map[PageId, PageNow],
+      current: Map[PageId, Article]
+  ): Map[PageId, Article] =
     val renamed = parts(known)
       .groupBy((article, _) => article.pageId)
       .collect {
@@ -83,9 +86,9 @@ final class Ranker(tally: Tally, directory: PageDirectory):
     * of the wiki at once.
     */
   private def withRedirects(
-      known: Map[Long, PageNow],
-      redirects: Map[Long, Vector[Long]]
-  ): Map[Long, Vector[Long]] =
+      known: Map[PageId, PageNow],
+      redirects: Map[PageId, Vector[PageId]]
+  ): Map[PageId, Vector[PageId]] =
     val asked =
       parts(known).map((article, _) => article.pageId).distinct.filterNot(redirects.contains)
     val found = directory.redirectsOf(asked)
@@ -94,9 +97,9 @@ final class Ranker(tally: Tally, directory: PageDirectory):
   /** The articles behind the known ids, with the views of their redirects' ids, most viewed first.
     */
   private def merged(
-      known: Map[Long, PageNow],
-      current: Map[Long, Article],
-      redirects: Map[Long, Vector[Long]]
+      known: Map[PageId, PageNow],
+      current: Map[PageId, Article],
+      redirects: Map[PageId, Vector[PageId]]
   ): Vector[Ranked] =
     val own = parts(known)
     val articles = own.map((article, _) => article).distinctBy(_.pageId)
@@ -120,7 +123,7 @@ final class Ranker(tally: Tally, directory: PageDirectory):
   private def result(
       selection: Selection,
       articles: Vector[Ranked],
-      known: Map[Long, PageNow]
+      known: Map[PageId, PageNow]
   ): Ranking =
     val rows = selection match
       case Selection.Top(count)     => articles.take(count)

@@ -31,16 +31,16 @@ final class PageTable private (
   def total: Long = (0 until size).foldLeft(0L)((sum, row) => sum + totalOf(row))
 
   /** The views of `pageId`; `None` for a page the table does not have. */
-  def viewsOf(pageId: Long): Option[Views] =
+  def viewsOf(pageId: PageId): Option[Views] =
     rowOf(pageId).map(row => Views(desktop(row), mobile(row)))
 
   /** The page `pageId` with its title; `None` for a page the table does not have. */
-  def find(pageId: Long): Option[PageViews] = rowOf(pageId).map(page)
+  def find(pageId: PageId): Option[PageViews] = rowOf(pageId).map(page)
 
   /** The page ids, the most viewed first, then by page id. */
-  def mostViewed: ArraySeq[Long] =
+  def mostViewed: ArraySeq[PageId] =
     val order = PageTable.sortedRows(size)((one, other) => totalOf(one) > totalOf(other))
-    ArraySeq.unsafeWrapArray(order.map(ids))
+    PageId.all(order.map(ids))
 
   /** The `count` most viewed pages (all when there are fewer), the most viewed first, then by page
     * id; only their titles are decoded.
@@ -80,15 +80,15 @@ final class PageTable private (
 
   private def totalOf(row: Int): Long = desktop(row) + mobile(row)
 
-  private def rowOf(pageId: Long): Option[Int] =
-    Some(Arrays.binarySearch(ids, pageId)).filter(_ >= 0)
+  private def rowOf(pageId: PageId): Option[Int] =
+    Some(Arrays.binarySearch(ids, pageId.value)).filter(_ >= 0)
 
   private def titleStart(row: Int): Int = if row == 0 then 0 else titleEnds(row - 1)
 
   private def page(row: Int): PageViews =
     val start = titleStart(row)
     PageViews(
-      ids(row),
+      PageId(ids(row)),
       String(titleBytes, start, titleEnds(row) - start, UTF_8),
       Views(desktop(row), mobile(row))
     )
@@ -246,11 +246,11 @@ object PageTable:
     Vector(ids, desktop, mobile, titleEnds).foreach(_.sizeHint(rows))
     titleBytes.sizeHint(bytes)
 
-    def add(pageId: Long, title: String, views: Views): Unit =
+    def add(pageId: PageId, title: String, views: Views): Unit =
       add(pageId, title.getBytes(UTF_8), views.desktop, views.mobile)
 
-    def add(pageId: Long, title: Array[Byte], onDesktop: Long, onMobile: Long): Unit =
-      ids.addOne(pageId)
+    def add(pageId: PageId, title: Array[Byte], onDesktop: Long, onMobile: Long): Unit =
+      ids.addOne(pageId.value)
       desktop.addOne(onDesktop)
       mobile.addOne(onMobile)
       titleBytes.addAll(title)

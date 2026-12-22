@@ -44,7 +44,7 @@ object Render:
       Vector(
         rank.toString,
         row.article.title,
-        row.article.pageId.toString,
+        row.article.pageId.value.toString,
         row.views.total.toString,
         row.views.desktop.toString,
         row.views.mobile.toString,
