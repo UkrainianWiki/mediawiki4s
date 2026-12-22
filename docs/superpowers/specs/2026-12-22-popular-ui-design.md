@@ -28,6 +28,21 @@ saves each decision into the review table as it is made.
 - No login, no accounts, no record of who decided what beyond the table itself.
 - No build step for the front end: no npm, no bundler, no JavaScript of the bot's own beyond
   htmx attributes.
+- No distribution yet (postponed by the owner: "only ui command"). The UI is the `ui` command of the
+  bot as it is built and run today, on an installed JDK.
+
+## Postponed: a program people run without installing Java
+
+Recorded so the findings are not lost. The owner's goal for distribution is that a person runs the
+bot without installing Java, not a fast start; for that, `jlink` (a runtime trimmed to the modules
+`jdeps` finds, with `java.desktop`, `jdk.httpserver`, `java.net.http` and `java.xml`) and `jpackage`
+(a launcher and an installer per system) fit, about 40 to 60 MB, built by one CI job per system,
+unsigned unless the organisation takes signing certificates (SmartScreen and Gatekeeper warn on the
+first start), and published through the library's release process rather than a workflow of its own.
+A GraalVM native image is not needed for that goal: its risk is `java.awt.Font`, which the cards
+measure with (AWT's native libraries and fontconfig at build and run time), and GraalVM Native Image
+now ships through the Community Edition since Oracle detached GraalVM from Java SE after JDK 24
+(https://blogs.oracle.com/java/post/detaching-graalvm-from-the-java-ecosystem-train).
 
 ## Approaches
 
