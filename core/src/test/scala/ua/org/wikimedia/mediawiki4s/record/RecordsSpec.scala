@@ -3,7 +3,9 @@ package ua.org.wikimedia.mediawiki4s.record
 import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Revisions}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.record.Contributor.from
@@ -53,7 +55,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
       Visibility()
     )
     Revisions.toRecord(row).bytes shouldBe Some(42L)
-    Revisions.toRecord(row, pageId = Some(7L)).pageId shouldBe Some(7L)
+    Revisions.toRecord(row, pageId = Some(PageId(7))).pageId shouldBe Some(PageId(7))
   }
 
   it should "report what is hidden" in {
@@ -111,7 +113,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
 
   "Info.toRecord" should "convert an info row" in {
     Info.toRecord(
-      7L,
+      PageId(7),
       4,
       "Project:Example page",
       Info.default.decode(
@@ -122,7 +124,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
           .obj
       )
     ) shouldBe PageRecord(
-      7L,
+      PageId(7),
       Title(4, "Example page"),
       Some(false),
       None,
@@ -175,6 +177,11 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     contributor("""{"user":"ExampleUploader"}""") shouldBe None
   }
 
+  "PageRecord" should "hold a page id, not a number" in {
+    typeCheckErrors("PageRecord(5L, Title(0, \"Example\"))") should not be empty
+    typeCheckErrors("PageRecord(PageId(5), Title(0, \"Example\"))") shouldBe empty
+  }
+
   "FileSummary.fromVersions" should "find the first and the latest upload" in {
     val file = Title(6, "Example.png")
     def v(t: String, archive: Option[String]) =
@@ -198,13 +205,13 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
         v("2026-01-01T00:00:00Z", Some("20260201000000!Example.png")),
         v("2026-02-01T00:00:00Z", Some("20260301000000!Example.png"))
       ),
-      pageId = Some(9L)
+      pageId = Some(PageId(9))
     )
     summary should not be empty
     summary.get.first.get.timestamp shouldBe Some(Instant.parse("2026-01-01T00:00:00Z"))
     summary.get.latest.get.timestamp shouldBe Some(Instant.parse("2026-03-01T00:00:00Z"))
     summary.get.versions shouldBe Some(3)
-    summary.get.pageId shouldBe Some(9L)
+    summary.get.pageId shouldBe Some(PageId(9))
     summary.get.fileId shouldBe None
 
     val only = v("2026-01-01T00:00:00Z", None)
@@ -277,9 +284,12 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     wiki.query.titles(Seq("Example")).prop(Revisions(Revisions.recordFields)).pages.all match
       case Vector(Found(pageId, 0, "Example", page, _)) =>
-        Revisions.toRecord(page.revisions.head, pageId = Some(pageId)) shouldBe RevisionRecord(
+        Revisions.toRecord(
+          page.revisions.head,
+          pageId = Some(PageId(pageId))
+        ) shouldBe RevisionRecord(
           501L,
-          Some(7L),
+          Some(PageId(7)),
           Some(500L),
           ts,
           Some(Contributor.Named(1001L, "ExampleUser")),

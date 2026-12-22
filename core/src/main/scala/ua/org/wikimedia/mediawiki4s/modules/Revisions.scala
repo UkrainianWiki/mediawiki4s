@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
 
 import BindingSupport.{SelectedRows, mainSlot, objectOf, propParameter, sized}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `prop=revisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Revisions
@@ -161,7 +162,7 @@ object Revisions:
   /** The record of a revision without its content: `content` and `contentModel` are `None`, and the
     * content counts as hidden when the server hid its `sha1`.
     */
-  def toRecord(row: recordFields.Row, pageId: Option[Long] = None): RevisionRecord =
+  def toRecord(row: recordFields.Row, pageId: Option[PageId] = None): RevisionRecord =
     revisionRecord(
       pageId,
       row.revid,
@@ -183,7 +184,7 @@ object Revisions:
     */
   def toRecordWithContent(
       row: recordFieldsWithContent.Row,
-      pageId: Option[Long] = None
+      pageId: Option[PageId] = None
   ): RevisionRecord =
     revisionRecord(
       pageId,
@@ -361,7 +362,7 @@ object Revisions:
 
   /** `mainSlot` is `None` when no content was selected, `Some(None)` when no main slot was sent. */
   private def revisionRecord(
-      pageId: Option[Long],
+      pageId: Option[PageId],
       revid: Long,
       parentid: Option[Long],
       timestamp: Instant,

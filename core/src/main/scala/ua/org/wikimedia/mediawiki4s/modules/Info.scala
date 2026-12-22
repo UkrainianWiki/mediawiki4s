@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.record.PageRecord
 import ua.org.wikimedia.mediawiki4s.title.Title
 
 import BindingSupport.{propForm, propParameter}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `prop=info`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Info
@@ -70,7 +71,7 @@ object Info:
   /** The record of a page from its `pageid`, `ns` and `title` (prefixed, as the API gives it) and
     * its [[default]] row. The API tells no redirect target: `redirectTarget` is `None`.
     */
-  def toRecord(pageId: Long, ns: Int, title: String, info: default.Row): PageRecord =
+  def toRecord(pageId: PageId, ns: Int, title: String, info: default.Row): PageRecord =
     PageRecord(
       pageId = pageId,
       title = Title.fromPrefixed(ns, title),
