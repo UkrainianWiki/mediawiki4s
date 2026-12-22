@@ -4,7 +4,7 @@
 
 **Goal:** Every editorial decision of a list (what to leave out, how a card names an article) lives in one TSV table the person edits, and every count that shapes the output is a parameter.
 
-**Architecture:** The run counts `--top` + `--spare` articles with no exclusions, reads the review table (`--review`), applies its decisions by page id else title (`Review`, pure), and writes the list, the rewritten table (`--review-out`) and the cards from the list. The table's reader and writer (`ReviewTable`) and the application (`Review`) live in a new package `bots.popular.review`; the mobile flag (`MobileFlag`) and the card rows (`CardSvg.RowRange`) become parameters. The built-in exclusions, `--exclude`, `--names` and `--no-default-exclusions` go.
+**Architecture:** The run counts `--top` + `--spare` articles with no exclusions, reads the review table (`--review`), applies its decisions by page id else title (`Review`, pure), and writes the list, the rewritten table (`--review-out`) and the cards from the list. `sbt botsPopular/assembly` builds one jar of the bot (sbt-assembly). The table's reader and writer (`ReviewTable`) and the application (`Review`) live in a new package `bots.popular.review`; the mobile flag (`MobileFlag`) and the card rows (`CardSvg.RowRange`) become parameters. The built-in exclusions, `--exclude`, `--names` and `--no-default-exclusions` go.
 
 **Tech Stack:** Scala 3.9, decline, scalatest (FlatSpec), the bot's existing ports (`PageDirectory`, `ViewSource`) and card code.
 
@@ -207,10 +207,33 @@ object Review:
 
 - [ ] **Step 5: Commit** `Popular bot: the review table replaces the exclusions and the names file`
 
-### Task 6: The guide, the checks and a run on 2026
+### Task 6: One jar to run the bot
+
+The owner asked for at least a fat jar of the bot (distribution without Java stays postponed).
 
 **Files:**
-- Modify: `bots/popular/README.md` (the options table; "What a person decides" becomes the review table's workflow, from the spec's "The run", with the six titles of the removed resource as the first table's lines, each `technical traffic: left out of the 2025 list`, citing http://blog.wikimedia.org.ua/2026/01/13/most-popular-2025/; the Cards section's `--names` text points to `card_name`), `CLAUDE.md` (the `botsPopular` entry: exclusions and `--names` replaced by the review table, the parameters)
+- Modify: `project/plugins.sbt` (`addSbtPlugin("com.eed3si9n" % "sbt-assembly" % "2.5.0")`), `build.sbt` (the `botsPopular` settings only), `.github/workflows/build.yml` (the `build` job)
+
+**Interfaces:**
+- Produces: `sbt botsPopular/assembly` writes `bots/popular/target/mediawiki4s-popular.jar`, run as `java -jar mediawiki4s-popular.jar {options}` on Java 21.
+
+- [ ] **Step 1: Add the plugin and the settings:** `assembly / assemblyJarName := "mediawiki4s-popular.jar"`, `assembly / assemblyOutputPath` under the project's `target/` (no Scala version in the path), the main class from `Compile / mainClass`, `assembly / test := {}` (CI's `test` runs them), and a merge strategy that discards `module-info.class` (also under `META-INF/versions/`), keeps the first of the libraries' `LICENSE`/`NOTICE` files under their own folder names (`MergeStrategy.rename`), concatenates `META-INF/services/*` with `filterDistinctLines`, and falls back to the plugin's default. No other project gets an assembly.
+
+- [ ] **Step 2: Build it and run it**
+
+Run: `sbt --client "botsPopular/assembly"`, then `java -jar bots/popular/target/mediawiki4s-popular.jar --help; echo "exit $?"`
+Expected: the jar is written without a deduplicate error; the help lists `--review`, `--spare` and `--card-rows`; `exit 0`. Then `unzip -l` of the jar shows `ua/org/wikimedia/mediawiki4s/bots/popular/labels/` and no `module-info.class` at its root.
+
+- [ ] **Step 3: Check it in CI:** a step after `Test` in the `build` job, named `Bot jar`: `sbt -Dsbt.color=false botsPopular/assembly && java -jar bots/popular/target/mediawiki4s-popular.jar --help > /dev/null`.
+
+- [ ] **Step 4: Run `sbt --client "botsPopular/test"`; expect all pass**
+
+- [ ] **Step 5: Commit** `Popular bot: one jar to run it`
+
+### Task 7: The guide, the checks and a run on 2026
+
+**Files:**
+- Modify: `bots/popular/README.md` (the options table; "What a person decides" becomes the review table's workflow, from the spec's "The run", with the six titles of the removed resource as the first table's lines, each `technical traffic: left out of the 2025 list`, citing http://blog.wikimedia.org.ua/2026/01/13/most-popular-2025/; the Cards section's `--names` text points to `card_name`; how to build the jar and run it with `java -jar`, Java 21 or newer), `CLAUDE.md` (the `botsPopular` entry: exclusions and `--names` replaced by the review table, the parameters)
 
 - [ ] **Step 1: Edit the README and CLAUDE.md** as above; no `--exclude`, `--names` or `exclusions/` remains (`grep -rn -- "--exclude\|--names\|exclusions/" bots/popular CLAUDE.md` prints nothing).
 
@@ -219,7 +242,7 @@ object Review:
 Run: `sbt --client "scalafmtCheckAll; scalafmtSbtCheck; scalafixAll --check; test"`
 Expected: success, no failed test.
 
-- [ ] **Step 3: Run the bot on 2026 from the cache** (scratchpad paths, nothing committed): first `--wiki uk.wikipedia --from 2026-01-01 --to 2026-12-19 --top 12 --spare 8 --review-out {scratch}/review.tsv`; add `technical` to the `leave_out` of `Xnxx.com` and `search burst, cause unknown` to `Горила` in that file; run again with `--review {scratch}/review.tsv --review-out {scratch}/review.tsv --cards {scratch}/cards --card-rows 10`.
+- [ ] **Step 3: Run the jar on 2026 from the cache** (`java -jar bots/popular/target/mediawiki4s-popular.jar`, scratchpad paths, nothing committed): first `--wiki uk.wikipedia --from 2026-01-01 --to 2026-12-19 --top 12 --spare 8 --review-out {scratch}/review.tsv`; add `technical` to the `leave_out` of `Xnxx.com` and `search burst, cause unknown` to `Горила` in that file; run again with `--review {scratch}/review.tsv --review-out {scratch}/review.tsv --cards {scratch}/cards --card-rows 10`.
 Expected: the second list is the earlier run's top 12 (Михайло Драпатий first, 529 225), the notes name both left-out articles, the table keeps both rows, and the four cards and the sheet are written.
 
 - [ ] **Step 4: Commit** `Popular bot: the guide for the review table`
