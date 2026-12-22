@@ -1,0 +1,80 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular.cards
+
+import java.io.ByteArrayInputStream
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.Files
+import java.time.LocalDate
+import javax.xml.parsers.DocumentBuilderFactory
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.bots.popular.*
+import ua.org.wikimedia.mediawiki4s.pageviews.Views
+
+class CardsSpec extends AnyFlatSpec with Matchers:
+
+  private val from = LocalDate.of(2025, 1, 1)
+  private val to = LocalDate.of(2025, 12, 31)
+  private val text = CardText.forWiki("uk.wikipedia", from, to)
+
+  private def report(rows: Int) =
+    Report(
+      "uk.wikipedia",
+      from,
+      to,
+      Ranking(
+        Vector.tabulate(rows)(i =>
+          Ranked(Article(i + 1L, s"Стаття ${i + 1}"), Views(1000L - i, 2000L - i), None)
+        ),
+        Vector.empty,
+        Vector.empty
+      ),
+      1,
+      1
+    )
+
+  private def fonts =
+    assume(SystemFont.bytes.isDefined, "no TrueType font on this host")
+    Fonts.All.map(_.face -> SystemFont.bytes.get).toMap
+
+  private def names(rows: Int) =
+    Vector.tabulate(math.min(rows, CardSvg.CardRows))(i => s"Назва ${i + 1}")
+
+  "write" should "write the four cards and the sheet" in {
+    val folder = Files.createTempDirectory("cards")
+    val written = Cards.write(folder, report(12), names(12), text, Map.empty, fonts, None).files
+    written.map(_.getFileName.toString).toSet shouldBe
+      Set("blue-square.svg", "blue-story.svg", "codex-square.svg", "codex-story.svg", "cards.csv")
+    written.filter(_.toString.endsWith(".svg")).foreach { file =>
+      DocumentBuilderFactory.newInstance
+        .newDocumentBuilder()
+        .parse(ByteArrayInputStream(Files.readAllBytes(file)))
+    }
+    val sheet = String(Files.readAllBytes(folder.resolve("cards.csv")), UTF_8)
+    sheet.split("\r\n").length shouldBe 1 + CardSvg.CardRows
+    sheet should include("Назва 1")
+  }
+
+  it should "write the rows there are" in {
+    val folder = Files.createTempDirectory("cards")
+    Cards.write(folder, report(3), names(3), text, Map.empty, fonts, Some(500))
+    String(Files.readAllBytes(folder.resolve("cards.csv")), UTF_8)
+      .split("\r\n")
+      .toVector
+      .lift(1) shouldBe Some("1,Назва 1,3\u00a0000,500w")
+  }
+
+  it should "name the names a card had to cut" in {
+    val folder = Files.createTempDirectory("cards")
+    val long = "Дуже довга назва " * 10
+    Cards
+      .write(folder, report(3), Vector(long, "Б", "В"), text, Map.empty, fonts, None)
+      .cut shouldBe
+      Vector(long)
+  }
+
+  it should "write nothing for an empty list" in {
+    val folder = Files.createTempDirectory("cards")
+    Cards.write(folder, report(0), Vector.empty, text, Map.empty, fonts, None).files shouldBe empty
+    Files.list(folder).count shouldBe 0
+  }

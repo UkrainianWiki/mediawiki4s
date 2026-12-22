@@ -5,6 +5,8 @@ import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.HexFormat
 
+import scala.collection.mutable.ArrayBuffer
+
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.UriContext
@@ -17,7 +19,7 @@ class FontsSpec extends AnyFlatSpec with Matchers:
   private val uri = uri"https://example.org/fonts/ExampleSans-Bold.ttf"
 
   private final class Counting extends Fetch:
-    val asked = scala.collection.mutable.ArrayBuffer.empty[Uri]
+    val asked = ArrayBuffer.empty[Uri]
     def bytes(uri: Uri): Array[Byte] =
       asked += uri
       FontsSpec.this.bytes

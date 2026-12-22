@@ -14,6 +14,18 @@ import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, Dumps}
 enum Format:
   case Text, Wiki, Tsv
 
+/** The cards to write beside the list.
+  *
+  * @param folder
+  *   where the four SVG cards and the sheet go
+  * @param names
+  *   a file of display names: a title, a tab, the name
+  * @param barWidth
+  *   the longest bar of the Figma template the sheet fills, in pixels; the square card's when
+  *   `None`
+  */
+final case class CardOptions(folder: Path, names: Option[Path], barWidth: Option[Int])
+
 /** What was asked for on the command line.
   *
   * @param wiki
@@ -26,6 +38,8 @@ enum Format:
   *   where the list goes; the standard output when `None`
   * @param connections
   *   connections to the dumps' site at once, at most the site's cap
+  * @param cards
+  *   the cards to write, when asked for
   */
 final case class Options(
     wiki: String,
@@ -38,7 +52,8 @@ final case class Options(
     format: Format,
     out: Option[Path],
     cache: Path,
-    connections: Int
+    connections: Int,
+    cards: Option[CardOptions]
 )
 
 object Options:
@@ -82,12 +97,58 @@ object Options:
         Opts
           .option[Path]("cache", "folder for the counted parts of the dumps")
           .withDefault(defaultCache),
-        connections
+        connections,
+        cards
       ).mapN {
-        case (wiki, (from, to), selection, all, exclude, kept, format, out, cache, connections) =>
-          Options(wiki, from, to, selection, all, exclude, kept, format, out, cache, connections)
+        case (
+              wiki,
+              (from, to),
+              selection,
+              all,
+              exclude,
+              kept,
+              format,
+              out,
+              cache,
+              connections,
+              cards
+            ) =>
+          Options(
+            wiki,
+            from,
+            to,
+            selection,
+            all,
+            exclude,
+            kept,
+            format,
+            out,
+            cache,
+            connections,
+            cards
+          )
       }
     )
+
+  private val cards: Opts[Option[CardOptions]] =
+    (
+      Opts.option[Path]("cards", "write SVG cards of the top 10 and a sheet to this folder").orNone,
+      Opts
+        .option[Path]("names", "file of display names for the cards: title, a tab, the name")
+        .orNone,
+      Opts
+        .option[Int](
+          "bar-width",
+          "the longest bar of the Figma template, in pixels",
+          metavar = "px"
+        )
+        .validate("--bar-width is at least 1")(_ >= 1)
+        .orNone
+    ).tupled.mapValidated {
+      case (Some(folder), names, width) => Some(CardOptions(folder, names, width)).validNel
+      case (None, None, None)           => None.validNel
+      case _                            => "--names and --bar-width need --cards".invalidNel
+    }
 
   private val wiki: Opts[String] =
     Opts

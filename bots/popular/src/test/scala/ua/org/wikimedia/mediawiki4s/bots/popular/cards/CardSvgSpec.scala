@@ -35,6 +35,20 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
 
   private def number(element: Element, name: String) = element.getAttribute(name).toDouble
 
+  /** A text's lines: its `tspan`s, or the text itself. */
+  private def lines(element: Element): Vector[String] =
+    val spans = element.getElementsByTagName("tspan")
+    if spans.getLength == 0 then Vector(element.getTextContent)
+    else (0 until spans.getLength).map(spans.item(_).getTextContent).toVector
+
+  /** Where the widest line of a text that starts at its `x` ends. */
+  private def end(element: Element, face: Face) =
+    val spans = element.getElementsByTagName("tspan")
+    val start =
+      if spans.getLength == 0 then element else spans.item(0).asInstanceOf[Element]
+    number(start, "x") +
+      lines(element).map(FixedMeasure.width(_, face, number(element, "font-size"))).max
+
   "barWidths" should "follow the views but never fall short of the text" in {
     CardSvg.barWidths(
       Vector(CardRow(1, "a", 1000), CardRow(2, "b", 500), CardRow(3, "c", 10)),
@@ -43,7 +57,34 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Vector(700.0, 350.0, 200.0)
   }
 
-  "render" should "name every layer of a full card" in {
+  it should "keep the bars in order by lengthening a bar above a longer one" in {
+    CardSvg.barWidths(
+      Vector(CardRow(1, "a", 1000), CardRow(2, "b", 500), CardRow(3, "c", 400)),
+      700,
+      Vector(0, 0, 600)
+    ) shouldBe Vector(700.0, 600.0, 600.0)
+  }
+
+  it should "never make a bar longer than the area" in {
+    CardSvg.barWidths(Vector(CardRow(1, "a", 1000)), 700, Vector(900)) shouldBe Vector(700.0)
+  }
+
+  "render" should "wrap a long name onto two lines in its bar on a square" in {
+    val name = ("Довга назва " * 6).trim
+    for look <- Look.All do
+      val document = parsed(CardSvg.render(card(10, name), look, Shape.Square, FixedMeasure))
+      val element = byId(document, "#name.1").get
+      lines(element) should have size 2
+      lines(element).mkString(" ") shouldBe name
+      end(element, look.regular) should be <
+        number(byId(document, "#views.1").get, "x") - FixedMeasure.width(
+          lines(byId(document, "#views.1").get).head,
+          look.regular,
+          number(byId(document, "#views.1").get, "font-size")
+        )
+  }
+
+  it should "name every layer of a full card" in {
     for look <- Look.All; shape <- Shape.values do
       val document = parsed(CardSvg.render(card(10), look, shape, FixedMeasure))
       val ids = Vector("#title", "#period", "#footer") ++
@@ -70,16 +111,13 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
       val name = byId(document, "#name.1").get
       val bar = byId(document, "#bar.1").get
       val views = byId(document, "#views.1").get
-      name.getTextContent should endWith("…")
-      val nameEnd =
-        number(name, "x") + FixedMeasure.width(
-          name.getTextContent,
-          Look.Codex.regular,
-          number(name, "font-size")
-        )
+      lines(name).last should endWith("…")
+      val nameEnd = end(name, Look.Codex.regular)
       val viewsStart = number(views, "x") -
         FixedMeasure.width(views.getTextContent, Look.Codex.regular, number(views, "font-size"))
-      nameEnd should be < viewsStart
+      shape match
+        case Shape.Square => nameEnd should be < viewsStart
+        case Shape.Story  => nameEnd should be <= shape.width - number(bar, "x")
       number(views, "x") should be <= number(bar, "x") + number(bar, "width")
   }
 
@@ -98,11 +136,53 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
     title(Look.Codex) shouldBe text.title
   }
 
-  it should "put the logos beside the bars on a square and under them on a story" in {
-    val square = parsed(CardSvg.render(card(10), Look.Blue, Shape.Square, FixedMeasure))
-    number(byId(square, "#logo.1").get, "x") should be > CardSvg.barArea(Shape.Square)
-    val story = parsed(CardSvg.render(card(10), Look.Blue, Shape.Story, FixedMeasure))
-    val lastBar = byId(story, "#bar.10").get
-    number(byId(story, "#logo.1").get, "y") should be >
-      number(lastBar, "y") + number(lastBar, "height")
+  it should "put the logos under the bars" in {
+    for shape <- Shape.values do
+      val document = parsed(CardSvg.render(card(10), Look.Blue, shape, FixedMeasure))
+      val lastBar = byId(document, "#bar.10").get
+      for logo <- Vector("#logo.1", "#logo.2") do
+        number(byId(document, logo).get, "y") should be >
+          number(lastBar, "y") + number(lastBar, "height")
+  }
+
+  it should "keep every name and number inside its bar" in {
+    val long = Card(
+      text,
+      Vector.tabulate(10)(i =>
+        CardRow(i + 1, s"Дуже довга назва статті номер ${i + 1}", 1000L - i)
+      ),
+      Map.empty
+    )
+    for look <- Look.All; shape <- Shape.values do
+      val document = parsed(CardSvg.render(long, look, shape, FixedMeasure))
+      for n <- 1 to 10 do
+        val bar = byId(document, s"#bar.$n").get
+        val name = byId(document, s"#name.$n").get
+        val views = byId(document, s"#views.$n").get
+        val nameEnd = end(name, look.regular)
+        val viewsStart = number(views, "x") -
+          FixedMeasure.width(views.getTextContent, look.regular, number(views, "font-size"))
+        withClue(s"${look.name} ${shape.toString} row $n: ") {
+          shape match
+            case Shape.Square => nameEnd should be < viewsStart
+            case Shape.Story  =>
+              number(name, "y") should be < number(bar, "y")
+              nameEnd should be <= shape.width - number(bar, "x")
+        }
+        number(views, "x") should be <= number(bar, "x") + number(bar, "width")
+  }
+
+  it should "set the names above the bars on a story, so a long name keeps its words" in {
+    val long = Card(
+      text,
+      Vector.tabulate(10)(i => CardRow(i + 1, "Назва" + " довга" * (i / 2 + 1), 1000L - i * 90)),
+      Map.empty
+    )
+    for look <- Look.All do CardSvg.cut(long, look, Shape.Story, FixedMeasure) shouldBe empty
+  }
+
+  "cut" should "name the names a card had to cut" in {
+    CardSvg.cut(card(10, "Довга назва " * 20), Look.Blue, Shape.Square, FixedMeasure) shouldBe
+      Vector("Довга назва " * 20)
+    CardSvg.cut(card(10), Look.Blue, Shape.Square, FixedMeasure) shouldBe empty
   }
