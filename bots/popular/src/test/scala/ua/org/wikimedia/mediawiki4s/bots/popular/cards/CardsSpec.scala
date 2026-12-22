@@ -34,12 +34,38 @@ class CardsSpec extends AnyFlatSpec with Matchers:
 
   private def rows(count: Int) = report(count).ranking.rows
 
-  private def fonts =
-    assume(SystemFont.bytes.isDefined, "no TrueType font on this host")
-    Fonts.All.map(_.face -> SystemFont.bytes.get).toMap
+  private def fonts = TestFonts.require()
 
   private def names(rows: Int) =
     Vector.tabulate(math.min(rows, CardSvg.DefaultRows))(i => s"Назва ${i + 1}")
+
+  "the cards" should "be drawn as the JDK's layout measures them" in {
+    val fonts = TestFonts.require()
+    val titles = Vector(
+      "Ігор Поклад",
+      "AVATAR Tyrone",
+      "Taylor Swift",
+      "Тарас Шевченко",
+      "Дуже довга назва статті, що не вміщується в один рядок картки",
+      "Георгій Т. «Ястреб»",
+      "Україна",
+      "Volodymyr Zelenskyy",
+      "Список країн за населенням",
+      "Київ"
+    )
+    val card = Card(
+      text,
+      titles.zipWithIndex.map((title, i) => CardRow(i + 1, title, 1512000L - i * 97000L)),
+      Map.empty,
+      CardSvg.DefaultRows
+    )
+    for
+      look <- Look.All
+      shape <- Shape.values
+    do
+      CardSvg.render(card, look, shape, FontMeasure(fonts)) shouldBe
+        CardSvg.render(card, look, shape, AwtMeasure(fonts))
+  }
 
   "write" should "write the four cards and the sheet" in {
     val folder = Files.createTempDirectory("cards")

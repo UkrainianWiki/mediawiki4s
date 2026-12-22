@@ -421,6 +421,8 @@ lazy val botsPopular = project
     publish / skip := true,
     Compile / mainClass := Some("ua.org.wikimedia.mediawiki4s.bots.popular.Main"),
     run / fork := true,
+    // The cards' text widths from the fonts' own tables, without AWT (FontMeasure).
+    libraryDependencies += "org.apache.pdfbox" % "fontbox" % "3.0.8",
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test,
     // One jar to run the bot with `java -jar` (sbt botsPopular/assembly); CI's test runs the tests.
     assembly / assemblyJarName := "mediawiki4s-popular.jar",
