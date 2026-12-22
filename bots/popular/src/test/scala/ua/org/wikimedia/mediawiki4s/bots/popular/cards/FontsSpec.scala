@@ -42,8 +42,17 @@ class FontsSpec extends AnyFlatSpec with Matchers:
     val error = intercept[IOException](
       Fonts.load(folder, Counting(), Vector(Fonts.Pinned(face, uri, "0" * 64)))
     )
-    error.getMessage should include("ExampleSans-Bold.ttf")
+    Cards.describe(error) should include("ExampleSans-Bold.ttf")
     Files.list(folder).count shouldBe 0
+  }
+
+  it should "name the font it cannot fetch" in {
+    val folder = Files.createTempDirectory("fonts")
+    val refusing: Fetch = (_: Uri) => throw IOException("refused")
+    val error = intercept[Exception](
+      Fonts.load(folder, refusing, Vector(Fonts.Pinned(face, uri, "0" * 64)))
+    )
+    Cards.describe(error) should include("ExampleSans-Bold.ttf")
   }
 
   it should "fetch again a kept file that no longer matches" in {

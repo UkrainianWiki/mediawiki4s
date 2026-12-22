@@ -66,6 +66,13 @@ class DisplayNamesSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "start a label with a capital, as a title does" in {
+    val source = new NameSource:
+      def labels(titles: Vector[String]) = Map("Українська мова" -> "українська мова")
+    DisplayNames.names(Vector("Українська мова"), source, Map.empty, "uk").map(_.name) shouldBe
+      Vector("Українська мова")
+  }
+
   "read" should "read a title, a tab and a name, skipping comments" in {
     DisplayNames.read(Vector("# a comment", "", "Довга_Назва\tКоротка", "Bad line")) shouldBe
       Map("Довга Назва" -> "Коротка")

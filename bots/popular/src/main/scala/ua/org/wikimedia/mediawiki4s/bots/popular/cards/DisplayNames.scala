@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 
+import java.util.Locale
+
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.wikibase.model.EntityLookup
@@ -64,6 +66,17 @@ object DisplayNames:
       )
       .toMap
 
+  /** Wikidata writes a label in lower case but for proper names (`українська мова`); a card names
+    * an article as its title does, with a capital.
+    */
+  private def capitalised(label: String, language: String): String =
+    if label.isEmpty then label
+    else
+      val first = label.offsetByCodePoints(0, 1)
+      label.substring(0, first).toUpperCase(Locale.forLanguageTag(language)) + label.substring(
+        first
+      )
+
   /** For each title the operator's name as it is, else the source's label or the title itself,
     * without a person's patronymic in `language` ([[PersonNames]]).
     */
@@ -78,7 +91,7 @@ object DisplayNames:
       overrides.get(title) match
         case Some(name) => DisplayName(name, None)
         case None       =>
-          val full = labels.getOrElse(title, title)
+          val full = labels.get(title).fold(title)(capitalised(_, language))
           PersonNames
             .shortened(full, language)
             .fold(DisplayName(full, None))(short => DisplayName(short, Some(full)))

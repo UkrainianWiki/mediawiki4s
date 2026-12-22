@@ -293,6 +293,9 @@ object CardSvg:
     val titleLines = wrapped(title, textWidth, look.bold, g.titleSize, measure)
     val titleTop = g.margin + g.titleSize
     val titleStep = g.titleSize * LineHeight
+    // A period of days rather than a year is set smaller until it fits the card's width.
+    val periodWidth = measure.width(card.text.period, look.bold, g.periodSize)
+    val periodSize = math.min(g.periodSize, g.periodSize * textWidth / periodWidth)
     val periodY = titleTop + (titleLines.size - 1) * titleStep + g.periodGap
     val footerSize = g.footerSize
     val footerLines = wrapped(card.text.footer, g.footerWidth, look.italic, footerSize, measure)
@@ -322,7 +325,7 @@ object CardSvg:
         periodY,
         card.text.period,
         look.bold,
-        g.periodSize,
+        periodSize,
         look.periodFill,
         Anchor.Start
       )
@@ -386,8 +389,9 @@ object CardSvg:
         )
       )
     }
-    val logos = look.logoFiles.flatMap(card.logos.get).zip(g.logoBoxes).zipWithIndex.map {
-      case ((logo, box), index) =>
+    // Each logo keeps its own place and id: a missing one leaves its place empty.
+    val logos = look.logoFiles.zip(g.logoBoxes).zipWithIndex.flatMap { case ((file, box), index) =>
+      card.logos.get(file).map { logo =>
         val scale = math.min(box.w / logo.width, box.h / logo.height)
         val (w, h) = (logo.width * scale, logo.height * scale)
         Svg.image(
@@ -398,6 +402,7 @@ object CardSvg:
           h,
           logo.png
         )
+      }
     }
     val footer = Svg.lines(
       "#footer",

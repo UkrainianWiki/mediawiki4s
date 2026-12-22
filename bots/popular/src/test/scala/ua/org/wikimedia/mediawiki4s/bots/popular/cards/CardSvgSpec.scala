@@ -136,6 +136,34 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
     title(Look.Codex) shouldBe text.title
   }
 
+  it should "leave a missing logo's place empty" in {
+    val both = parsed(CardSvg.render(card(10), Look.Blue, Shape.Square, FixedMeasure))
+    val second = Look.Blue.logoFiles.last
+    val only = parsed(
+      CardSvg.render(
+        card(10).copy(logos = Map(second -> logo)),
+        Look.Blue,
+        Shape.Square,
+        FixedMeasure
+      )
+    )
+    byId(only, "#logo.1") shouldBe None
+    number(byId(only, "#logo.2").get, "x") shouldBe number(byId(both, "#logo.2").get, "x")
+  }
+
+  it should "fit a period that is not a calendar year to the card's width" in {
+    val autumn =
+      CardText.forWiki("uk.wikipedia", LocalDate.of(2025, 1, 1), LocalDate.of(2025, 11, 30))
+    for look <- Look.All; shape <- Shape.values do
+      val document = parsed(
+        CardSvg.render(card(10).copy(text = autumn), look, shape, FixedMeasure)
+      )
+      val period = byId(document, "#period").get
+      withClue(s"${look.name} ${shape.toString}: ") {
+        end(period, look.bold) should be <= shape.width - number(period, "x")
+      }
+  }
+
   it should "put the logos under the bars" in {
     for shape <- Shape.values do
       val document = parsed(CardSvg.render(card(10), Look.Blue, shape, FixedMeasure))

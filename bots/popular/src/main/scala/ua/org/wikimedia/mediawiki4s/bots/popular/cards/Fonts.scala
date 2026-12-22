@@ -1,9 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 
-import java.io.IOException
 import java.nio.file.{Files, Path, StandardCopyOption}
 import java.security.MessageDigest
 import java.util.HexFormat
+
+import scala.util.control.NonFatal
 
 import sttp.client4.UriContext
 import sttp.model.Uri
@@ -74,9 +75,13 @@ object Fonts:
     }.toMap
 
   private def fetched(font: Pinned, file: Path, fetch: Fetch): Array[Byte] =
-    val bytes = fetch.bytes(font.uri)
+    val bytes =
+      try fetch.bytes(font.uri)
+      catch
+        case NonFatal(e) =>
+          throw CardsFailure(s"font ${font.fileName} not fetched: ${Cards.describe(e)}", Some(e))
     if sha256(bytes) != font.sha256 then
-      throw IOException(s"${font.fileName} does not match its pinned checksum")
+      throw CardsFailure(s"font ${font.fileName} does not match its pinned checksum")
     val part = Files.createTempFile(file.getParent, font.fileName, ".part")
     Files.write(part, bytes)
     Files.move(part, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)

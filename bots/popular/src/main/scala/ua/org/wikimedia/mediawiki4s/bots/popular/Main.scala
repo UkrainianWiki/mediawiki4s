@@ -92,13 +92,18 @@ object Main:
         case None       => write(System.out, list)
       Render.notes(report).foreach(tell)
       options.cards.fold(ExitStatus.Ok)(cards =>
-        try
-          writeCards(options, cards, report, backend, userAgent)
-          ExitStatus.Ok
-        catch
-          case NonFatal(e) =>
-            tell(s"cards not written: ${SafeError.describe(e)}")
-            ExitStatus.Failed
+        Cards.skipped(report) match
+          case Some(why) =>
+            tell(why)
+            ExitStatus.Ok
+          case None =>
+            try
+              writeCards(options, cards, report, backend, userAgent)
+              ExitStatus.Ok
+            catch
+              case NonFatal(e) =>
+                tell(s"cards not written: ${Cards.describe(e)}")
+                ExitStatus.Failed
       )
     finally backend.close()
 

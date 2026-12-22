@@ -34,6 +34,14 @@ class SvgSpec extends AnyFlatSpec with Matchers:
     parsed.getElementsByTagName("text").item(0).getTextContent shouldBe "AT&T <x>"
   }
 
+  "image" should "give its address in both the SVG 2 and the XLink attribute" in {
+    val image = Svg.image("#logo.1", 0, 0, 10, 10, Array[Byte](1, 2, 3))
+    image should (include(" href=\"data:image/png;base64,AQID\"") and
+      include("xlink:href=\"data:image/png;base64,AQID\""))
+    Svg.document(10, 10, Vector(image)) should
+      include("xmlns:xlink=\"http://www.w3.org/1999/xlink\"")
+  }
+
   "text" should "name the family and the weight" in {
     Svg.text("#t", 0, 0, "x", face, 10, "#000", Anchor.End) should
       (include("font-family=\"Example Sans\"") and include("font-weight=\"700\"") and

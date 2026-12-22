@@ -32,7 +32,8 @@ object Svg:
       .toPlainString
 
   def document(width: Int, height: Int, body: Vector[String]): String =
-    val open = s"""<svg xmlns="http://www.w3.org/2000/svg" width="$width" height="$height" """ +
+    val open = """<svg xmlns="http://www.w3.org/2000/svg" """ +
+      s"""xmlns:xlink="http://www.w3.org/1999/xlink" width="$width" height="$height" """ +
       s"""viewBox="0 0 $width $height">"""
     (open +: body :+ "</svg>").mkString("", "\n", "\n")
 
@@ -93,10 +94,13 @@ object Svg:
       spans.mkString("\n", "\n", "\n") + "</text>"
 
   /** A PNG embedded as a data address. */
+  /** The address is given twice: `href` for SVG 2, `xlink:href` for importers that read only SVG
+    * 1.1.
+    */
   def image(id: String, x: Double, y: Double, w: Double, h: Double, png: Array[Byte]): String =
+    val data = s"data:image/png;base64,${Base64.getEncoder.encodeToString(png)}"
     s"""<image ${idOf(id)}x="${number(x)}" y="${number(y)}" width="${number(w)}" """ +
-      s"""height="${number(h)}" href="data:image/png;base64,""" +
-      s"""${Base64.getEncoder.encodeToString(png)}"/>"""
+      s"""height="${number(h)}" href="$data" xlink:href="$data"/>"""
 
   def line(
       x1: Double,

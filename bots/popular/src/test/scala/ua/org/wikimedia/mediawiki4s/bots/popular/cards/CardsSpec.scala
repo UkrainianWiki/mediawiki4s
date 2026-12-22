@@ -73,7 +73,12 @@ class CardsSpec extends AnyFlatSpec with Matchers:
       Vector(long)
   }
 
-  it should "write nothing for an empty list" in {
+  "skipped" should "say why an empty list has no cards" in {
+    Cards.skipped(report(0)) shouldBe Some("no articles: no cards written")
+    Cards.skipped(report(1)) shouldBe None
+  }
+
+  "write" should "write nothing for an empty list" in {
     val folder = Files.createTempDirectory("cards")
     Cards.write(folder, report(0), Vector.empty, text, Map.empty, fonts, None).files shouldBe empty
     Files.list(folder).count shouldBe 0

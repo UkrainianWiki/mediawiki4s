@@ -71,7 +71,8 @@ capitalised words of which exactly one of the last two ends as a patronymic does
 their SHA-256 and kept under `{cache}/fonts` (both are under the SIL Open Font Licence). The logos
 are fetched from Commons as PNG at each run; a logo that cannot be fetched leaves its place empty
 and is named on the standard error. When the cards fail, the list is already written: the bot
-prints `cards not written: …` and ends with status 1.
+prints `cards not written: …`, naming the font or address that failed, and ends with status 1. An
+empty list (a `--min-views` that nothing reaches) writes no cards and says so.
 
 The cards name their fonts and do not hold them: open them where Montserrat and Noto Sans are
 installed (Figma has both). Each part has an id that Google Sheets Sync can fill (`#title`,

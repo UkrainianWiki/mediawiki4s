@@ -1,9 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 
+import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path, StandardCopyOption}
 
+import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.popular.Report
+
+/** A failure of the cards whose text names only what the bot itself fixed: a pinned file, an
+  * address, a status.
+  */
+final class CardsFailure(message: String, cause: Option[Throwable])
+    extends IOException(message, cause.orNull): // scalafix:ok DisableSyntax.null
+  def this(message: String) = this(message, None)
 
 /** The files written, and the names some card had to cut. */
 final case class Written(files: Vector[Path], cut: Vector[String])
@@ -15,6 +24,17 @@ object Cards:
   val LogoWidth: Int = 440
 
   private val Sheet = "cards.csv"
+
+  /** Why no cards are made for this report: an empty list (a narrow `--min-views`). */
+  def skipped(report: Report): Option[String] =
+    Option.when(report.ranking.rows.isEmpty)("no articles: no cards written")
+
+  /** A failure as the operator reads it: a [[CardsFailure]]'s own text, which names the file or
+    * address, else the class and code only.
+    */
+  def describe(error: Throwable): String = error match
+    case failure: CardsFailure => failure.getMessage
+    case other                 => SafeError.describe(other)
 
   /** The files written (none for an empty list) and the names cut on some card. `names` are the
     * display names of the report's first rows, in order; `barWidth` is the longest bar of the

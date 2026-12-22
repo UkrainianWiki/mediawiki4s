@@ -1,7 +1,5 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 
-import java.io.IOException
-
 import sttp.client4.*
 import sttp.model.{HeaderNames, Uri}
 import sttp.shared.Identity
@@ -24,9 +22,9 @@ final class HttpFetch(backend: Backend[Identity], userAgent: UserAgent) extends 
       .response(asInputStreamAlways(_.readNBytes(MaxBytes + 1)))
       .send(backend)
     if !response.code.isSuccess then
-      throw IOException(s"${uri.toString} answered ${response.code.code.toString}")
+      throw CardsFailure(s"${uri.toString} answered ${response.code.code.toString}")
     if response.body.length > MaxBytes then
-      throw IOException(s"${uri.toString} is longer than ${MaxBytes.toString} bytes")
+      throw CardsFailure(s"${uri.toString} is longer than ${MaxBytes.toString} bytes")
     response.body
 
 object HttpFetch:
