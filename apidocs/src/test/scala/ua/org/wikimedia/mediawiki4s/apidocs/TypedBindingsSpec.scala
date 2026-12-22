@@ -295,6 +295,7 @@ class TypedBindingsSpec extends AnyFlatSpec with Matchers:
     "CategoryMembers" -> Right("cmtitle" -> "Category:Example"),
     "EmbeddedIn" -> Right("eititle" -> "Template:Example"),
     "AllPages" -> Right("apprefix" -> "Example"),
+    "AllRedirects" -> Right("arprefix" -> "Example"),
     "Backlinks" -> Right("bltitle" -> "Example"),
     "AllRevisions" -> Right("arvuser" -> "ExampleUser"),
     "RecentChanges" -> Right("rcnamespace" -> "0"),

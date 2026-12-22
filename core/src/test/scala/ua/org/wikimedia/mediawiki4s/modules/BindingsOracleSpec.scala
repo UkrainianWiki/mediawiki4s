@@ -245,6 +245,15 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       .prexpiry(AllPagesParams.Prexpiry.Indefinite)
       .limit(5)
       .dir(AllPagesParams.Dir.Descending)
+    val everyAllRedirects = AllRedirectsParams()
+      .from("A")
+      .to("Z")
+      .prefix("Example")
+      .namespace(2)
+      .limit(5)
+      .dir(AllRedirectsParams.Dir.Descending)
+    val allRedirectFields =
+      AllRedirects.ids ++ AllRedirects.title ++ AllRedirects.fragment ++ AllRedirects.interwiki
     val everyBacklinks = BacklinksParams()
       .pageid(1L)
       .namespace(0, 1)
@@ -254,6 +263,9 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     Seq(
       (AllPages(everyAllPages).request, "allpages"),
       (AllPages().request.continued(c("apcontinue")), "allpages"),
+      (AllRedirects(allRedirectFields, everyAllRedirects).request, "allredirects"),
+      (AllRedirects(AllRedirects.title, AllRedirectsParams().unique()).request, "allredirects"),
+      (AllRedirects().request.continued(c("arcontinue")), "allredirects"),
       (Backlinks(everyBacklinks).request, "backlinks"),
       (Backlinks("A").request.continued(c("blcontinue")), "backlinks"),
       (Backlinks.throughRedirects(everyBacklinks).request, "backlinks"),
@@ -263,6 +275,12 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     Seq(
       (AllPages(everyAllPages).generatorParams, "allpages"),
       (AllPages().generatorParams, "allpages"),
+      (AllRedirects(allRedirectFields, everyAllRedirects).generatorParams, "allredirects"),
+      (
+        AllRedirects(AllRedirects.title, AllRedirectsParams().unique()).generatorParams,
+        "allredirects"
+      ),
+      (AllRedirects().generatorParams, "allredirects"),
       (Backlinks(everyBacklinks).generatorParams, "backlinks"),
       (Backlinks("A").generatorParams, "backlinks"),
       (Backlinks.throughRedirects(everyBacklinks).generatorParams, "backlinks"),

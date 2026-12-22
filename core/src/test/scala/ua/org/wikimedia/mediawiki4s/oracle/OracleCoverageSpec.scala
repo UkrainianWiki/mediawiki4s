@@ -21,7 +21,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     OracleModules.all.map(_.path).toSet shouldBe typedCorePaths -- OracleModules.Writes
   }
 
-  it should "name 28 modules, in path order" in {
+  it should "name 29 modules, in path order" in {
     OracleModules.all.size shouldBe ReadModules
     OracleModules.all.map(_.path) shouldBe OracleModules.all.map(_.path).sorted
   }
@@ -249,6 +249,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
       .map(module => module.path -> module.identityValues)
       .toMap shouldBe Map(
       "query+alldeletedrevisions" -> Set("ids"),
+      "query+allredirects" -> Set("title"),
       "query+allrevisions" -> Set("ids"),
       "query+logevents" -> Set("ids"),
       "query+recentchanges" -> Set("ids", "loginfo"),
@@ -353,6 +354,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
     sent("query+alldeletedrevisions", "adruser").map(BindingValues.of) shouldBe Some(Seq(Editor))
     sent("query+allusers", "auprefix").map(BindingValues.of) shouldBe Some(Seq(Editor))
     sent("query+allpages", "apprefix").map(BindingValues.of) shouldBe Some(Seq(Prefix))
+    sent("query+allredirects", "arprefix").map(BindingValues.of) shouldBe Some(Seq(Prefix))
     sent("query+users", "ususers").map(BindingValues.of) shouldBe Some(SeededUsers.sorted)
     sent("query+categorymembers", "cmtitle").map(BindingValues.of) shouldBe Some(Seq(FullCategory))
     sent("compare", "fromrev").map(BindingValues.of) shouldBe Some(Seq("11"))
@@ -474,7 +476,7 @@ class OracleCoverageSpec extends AnyFlatSpec with Matchers:
 
 object OracleCoverageSpec:
 
-  val ReadModules = 28
+  val ReadModules = 29
 
   /** The forms of `compare`: the ordinary page and the same reversed, three pairs of states in both
     * orders, a text on either side.
@@ -553,6 +555,7 @@ object OracleCoverageSpec:
     "parse" -> None,
     "query+alldeletedrevisions" -> Some("query.alldeletedrevisions[].revisions[]"),
     "query+allpages" -> Some("query.allpages[]"),
+    "query+allredirects" -> Some("query.allredirects[]"),
     "query+allrevisions" -> Some("query.allrevisions[].revisions[]"),
     "query+allusers" -> Some("query.allusers[]"),
     "query+backlinks" -> Some("query.backlinks[]"),

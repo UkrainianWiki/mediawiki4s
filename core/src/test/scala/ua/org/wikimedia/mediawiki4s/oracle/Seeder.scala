@@ -106,6 +106,9 @@ final class Seeder(
           s"#REDIRECT [[$ordinary#$SectionFragment]]"
         )
       ),
+      ofState(InterwikiRedirect)(
+        interwikiRedirect(page("Interwiki redirect"), page(InterwikiTarget))
+      ),
       ofState(Protected)(protectedPage(page("Protected"))),
       ofState(FileTwoVersions)(file(FileTwoVersions, twoVersions, inFull)),
       ofState(OldVersionDeleted)(fileWithOldVersionDeleted(oldDeleted)),
@@ -273,6 +276,14 @@ final class Seeder(
 
   private def created(state: StateId, title: String, text: String): Made =
     made(state, title, Vector(save(editor, title, text)))
+
+  /** A redirect at `title` to `target` of the wiki behind [[Seeder.InterwikiPrefix]]; `target` is
+    * labelled too, since `allredirects` names a redirect's row by its target, but is no target of
+    * the modules, having no page here.
+    */
+  private def interwikiRedirect(title: String, target: String): Made =
+    created(InterwikiRedirect, title, s"#REDIRECT [[$InterwikiPrefix:$target]]") ++
+      Made(Map(target -> InterwikiRedirect), Map.empty, Map.empty, Map.empty)
 
   private def protectedPage(title: String): Made =
     val revision = save(editor, title, "A protected page.")

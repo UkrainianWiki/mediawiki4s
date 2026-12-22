@@ -188,6 +188,44 @@ object CoreTypedExamples:
           .all
     ),
     (
+      "query+allredirects",
+      0,
+      "action=query&list=allredirects&arfrom=B&arprop=ids|title",
+      wiki =>
+        wiki
+          .pager(
+            AllRedirects(AllRedirects.ids ++ AllRedirects.title, AllRedirectsParams().from("B"))
+          )
+          .all
+    ),
+    (
+      "query+allredirects",
+      1,
+      "action=query&list=allredirects&arunique=&arfrom=B",
+      wiki =>
+        wiki.pager(AllRedirects(AllRedirects.default, AllRedirectsParams().unique().from("B"))).all
+    ),
+    (
+      "query+allredirects",
+      2,
+      "action=query&generator=allredirects&garunique=&garfrom=B",
+      wiki =>
+        wiki.query
+          .generator(AllRedirects(AllRedirects.default, AllRedirectsParams().unique().from("B")))
+          .pages
+          .all
+    ),
+    (
+      "query+allredirects",
+      3,
+      "action=query&generator=allredirects&garfrom=B",
+      wiki =>
+        wiki.query
+          .generator(AllRedirects(AllRedirects.default, AllRedirectsParams().from("B")))
+          .pages
+          .all
+    ),
+    (
       "query+allusers",
       0,
       "action=query&list=allusers&aufrom=Y",

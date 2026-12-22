@@ -128,7 +128,7 @@ object OracleModules:
   /** The prop value of `recentchanges` that brings a log row's `logid`. */
   private val LogInfo = "loginfo"
 
-  /** The prop value of `redirects` that brings a row's `title`. */
+  /** The prop value of `redirects` and `allredirects` that brings a row's `title`. */
   private val RedirectTitle = "title"
 
   /** The identity values by module ([[OracleModule.identityValues]]). */
@@ -140,7 +140,9 @@ object OracleModules:
     LogEventsParams.meta.path -> Set(Ids),
     RecentChangesParams.meta.path -> Set(Ids, LogInfo),
     // A redirect is known by its title, which only `rdprop=title` brings.
-    RedirectsParams.meta.path -> Set(RedirectTitle)
+    RedirectsParams.meta.path -> Set(RedirectTitle),
+    // A row of allredirects is known by its target's title, which only `arprop=title` brings.
+    AllRedirectsParams.meta.path -> Set(RedirectTitle)
   )
 
   private def identityOf(meta: ModuleMeta): Set[String] = Identity.getOrElse(meta.path, Set.empty)
@@ -698,6 +700,16 @@ object OracleModules:
       single(AllPagesParams.meta, "prefix")(_.prefix),
       wires(AllPagesParams.meta, "from", "to", "prefix")
     )(seeded => listForm(AllPages(AllPagesParams().prefix(seeded.prefix)))),
+    selected(
+      AllRedirectsParams.meta,
+      AllRedirects,
+      listRows("allredirects"),
+      NoBaseline,
+      single(AllRedirectsParams.meta, "prefix")(_.prefix),
+      wires(AllRedirectsParams.meta, "from", "to", "prefix")
+    )((seeded, fields) =>
+      listForm(AllRedirects(fields, AllRedirectsParams().prefix(seeded.prefix)))
+    ),
     // calls of a selection
     selected(
       ParseParams.meta,

@@ -268,6 +268,14 @@ class SeedContainerSpec extends AnyFlatSpec with Matchers:
     strings(toOrdinary, "title").toSet shouldBe
       Set(only(Catalogue.Redirect), only(Catalogue.SectionRedirect))
     strings(toOrdinary, "fragment") shouldBe Vector(Catalogue.SectionFragment)
+    val toElsewhere = query(
+      reader,
+      "list" -> Multi(Seq("allredirects")),
+      "arprop" -> Multi(Seq("ids", "title", "interwiki")),
+      "arprefix" -> Single(seeded.prefix + Catalogue.InterwikiTarget)
+    )("allredirects")
+    strings(toElsewhere, "title") shouldBe Vector(seeded.prefix + Catalogue.InterwikiTarget)
+    strings(toElsewhere, "interwiki") shouldBe Vector(Seeder.InterwikiPrefix)
 
     val linking = query(
       reader,
