@@ -235,6 +235,9 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
       // asking for arrays of the size it claims.
       write("counts-2\tv1\t2000000000\t0\n1\t10\t0\tA\n")
       store.load(counts.wiki, counts.file, "v1") shouldBe None
+      // Nor one that claims a negative count, whose title bytes would wrap round to billions.
+      write("counts-2\tv1\t-50000000\t0\n1\t10\t0\tA\n")
+      store.load(counts.wiki, counts.file, "v1") shouldBe None
   }
 
   "SliceStore" should "ignore a damaged file" in inFolder { folder =>

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.pageviews
 
 import java.io.*
 import java.lang.Long.parseLong
-import java.lang.Math.min
+import java.lang.Math.{max, min}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.StandardCopyOption.{ATOMIC_MOVE, REPLACE_EXISTING}
 import java.nio.file.{Files, Path}
@@ -140,8 +140,9 @@ final class SliceStore(folder: Path):
     lines.nextOption().map(_.split('\t')) match
       case Some(Array(Format, `version`, size, unattributed)) =>
         // The header only hints at the arrays' size: a damaged one that claims more rows than
-        // the file holds must not make the reader ask for the memory it claims.
-        val expected = min(size.toIntOption.getOrElse(0), HintedRowsAtMost)
+        // the file holds, or a negative count, must not make the reader ask for the memory it
+        // claims (a negative count's title bytes would wrap round to billions).
+        val expected = max(0, min(size.toIntOption.getOrElse(0), HintedRowsAtMost))
         val table = PageTable.Builder(expected, expected * TitleBytesGuess)
         // The rows read are checked against the header, not the pages they make: two rows of one
         // page would make one, and the file would pass with that page's views counted twice.
