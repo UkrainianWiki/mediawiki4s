@@ -46,8 +46,24 @@ class DisplayNamesSpec extends AnyFlatSpec with Matchers:
     val source = new NameSource:
       def labels(titles: Vector[String]): Map[String, String] =
         Map("A" -> "Label A", "B" -> "Label B")
-    DisplayNames.names(Vector("A", "B", "C"), source, Map("B" -> "Mine")) shouldBe
+    DisplayNames.names(Vector("A", "B", "C"), source, Map("B" -> "Mine"), "en").map(_.name) shouldBe
       Vector("Label A", "Mine", "C")
+  }
+
+  it should "shorten a person's label or title but never the operator's name" in {
+    val source = new NameSource:
+      def labels(titles: Vector[String]) =
+        Map("Шевченко Тарас Григорович" -> "Шевченко Тарас Григорович")
+    DisplayNames.names(
+      Vector("Шевченко Тарас Григорович", "Усик Олександр Олександрович", "Гіга Степан Петрович"),
+      source,
+      Map("Гіга Степан Петрович" -> "Степан Петрович Гіга"),
+      "uk"
+    ) shouldBe Vector(
+      DisplayName("Тарас Шевченко", Some("Шевченко Тарас Григорович")),
+      DisplayName("Олександр Усик", Some("Усик Олександр Олександрович")),
+      DisplayName("Степан Петрович Гіга", None)
+    )
   }
 
   "read" should "read a title, a tab and a name, skipping comments" in {

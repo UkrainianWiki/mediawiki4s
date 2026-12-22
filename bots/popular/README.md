@@ -61,7 +61,12 @@ even so is cut with `…` and named on the standard error (`name cut on a card`)
 name with `--names`.
 
 A card names an article by its item's label on Wikidata in the wiki's language, else by its title;
-a line of `--names` wins over both. The title and the footer come from the wiki's language file
+a line of `--names` wins over both. In Ukrainian a person's name loses its patronymic: three
+capitalised words of which exactly one of the last two ends as a patronymic does (`-ич`, `-іч`,
+`-івна`, `-ївна`, `-овна`, `-ична`) become the given name and the surname, so
+`Шевченко Тарас Григорович` and `Юлія Анатоліївна Свириденко` read `Тарас Шевченко` and
+`Юлія Свириденко`; each shortened name is named on the standard error, and a name from
+`--names` is kept as it is. The title and the footer come from the wiki's language file
 (`labels/{language}.tsv`), English otherwise. The fonts are fetched once from commits pinned with
 their SHA-256 and kept under `{cache}/fonts` (both are under the SIL Open Font Licence). The logos
 are fetched from Commons as PNG at each run; a logo that cannot be fetched leaves its place empty

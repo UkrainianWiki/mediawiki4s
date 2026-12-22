@@ -44,6 +44,9 @@ final class WikidataNames(wikidata: Wiki[Identity], site: String, language: Stri
   private def valueAt(json: ujson.Value, key: String, field: String): Option[String] =
     json.objOpt.flatMap(_.get(key)).flatMap(_.objOpt).flatMap(_.get(field)).flatMap(_.strOpt)
 
+/** A card's name for an article, with the full name it was shortened from. */
+final case class DisplayName(name: String, shortenedFrom: Option[String])
+
 object DisplayNames:
   private val TitleAndName = 2
 
@@ -61,11 +64,22 @@ object DisplayNames:
       )
       .toMap
 
-  /** For each title the operator's name, else the source's label, else the title itself. */
+  /** For each title the operator's name as it is, else the source's label or the title itself,
+    * without a person's patronymic in `language` ([[PersonNames]]).
+    */
   def names(
       titles: Vector[String],
       source: NameSource,
-      overrides: Map[String, String]
-  ): Vector[String] =
+      overrides: Map[String, String],
+      language: String
+  ): Vector[DisplayName] =
     val labels = source.labels(titles.filterNot(overrides.contains))
-    titles.map(title => overrides.getOrElse(title, labels.getOrElse(title, title)))
+    titles.map(title =>
+      overrides.get(title) match
+        case Some(name) => DisplayName(name, None)
+        case None       =>
+          val full = labels.getOrElse(title, title)
+          PersonNames
+            .shortened(full, language)
+            .fold(DisplayName(full, None))(short => DisplayName(short, Some(full)))
+    )

@@ -125,9 +125,16 @@ object Main:
     val names = DisplayNames.names(
       titles,
       WikidataNames(wiki(Wikidata), SiteId(options.wiki), language),
-      overrides
+      overrides,
+      language
+    )
+    names.foreach(named =>
+      named.shortenedFrom.foreach(full =>
+        tell(s"name shortened on the cards: $full -> ${named.name}; another with --names")
+      )
     )
     val text = CardText.forWiki(options.wiki, options.from, options.to)
-    val written = Cards.write(cards.folder, report, names, text, logos, fonts, cards.barWidth)
+    val written =
+      Cards.write(cards.folder, report, names.map(_.name), text, logos, fonts, cards.barWidth)
     written.files.foreach(file => tell(s"card: ${file.toString}"))
     written.cut.foreach(name => tell(s"name cut on a card: $name; give a shorter one with --names"))
