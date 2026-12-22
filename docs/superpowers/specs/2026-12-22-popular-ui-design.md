@@ -33,6 +33,9 @@ saves each decision into the review table as it is made.
 
 ## Postponed: a program people run without installing Java
 
+Taken up by `2026-12-22-popular-desktop-design.md` (a Tauri app over a native image); the findings
+below are kept as they were.
+
 Recorded so the findings are not lost. The owner's goal for distribution is that a person runs the
 bot without installing Java, not a fast start; for that, `jlink` (a runtime trimmed to the modules
 `jdeps` finds, with `java.desktop`, `jdk.httpserver`, `java.net.http` and `java.xml`) and `jpackage`
