@@ -71,6 +71,27 @@ object Svg:
       s"""font-family="${escape(face.family)}" font-weight="$weight"$style """ +
       s"""font-size="${number(size)}" fill="$fill" text-anchor="$end">${escape(content)}</text>"""
 
+  /** Lines of one text, a layer of its own, each line a `tspan` starting at `x`. */
+  def lines(
+      id: String,
+      x: Double,
+      y: Double,
+      lineHeight: Double,
+      content: Vector[String],
+      face: Face,
+      size: Double,
+      fill: String,
+      opacity: Double
+  ): String =
+    val style = if face.weight == Weight.Italic then """ font-style="italic"""" else ""
+    val weight = Weights.getOrElse(face.weight, NormalWeight)
+    val spans = content.zipWithIndex.map((line, index) =>
+      s"""<tspan x="${number(x)}" y="${number(y + index * lineHeight)}">${escape(line)}</tspan>"""
+    )
+    s"""<text ${idOf(id)}font-family="${escape(face.family)}" font-weight="$weight"$style """ +
+      s"""font-size="${number(size)}" fill="$fill" fill-opacity="${number(opacity)}">""" +
+      spans.mkString("\n", "\n", "\n") + "</text>"
+
   /** A PNG embedded as a data address. */
   def image(id: String, x: Double, y: Double, w: Double, h: Double, png: Array[Byte]): String =
     s"""<image ${idOf(id)}x="${number(x)}" y="${number(y)}" width="${number(w)}" """ +
