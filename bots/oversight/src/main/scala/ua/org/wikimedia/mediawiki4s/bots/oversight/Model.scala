@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** Which parts of a revision or log entry are hidden (`suppressed`: from administrators too). */
 final case class Hidden(text: Boolean, comment: Boolean, user: Boolean, suppressed: Boolean)
@@ -11,7 +12,7 @@ object Hidden:
   val Visible: Hidden = Hidden(false, false, false, false)
 
 final case class Rev(
-    pageId: Long,
+    pageId: PageId,
     ns: Int,
     title: String,
     revId: Long,
@@ -49,7 +50,7 @@ final case class Log(
     params: Vector[String],
     timestamp: Instant,
     hidden: Hidden,
-    pageId: Option[Long] = None
+    pageId: Option[PageId] = None
 )
 
 /** One row of the window. A log entry's row carries its type and action (`""` when they are hidden
@@ -59,7 +60,7 @@ final case class Change(
     kind: String,
     ns: Int,
     title: String,
-    pageId: Option[Long],
+    pageId: Option[PageId],
     revId: Option[Long],
     oldRevId: Option[Long],
     logId: Option[Long],
@@ -80,7 +81,7 @@ final case class Diff(
     context: Vector[String] = Vector.empty
 )
 
-final case class PageRef(pageId: Long, ns: Int, title: String)
+final case class PageRef(pageId: PageId, ns: Int, title: String)
 
 /** A prefixed title with its namespace, whether or not a page has it now. */
 final case class TitleRef(ns: Int, title: String)
@@ -116,7 +117,7 @@ final case class ItemRef(
     site: Site,
     itemType: ItemType,
     id: Long,
-    pageId: Option[Long],
+    pageId: Option[PageId],
     target: Option[String]
 ):
   /** The item without its site, page and target: what a wiki's answer names it by. */
@@ -151,7 +152,7 @@ final case class Suppression(
     target: Option[String],
     ids: Vector[Long],
     hide: Set[Part],
-    pageId: Option[Long] = None
+    pageId: Option[PageId] = None
 )
 
 enum CleanKind:
@@ -161,7 +162,7 @@ enum CleanKind:
 
 final case class CleanEdit(
     site: Site,
-    pageId: Long,
+    pageId: PageId,
     title: String,
     baseRevId: Long,
     kind: CleanKind,

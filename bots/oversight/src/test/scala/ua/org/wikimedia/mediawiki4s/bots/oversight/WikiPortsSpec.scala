@@ -8,6 +8,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The ports over the library, each method scripted with the exact parameters it sends. Every
   * answer is hand-built with synthetic data.
@@ -107,7 +108,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )(_.contributions(Vandal))
     revs shouldBe Vector(
       Rev(
-        7,
+        PageId(7),
         0,
         "Example page",
         101,
@@ -119,7 +120,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         current = false
       ),
       Rev(
-        7,
+        PageId(7),
         0,
         "Example page",
         103,
@@ -221,7 +222,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Vector("Moved page", "noredirect"),
       at("11:00:00"),
       Hidden.Visible,
-      pageId = Some(7)
+      pageId = Some(PageId(7))
     ),
     Log(
       43,
@@ -269,7 +270,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"pages":[
           |{"pageid":7,"ns":6,"title":"File:Example.jpg"},{"pageid":8,"missing":true}]}}""".stripMargin
       )
-    )(_.existing(Seq(7L, 8L))) shouldBe Set(7L)
+    )(_.existing(Seq(PageId(7), PageId(8)))) shouldBe Set(PageId(7))
     read()(_.existing(Seq.empty)) shouldBe empty
   }
 
@@ -281,7 +282,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           |{"ns":3,"title":"User talk:ExampleVandal","missing":true}]}}""".stripMargin
       )
     )(_.pages(Seq(s"User:$Vandal", s"User talk:$Vandal"))) shouldBe
-      Vector(PageRef(7, 2, s"User:$Vandal"))
+      Vector(PageRef(PageId(7), 2, s"User:$Vandal"))
     read()(_.pages(Seq.empty)) shouldBe empty
   }
 
@@ -327,7 +328,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "edit",
         0,
         "Example page",
-        Some(7),
+        Some(PageId(7)),
         Some(102),
         Some(101),
         None,
@@ -400,7 +401,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "new",
         0,
         "Example page",
-        Some(7),
+        Some(PageId(7)),
         Some(101),
         None,
         None,
@@ -413,7 +414,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "edit",
         0,
         "Example page",
-        Some(7),
+        Some(PageId(7)),
         Some(102),
         Some(101),
         None,
@@ -513,7 +514,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   private val base =
     Rev(
-      7,
+      PageId(7),
       0,
       "Example page",
       100,
@@ -526,7 +527,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
   private val first =
     Rev(
-      7,
+      PageId(7),
       0,
       "Example page",
       101,
@@ -539,7 +540,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
   private val second =
     Rev(
-      7,
+      PageId(7),
       0,
       "Example page",
       102,
@@ -572,7 +573,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         "rvstart" -> "2026-01-01T00:00:00Z",
         "rvlimit" -> "max"
       )(s"""{"batchcomplete":true,"query":{"pages":[${page(s"$rev101,$rev102")}]}}""")
-    )(_.history(7, since))
+    )(_.history(PageId(7), since))
     revs shouldBe Vector(base, first, second)
   }
 
@@ -652,7 +653,9 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"backlinks":[
           |{"pageid":11,"ns":4,"title":"Project:Noticeboard"}]}}""".stripMargin
       )
-    )(_.backlinks("User:ExampleVandal")) shouldBe Vector(PageRef(11, 4, "Project:Noticeboard"))
+    )(_.backlinks("User:ExampleVandal")) shouldBe Vector(
+      PageRef(PageId(11), 4, "Project:Noticeboard")
+    )
   }
 
   "WikiSiteReader.subpages" should "list a prefixed title's subpages by its unprefixed name" in {
@@ -667,7 +670,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           |{"pageid":12,"ns":2,"title":"User:ExampleVandal/notes"}]}}""".stripMargin
       )
     )(_.subpages(2, "User:ExampleVandal")) shouldBe Vector(
-      PageRef(12, 2, "User:ExampleVandal/notes")
+      PageRef(PageId(12), 2, "User:ExampleVandal/notes")
     )
   }
 
@@ -693,7 +696,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[Identity])
     WikiSiteReader(site, wiki).search(s"Say \"$Street\"") shouldBe
-      Vector(PageRef(7, 0, "Example page"))
+      Vector(PageRef(PageId(7), 0, "Example page"))
     backend.assertExhausted()
     backend.sent.map(_.method) shouldBe Vector("POST")
     backend.sent.head.uri should not include "Example"
@@ -989,7 +992,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
 
   "WikiSiteWriter.clean" should "restore a clean revision's text, guarded by the base revision" in {
-    val edit = CleanEdit(site, 7, "Example page", 102, CleanKind.Restore(100), "preview")
+    val edit = CleanEdit(site, PageId(7), "Example page", 102, CleanKind.Restore(100), "preview")
     write(
       readRevision(7),
       TestSession.csrf(),
@@ -1005,7 +1008,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse to restore a revision of another page" in {
-    val edit = CleanEdit(site, 7, "Example page", 102, CleanKind.Restore(100), "preview")
+    val edit = CleanEdit(site, PageId(7), "Example page", 102, CleanKind.Restore(100), "preview")
     write(readRevision(8))(_.clean(edit, Summary, matcher).outcome) shouldBe
       Outcome.Refused("otherpage")
   }
@@ -1038,7 +1041,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
 
   it should "undo the account's revisions newest first, then redact what still matches" in {
-    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(103, 105)), "preview")
+    val edit =
+      CleanEdit(site, PageId(7), "Example page", 105, CleanKind.Undo(Vector(103, 105)), "preview")
     val fx = TestSession.loggedIn(
       TestSession.csrf(),
       undoing(105, 111),
@@ -1059,7 +1063,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send no redacting edit when the undone page no longer matches" in {
-    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(105)), "preview")
+    val edit =
+      CleanEdit(site, PageId(7), "Example page", 105, CleanKind.Undo(Vector(105)), "preview")
     write(
       TestSession.csrf(),
       undoing(105, 111),
@@ -1070,7 +1075,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   it should "name an undo's revision that still carries the string when a later undo cleaned it" in {
     // Undoing the newer revision leaves the older one's string in the revision saved; undoing the
     // older one then cleans the page, and the first undo's revision is left in the history.
-    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(103, 105)), "preview")
+    val edit =
+      CleanEdit(site, PageId(7), "Example page", 105, CleanKind.Undo(Vector(103, 105)), "preview")
     write(
       TestSession.csrf(),
       undoing(105, 111),
@@ -1082,7 +1088,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "name the saved revisions when a later step of the clean edit is refused" in {
-    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(103, 105)), "preview")
+    val edit =
+      CleanEdit(site, PageId(7), "Example page", 105, CleanKind.Undo(Vector(103, 105)), "preview")
     write(
       TestSession.csrf(),
       undoing(105, 111),
@@ -1098,7 +1105,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "redact the current text, guarded by the revision it read" in {
-    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
+    val edit = CleanEdit(site, PageId(7), "Example page", 105, CleanKind.Redact, "preview")
     write(
       readPage("Example page", 105, "2026-01-01T12:00:00Z", s"At $Street."),
       TestSession.csrf(),
@@ -1107,21 +1114,21 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse, sending nothing, when the page was moved since the plan" in {
-    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
+    val edit = CleanEdit(site, PageId(7), "Example page", 105, CleanKind.Redact, "preview")
     write(readPage("Moved page", 105, "2026-01-01T12:00:00Z", s"At $Street."))(
       _.clean(edit, Summary, matcher).outcome
     ) shouldBe Outcome.Refused("moved")
   }
 
   it should "refuse, sending nothing, when the current text no longer matches" in {
-    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
+    val edit = CleanEdit(site, PageId(7), "Example page", 105, CleanKind.Redact, "preview")
     write(readPage("Example page", 106, "2026-01-01T12:00:00Z", "Clean now"))(
       _.clean(edit, Summary, matcher).outcome
     ) shouldBe Outcome.Refused("nochange")
   }
 
   it should "read the page again after an edit conflict" in {
-    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Redact, "preview")
+    val edit = CleanEdit(site, PageId(7), "Example page", 105, CleanKind.Redact, "preview")
     write(
       readPage("Example page", 105, "2026-01-01T12:00:00Z", s"At $Street."),
       TestSession.csrf(),
@@ -1132,7 +1139,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "redact the current text when later edits conflict with the undo" in {
-    val edit = CleanEdit(site, 7, "Example page", 106, CleanKind.Undo(Vector(105)), "preview")
+    val edit =
+      CleanEdit(site, PageId(7), "Example page", 106, CleanKind.Undo(Vector(105)), "preview")
     write(
       TestSession.csrf(),
       Step.write(
@@ -1148,7 +1156,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give any other refused undo as its code" in {
-    val edit = CleanEdit(site, 7, "Example page", 105, CleanKind.Undo(Vector(105)), "preview")
+    val edit =
+      CleanEdit(site, PageId(7), "Example page", 105, CleanKind.Undo(Vector(105)), "preview")
     write(
       TestSession.csrf(),
       Step.write(
@@ -1164,7 +1173,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   it should "redact the current text when the wiki will not undo a revision whose text is hidden" in {
     // ApiEditPage (MediaWiki 1.43 to 1.47) answers `nosuchrevid` for an undo of a revision whose
     // text an administrator has hidden, so the undo cannot clean the page; the redaction still can.
-    val edit = CleanEdit(site, 7, "Example page", 106, CleanKind.Undo(Vector(105)), "preview")
+    val edit =
+      CleanEdit(site, PageId(7), "Example page", 106, CleanKind.Undo(Vector(105)), "preview")
     write(
       TestSession.csrf(),
       Step.write(

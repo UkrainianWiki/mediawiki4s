@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import ua.org.wikimedia.mediawiki4s.bots.FanOut
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** How one wiki's work is dealt to its workers (on a wiki where the operator has `noratelimit`, one
   * logged-in `Wiki` each). A page always goes to the same worker, [[worker]] of its id, in the
@@ -10,7 +11,8 @@ import ua.org.wikimedia.mediawiki4s.bots.FanOut
 private[oversight] object Dealing:
 
   /** The worker, among `workers`, of the page `pageId`. */
-  def worker(pageId: Long, workers: Int): Int = Math.floorMod(pageId, workers.toLong).toInt
+  def worker(pageId: PageId, workers: Int): Int =
+    Math.floorMod(pageId.value, workers.toLong).toInt
 
   /** `act` on every item, each on the worker of its page (`pageOf`), an item without a page on the
     * next worker in turn; the workers' shares all at once ([[FanOut.each]]), each share in the
@@ -18,7 +20,7 @@ private[oversight] object Dealing:
     * others: once every share has ended, the first failure in worker order is thrown.
     */
   def deal[W, A, B](workers: Vector[W], items: Vector[A])(
-      pageOf: A => Option[Long]
+      pageOf: A => Option[PageId]
   )(act: (W, A) => B): Vector[B] =
     require(workers.nonEmpty, "at least one worker")
     val n = workers.size

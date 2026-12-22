@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`
   * moves it earlier (never later), or starts it on a wiki where the account did not act (a
@@ -30,7 +31,7 @@ final case class PageState(
     taggedByBots: Set[Long] = Set.empty
 ):
   override def toString: String =
-    s"PageState(page ${page.pageId}, current ${current.revId}, ${sinceClean.size} since clean, " +
+    s"PageState(page ${page.pageId.value}, current ${current.revId}, ${sinceClean.size} since clean, " +
       s"last clean ${lastClean.fold("none")(_.toString)})"
 
 /** What one wiki holds of one attack. Titles, texts and comments are data for the planner; its text
@@ -66,7 +67,7 @@ final case class SiteFindings(
   * not searched (no API reads an old file version's content), so the file is handed off. It carries
   * no title.
   */
-final case class FileUpload(logId: Long, pageId: Option[Long])
+final case class FileUpload(logId: Long, pageId: Option[PageId])
 
 /** Finds, on one wiki, every item that carries a sensitive string left by one attack.
   *

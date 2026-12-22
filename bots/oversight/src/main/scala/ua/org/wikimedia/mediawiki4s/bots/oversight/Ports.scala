@@ -4,6 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** What the engine reads from one wiki. Every method blocks until the wiki has answered; a read
   * that fails throws.
@@ -31,7 +32,7 @@ trait SiteReader:
   def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => S): S
 
   /** The last revision before `since` (if any) first, then every later one. */
-  def history(pageId: Long, since: Instant): Vector[Rev]
+  def history(pageId: PageId, since: Instant): Vector[Rev]
   def revisions(revIds: Seq[Long]): Vector[Rev]
 
   /** `None`: the reader may not see the text. */
@@ -50,7 +51,7 @@ trait SiteReader:
   def bots(names: Seq[String]): Set[String]
 
   /** Those of `pageIds` that are pages now. */
-  def existing(pageIds: Seq[Long]): Set[Long]
+  def existing(pageIds: Seq[PageId]): Set[PageId]
 
   /** Those of `titles` (prefixed) that are pages now. */
   def pages(titles: Seq[String]): Vector[PageRef]

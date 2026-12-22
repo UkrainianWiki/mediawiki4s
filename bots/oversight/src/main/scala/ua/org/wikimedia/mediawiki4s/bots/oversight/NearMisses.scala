@@ -7,6 +7,7 @@ import scala.util.chaining.*
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The texts of one wiki's search that hold a near miss ([[Matcher.nearMisses]]), each once, shared
   * by the readers of the wiki's workers. A text is known by where it was read (a revision's text, a
@@ -51,7 +52,7 @@ private[oversight] final class NearMissReader(
     seen.note(key, meta, c.comment.toVector ++ c.user ++ c.logParams :+ c.title)
 
   private def pages(ps: Vector[PageRef]): Unit =
-    ps.foreach(p => seen.note(s"page:${p.pageId}", meta, Vector(p.title)))
+    ps.foreach(p => seen.note(s"page:${p.pageId.value}", meta, Vector(p.title)))
 
   def site: Site = inner.site
   def operator: UserInfo = inner.operator
@@ -69,7 +70,7 @@ private[oversight] final class NearMissReader(
       batch.foreach(change)
       step(s, batch)
     }
-  def history(pageId: Long, since: Instant): Vector[Rev] =
+  def history(pageId: PageId, since: Instant): Vector[Rev] =
     inner.history(pageId, since).tap(_.foreach(rev))
   def revisions(revIds: Seq[Long]): Vector[Rev] = inner.revisions(revIds).tap(_.foreach(rev))
   def content(revIds: Seq[Long]): Map[Long, Option[String]] =
@@ -85,5 +86,5 @@ private[oversight] final class NearMissReader(
   def search(query: String): Vector[PageRef] = inner.search(query).tap(pages)
   def abuseLog(name: String): Vector[Long] = inner.abuseLog(name)
   def bots(names: Seq[String]): Set[String] = inner.bots(names)
-  def existing(pageIds: Seq[Long]): Set[Long] = inner.existing(pageIds)
+  def existing(pageIds: Seq[PageId]): Set[PageId] = inner.existing(pageIds)
   def pages(titles: Seq[String]): Vector[PageRef] = inner.pages(titles).tap(pages)

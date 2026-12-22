@@ -161,7 +161,7 @@ object ConsoleOperator:
         case CleanKind.Restore(_) => "restore"
         case CleanKind.Undo(revs) => s"undo ${revs.size}"
         case CleanKind.Redact     => "redact"
-      s"  clean page ${e.pageId} (${oneLine(e.maskedTitle)}, $kind): ${oneLine(e.preview)}"
+      s"  clean page ${e.pageId.value} (${oneLine(e.maskedTitle)}, $kind): ${oneLine(e.preview)}"
     }
 
   private def reportLines(report: RunReport): Vector[String] =

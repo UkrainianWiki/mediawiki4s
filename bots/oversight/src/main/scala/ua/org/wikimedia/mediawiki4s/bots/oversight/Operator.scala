@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
 /** The person running the bot, as a [[Run]] sees them: the questions it asks, as typed answers, and
   * what it tells, as [[RunEvent]] values. The console ([[ConsoleOperator]]) asks and prints; a web
   * application would ask with forms and show pages. Nothing given to an operator holds a sensitive
@@ -116,7 +118,7 @@ final case class SiteView(plan: SitePlan, blockDoneBeforeSearch: Boolean, clean:
 /** A clean edit as the operator reviews it: its page's title masked whole, its preview masked
   * before it was cut ([[PlannerSite]]).
   */
-final case class CleanView(pageId: Long, maskedTitle: String, kind: CleanKind, preview: String)
+final case class CleanView(pageId: PageId, maskedTitle: String, kind: CleanKind, preview: String)
 
 /** What a run did, for [[Report]]: the plan applied, the global lock's outcome, each wiki's outcome
   * and verification, the wikis not searched and what the operator declined.

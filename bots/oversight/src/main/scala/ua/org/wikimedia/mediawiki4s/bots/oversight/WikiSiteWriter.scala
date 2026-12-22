@@ -193,7 +193,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
         case Some((_, None))                            => EditStep.refused(NoText)
         case Some((_, Some(content)))                   =>
           val params = EditParams()
-            .pageid(edit.pageId)
+            .pageid(edit.pageId.value)
             .text(content)
             .summary(summary)
             .baserevid(edit.baseRevId)
@@ -213,7 +213,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
     // Once an undo is refused, the rest are not sent.
     newestFirst.foldLeft(start) {
       case (Right(wrote), revId) =>
-        val params = EditParams().pageid(edit.pageId).undo(revId).summary(summary).nocreate()
+        val params = EditParams().pageid(edit.pageId.value).undo(revId).summary(summary).nocreate()
         val step = refusedStep(saved(wiki.call(Edit(params))))
         step.outcome match
           case Outcome.Done                        => Right(wrote ++ step.revId)
@@ -238,7 +238,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
             EditStep(if wroteBefore then Outcome.Done else Outcome.Refused(NoChange), None)
           else
             val params = EditParams()
-              .pageid(edit.pageId)
+              .pageid(edit.pageId.value)
               .text(text)
               .summary(summary)
               .baserevid(page.revId)

@@ -8,6 +8,7 @@ import java.time.Instant
 import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A write the fake received, whatever its outcome. */
 enum FakeWrite:
@@ -28,7 +29,7 @@ final class FakeSite(val site: Site):
   import FakeSite.*
 
   private final class RevRec(
-      val pageId: Long,
+      val pageId: PageId,
       val ns: Int,
       val title: String,
       val revId: Long,
@@ -50,7 +51,7 @@ final class FakeSite(val site: Site):
       val params: Vector[String],
       val timestamp: Instant,
       var hidden: Hidden,
-      val page: Option[Long] = None
+      val page: Option[PageId] = None
   )
   private final class UserRec(
       val id: Long,
@@ -60,7 +61,7 @@ final class FakeSite(val site: Site):
       var bot: Boolean = false
   )
 
-  private val pages = mutable.LinkedHashMap.empty[String, Long]
+  private val pages = mutable.LinkedHashMap.empty[String, PageId]
   private val live = mutable.ArrayBuffer.empty[RevRec]
   private val archive = mutable.ArrayBuffer.empty[RevRec]
   private val logs = mutable.ArrayBuffer.empty[LogRec]
@@ -91,7 +92,7 @@ final class FakeSite(val site: Site):
       ns: Int = 0
   ): Long =
     val created = !pages.contains(title)
-    val pid = pages.getOrElseUpdate(title, { nextPage += 1; nextPage - 1 })
+    val pid = pages.getOrElseUpdate(title, { nextPage += 1; PageId(nextPage - 1) })
     val parent = live.findLast(_.pageId == pid).map(_.revId)
     val rec = addRev(pid, ns, title, parent, at, user, Some(comment), text)
     users.getOrElseUpdate(user, newUser(0)).editCount += 1
@@ -231,7 +232,7 @@ final class FakeSite(val site: Site):
 
   // ---- inspection ----
 
-  def pageId(title: String): Long = pages.getOrElse(title, throw IllegalArgumentException(title))
+  def pageId(title: String): PageId = pages.getOrElse(title, throw IllegalArgumentException(title))
 
   /** The raw text of the current revision of a page. */
   def text(title: String): Option[String] =
@@ -263,7 +264,7 @@ final class FakeSite(val site: Site):
     UserRec(nextUser - 1, count, blocked = false, stopped = false)
 
   private def addRev(
-      pid: Long,
+      pid: PageId,
       ns: Int,
       title: String,
       parent: Option[Long],
@@ -414,7 +415,7 @@ final class FakeSite(val site: Site):
               c.copy(user = c.user.flatMap(userOf(h, _)), comment = commentOf(h, c.comment))
         }
       rows.grouped(batch).foldLeft(zero)(step)
-    def history(pageId: Long, since: Instant): Vector[Rev] =
+    def history(pageId: PageId, since: Instant): Vector[Rev] =
       count("history")
       val all = live.filter(_.pageId == pageId).sortBy(_.timestamp).toVector
       val (before, after) = all.partition(_.timestamp.isBefore(since))
@@ -463,7 +464,7 @@ final class FakeSite(val site: Site):
     def bots(names: Seq[String]): Set[String] =
       count("bots")
       names.filter(n => users.get(n).exists(_.bot)).toSet
-    def existing(pageIds: Seq[Long]): Set[Long] =
+    def existing(pageIds: Seq[PageId]): Set[PageId] =
       count("existing")
       pageIds.filter(FakeSite.this.pages.values.toSet).toSet
     def pages(titles: Seq[String]): Vector[PageRef] =

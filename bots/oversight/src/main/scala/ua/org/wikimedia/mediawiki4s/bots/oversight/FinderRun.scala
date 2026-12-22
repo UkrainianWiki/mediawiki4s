@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.title.UserName
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */
 private[oversight] final case class Found(
@@ -33,7 +34,7 @@ private final case class Scan(
     logRows: Vector[Change],
     deletions: Vector[TitleRef],
     swept: Vector[SweepHit],
-    hit: Set[Long]
+    hit: Set[PageId]
 )
 
 /** A page the diff sweep hit, with the index in the window of the row that hit it. */
@@ -64,7 +65,7 @@ private[oversight] final class FinderRun(
   private val items = FinderItems(shared.site, sensitive)
   private val name = sensitive.name
 
-  private def dealt[A, B](work: Vector[A])(pageOf: A => Option[Long])(
+  private def dealt[A, B](work: Vector[A])(pageOf: A => Option[PageId])(
       act: (SiteReader, A) => B
   ): Vector[B] =
     Dealing.deal(readers, work)(pageOf)(act)
@@ -136,7 +137,7 @@ private[oversight] final class FinderRun(
     * the diff sweep of its edits on pages not followed (`before`: the pages followed whatever the
     * window holds) nor already hit.
     */
-  private def scan(before: Set[Long], seedLogs: Set[Long])(
+  private def scan(before: Set[PageId], seedLogs: Set[Long])(
       acc: Scan,
       batch: Vector[Change]
   ): Scan =
@@ -171,17 +172,17 @@ private[oversight] final class FinderRun(
     * other until one hits, the pages dealt over the readers; the pages hit, each with the index of
     * its hitting edit.
     */
-  private def sweep(rows: Vector[IndexedChange], skip: Set[Long]): Vector[SweepHit] =
+  private def sweep(rows: Vector[IndexedChange], skip: Set[PageId]): Vector[SweepHit] =
     val edits = rows.filter { row =>
       val r = row.change
       r.logId.isEmpty && r.revId.isDefined && pageOf(r).exists(p => !skip(p.pageId))
     }
     val byPage = edits
-      .groupBy(row => pageOf(row.change).fold(0L)(_.pageId))
+      .groupBy(row => pageOf(row.change).map(_.pageId))
       .toVector
       .sortBy((_, pageEdits) => pageEdits.head.index)
     // Each page's edits in turn, stopping at the first that carries a string.
-    val hits = dealt(byPage)((page, _) => Some(page)) { case (reader, (_, pageEdits)) =>
+    val hits = dealt(byPage)((page, _) => page) { case (reader, (_, pageEdits)) =>
       pageEdits.iterator
         .flatMap { row =>
           val carries = changeCarries(reader, row.change)
@@ -266,7 +267,7 @@ private[oversight] final class FinderRun(
     * of every such page's later editors in one read (the first reader), the bots' diffs on the
     * worker of their page.
     */
-  private def botTagEdits(dirty: Vector[PageState]): Map[Long, Set[Long]] =
+  private def botTagEdits(dirty: Vector[PageState]): Map[PageId, Set[Long]] =
     def mine(r: Rev) = r.user.exists(UserName.same(_, name))
     val candidates = dirty.flatMap { s =>
       if !s.sinceClean.headOption.exists(mine) then Vector.empty
@@ -326,7 +327,7 @@ private[oversight] final class FinderRun(
     matched.flatMap(r => r.logId.map(id => byId.getOrElse(id, logOf(id, r))))
 
   private def pageOf(c: Change): Option[PageRef] =
-    c.pageId.filter(_ > 0).map(PageRef(_, c.ns, c.title))
+    c.pageId.filter(_.value > 0).map(PageRef(_, c.ns, c.title))
 
   private def logOf(id: Long, r: Change): Log =
     Log(

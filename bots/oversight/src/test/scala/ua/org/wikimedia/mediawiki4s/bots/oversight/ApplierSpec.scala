@@ -7,6 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class ApplierSpec extends AnyFlatSpec with Matchers:
 
@@ -355,9 +356,10 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       CleanResult(Outcome.Done)
 
   private def spreadPlan: SitePlan =
-    def edit(title: String, rev: Long) = CleanEdit(site, rev, title, rev, CleanKind.Redact, "p")
+    def edit(title: String, rev: Long) =
+      CleanEdit(site, PageId(rev), title, rev, CleanKind.Redact, "p")
     def rev(title: String, ids: Long*) =
-      val page = Map("A" -> 1L, "B" -> 2L, "C" -> 3L, "D" -> 4L)(title)
+      val page = Map("A" -> PageId(1), "B" -> PageId(2), "C" -> PageId(3), "D" -> PageId(4))(title)
       Suppression(
         site,
         ItemType.Revision,
@@ -401,10 +403,10 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     // A page's clean edit and its suppressions stay on one writer, the one the finder reads the
     // page with (`Dealing.worker` of its page id).
     def writersOf(page: String) = done.collect { case (w, _, `page`) => w }.distinct
-    writersOf("A") shouldBe Vector(Dealing.worker(1, 2))
-    writersOf("B") shouldBe Vector(Dealing.worker(2, 2))
-    writersOf("C") shouldBe Vector(Dealing.worker(3, 2))
-    writersOf("D") shouldBe Vector(Dealing.worker(4, 2))
+    writersOf("A") shouldBe Vector(Dealing.worker(PageId(1), 2))
+    writersOf("B") shouldBe Vector(Dealing.worker(PageId(2), 2))
+    writersOf("C") shouldBe Vector(Dealing.worker(PageId(3), 2))
+    writersOf("D") shouldBe Vector(Dealing.worker(PageId(4), 2))
     Set(writersOf("A"), writersOf("B")) shouldBe Set(Vector(0), Vector(1))
     done.collect { case (_, step, "A") => step } shouldBe Vector("clean", "meta", "text")
     // Log entries, which have no page, are dealt in turn.
