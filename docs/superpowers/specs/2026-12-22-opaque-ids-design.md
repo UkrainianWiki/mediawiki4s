@@ -219,8 +219,9 @@ what it would check, for example:
   which keys are ids of which kind, which are numbers, timestamps or flags, and which may be empty.
   What the investigation must settle: where the tie between a key and a column comes from (it lives
   in each API module's PHP, not in any recorded metadata, so a hand-kept table or one read from the
-  source), how a column's kind of id is known (the schema has no foreign keys, and the names do not
-  always say it: `rc_cur_id` holds a page id), how this fits the shared model's records (`record`,
+  source), how a column's kind of id is known (the schema declares no foreign keys: a few dozen of its
+  400 columns name the column they refer to in their comments, "Key to page_id", the rest only by
+  their names, which do not always say it: `rc_cur_id` holds a page id), how this fits the shared model's records (`record`,
   which the architecture already means a database reader to produce), and what it does not settle:
   whether the server omits a key is decided by the API code, not the table, so it does not replace
   reading the PHP for `Option`.
