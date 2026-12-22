@@ -15,7 +15,7 @@
 - The cards are byte for byte what the AWT measurer gives. If a width differs, the builder records which text, which face, which size and by how much, and stops for the owner before any expected output changes (the spec: "the owner decides before the golden files change").
 - No `java.awt` import in the bot's main sources once Task 2 is done; the AWT measurer lives only in the test sources.
 - The bot's code style: no `var`, `null` or `return`, no tuple accessors, no qualified names, no magic numbers (named constants for table offsets and formats), no default arguments, `.toString` in s-interpolations (`-Wtostring-interpolated`); scalafix and scalafmt clean.
-- The specs run offline: the fonts they measure are committed under the test resources, with their licences.
+- No font is committed: the specs measure the six pinned fonts as the bot loads them (`Fonts.load`: fetched once from the pinned addresses, checked against their SHA-256, kept in the bot's default cache under `fonts`). Without them (no network and an empty cache) the font specs cancel with the reason, except under `CI`, where they fail; CI keeps the folder in an `actions/cache` keyed on `Fonts.scala`.
 - The design's FontBox paragraph is corrected in this pull request: the bot measures with kerning on (`TextAttribute.KERNING_ON`), which the fonts hold in GPOS.
 
 ## What the probe showed (2026-12-22, throwaway)
@@ -92,7 +92,8 @@ git commit -m "Popular bot: script runs for measuring text as the JDK's shaper d
 - Modify: `build.sbt` (botsPopular: `"org.apache.pdfbox" % "fontbox" % "3.0.8"`)
 - Create: `bots/popular/src/main/scala/ua/org/wikimedia/mediawiki4s/bots/popular/cards/Kerning.scala`
 - Modify: `bots/popular/src/main/scala/ua/org/wikimedia/mediawiki4s/bots/popular/cards/Measure.scala` (FontMeasure rebuilt; no `java.awt`)
-- Create: `bots/popular/src/test/resources/fonts/Montserrat-Medium.ttf`, `NotoSans-Regular.ttf` (the pinned files of `Fonts.All`, same SHA-256), `OFL-Montserrat.txt`, `OFL-NotoSans.txt` (each project's licence at the pinned commit)
+- Modify: `bots/popular/src/main/scala/ua/org/wikimedia/mediawiki4s/bots/popular/Main.scala` (`FontsFolder` from `private` to `private[popular]`, so the tests resolve the same folder)
+- Modify: `.github/workflows/build.yml` (an `actions/cache` step before "Test" for the fonts folder under `~/.cache/mediawiki4s/pageviews/fonts`, keyed on `hashFiles('bots/popular/src/main/scala/**/cards/Fonts.scala')`)
 - Create: `bots/popular/src/test/scala/ua/org/wikimedia/mediawiki4s/bots/popular/cards/TestFonts.scala`, `AwtMeasure.scala` (today's `FontMeasure` body, moved), `KerningCorpus.scala`
 - Modify: `FontMeasureSpec.scala`, `CardsSpec.scala` (from `SystemFont` to `TestFonts`)
 - Delete: `bots/popular/src/test/scala/ua/org/wikimedia/mediawiki4s/bots/popular/cards/SystemFont.scala`
@@ -102,17 +103,17 @@ git commit -m "Popular bot: script runs for measuring text as the JDK's shaper d
 - Produces:
   - `final class Kerning` with `def deltas(glyphs: Vector[Int], tags: Vector[String]): Vector[Int]` (per glyph, in font units, the advance each pair adds; 0 across a change of tag) and `object Kerning { def read(gpos: Array[Byte]): Kerning; val Empty: Kerning }`; a font without GPOS or without a `kern` feature gets `Empty`.
   - `FontMeasure(fonts: Map[Face, Array[Byte]])` unchanged in signature: `width = (Σ advance + Σ delta) × size / unitsPerEm`, the font parsed once per face (`TTFParser().parse(RandomAccessReadBuffer(bytes))`, `getUnicodeCmapLookup`, `getHorizontalMetrics`, `getHeader.getUnitsPerEm`; the GPOS bytes cut from `bytes` at the table's offset and length); the empty text 0 without a lookup; an unknown face refused as today.
-  - Test helpers: `TestFonts.montserrat`, `TestFonts.notoSans: Array[Byte]`, `TestFonts.byFace: Map[Face, Array[Byte]]` (every `Look.Blue` face to Montserrat, every `Look.Codex` face to Noto Sans), `AwtMeasure(fonts)` (a `Measure`), `KerningCorpus.lines: Vector[String]`.
+  - Test helpers: `TestFonts.pinned: Map[Face, Array[Byte]]` (a `lazy val`: `Fonts.load(SliceStore.defaultFolder(sys.env).resolve(Main.FontsFolder), HttpFetch(DefaultSyncBackend(), UserAgent.Default))`, so a host that ran the bot already has them), `TestFonts.require(): Map[Face, Array[Byte]]` (the fonts, or `cancel` with the failure's message, or `fail` when `CI` is set), `AwtMeasure(fonts)` (a `Measure`), `KerningCorpus.lines: Vector[String]`.
 
-- [ ] **Step 1: Add the fonts and the test helpers, with the specs moved off `SystemFont`**
+- [ ] **Step 1: Add the test helpers, with the specs moved off `SystemFont`**
 
-Copy the two fonts from a run's `{cache}/fonts` (check `sha256sum` against `Fonts.All`) and the two licences. `KerningCorpus.lines`: every pair of `АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ`, its lower case, `A`–`Z`, `a`–`z` and `.,-'«»0123456789 `, plus `1 512 000`, `19 грудня 2026`, `Найпопулярніші статті 2026 року`, `Георгій Т. «Ястреб»`, `Назва 🙂 漢`, `и\u0306а`, `Т\u0306а`. Run `sbt --client "botsPopular/testOnly *FontMeasureSpec *CardsSpec"`: they pass as before, now on the committed fonts, and cancel on no host.
+`CardsSpec` takes `TestFonts.require()` (the real six faces, no longer one host font for all) and `FontMeasureSpec` its faces from it. `KerningCorpus.lines`: every pair of `АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ`, its lower case, `A`–`Z`, `a`–`z` and `.,-'«»0123456789 `, plus `1 512 000`, `19 грудня 2026`, `Найпопулярніші статті 2026 року`, `Георгій Т. «Ястреб»`, `Назва 🙂 漢`, `и\u0306а`, `Т\u0306а`. Run `sbt --client "botsPopular/testOnly *FontMeasureSpec *CardsSpec"`: they pass as before, now on the pinned fonts (fetched on the first run).
 
 - [ ] **Step 2: Write the failing oracle tests in `FontMeasureSpec`**
 
 ```scala
   "width" should "equal AWT's for every line of the corpus, at the em size" in {
-    for (bytes, face) <- Vector(TestFonts.montserrat -> Look.Blue.regular, TestFonts.notoSans -> Look.Codex.regular)
+    for (face, bytes) <- TestFonts.require()
     do
       val fonts = Map(face -> bytes)
       val (mine, awt) = (FontMeasure(fonts), AwtMeasure(fonts))
@@ -122,7 +123,7 @@ Copy the two fonts from a run's `{cache}/fonts` (check `sha256sum` against `Font
   }
   it should "be within 0.001 px of AWT's at the cards' sizes" in { /* sizes 12, 13.5, 24, 57.97, 60 over the corpus */ }
   it should "not kern across a change of script" in {
-    val m = FontMeasure(Map(Look.Blue.regular -> TestFonts.montserrat))
+    val m = FontMeasure(TestFonts.require())
     m.width("АA", Look.Blue.regular, 100) shouldBe (m.width("А", Look.Blue.regular, 100) + m.width("A", Look.Blue.regular, 100))
     m.width("AV", Look.Blue.regular, 100) should be < (m.width("A", Look.Blue.regular, 100) + m.width("V", Look.Blue.regular, 100))
   }
@@ -153,7 +154,7 @@ Expected: no output from the grep; all tests pass, the checks are clean.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add build.sbt bots/popular/src
+git add build.sbt bots/popular/src .github/workflows/build.yml
 git commit -m "Popular bot: the cards' text measured with FontBox and GPOS kerning instead of AWT"
 ```
 
