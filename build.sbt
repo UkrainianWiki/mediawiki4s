@@ -455,7 +455,13 @@ lazy val benchmarks = project
     compatNotPublished,
     styleChecks,
     name := "mediawiki4s-benchmarks",
-    publish / skip := true
+    publish / skip := true,
+    // Maps compared with the collector's own (MapBenchmark), for the benchmarks only.
+    libraryDependencies ++= Seq(
+      "org.eclipse.collections" % "eclipse-collections" % "13.0.0",
+      "it.unimi.dsi" % "fastutil" % "8.5.19",
+      "com.carrotsearch" % "hppc" % "0.13.0"
+    )
   )
 
 lazy val bots = project

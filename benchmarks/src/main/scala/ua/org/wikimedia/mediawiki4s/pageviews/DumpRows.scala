@@ -43,7 +43,7 @@ object DumpRows:
       if access == Access.head then Views(n, 0) else Views(0, n)
     line.split(' ') match
       case Array(_, title, id, access, count, _) =>
-        SliceCounts.Row(title, id.toLongOption, views(access, count))
+        SliceCounts.Row(title, id.toLongOption.map(PageId(_)), views(access, count))
       case Array(_, title, access, count, _) => SliceCounts.Row(title, None, views(access, count))
       case _                                 => throw PageviewsError.Damaged("a row")
 
@@ -53,7 +53,7 @@ object DumpRows:
     Vector.fill(count) {
       val id = random.nextInt(idsBelow).toLong
       PageViews(
-        id,
+        PageId(id),
         s"${Words(random.nextInt(Words.size))}_${id.toString}",
         Views(random.nextInt(MostViews), random.nextInt(MostViews))
       )

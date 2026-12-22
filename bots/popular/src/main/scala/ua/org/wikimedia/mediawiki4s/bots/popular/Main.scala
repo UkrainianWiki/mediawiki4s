@@ -161,7 +161,7 @@ object Main:
       rows: Vector[Ranked],
       backend: Backend[Identity],
       userAgent: UserAgent
-  ): Map[Long, DisplayName] =
+  ): Map[PageId, DisplayName] =
     if rows.isEmpty then Map.empty
     else
       val language = options.wiki.takeWhile(_ != '.')
@@ -177,7 +177,7 @@ object Main:
       options: Options,
       cards: CardOptions,
       reviewed: Reviewed,
-      names: Map[Long, DisplayName],
+      names: Map[PageId, DisplayName],
       backend: Backend[Identity],
       userAgent: UserAgent
   ): Unit =

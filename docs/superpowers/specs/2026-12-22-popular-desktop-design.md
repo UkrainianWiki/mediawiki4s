@@ -186,10 +186,10 @@ of small objects alive); "after" holds the pages as a few dozen large arrays
   1–2 s in every image, and Community and Liberica are still slower than the JVM because of the
   time in the kernel: the Community image takes 10.4 million minor page faults against Oracle's
   1.3 million. A larger young generation (`-Xmn1g -Xms4g`) halved the collections and left the
-  kernel time as it was; so did keeping up to 4 GB of freed heap (`-XX:MaxHeapFree`). Not yet
-  verified: the tally's merge allocates a new set of arrays of a few hundred MB per file, which
-  these collectors may map afresh each time; merging into two sets of arrays used in turn would
-  test it.
+  kernel time as it was; so did keeping up to 4 GB of freed heap (`-XX:MaxHeapFree`). The cause
+  was the tally's merge, which allocated a new set of arrays of a few hundred MB per file, each
+  mapped afresh and faulted in page by page; the faults' count followed the arrays allocated
+  (below).
 - Counting ends at 17 s with Oracle's G1 and at 29 s and 35 s with the other two; ranking (about
   9 s, the wiki's API) and the cards (about 1 s) cost the same in all.
 - Oracle GraalVM's G1 is the fastest native build, and as fast as the JVM, but it is under the
@@ -201,6 +201,32 @@ of small objects alive); "after" holds the pages as a few dozen large arrays
   `parseLong` 153 ± 7 ns against 211 ± 8 ns by `split`; a day of 400,000 pages merged into a
   tally of 1,000,000 in 42 ms; a day's table built from pages in no order in 120 ms; a tally of
   1,000,000 ranked in 144 ms.
+
+#### The tally's arrays reused, 2026-12-22
+
+The same list on the Community image (Serial), two runs of each step taken in turn, the machine
+shared with another program (load average 3 to 7); every list and card was byte for byte the
+reference's.
+
+| Step | Wall | Kernel time | Minor faults | Collected | GC time |
+|---|---|---|---|---|---|
+| Before (a merge built row by row) | 45.8 / 40.7 s | 16.6 / 15.4 s | 10.44 M | 50 GB | 2.6 s |
+| A merge into arrays of exactly its size | 33.8 / 32.0 s | 9.9 / 9.2 s | 6.02 M | 31 GB | 1.5 / 1.4 s |
+| And the tally sums into two sets of arrays used in turn (`PageTable.Sum`) | 32.4 / 28.7 s | 8.5 / 6.7 s | 4.37 M | 25 GB | 1.4 / 1.1 s |
+| And a counts file is read into arrays sized from its header | 25.3 / 30.7 s | 5.9 / 6.5 s | 3.55 M | 21 GB | 0.9 / 1.1 s |
+
+- Arrays taken from the operating system ourselves (direct buffers, or the foreign memory API,
+  which is not final on Java 21) would fault in the same way the first time each page is touched;
+  what removed the faults is reusing arrays and sizing them, which the heap allows as well.
+- The counting collector's map (`MapBenchmark`, a page about 1.44 rows as in a real month): Scala's
+  map of pairs, the one in use, 277 ± 51 ns and 103 B a row; HPPC's `LongIntHashMap` with columns
+  151 ± 10 ns and 68 B; fastutil 173 ± 14 ns; Eclipse Collections 189 ± 103 ns; Java's maps
+  255–319 ns; a hand-written open-addressing index 170 ± 43 ns.
+- Counted again from its kept lines, November 2025 of uk.wikipedia (4,760,391 lines, 2,294,502
+  pages) takes 9.3 s with the map in use, 9.1 s once the title's comparison no longer builds a
+  tuple, and 8.4 s with HPPC; the memory held is 584 MB and 568 MB, mostly the titles. HPPC would
+  save about 8 s of processor time on a year counted for the first time and nothing on a year
+  already counted, so the library keeps Scala's map and adds no dependency.
 
 ### 5. The Tauri app
 

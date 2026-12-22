@@ -36,8 +36,8 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
 
   "Collector" should "sum a page's views under every title and access method" in {
     counts.pages.toVector shouldBe Vector(
-      PageViews(7, "Приклад", Views(desktop = 919, mobile = 21)),
-      PageViews(8, "Інша", Views(5, 0))
+      PageViews(PageId(7), "Приклад", Views(desktop = 919, mobile = 21)),
+      PageViews(PageId(8), "Інша", Views(5, 0))
     )
   }
 
@@ -51,19 +51,46 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
       "xx.wiki A 1 desktop 5 A5",
       "xx.wiki B 1 desktop 4 A4",
       "xx.wiki B null desktop 100 A100"
-    ).pages.toVector shouldBe Vector(PageViews(1, "B", Views(109, 0)))
+    ).pages.toVector shouldBe Vector(PageViews(PageId(1), "B", Views(109, 0)))
+  }
+
+  it should "break a tie of views by title, then by the lower page id" in {
+    count("xx.wiki Б 1 desktop 5 A5", "xx.wiki А 1 desktop 5 A5").pages.toVector shouldBe
+      Vector(PageViews(PageId(1), "А", Views(10, 0)))
+    // One title read under two ids, as often: the views without an id go to the lower id.
+    count(
+      "xx.wiki Спільна 2 desktop 5 A5",
+      "xx.wiki Спільна 1 desktop 5 A5",
+      "xx.wiki Спільна null desktop 7 A7"
+    ).pages.toVector shouldBe
+      Vector(
+        PageViews(PageId(1), "Спільна", Views(12, 0)),
+        PageViews(PageId(2), "Спільна", Views(5, 0))
+      )
   }
 
   "Row.parse" should "read a row with an id, with null for one and without the column" in {
-    Row.parse("xx.wiki Приклад 7 desktop 10 A10") shouldBe Row("Приклад", Some(7), Views(10, 0))
-    Row.parse("xx.wiki Приклад 7 mobile-web 20 A20") shouldBe Row("Приклад", Some(7), Views(0, 20))
-    Row.parse("xx.wiki Приклад 7 mobile-app 1 A1") shouldBe Row("Приклад", Some(7), Views(0, 1))
+    Row.parse("xx.wiki Приклад 7 desktop 10 A10") shouldBe Row(
+      "Приклад",
+      Some(PageId(7)),
+      Views(10, 0)
+    )
+    Row.parse("xx.wiki Приклад 7 mobile-web 20 A20") shouldBe Row(
+      "Приклад",
+      Some(PageId(7)),
+      Views(0, 20)
+    )
+    Row.parse("xx.wiki Приклад 7 mobile-app 1 A1") shouldBe Row(
+      "Приклад",
+      Some(PageId(7)),
+      Views(0, 1)
+    )
     Row.parse("xx.wiki Приклад null desktop 2 A2") shouldBe Row("Приклад", None, Views(2, 0))
     Row.parse("xx.wiki Приклад desktop 3 A3") shouldBe Row("Приклад", None, Views(3, 0))
   }
 
   it should "leave out spaces at the end of a row, as split does" in {
-    Row.parse("xx.wiki A 7 desktop 1 A1  ") shouldBe Row("A", Some(7), Views(1, 0))
+    Row.parse("xx.wiki A 7 desktop 1 A1  ") shouldBe Row("A", Some(PageId(7)), Views(1, 0))
     Row.parse("xx.wiki A desktop 1 A1 ") shouldBe Row("A", None, Views(1, 0))
     a[PageviewsError.Damaged] should be thrownBy Row.parse("xx.wiki A desktop 1 ")
   }
@@ -72,8 +99,10 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
     Row.parse("xx.wiki A x7 desktop 1 A1").pageId shouldBe None
     Row.parse("xx.wiki A 7x desktop 1 A1").pageId shouldBe None
     Row.parse("xx.wiki A 99999999999999999999 desktop 1 A1").pageId shouldBe None
-    Row.parse("xx.wiki A +7 desktop 1 A1").pageId shouldBe Some(7)
-    Row.parse("xx.wiki A \u0667 desktop 1 A1").pageId shouldBe Some(7) // ARABIC-INDIC DIGIT SEVEN
+    Row.parse("xx.wiki A +7 desktop 1 A1").pageId shouldBe Some(PageId(7))
+    Row.parse("xx.wiki A \u0667 desktop 1 A1").pageId shouldBe Some(
+      PageId(7)
+    ) // ARABIC-INDIC DIGIT SEVEN
     Row.parse("xx.wiki A - desktop 1 A1").pageId shouldBe None
   }
 
@@ -199,8 +228,15 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
       val store = SliceStore(folder)
       write("counts-2\tv1\t1\t0\n1\t10\t0\tA\n")
       store.load(counts.wiki, counts.file, "v1").map(_.pages.toVector) shouldBe
-        Some(Vector(PageViews(1, "A", Views(10, 0))))
+        Some(Vector(PageViews(PageId(1), "A", Views(10, 0))))
       write("counts-2\tv1\t1\t0\n1\t10\t0\tA\n1\t10\t0\tA\n")
+      store.load(counts.wiki, counts.file, "v1") shouldBe None
+      // A damaged header that claims far more rows than the file holds is refused, without
+      // asking for arrays of the size it claims.
+      write("counts-2\tv1\t2000000000\t0\n1\t10\t0\tA\n")
+      store.load(counts.wiki, counts.file, "v1") shouldBe None
+      // Nor one that claims a negative count, whose title bytes would wrap round to billions.
+      write("counts-2\tv1\t-50000000\t0\n1\t10\t0\tA\n")
       store.load(counts.wiki, counts.file, "v1") shouldBe None
   }
 

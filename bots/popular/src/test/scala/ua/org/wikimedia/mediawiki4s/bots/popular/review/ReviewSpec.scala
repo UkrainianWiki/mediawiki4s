@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.review
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
-import ua.org.wikimedia.mediawiki4s.pageviews.Views
+import ua.org.wikimedia.mediawiki4s.pageviews.{PageId, Views}
 
 class ReviewSpec extends AnyFlatSpec with Matchers:
 
@@ -13,17 +13,17 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
   private val counted = titles.zipWithIndex.map { (title, index) =>
     val half = 50L * (titles.size - index)
     val views = if index == titles.size - 1 then Views(2 * half, 0) else Views(half, half)
-    Ranked(Article(index + 1L, title), views, None)
+    Ranked(Article(PageId(index + 1L), title), views, None)
   }
 
   private def ids(rows: Vector[Ranked]) = rows.map(_.article.pageId)
 
-  private def leaveOut(pageId: Option[Long], title: String, why: String) =
+  private def leaveOut(pageId: Option[PageId], title: String, why: String) =
     Decision(pageId, title, None, Some(why))
 
   "apply" should "leave out what the table says, by page id first" in {
     val reviewed =
-      Review(counted, Vector(leaveOut(Some(2), "Old Two", "technical")), Selection.Top(3))
+      Review(counted, Vector(leaveOut(Some(PageId(2)), "Old Two", "technical")), Selection.Top(3))
     ids(reviewed.list) shouldBe Vector(1, 3, 4)
     reviewed.leftOut shouldBe Vector(LeftOut("Two", 500, Reason.Excluded("technical")))
   }
@@ -34,21 +34,26 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "not match by title a row whose page id is another" in {
-    ids(Review(counted, Vector(leaveOut(Some(99), "Three", "x")), Selection.Top(3)).list) shouldBe
+    ids(
+      Review(counted, Vector(leaveOut(Some(PageId(99)), "Three", "x")), Selection.Top(3)).list
+    ) shouldBe
       Vector(1, 2, 3)
   }
 
   it should "find a row without page id that its article's own row outranks" in {
-    val shadowed = Vector(leaveOut(Some(2), "Two", "kept"), leaveOut(None, "Two", "technical"))
+    val shadowed =
+      Vector(leaveOut(Some(PageId(2)), "Two", "kept"), leaveOut(None, "Two", "technical"))
     Review(counted, shadowed, Selection.Top(3)).conflicts shouldBe Vector("Two")
-    val renamed = Vector(leaveOut(Some(3), "Old Three", "kept"), leaveOut(None, "Three", "x"))
+    val renamed =
+      Vector(leaveOut(Some(PageId(3)), "Old Three", "kept"), leaveOut(None, "Three", "x"))
     Review(counted, renamed, Selection.Top(3)).conflicts shouldBe Vector("Three")
     Review(counted, Vector(leaveOut(None, "Seven", "x")), Selection.Top(3)).conflicts shouldBe
       empty
   }
 
   it should "say how short the list is" in {
-    val decisions = Vector(leaveOut(Some(2), "Two", "x"), leaveOut(Some(3), "Three", "x"))
+    val decisions =
+      Vector(leaveOut(Some(PageId(2)), "Two", "x"), leaveOut(Some(PageId(3)), "Three", "x"))
     Review(counted, decisions, Selection.Top(5)).shortBy shouldBe 1
     val full = Review(counted, Vector.empty, Selection.Top(3))
     full.shortBy shouldBe 0
@@ -56,7 +61,7 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep the rows the count lacks" in {
-    val gone = leaveOut(Some(99), "Gone Page", "technical")
+    val gone = leaveOut(Some(PageId(99)), "Gone Page", "technical")
     val reviewed = Review(counted, Vector(gone), Selection.Top(3))
     reviewed.kept shouldBe Vector(gone)
     ids(reviewed.list) shouldBe Vector(1, 2, 3)
@@ -65,39 +70,48 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
   it should "take a card name" in {
     Review(
       counted,
-      Vector(Decision(Some(1), "One", Some("Uno"), None)),
+      Vector(Decision(Some(PageId(1)), "One", Some("Uno"), None)),
       Selection.Top(3)
     ).cardNames shouldBe
-      Map(1L -> "Uno")
+      Map(PageId(1) -> "Uno")
   }
 
   it should "note every article of the threshold it leaves out, the last one too" in {
     val reviewed =
-      Review(counted.take(4), Vector(leaveOut(Some(4), "Four", "x")), Selection.AtLeast(300))
+      Review(
+        counted.take(4),
+        Vector(leaveOut(Some(PageId(4)), "Four", "x")),
+        Selection.AtLeast(300)
+      )
     ids(reviewed.list) shouldBe Vector(1, 2, 3)
     reviewed.leftOut shouldBe Vector(LeftOut("Four", 300, Reason.Excluded("x")))
   }
 
   it should "list every article of the threshold" in {
     val reviewed =
-      Review(counted.take(4), Vector(leaveOut(Some(2), "Two", "x")), Selection.AtLeast(300))
+      Review(counted.take(4), Vector(leaveOut(Some(PageId(2)), "Two", "x")), Selection.AtLeast(300))
     ids(reviewed.list) shouldBe Vector(1, 3, 4)
     reviewed.shortBy shouldBe 0
   }
 
   "table" should "write the count's rows with their decisions, then the rows it lacks" in {
     val decisions = Vector(
-      Decision(Some(2), "Old Two", None, Some("technical")),
-      Decision(Some(1), "One", Some("Uno"), None),
-      leaveOut(Some(99), "Gone Page", "technical")
+      Decision(Some(PageId(2)), "Old Two", None, Some("technical")),
+      Decision(Some(PageId(1)), "One", Some("Uno"), None),
+      leaveOut(Some(PageId(99)), "Gone Page", "technical")
     )
     val table =
-      Review.table(counted, decisions, Map(1L -> "Перший", 2L -> "Другий"), MobileFlag.Default)
+      Review.table(
+        counted,
+        decisions,
+        Map(PageId(1) -> "Перший", PageId(2) -> "Другий"),
+        MobileFlag.Default
+      )
     table.map(_.place) shouldBe (1 to 6).map(Some(_)).toVector :+ None
     table.head shouldBe
       TableRow(
         Some(1),
-        Some(1),
+        Some(PageId(1)),
         "One",
         Some(600),
         None,
@@ -112,14 +126,25 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
     table(5).flagged shouldBe true
     table(5).mobile shouldBe Some(0)
     table.last shouldBe
-      TableRow(None, Some(99), "Gone Page", None, None, None, false, None, None, Some("technical"))
+      TableRow(
+        None,
+        Some(PageId(99)),
+        "Gone Page",
+        None,
+        None,
+        None,
+        false,
+        None,
+        None,
+        Some("technical")
+      )
   }
 
   "notes" should "say what the review did" in {
     val decisions = Vector(
-      leaveOut(Some(2), "Two", "technical"),
-      Decision(Some(1), "One", Some("Uno"), None),
-      leaveOut(Some(99), "Gone Page", "technical")
+      leaveOut(Some(PageId(2)), "Two", "technical"),
+      Decision(Some(PageId(1)), "One", Some("Uno"), None),
+      leaveOut(Some(PageId(99)), "Gone Page", "technical")
     )
     Review.notes(Review(counted, decisions, Selection.Top(3)), Selection.Top(3)) shouldBe Vector(
       "card name: One -> Uno",

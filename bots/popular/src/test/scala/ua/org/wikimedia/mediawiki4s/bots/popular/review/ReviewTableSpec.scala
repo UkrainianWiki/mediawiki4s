@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.pageviews.PageId
 
 class ReviewTableSpec extends AnyFlatSpec with Matchers:
 
@@ -10,7 +11,7 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
   private def row(title: String, pageId: Long) =
     TableRow(
       Some(1),
-      Some(pageId),
+      Some(PageId(pageId)),
       title,
       Some(1000),
       Some(1200),
@@ -26,7 +27,7 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
       "leave_out\ttitle\tnotes\tpage_id\tcard_name",
       "technical\tExample_Page\tmine\t12\t"
     ) shouldBe
-      Right(Vector(Decision(Some(12), "Example Page", None, Some("technical"))))
+      Right(Vector(Decision(Some(PageId(12)), "Example Page", None, Some("technical"))))
   }
 
   it should "read a spreadsheet's export" in {
@@ -38,7 +39,7 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
       "Other Page\r"
     ) shouldBe Right(
       Vector(
-        Decision(Some(12), "Example Page", Some("Name"), Some("technical")),
+        Decision(Some(PageId(12)), "Example Page", Some("Name"), Some("technical")),
         Decision(None, "Other Page", None, None)
       )
     )
@@ -101,8 +102,8 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
     ) shouldBe
       Right(
         Vector(
-          Decision(Some(12), "Example Page", None, Some("technical")),
-          Decision(Some(13), "Other Page", Some("Інша"), Some("technical"))
+          Decision(Some(PageId(12)), "Example Page", None, Some("technical")),
+          Decision(Some(PageId(13)), "Other Page", Some("Інша"), Some("technical"))
         )
       )
   }

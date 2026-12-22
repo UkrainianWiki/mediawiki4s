@@ -17,7 +17,7 @@ object Views:
   val Zero: Views = Views(0, 0)
 
 /** A page's views, under every title it was read by; `title` is the one with the most views. */
-final case class PageViews(pageId: Long, title: String, views: Views)
+final case class PageViews(pageId: PageId, title: String, views: Views)
 
 /** One wiki's part of one dump file, summed by page.
   *
@@ -41,7 +41,7 @@ object SliceCounts:
   /** A row: `wiki title [page id] access total hourly`. Rows without an id have `null` there or, in
     * some files, no such column (the dumps' readme).
     */
-  private[pageviews] final case class Row(title: String, pageId: Option[Long], views: Views)
+  private[pageviews] final case class Row(title: String, pageId: Option[PageId], views: Views)
 
   private[pageviews] object Row:
     private val Desktop = "desktop"
@@ -96,7 +96,7 @@ object SliceCounts:
       * large for a `Long`. Checked before it is parsed: rows without an id are many, and an
       * exception for each would cost more than the row.
       */
-    private def id(line: String, from: Int, to: Int): Option[Long] =
+    private def id(line: String, from: Int, to: Int): Option[PageId] =
       val signed = from < to && (line.charAt(from) == '+' || line.charAt(from) == '-')
       val digits = if signed then from + 1 else from
       val whole =
@@ -105,7 +105,7 @@ object SliceCounts:
         )
       if !whole then None
       else
-        try Some(parseLong(line, from, to, Decimal))
+        try Some(PageId(parseLong(line, from, to, Decimal)))
         catch case _: NumberFormatException => None
 
     private def malformed(line: String): Nothing =
@@ -114,7 +114,7 @@ object SliceCounts:
   /** The title of rows whose title was not recorded. */
   private val NoTitle = "-"
 
-  private final case class Named(pageId: Long, title: String)
+  private final case class Named(pageId: PageId, title: String)
 
   /** Sums rows by page id. */
   private[pageviews] final class Collector:
@@ -147,16 +147,21 @@ object SliceCounts:
       val best = mutable.LongMap.empty[PageViews]
       named.foreach { case (Named(id, title), views) =>
         val one = PageViews(id, title, views)
-        sums.update(id, sums.getOrElse(id, Views.Zero) + views)
-        if best.get(id).forall(better(one, _)) then best.update(id, one)
+        sums.update(id.value, sums.getOrElse(id.value, Views.Zero) + views)
+        if best.get(id.value).forall(better(one, _)) then best.update(id.value, one)
       }
       val pages = PageTable.Builder()
-      best.valuesIterator.foreach(p => pages.add(p.pageId, p.title, sums(p.pageId)))
+      best.valuesIterator.foreach(p => pages.add(p.pageId, p.title, sums(p.pageId.value)))
       SliceCounts(wiki, file, version, pages.result(), lost)
 
-    /** A recorded title before none, then the more viewed, then an order that is always the same.
+    /** A recorded title before none, then the more viewed, then an order that is always the same
+      * (by title, then the lower id). The fields are compared one after another, building nothing:
+      * it runs a few times for each of millions of pages.
       */
     private def better(one: PageViews, other: PageViews): Boolean =
-      Ordering[(Boolean, Long, String, Long)].lt(rank(one), rank(other))
-
-    private def rank(p: PageViews) = (p.title == NoTitle, -p.views.total, p.title, p.pageId)
+      val untitled = one.title == NoTitle
+      if untitled != (other.title == NoTitle) then !untitled
+      else if one.views.total != other.views.total then one.views.total > other.views.total
+      else
+        val byTitle = one.title.compareTo(other.title)
+        if byTitle != 0 then byTitle < 0 else one.pageId.value < other.pageId.value

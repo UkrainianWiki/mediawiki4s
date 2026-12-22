@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.util.concurrent.atomic.{AtomicReference, LongAdder}
+import java.util.concurrent.atomic.LongAdder
 
 import ua.org.wikimedia.mediawiki4s.pageviews.{PageTable, SliceCounts}
 
@@ -11,12 +11,14 @@ final case class Tally(pages: PageTable, total: Long)
 
 object Tally:
 
-  /** Adds the slices that `read` gives one at a time, so that only their sum is held. */
+  /** Adds the slices that `read` gives one at a time, so that only their sum is held, in arrays
+    * that each slice is merged into again (`PageTable.Sum`).
+    */
   def of(read: (SliceCounts => Unit) => Unit): Tally =
-    val pages = AtomicReference(PageTable.Empty)
+    val pages = PageTable.Sum()
     val total = LongAdder()
     read { slice =>
-      pages.updateAndGet(_.merge(slice.pages)): Unit
+      pages.add(slice.pages)
       total.add(slice.total)
     }
-    Tally(pages.get, total.sum)
+    Tally(pages.result(), total.sum)

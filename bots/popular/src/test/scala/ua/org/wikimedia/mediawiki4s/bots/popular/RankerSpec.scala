@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.pageviews.{
   Agent,
   DumpFile,
   DumpSpan,
+  PageId,
   PageTable,
   PageViews,
   SliceCounts,
@@ -17,28 +18,32 @@ import ua.org.wikimedia.mediawiki4s.pageviews.{
 
 class RankerSpec extends AnyFlatSpec with Matchers:
 
-  /** Pages by id: `Article {id}` unless `special` says otherwise. */
+  /** Pages by id: `Article {id}` unless `special` says otherwise; the ids it was asked about are
+    * kept as numbers.
+    */
   private final class Wiki(special: (Long, PageNow)*) extends PageDirectory:
     val asked = AtomicReference(Vector.empty[Long])
-    def lookup(ids: Vector[Long]): Map[Long, PageNow] =
-      asked.updateAndGet(_ ++ ids)
-      ids.map(id => id -> special.toMap.getOrElse(id, PageNow.Current(article(id)))).toMap
+    def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
+      asked.updateAndGet(_ ++ ids.map(_.value))
+      ids
+        .map(id => id -> special.toMap.getOrElse(id.value, PageNow.Current(article(id.value))))
+        .toMap
     val redirectsAsked = AtomicReference(Vector.empty[Long])
-    def redirectsOf(ids: Vector[Long]): Map[Long, Vector[RedirectPage]] =
-      redirectsAsked.updateAndGet(_ ++ ids)
-      ids.flatMap(id => Redirected.get(id).map(id -> _)).toMap
+    def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
+      redirectsAsked.updateAndGet(_ ++ ids.map(_.value))
+      ids.flatMap(id => Redirected.get(id.value).map(id -> _)).toMap
 
-  private def article(id: Long) = Article(id, s"Article $id")
+  private def article(id: Long) = Article(PageId(id), s"Article $id")
 
   /** The redirects the fake wiki has: 7003, a merged article, now leads to 7002. */
   private val Redirected: Map[Long, Vector[RedirectPage]] =
     Map(
-      7002L -> Vector(RedirectPage(7003, "Merged into 7002")),
-      7101L -> Vector(RedirectPage(7103, "Retargeted from 7101 to 7102"))
+      7002L -> Vector(RedirectPage(PageId(7003), "Merged into 7002")),
+      7101L -> Vector(RedirectPage(PageId(7103), "Retargeted from 7101 to 7102"))
     )
 
   private def tally(views: (Long, Long)*): Tally =
-    val pages = views.map((id, n) => PageViews(id, s"Read_as_$id", Views(n - n / 2, n / 2)))
+    val pages = views.map((id, n) => PageViews(PageId(id), s"Read_as_$id", Views(n - n / 2, n / 2)))
     Tally.of(Vector(SliceCounts("xx.wiki", RankerSpec.File, "v", PageTable(pages), 3)).foreach)
 
   private def titles(ranking: Ranking) =
@@ -69,24 +74,27 @@ class RankerSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "count a page renamed between two lookups once" in {
-    val wiki = Wiki(1L -> PageNow.Redirect(Some(Article(2, "New name"))))
+    val wiki = Wiki(1L -> PageNow.Redirect(Some(Article(PageId(2), "New name"))))
     val ranking = Ranker(tally(1L -> 40, 2L -> 90), wiki).rank(Selection.Top(5))
-    ranking.rows.map(row => row.article.pageId -> row.views.total) shouldBe Vector(2L -> 130L)
+    ranking.rows.map(row => row.article.pageId -> row.views.total) shouldBe Vector(
+      PageId(2) -> 130L
+    )
   }
 
   it should "keep the title a page has now when it was renamed between two lookups" in {
     // Page 2 is "Old name" when first asked and "New name" after; redirect 1 already sees the new.
     val asked = AtomicReference(Set.empty[Long])
     val wiki = new PageDirectory:
-      def lookup(ids: Vector[Long]): Map[Long, PageNow] =
-        val before = asked.getAndUpdate(_ ++ ids)
-        ids.map {
-          case 1L               => 1L -> PageNow.Redirect(Some(Article(2, "New name")))
-          case 2L if before(2L) => 2L -> PageNow.Current(Article(2, "New name"))
-          case 2L               => 2L -> PageNow.Current(Article(2, "Old name"))
-          case id               => id -> PageNow.Current(article(id))
+      def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
+        val before = asked.getAndUpdate(_ ++ ids.map(_.value))
+        ids.map { id =>
+          id -> (id.value match
+            case 1L               => PageNow.Redirect(Some(Article(PageId(2), "New name")))
+            case 2L if before(2L) => PageNow.Current(Article(PageId(2), "New name"))
+            case 2L               => PageNow.Current(Article(PageId(2), "Old name"))
+            case other            => PageNow.Current(article(other)))
         }.toMap
-      def redirectsOf(ids: Vector[Long]): Map[Long, Vector[RedirectPage]] = Map.empty
+      def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] = Map.empty
     val ranking = Ranker(tally(1L -> 40, 2L -> 90), wiki).rank(Selection.Top(5))
     titles(ranking) shouldBe Vector("New name" -> 130L)
   }
@@ -140,12 +148,12 @@ class RankerSpec extends AnyFlatSpec with Matchers:
         "xx.wiki",
         RankerSpec.File,
         "v",
-        PageTable(Vector(PageViews(1, "Old", Views(1, 2)))),
+        PageTable(Vector(PageViews(PageId(1), "Old", Views(1, 2)))),
         4
       )
-    val next = slice.copy(pages = PageTable(Vector(PageViews(1, "New", Views(10, 20)))))
+    val next = slice.copy(pages = PageTable(Vector(PageViews(PageId(1), "New", Views(10, 20)))))
     val sum = Tally.of(Vector(slice, next).foreach)
-    sum.pages.find(1) shouldBe Some(PageViews(1, "New", Views(11, 22)))
+    sum.pages.find(PageId(1)) shouldBe Some(PageViews(PageId(1), "New", Views(11, 22)))
     sum.total shouldBe 41
   }
 

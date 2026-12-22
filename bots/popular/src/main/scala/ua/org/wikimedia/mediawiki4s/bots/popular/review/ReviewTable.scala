@@ -1,13 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
 import cats.syntax.all.*
+import ua.org.wikimedia.mediawiki4s.pageviews.PageId
 
 /** A person's decisions on one article, read from a review table: `pageId` when the row has one,
   * else the article is found by `title`; a name for the cards instead of the suggested one, and a
   * reason to leave the article out of the list.
   */
 final case class Decision(
-    pageId: Option[Long],
+    pageId: Option[PageId],
     title: String,
     cardName: Option[String],
     leaveOut: Option[String]
@@ -19,7 +20,7 @@ final case class Decision(
   */
 final case class TableRow(
     place: Option[Int],
-    pageId: Option[Long],
+    pageId: Option[PageId],
     title: String,
     readers: Option[Long],
     allTraffic: Option[Long],
@@ -33,7 +34,7 @@ final case class TableRow(
 /** The review table: a TSV file with a header row, whose columns are found by their header. */
 object ReviewTable:
   private val Place = "place"
-  private val PageId = "page_id"
+  private val PageIdColumn = "page_id"
   private val Title = "title"
   private val Readers = "readers"
   private val AllTraffic = "all_traffic"
@@ -46,7 +47,7 @@ object ReviewTable:
   /** The columns the bot writes, in order; `all_traffic` only when all traffic was counted. */
   val Columns: Vector[String] = Vector(
     Place,
-    PageId,
+    PageIdColumn,
     Title,
     Readers,
     AllTraffic,
@@ -96,8 +97,8 @@ object ReviewTable:
     def cell(name: String) = columns.get(name).flatMap(cells.lift).filter(_.nonEmpty)
     for
       title <- cell(Title).map(_.replace('_', ' ')).toRight(s"$where: a row without a title")
-      pageId <- cell(PageId).traverse(text =>
-        text.toLongOption.toRight(s"$where: page_id $text is not a whole number")
+      pageId <- cell(PageIdColumn).traverse(text =>
+        text.toLongOption.map(PageId(_)).toRight(s"$where: page_id $text is not a whole number")
       )
     yield Decision(pageId, title, cell(CardName), cell(LeaveOut))
 
@@ -107,7 +108,9 @@ object ReviewTable:
       .foldLeft(Right(Set.empty[String]): Either[String, Set[String]]) { (seen, decision) =>
         seen.flatMap { keys =>
           val key =
-            decision.pageId.fold(s"$Title:${decision.title}")(id => s"$PageId:${id.toString}")
+            decision.pageId.fold(s"$Title:${decision.title}")(id =>
+              s"$PageIdColumn:${id.value.toString}"
+            )
           if keys.contains(key) then Left(s"$file: two rows for ${decision.title}")
           else Right(keys + key)
         }
@@ -120,7 +123,7 @@ object ReviewTable:
     def line(row: TableRow): String =
       val values = Map(
         Place -> row.place.map(_.toString),
-        PageId -> row.pageId.map(_.toString),
+        PageIdColumn -> row.pageId.map(_.value.toString),
         Title -> Some(row.title),
         Readers -> row.readers.map(_.toString),
         AllTraffic -> row.allTraffic.map(_.toString),
