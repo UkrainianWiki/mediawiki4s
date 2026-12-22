@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.api.Pager
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import PageResult.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A generator with info, revisions and imageinfo as one typed call, over responses shaped like
   * those of a live wiki (`flagship/`). The continuation structure was recorded from a generator
@@ -88,7 +89,8 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
       "File:Example C.jpg",
       "File:Example D.jpg"
     )
-    found.map((id, _, _) => id) shouldBe Vector(1001L, 1002L, 1003L, 1004L)
+    found
+      .map((id, _, _) => id) shouldBe Vector(PageId(1001), PageId(1002), PageId(1003), PageId(1004))
     found.foreach { (_, _, props) =>
       props.revisions should have size 1
       props.info.touched shouldBe defined

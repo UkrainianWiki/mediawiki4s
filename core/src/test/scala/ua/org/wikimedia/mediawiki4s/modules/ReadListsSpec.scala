@@ -57,7 +57,9 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
           """{"pageid":108,"ns":2,"title":"User:Example page/Sub"}]}}"""
       )
     )
-    pages.map(p => (p.pageId, p.ns, p.title)) shouldBe Vector((108L, 2, "User:Example page/Sub"))
+    pages.map(p => (p.pageId, p.ns, p.title)) shouldBe Vector(
+      (PageId(108), 2, "User:Example page/Sub")
+    )
   }
 
   it should "send aplimit=max unless the params set a limit" in {

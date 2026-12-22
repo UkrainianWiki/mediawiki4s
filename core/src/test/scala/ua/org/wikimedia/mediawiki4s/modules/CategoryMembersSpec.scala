@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class CategoryMembersSpec extends AnyFlatSpec with Matchers:
 
@@ -26,7 +27,7 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
     val members = Wiki(TestWiki.config, backend).pager(CategoryMembers("Category:Test")).all
     members.map(_.title) shouldBe
       Vector("Article One", "Article Two", "Article Three", "Category:Subcategory")
-    members.map(_.pageid) shouldBe Vector(1L, 2L, 3L, 4L)
+    members.map(_.pageid) shouldBe Vector(PageId(1), PageId(2), PageId(3), PageId(4))
     backend.assertExhausted()
   }
 
