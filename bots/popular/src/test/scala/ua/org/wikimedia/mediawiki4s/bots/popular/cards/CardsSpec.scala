@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.Files
-import java.time.LocalDate
+import java.time.{Instant, LocalDate}
 import javax.xml.parsers.DocumentBuilderFactory
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -27,7 +27,9 @@ class CardsSpec extends AnyFlatSpec with Matchers:
         Vector.tabulate(rows)(i =>
           Ranked(Article(PageId(i + 1L), s"Стаття ${i + 1}"), Views(1000L - i, 2000L - i), None)
         ),
-        Vector.empty
+        Vector.empty,
+        Map.empty,
+        Instant.EPOCH
       ),
       1,
       1

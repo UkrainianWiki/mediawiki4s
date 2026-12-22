@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.time.LocalDate
+import java.time.{Instant, LocalDate}
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.Views
@@ -76,9 +76,30 @@ enum Reason:
 
 final case class LeftOut(title: String, views: Long, reason: Reason)
 
-/** The counted articles, most read first, and the pages with as many views that were deleted since.
+/** One of the page ids whose views an article of the list took: the title and views the dumps give
+  * it.
   */
-final case class Ranking(rows: Vector[Ranked], deleted: Vector[LeftOut])
+final case class Part(pageId: PageId, title: String, views: Long)
+
+/** The ids an article's views came from when they are more than one: its own first, then the others
+  * by views, at most a few, and how many more there were.
+  */
+final case class Combined(parts: Vector[Part], more: Int)
+
+/** The counted articles, most read first, and the pages with as many views that were deleted since.
+  *
+  * @param combined
+  *   by the article's id, the ids each article of the list took views from, for an article whose
+  *   views came from more than one
+  * @param redirectsAt
+  *   when the wiki's redirects that grouped the views were read
+  */
+final case class Ranking(
+    rows: Vector[Ranked],
+    deleted: Vector[LeftOut],
+    combined: Map[PageId, Combined],
+    redirectsAt: Instant
+)
 
 /** The result of a run.
   *
