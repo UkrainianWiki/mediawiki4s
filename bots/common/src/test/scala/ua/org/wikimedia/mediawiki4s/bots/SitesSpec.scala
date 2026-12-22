@@ -132,3 +132,54 @@ class SitesSpec extends AnyFlatSpec with Matchers:
     Sites.anonymous(config, backend).config shouldBe config
     backend.sent shouldBe empty
   }
+
+  "Sites.reader" should "log in when credentials are given, and say whether the account has high limits" in {
+    val backend = ScriptedBackend.sync(TestSession.login(TestSession.user)*)
+    val reading = Sites.reader(Some(TestSession.credentials), config, backend)
+    reading.user shouldBe Some(TestSession.user)
+    reading.highLimits shouldBe true
+    backend.assertExhausted()
+  }
+
+  it should "not have high limits for an account without apihighlimits" in {
+    val plain = TestSession.user.copy(rights = TestSession.user.rights - "apihighlimits")
+    val backend = ScriptedBackend.sync(TestSession.login(plain)*)
+    Sites.reader(Some(TestSession.credentials), config, backend).highLimits shouldBe false
+    backend.assertExhausted()
+  }
+
+  it should "read anonymously without credentials, sending nothing, and close without a logout" in {
+    val backend = ScriptedBackend.sync()
+    val reading = Sites.reader(None, config, backend)
+    reading.user shouldBe None
+    reading.highLimits shouldBe false
+    reading.close()
+    backend.sent shouldBe empty
+  }
+
+  it should "log out a logged-in session when closed, ignoring a failed logout" in {
+    val failed = logout().take(1) :+ logout()(1).copy(reply =
+      Reply.json("""{"errors":[{"code":"permissiondenied","text":"x","module":"logout"}]}""")
+    )
+    val backend = ScriptedBackend.sync((TestSession.login(TestSession.user) ++ failed)*)
+    Sites.reader(Some(TestSession.credentials), config, backend).close()
+    backend.assertExhausted()
+  }
+
+  it should "fail when the login fails" in {
+    val refused = Reply.json(
+      """{"login":{"result":"Failed","reason":"Incorrect username or password entered."}}"""
+    )
+    val backend = ScriptedBackend.sync(
+      (TestSession.login(TestSession.user).take(1) :+
+        TestSession.login(TestSession.user)(1).copy(reply = refused))*
+    )
+    intercept[LoginFailed](Sites.reader(Some(TestSession.credentials), config, backend))
+  }
+
+  it should "show neither the account nor the credentials in its text" in {
+    val backend = ScriptedBackend.sync(TestSession.login(TestSession.user)*)
+    val text = Sites.reader(Some(TestSession.credentials), config, backend).toString
+    text shouldBe "ReadingSite(logged in)"
+    Sites.reader(None, config, ScriptedBackend.sync()).toString shouldBe "ReadingSite(anonymous)"
+  }
