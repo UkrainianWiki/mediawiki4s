@@ -41,7 +41,7 @@ holds a user's local and CentralAuth ids side by side. A swapped id there acts o
 - Other ids: recent-change (`rcid`), block, AbuseFilter filter, file-archive and Wikibase entity ids
   (the last are strings) stay as they are; each is a candidate for the same treatment later.
 - Numbers that are not names of things (sizes, views, limits, offsets, timestamps).
-- A build-wide `strictEquality`: not needed (below).
+- A build-wide `strictEquality` in this step: settled before the `RevisionId` pull request (below).
 - Any change on the wire: an id is sent and read as the number it is.
 
 ## Anti-goals
@@ -72,9 +72,13 @@ holds a user's local and CentralAuth ids side by side. A swapped id there acts o
   `title.NamespaceInfo`, its `id` a `Namespace`. The core constants (`Media` to `CategoryTalk`)
   and `CanonicalNames` (`Map[Namespace, String]`) move to the opaque type's companion. A wiki's own
   namespace is `Namespace(100)`.
-- **Equality needs nothing more.** A probe on Scala 3.9 showed that `PageId(1) == 1L` and
-  `PageId(1) == RevisionId(1)` already fail to compile, because `Long` has a `CanEqual` of its own;
-  no `CanEqual` given and no `strictEquality` is needed. ScalaTest's `shouldBe` compares as `Any`,
+- **Equality refuses only a bare comparison.** A probe on Scala 3.9 showed that `PageId(1) == 1L`
+  and `PageId(1) == RevisionId(1)` fail to compile, because `Long` has a `CanEqual` of its own. A
+  wrapped one compiles and compares the numbers: `Option(PageId(1)) == Option(1L)` and
+  `Vector(PageId(1)).contains(1L)` (a second probe, on the `PageId` pull request). Once a second id
+  kind exists, `Option(pageId) == Option(revId)` compiles too. Whether to add `strictEquality` (the
+  bots first, then the library) or `CanEqual` givens is decided before the `RevisionId` pull
+  request. ScalaTest's `shouldBe` compares as `Any`,
   so a test must write its expected values typed (`Vector(PageId(3))`, not `Vector(3L)`): the
   latter passes whatever the type, as `PageTableSpec` showed in #58.
 
@@ -233,8 +237,10 @@ Its outcome is a short design of its own; nothing of it is built in step 1 or st
 - Tests wrap every literal id (`Article(PageId(2), "…")`); in #58 that was about 130 places for one
   type in two projects. A test helper per spec may shorten it; that is the builder's.
 - Until step 2, hand-built generated params take `.value` (above).
-- `-Wtostring-interpolated` (the bots' main code) may refuse an opaque id interpolated into a
-  string; the bots write `id.value.toString`, as the popular bot's `Render` does.
+- `-Wtostring-interpolated` (the bots' main code) does not warn on a bare opaque id interpolated
+  into a string, only on a wrapped one (`s"${Option(id)}"`), as a probe on the `PageId` pull request
+  showed. The bots still write `id.value` in their strings (CLAUDE.md's code style), so the text
+  shows the number whatever the id's `toString` becomes.
 
 ## Left to the builder
 

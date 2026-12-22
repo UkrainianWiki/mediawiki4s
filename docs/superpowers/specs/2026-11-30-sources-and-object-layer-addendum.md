@@ -144,6 +144,8 @@ The revised records (they replace the first version in the design's "Shared mode
 ```scala
 package ua.org.wikimedia.mediawiki4s.record
 
+import ua.org.wikimedia.mediawiki4s.id.PageId   // the opaque page id (opaque-ids design, step 1)
+
 /** A SHA-1 held as 40 lower-case hexadecimal characters, whatever the source's encoding. */
 opaque type Sha1 = String
 object Sha1:
@@ -164,11 +166,11 @@ enum Contributor:
 final case class Visibility(contentHidden: Boolean = false, commentHidden: Boolean = false,
     contributorHidden: Boolean = false)
 
-final case class PageRecord(pageId: Long, title: Title, redirect: Option[Boolean] = None,
+final case class PageRecord(pageId: PageId, title: Title, redirect: Option[Boolean] = None,
     redirectTarget: Option[Title] = None, latestRevId: Option[Long] = None,
     length: Option[Long] = None, contentModel: Option[String] = None, touched: Option[Instant] = None)
 
-final case class RevisionRecord(revId: Long, pageId: Option[Long], parentId: Option[Long],
+final case class RevisionRecord(revId: Long, pageId: Option[PageId], parentId: Option[Long],
     timestamp: Instant, contributor: Option[Contributor], comment: Option[String],
     minor: Option[Boolean], bytes: Option[Long], sha1: Option[Sha1], content: Option[String],
     contentModel: Option[String], visibility: Visibility = Visibility())
