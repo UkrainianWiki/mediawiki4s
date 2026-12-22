@@ -8,6 +8,7 @@ import scala.util.Try
 import cats.data.{Validated, ValidatedNel}
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.Cards
 import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, Dumps}
 
 /** How the list is written. */
@@ -127,8 +128,17 @@ object Options:
             connections,
             cards
           )
-      }
+      }.validate("--out is one of the files --cards writes: give the list another place")(
+        listApart
+      )
     )
+
+  /** Whether the list's file is none of the files of the cards, which would replace it. */
+  private def listApart(options: Options): Boolean =
+    val cardFiles = options.cards.toVector
+      .flatMap(card => Cards.files(card.folder))
+      .map(_.toAbsolutePath.normalize)
+    options.out.forall(out => !cardFiles.contains(out.toAbsolutePath.normalize))
 
   private val cards: Opts[Option[CardOptions]] =
     (

@@ -65,6 +65,12 @@ class SvgSpec extends AnyFlatSpec with Matchers:
       include("font-weight=\"500\"")
   }
 
+  it should "write a medium italic as weight 500 in italic" in {
+    Svg.fragment(
+      Svg.text("#t", 0, 0, "x", Face("Example Sans", Weight.MediumItalic), 10, "#000", Anchor.Start)
+    ) should (include("font-weight=\"500\"") and include("font-style=\"italic\""))
+  }
+
   "numbers" should "use a full stop whatever the default locale" in {
     val before = Locale.getDefault
     Locale.setDefault(Locale.forLanguageTag("uk"))

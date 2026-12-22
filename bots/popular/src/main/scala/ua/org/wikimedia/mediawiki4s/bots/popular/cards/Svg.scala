@@ -27,7 +27,9 @@ final case class Element(
   */
 object Svg:
   private val Decimals = 2
-  private val Weights = Map(Weight.Regular -> 400, Weight.Medium -> 500, Weight.Bold -> 700)
+  private val Weights =
+    Map(Weight.Regular -> 400, Weight.Medium -> 500, Weight.MediumItalic -> 500, Weight.Bold -> 700)
+  private val Italics = Set(Weight.Italic, Weight.MediumItalic)
   private val NormalWeight = 400
   private val SvgNamespace = "http://www.w3.org/2000/svg"
   private val XLinkNamespace = "http://www.w3.org/1999/xlink"
@@ -109,7 +111,7 @@ object Svg:
     Vector(
       Attribute("font-family", face.family),
       Attribute("font-weight", Weights.getOrElse(face.weight, NormalWeight).toString)
-    ) ++ Option.when(face.weight == Weight.Italic)(Attribute("font-style", "italic")) :+
+    ) ++ Option.when(Italics(face.weight))(Attribute("font-style", "italic")) :+
       at("font-size", size)
 
   def rect(

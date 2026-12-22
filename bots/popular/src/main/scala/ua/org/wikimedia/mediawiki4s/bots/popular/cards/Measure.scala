@@ -6,9 +6,10 @@ import java.io.ByteArrayInputStream
 
 import scala.jdk.CollectionConverters.*
 
-/** The weights and styles a card uses. */
+/** The weights and styles a card uses: `Italic` is a regular italic, `MediumItalic` a medium one.
+  */
 enum Weight:
-  case Regular, Medium, Bold, Italic
+  case Regular, Medium, Bold, Italic, MediumItalic
 
 /** A typeface in one weight, as the SVG names it. */
 final case class Face(family: String, weight: Weight)

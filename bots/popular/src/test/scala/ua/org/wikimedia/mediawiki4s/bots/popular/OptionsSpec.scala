@@ -68,6 +68,14 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "refuse a list written where a card goes" in {
+    refused("--year", "2025", "--cards", "out", "--out", "out/blue-square.svg") should
+      include("--out")
+    refused("--year", "2025", "--cards", "out", "--out", "./out/../out/cards.csv") should
+      include("--out")
+    parse("--year", "2025", "--cards", "out", "--out", "out/list.txt").isRight shouldBe true
+  }
+
   it should "refuse the cards' options without --cards" in {
     refused("--year", "2025", "--names", "n.tsv") should include(
       "--names and --bar-width need --cards"

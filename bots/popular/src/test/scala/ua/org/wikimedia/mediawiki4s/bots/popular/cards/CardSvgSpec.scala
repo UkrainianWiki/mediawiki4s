@@ -214,3 +214,8 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
       Vector("Довга назва " * 20)
     CardSvg.cut(card(10), Look.Blue, Shape.Square, FixedMeasure) shouldBe empty
   }
+
+  it should "not name a name that wrapped whole, its spaces however many" in {
+    val spaced = "A" * 30 + "  " + "B" * 30
+    CardSvg.cut(card(10, spaced), Look.Blue, Shape.Square, FixedMeasure) shouldBe empty
+  }

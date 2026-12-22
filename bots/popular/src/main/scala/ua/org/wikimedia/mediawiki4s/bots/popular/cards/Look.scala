@@ -56,7 +56,7 @@ object Look:
     uppercase = true,
     regular = Face(Montserrat, Weight.Medium),
     bold = Face(Montserrat, Weight.Bold),
-    italic = Face(Montserrat, Weight.Italic),
+    italic = Face(Montserrat, Weight.MediumItalic),
     logoFiles = Vector("Wikipedia-logo-v2.svg", "Wikimedia Ukraine logo horiz W.svg")
   )
 

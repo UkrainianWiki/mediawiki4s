@@ -222,8 +222,10 @@ object CardSvg:
   /** The names a card shows cut, to be given shorter (`--names`). */
   def cut(card: Card, look: Look, shape: Shape, measure: Measure): Vector[String] =
     card.rows.zip(laidOut(card, look, shape, measure)).collect {
-      case (row, (text, _)) if text.lines.mkString(" ") != row.name => row.name
+      case (row, (text, _)) if words(text.lines.mkString(" ")) != words(row.name) => row.name
     }
+
+  private def words(text: String): Vector[String] = text.trim.split("\\s+").toVector
 
   /** The name at the row's size if it fits, else smaller by steps down to 75%, else cut. */
   private def fitted(

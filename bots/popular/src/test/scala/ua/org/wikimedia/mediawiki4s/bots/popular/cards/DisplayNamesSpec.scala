@@ -80,6 +80,8 @@ class DisplayNamesSpec extends AnyFlatSpec with Matchers:
 
   "SiteId" should "name the wiki as Wikidata's sitelinks do" in {
     SiteId("uk.wikipedia") shouldBe "ukwiki"
-    SiteId("be-tarask.wikipedia") shouldBe "be_taraskwiki"
+    SiteId("be-tarask.wikipedia") shouldBe "be_x_oldwiki"
+    SiteId("nds-nl.wikipedia") shouldBe "nds_nlwiki"
+    SiteId("commons.wikimedia") shouldBe "commonswiki"
     SiteId("uk.wikisource") shouldBe "ukwikisource"
   }

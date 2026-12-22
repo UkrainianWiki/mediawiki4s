@@ -25,6 +25,16 @@ object Cards:
 
   private val Sheet = "cards.csv"
 
+  /** The files the cards are written to in `folder`: the four SVGs and the sheet. */
+  def files(folder: Path): Vector[Path] =
+    (for
+      look <- Look.All
+      shape <- Shape.values.toVector
+    yield svgFile(folder, look, shape)) :+ folder.resolve(Sheet)
+
+  private def svgFile(folder: Path, look: Look, shape: Shape): Path =
+    folder.resolve(s"${look.name}-${shape.fileName}.svg")
+
   /** Why no cards are made for this report: an empty list (a narrow `--min-views`). */
   def skipped(report: Report): Option[String] =
     Option.when(report.ranking.rows.isEmpty)("no articles: no cards written")
@@ -63,7 +73,7 @@ object Cards:
         look <- Look.All
         shape <- Shape.values.toVector
       yield written(
-        folder.resolve(s"${look.name}-${shape.fileName}.svg"),
+        svgFile(folder, look, shape),
         CardSvg.render(card, look, shape, measure)
       )
       val square = CardSvg.barArea(Shape.Square)
