@@ -87,15 +87,21 @@ no native code) instead of `java.awt.Font`. AWT measured with kerning on, and th
 in their GPOS tables, which FontBox does not read, so `Kerning` reads the pair adjustments of the
 `kern` feature itself: the lookups of the run's script (else `DFLT`), in order, the first subtable
 that holds a pair winning, PairPos formats 1 and 2 (an extension unwrapped), marks skipped where a
-lookup ignores them (GDEF class 3). `ScriptRuns` splits a text by script as the JDK's shaper does
-(a character of no script joins the run before it, else the one after), and no pair is kerned across
-two runs. A width is the advances (`hmtx` through the `cmap`) and the kerning scaled in the
+lookup ignores them (GDEF class 3). `ScriptRuns` cuts a text into script runs as the JDK's
+`sun.font.ScriptRun` does (a character of no script joins its run; a closing bracket or quote is read
+in the script of its opening one, and when that is not the run's it starts the next run, its pair
+closed), and no pair is kerned across two runs. `Shaping` draws what the JDK's shaper draws without a
+glyph of the character's own: the default ignorables and the format characters a font lacks with no
+width, and the spaces and hyphen a font lacks with the space's or hyphen's glyph at HarfBuzz's width.
+A width is the advances (`hmtx` through the `cmap`) and the kerning scaled in the
 fixed-point steps of the JDK's FreeType scaler and HarfBuzz shaper (the size in 26.6, an advance in
-16.16, a kerning value by the size in 16.16, the positions summed as `Float`s): a plain
+16.16, a kerning value by the size in 16.16, the positions summed as `Float`s run by run): a plain
 `units × size / unitsPerEm` was off by up to 0.02 px at the cards' fitted sizes and moved a card's
 names by 0.01. The specs compare it with AWT on every pair of the Ukrainian and Latin letters, digits
-and punctuation and on the cards' texts, at the em size and at the cards' sizes, and find every width
-equal; the cards of a run are byte for byte main's. `java.desktop` then leaves the bot's main code,
+and punctuation, on the cards' texts, brackets around a change of script and the invisible characters
+and spaces between letters, at the em size and at the cards' sizes, and on every character of the
+BMP alone, and find every width equal but those of the shaping left out (below); the cards of a run
+are byte for byte main's. `java.desktop` then leaves the bot's main code,
 which also shrinks a later `jlink` image.
 
 ### 2. The local UI
@@ -216,6 +222,10 @@ one part that may come near the limit. The library's retries are checked to wait
   time: the CI run of the executable is what guards it.
 - No tablet or phone app: Tauri runs a sidecar only on the desktop, and a count of a year's dumps is
   too heavy for a phone. The way there is a hosted UI, a later design.
+- The measurer does not follow the rest of shaping: a letter a font lacks that HarfBuzz decomposes
+  into ones it has (Greek with tonos in Montserrat, `≠`), Thai, Lao and Khmer vowels, and the
+  ligature characters `ﬁ` and `ﬂ` in Montserrat Bold measure otherwise than in the JDK;
+  `FontMeasureSpec` lists them. A card's text in Ukrainian or English holds none of them.
 - The widths follow the JDK's own rounding as JDK 21 and 25 do it; a JDK that changed its scaler's
   or shaper's fixed-point steps would lay a card out differently from this measurer by a hundredth of
   a pixel, which only a comparison like the specs' would show.

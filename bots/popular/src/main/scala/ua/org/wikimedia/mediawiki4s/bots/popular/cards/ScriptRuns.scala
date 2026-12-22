@@ -2,10 +2,14 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 
 import java.lang.Character.UnicodeScript
 
-/** The OpenType script of each character of a text, as the JDK's shaper splits a text into runs: a
-  * character of no script of its own (a space, a digit, punctuation, a combining mark) joins the
-  * run before it, or the first run after it at the start of a text. A font's kerning is looked up
-  * per script and never crosses a change of script.
+import scala.annotation.tailrec
+
+/** A run of one script: the code points from `start` until `end`, and its OpenType script tag. */
+final case class ScriptRun(start: Int, end: Int, tag: String)
+
+/** A text cut into runs of one script, as the JDK's shaper cuts it, each with its OpenType script
+  * tag. A font's kerning is looked up per script and never crosses two runs, and the JDK adds the
+  * runs' widths up one by one.
   */
 object ScriptRuns:
 
@@ -20,12 +24,86 @@ object ScriptRuns:
 
   private val NoScript: Set[UnicodeScript] = Set(UnicodeScript.COMMON, UnicodeScript.INHERITED)
 
-  /** One tag per code point of the text. */
-  def tags(codePoints: Vector[Int]): Vector[String] =
-    val own = codePoints.map { codePoint =>
-      val script = UnicodeScript.of(codePoint)
-      Option.unless(NoScript(script))(Tags.getOrElse(script, Default))
-    }
-    val before = own.scanLeft(Option.empty[String])((previous, tag) => tag.orElse(previous)).tail
-    val after = own.scanRight(Option.empty[String])((tag, next) => tag.orElse(next)).init
-    before.zip(after).map((previous, next) => previous.orElse(next).getOrElse(Default))
+  /** The text's runs, as the JDK's `sun.font.ScriptRun` cuts them: a character of no script joins
+    * the run it is in, and the first run starts with any such characters before its first letter. A
+    * closing bracket or quote is read in the script of its opening one (past any opening ones left
+    * unclosed), and closes the pair. When that script is the run's, it stays in the run; otherwise
+    * it starts the next run and, its pair closed, has no script there.
+    */
+  def runs(codePoints: Vector[Int]): Vector[ScriptRun] =
+    val end = codePoints.indices.foldLeft(Cutting.Start)((state, index) =>
+      state.next(index, codePoints(index))
+    )
+    if codePoints.isEmpty then Vector.empty
+    else end.runs :+ ScriptRun(end.start, codePoints.size, tagOf(end.script))
+
+  /** The brackets and quotes the JDK pairs, opening and closing. */
+  private val Pairs: Vector[Pair] =
+    Vector(
+      "()",
+      "<>",
+      "[]",
+      "{}",
+      "«»",
+      "‘’",
+      "“”",
+      "‹›",
+      "〈〉",
+      "《》",
+      "「」",
+      "『』",
+      "【】",
+      "〔〕",
+      "〖〗",
+      "〘〙",
+      "〚〛"
+    )
+      .map(chars => Pair(chars.codePointAt(0), chars.codePointBefore(chars.length)))
+
+  private final case class Pair(open: Int, close: Int)
+
+  /** An opening bracket or quote not yet closed: which pair, and the script of its run. */
+  private final case class Opened(pair: Int, script: Option[UnicodeScript])
+
+  private def scriptOf(codePoint: Int): Option[UnicodeScript] =
+    Option(UnicodeScript.of(codePoint)).filterNot(NoScript)
+
+  private def tagOf(script: Option[UnicodeScript]): String =
+    script.flatMap(Tags.get).getOrElse(Default)
+
+  /** The runs cut so far, the run going on (its start and its script once a letter gave one) and
+    * the opening brackets not yet closed, the latest first.
+    */
+  private final case class Cutting(
+      runs: Vector[ScriptRun],
+      start: Int,
+      script: Option[UnicodeScript],
+      opened: List[Opened]
+  ):
+
+    @tailrec def next(index: Int, codePoint: Int): Cutting =
+      val opening = Pairs.indexWhere(_.open == codePoint)
+      val closing = Pairs.indexWhere(_.close == codePoint)
+      val stack =
+        if opening >= 0 then Opened(opening, script) :: opened
+        else if closing >= 0 then opened.dropWhile(_.pair != closing)
+        else opened
+      val own =
+        if closing >= 0 then stack.headOption.fold(scriptOf(codePoint))(_.script)
+        else scriptOf(codePoint)
+      if script.isEmpty || own.isEmpty || script == own then
+        val known =
+          if script.isEmpty && own.isDefined then
+            stack.map(entry => if entry.script.isEmpty then entry.copy(script = own) else entry)
+          else stack
+        copy(
+          script = script.orElse(own),
+          opened = if closing >= 0 && known.nonEmpty then known.tail else known
+        )
+      else
+        val popped = if closing >= 0 && stack.nonEmpty then stack.tail else stack
+        Cutting(runs :+ ScriptRun(start, index, tagOf(script)), index, None, popped)
+          .next(index, codePoint)
+
+  private object Cutting:
+    val Start: Cutting = Cutting(Vector.empty, 0, None, Nil)

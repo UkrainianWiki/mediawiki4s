@@ -12,6 +12,7 @@ class FontMeasureSpec extends AnyFlatSpec with Matchers:
   // Whole, half and fitted sizes; a fitted size has as many decimals as a card's font-size.
   private val CardSizes = Vector(12.0, 13.5, 22.18, 24.0, 31.337, 57.97, 60.0)
   private val Shown = 20
+  private val EmSize = 1000.0
 
   "width" should "equal the JDK's layout for every line of the corpus at the em size" in {
     val fonts = TestFonts.require()
@@ -41,6 +42,56 @@ class FontMeasureSpec extends AnyFlatSpec with Matchers:
       withClue(s"${face.family} ${face.weight.toString} at $size, ${wrong.size} lines: ")(
         wrong.take(Shown) shouldBe empty
       )
+  }
+
+  it should "measure every character of the Basic Multilingual Plane as the JDK does, but those left out" in {
+    // The shaping FontMeasure does not follow (Shaping): each range differs from the JDK in some face.
+    val decomposed = Vector(
+      0x013f to 0x0140,
+      0x0149 to 0x0149,
+      0x01c4 to 0x01c4,
+      0x01c6 to 0x01cc,
+      0x01f1 to 0x01f1,
+      0x01f3 to 0x01f3,
+      0x0340 to 0x0341,
+      0x0343 to 0x0344,
+      0x0374 to 0x0374,
+      0x037e to 0x037e,
+      0x0385 to 0x0385,
+      0x0387 to 0x0387,
+      0x038f to 0x038f,
+      0x0476 to 0x0477,
+      0x1f68 to 0x1f68,
+      0x1f6a to 0x1f6a,
+      0x1f6c to 0x1f6c,
+      0x1fed to 0x1fef,
+      0x1ffa to 0x1ffb,
+      0x1ffd to 0x1ffd,
+      0x219a to 0x219b,
+      0x21ae to 0x21ae,
+      0x2249 to 0x2249,
+      0x2260 to 0x2260,
+      0x226e to 0x2271,
+      0xfb01 to 0xfb02
+    )
+    val otherScripts = Vector(0x0e33 to 0x0e33, 0x0eb3 to 0x0eb3, 0x17b6 to 0x17d3)
+    val leftOut = (decomposed ++ otherScripts).flatten.toSet
+    val fonts = TestFonts.require()
+    val mine = FontMeasure(fonts)
+    val awt = AwtMeasure(fonts)
+    val characters = ((0x20 to 0xffff) ++ (0x1d173 to 0x1d17a) ++ (0xe0000 to 0xe0fff))
+      .filter(codePoint =>
+        !(Character.MIN_SURROGATE.toInt to Character.MAX_SURROGATE.toInt).contains(codePoint) &&
+          Character.getType(codePoint) != Character.CONTROL
+      )
+    val wrong = fonts.keySet.flatMap { face =>
+      characters.filter { codePoint =>
+        val text = String(Character.toChars(codePoint))
+        mine.width(text, face, EmSize) != awt.width(text, face, EmSize)
+      }
+    }
+    (wrong -- leftOut).toVector.sorted.map(Integer.toHexString) shouldBe empty
+    (leftOut -- wrong).toVector.sorted.map(Integer.toHexString) shouldBe empty
   }
 
   it should "not kern across a change of script" in {

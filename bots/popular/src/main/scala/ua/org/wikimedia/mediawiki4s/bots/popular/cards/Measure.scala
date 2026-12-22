@@ -49,33 +49,101 @@ private final case class FontMetrics(
   /** The text's width at the size, in pixels, as the JDK lays it out: the size is a `Float`; the
     * scaler takes it in 26.6 fixed point, truncated, and gives each advance in 16.16, rounded
     * (FreeType's `FT_DivFix` and `FT_MulDiv`); the shaper scales a kerning value by the size in
-    * 16.16, truncated, and rounds (HarfBuzz's `em_mult`); the glyphs' positions add up as `Float`s.
+    * 16.16, truncated, and rounds (HarfBuzz's `em_mult`); the shaper lays out each script run
+    * alone, its glyphs' positions adding up as `Float`s from 0, and the runs' widths add up as
+    * `Float`s too.
     */
   def width(text: String, size: Double): Double =
-    val sizeF = size.toFloat
-    val scalerSize = math.floor(sizeF.toDouble * FontMetrics.Fixed26Dot6).toLong
-    val scale = ((scalerSize << FontMetrics.FixedBits) + FontMetrics.half(unitsPerEm)) / unitsPerEm
-    val shaperSize = math.floor(sizeF.toDouble * FontMetrics.Fixed16Dot16).toLong
-    val kernScale = (shaperSize << FontMetrics.FixedBits) / unitsPerEm
+    val scaling = Scaling(size.toFloat, unitsPerEm)
     val codePoints = text.codePoints.toArray.toVector
-    val glyphs = codePoints.map(cmap.getGlyphId)
-    val deltas = kerning.deltas(glyphs, ScriptRuns.tags(codePoints))
-    glyphs
-      .zip(deltas)
-      .foldLeft(0f) { (position, glyphAndDelta) =>
-        val (glyph, delta) = glyphAndDelta
-        val advance =
-          (advances.getAdvanceWidth(glyph).toLong * scale + FontMetrics.half(
-            FontMetrics.Fixed26Dot6
-          )) /
-            FontMetrics.Fixed26Dot6
-        val kern =
-          (delta.toLong * kernScale + FontMetrics.half(
-            FontMetrics.Fixed16Dot16
-          )) >> FontMetrics.FixedBits
-        position + (advance + kern).toFloat / FontMetrics.Fixed16Dot16
+    ScriptRuns
+      .runs(codePoints)
+      .foldLeft(0f) { (total, run) =>
+        val glyphs = codePoints.slice(run.start, run.end).map(shaped(_, scaling))
+        val deltas = kerning.deltas(glyphs.map(_.glyph), run.tag)
+        total + glyphs.zip(deltas).foldLeft(0f) { (position, glyphAndDelta) =>
+          val (glyph, delta) = glyphAndDelta
+          position + (glyph.advance + scaling.kern(delta)).toFloat / FontMetrics.Fixed16Dot16
+        }
       }
       .toDouble
+
+  /** The glyph a character is drawn with and its advance in 16.16 ([[Shaping]]). */
+  private def shaped(codePoint: Int, scaling: Scaling): Shaped =
+    Shaping.kindOf(codePoint) match
+      case Shaping.Kind.Ignorable => Shaped(Kerning.Ignorable, 0)
+      case Shaping.Kind.Invisible => Shaped(Kerning.Invisible, 0)
+      case Shaping.Kind.Drawn     =>
+        val glyph = cmap.getGlyphId(codePoint)
+        if glyph != FontMetrics.MissingGlyph then drawn(glyph, scaling)
+        else if Shaping.invisibleWhenMissing(codePoint) then Shaped(Kerning.Invisible, 0)
+        else substitute(codePoint, scaling).getOrElse(drawn(glyph, scaling))
+
+  private def drawn(glyph: Int, scaling: Scaling): Shaped =
+    Shaped(glyph, scaling.advance(advances.getAdvanceWidth(glyph)))
+
+  private def glyphOf(codePoint: Int): Option[Int] =
+    Option(cmap.getGlyphId(codePoint)).filter(_ != FontMetrics.MissingGlyph)
+
+  /** A space the font lacks, drawn with the space's glyph at HarfBuzz's width for it, or the
+    * non-breaking hyphen drawn with the hyphen's glyph.
+    */
+  private def substitute(codePoint: Int, scaling: Scaling): Option[Shaped] =
+    val space = glyphOf(' ').flatMap(glyph =>
+      Shaping.SpaceFallbacks.get(codePoint).map { width =>
+        val spaceAdvance = drawn(glyph, scaling).advance
+        def advanceOfFirst(chars: Seq[Char]) =
+          chars.iterator
+            .flatMap(glyphOf(_))
+            .nextOption()
+            .fold(spaceAdvance)(drawn(_, scaling).advance)
+        Shaped(
+          glyph,
+          width match
+            case Shaping.SpaceWidth.EmPart(parts) =>
+              (scaling.shaperSize + FontMetrics.half(parts)) / parts
+            case Shaping.SpaceWidth.MathSpace =>
+              scaling.shaperSize * Shaping.MathSpaceEighteenths / Shaping.Eighteenths
+            case Shaping.SpaceWidth.Figure      => advanceOfFirst('0' to '9')
+            case Shaping.SpaceWidth.Punctuation => advanceOfFirst(Vector('.', ','))
+            case Shaping.SpaceWidth.Narrow      => FontMetrics.half(spaceAdvance)
+            case Shaping.SpaceWidth.Space       => spaceAdvance
+        )
+      }
+    )
+    space.orElse(
+      Option
+        .when(codePoint == Shaping.NonBreakingHyphen)(glyphOf(Shaping.Hyphen))
+        .flatten
+        .map(drawn(_, scaling))
+    )
+
+/** A glyph to draw and its advance in 16.16 pixels. */
+private final case class Shaped(glyph: Int, advance: Long)
+
+/** The fixed-point scales of one size: the scaler's, for advances, and the shaper's, for kerning
+  * and for the spaces it makes up.
+  */
+private final case class Scaling(scale: Long, shaperSize: Long, kernScale: Long):
+
+  /** An advance in font units, in 16.16 pixels. */
+  def advance(units: Int): Long =
+    (units.toLong * scale + FontMetrics.half(FontMetrics.Fixed26Dot6)) / FontMetrics.Fixed26Dot6
+
+  /** A kerning value in font units, in 16.16 pixels. */
+  def kern(delta: Int): Long =
+    (delta.toLong * kernScale + FontMetrics.half(FontMetrics.Fixed16Dot16)) >> FontMetrics.FixedBits
+
+private object Scaling:
+
+  def apply(size: Float, unitsPerEm: Int): Scaling =
+    val scalerSize = math.floor(size.toDouble * FontMetrics.Fixed26Dot6).toLong
+    val shaperSize = math.floor(size.toDouble * FontMetrics.Fixed16Dot16).toLong
+    Scaling(
+      ((scalerSize << FontMetrics.FixedBits) + FontMetrics.half(unitsPerEm)) / unitsPerEm,
+      shaperSize,
+      (shaperSize << FontMetrics.FixedBits) / unitsPerEm
+    )
 
 private object FontMetrics:
 
@@ -85,6 +153,9 @@ private object FontMetrics:
 
   /** 26.6 fixed point, FreeType's sizes: one in it. */
   private[cards] val Fixed26Dot6: Long = 64
+
+  /** The glyph a font's `cmap` gives a character it lacks. */
+  private[cards] val MissingGlyph = 0
 
   /** Half of a divisor, added before dividing to round to the nearest. */
   private[cards] def half(divisor: Long): Long = divisor >> 1

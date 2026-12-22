@@ -12,18 +12,14 @@ import scala.annotation.tailrec
   */
 final class Kerning private (byScript: Map[String, Vector[Lookup]], marks: Set[Int]):
 
-  /** What each glyph's advance gains, in the font's units: each run of one script tag gets its
-    * script's lookups, in order, each a pass over the run where the first subtable that holds a
-    * pair adjusts it; no pair is kerned across a change of tag.
+  /** What each glyph of one script run gains, in the font's units: the run's script's lookups, in
+    * order, each a pass where the first subtable that holds a pair adjusts it. A run is kerned
+    * alone, so no pair crosses a change of script ([[ScriptRuns]]).
     */
-  def deltas(glyphs: Vector[Int], tags: Vector[String]): Vector[Int] =
-    Kerning
-      .runs(tags)
-      .foldLeft(Vector.fill(glyphs.size)(0)) { (sums, run) =>
-        lookupsOf(tags(run.start)).foldLeft(sums)((done, lookup) =>
-          Kerning.pass(glyphs, run, lookup, marks, done)
-        )
-      }
+  def deltas(glyphs: Vector[Int], tag: String): Vector[Int] =
+    lookupsOf(tag).foldLeft(Vector.fill(glyphs.size)(0))((done, lookup) =>
+      Kerning.pass(glyphs, lookup, marks, done)
+    )
 
   /** The script's own lookups, else those a font gives every script, as HarfBuzz falls back. */
   private def lookupsOf(tag: String): Vector[Lookup] =
@@ -36,6 +32,14 @@ object Kerning:
 
   /** No kerning: a font without a GPOS table or without a `kern` feature. */
   val Empty: Kerning = Kerning(Map.empty, Set.empty)
+
+  /** The glyph of a character drawn with no width that a pair is looked for across, as HarfBuzz
+    * passes over a default ignorable; no font has it.
+    */
+  val Ignorable: Int = -1
+
+  /** The glyph of a character drawn with no width that stops a pair; no font has it. */
+  val Invisible: Int = -2
 
   private val FallbackScripts = Vector(ScriptRuns.Default, "dflt", "latn")
   private val KernFeature = "kern"
@@ -232,23 +236,20 @@ object Kerning:
           .toMap
       case _ => Map.empty
 
-  /** The runs of equal tags, as index ranges. */
-  private def runs(tags: Vector[String]): Vector[Range] =
-    val starts = tags.indices.filter(index => index == 0 || tags(index) != tags(index - 1)).toVector
-    starts.zip(starts.drop(1) :+ tags.size).map((start, end) => start until end)
-
   /** One lookup's pass over a run: a pair whose second glyph its record takes up is not the start
-    * of the next pair, and a lookup that ignores marks pairs the glyphs on either side of them.
+    * of the next pair, an ignorable is passed over, and a lookup that ignores marks pairs the
+    * glyphs on either side of them.
     */
   private def pass(
       glyphs: Vector[Int],
-      run: Range,
       lookup: Lookup,
       marks: Set[Int],
       sums: Vector[Int]
   ): Vector[Int] =
     def next(index: Int): Option[Int] =
-      (index until run.end).find(at => !(lookup.ignoresMarks && marks(glyphs(at))))
+      (index until glyphs.size).find(at =>
+        glyphs(at) != Ignorable && !(lookup.ignoresMarks && marks(glyphs(at)))
+      )
     @tailrec def from(first: Option[Int], done: Vector[Int]): Vector[Int] =
       first.flatMap(at => next(at + 1).map(at -> _)) match
         case None               => done
@@ -262,7 +263,7 @@ object Kerning:
                   .updated(second, done(second) + pair.second)
               )
             case None => from(Some(second), done)
-    from(next(run.start), sums)
+    from(next(0), sums)
 
   /** The table's bytes, read big-endian as OpenType writes them. */
   private final case class Table(buffer: ByteBuffer):
