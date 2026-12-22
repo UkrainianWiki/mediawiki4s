@@ -3,7 +3,7 @@
 
 | Set | Snapshot of | MediaWiki | Modules reachable | With generated parameters | Typed responses |
 |---|---|---|---|---|---|
-| core | stock-container | 1.47.1 | 123 | 115 | 37 |
+| core | stock-container | 1.47.1 | 123 | 115 | 38 |
 | wikibase | www.wikidata.org | 1.48.0-wmf.8 | 44 | 35 | 2 |
 | wikimedia | commons.wikimedia.org | 1.48.0-wmf.8 | 28 | 28 | 7 |
 
@@ -25,6 +25,7 @@ Reachable: every module of the set can be called through `wiki.request`. With ge
 | `purge` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Purge.scala` |
 | `query+alldeletedrevisions` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllDeletedRevisions.scala` |
 | `query+allpages` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllPages.scala` |
+| `query+allredirects` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllRedirects.scala` |
 | `query+allrevisions` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllRevisions.scala` |
 | `query+allusers` | selected | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/AllUsers.scala` |
 | `query+backlinks` | fixed | `core/src/main/scala/ua/org/wikimedia/mediawiki4s/modules/Backlinks.scala` |
