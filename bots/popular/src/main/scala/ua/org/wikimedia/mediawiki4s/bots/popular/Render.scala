@@ -1,15 +1,18 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Review, Reviewed}
+
 /** The list and the notes to it as text. */
 object Render:
 
   private val Percent = 100
   private val SmallGap = 0.01
 
-  def list(ranking: Ranking, format: Format, labels: Labels): String =
-    val rows = ranking.rows.zipWithIndex.map((row, index) => (index + 1, row))
+  /** The list, numbered from 1, in `format`. */
+  def list(list: Vector[Ranked], format: Format, labels: Labels, flag: MobileFlag): String =
+    val rows = list.zipWithIndex.map((row, index) => (index + 1, row))
     val lines = format match
-      case Format.Text => text(rows)
+      case Format.Text => text(rows, flag)
       case Format.Tsv  => tsv(rows)
       case Format.Wiki => wiki(rows, labels)
     lines.mkString("", "\n", "\n")
@@ -20,12 +23,12 @@ object Render:
   private def share(row: Ranked): String =
     s"${math.round(row.views.mobileShare * Percent).toString}%"
 
-  private def text(rows: Vector[(Int, Ranked)]): Vector[String] =
+  private def text(rows: Vector[(Int, Ranked)], flag: MobileFlag): Vector[String] =
     val header = Vector("#", "readers") ++ Option.when(hasAll(rows))("all") ++
       Vector("mobile", "article")
     val cells = rows.map((rank, row) =>
       Vector(rank.toString, row.views.total.toString) ++ row.allTraffic.map(_.toString) ++
-        Vector(share(row) + (if row.isLopsided then " ?" else ""), row.article.title)
+        Vector(share(row) + (if flag.flags(row.views) then " ?" else ""), row.article.title)
     )
     val table = header +: cells
     val widths = header.indices.map(column => table.map(_(column).length).max)
@@ -73,23 +76,28 @@ object Render:
       s"check: $both, less than 1% apart (a dump that was made again differs a little)"
     else s"WARNING: $both; the list may be incomplete"
 
-  /** What a person must know about the list, a line each. */
-  def notes(report: Report): Vector[String] =
-    val ranking = report.ranking
+  /** What a person must know about the list, a line each: the period, the check of the totals, the
+    * articles to look at, what was left out and why, and what the review did.
+    */
+  def notes(
+      report: Report,
+      reviewed: Reviewed,
+      selection: Selection,
+      flag: MobileFlag
+  ): Vector[String] =
     val period =
       s"${report.wiki}, ${report.from.toString} to ${report.to.toString}: " +
-        s"${ranking.rows.size.toString} articles, ranked by readers' views"
+        s"${reviewed.list.size.toString} articles, ranked by readers' views"
     val check = totals(report.dumpTotal, report.apiTotal)
-    val lopsided = ranking.rows
-      .filter(_.isLopsided)
+    val lopsided = reviewed.list
+      .filter(row => flag.flags(row.views))
       .map(row => s"look at: ${row.article.title} (${share(row)} mobile), perhaps not readers")
-    val leftOut = ranking.leftOut.map { out =>
-      val why = out.reason match
-        case Reason.Excluded(text) => s"excluded: $text"
-        case Reason.Deleted        => "deleted since"
-      s"left out: ${out.title}, ${out.views.toString} views, $why"
-    }
-    val unused = ranking.unusedExclusions.map(title =>
-      s"exclusion not used: $title (misspelt, or read too little)"
-    )
-    Vector(period, check) ++ lopsided ++ leftOut ++ unused
+    val leftOut = (reviewed.leftOut ++ report.ranking.deleted)
+      .sortBy(out => (-out.views, out.title))
+      .map { out =>
+        val why = out.reason match
+          case Reason.Excluded(text) => s"excluded: $text"
+          case Reason.Deleted        => "deleted since"
+        s"left out: ${out.title}, ${out.views.toString} views, $why"
+      }
+    Vector(period, check) ++ lopsided ++ leftOut ++ Review.notes(reviewed, selection)

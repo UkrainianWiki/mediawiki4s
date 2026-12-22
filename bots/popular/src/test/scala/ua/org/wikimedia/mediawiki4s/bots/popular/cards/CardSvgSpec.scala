@@ -21,7 +21,8 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
       Vector.tabulate(rows)(i =>
         CardRow(i + 1, if i == 0 then first else s"Стаття ${i + 1}", 1000000L - i * 90000L)
       ),
-      Look.All.flatMap(_.logoFiles).map(_ -> logo).toMap
+      Look.All.flatMap(_.logoFiles).map(_ -> logo).toMap,
+      CardSvg.DefaultRows
     )
 
   private def parsed(svg: String): Document =
@@ -179,7 +180,8 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
       Vector.tabulate(10)(i =>
         CardRow(i + 1, s"Дуже довга назва статті номер ${i + 1}", 1000L - i)
       ),
-      Map.empty
+      Map.empty,
+      CardSvg.DefaultRows
     )
     for look <- Look.All; shape <- Shape.values do
       val document = parsed(CardSvg.render(long, look, shape, FixedMeasure))
@@ -204,9 +206,41 @@ class CardSvgSpec extends AnyFlatSpec with Matchers:
     val long = Card(
       text,
       Vector.tabulate(10)(i => CardRow(i + 1, "Назва" + " довга" * (i / 2 + 1), 1000L - i * 90)),
-      Map.empty
+      Map.empty,
+      CardSvg.DefaultRows
     )
     for look <- Look.All do CardSvg.cut(long, look, Shape.Story, FixedMeasure) shouldBe empty
+  }
+
+  "a card of fewer rows" should "keep the sizes of the default, so its texts stay inside" in {
+    for n <- 1 until CardSvg.DefaultRows; shape <- Shape.values do
+      withClue(s"$shape, ${n.toString} rows: ") {
+        CardSvg.smallestText(shape, n) shouldBe CardSvg.smallestText(shape, CardSvg.DefaultRows)
+      }
+  }
+
+  "RowRange" should "keep every text of a row legible on both shapes, and end where it stops" in {
+    CardSvg.RowRange.start shouldBe 1
+    CardSvg.RowRange.contains(CardSvg.DefaultRows) shouldBe true
+    for n <- CardSvg.RowRange; shape <- Shape.values do
+      withClue(s"${shape.toString} with ${n.toString} rows: ") {
+        CardSvg.smallestText(shape, n) should be >= CardSvg.MinTextSize
+      }
+    Shape.values.map(CardSvg.smallestText(_, CardSvg.RowRange.end + 1)).min should be <
+      CardSvg.MinTextSize
+  }
+
+  "render" should "draw the rows there are at the pitch of the card's rows" in {
+    val most = CardSvg.RowRange.end
+    def rows(n: Int) = Card(text, card(n).rows, Map.empty, most)
+    for look <- Look.All; shape <- Shape.values do
+      val few = parsed(CardSvg.render(rows(3), look, shape, FixedMeasure))
+      val full = parsed(CardSvg.render(rows(most), look, shape, FixedMeasure))
+      byId(few, "#bar.3") shouldBe defined
+      byId(few, "#bar.4") shouldBe None
+      byId(full, s"#bar.${most.toString}") shouldBe defined
+      number(byId(few, "#bar.1").get, "height") shouldBe number(byId(full, "#bar.1").get, "height")
+      number(byId(few, "#bar.2").get, "y") shouldBe number(byId(full, "#bar.2").get, "y")
   }
 
   "cut" should "name the names a card had to cut" in {

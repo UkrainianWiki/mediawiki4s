@@ -26,23 +26,26 @@ class CardsSpec extends AnyFlatSpec with Matchers:
         Vector.tabulate(rows)(i =>
           Ranked(Article(i + 1L, s"Стаття ${i + 1}"), Views(1000L - i, 2000L - i), None)
         ),
-        Vector.empty,
         Vector.empty
       ),
       1,
       1
     )
 
+  private def rows(count: Int) = report(count).ranking.rows
+
   private def fonts =
     assume(SystemFont.bytes.isDefined, "no TrueType font on this host")
     Fonts.All.map(_.face -> SystemFont.bytes.get).toMap
 
   private def names(rows: Int) =
-    Vector.tabulate(math.min(rows, CardSvg.CardRows))(i => s"Назва ${i + 1}")
+    Vector.tabulate(math.min(rows, CardSvg.DefaultRows))(i => s"Назва ${i + 1}")
 
   "write" should "write the four cards and the sheet" in {
     val folder = Files.createTempDirectory("cards")
-    val written = Cards.write(folder, report(12), names(12), text, Map.empty, fonts, None).files
+    val written = Cards
+      .write(folder, rows(12), names(12), text, Map.empty, fonts, None, CardSvg.DefaultRows)
+      .files
     written.map(_.getFileName.toString).toSet shouldBe
       Set("blue-square.svg", "blue-story.svg", "codex-square.svg", "codex-story.svg", "cards.csv")
     written.filter(_.toString.endsWith(".svg")).foreach { file =>
@@ -51,13 +54,19 @@ class CardsSpec extends AnyFlatSpec with Matchers:
         .parse(ByteArrayInputStream(Files.readAllBytes(file)))
     }
     val sheet = String(Files.readAllBytes(folder.resolve("cards.csv")), UTF_8)
-    sheet.split("\r\n").length shouldBe 1 + CardSvg.CardRows
+    sheet.split("\r\n").length shouldBe 1 + CardSvg.DefaultRows
     sheet should include("Назва 1")
+  }
+
+  it should "write as many rows as the card holds" in {
+    val folder = Files.createTempDirectory("cards")
+    Cards.write(folder, rows(12), names(12).take(5), text, Map.empty, fonts, None, 5)
+    String(Files.readAllBytes(folder.resolve("cards.csv")), UTF_8).split("\r\n").length shouldBe 6
   }
 
   it should "write the rows there are" in {
     val folder = Files.createTempDirectory("cards")
-    Cards.write(folder, report(3), names(3), text, Map.empty, fonts, Some(500))
+    Cards.write(folder, rows(3), names(3), text, Map.empty, fonts, Some(500), CardSvg.DefaultRows)
     String(Files.readAllBytes(folder.resolve("cards.csv")), UTF_8)
       .split("\r\n")
       .toVector
@@ -68,18 +77,29 @@ class CardsSpec extends AnyFlatSpec with Matchers:
     val folder = Files.createTempDirectory("cards")
     val long = "Дуже довга назва " * 10
     Cards
-      .write(folder, report(3), Vector(long, "Б", "В"), text, Map.empty, fonts, None)
+      .write(
+        folder,
+        rows(3),
+        Vector(long, "Б", "В"),
+        text,
+        Map.empty,
+        fonts,
+        None,
+        CardSvg.DefaultRows
+      )
       .cut shouldBe
       Vector(long)
   }
 
   "skipped" should "say why an empty list has no cards" in {
-    Cards.skipped(report(0)) shouldBe Some("no articles: no cards written")
-    Cards.skipped(report(1)) shouldBe None
+    Cards.skipped(rows(0)) shouldBe Some("no articles: no cards written")
+    Cards.skipped(rows(1)) shouldBe None
   }
 
   "write" should "write nothing for an empty list" in {
     val folder = Files.createTempDirectory("cards")
-    Cards.write(folder, report(0), Vector.empty, text, Map.empty, fonts, None).files shouldBe empty
+    Cards
+      .write(folder, rows(0), Vector.empty, text, Map.empty, fonts, None, CardSvg.DefaultRows)
+      .files shouldBe empty
     Files.list(folder).count shouldBe 0
   }

@@ -7,7 +7,16 @@ final case class CardRow(rank: Int, name: String, views: Long)
 final case class Logo(png: Array[Byte], width: Int, height: Int)
 
 /** What a card shows; `logos` by their file names on Commons, each look taking its own. */
-final case class Card(text: CardText, rows: Vector[CardRow], logos: Map[String, Logo])
+/** A card's texts, its rows and its logos; `slots` is how many rows it is laid out for, the bars'
+  * pitch, so a short list keeps the card's look. Fewer slots than [[CardSvg.DefaultRows]] keep the
+  * default's pitch, the rows from the top.
+  */
+final case class Card(
+    text: CardText,
+    rows: Vector[CardRow],
+    logos: Map[String, Logo],
+    slots: Int
+)
 
 /** A card as SVG: the title and the period, a bar per article whose length follows its views, the
   * logos and the footer. Every layer a person may fill from a sheet has an id in Google Sheets
@@ -15,8 +24,17 @@ final case class Card(text: CardText, rows: Vector[CardRow], logos: Map[String, 
   */
 object CardSvg:
 
-  /** The articles a card holds at most. */
-  val CardRows: Int = 10
+  /** The rows a card is laid out for unless a person asks for another count. */
+  val DefaultRows: Int = 10
+
+  /** The least size, in pixels, a text of a row may be set in: a name shrunk to its smallest. */
+  val MinTextSize: Double = 12.0
+
+  /** The counts of rows whose every text stays at least [[MinTextSize]] on both shapes
+    * ([[smallestText]]): measured with the layout's shares, the square's names, shrunk to 75% of
+    * the bars' text, end it.
+    */
+  val RowRange: Range = 1 to 13
 
   private val Margin = 64.0
   private val StoryMargin = 72.0
@@ -31,7 +49,6 @@ object CardSvg:
   private val GridOpacity = 0.06
   private val GridColour = "#ffffff"
   private val Ellipsis = "…"
-  private val WidestRank = "10"
 
   /** Where the parts of a card go on a shape. */
   private final case class Geometry(
@@ -140,10 +157,11 @@ object CardSvg:
       textSize: Double,
       padding: Double,
       offset: Double,
-      names: Option[Double]
+      names: Option[Double],
+      widestRank: String
   ):
     def rankSlot(look: Look, measure: Measure): Double =
-      measure.width(WidestRank, look.bold, textSize) + textSize * FixedGap
+      measure.width(widestRank, look.bold, textSize) + textSize * FixedGap
 
   private val FixedGap = 0.6
 
@@ -155,34 +173,52 @@ object CardSvg:
   private val BarUnderName = 0.45
   private val NameLead = 1.35
 
-  private def bars(shape: Shape): Bars =
+  private def bars(shape: Shape, slots: Int): Bars =
     val g = geometry(shape)
-    val pitch = (g.rowsBottom - g.rowsTop) / CardRows
+    // Fewer rows than the default keep its sizes: larger texts would leave the card.
+    val pitch = (g.rowsBottom - g.rowsTop) / math.max(slots, DefaultRows)
+    val widest = slots.toString
     if g.namesAbove then
       val nameSize = pitch * NameShare
       val height = pitch * BarUnderName
-      Bars(height, pitch, height * TextShare, height / Sides, nameSize * NameLead, Some(nameSize))
+      Bars(
+        height,
+        pitch,
+        height * TextShare,
+        height / Sides,
+        nameSize * NameLead,
+        Some(nameSize),
+        widest
+      )
     else
       val height = pitch * BarShare
-      Bars(height, pitch, height * TextShare, height / Sides, 0, None)
+      Bars(height, pitch, height * TextShare, height / Sides, 0, None, widest)
+
+  /** The least size a text of a row is set in on `shape` with `slots` rows: the rank and the views,
+    * or a name shrunk to its smallest (from the bars' text on the square, from its own size above
+    * the bar on the story).
+    */
+  private[cards] def smallestText(shape: Shape, slots: Int): Double =
+    val b = bars(shape, slots)
+    math.min(b.textSize, b.names.getOrElse(b.textSize) * SmallestShare)
 
   /** Each row's shortest bar, with its name as long as the widest bar lets it be. */
   private def rowTexts(card: Card, look: Look, shape: Shape, measure: Measure): Vector[RowText] =
     val g = geometry(shape)
-    card.rows.map(row => rowText(row, card.text, g.barArea, look, shape, measure))
+    card.rows.map(row => rowText(row, card, g.barArea, look, shape, measure))
 
   /** A row's texts set in a bar `width` long. */
   private def rowText(
       row: CardRow,
-      text: CardText,
+      card: Card,
       width: Double,
       look: Look,
       shape: Shape,
       measure: Measure
   ): RowText =
-    val b = bars(shape)
+    val b = bars(shape, card.slots)
     val slot = b.rankSlot(look, measure)
-    val views = text.views(row.views)
+    val views = card.text.views(row.views)
     val viewsWidth = measure.width(views, look.regular, b.textSize)
     val frame = Sides * b.padding + slot + b.textSize + viewsWidth
     b.names match
@@ -217,9 +253,9 @@ object CardSvg:
     val widths = barWidths(card.rows, geometry(shape).barArea, minimums(card, look, shape, measure))
     card.rows
       .zip(widths)
-      .map((row, width) => (rowText(row, card.text, width, look, shape, measure), width))
+      .map((row, width) => (rowText(row, card, width, look, shape, measure), width))
 
-  /** The names a card shows cut, to be given shorter (`--names`). */
+  /** The names a card shows cut, to be given shorter (the review table's `card_name`). */
   def cut(card: Card, look: Look, shape: Shape, measure: Measure): Vector[String] =
     card.rows.zip(laidOut(card, look, shape, measure)).collect {
       case (row, (text, _)) if words(text.lines.mkString(" ")) != words(row.name) => row.name
@@ -287,7 +323,7 @@ object CardSvg:
 
   def render(card: Card, look: Look, shape: Shape, measure: Measure): String =
     val g = geometry(shape)
-    val b = bars(shape)
+    val b = bars(shape, card.slots)
     val (texts, widths) = laidOut(card, look, shape, measure).unzip
     val textWidth = shape.width - Sides * g.margin
     val title =

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.nio.file.Path
+import java.io.IOException
+import java.nio.file.{Files, Path}
 import java.time.LocalDate
 
 import scala.util.Try
@@ -8,7 +9,7 @@ import scala.util.Try
 import cats.data.{Validated, ValidatedNel}
 import cats.syntax.all.*
 import com.monovore.decline.{Command, Opts}
-import ua.org.wikimedia.mediawiki4s.bots.popular.cards.Cards
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{CardSvg, Cards}
 import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, Dumps}
 
 /** How the list is written. */
@@ -19,22 +20,29 @@ enum Format:
   *
   * @param folder
   *   where the four SVG cards and the sheet go
-  * @param names
-  *   a file of display names: a title, a tab, the name
   * @param barWidth
   *   the longest bar of the Figma template the sheet fills, in pixels; the square card's when
   *   `None`
+  * @param rows
+  *   the rows a card holds, one of [[CardSvg.RowRange]]
   */
-final case class CardOptions(folder: Path, names: Option[Path], barWidth: Option[Int])
+final case class CardOptions(folder: Path, barWidth: Option[Int], rows: Int)
 
 /** What was asked for on the command line.
   *
   * @param wiki
   *   the wiki as the dumps name it: its language code and project, `{language}.{project}`
-  * @param exclusions
-  *   a file of titles to leave out, beside the wiki's own list
-  * @param wikiExclusions
-  *   whether the list kept for the wiki in the bot's resources applies
+  * @param selection
+  *   the articles of the published list
+  * @param spare
+  *   the articles counted beyond `--top`, to fill the places of those the review leaves out; 0 with
+  *   `--min-views`
+  * @param review
+  *   the review table to apply: what to leave out, and the cards' names
+  * @param reviewOut
+  *   where the review table is written, filled with this count
+  * @param flag
+  *   the mobile shares that mark an article for a person to look at
   * @param out
   *   where the list goes; the standard output when `None`
   * @param connections
@@ -47,18 +55,25 @@ final case class Options(
     from: LocalDate,
     to: LocalDate,
     selection: Selection,
+    spare: Int,
     allTraffic: Boolean,
-    exclusions: Option[Path],
-    wikiExclusions: Boolean,
+    review: Option[Path],
+    reviewOut: Option[Path],
+    flag: MobileFlag,
     format: Format,
     out: Option[Path],
     cache: Path,
     connections: Int,
     cards: Option[CardOptions]
-)
+):
+  /** The articles to count: the list's and the spare ones. */
+  def counted: Selection = selection match
+    case Selection.Top(count) => Selection.Top(count + spare)
+    case atLeast              => atLeast
 
 object Options:
   private val DefaultTop = 50
+  private val DefaultSpare = 50
   private val December = 12
 
   /** Asked for anywhere, the help is the answer: decline adds the line's other errors to it. */
@@ -83,16 +98,17 @@ object Options:
       (
         wiki,
         period(today),
-        selection,
+        selectionAndSpare,
         Opts
           .flag("all-traffic", "also count views by crawlers and scripts (REST API, slower)")
           .orFalse,
         Opts
-          .option[Path]("exclude", "file of titles to leave out: title, a tab, the reason")
+          .option[Path]("review", "the review table: what to leave out, the cards' names")
           .orNone,
         Opts
-          .flag("no-default-exclusions", "leave out the list of titles kept for the wiki")
-          .orTrue,
+          .option[Path]("review-out", "write the review table, filled with this count, here")
+          .orNone,
+        flag,
         format,
         Opts.option[Path]("out", "write the list to this file").orNone,
         Opts
@@ -104,10 +120,11 @@ object Options:
         case (
               wiki,
               (from, to),
-              selection,
+              (selection, spare),
               all,
-              exclude,
-              kept,
+              review,
+              reviewOut,
+              flag,
               format,
               out,
               cache,
@@ -119,32 +136,59 @@ object Options:
             from,
             to,
             selection,
+            spare,
             all,
-            exclude,
-            kept,
+            review,
+            reviewOut,
+            flag,
             format,
             out,
             cache,
             connections,
             cards
           )
-      }.validate("--out is one of the files --cards writes: give the list another place")(
-        listApart
-      )
+      }.validate(
+        "--out, --review-out and the cards' files are all different, and --review is none of " +
+          "them but --review-out: give each its place"
+      )(
+        filesApart
+      ).validate("--card-rows is at most --top")(rowsWithinTop)
     )
 
-  /** Whether the list's file is none of the files of the cards, which would replace it. */
-  private def listApart(options: Options): Boolean =
-    val cardFiles = options.cards.toVector
-      .flatMap(card => Cards.files(card.folder))
-      .map(_.toAbsolutePath.normalize)
-    options.out.forall(out => !cardFiles.contains(out.toAbsolutePath.normalize))
+  /** Whether a card holds no more rows than the list has. */
+  private def rowsWithinTop(options: Options): Boolean =
+    (options.selection, options.cards) match
+      case (Selection.Top(count), Some(card)) => card.rows <= count
+      case _                                  => true
+
+  /** The file a path names, links followed: its real path when it exists, else its folder's real
+    * path with its name, so two paths to one file compare equal.
+    */
+  private def identity(path: Path): Path =
+    val absolute = path.toAbsolutePath.normalize
+    def real(p: Path): Option[Path] =
+      try Option.when(Files.exists(p))(p.toRealPath())
+      catch case _: IOException => None
+    real(absolute)
+      .orElse(
+        Option(absolute.getParent).flatMap(real).map(_.resolve(absolute.getFileName.toString))
+      )
+      .getOrElse(absolute)
+
+  /** Whether the list, the review table and the cards go to different files, so none replaces
+    * another, and none of them replaces the review read in, which may only be the one written.
+    */
+  private def filesApart(options: Options): Boolean =
+    def absolute(path: Path) = identity(path)
+    val written = (options.out.toVector ++ options.reviewOut ++
+      options.cards.toVector.flatMap(card => Cards.files(card.folder))).map(absolute)
+    val review = options.review.map(absolute).filterNot(options.reviewOut.map(absolute).contains)
+    written.distinct.size == written.size && review.forall(!written.contains(_))
 
   private val cards: Opts[Option[CardOptions]] =
     (
-      Opts.option[Path]("cards", "write SVG cards of the top 10 and a sheet to this folder").orNone,
       Opts
-        .option[Path]("names", "file of display names for the cards: title, a tab, the name")
+        .option[Path]("cards", "write SVG cards of the list's first rows and a sheet here")
         .orNone,
       Opts
         .option[Int](
@@ -153,11 +197,23 @@ object Options:
           metavar = "px"
         )
         .validate("--bar-width is at least 1")(_ >= 1)
+        .orNone,
+      Opts
+        .option[Int](
+          "card-rows",
+          s"the rows of a card (${CardSvg.DefaultRows.toString})",
+          metavar = "n"
+        )
+        .validate(
+          s"--card-rows is ${CardSvg.RowRange.start.toString} to ${CardSvg.RowRange.end.toString}: " +
+            "more would set the names too small"
+        )(CardSvg.RowRange.contains)
         .orNone
     ).tupled.mapValidated {
-      case (Some(folder), names, width) => Some(CardOptions(folder, names, width)).validNel
-      case (None, None, None)           => None.validNel
-      case _                            => "--names and --bar-width need --cards".invalidNel
+      case (Some(folder), width, rows) =>
+        Some(CardOptions(folder, width, rows.getOrElse(CardSvg.DefaultRows))).validNel
+      case (None, None, None) => None.validNel
+      case _                  => "--bar-width and --card-rows need --cards".invalidNel
     }
 
   private val wiki: Opts[String] =
@@ -211,6 +267,48 @@ object Options:
       .validate("--min-views is at least 1")(_ >= 1)
       .map(Selection.AtLeast(_))
     top.orElse(atLeast).withDefault(Selection.Top(DefaultTop))
+
+  /** The list's articles with the spare ones counted beyond `--top`; none with `--min-views`. */
+  private val selectionAndSpare: Opts[(Selection, Int)] =
+    val spare = Opts
+      .option[Int](
+        "spare",
+        s"articles counted beyond --top for the review to leave out (${DefaultSpare.toString})",
+        metavar = "n"
+      )
+      .validate("--spare is at least 0")(_ >= 0)
+      .orNone
+    (selection, spare).tupled.mapValidated {
+      case (top: Selection.Top, asked) =>
+        val spare = asked.getOrElse(DefaultSpare)
+        if top.count.toLong + spare > Int.MaxValue then
+          "--top and --spare together are too many articles".invalidNel
+        else (top, spare).validNel
+      case (atLeast: Selection.AtLeast, None) => (atLeast, 0).validNel
+      case (_: Selection.AtLeast, Some(_))    =>
+        "--spare goes with --top, not --min-views: the list is every article above it".invalidNel
+    }
+
+  private def percent(name: String, help: String, default: Int): Opts[Int] =
+    Opts
+      .option[Int](name, s"$help (${default.toString})", metavar = "percent")
+      .withDefault(default)
+      .validate(s"--$name is a whole percent, 0 to 100")(MobileFlag.Range.contains)
+
+  private val flag: Opts[MobileFlag] =
+    (
+      percent(
+        "flag-mobile-below",
+        "mark an article with a smaller mobile share",
+        MobileFlag.Default.below
+      ),
+      percent(
+        "flag-mobile-above",
+        "mark an article with a larger mobile share",
+        MobileFlag.Default.above
+      )
+    ).mapN(MobileFlag(_, _))
+      .validate("--flag-mobile-below is less than --flag-mobile-above")(f => f.below < f.above)
 
   private val connections: Opts[Int] =
     val most = Dumps.SiteConnections
