@@ -16,6 +16,9 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.*
   *   how many articles the list lacks for `--top`, 0 when it is whole
   * @param spareUnused
   *   the counted articles after the list's last one
+  * @param conflicts
+  *   the titles of rows without a page id whose article has its own row by page id, which wins: the
+  *   person meant one of the two, so the run stops rather than pick
   */
 final case class Reviewed(
     list: Vector[Ranked],
@@ -23,7 +26,8 @@ final case class Reviewed(
     cardNames: Map[Long, String],
     kept: Vector[Decision],
     shortBy: Int,
-    spareUnused: Int
+    spareUnused: Int,
+    conflicts: Vector[String]
 )
 
 /** Applies a review table to a count. The numbers always come from the count. */
@@ -47,7 +51,22 @@ object Review:
     val cardNames = counted.flatMap { row =>
       decisionOf(row.article, decisions).flatMap(_.cardName).map(row.article.pageId -> _)
     }.toMap
-    Reviewed(list, leftOut, cardNames, kept(counted, decisions), shortBy, counted.size - end)
+    val conflicts = counted.flatMap { row =>
+      val article = row.article
+      Option.when(
+        decisions.exists(_.pageId.contains(article.pageId)) &&
+          decisions.exists(d => d.pageId.isEmpty && d.title == article.title)
+      )(article.title)
+    }
+    Reviewed(
+      list,
+      leftOut,
+      cardNames,
+      kept(counted, decisions),
+      shortBy,
+      counted.size - end,
+      conflicts
+    )
 
   /** The table to write: the counted articles in their order with the decisions on them, then the
     * rows for articles this count does not have. `suggested` holds the suggested card names by page

@@ -88,7 +88,13 @@ object Main:
         }
       val report = Run(options, counts, views, WikiPageDirectory(Wiki(config, backend))).report()
       val reviewed = Review(report.ranking.rows, decisions, options.selection)
-      if reviewed.shortBy > 0 then
+      if reviewed.conflicts.nonEmpty then
+        val file = options.review.fold("the review")(_.toString)
+        reviewed.conflicts.foreach(title =>
+          tell(s"$file: two rows for $title, one by page_id and one by title alone: keep one")
+        )
+        ExitStatus.Usage
+      else if reviewed.shortBy > 0 then
         tell(s"list short by ${reviewed.shortBy.toString}: raise --spare")
         ExitStatus.Failed
       else written(options, decisions, report, reviewed, backend, userAgent)
@@ -122,7 +128,7 @@ object Main:
     options.reviewOut.foreach { path =>
       val suggested = names.getOrElse(Map.empty).view.mapValues(_.name).toMap
       val table = Review.table(counted, decisions, suggested, options.flag)
-      Files.writeString(path, ReviewTable.write(table, options.allTraffic))
+      ReviewFiles.write(path, Iterator(ReviewTable.write(table, options.allTraffic)))
       tell(s"review table: ${path.toString}")
     }
     Render.notes(report, reviewed, options.selection, options.flag).foreach(tell)

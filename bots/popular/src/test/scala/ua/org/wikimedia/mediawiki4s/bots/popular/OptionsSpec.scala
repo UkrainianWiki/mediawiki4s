@@ -135,6 +135,8 @@ class OptionsSpec extends AnyFlatSpec with Matchers:
     val apart = "--out, --review-out and the cards' files are all different"
     refused("--year", "2025", "--out", "t.tsv", "--review-out", "t.tsv") should include(apart)
     refused("--year", "2025", "--cards", "d", "--review-out", "d/cards.csv") should include(apart)
+    refused("--year", "2025", "--review", "t.tsv", "--out", "t.tsv") should include(apart)
+    refused("--year", "2025", "--cards", "d", "--review", "d/cards.csv") should include(apart)
     parse("--year", "2025", "--review", "t.tsv", "--review-out", "t.tsv").isRight shouldBe true
   }
 

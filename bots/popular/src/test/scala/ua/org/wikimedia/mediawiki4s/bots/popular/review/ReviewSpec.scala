@@ -38,6 +38,15 @@ class ReviewSpec extends AnyFlatSpec with Matchers:
       Vector(1, 2, 3)
   }
 
+  it should "find a row without page id that its article's own row outranks" in {
+    val shadowed = Vector(leaveOut(Some(2), "Two", "kept"), leaveOut(None, "Two", "technical"))
+    Review(counted, shadowed, Selection.Top(3)).conflicts shouldBe Vector("Two")
+    val renamed = Vector(leaveOut(Some(3), "Old Three", "kept"), leaveOut(None, "Three", "x"))
+    Review(counted, renamed, Selection.Top(3)).conflicts shouldBe Vector("Three")
+    Review(counted, Vector(leaveOut(None, "Seven", "x")), Selection.Top(3)).conflicts shouldBe
+      empty
+  }
+
   it should "say how short the list is" in {
     val decisions = Vector(leaveOut(Some(2), "Two", "x"), leaveOut(Some(3), "Three", "x"))
     Review(counted, decisions, Selection.Top(5)).shortBy shouldBe 1

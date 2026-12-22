@@ -146,7 +146,10 @@ object Options:
             connections,
             cards
           )
-      }.validate("--out, --review-out and the cards' files are all different: give each its place")(
+      }.validate(
+        "--out, --review-out and the cards' files are all different, and --review is none of " +
+          "them but --review-out: give each its place"
+      )(
         filesApart
       ).validate("--card-rows is at most --top")(rowsWithinTop)
     )
@@ -158,13 +161,14 @@ object Options:
       case _                                  => true
 
   /** Whether the list, the review table and the cards go to different files, so none replaces
-    * another. The review read in may be the one written.
+    * another, and none of them replaces the review read in, which may only be the one written.
     */
   private def filesApart(options: Options): Boolean =
-    val files = (options.out.toVector ++ options.reviewOut ++
-      options.cards.toVector.flatMap(card => Cards.files(card.folder)))
-      .map(_.toAbsolutePath.normalize)
-    files.distinct.size == files.size
+    def absolute(path: Path) = path.toAbsolutePath.normalize
+    val written = (options.out.toVector ++ options.reviewOut ++
+      options.cards.toVector.flatMap(card => Cards.files(card.folder))).map(absolute)
+    val review = options.review.map(absolute).filterNot(options.reviewOut.map(absolute).contains)
+    written.distinct.size == written.size && review.forall(!written.contains(_))
 
   private val cards: Opts[Option[CardOptions]] =
     (
