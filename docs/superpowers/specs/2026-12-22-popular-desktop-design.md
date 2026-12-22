@@ -23,6 +23,9 @@ have Java.
 - The native executable is the bot as it is, with nothing rewritten for it but the cards' text
   measurement (AWT is replaced by FontBox, which the jar uses too).
 - The command line is unchanged; the native executable is also a command-line program.
+- The list and the cards can be published (the owner: "list and cards"): the list saved to a wiki
+  page, the cards uploaded to Commons, from the command line with a bot password and from the app
+  with an optional Wikimedia sign-in. Nothing is sent before the person has seen what will be.
 
 ## Non-goals
 
@@ -38,8 +41,9 @@ have Java.
 
 - A second implementation of the bot (in Scala.js, Rust or anything else): the app would drift from
   the command line.
-- Anything in the repository that names a person or holds a contact; the app asks the person for
-  their own contact (see "The User-Agent").
+- Anything in the repository that names a person or holds a contact (see "The User-Agent").
+- A write the person did not see first: every publication is shown as a preview and sent only on
+  their confirmation.
 
 ## Approaches considered
 
@@ -74,7 +78,7 @@ from one run under the tracing agent):
 - The JDK's `HttpServer` answered a GET and a POST on loopback as a native image (14 MB).
 - The build took 1 min 49 s with a peak of 2.7 GB, for a 37 MB executable.
 
-## The design, in four pull requests
+## The design, in six pull requests
 
 ### 1. Text measurement with FontBox
 
@@ -93,7 +97,33 @@ showed works natively. Two additions for the app: `popular ui --no-browser` prin
 (with its token) on its own line on stdout and opens no browser, and the server stops when its stdin
 closes, so the app's window ends it.
 
-### 3. The native executable
+### 3. Publishing from the command line
+
+- `--publish-list {page}` saves the list (the wikitable as `Render.list` writes it) to a page of the
+  wiki it counted. A new page is created (`createonly`); an existing page is changed only between
+  the markers `<!-- mediawiki4s-popular -->` and `<!-- /mediawiki4s-popular -->`, so the text a
+  person wrote around the list stays, and a page without them is refused. The save is guarded by the
+  revision it read (`wiki.pages.edit`), with a summary naming the bot and the period.
+- `--publish-cards` uploads the cards to Commons (`wiki.pages.upload`), each under
+  `{prefix} {look} {shape} {period}.svg` (the prefix an option, a default from the labels file), with
+  a description page: `{{Information}}` (the description in the wiki's language from the labels
+  file, the date, the source naming the bot and the list's page, the author the account), a licence
+  (`--card-licence`, `Cc-by-sa-4.0` by default; the owner may pick another default), the trademark
+  template for the Wikimedia logos the cards hold (each logo file credited), and a category
+  (`--card-category`). A file that exists is refused unless `--replace-cards`, which uploads a new
+  version; the wiki's upload warnings (a duplicate, a bad name) stop the upload and are shown.
+- The published cards hold their text as outlines (glyph paths from the same fonts through FontBox),
+  so Commons renders them as the bot drew them, whichever fonts Commons has; the cards written to
+  the folder keep their text as text.
+- Without `--confirm` a publication is a dry run: the bot prints the diff of the page and each file's
+  name and description page and sends nothing (`WikiConfig.dryRun`, as `mwx` does). With it the
+  writes go out paced as the library paces writes.
+- The login is a bot password from `MEDIAWIKI4S_BOT_USER` and `MEDIAWIKI4S_BOT_PASSWORD`
+  (`Credentials.fromEnv`, `Sites.open`), with the grants to edit and create pages and to upload and
+  replace files; one login for the wiki and one for Commons (`commons.wikimedia.org`).
+- The bot is read-only no more: CLAUDE.md's entry and the bot's README say what it writes and when.
+
+### 4. The native executable
 
 - Built with Liberica Native Image Kit 25.0.5.1 (BellSoft, free, GPLv2 with the Classpath
   Exception, the same as GraalVM CE): it is the one distribution that still builds for Intel Macs
@@ -114,7 +144,7 @@ closes, so the app's window ends it.
 - A sbt task builds it locally (`botsPopular/nativeImage` or as the builder names it), finding the
   kit through `GRAALVM_HOME`.
 
-### 4. The Tauri app
+### 5. The Tauri app
 
 - A Tauri 2 project in `apps/popular-desktop/` (Rust, with no front end of its own beyond a page that
   says the bot is starting): the native executable is its sidecar (`externalBin`, named
@@ -127,12 +157,41 @@ closes, so the app's window ends it.
   by the release workflow, which the library's release process already guards; the builder proposes
   the tag and the workflow's change, and the owner approves them.
 
+### 6. Signing in with a Wikimedia account
+
+- The library gains the OAuth 2 authorisation-code flow with PKCE for a public client (no secret in
+  an installer), closing the known gap "No OAuth 2 authorisation-code flow": the caller opens the
+  authorisation address, receives the code on a loopback redirect and exchanges it for an access and
+  a refresh token, which `Credentials.OAuth2` then carries; a refresh when the access token expires.
+  Before this pull request the builder confirms that Wikimedia's OAuth 2 accepts a public client with
+  PKCE (https://www.mediawiki.org/wiki/OAuth/For_Developers); if it does not, the sign-in is dropped
+  and the app publishes with a bot password, as the command line does.
+- A multi-user OAuth 2 consumer registered on Meta by the organisation's account, with the grants
+  publishing needs (edit and create pages, upload and replace files) and the loopback redirect, and
+  approved by Meta's OAuth administrators. The consumer's id is the app's, public; nothing secret is
+  committed or shipped.
+- In the app: a "Sign in with Wikimedia" button, optional. Signed in, the review page offers "Publish
+  the list" and "Publish the cards", each showing the preview the command line prints, then sending
+  on a second click. The refresh token is kept in the system's credential store (Tauri's), never in a
+  file the bot writes; signing out removes it. Signed out, everything else works as before.
+- The sign-in also raises the read limits of an established editor (2,000 requests a minute); a new
+  account gets the 200 the User-Agent already has.
+
 ## The User-Agent
 
 Wikimedia asks every client for a contact, and the bot refuses to start without one
-(`MEDIAWIKI4S_USER_AGENT`). The app asks the person for their contact (an address or a user page) the
-first time, keeps it in the app's settings folder on their computer, and passes it to the sidecar as
-that variable. Nothing holds a contact in the repository or in the installers.
+(`MEDIAWIKI4S_USER_AGENT`). The app is the project's own program, so it names the project page as
+its contact (`mediawiki4s-popular/{version} (https://github.com/UkrainianWiki/mediawiki4s)`), the
+exception the snapshot crawler already has, which CLAUDE.md's privacy rules widen to the app in the
+same pull request. A person's contact never goes in a file; one who wants their own on their runs
+sets it in the app's settings or in `MEDIAWIKI4S_USER_AGENT`.
+
+Wikimedia's rate limits (https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits, new in 2026)
+give a client with a compliant User-Agent 200 requests a minute, the same as a new account, and an
+established editor 2,000; the dumps are not under them. A run sends tens of API requests, so the
+app needs no sign-in to read; `--all-traffic`, which asks the pageviews API once per redirect, is the
+one part that may come near the limit. The library's retries are checked to wait as long as a 429's
+`Retry-After` says, as the page asks.
 
 ## Known gaps
 
@@ -141,6 +200,10 @@ that variable. Nothing holds a contact in the repository or in the installers.
 - GraalVM's free editions follow monthly feature releases with no long-term patch line, and Oracle
   has stepped back from GraalVM for Java; if the kits stop, the fallback is approach 3.
 - Unsigned installers warn on Windows and macOS.
+- The chart (the list as a `Data:` table on Commons drawn by the Chart extension) is not published;
+  the owner chose the list and the cards.
+- A bot password's grants are the operator's to choose; a password without upload grants fails the
+  cards' upload at the wiki, after the list was saved.
 - Reachability metadata that a code path never taken by the tracing run needs shows up only at run
   time: the CI run of the executable is what guards it.
 
@@ -148,8 +211,13 @@ that variable. Nothing holds a contact in the repository or in the installers.
 
 - Liberica Native Image Kit rather than GraalVM CE, for the Intel Macs.
 - Every locale included rather than Ukrainian and English only (a few MB more).
-- The order: FontBox, the UI, the native executable, the app, each its own pull request.
-- The app asks for the person's contact and keeps it locally.
+- The order: FontBox, the UI, publishing from the command line, the native executable, the app, the
+  sign-in, each its own pull request.
+- The project page as the app's contact, widening the crawler's exception in CLAUDE.md.
+- The list between markers on an existing page; a page without them refused.
+- The cards' file names, `Cc-by-sa-4.0` as the default licence, and their text as outlines on Commons.
+- Publishing as a dry run unless `--confirm`, and a second click in the app.
+- The refresh token in the system's credential store.
 - Unsigned installers and no auto-update at first.
 
 ## Left to the builder
