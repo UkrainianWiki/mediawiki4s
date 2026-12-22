@@ -41,8 +41,13 @@ final class PageTable private (
     val order = PageTable.sortedRows(size)((one, other) => totalOf(one) > totalOf(other))
     ArraySeq.unsafeWrapArray(order.map(ids))
 
+  /** The `count` most viewed pages (all when there are fewer), the most viewed first, then by page
+    * id; only their titles are decoded.
+    */
+  def top(count: Int): Vector[PageViews] = mostViewed.iterator.take(count).flatMap(find).toVector
+
   /** The pages, the most viewed first, then by page id. */
-  def toVector: Vector[PageViews] = mostViewed.iterator.flatMap(find).toVector
+  def toVector: Vector[PageViews] = top(size)
 
   /** Gives `use` every page, by page id. */
   def foreach(use: PageViews => Unit): Unit = (0 until size).foreach(row => use(page(row)))

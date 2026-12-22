@@ -31,6 +31,15 @@ class PageTableSpec extends AnyFlatSpec with Matchers:
     table.toVector.map(_.pageId) shouldBe Vector(3L, 5L, 9L)
   }
 
+  it should "give the most viewed pages, as many as asked and as there are" in {
+    table.top(2) shouldBe Vector(
+      PageViews(3, "Три", Views(30, 0)),
+      PageViews(5, "П'ять", Views(10, 20))
+    )
+    table.top(10) shouldBe table.toVector
+    table.top(0) shouldBe Vector.empty
+  }
+
   it should "give every page by page id" in {
     val seen = Vector.newBuilder[Long]
     table.foreach(page => seen += page.pageId)
