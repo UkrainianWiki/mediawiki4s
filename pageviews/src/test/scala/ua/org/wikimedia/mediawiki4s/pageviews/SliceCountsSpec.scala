@@ -54,6 +54,18 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
     ).pages.toVector shouldBe Vector(PageViews(1, "B", Views(109, 0)))
   }
 
+  it should "break a tie of views by title, then by the lower page id" in {
+    count("xx.wiki Б 1 desktop 5 A5", "xx.wiki А 1 desktop 5 A5").pages.toVector shouldBe
+      Vector(PageViews(1, "А", Views(10, 0)))
+    // One title read under two ids, as often: the views without an id go to the lower id.
+    count(
+      "xx.wiki Спільна 2 desktop 5 A5",
+      "xx.wiki Спільна 1 desktop 5 A5",
+      "xx.wiki Спільна null desktop 7 A7"
+    ).pages.toVector shouldBe
+      Vector(PageViews(1, "Спільна", Views(12, 0)), PageViews(2, "Спільна", Views(5, 0)))
+  }
+
   "Row.parse" should "read a row with an id, with null for one and without the column" in {
     Row.parse("xx.wiki Приклад 7 desktop 10 A10") shouldBe Row("Приклад", Some(7), Views(10, 0))
     Row.parse("xx.wiki Приклад 7 mobile-web 20 A20") shouldBe Row("Приклад", Some(7), Views(0, 20))

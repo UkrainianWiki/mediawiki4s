@@ -154,9 +154,14 @@ object SliceCounts:
       best.valuesIterator.foreach(p => pages.add(p.pageId, p.title, sums(p.pageId)))
       SliceCounts(wiki, file, version, pages.result(), lost)
 
-    /** A recorded title before none, then the more viewed, then an order that is always the same.
+    /** A recorded title before none, then the more viewed, then an order that is always the same
+      * (by title, then the lower id). The fields are compared one after another, building nothing:
+      * it runs a few times for each of millions of pages.
       */
     private def better(one: PageViews, other: PageViews): Boolean =
-      Ordering[(Boolean, Long, String, Long)].lt(rank(one), rank(other))
-
-    private def rank(p: PageViews) = (p.title == NoTitle, -p.views.total, p.title, p.pageId)
+      val untitled = one.title == NoTitle
+      if untitled != (other.title == NoTitle) then !untitled
+      else if one.views.total != other.views.total then one.views.total > other.views.total
+      else
+        val byTitle = one.title.compareTo(other.title)
+        if byTitle != 0 then byTitle < 0 else one.pageId < other.pageId
