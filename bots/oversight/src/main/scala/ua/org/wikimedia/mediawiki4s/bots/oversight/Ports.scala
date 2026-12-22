@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** What the engine reads from one wiki. Every method blocks until the wiki has answered; a read
   * that fails throws.

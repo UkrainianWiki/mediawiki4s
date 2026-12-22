@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import upickle.default.*
 import upickle.implicits.key
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A page of a list (`list=allpages`): its id, namespace and prefixed title, each of which the
   * server sends for every row (`ApiQueryAllPages::run`).

@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.Protection
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
@@ -10,7 +11,6 @@ import ua.org.wikimedia.mediawiki4s.record.PageRecord
 import ua.org.wikimedia.mediawiki4s.title.Title
 
 import BindingSupport.{propForm, propParameter}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `prop=info`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Info

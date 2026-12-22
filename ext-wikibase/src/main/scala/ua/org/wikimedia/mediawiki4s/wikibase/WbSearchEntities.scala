@@ -2,11 +2,11 @@ package ua.org.wikimedia.mediawiki4s.wikibase
 
 import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.wikibase.model.{WbSearchHit, WbSearchPage}
 
 import BindingSupport.{objectOf, optionalKey, requiredKey, sized, wireName}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `action=wbsearchentities` (Wikibase), generated from the Wikibase snapshot.
   * https://www.wikidata.org/wiki/Special:ApiHelp/wbsearchentities

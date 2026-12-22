@@ -2,11 +2,11 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
 
 import BindingSupport.{optionalText, selectedGenerator, sized}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `list=recentchanges`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:RecentChanges

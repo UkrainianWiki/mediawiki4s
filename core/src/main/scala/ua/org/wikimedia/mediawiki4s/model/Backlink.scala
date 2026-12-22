@@ -1,8 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.model
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import upickle.default.*
 import upickle.implicits.key
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A page that links to the target of `list=backlinks`: its id, namespace and prefixed title, which
   * the server sends for every row, and whether it is a redirect (the server sends `redirect` only

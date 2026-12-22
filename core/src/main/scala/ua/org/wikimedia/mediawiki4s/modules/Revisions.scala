@@ -4,13 +4,13 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
 
 import BindingSupport.{SelectedRows, mainSlot, objectOf, propParameter, sized}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `prop=revisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Revisions

@@ -12,9 +12,9 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.*
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, SafeError, Site}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.*
 import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The entry point: the list goes to the standard output or `--out`, the notes and the progress to
   * the standard error. It reads only, without a login.

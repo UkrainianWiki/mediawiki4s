@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
-import upickle.default.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import upickle.default.*
 
 case class CategoryMember(pageid: PageId, ns: Int, title: String)
 

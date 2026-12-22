@@ -1,12 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.{ParsedCategory, ParsedLink}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 
 import BindingSupport.{objectOf, propParameter, wireName}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `action=parse`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Parsing_wikitext

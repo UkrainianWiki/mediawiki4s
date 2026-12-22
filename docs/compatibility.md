@@ -16,6 +16,10 @@ A generated `{Module}Params` method sends the wire name and the value form that 
 
 A field that was not selected does not exist on the row (it does not compile). A field that is not `Option` is one the server always sends for the request the binding makes, decided from the module's PHP source; an `Option` field is `None` only when the server left the value out for a requested property. Unknown keys are ignored. A selected row has exactly the selected fields.
 
+## Ids
+
+A page id is `id.PageId` (in `mediawiki4s-model`), an opaque type over `Long`: it costs nothing at run time and is read and written as the number, the wiki's wire form, but a `Long` is not taken for it nor it for a `Long`. `PageId(101)` makes one, `.value` gives the number back, and a pattern matches it as `PageId(101L)`. A generated setter still takes the number (`EditParams().pageid(id.value)`). Revision, user and log ids and namespaces are still `Long` (namespaces `Int`); each is planned to become an opaque type the same way, in a breaking version.
+
 ## What the gates see
 
 MiMa compares class files; TASTy-MiMa compares signatures as the compiler sees them. A named tuple erases to a tuple, so a renamed, added or retyped field of a selected row is invisible to MiMa: TASTy-MiMa reports it, and the compile-time tests fail first.

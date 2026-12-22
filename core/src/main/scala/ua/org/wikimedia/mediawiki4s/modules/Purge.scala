@@ -2,10 +2,10 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.{PurgeResult, PurgedPage}
 
 import BindingSupport.{flagOf, objectOf, requiredKey}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `action=purge`, generated from the snapshot, in the order they were set.
   * https://www.mediawiki.org/wiki/API:Purge

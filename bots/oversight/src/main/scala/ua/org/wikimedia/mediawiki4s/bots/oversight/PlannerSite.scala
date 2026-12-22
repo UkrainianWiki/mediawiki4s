@@ -1,9 +1,9 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import ua.org.wikimedia.mediawiki4s.cli.Masking
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.session.UserRight
 import ua.org.wikimedia.mediawiki4s.title.UserName
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The planner's rules for one wiki. `lock` is the global lock when it covers this wiki.
   *

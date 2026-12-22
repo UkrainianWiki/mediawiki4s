@@ -1,10 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.query.Fields.{optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, PropModule, RowOf}
 
 import BindingSupport.{SelectedRows, propGenerator, propParameter, sized}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `prop=redirects`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Redirects

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.id
 
 import scala.collection.immutable.ArraySeq
+
 import upickle.default.{ReadWriter, readwriter}
 
 /** A page's id on its wiki (MediaWiki's `page_id`). An opaque type over `Long`: the compiler tells

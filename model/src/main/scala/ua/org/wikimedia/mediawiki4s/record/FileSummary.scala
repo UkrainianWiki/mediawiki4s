@@ -2,8 +2,8 @@ package ua.org.wikimedia.mediawiki4s.record
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.title.Title
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Title
 
 /** A file as a whole, as opposed to one of its versions. `first` is the original upload. */
 final case class FileSummary(

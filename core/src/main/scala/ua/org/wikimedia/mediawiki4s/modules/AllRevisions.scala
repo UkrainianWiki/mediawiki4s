@@ -1,11 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.PageRevisions
 import ua.org.wikimedia.mediawiki4s.query.{Fields, GeneratorModule, ListModule, RowOf}
 
 import BindingSupport.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `list=allrevisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Allrevisions

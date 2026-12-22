@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicReference
 import scala.annotation.tailrec
 import scala.collection.immutable.ArraySeq
 import scala.collection.mutable.ArrayBuilder
+
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** Pages with their views and titles, one row per page id, sorted by page id.

@@ -1,10 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, ListModule, RowOf}
 
 import BindingSupport.{mainSlot, objectOf, propParameter, requiredKey, sized}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `list=alldeletedrevisions`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Alldeletedrevisions

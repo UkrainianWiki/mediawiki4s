@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.record
 
 import java.time.Instant
+
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A revision, from any source. `content` and `contentModel` are the main slot's. */

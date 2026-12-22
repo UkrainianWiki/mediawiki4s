@@ -4,12 +4,12 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.model.SearchAnswer
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
 
 import BindingSupport.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `list=search`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Search

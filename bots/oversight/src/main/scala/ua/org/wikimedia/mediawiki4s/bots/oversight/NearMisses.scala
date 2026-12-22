@@ -6,8 +6,8 @@ import java.util.concurrent.ConcurrentHashMap
 import scala.util.chaining.*
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** The texts of one wiki's search that hold a near miss ([[Matcher.nearMisses]]), each once, shared
   * by the readers of the wiki's workers. A text is known by where it was read (a revision's text, a

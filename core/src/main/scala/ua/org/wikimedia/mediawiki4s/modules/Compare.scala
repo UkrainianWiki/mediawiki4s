@@ -4,11 +4,11 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.ModuleError
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
 
 import BindingSupport.{answerObjectOf, propParameter, wireName}
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `action=compare`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Compare

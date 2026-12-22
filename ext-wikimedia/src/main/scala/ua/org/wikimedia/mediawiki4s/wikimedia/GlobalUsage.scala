@@ -1,11 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
 import ua.org.wikimedia.mediawiki4s.query.Fields.required
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 
 import BindingSupport.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The parameters of `prop=globalusage` (GlobalUsage), generated from the Wikimedia snapshot.
   * https://www.mediawiki.org/wiki/Extension:GlobalUsage

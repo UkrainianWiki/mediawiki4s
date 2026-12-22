@@ -11,6 +11,7 @@ import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 
 import scala.annotation.tailrec
 import scala.util.Using
+
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** Keeps two gzipped text files under `folder` for each wiki and dump file: the wiki's lines as the
