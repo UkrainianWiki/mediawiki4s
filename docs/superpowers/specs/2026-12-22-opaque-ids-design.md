@@ -196,6 +196,24 @@ records the exception and its reason.
 
 `mwx` is not affected: its words are the wire's.
 
+## Follow-up: the response side's metadata (an investigation, after step 1)
+
+Step 2 gives the request side's metadata the types; the response side has metadata too, and none of
+it knows which value is an id. A field of a selection knows its wire key (`Fields.required(label,
+gate, key)`), the response oracle writes a schema per module (`oracle/SchemaRenderer`) and the
+version scan compares key paths (`ScanShapes`), and none of them records a key's Scala type, so a
+binding that reads `parentid` as a `Long`, or a `userid` as a `RevisionId`, is caught only by a
+reviewer. Owner's request: an investigation, after step 1, of where that knowledge belongs and
+what it would check, for example:
+
+- a check over every binding's fields that a field read from a known id key (`pageid`, `revid`,
+  `parentid`, `userid`, `logid`, `ns`, and their prefixed forms) has the matching type, perhaps
+  from one table shared with step 2b's `id-params.tsv`;
+- the type of each field in the oracle's schemas and in the scan's shapes;
+- whether `apidocs` should describe the response side at all (today it describes requests only).
+
+Its outcome is a short design of its own; nothing of it is built in step 1 or step 2.
+
 ## Known costs
 
 - Tests wrap every literal id (`Article(PageId(2), "…")`); in #58 that was about 130 places for one
