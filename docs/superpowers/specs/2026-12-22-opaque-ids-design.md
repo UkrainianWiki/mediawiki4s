@@ -210,7 +210,20 @@ what it would check, for example:
   `parentid`, `userid`, `logid`, `ns`, and their prefixed forms) has the matching type, perhaps
   from one table shared with step 2b's `id-params.tsv`;
 - the type of each field in the oracle's schemas and in the scan's shapes;
-- whether `apidocs` should describe the response side at all (today it describes requests only).
+- whether `apidocs` should describe the response side at all (today it describes requests only);
+- **matching the response to MediaWiki's database schema** (owner's idea). MediaWiki describes its
+  tables in an abstract, machine-readable schema (`tables.json`, beside each extension's own;
+  [Manual:Database layout](https://www.mediawiki.org/wiki/Manual:Database_layout)): each column's
+  type, whether it may be null, its default. If each response key were tied to the column it comes
+  from (`revid` to `rev_id`, `parentid` to `rev_parent_id`), that schema would describe the data:
+  which keys are ids of which kind, which are numbers, timestamps or flags, and which may be empty.
+  What the investigation must settle: where the tie between a key and a column comes from (it lives
+  in each API module's PHP, not in any recorded metadata, so a hand-kept table or one read from the
+  source), how a column's kind of id is known (the schema has no foreign keys, and the names do not
+  always say it: `rc_cur_id` holds a page id), how this fits the shared model's records (`record`,
+  which the architecture already means a database reader to produce), and what it does not settle:
+  whether the server omits a key is decided by the API code, not the table, so it does not replace
+  reading the PHP for `Option`.
 
 Its outcome is a short design of its own; nothing of it is built in step 1 or step 2.
 
