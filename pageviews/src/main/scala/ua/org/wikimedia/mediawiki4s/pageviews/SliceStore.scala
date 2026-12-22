@@ -139,7 +139,10 @@ final class SliceStore(folder: Path):
     lines.nextOption().map(_.split('\t')) match
       case Some(Array(Format, `version`, size, unattributed)) =>
         val pages =
-          try Some(lines.map(page).toVector)
+          try
+            val table = PageTable.Builder()
+            lines.foreach(line => addPage(table, line))
+            Some(table.result())
           catch case _: NumberFormatException => None
         for
           read <- pages
@@ -148,23 +151,21 @@ final class SliceStore(folder: Path):
         yield SliceCounts(wiki, file, version, read, lost)
       case _ => None
 
-  /** A row `id desktop mobile title`, read without cutting the line into strings but the title: the
-    * counts of a year are tens of millions of rows. A row that does not read throws
-    * `NumberFormatException`.
+  /** Adds a row `id desktop mobile title` to `table`, read without cutting the line into strings
+    * but the title: the counts of a year are tens of millions of rows. A row that does not read
+    * throws `NumberFormatException`.
     */
-  private def page(line: String): PageViews =
+  private def addPage(table: PageTable.Builder, line: String): Unit =
     val first = line.indexOf(Tab)
     val second = line.indexOf(Tab, first + 1)
     val third = line.indexOf(Tab, second + 1)
     if first < 0 || second < 0 || third < 0 then
       throw NumberFormatException("a row without four cells")
-    PageViews(
+    table.add(
       parseLong(line, 0, first, Decimal),
-      line.substring(third + 1),
-      Views(
-        parseLong(line, first + 1, second, Decimal),
-        parseLong(line, second + 1, third, Decimal)
-      )
+      line.substring(third + 1).getBytes(UTF_8),
+      parseLong(line, first + 1, second, Decimal),
+      parseLong(line, second + 1, third, Decimal)
     )
 
 object SliceStore:

@@ -16,15 +16,6 @@ object Views:
 /** A page's views, under every title it was read by; `title` is the one with the most views. */
 final case class PageViews(pageId: Long, title: String, views: Views)
 
-object PageViews:
-
-  /** The most viewed first, then by page id. Compares without building a key, so a sort of millions
-    * of pages allocates nothing per comparison.
-    */
-  val MostViewed: Ordering[PageViews] = (one, other) =>
-    val byViews = other.views.total.compare(one.views.total)
-    if byViews != 0 then byViews else one.pageId.compare(other.pageId)
-
 /** One wiki's part of one dump file, summed by page.
   *
   * @param version
@@ -37,10 +28,10 @@ final case class SliceCounts(
     wiki: String,
     file: DumpFile,
     version: String,
-    pages: Vector[PageViews],
+    pages: PageTable,
     unattributed: Long
 ):
-  def total: Long = pages.iterator.map(_.views.total).sum + unattributed
+  def total: Long = pages.total + unattributed
 
 object SliceCounts:
 
@@ -104,8 +95,9 @@ object SliceCounts:
         sums.update(id, sums.getOrElse(id, Views.Zero) + views)
         if best.get(id).forall(better(one, _)) then best.update(id, one)
       }
-      val pages = best.valuesIterator.map(p => p.copy(views = sums(p.pageId))).toVector
-      SliceCounts(wiki, file, version, pages.sorted(using PageViews.MostViewed), lost)
+      val pages = PageTable.Builder()
+      best.valuesIterator.foreach(p => pages.add(p.pageId, p.title, sums(p.pageId)))
+      SliceCounts(wiki, file, version, pages.result(), lost)
 
     /** A recorded title before none, then the more viewed, then an order that is always the same.
       */

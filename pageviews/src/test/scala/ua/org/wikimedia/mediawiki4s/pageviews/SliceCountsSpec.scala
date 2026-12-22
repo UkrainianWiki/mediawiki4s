@@ -34,7 +34,7 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
   )
 
   "Collector" should "sum a page's views under every title and access method" in {
-    counts.pages shouldBe Vector(
+    counts.pages.toVector shouldBe Vector(
       PageViews(7, "Приклад", Views(desktop = 919, mobile = 21)),
       PageViews(8, "Інша", Views(5, 0))
     )
@@ -50,7 +50,7 @@ class SliceCountsSpec extends AnyFlatSpec with Matchers:
       "xx.wiki A 1 desktop 5 A5",
       "xx.wiki B 1 desktop 4 A4",
       "xx.wiki B null desktop 100 A100"
-    ).pages shouldBe Vector(PageViews(1, "B", Views(109, 0)))
+    ).pages.toVector shouldBe Vector(PageViews(1, "B", Views(109, 0)))
   }
 
   it should "refuse a row it cannot read" in {
