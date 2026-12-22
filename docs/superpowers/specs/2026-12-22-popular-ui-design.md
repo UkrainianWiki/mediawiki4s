@@ -33,6 +33,9 @@ saves each decision into the review table as it is made.
 
 ## Postponed: a program people run without installing Java
 
+Taken up by `2026-12-22-popular-desktop-design.md` (a Tauri app over a native image); the findings
+below are kept as they were.
+
 Recorded so the findings are not lost. The owner's goal for distribution is that a person runs the
 bot without installing Java, not a fast start; for that, `jlink` (a runtime trimmed to the modules
 `jdeps` finds, with `java.desktop`, `jdk.httpserver`, `java.net.http` and `java.xml`) and `jpackage`
@@ -90,6 +93,26 @@ version and SHA-256 like the cards' fonts, kept in the bot's resources and serve
 at run time. Progress is polled (`hx-trigger="every 1s"` on the progress fragment), not pushed: SSE
 is an extension in htmx 4, events sent to a background tab are lost unless replayed, and a run's
 state is cheap to read.
+
+## Three projects
+
+The UI's pull request starts by splitting `botsPopular` into three sbt projects (the owner's call),
+with no change in behaviour, before any page is written:
+
+- `botsPopular` (`bots/popular/core`), the engine: counting, ranking, the review table, the list,
+  the cards and, later, publishing; the run's sequence that `Main` holds today moves here as a call
+  both front ends make, giving typed results and its lines through a sink the caller passes. The
+  run's settings (`Options`, which `Run` takes) and their checks are the engine's too, so both
+  front ends build the same value and refuse by the same rules. No `Main`, no reading of arguments,
+  no printing to a console, no server.
+- `botsPopularUi` (`bots/popular/ui`), on the engine: the server, the router, the pages, and the
+  htmx and Codex files it serves.
+- `botsPopularCli` (`bots/popular/cli`), on both: the reading of the command line into the engine's
+  `Options` (decline) and `Main`, whose `ui` command starts the server; it builds the one jar
+  (`mediawiki4s-popular.jar`) and later the one native executable.
+
+The compiler then holds the boundaries: the engine cannot reach a front end, and the UI reaches the
+run only through the engine. A hosted UI later reuses the engine and the UI unchanged.
 
 ## The page
 

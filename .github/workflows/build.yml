@@ -47,6 +47,13 @@ jobs:
         run: sbt -Dsbt.color=false Test/compile
       - name: Code style
         run: sbt -Dsbt.color=false "scalafixAll --check"
+      # The popular bot's specs measure with its six pinned fonts, fetched once into the bot's cache
+      # (TestFonts; under CI a missing font fails the spec); the pins live in Fonts.scala
+      - name: Fonts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/mediawiki4s/pageviews/fonts
+          key: popular-fonts-${{ hashFiles('bots/popular/src/main/scala/**/cards/Fonts.scala') }}
       - name: Test
         run: sbt -Dsbt.color=false test
       # The popular bot's one jar builds and starts (bots/popular/README.md)

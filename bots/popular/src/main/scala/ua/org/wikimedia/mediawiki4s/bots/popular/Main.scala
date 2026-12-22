@@ -21,7 +21,7 @@ import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
 object Main:
   private val Commons = "commons.wikimedia"
   private val Wikidata = "www.wikidata"
-  private val FontsFolder = "fonts"
+  private[popular] val FontsFolder = "fonts"
 
   def main(args: Array[String]): Unit =
     val today = LocalDate.now(ZoneOffset.UTC)
