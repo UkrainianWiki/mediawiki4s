@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import scala.annotation.tailrec
 
-import ua.org.wikimedia.mediawiki4s.pageviews.Views
+import ua.org.wikimedia.mediawiki4s.pageviews.{PageViews, Views}
 
 /** Turns the views of page ids into a list of today's articles.
   *
@@ -22,7 +22,7 @@ final class Ranker(tally: Tally, directory: PageDirectory):
   import Ranker.*
 
   private val order =
-    tally.pages.valuesIterator.toVector.sortBy(p => (-p.views.total, p.pageId)).map(_.pageId)
+    tally.pages.valuesIterator.toVector.sorted(using PageViews.MostViewed).map(_.pageId)
 
   def rank(selection: Selection): Ranking =
     @tailrec

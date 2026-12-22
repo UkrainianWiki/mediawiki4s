@@ -19,8 +19,12 @@ object Tally:
     val total = LongAdder()
     read { slice =>
       slice.pages.foreach { page =>
-        val sum = pages.get(page.pageId).fold(page.views)(_.views + page.views)
-        pages.update(page.pageId, page.copy(views = sum))
+        pages.get(page.pageId) match
+          case None       => pages.update(page.pageId, page)
+          case Some(held) =>
+            // The title held when it is the same, so the slice's copy is not kept past the slice.
+            val title = if page.title == held.title then held.title else page.title
+            pages.update(page.pageId, PageViews(page.pageId, title, held.views + page.views))
       }
       total.add(slice.total)
     }
