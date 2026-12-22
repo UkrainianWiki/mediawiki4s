@@ -2,8 +2,13 @@ package ua.org.wikimedia.mediawiki4s.apidocs
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet.NotTyped
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.modules.Info
 
 /** The typed form of reads, calls and writes: a request written as a call of core's bindings, or
   * why it has none.
@@ -87,12 +92,23 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     call(redirectsQuery) should endWith(".prop(LangLinks()).redirects().pages.all")
   }
 
-  it should "write page ids and revision ids as numbers" in {
-    call("action=query&prop=info&pageids=1|2") shouldBe
-      "wiki.query.pageIds(Seq(1L, 2L)).prop(Info()).pages.all"
+  it should "write page ids as PageId values and revision ids as numbers" in {
+    typed("action=query&prop=info&pageids=1|2").map(_.linesIterator.toVector) shouldBe Right(
+      Vector(
+        "// import ua.org.wikimedia.mediawiki4s.modules.Info",
+        "// import ua.org.wikimedia.mediawiki4s.id.PageId",
+        "wiki.query.pageIds(Seq(PageId(1), PageId(2))).prop(Info()).pages.all"
+      )
+    )
     call("action=query&prop=categories&revids=7") shouldBe
       "wiki.query.revIds(Seq(7L)).prop(Categories()).pages.all"
     typed("action=query&prop=info&pageids=x") shouldBe Left(NotTyped.StrayParameter("pageids"))
+  }
+
+  it should "write a page-id set that compiles" in {
+    typeCheckErrors(
+      "(wiki: Wiki[Identity]) => wiki.query.pageIds(Seq(PageId(1), PageId(2))).prop(Info()).pages.all"
+    ) shouldBe empty
   }
 
   it should "include the selections without a prop value beside the chosen ones" in {
