@@ -445,6 +445,19 @@ lazy val botsPopular = project
 lazy val LicenceFiles =
   Set("LICENSE", "LICENSE.TXT", "LICENSE.MD", "NOTICE", "NOTICE.TXT", "NOTICE.MD", "COPYING")
 
+// Benchmarks of the page views' hot paths with JMH (sbt-jmh): `sbt "benchmarks/Jmh/run"`. Not
+// published; the root aggregates it, so it compiles with the code it times.
+lazy val benchmarks = project
+  .in(file("benchmarks"))
+  .dependsOn(pageviews)
+  .enablePlugins(JmhPlugin)
+  .settings(
+    compatNotPublished,
+    styleChecks,
+    name := "mediawiki4s-benchmarks",
+    publish / skip := true
+  )
+
 lazy val bots = project
   .in(file("bots"))
   .aggregate(botsCommon, botsOversight, botsPopular)
@@ -466,6 +479,7 @@ lazy val root = project
     extWikibase,
     extWikimedia,
     pageviews,
+    benchmarks,
     apidocs,
     apidocsGen,
     cli,
