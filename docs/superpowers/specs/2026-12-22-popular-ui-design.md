@@ -1,0 +1,127 @@
+# The popular bot's local UI
+
+Date: 2026-12-22. Status: draft for the owner. Builds on the review table
+(`2026-12-22-popular-review-design.md`), which it reads and writes.
+
+## Intent
+
+The bot's run is a sequence a person goes through once a year or a month: choose the wiki and the
+period, count, look at the list, decide what to leave out and how the cards name each article, look
+at the cards, write the outputs. On the command line each decision is a file edited elsewhere and
+another run. A page in the browser shows the numbers, the flags and the cards side by side, and
+saves each decision into the review table as it is made.
+
+## Goals
+
+- `popular ui` starts a server on the person's own computer and opens the browser at it.
+- The page covers the whole run: the options, the count with its progress, the review, the card
+  previews, and writing the list, the cards and the table.
+- The UI is a front end over the code the command line uses (`Run`, the review table, `Cards`), so
+  the two cannot drift apart; the command line stays as it is.
+- The review table on disk stays the record: the UI reads and writes the same TSV, and a spreadsheet
+  can still edit it between sessions.
+
+## Non-goals
+
+- No hosting for several people now (the owner: "first locally"). Nothing in the design should make
+  it harder later: a run is a value of its own, never global state.
+- No login, no accounts, no record of who decided what beyond the table itself.
+- No build step for the front end: no npm, no bundler, no JavaScript of the bot's own beyond
+  htmx attributes.
+
+## Approaches
+
+Server:
+
+1. **The JDK's `com.sun.net.httpserver`, chosen.** In the JDK, no dependency; a virtual thread per
+   request (`Executors.newVirtualThreadPerTaskExecutor()`), which fits the bot's direct style. It
+   routes by path prefix and parses no forms; a small router and a reader of
+   `application/x-www-form-urlencoded` are written once.
+2. **Latte http (`org.lattejava:http`), rejected.** No dependencies and virtual threads, but it
+   requires Java 25 ("This library requires Java 25 or newer"), and the build is Java 21; version
+   0.4.2 of 2026-12-21, two stars, and its README shows no routing, forms or streaming.
+3. **Tapir on Netty (sync), rejected for now.** Typed endpoints in direct style on ox, but Netty
+   and tapir for one person's local page. A hosted version may revisit it.
+
+Pages:
+
+1. **An `html"…"` interpolator, chosen (the author's call).** The page reads as HTML; every
+   interpolated value is escaped, and only a value that is already `Html` is put in as it is. About
+   forty lines in the bot, no dependency. The structure is not checked at compile time: the specs
+   parse each page and fragment.
+2. **Twirl,** templates in files of their own, compiled and typed, at the cost of an sbt plugin
+   and a second language; Maven Central's newest is a milestone (2.1.0-M9).
+3. **Scalatags,** concise but unreleased since April 2024; htmx attributes go through the untyped
+   `attr`.
+4. **StAX, as the SVG cards are written, rejected by the owner:** verbose and hard to read.
+
+Front end: **htmx 4** (4.0.0 of 2026-08-28; the newest 4.0.x when the plan is written), pinned by
+version and SHA-256 like the cards' fonts, kept in the bot's resources and served by the bot; no CDN
+at run time. Progress is polled (`hx-trigger="every 1s"` on the progress fragment), not pushed: SSE
+is an extension in htmx 4, events sent to a background tab are lost unless replayed, and a run's
+state is cheap to read.
+
+## The page
+
+```
+┌ Popular articles ───────────────────────────────────────────────────────────────┐
+│ 1 Run       wiki [uk.wikipedia]  period [year 2026 ▾] or [from …] [to …]         │
+│             top [50]  spare [50]  card rows [10]  flag below [5]% above [95]%    │
+│             review table [review-2026.tsv]                         [Count]       │
+│ 2 Progress  counted pageviews-202601-user.bz2 … 11 of 30 files  ▓▓▓▓░░░          │
+│             check: dumps 580 072 367, REST API 580 129 125, under 1% apart       │
+│ 3 Review    the table: place, title, views, mobile, flag, leave out, card name   │
+│ 4 Cards     the four previews, redrawn after each edit                           │
+│ 5 Write     [list → list-2026.txt]  [cards → cards-2026/]  [table → …tsv]        │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+1. **Run:** the command line's options as a form, checked by the same rules (`Options`): a refusal
+   shows next to its field. The review table is a path on disk; an empty or missing file starts a
+   new table.
+2. **Progress:** the run's lines as the command line prints them (`counted …`, the check, the
+   notes), and the files counted of all. A count runs on a thread of its own; closing the tab does
+   not stop it, and the page shows where it is when opened again. One count at a time: a second
+   `Count` while one runs is refused with a message.
+3. **Review:** one row per article of the table. A change of `leave_out` or `card_name` is sent at
+   once (`hx-post`, on `change`), applied to the run's table, saved to the table's file and answered
+   with the row, the list's summary (`list: 48 of 50 …`, or `list short by 3: raise spare`) and the
+   card previews.
+4. **Cards:** the four SVGs inline, as `CardSvg.render` draws them for the list's first card rows,
+   the fonts and logos loaded once per server.
+5. **Write:** the list, the cards and the sheet, and the table, each to a path the person gives,
+   with what each wrote and any refusal (`--out` among the cards' files) shown in place.
+
+## Safety
+
+- The server listens on `127.0.0.1` only, on a port the system picks, and prints its address.
+- Every address carries a random token made at start (`/{token}/…`); a request without it, or with
+  a `Host` header that is not the server's own address, is refused, so another program or a web page
+  in the same browser cannot drive it (cross-site requests, DNS rebinding).
+- Forms post; nothing that changes state is a GET.
+- Paths the person types are used as typed, as the command line uses its options; the page writes
+  only where it is told.
+
+## Testing
+
+- The router, the token and `Host` checks, the form reader and each handler are tested without a
+  socket where they can be, and once over the loopback with the JDK's server.
+- Each page and fragment is parsed as HTML (well-formed, the ids htmx targets present), and a title
+  holding `&`, `<` and quotes reaches the page escaped.
+- A run driven through the handlers with the fakes the bot's specs already use (`PageDirectory`,
+  `ViewSource`, the counts) gives the table, the list and the cards the command line gives for the
+  same inputs.
+
+## Calls made by the author, for the owner to check
+
+- The `html"…"` interpolator for pages (the owner rejected StAX; the alternatives are above).
+- Progress by polling rather than SSE.
+- One count at a time per server.
+- The UI comes in a pull request after the review table's, which it builds on.
+
+## Left to the builder
+
+- The router's shape and the handlers' names; the page's CSS (Codex's colours, plain CSS in the
+  bot's resources).
+- How the run's lines reach the page (a bounded buffer the run writes to and the poll reads).
+- Opening the browser (`java.awt.Desktop` when supported, else only the printed address).
