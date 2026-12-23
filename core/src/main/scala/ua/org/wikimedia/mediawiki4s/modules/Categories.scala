@@ -1,11 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.title.Namespace
 
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{SelectedRows, propGenerator, propParameter, sized}
 

@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
@@ -11,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{SelectedRows, mainSlot, objectOf, propParameter, sized}
 

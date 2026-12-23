@@ -1,14 +1,14 @@
 package ua.org.wikimedia.mediawiki4s.wikimedia
 
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
-import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{optionalText, selectedList, sized}
 

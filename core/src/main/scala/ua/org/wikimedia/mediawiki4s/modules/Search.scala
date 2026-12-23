@@ -1,7 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, PagedCall, ParamValue}
@@ -10,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.SearchAnswer
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.*
 

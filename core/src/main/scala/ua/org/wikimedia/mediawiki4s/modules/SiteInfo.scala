@@ -3,8 +3,8 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.title
-import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo}
 import ua.org.wikimedia.mediawiki4s.title.SiteInfo.{Extension, General, Interwiki, NamespaceAlias}
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, NamespaceInfo}
 
 /** The parameters of `meta=siteinfo`, generated from the snapshot.
   * https://www.mediawiki.org/wiki/API:Siteinfo
