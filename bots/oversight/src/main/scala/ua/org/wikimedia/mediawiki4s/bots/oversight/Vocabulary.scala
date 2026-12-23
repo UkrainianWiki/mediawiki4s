@@ -50,13 +50,13 @@ private[oversight] final case class AccountPages(name: String):
   /** Both, the user page first. */
   val titles: Vector[TitleRef] = Vector(user, talk)
 
-  private def page(ns: Int) = TitleRef(ns, s"${Namespace.CanonicalNames(ns)}:$name")
+  private def page(ns: Namespace) = TitleRef(ns, s"${Namespace.CanonicalNames(ns)}:$name")
 
   /** Whether the page `title` (prefixed, of namespace `ns`) is one of them, whatever the
     * namespace's local name.
     */
-  def contains(ns: Int, title: String): Boolean =
+  def contains(ns: Namespace, title: String): Boolean =
     AccountPages.Namespaces.contains(ns) && UserName.same(Title.fromPrefixed(ns, title).text, name)
 
 private[oversight] object AccountPages:
-  val Namespaces: Vector[Int] = Vector(Namespace.User, Namespace.UserTalk)
+  val Namespaces: Vector[Namespace] = Vector(Namespace.User, Namespace.UserTalk)

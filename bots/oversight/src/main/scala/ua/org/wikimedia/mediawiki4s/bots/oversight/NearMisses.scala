@@ -8,6 +8,7 @@ import scala.util.chaining.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The texts of one wiki's search that hold a near miss ([[Matcher.nearMisses]]), each once, shared
   * by the readers of the wiki's workers. A text is known by where it was read (a revision's text, a
@@ -62,7 +63,7 @@ private[oversight] final class NearMissReader(
   def contributions(name: String): Vector[Rev] = inner.contributions(name).tap(_.foreach(rev))
   def deletedContributions(name: String): Vector[ArchivedRev] =
     inner.deletedContributions(name).tap(_.foreach(archived))
-  def deletedOf(ns: Int, title: String): Vector[ArchivedRev] =
+  def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev] =
     inner.deletedOf(ns, title).tap(_.foreach(archived))
   def logsBy(name: String): Vector[Log] = inner.logsBy(name).tap(_.foreach(log))
   def logsAbout(title: String): Vector[Log] = inner.logsAbout(title).tap(_.foreach(log))
@@ -87,7 +88,8 @@ private[oversight] final class NearMissReader(
         )
       })
   def backlinks(title: String): Vector[PageRef] = inner.backlinks(title).tap(pages)
-  def subpages(ns: Int, prefix: String): Vector[PageRef] = inner.subpages(ns, prefix).tap(pages)
+  def subpages(ns: Namespace, prefix: String): Vector[PageRef] =
+    inner.subpages(ns, prefix).tap(pages)
   def search(query: String): Vector[PageRef] = inner.search(query).tap(pages)
   def abuseLog(name: String): Vector[Long] = inner.abuseLog(name)
   def bots(names: Seq[String]): Set[String] = inner.bots(names)

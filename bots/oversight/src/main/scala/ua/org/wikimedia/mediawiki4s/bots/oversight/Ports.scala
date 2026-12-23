@@ -5,6 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** What the engine reads from one wiki. Every method blocks until the wiki has answered; a read
   * that fails throws.
@@ -20,7 +21,7 @@ trait SiteReader:
   /** Oldest first. */
   def contributions(name: String): Vector[Rev]
   def deletedContributions(name: String): Vector[ArchivedRev]
-  def deletedOf(ns: Int, title: String): Vector[ArchivedRev]
+  def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev]
   def logsBy(name: String): Vector[Log]
   def logsAbout(title: String): Vector[Log]
 
@@ -41,7 +42,7 @@ trait SiteReader:
   /** `None`: the reader may not see one side. */
   def diff(from: RevisionId, to: RevisionId): Option[Diff]
   def backlinks(title: String): Vector[PageRef]
-  def subpages(ns: Int, prefix: String): Vector[PageRef]
+  def subpages(ns: Namespace, prefix: String): Vector[PageRef]
   def search(query: String): Vector[PageRef]
 
   /** Empty without AbuseFilter. */

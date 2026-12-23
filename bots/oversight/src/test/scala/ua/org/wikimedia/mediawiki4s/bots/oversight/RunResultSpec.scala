@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class RunResultSpec extends AnyFlatSpec with Matchers:
@@ -51,4 +52,10 @@ class RunResultSpec extends AnyFlatSpec with Matchers:
     pages.contains(Namespace.UserTalk, "User talk:Example Vandal") shouldBe true
     pages.contains(Namespace.User, "User:Example Vandal/sandbox") shouldBe false
     pages.contains(Namespace.Main, "Example Vandal") shouldBe false
+  }
+
+  "A page's namespace" should "be typed in the bot's model and its title read without its prefix" in {
+    WikiSiteReader.unprefixed(Namespace.User, "User:X") shouldBe "X"
+    typeCheckErrors("TitleRef(2, \"User:X\")") should not be empty
+    typeCheckErrors("WikiSiteReader.unprefixed(2, \"User:X\")") should not be empty
   }

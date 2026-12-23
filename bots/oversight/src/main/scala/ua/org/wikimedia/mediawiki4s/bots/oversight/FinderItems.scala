@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
-import ua.org.wikimedia.mediawiki4s.title.UserName
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, UserName}
 
 /** The finder's pure rules: which parts of a revision, a deleted revision or a log entry carry a
   * string. Nothing here reads from a wiki.
@@ -22,7 +22,7 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
   private val accountPages = AccountPages(sensitive.name)
 
   /** `User:{name}` or `User talk:{name}`, whatever the namespace's local name. */
-  def isAccountPage(ns: Int, title: String): Boolean = accountPages.contains(ns, title)
+  def isAccountPage(ns: Namespace, title: String): Boolean = accountPages.contains(ns, title)
 
   def revRef(r: Rev): ItemRef[RevisionId] =
     ItemRef(site, Kind.Revision, r.revId, Some(r.pageId), Some(r.title))

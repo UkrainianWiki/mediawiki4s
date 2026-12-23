@@ -9,6 +9,7 @@ import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** A write the fake received, whatever its outcome. */
 enum FakeWrite:
@@ -30,7 +31,7 @@ final class FakeSite(val site: Site):
 
   private final class RevRec(
       val pageId: PageId,
-      val ns: Int,
+      val ns: Namespace,
       val title: String,
       val revId: RevisionId,
       val parentId: Option[RevisionId],
@@ -44,7 +45,7 @@ final class FakeSite(val site: Site):
       val logId: LogId,
       val logType: String,
       val action: String,
-      val ns: Int,
+      val ns: Namespace,
       val title: Option[String],
       val user: String,
       val comment: Option[String],
@@ -89,7 +90,7 @@ final class FakeSite(val site: Site):
       text: String,
       comment: String,
       at: Instant,
-      ns: Int = 0
+      ns: Namespace = Namespace.Main
   ): RevisionId =
     val created = !pages.contains(title)
     val pid = pages.getOrElseUpdate(title, { nextPage += 1; PageId(nextPage - 1) })
@@ -119,7 +120,15 @@ final class FakeSite(val site: Site):
     archive ++= moving
     pages -= title
     changes.filterInPlace(_.pageId.forall(_ != pid))
-    log("delete", "delete", by, Some(title), at, ns = moving.headOption.fold(0)(_.ns), Some(reason))
+    log(
+      "delete",
+      "delete",
+      by,
+      Some(title),
+      at,
+      ns = moving.headOption.fold(Namespace.Main)(_.ns),
+      Some(reason)
+    )
 
   /** Moves the page to `to` as `by`: a null revision under the new title, which becomes current,
     * and a move log entry. Returns the null revision's id.
@@ -140,7 +149,7 @@ final class FakeSite(val site: Site):
       user: String,
       title: Option[String],
       at: Instant,
-      ns: Int = 0,
+      ns: Namespace = Namespace.Main,
       comment: Option[String] = None,
       params: Vector[String] = Vector.empty,
       hidden: Hidden = Hidden.Visible
@@ -213,8 +222,15 @@ final class FakeSite(val site: Site):
     */
   def upload(title: String, user: String, at: Instant): LogId =
     val exists = pages.contains(title)
-    if !exists then edit(title, user, "", "upload", at, ns = 6)
-    log("upload", if exists then "overwrite" else "upload", user, Some(title), at, ns = 6)
+    if !exists then edit(title, user, "", "upload", at, ns = Namespace.File)
+    log(
+      "upload",
+      if exists then "overwrite" else "upload",
+      user,
+      Some(title),
+      at,
+      ns = Namespace.File
+    )
 
   /** The writer's revisions and log entries are made after `at` (the time a search started), and
     * after every event so far.
@@ -266,7 +282,7 @@ final class FakeSite(val site: Site):
 
   private def addRev(
       pid: PageId,
-      ns: Int,
+      ns: Namespace,
       title: String,
       parent: Option[RevisionId],
       at: Instant,
@@ -372,7 +388,7 @@ final class FakeSite(val site: Site):
           .sortBy(_.timestamp)
           .map(archived)
           .toVector
-    def deletedOf(ns: Int, title: String): Vector[ArchivedRev] =
+    def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev] =
       count("deletedOf")
       if anonymous then Vector.empty
       else
@@ -454,7 +470,7 @@ final class FakeSite(val site: Site):
         .filter(r => r.text.contains(s"[[$title]]") || r.text.contains(s"[[$title|"))
         .map(ref)
         .toVector
-    def subpages(ns: Int, prefix: String): Vector[PageRef] =
+    def subpages(ns: Namespace, prefix: String): Vector[PageRef] =
       count("subpages")
       currentPages.filter(r => r.ns == ns && r.title.startsWith(prefix + "/")).map(ref).toVector
     def search(query: String): Vector[PageRef] =
@@ -500,7 +516,15 @@ final class FakeSite(val site: Site):
             (live ++ archive).filter(_.user == name).foreach(r => r.hidden = hide(r.hidden))
             logs.filter(_.user == name).foreach(l => l.hidden = hide(l.hidden))
           val action = if reblock then "reblock" else "block"
-          log("block", action, OperatorName, Some(s"User:$name"), writeTime, ns = 2, Some(reason))
+          log(
+            "block",
+            action,
+            OperatorName,
+            Some(s"User:$name"),
+            writeTime,
+            ns = Namespace.User,
+            Some(reason)
+          )
           Outcome.Done
 
     def blockEntry(name: String): Option[LogId] =
