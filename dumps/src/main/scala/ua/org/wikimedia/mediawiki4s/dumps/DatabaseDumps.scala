@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.{ByteArrayInputStream, IOException}
+import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
@@ -33,23 +33,31 @@ final class DatabaseDumps(http: Http, root: Uri):
       succeeded(response, address)
       runOf(String(response.body, UTF_8), db)
 
-  /** Gives `use` every row of `table` in `wiki`'s run of `run` ([[SqlDump.rows]]), read from that
-    * run's dated file (so a newer run cannot replace it while it is read), and gives their count.
+  /** Gives `use` every row of `table` in `wiki`'s run of `run` ([[SqlDump.rows]]) as the file
+    * arrives, read from that run's dated file (so a newer run cannot replace it while it is read),
+    * and gives their count. A file that breaks off fails with [[DumpError.Damaged]] after the rows
+    * before the break were given; it is not read again.
     */
   def rows(wiki: String, run: LocalDate, table: String)(use: Vector[Option[String]] => Unit): Int =
     val db = database(wiki)
     val stamp = run.format(BASIC_ISO_DATE)
     val address = root.addPath(db, stamp, s"$db-$stamp-$table.sql.gz")
-    val response = http.get(address, Map.empty, MaxBytes + 1)
+    val response =
+      try
+        http.stream(address) { in =>
+          val unzipped = GZIPInputStream(in, BufferSize)
+          try SqlDump.rows(unzipped, table)(use)
+          finally unzipped.close()
+        }
+      catch
+        case e: IOException => throw DumpError.Damaged(s"$address: ${e.getClass.getSimpleName}")
+        case e: SttpClientException if !Http.interrupted(e) =>
+          throw DumpError.Damaged(s"$address: cut short (${e.getClass.getSimpleName})")
     if response.code == StatusCode.NotFound then throw DumpError.NoFile(address.toString)
     succeeded(response, address)
-    if response.body.length > MaxBytes then
-      throw DumpError.Damaged(s"$address is over ${MaxBytes.toString} bytes")
-    try
-      val in = GZIPInputStream(ByteArrayInputStream(response.body))
-      try SqlDump.rows(in, table)(use)
-      finally in.close()
-    catch case e: IOException => throw DumpError.Damaged(s"$address: ${e.getClass.getSimpleName}")
+    response.body match
+      case Right(count) => count
+      case Left(_)      => throw DumpError.Http(response.code.code, address.toString)
 
 object DatabaseDumps:
 
@@ -59,8 +67,8 @@ object DatabaseDumps:
   /** The most a feed is read. */
   private val FeedBytes = 64 * 1024
 
-  /** The most a table's file is read (English Wikipedia's redirect table is under 200 MB). */
-  private val MaxBytes = 1 << 30
+  /** The bytes read from the network at a time. */
+  private val BufferSize = 1 << 16
 
   /** The database name of `wiki` (`{language}.{project}`), as the dumps name their folders:
     * `ukwiki` for `uk.wikipedia`, `commonswiki` for `commons.wikimedia`, `ukwikisource` for

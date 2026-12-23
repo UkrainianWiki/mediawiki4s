@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
+import java.io.{ByteArrayInputStream, ByteArrayOutputStream, IOException}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -111,6 +111,25 @@ class RedirectDumpSpec extends AnyFlatSpec with Matchers:
     val kept = Vector.newBuilder[RedirectRow]
     server.dump.rows("xx.wikipedia", LocalDate.of(2026, 12, 1))(kept.addOne(_): Unit) shouldBe 1
     kept.result() shouldBe Vector(row(7, 0, "Target"))
+    server.sent.asScala.toVector should have size 1
+  }
+
+  it should "give the rows as the file arrives, and not ask for it again when it breaks off" in {
+    val rows = (1 to 20000).map(n => s"($n,0,'Ціль_${n * 7919 % 100003}','','')").mkString(",")
+    val file = gzip(Header + s"INSERT INTO `redirect` VALUES $rows;\n")
+    val half = file.length / 2
+    def breaking() = new ByteArrayInputStream(file):
+      override def read(into: Array[Byte], from: Int, length: Int): Int =
+        if pos >= half then throw IOException("connection reset")
+        else super.read(into, from, length.min(half - pos))
+    val server = Server { case _ => ResponseStub.adjust(breaking()) }
+    val kept = Vector.newBuilder[RedirectRow]
+    a[DumpError.Damaged] should be thrownBy
+      server.dump.rows("xx.wikipedia", LocalDate.of(2026, 12, 1))(kept.addOne(_): Unit)
+    val delivered = kept.result()
+    delivered should not be empty
+    delivered.size should be < 20000
+    delivered.map(_.from).distinct should have size delivered.size.toLong
     server.sent.asScala.toVector should have size 1
   }
 
