@@ -71,8 +71,9 @@ class RunSpec extends AnyFlatSpec with Matchers:
     val ranking = report(165).ranking
     Render.list(ranking.rows, Format.Text, Labels.English, MobileFlag.Default) shouldBe
       """#  readers  all  mobile  article
-        |1      100  157     70%  One
-        |2       45   46    0% ?  Two
+        |-  -------  ---  ------  -------
+        |1      100  157  70%     One
+        |2       45   46  0% ?    Two
         |""".stripMargin
     Render.list(ranking.rows, Format.Wiki, Labels.English, MobileFlag.Default) shouldBe
       """{| class="wikitable sortable"

@@ -79,9 +79,9 @@ object Csv:
 
   /** What `use` makes of a CSV's records, or why it cannot be read, naming `file`: the first record
     * left after comments (and, as `options` say, blank lines) is the header, a byte-order mark at
-    * the start dropped, checked against `fields` before any record; extra and missing cells are
-    * allowed. The reader is closed after `use`. A file that is not valid CSV (an unclosed quote)
-    * fails with the line FastCSV names.
+    * the start dropped and its names trimmed, checked against `fields` before any record; extra and
+    * missing cells are allowed. The reader is closed after `use`. A file that is not valid CSV (an
+    * unclosed quote) fails with the line FastCSV names.
     */
   def records[A](in: Reader, file: String, fields: Seq[Field[?]], options: ReadOptions)(
       use: Iterator[Record] => A
@@ -102,7 +102,7 @@ object Csv:
         val rows = reader.iterator().asScala
         if !rows.hasNext then Right(use(Iterator.empty))
         else
-          val header = rows.next().getFields.asScala.toVector
+          val header = rows.next().getFields.asScala.toVector.map(_.trim)
           Headers
             .check(header, fields, file)
             .map(_ =>

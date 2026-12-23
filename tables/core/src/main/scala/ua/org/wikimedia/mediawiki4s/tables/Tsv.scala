@@ -25,8 +25,9 @@ object Tsv extends TableFormat:
 
   /** The records of a file's lines, or why its header cannot be read, naming `file`. A byte-order
     * mark at the start and a CR at a line's end are dropped; blank lines and comment lines are
-    * skipped as `options` say; the first line left is the header, checked against `fields` before
-    * any record (a file without one has no records); a record's line is the file's, from 1.
+    * skipped as `options` say; the first line left is the header, its names trimmed, checked
+    * against `fields` before any record (a file without one has no records); a record's line is the
+    * file's, from 1.
     */
   def records(
       lines: Iterator[String],
@@ -39,7 +40,7 @@ object Tsv extends TableFormat:
       .filterNot(line => skipped(line.text, options))
     if !kept.hasNext then Right(Iterator.empty)
     else
-      val header = split(kept.next().text)
+      val header = split(kept.next().text).map(_.trim)
       Headers
         .check(header, fields, file)
         .map(_ => kept.map(line => Record.of(file, line.number, header, split(line.text))))

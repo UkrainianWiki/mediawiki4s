@@ -48,6 +48,11 @@ class ReadingSpec extends AnyFlatSpec with Matchers:
       Left("review.tsv:2: no title")
   }
 
+  it should "find a header name with blanks around it" in {
+    read(" title \tleave_out", "Example Page\t").toOption.get.map(_(title)) shouldBe
+      Vector(Right("Example Page"))
+  }
+
   it should "give no records for a file without a header" in {
     read("# only a comment", "").map(_.size) shouldBe Right(0)
   }

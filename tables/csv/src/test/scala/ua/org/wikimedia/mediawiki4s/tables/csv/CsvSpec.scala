@@ -47,6 +47,13 @@ class CsvSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Right(Vector((3L, Right("B, \"q\""), Right(5L))))
   }
 
+  it should "find a header name with blanks around it" in {
+    val name = Field.text("name")
+    Csv.records(StringReader(" name ,b\nA,1\n"), "c.csv", Vector(name), ReadOptions.Default)(
+      _.map(_(name)).toVector
+    ) shouldBe Right(Vector(Right("A")))
+  }
+
   it should "name a missing column" in {
     Csv
       .records(

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.review
 
 import cats.syntax.all.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.tables.{Columns as TableColumns, *}
 
 /** A person's decisions on one article, read from a review table: `pageId` when the row has one,
   * else the article is found by `title`; a name for the cards instead of the suggested one, and a
@@ -61,46 +62,41 @@ object ReviewTable:
   /** The flag's text: the mobile share is outside the cut-offs. */
   val Flag: String = "perhaps not readers"
 
-  private val Required = Vector(Title, LeaveOut)
-  private val ByteOrderMark = "\uFEFF"
-  private val Tab = "\t"
-  private val LineBreaks = "[\t\r\n]".r
+  private val TitleField = Field.optionalText(Title).requireColumn
+  private val PageIdField = Field.optionalText(PageIdColumn)
+  private val CardNameField = Field.optionalText(CardName)
+  private val LeaveOutField = Field.optionalText(LeaveOut).requireColumn
+  private val Reading = ReadOptions(Some('#'), true)
 
   /** The decisions of a table's lines, or why they cannot be read, naming `file` (and the line).
     * Blank lines and lines that start with `#` are skipped; cells are trimmed and an empty one is
     * none; `_` in a title reads as a space. A file with no header row has no decisions.
     */
   def read(lines: Seq[String], file: String): Either[String, Vector[Decision]] =
-    val numbered = lines.toVector.zipWithIndex
-      .map((line, index) => (index + 1, line.stripPrefix(ByteOrderMark).stripSuffix("\r")))
-      .filterNot((_, line) => line.isBlank || line.startsWith("#"))
-    numbered.headOption.fold(Right(Vector.empty)) { (_, header) =>
-      val columns = cells(header).zipWithIndex.toMap
-      for
-        _ <- Required.find(!columns.contains(_)).toLeft(()).left.map { missing =>
-          s"$file: the header has no $missing column"
-        }
-        decisions <- numbered
-          .drop(1)
-          .traverse((number, line) => decision(cells(line), columns, s"$file:${number.toString}"))
-        _ <- unique(decisions, file)
-      yield decisions
-    }
-
-  private def cells(line: String): Vector[String] = line.split(Tab, -1).toVector.map(_.trim)
-
-  private def decision(
-      cells: Vector[String],
-      columns: Map[String, Int],
-      where: String
-  ): Either[String, Decision] =
-    def cell(name: String) = columns.get(name).flatMap(cells.lift).filter(_.nonEmpty)
     for
-      title <- cell(Title).map(_.replace('_', ' ')).toRight(s"$where: a row without a title")
-      pageId <- cell(PageIdColumn).traverse(text =>
-        text.toLongOption.map(PageId(_)).toRight(s"$where: page_id $text is not a whole number")
+      records <- Tsv
+        .records(lines.iterator, file, Vector(TitleField, LeaveOutField), Reading)
+        .left
+        .map(_.text)
+      decisions <- records.toVector.traverse(decision)
+      _ <- unique(decisions, file)
+    yield decisions
+
+  private def decision(record: Record): Either[String, Decision] =
+    def cell(field: Field[Option[String]]): Either[String, Option[String]] =
+      record(field).map(_.map(_.trim).filter(_.nonEmpty)).left.map(_.text)
+    for
+      title <- cell(TitleField)
+      named <- title.map(_.replace('_', ' ')).toRight(s"${record.where}: a row without a title")
+      idText <- cell(PageIdField)
+      pageId <- idText.traverse(text =>
+        text.toLongOption
+          .map(PageId(_))
+          .toRight(s"${record.where}: page_id $text is not a whole number")
       )
-    yield Decision(pageId, title, cell(CardName), cell(LeaveOut))
+      cardName <- cell(CardNameField)
+      leaveOut <- cell(LeaveOutField)
+    yield Decision(pageId, named, cardName, leaveOut)
 
   /** Whether no two rows are for one article: the same page id, or the same title without one. */
   private def unique(decisions: Vector[Decision], file: String): Either[String, Unit] =
@@ -119,19 +115,18 @@ object ReviewTable:
 
   /** The table's text: the header and a line a row, each ending in a line break. */
   def write(rows: Vector[TableRow], allTraffic: Boolean): String =
-    val columns = Columns.filter(allTraffic || _ != AllTraffic)
-    def line(row: TableRow): String =
-      val values = Map(
-        Place -> row.place.map(_.toString),
-        PageIdColumn -> row.pageId.map(_.value.toString),
-        Title -> Some(row.title),
-        Readers -> row.readers.map(_.toString),
-        AllTraffic -> row.allTraffic.map(_.toString),
-        Mobile -> row.mobile.map(_.toString),
-        FlagColumn -> Option.when(row.flagged)(Flag),
-        SuggestedName -> row.suggestedName,
-        CardName -> row.cardName,
-        LeaveOut -> row.leaveOut
-      )
-      columns.map(column => values(column).fold("")(LineBreaks.replaceAllIn(_, " "))).mkString(Tab)
-    (columns.mkString(Tab) +: rows.map(line)).mkString("", "\n", "\n")
+    val all =
+      Vector(Column.optionalLong[TableRow](AllTraffic)(_.allTraffic)).filter(_ => allTraffic)
+    val columns = Vector(
+      Column.optionalInt[TableRow](Place)(_.place),
+      Column.optionalLong[TableRow](PageIdColumn)(_.pageId.map(_.value)),
+      Column.text[TableRow](Title)(_.title),
+      Column.optionalLong[TableRow](Readers)(_.readers)
+    ) ++ all ++ Vector(
+      Column.optionalInt[TableRow](Mobile)(_.mobile),
+      Column.optionalText[TableRow](FlagColumn)(row => Option.when(row.flagged)(Flag)),
+      Column.optionalText[TableRow](SuggestedName)(_.suggestedName),
+      Column.optionalText[TableRow](CardName)(_.cardName),
+      Column.optionalText[TableRow](LeaveOut)(_.leaveOut)
+    )
+    Tsv.text(TableColumns(columns*), rows)

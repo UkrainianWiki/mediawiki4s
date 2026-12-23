@@ -478,7 +478,15 @@ lazy val pageviews = project
 // The popular-articles bot: the most read articles of a wiki over a period. It only reads.
 lazy val botsPopular = project
   .in(file("bots/popular"))
-  .dependsOn(botsCommon % "compile->compile;test->test", cli, dumps, pageviews, extWikibase)
+  .dependsOn(
+    botsCommon % "compile->compile;test->test",
+    cli,
+    dumps,
+    pageviews,
+    extWikibase,
+    tablesCore,
+    tablesCsv
+  )
   .settings(
     compatNotPublished,
     integrationSettings,

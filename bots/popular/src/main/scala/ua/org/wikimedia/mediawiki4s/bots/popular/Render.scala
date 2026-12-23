@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Review, Reviewed}
+import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns, TextTable, Tsv, WikiTable}
 
 /** The list and the notes to it as text. */
 object Render:
@@ -10,60 +11,57 @@ object Render:
 
   /** The list, numbered from 1, in `format`. */
   def list(list: Vector[Ranked], format: Format, labels: Labels, flag: MobileFlag): String =
-    val rows = list.zipWithIndex.map((row, index) => (index + 1, row))
-    val lines = format match
-      case Format.Text => text(rows, flag)
-      case Format.Tsv  => tsv(rows)
-      case Format.Wiki => wiki(rows, labels)
-    lines.mkString("", "\n", "\n")
+    val rows = list.zipWithIndex.map((row, index) => Numbered(index + 1, row))
+    val all = list.exists(_.allTraffic.isDefined)
+    format match
+      case Format.Text => TextTable(None).text(text(all, flag), rows)
+      case Format.Tsv  => Tsv.text(tsv, rows)
+      case Format.Wiki =>
+        WikiTable(WikiTable.Options(WikiClass, None, Set(labels.readers, labels.all)))
+          .text(wiki(all, labels), rows)
 
-  private def hasAll(rows: Vector[(Int, Ranked)]) =
-    rows.exists((_, row) => row.allTraffic.isDefined)
+  /** A row of the list with its place. */
+  private final case class Numbered(rank: Int, row: Ranked)
+
+  private val WikiClass = "wikitable sortable"
 
   private def share(row: Ranked): String =
     s"${math.round(row.views.mobileShare * Percent).toString}%"
 
-  private def text(rows: Vector[(Int, Ranked)], flag: MobileFlag): Vector[String] =
-    val header = Vector("#", "readers") ++ Option.when(hasAll(rows))("all") ++
-      Vector("mobile", "article")
-    val cells = rows.map((rank, row) =>
-      Vector(rank.toString, row.views.total.toString) ++ row.allTraffic.map(_.toString) ++
-        Vector(share(row) + (if flag.flags(row.views) then " ?" else ""), row.article.title)
-    )
-    val table = header +: cells
-    val widths = header.indices.map(column => table.map(_(column).length).max)
-    table.map(line =>
-      line.init
-        .zip(widths)
-        .map((cell, width) => " " * (width - cell.length) + cell)
-        .mkString("", "  ", "  ") + line.last
+  private def allColumn(header: String, all: Boolean): Vector[Column[Numbered]] =
+    Vector(Column.optionalLong[Numbered](header)(_.row.allTraffic)).filter(_ => all)
+
+  private def text(all: Boolean, flag: MobileFlag): Columns[Numbered] =
+    Columns(
+      (Vector(
+        Column.int[Numbered]("#")(_.rank),
+        Column.long[Numbered]("readers")(_.row.views.total)
+      ) ++ allColumn("all", all) ++ Vector(
+        Column.text[Numbered]("mobile")(numbered =>
+          share(numbered.row) + (if flag.flags(numbered.row.views) then " ?" else "")
+        ),
+        Column.text[Numbered]("article")(_.row.article.title)
+      ))*
     )
 
-  private def tsv(rows: Vector[(Int, Ranked)]): Vector[String] =
-    "rank\ttitle\tpage_id\treaders\tdesktop\tmobile\tall_traffic" +: rows.map((rank, row) =>
-      Vector(
-        rank.toString,
-        row.article.title,
-        row.article.pageId.value.toString,
-        row.views.total.toString,
-        row.views.desktop.toString,
-        row.views.mobile.toString,
-        row.allTraffic.fold("")(_.toString)
-      ).mkString("\t")
-    )
+  private val tsv: Columns[Numbered] = Columns(
+    Column.int("rank")(_.rank),
+    Column.text("title")(_.row.article.title),
+    Column.long("page_id")(_.row.article.pageId.value),
+    Column.long("readers")(_.row.views.total),
+    Column.long("desktop")(_.row.views.desktop),
+    Column.long("mobile")(_.row.views.mobile),
+    Column.optionalLong("all_traffic")(_.row.allTraffic)
+  )
 
-  private def wiki(rows: Vector[(Int, Ranked)], labels: Labels): Vector[String] =
-    def number(n: Long) = s"{{formatnum:${n.toString}}}"
-    val header = Vector(labels.rank, labels.article, labels.readers) ++
-      Option.when(hasAll(rows))(labels.all)
-    Vector("{| class=\"wikitable sortable\"", header.mkString("! ", " !! ", "")) ++
-      rows.flatMap((rank, row) =>
-        Vector(
-          "|-",
-          (Vector(rank.toString, s"[[${row.article.title}]]", number(row.views.total)) ++
-            row.allTraffic.map(number)).mkString("| ", " || ", "")
-        )
-      ) :+ "|}"
+  private def wiki(all: Boolean, labels: Labels): Columns[Numbered] =
+    Columns(
+      (Vector(
+        Column.int[Numbered](labels.rank)(_.rank),
+        Column.page[Numbered](labels.article)(_.row.article.title),
+        Column.long[Numbered](labels.readers)(_.row.views.total)
+      ) ++ allColumn(labels.all, all))*
+    )
 
   /** The two totals differ a little for a month whose dump was made again, and much when a file was
     * not read whole or the API lacks days.
