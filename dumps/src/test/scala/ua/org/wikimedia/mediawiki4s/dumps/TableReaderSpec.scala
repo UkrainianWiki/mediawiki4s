@@ -1,0 +1,357 @@
+package ua.org.wikimedia.mediawiki4s.dumps
+
+import java.io.{
+  ByteArrayInputStream,
+  ByteArrayOutputStream,
+  EOFException,
+  FilterInputStream,
+  IOException,
+  InputStream
+}
+import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
+import java.nio.file.{Files, NoSuchFileException, Path}
+import java.security.MessageDigest
+import java.time.LocalDate
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.{AtomicInteger, AtomicLong}
+import java.util.zip.{GZIPInputStream, GZIPOutputStream}
+import java.util.{Comparator, HexFormat}
+
+import scala.collection.mutable.ArrayBuffer
+import scala.jdk.CollectionConverters.*
+import scala.util.{Random, Using}
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
+import sttp.model.StatusCode
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.UserAgent
+
+class TableReaderSpec extends AnyFlatSpec with Matchers:
+
+  private val Name = "xxwiki-20261201-page.sql.gz"
+  private val Address = uri"https://dumps.wikimedia.org/xxwiki/20261201/xxwiki-20261201-page.sql.gz"
+
+  private val Create =
+    """-- MySQL dump
+      |CREATE TABLE `page` (
+      |  `page_id` int(8) unsigned NOT NULL AUTO_INCREMENT,
+      |  `page_title` varbinary(255) NOT NULL DEFAULT '',
+      |  `page_lang` varbinary(35) DEFAULT NULL,
+      |  PRIMARY KEY (`page_id`)
+      |) ENGINE=InnoDB;
+      |""".stripMargin
+
+  private val Small = (Create +
+    """INSERT INTO `page` VALUES (101,'Example_page',NULL),(102,'It\'s','uk');
+      |INSERT INTO `page` VALUES (103,'','de');
+      |""".stripMargin).getBytes(UTF_8)
+
+  private val SmallRows = Vector(
+    (Some("101"), Some("Example_page"), None),
+    (Some("102"), Some("It's"), Some("uk")),
+    (Some("103"), Some(""), Some("de"))
+  )
+
+  private val LargeCount = 20000
+
+  /** Several hundred KiB when packed, so that a cut falls well after the first rows. */
+  private val Large: Array[Byte] =
+    val random = Random(1)
+    val rows = (1 to LargeCount).map(id => s"($id,'${random.alphanumeric.take(40).mkString}',NULL)")
+    (Create + rows.mkString("INSERT INTO `page` VALUES ", ",", ";\n")).getBytes(UTF_8)
+
+  private def gzip(bytes: Array[Byte]): Array[Byte] =
+    val packed = ByteArrayOutputStream()
+    Using.resource(GZIPOutputStream(packed))(_.write(bytes))
+    packed.toByteArray
+
+  private def firstHalf(bytes: Array[Byte]): Array[Byte] = bytes.take(bytes.length / 2)
+
+  private def temporary(test: Path => Unit): Unit =
+    val root = Files.createTempDirectory("table-reader-spec")
+    try test(root)
+    finally
+      Using.resource(Files.walk(root)) { paths =>
+        paths.sorted(Comparator.reverseOrder[Path]).forEach(Files.delete(_))
+      }
+
+  /** A site that answers every request with `answer`, and the run it has. */
+  private final class Site(answer: () => Response[StubBody]):
+    val sent = ConcurrentLinkedQueue[String]()
+    private val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
+      .thenRespondF { (request: GenericRequest[?, ?]) =>
+        sent.add(request.uri.toString)
+        answer()
+      }
+    private val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
+    def requests: Vector[String] = sent.asScala.toVector
+
+    def run(file: Array[Byte], store: Option[DumpStore]): DumpRun =
+      val sha1 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(file))
+      val dump = TableDump("page", Address, file.length.toLong, sha1)
+      DumpRun("xx.wikipedia", LocalDate.of(2026, 12, 1), http, store, Map("page" -> dump))
+
+    def run: DumpRun = run(Array.emptyByteArray, None)
+
+  private def serving(body: => InputStream): Site = Site(() => ResponseStub.adjust(body))
+
+  private def serving(body: Array[Byte]): Site = serving(ByteArrayInputStream(body))
+
+  private type Values = (Option[String], Option[String], Option[String])
+
+  private def read(reader: TableReader): (Long, Vector[Values]) =
+    val rows = ArrayBuffer.empty[Values]
+    val count = reader.raw("page") { row =>
+      rows += ((row.text("page_id"), row.text("page_title"), row.text("page_lang")))
+    }
+    (count, rows.toVector)
+
+  private val SmallRead = (3L, SmallRows)
+
+  /** What `reader` fails with, and how many rows it gave before. */
+  private def damage(reader: TableReader): (String, Int) =
+    val rows = AtomicInteger()
+    val error = the[DumpError.Damaged] thrownBy
+      reader.raw("page")(_ => rows.incrementAndGet(): Unit)
+    (error.getMessage, rows.get)
+
+  "TableFile" should "read a gzip file, a plain file and a stream alike" in temporary { folder =>
+    // The names do not tell which is which.
+    val packed = Files.write(folder.resolve("page.sql"), gzip(Small))
+    val plain = Files.write(folder.resolve("page.sql.gz"), Small)
+    read(TableFile(packed)) shouldBe SmallRead
+    read(TableFile(plain)) shouldBe SmallRead
+    read(TableFile(() => ByteArrayInputStream(Small))) shouldBe SmallRead
+  }
+
+  it should "read a file of several gzip members whole" in temporary { folder =>
+    val (start, end) = Small.splitAt(Small.length / 2)
+    val file = Files.write(folder.resolve("page.sql.gz"), gzip(start) ++ gzip(end))
+    read(TableFile(file)) shouldBe SmallRead
+  }
+
+  it should "open a stream anew for every read, and close it" in {
+    val opened = AtomicInteger()
+    val closed = AtomicInteger()
+    val reader = TableFile { () =>
+      opened.incrementAndGet()
+      new ByteArrayInputStream(Small):
+        override def close(): Unit = closed.incrementAndGet(): Unit
+    }
+    read(reader) shouldBe SmallRead
+    an[IllegalStateException] should be thrownBy
+      reader.raw("page")(_ => throw IllegalStateException("mine"))
+    opened.get shouldBe 2
+    closed.get shouldBe 2
+  }
+
+  it should "tell a gzip file cut in half as damaged, after the rows before the cut" in
+    temporary { folder =>
+      val file = Files.write(folder.resolve("page.sql.gz"), firstHalf(gzip(Large)))
+      val (message, rows) = damage(TableFile(file))
+      message should include("page.sql.gz: page table")
+      message should not include folder.toString
+      rows should (be > 0 and be < LargeCount)
+    }
+
+  it should "tell damage wherever it is in a file" in temporary { folder =>
+    val packed = gzip(Small)
+    val checksum = packed.length - 8
+    val files = Map(
+      "an empty file" -> Array.emptyByteArray,
+      "one byte" -> packed.take(1),
+      "a cut header" -> packed.take(5),
+      "a wrong checksum" -> packed.updated(checksum, (packed(checksum) ^ 1).toByte),
+      "a cut plain file" -> firstHalf(Small)
+    )
+    files.foreach { case (what, bytes) =>
+      withClue(what) {
+        val file = Files.write(folder.resolve("page.sql.gz"), bytes)
+        val (message, _) = damage(TableFile(file))
+        message should include("page.sql.gz: page table")
+      }
+    }
+  }
+
+  it should "leave a file that cannot be opened as the failure it is" in temporary { folder =>
+    a[NoSuchFileException] should be thrownBy
+      TableFile(folder.resolve("page.sql.gz")).raw("page")(_ => ())
+  }
+
+  it should "name only the table for a damaged stream, and leave its other failures" in {
+    val cut = TableFile(() => GZIPInputStream(ByteArrayInputStream(firstHalf(gzip(Large)))))
+    val (message, rows) = damage(cut)
+    message should startWith("damaged dump: page table")
+    rows should be > 0
+    val failure = IOException("no such device")
+    val failing = TableFile { () =>
+      new InputStream:
+        override def read(): Int = throw failure
+    }
+    (the[IOException] thrownBy failing.raw("page")(_ => ())) should be theSameInstanceAs failure
+  }
+
+  "RawRow" should "give its values by the names of the columns" in {
+    val sql = Create.getBytes(UTF_8) ++
+      "INSERT INTO `page` VALUES (101,'a\\0\\n\u00ff',NULL);\n".getBytes(ISO_8859_1)
+    val seen = ArrayBuffer.empty[Array[Byte]]
+    TableFile(() => ByteArrayInputStream(sql)).raw("page") { row =>
+      row.columns shouldBe Vector("page_id", "page_title", "page_lang")
+      row.text("page_id") shouldBe Some("101")
+      row.text("page_title") shouldBe Some("a\u0000\n\ufffd")
+      row.text("page_lang") shouldBe None
+      row.bytes("page_lang") shouldBe None
+      seen ++= row.bytes("page_title")
+    } shouldBe 1L
+    seen.map(_.toVector).toVector shouldBe Vector(Vector[Byte]('a', 0, '\n', -1))
+  }
+
+  it should "refuse a column the table does not have" in {
+    val reader = TableFile(() => ByteArrayInputStream(Small))
+    val expected = DumpError.NoColumn("page", "page_nothing")
+    (the[DumpError.NoColumn] thrownBy
+      reader.raw("page")(_.text("page_nothing"): Unit)) shouldBe expected
+    (the[DumpError.NoColumn] thrownBy
+      reader.raw("page")(_.bytes("page_nothing"): Unit)) shouldBe expected
+  }
+
+  "DumpRun" should "give a table's rows as they stream" in {
+    val site = serving(gzip(Small))
+    read(site.run) shouldBe SmallRead
+    site.requests shouldBe Vector(Address.toString)
+  }
+
+  it should "download a table once with a store" in temporary { folder =>
+    val file = gzip(Small)
+    val site = serving(file)
+    val run = site.run(file, Some(DumpStore(folder)))
+    read(run) shouldBe SmallRead
+    read(run) shouldBe SmallRead
+    site.requests shouldBe Vector(Address.toString)
+    Files.readAllBytes(folder.resolve(Name)) shouldBe file
+  }
+
+  it should "refuse a table it does not have before any request" in {
+    val site = serving(gzip(Small))
+    (the[DumpError.NoTable] thrownBy site.run.raw("redirect")(_ => ())) shouldBe
+      DumpError.NoTable("redirect", "xxwiki 20261201")
+    site.requests shouldBe empty
+  }
+
+  it should "tell a missing file and a refusal as such" in {
+    def answering(code: StatusCode) =
+      Site(() => ResponseStub.adjust(Array.emptyByteArray, code)).run
+    (the[DumpError.NoFile] thrownBy answering(StatusCode.NotFound).raw("page")(_ => ())) shouldBe
+      DumpError.NoFile(Address.toString)
+    (the[DumpError.Http] thrownBy answering(StatusCode.Forbidden).raw("page")(_ => ())) shouldBe
+      DumpError.Http(403, Address.toString)
+  }
+
+  it should "read several gzip members whole when the next has not arrived yet" in {
+    val (start, end) = Small.splitAt(Small.length / 2)
+    val first = gzip(start)
+    val body = new ByteArrayInputStream(first ++ gzip(end)):
+      override def available(): Int = 0
+      override def read(into: Array[Byte], from: Int, length: Int): Int =
+        val here = if pos < first.length then first.length - pos else length
+        super.read(into, from, length.min(here))
+    read(serving(body).run) shouldBe SmallRead
+  }
+
+  private def failingHalfWay(fail: () => Nothing): InputStream =
+    val packed = gzip(Large)
+    val half = packed.length / 2
+    new ByteArrayInputStream(packed):
+      override def read(into: Array[Byte], from: Int, length: Int): Int =
+        if pos >= half then fail()
+        else super.read(into, from, length.min(half - pos))
+
+  it should "tell a body that breaks off as damaged, naming its address, and not ask again" in {
+    val bodies = Vector[() => InputStream](
+      () => failingHalfWay(() => throw IOException("connection reset")),
+      () => ByteArrayInputStream(firstHalf(gzip(Large)))
+    )
+    bodies.foreach { body =>
+      val site = serving(body())
+      val (message, rows) = damage(site.run)
+      message should include(s"$Address: page table")
+      rows should (be > 0 and be < LargeCount)
+      site.requests should have size 1
+    }
+  }
+
+  it should "name the address of a damaged file in its store" in temporary { folder =>
+    val file = firstHalf(gzip(Large))
+    val (message, rows) = damage(serving(file).run(file, Some(DumpStore(folder))))
+    message should include(s"$Address: page table")
+    rows should be > 0
+  }
+
+  it should "not tell an interrupt as damage" in {
+    val failure = IOException("interrupted")
+    val site = serving(failingHalfWay { () =>
+      Thread.currentThread.interrupt()
+      throw failure
+    })
+    try
+      (the[IOException] thrownBy site.run.raw("page")(_ => ())) should be theSameInstanceAs failure
+    finally Thread.interrupted(): Unit
+    site.requests should have size 1
+  }
+
+  it should "stop the download and close it when the caller fails" in {
+    val packed = gzip(Large)
+    val taken = AtomicLong()
+    val closed = AtomicInteger()
+    val site = serving(new FilterInputStream(ByteArrayInputStream(packed)):
+      override def read(into: Array[Byte], from: Int, length: Int): Int =
+        val count = super.read(into, from, length)
+        taken.addAndGet(count.toLong)
+        count
+      override def close(): Unit = closed.incrementAndGet(): Unit)
+    an[IllegalStateException] should be thrownBy
+      site.run.raw("page")(_ => throw IllegalStateException("mine"))
+    taken.get should be < packed.length.toLong
+    closed.get should be > 0
+  }
+
+  "Every reader" should "pass on what the caller throws as it is, once" in temporary { folder =>
+    val packed = gzip(Small)
+    val file = Files.write(folder.resolve("page.sql.gz"), packed)
+    val streamed = serving(packed)
+    val kept = serving(packed)
+    val readers = Map(
+      "a file" -> TableFile(file),
+      "a stream" -> TableFile(() => ByteArrayInputStream(Small)),
+      "a run" -> streamed.run,
+      "a run with a store" -> kept.run(packed, Some(DumpStore(folder.resolve("store"))))
+    )
+    val failures = Vector[Throwable](
+      IllegalStateException("mine"),
+      IOException("mine"),
+      EOFException("mine"),
+      SttpClientException.ReadException(basicRequest.get(Address), IOException("mine")),
+      SttpClientException.ConnectException(basicRequest.get(Address), IOException("mine")),
+      DumpError.Damaged("mine"),
+      InterruptedException("mine"),
+      AssertionError("mine")
+    )
+    for
+      (what, reader) <- readers
+      failure <- failures
+    do
+      withClue(s"$what, $failure: ") {
+        val rows = AtomicInteger()
+        val thrown = the[Throwable] thrownBy reader.raw("page") { _ =>
+          rows.incrementAndGet()
+          throw failure
+        }
+        thrown should be theSameInstanceAs failure
+        rows.get shouldBe 1
+      }
+    streamed.requests should have size failures.size.toLong
+    kept.requests should have size 1
+  }

@@ -38,22 +38,30 @@ private[mediawiki4s] trait RowView:
   * It reads the statements of the dump one after another: the table's `CREATE TABLE` gives the
   * columns, its `INSERT` statements the rows, and other statements and comments are passed over
   * whole. Text that does not read so, or that ends inside a statement, fails with
-  * [[DumpError.Damaged]], naming the table and never a row's values; a failed read of `in` is
-  * passed on as it is. After a failure the scanner is of no more use.
+  * [[DumpError.Damaged]], naming `source` and never a row's values; a failed read of `in` is passed
+  * on as it is. After a failure the scanner is of no more use.
   *
   * @param known
   *   the columns of a block of rows, which has no `CREATE TABLE`
+  * @param source
+  *   how a failure names the text: the table, after the file when it is known
   */
 private[dumps] final class SqlScanner private (
     in: InputStream,
     table: String,
     bufferSize: Int,
-    known: Option[Vector[String]]
+    known: Option[Vector[String]],
+    source: String
 ) extends RowView:
 
   import SqlScanner.*
 
-  def this(in: InputStream, table: String, bufferSize: Int) = this(in, table, bufferSize, None)
+  def this(in: InputStream, table: String, bufferSize: Int) =
+    this(in, table, bufferSize, None, s"$table table")
+
+  /** A scanner whose failures name the text as `source`. */
+  def this(in: InputStream, table: String, source: String) =
+    this(in, table, SqlScanner.BufferSize, None, source)
 
   private val create = ascii(s"CREATE TABLE `$table`")
   private val insert = ascii(s"INSERT INTO `$table`")
@@ -164,7 +172,7 @@ private[dumps] final class SqlScanner private (
         loop(at + 1, length + 1)
     Arrays.copyOf(read, loop(from, 0))
 
-  private def damaged(what: String) = DumpError.Damaged(s"$table table: $what")
+  private def damaged(what: String) = DumpError.Damaged(s"$source: $what")
 
   /** The failure for a byte that is not what the dump's form asks for, or for the end of the text.
     */
@@ -460,7 +468,7 @@ private[dumps] object SqlScanner:
     * comma that follows a row: whether the dump itself ends there is for the caller to know.
     */
   def ofRows(in: InputStream, table: String, columns: Vector[String]): SqlScanner =
-    new SqlScanner(in, table, BufferSize, Some(columns))
+    new SqlScanner(in, table, BufferSize, Some(columns), s"$table table")
 
   /** Where the scanner is in the text. */
   private enum Place:
