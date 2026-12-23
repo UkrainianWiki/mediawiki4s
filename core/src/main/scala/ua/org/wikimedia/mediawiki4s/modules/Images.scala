@@ -16,10 +16,10 @@ export generated.ImagesParams
   */
 object Images:
 
-  def apply(): PropModule["images", Vector[PageLink]] = apply(ImagesParams())
+  def apply(): PropModule["images", Vector[PageLink], Vector[PageLink]] = apply(ImagesParams())
 
   /** `imlimit=max` unless `params` set a limit. */
-  def apply(params: ImagesParams): PropModule["images", Vector[PageLink]] =
+  def apply(params: ImagesParams): PropModule["images", Vector[PageLink], Vector[PageLink]] =
     FixedRows(
       "images",
       "images",

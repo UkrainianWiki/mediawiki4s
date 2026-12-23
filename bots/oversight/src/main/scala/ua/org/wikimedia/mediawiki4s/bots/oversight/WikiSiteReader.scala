@@ -211,7 +211,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
       wiki.query.revIds(revIds).prop(Revisions(RevFields)).prop(Info()).pages.all.flatMap {
         case PageResult.Found(pageId, ns, title, props, _) =>
           props.revisions
-            .map(r => rev(pageId, ns, title, r, props.info.lastrevid == Some(r.revid)))
+            .map(r => rev(pageId, ns, title, r, props.info.lastrevid == r.revid))
         case _ => Vector.empty
       }
 

@@ -256,16 +256,10 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     ImageInfo(ImageInfo.timestamp).decode(ujson.Obj("title" -> "File:A.jpg")) shouldBe empty
   }
 
-  it should "join a file's versions with merge" in {
+  it should "read a slice as it reads a found page" in {
     val module = ImageInfo(ImageInfo.timestamp)
-    val older = module.decode(
-      ujson.read("""{"imageinfo": [{"timestamp": "2024-02-01T00:00:00Z"}]}""").obj
-    )
-    val newer = module.decode(
-      ujson.read("""{"imageinfo": [{"timestamp": "2024-01-01T00:00:00Z"}]}""").obj
-    )
-    module.merge(older, newer).map(_.timestamp) shouldBe
-      Vector(at("2024-02-01T00:00:00Z"), at("2024-01-01T00:00:00Z"))
+    val page = ujson.read("""{"imageinfo": [{"timestamp": "2024-02-01T00:00:00Z"}]}""").obj
+    module.decodeSlice(page) shouldBe module.decode(page)
   }
 
   it should "give each selection exactly its row type" in {
@@ -298,8 +292,11 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
           commenthidden: Boolean
       )
     ]
-    val module: PropModule["imageinfo", Vector[(timestamp: Option[Instant])]] =
-      ImageInfo(ImageInfo.timestamp)
+    val module: PropModule[
+      "imageinfo",
+      Vector[(timestamp: Option[Instant])],
+      Vector[(timestamp: Option[Instant])]
+    ] = ImageInfo(ImageInfo.timestamp)
     module.name shouldBe "imageinfo"
   }
 

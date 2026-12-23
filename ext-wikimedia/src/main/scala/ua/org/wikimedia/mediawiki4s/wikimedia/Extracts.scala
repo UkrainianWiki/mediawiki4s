@@ -20,23 +20,26 @@ export generated.ExtractsParams
   * sends a request per page.
   *
   * `None` (TextExtracts' `ApiQueryExtracts::execute`, master): for a page beyond the limit until
-  * the continuation brings it, for a page the reader may not read (with a warning), for a missing
-  * page, and for an empty extract, which the server sends for a file page and for a page whose text
-  * gives none.
+  * the continuation brings it (in a fragment), for a page the reader may not read (with a warning),
+  * for a missing page, and for an empty extract, which the server sends for a file page and for a
+  * page whose text gives none.
   * {{{
   * wiki.query.titles(Seq("Example")).prop(Extracts(ExtractsParams().intro().plaintext())).pages
   * }}}
   */
 object Extracts:
 
-  def apply(): PropModule["extracts", Option[String]] = Prop(ExtractsParams())
+  def apply(): PropModule["extracts", Option[String], Option[String]] = Prop(ExtractsParams())
 
-  def apply(params: ExtractsParams): PropModule["extracts", Option[String]] = Prop(params)
+  def apply(params: ExtractsParams): PropModule["extracts", Option[String], Option[String]] = Prop(
+    params
+  )
 
   private val extract = optionalText("extract", Gate.Always, "extract")
 
   /** `exlimit=max` unless `params` set a limit. */
-  private final class Prop(options: ExtractsParams) extends PropModule["extracts", Option[String]]:
+  private final class Prop(options: ExtractsParams)
+      extends PropModule["extracts", Option[String], Option[String]]:
     def name: "extracts" = "extracts"
 
     def params: Vector[(String, ParamValue)] =
@@ -45,5 +48,5 @@ object Extracts:
 
     def decode(page: ujson.Obj): Option[String] = extract.decode(page).extract
 
-    def merge(earlier: Option[String], later: Option[String]): Option[String] =
-      earlier.orElse(later)
+    /** An absent extract reads as `None`, in a slice too. */
+    def decodeSlice(page: ujson.Obj): Option[String] = decode(page)

@@ -24,6 +24,27 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
   private def query(params: (String, String)*)(answer: String): Step =
     Step.api(("action" -> "query") +: params*)(Reply.json(answer))
 
+  /** A `prop=info` step whose answer gives every found page (an id, not `missing`) the keys
+    * MediaWiki sends for every existing page, which `Info.default` reads plain.
+    */
+  private def infoStep(params: (String, String)*)(answer: String): Step =
+    val body = ujson.read(answer)
+    val pages = body("query").obj.get("pages").fold(Vector.empty[ujson.Value])(_.arr.toVector)
+    body("query")("pages") = ujson.Arr.from(pages.map { page =>
+      if page.obj.contains("pageid") && !page.obj.contains("missing") then
+        ujson.Obj.from(page.obj.toSeq ++ ExistingPage)
+      else page
+    })
+    query(("prop" -> "info") +: params*)(ujson.write(body))
+
+  private val ExistingPage = Seq[(String, ujson.Value)](
+    "contentmodel" -> "wikitext",
+    "pagelanguage" -> "en",
+    "touched" -> "2026-01-01T00:00:00Z",
+    "lastrevid" -> 1,
+    "length" -> 1
+  )
+
   // The fixture's main page is "Main Page".
   private val siteinfo = Step.api(
     "action" -> "query",
@@ -33,7 +54,7 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
 
   "lookup" should "tell articles, redirects, other pages and deleted ones" in {
     directory(
-      query("prop" -> "info", "pageids" -> "1|2|3|4|5|6")(
+      infoStep("pageids" -> "1|2|3|4|5|6")(
         """{"batchcomplete":true,"query":{"pages":[
           |{"pageid":1,"ns":0,"title":"One"},
           |{"pageid":2,"ns":0,"title":"Old","redirect":true},
@@ -42,7 +63,7 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
           |{"pageid":5,"ns":0,"title":"Main Page"},
           |{"pageid":6,"ns":0,"title":"Away","redirect":true}]}}""".stripMargin
       ),
-      query("prop" -> "info", "titles" -> "Old|Away", "redirects" -> "")(
+      infoStep("titles" -> "Old|Away", "redirects" -> "")(
         """{"batchcomplete":true,"query":{
           |"redirects":[{"from":"Old","to":"New"},{"from":"Away","to":"Project:Away"}],
           |"pages":[{"pageid":7,"ns":0,"title":"New"},
@@ -107,7 +128,7 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
 
   "resolve" should "give each title today's article, through redirects, and the titles passed" in {
     directory(
-      query("prop" -> "info", "titles" -> "A|B|C|D|E", "redirects" -> "")(
+      infoStep("titles" -> "A|B|C|D|E", "redirects" -> "")(
         """{"batchcomplete":true,"query":{
           |"normalized":[{"from":"E","to":"E2"}],
           |"redirects":[{"from":"B","to":"B2"},{"from":"B2","to":"A"},{"from":"C","to":"Project:C"}],
@@ -126,7 +147,7 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
 
   it should "give no article for a redirect loop, whose way ends at a redirect" in {
     directory(
-      query("prop" -> "info", "titles" -> "Loop A|Loop B", "redirects" -> "")(
+      infoStep("titles" -> "Loop A|Loop B", "redirects" -> "")(
         """{"batchcomplete":true,"query":{
           |"redirects":[{"from":"Loop A","to":"Loop B"},{"from":"Loop B","to":"Loop A"}],
           |"pages":[{"pageid":11,"ns":0,"title":"Loop A","redirect":true},
@@ -200,8 +221,7 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
           |{"logid":9,"pageid":44,"logpage":44,"ns":0,"title":"Merge dest","type":"merge","action":"merge-into"}""".stripMargin
       ),
       // What the logged pages are now, by title: the wiki's answer, not the log's.
-      query(
-        "prop" -> "info",
+      infoStep(
         "titles" -> "Restored|Before move|After move|Quiet move|Quiet target|Merge source|Merge dest"
       )(
         """{"batchcomplete":true,"query":{"pages":[

@@ -4,18 +4,21 @@ package ua.org.wikimedia.mediawiki4s.oracle
   * holding the key sent exactly `{v}` (a fixed row's `{""}` is one value); when no single-value
   * answer holds the key, the union of the props of the holding answers with the fewest values,
   * among those that sent any (an answer that sent none gives no evidence of a value). Baseline
-  * answers add nothing; examples count as presence evidence. `zeroOrEmptySeen`: some answer that is
-  * neither a baseline nor an example held the key, under the rows, in an element with a seeded
-  * state (the state an absence would be recorded with), with the value 0 or "", the value an
-  * `optionalId` or a text field reads as none; an example is never evidence of none.
-  * `singleValued`: `presentWith` came from single-value answers, not from the fallback (false also
-  * when it is empty).
+  * answers add nothing; examples count as presence evidence. `absentInFound`: the absences of
+  * `absentIn` in the rows of found pages alone (a page of `query.pages` without a set `invalid`,
+  * `special` or `missing` flag, the pages the engine reads with `decode`), the same as `absentIn`
+  * for an answer without `query.pages`. `zeroOrEmptySeen`: some answer that is neither a baseline
+  * nor an example held the key, under the rows, in an element with a seeded state (the state an
+  * absence would be recorded with), with the value 0 or "", the value an `optionalId` or a text
+  * field reads as none; an example is never evidence of none. `singleValued`: `presentWith` came
+  * from single-value answers, not from the fallback (false also when it is empty).
   */
 final case class KeyFacts(
     path: KeyPath,
     types: Set[JsonType],
     presentWith: Set[String],
     absentIn: Set[(StateId, Reader)],
+    absentInFound: Set[(StateId, Reader)],
     fromExamplesOnly: Boolean,
     zeroOrEmptySeen: Boolean,
     singleValued: Boolean
@@ -80,6 +83,8 @@ object Observed:
           .map(KeyPath.generalise(_, maps))
       )
     )
+    val found =
+      seen.map(s => s.copy(answer = s.answer.copy(body = Claims.foundPagesOnly(s.answer.body))))
     val all = seen.flatMap(_.paths).toSet
     val keys = all.iterator.map { path =>
       val held = seen.filter(_.paths.contains(path))
@@ -89,6 +94,7 @@ object Observed:
         held.flatMap(s => KeyPath.at(s.answer.body, path).map(JsonType.of)).toSet,
         presence.values,
         absences(path, presence.values, seen, rowPath, seeded),
+        absences(path, presence.values, found, rowPath, seeded),
         held.forall(_.answer.isExample),
         zeroOrEmptySeen(path, held, rowPath, seeded),
         presence.single

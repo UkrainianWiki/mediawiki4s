@@ -37,13 +37,14 @@ final case class ProbeResult(
 object Probe:
 
   /** Runs `unit.decode` on each sample, [[Seeded.strip]]ped of the observer's state key, and on
-    * each alteration of each key path in `region` that the sample holds, and records the keys it
-    * looks up in each sample it decodes ([[Lookups]]). An alteration that matches nothing, and a
-    * sample whose own decoding fails, give no evidence. Only a leaf of `reads` can read as none: a
-    * path with a read key below it holds what is read (the rows, a nested object), and removing or
-    * emptying it empties a collection or reads its keys as absent, which is no reading of the path
-    * itself as none. Its own scalar elements read (`tags[]` of a list of strings) are its value,
-    * not a key below it; elements that are rows are not.
+    * each alteration of each key path in `region` that the sample holds, but the page flags of a
+    * unit over `query.pages` ([[Claims.PageFlags]], which classify the page rather than carry a
+    * field), and records the keys it looks up in each sample it decodes ([[Lookups]]). An
+    * alteration that matches nothing, and a sample whose own decoding fails, give no evidence. Only
+    * a leaf of `reads` can read as none: a path with a read key below it holds what is read (the
+    * rows, a nested object), and removing or emptying it empties a collection or reads its keys as
+    * absent, which is no reading of the path itself as none. Its own scalar elements read (`tags[]`
+    * of a list of strings) are its value, not a key below it; elements that are rows are not.
     */
   def apply(unit: ClaimUnit, samples: Seq[ujson.Value], region: Set[KeyPath]): ProbeResult =
     val decoded = samples.toVector.map(Seeded.strip).zipWithIndex.map { case (sample, index) =>
@@ -52,8 +53,9 @@ object Probe:
     val failures = decoded.collect { case Decoded(index, _, Left(error)) =>
       s"sample $index: $error"
     }
+    val altered = if unit.overPages then region -- Claims.PageFlags else region
     val observations = decoded.flatMap {
-      case Decoded(_, sample, Right(before)) => observe(unit, sample, before, region)
+      case Decoded(_, sample, Right(before)) => observe(unit, sample, before, altered)
       case Decoded(_, _, Left(_))            => Vector.empty
     }
     val reads = observations.filter(_.outcome != Outcome.Same).map(_.path).toSet

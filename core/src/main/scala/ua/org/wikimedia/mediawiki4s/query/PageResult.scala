@@ -3,44 +3,52 @@ package ua.org.wikimedia.mediawiki4s.query
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
-/** How one page of a `query` response is classified. */
-sealed trait PageResult[+R]:
+/** How one page of a `query` response is classified. `R` is the row of a found page, read from
+  * everything its batch brought; `P` the slice row of a page that does not exist here but is known
+  * to the wiki, whose fields may each be absent.
+  */
+sealed trait PageResult[+R, +P]:
   def title: Option[String]
-  def map[B](f: R => B): PageResult[B]
+
+  /** The row of a found page changed by `f`; every other case is kept as it is. */
+  def map[B](f: R => B): PageResult[B, P]
 
 object PageResult:
 
   /** A page with a row on this wiki. */
   final case class Found[+R](pageId: PageId, ns: Int, title0: String, props: R, raw: ujson.Obj)
-      extends PageResult[R]:
+      extends PageResult[R, Nothing]:
     def title: Option[String] = Some(title0)
-    def map[B](f: R => B): PageResult[B] = copy(props = f(props))
+    def map[B](f: R => B): PageResult[B, Nothing] = copy(props = f(props))
 
-  /** A page with no row on this wiki that is still readable (a file from a shared repository). */
-  final case class Known[+R](ns: Int, title0: String, props: R, raw: ujson.Obj)
-      extends PageResult[R]:
+  /** A page with no row on this wiki that is still readable (a file from a shared repository): its
+    * props are the slice row, since the page fields an existing page always has are absent.
+    */
+  final case class Known[+P](ns: Int, title0: String, props: P, raw: ujson.Obj)
+      extends PageResult[Nothing, P]:
     def title: Option[String] = Some(title0)
-    def map[B](f: R => B): PageResult[B] = copy(props = f(props))
+    def map[B](f: Nothing => B): PageResult[B, P] = this
 
   final case class Missing(title0: Option[String], pageId: Option[PageId])
-      extends PageResult[Nothing]:
+      extends PageResult[Nothing, Nothing]:
     def title: Option[String] = title0
-    def map[B](f: Nothing => B): PageResult[B] = this
+    def map[B](f: Nothing => B): PageResult[B, Nothing] = this
 
   /** A title that names no page; `reason` is the text of the server's `invalidreason`, when it
     * sends one.
     */
-  final case class Invalid(title0: String, reason: Option[String]) extends PageResult[Nothing]:
+  final case class Invalid(title0: String, reason: Option[String])
+      extends PageResult[Nothing, Nothing]:
     def title: Option[String] = Some(title0)
-    def map[B](f: Nothing => B): PageResult[B] = this
+    def map[B](f: Nothing => B): PageResult[B, Nothing] = this
 
-  final case class Special(title0: String) extends PageResult[Nothing]:
+  final case class Special(title0: String) extends PageResult[Nothing, Nothing]:
     def title: Option[String] = Some(title0)
-    def map[B](f: Nothing => B): PageResult[B] = this
+    def map[B](f: Nothing => B): PageResult[B, Nothing] = this
 
-  final case class Interwiki(title0: String, prefix: String) extends PageResult[Nothing]:
+  final case class Interwiki(title0: String, prefix: String) extends PageResult[Nothing, Nothing]:
     def title: Option[String] = Some(title0)
-    def map[B](f: Nothing => B): PageResult[B] = this
+    def map[B](f: Nothing => B): PageResult[B, Nothing] = this
 
   private def flag(page: ujson.Obj, key: String): Boolean =
     page.value.get(key).exists {
@@ -63,10 +71,12 @@ object PageResult:
       case _              => None
     }
 
-  /** `props` is evaluated only for `Found` and `Known`. A malformed page fails with its JSON in the
-    * message, cut to 200 characters.
+  /** `found` is evaluated only for `Found`, `known` only for `Known`. A malformed page fails with
+    * its JSON in the message, cut to 200 characters.
     */
-  private[mediawiki4s] def fromPage[R](page: ujson.Obj)(props: => R): PageResult[R] =
+  private[mediawiki4s] def fromPage[R, P](
+      page: ujson.Obj
+  )(found: => R, known: => P): PageResult[R, P] =
     def fail(what: String) =
       throw new NoSuchElementException(s"page without $what: ${ApiResponse.shown(page)}")
     def title = str(page, "title")
@@ -76,13 +86,19 @@ object PageResult:
     else if flag(page, "special") then Special(required)
     else if flag(page, "missing") && !flag(page, "known") then
       Missing(title, page.value.get("pageid").collect { case ujson.Num(n) => PageId(n.toLong) })
-    else if flag(page, "missing") then Known(ns, required, props, page)
+    else if flag(page, "missing") then Known(ns, required, known, page)
     else
       val id = page.value
         .get("pageid")
         .collect { case ujson.Num(n) => PageId(n.toLong) }
         .getOrElse(fail("pageid"))
-      Found(id, ns, required, props, page)
+      Found(id, ns, required, found, page)
+
+/** One answer's view of one page, as `fragments` gives it: the page classified as that answer shows
+  * it, its props read as slices, since a page's data may be spread over the answers of its batch. A
+  * distinct type, so code written for complete pages does not compile on it.
+  */
+final case class PageFragment[+P](page: PageResult[P, P])
 
 /** One complete batch of a query: its pages and the title mapping of the same responses. */
-final case class QueryBatch[+R](pages: Vector[PageResult[R]], titles: TitleMap)
+final case class QueryBatch[+R, +P](pages: Vector[PageResult[R, P]], titles: TitleMap)

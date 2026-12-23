@@ -48,22 +48,24 @@ object LangLinks:
 
   val default: link.type = link
 
-  def apply(): PropModule["langlinks", Vector[default.Row]] = module(default, LangLinksParams())
+  def apply(): PropModule["langlinks", Vector[default.Row], Vector[default.Row]] =
+    module(default, LangLinksParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V]
-  ): PropModule["langlinks", Vector[RowOf[N, V]]] = module(fields, LangLinksParams())
+  ): PropModule["langlinks", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
+    module(fields, LangLinksParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: LangLinksParams
-  ): PropModule["langlinks", Vector[RowOf[N, V]]] = module(fields, params)
+  ): PropModule["langlinks", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] = module(fields, params)
 
   /** `lllimit=max` unless `params` set a limit; `llprop` from the selection. */
   private def module[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: LangLinksParams
-  ): PropModule["langlinks", Vector[RowOf[N, V]]] =
+  ): PropModule["langlinks", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
     SelectedRows(
       "langlinks",
       "langlinks",

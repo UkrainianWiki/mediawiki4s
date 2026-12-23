@@ -133,9 +133,9 @@ private[mediawiki4s] object BindingSupport:
     params
 
   /** A prop module whose rows are the array under `key` of each page, read through `fields`; an
-    * absent or `null` key is no rows, and a later fragment's rows are appended. `params` is built
-    * on every access, inside `F` when the engine reads it, and refuses a caller's continuation
-    * ([[propForm]]).
+    * absent or `null` key is no rows. A slice is read the same way: the rows arrive whole. `params`
+    * is built on every access, inside `F` when the engine reads it, and refuses a caller's
+    * continuation ([[propForm]]).
     */
   class SelectedRows[Name <: String & Singleton, N <: Tuple, V <: Tuple](
       val name: Name,
@@ -143,26 +143,25 @@ private[mediawiki4s] object BindingSupport:
       meta: ModuleMeta,
       fields: Fields[N, V],
       build: () => Params
-  ) extends PropModule[Name, Vector[RowOf[N, V]]]:
+  ) extends PropModule[Name, Vector[RowOf[N, V]], Vector[RowOf[N, V]]]:
     def params: Params = propForm(meta, build())
     def decode(page: ujson.Obj): Vector[RowOf[N, V]] = fields.decodeArray(page, key)
-    def merge(earlier: Vector[RowOf[N, V]], later: Vector[RowOf[N, V]]): Vector[RowOf[N, V]] =
-      earlier ++ later
+    def decodeSlice(page: ujson.Obj): Vector[RowOf[N, V]] = decode(page)
 
   /** A prop module whose rows are the array under `key` of each page, each read as an `A`; an
-    * absent or `null` key is no rows, a later fragment's rows are appended, and every malformed
-    * shape fails naming the key ([[readRows]]). `params` is built on every access and refuses a
-    * caller's continuation ([[propForm]]).
+    * absent or `null` key is no rows, a slice is read the same way, and every malformed shape fails
+    * naming the key ([[readRows]]). `params` is built on every access and refuses a caller's
+    * continuation ([[propForm]]).
     */
   class FixedRows[Name <: String & Singleton, A: Reader](
       val name: Name,
       key: String,
       meta: ModuleMeta,
       build: () => Params
-  ) extends PropModule[Name, Vector[A]]:
+  ) extends PropModule[Name, Vector[A], Vector[A]]:
     def params: Params = propForm(meta, build())
     def decode(page: ujson.Obj): Vector[A] = readRows[A](page, key)
-    def merge(earlier: Vector[A], later: Vector[A]): Vector[A] = earlier ++ later
+    def decodeSlice(page: ujson.Obj): Vector[A] = decode(page)
 
   /** The rows under `key` of `page`, each read as an `A`: none for an absent or `null` key; an
     * `IllegalArgumentException` that names the key for a value that is not an array, a row that is
@@ -315,8 +314,8 @@ private[mediawiki4s] object BindingSupport:
 
   /** A field the server may omit, or send with a value that stands for none: `None` for an absent
     * or `null` key, else what `read` makes of the value (`None` for a value that means none, such
-    * as an image whose address could not be built). Two fragments are joined with `orElse`, as
-    * `Fields.optional`'s are. A failure of `read` becomes an `IllegalArgumentException` naming the
+    * as an image whose address could not be built). A slice reads it only when `key` is present, as
+    * `Fields.optional`'s. A failure of `read` becomes an `IllegalArgumentException` naming the
     * field and the key.
     */
   def optionalBy[A](label: String & Singleton, gate: Gate, key: String)(
@@ -337,16 +336,7 @@ private[mediawiki4s] object BindingSupport:
                 s"field $label: key $key: $cause",
                 cause
               )
-    new Fields(
-      Vector(
-        Fields.Spec(
-          label,
-          gate,
-          cell,
-          (earlier, later) => earlier.asInstanceOf[Option[A]].orElse(later.asInstanceOf[Option[A]])
-        )
-      )
-    )
+    new Fields(Vector(Fields.Spec(label, gate, cell, Vector(key))))
 
   /** A presence flag of `obj`: `true` when `key` is present and neither `false` nor `null`. */
   def flagOf(obj: ujson.Obj, key: String): Boolean =
