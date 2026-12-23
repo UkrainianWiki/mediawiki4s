@@ -528,7 +528,7 @@ Pins between projects 2, 3 and 4:
 package ua.org.wikimedia.mediawiki4s
 
 /** The current revision's text, as a read-modify-write cycle needs it. */
-final case class PageText(pageId: PageId, title: String, revId: Long, timestamp: Instant, content: String)
+final case class PageText(pageId: PageId, title: String, revId: RevisionId, timestamp: Instant, content: String)
 
 final class PageOps[F[_]] /* file PageOps.scala; created by project 2, extended by project 3 */:
   // project 2
@@ -544,7 +544,7 @@ final class PageOps[F[_]] /* file PageOps.scala; created by project 2, extended 
   def upload(fileName: String, bytes: Array[Byte], text: String, comment: String,
       options: UploadOptions): F[UploadResult]       // content type, ignorewarnings, chunk size
 
-final case class PageRevision(pageId: PageId, title: String, revId: Long, timestamp: Instant)
+final case class PageRevision(pageId: PageId, title: String, revId: RevisionId, timestamp: Instant)
 
 final class SiteOps[F[_]] /* file SiteOps.scala; project 2 */:
   def info: F[SiteInfo]              // fetched once per Wiki, then cached in a Cell
@@ -591,10 +591,10 @@ final case class Visibility(contentHidden: Boolean = false, commentHidden: Boole
 
 /** Identity is required; everything a source may not carry is an Option. */
 final case class PageRecord(pageId: PageId, title: Title, redirect: Option[Boolean] = None,
-    redirectTarget: Option[Title] = None, latestRevId: Option[Long] = None,
+    redirectTarget: Option[Title] = None, latestRevId: Option[RevisionId] = None,
     length: Option[Long] = None, contentModel: Option[String] = None, touched: Option[Instant] = None)
 
-final case class RevisionRecord(revId: Long, pageId: Option[PageId], parentId: Option[Long],
+final case class RevisionRecord(revId: RevisionId, pageId: Option[PageId], parentId: Option[RevisionId],
     timestamp: Instant, contributor: Option[Contributor], comment: Option[String],
     minor: Option[Boolean], bytes: Option[Long], sha1: Option[Sha1], content: Option[String],
     contentModel: Option[String], visibility: Visibility = Visibility())
