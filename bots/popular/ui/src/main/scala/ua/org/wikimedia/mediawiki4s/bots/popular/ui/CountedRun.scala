@@ -2,9 +2,9 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
 import java.nio.file.Path
 
-import ua.org.wikimedia.mediawiki4s.bots.popular.{Field, Options, Report}
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review, Reviewed, TableRow}
+import ua.org.wikimedia.mediawiki4s.bots.popular.{Field, Options, Report}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** A count that has ended: what was asked, the review table it was read with and its decisions, the
