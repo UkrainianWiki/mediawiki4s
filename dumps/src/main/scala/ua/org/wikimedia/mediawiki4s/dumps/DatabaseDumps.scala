@@ -138,7 +138,7 @@ object DatabaseDumps:
   private val FeedBytes = 64 * 1024
 
   /** The most a listing or a run's status is read. */
-  private val RunBytes = 1024 * 1024
+  private val RunBytes = 4 * 1024 * 1024
 
   /** A dated folder's link in a wiki's listing. */
   private val RunFolder = """href="(\d{8})/"""".r

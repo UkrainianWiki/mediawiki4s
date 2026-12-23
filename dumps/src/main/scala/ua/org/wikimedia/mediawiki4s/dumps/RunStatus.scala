@@ -44,7 +44,7 @@ private[dumps] object RunStatus:
       val size = described
         .get("size")
         .flatMap(_.numOpt)
-        .filter(number => number >= 0 && number.isWhole)
+        .filter(number => number >= 0 && number.isWhole && number < LongBound)
         .getOrElse(damaged(s"no size of $file"))
       val sha1 = described.get("sha1").flatMap(_.strOpt).getOrElse(damaged(s"no sha1 of $file"))
       TableDump(table, address(file), size.toLong, sha1)
@@ -75,6 +75,9 @@ private[dumps] object RunStatus:
   private val Done = "done"
 
   private val Suffix = ".sql.gz"
+
+  /** 2^63, the first whole number past a `Long`. */
+  private val LongBound = Long.MaxValue.toDouble
 
   private def tableOf(file: String, prefix: String): Option[String] =
     Option.when(file.startsWith(prefix) && file.endsWith(Suffix))(

@@ -51,13 +51,16 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
       "categorylinkstable" -> done(date, "categorylinks")
     )
 
-  private final class Server(pages: Map[String, String]):
+  private final class Server(pages: Map[String, String], refused: Set[String]):
+    def this(pages: Map[String, String]) = this(pages, Set.empty[String])
     val sent = ConcurrentLinkedQueue[String]()
     private val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
       .thenRespondF { (request: GenericRequest[?, ?]) =>
         val address = request.uri.toString
         sent.add(address)
         pages.get(address) match
+          case _ if refused(address) =>
+            ResponseStub.adjust(Array.emptyByteArray, StatusCode.Forbidden)
           case Some(text) => ResponseStub.adjust(text.getBytes(UTF_8))
           case None       => ResponseStub.adjust(Array.emptyByteArray, StatusCode.NotFound)
       }
@@ -81,8 +84,21 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "tell a listing that is too long, not drop its newest runs" in {
-    val site = Server(Map(Listing -> (" " * (1024 * 1024) + TwoRuns)))
+    val site = Server(Map(Listing -> (" " * (4 * 1024 * 1024) + TwoRuns)))
     a[DumpError.Damaged] should be thrownBy site.dumps.runs("xx.wikipedia")
+  }
+
+  it should "read a listing of several MiB" in {
+    val site = Server(Map(Listing -> (" " * (2 * 1024 * 1024) + TwoRuns)))
+    site.dumps.runs("xx.wikipedia") shouldBe Vector(December, November)
+  }
+
+  it should "tell a refused listing as such" in {
+    val site = Server(Map(Listing -> TwoRuns), Set(Listing))
+    the[DumpError.Http] thrownBy site.dumps.runs("xx.wikipedia") shouldBe
+      DumpError.Http(403, Listing)
+    the[DumpError.Http] thrownBy site.dumps.latest("xx.wikipedia", Both) shouldBe
+      DumpError.Http(403, Listing)
   }
 
   "DatabaseDumps.run" should "list the finished tables by the names of their files" in {
@@ -147,6 +163,20 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "refuse a size that is negative or does not fit a Long, naming the file" in {
+    Vector("-1", "1e30", "9223372036854775808").foreach { size =>
+      withClue(size) {
+        val entry = s"""{"size": $size, "sha1": "ab01"}"""
+        val text = status(
+          "pagetable" ->
+            s"""{"status": "done", "files": {"xxwiki-20261201-page.sql.gz": $entry}}"""
+        )
+        val error = the[DumpError.Damaged] thrownBy server(text).dumps.run("xx.wikipedia", December)
+        error.getMessage should include("xxwiki-20261201-page.sql.gz")
+      }
+    }
+  }
+
   it should "name the file without a size" in {
     val text = status(
       "pagetable" -> """{"status": "done", "files": {"xxwiki-20261201-page.sql.gz": {}}}"""
@@ -196,6 +226,16 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
     val site = Server(Map(Listing -> TwoRuns, NovemberStatus -> complete("20261101")))
     site.dumps.latest("xx.wikipedia", Both).map(_.date) shouldBe Some(November)
     site.requests shouldBe Vector(Listing, DecemberStatus, NovemberStatus)
+  }
+
+  it should "not pass over a run whose status is refused" in {
+    val site = Server(
+      Map(Listing -> TwoRuns, NovemberStatus -> complete("20261101")),
+      Set(DecemberStatus)
+    )
+    the[DumpError.Http] thrownBy site.dumps.latest("xx.wikipedia", Both) shouldBe
+      DumpError.Http(403, DecemberStatus)
+    site.requests shouldBe Vector(Listing, DecemberStatus)
   }
 
   it should "give the newest run with a status when no table is wanted" in {
