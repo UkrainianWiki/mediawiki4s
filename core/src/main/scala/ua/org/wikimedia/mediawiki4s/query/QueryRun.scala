@@ -53,8 +53,8 @@ private[mediawiki4s] object QueryRun:
     case Title(value: String)
     case Alone(index: Int)
 
-  /** A page so far: its merged JSON and one merged value per prop module. */
-  private final case class Entry(raw: ujson.Obj, props: Vector[Any])
+  /** A page so far: its JSON merged over the answers that carried it ([[mergeRaw]]). */
+  private final case class Entry(raw: ujson.Obj)
 
   /** The responses of one step so far. */
   private final case class Acc(
@@ -68,7 +68,10 @@ private[mediawiki4s] object QueryRun:
   private val emptyAcc = Acc(Vector.empty, Map.empty, Vector.empty, TitleMap.empty, Nil)
 
   /** `later`'s keys added to `earlier`'s: two arrays are concatenated, otherwise the earlier value
-    * stays.
+    * stays. This is the one join of a page's answers: MediaWiki sends no finished module again in a
+    * later answer of the same batch (`ApiContinuationManager` lists the finished modules in
+    * `continue` and skips them), so a key that is not an array comes once and the parts of an array
+    * are disjoint.
     */
   private def mergeRaw(earlier: ujson.Obj, later: ujson.Obj): ujson.Obj =
     val out = ujson.Obj.from(earlier.value)
@@ -92,40 +95,43 @@ private[mediawiki4s] object QueryRun:
     )
 
 /** Runs the requests of one query. `plan(limit)` gives the page set and how to request it; each
-  * chunk of an explicit page set has its own continuation. `row` builds a row from one value per
-  * module, in module order. Nothing is requested before a pager runs a step, and every failure
-  * surfaces inside `F`.
+  * chunk of an explicit page set has its own continuation. `row` builds a found page's row from one
+  * value per module, in module order, and `slice` a slice row the same way. A page's answers are
+  * merged as JSON; its row is decoded once, when its batch is complete. Nothing is requested before
+  * a pager runs a step, and every failure surfaces inside `F`.
   */
-private[mediawiki4s] final class QueryRun[F[_], R](
+private[mediawiki4s] final class QueryRun[F[_], R, P](
     wiki: Wiki[F],
     plan: Int => QueryPlan,
-    modules: Vector[PropModule[?, ?]],
-    row: Vector[Any] => R
+    modules: Vector[PropModule[?, ?, ?]],
+    row: Vector[Any] => R,
+    slice: Vector[Any] => P
 ):
   import QueryRun.*
 
   private val monad = wiki.monad
   private given MonadError[F] = monad
-  private val props = modules.map(_.asInstanceOf[PropModule[?, Any]])
+  private val props = modules.map(_.asInstanceOf[PropModule[?, Any, Any]])
 
   /** One item per complete batch: the step's requests are followed until `batchcomplete`. */
-  def batches: Pager[F, QueryBatch[R]] = Pager.fromStep(monad, wiki.runtime)(batchStep)
+  def batches: Pager[F, QueryBatch[R, P]] = Pager.fromStep(monad, wiki.runtime)(batchStep)
 
   /** Complete pages, one batch per step. */
-  def pages: Pager[F, PageResult[R]] = collect { case page => page }
+  def pages: Pager[F, PageResult[R, P]] = collect { case page => page }
 
   /** Complete pages that `pf` is defined at, one batch per step. */
-  def collect[B](pf: PartialFunction[PageResult[R], B]): Pager[F, B] =
+  def collect[B](pf: PartialFunction[PageResult[R, P], B]): Pager[F, B] =
     Pager.fromStep(monad, wiki.runtime) { continuation =>
       monad.map(batchStep(continuation)) { batch =>
         Batch(batch.items.flatMap(_.pages).collect(pf), batch.next, batch.warnings)
       }
     }
 
-  /** The pages of each response as it holds them, one response per step. A continuation taken
-    * inside a batch is marked with [[QueryRun.PartialMarker]] and resumes `fragments` only.
+  /** The pages of each response as it holds them, read as slices, one response per step. A
+    * continuation taken inside a batch is marked with [[QueryRun.PartialMarker]] and resumes
+    * `fragments` only.
     */
-  def fragments: Pager[F, PageResult[R]] =
+  def fragments: Pager[F, PageFragment[P]] =
     Pager.fromStep(monad, wiki.runtime) { continuation =>
       prepared(continuation, insideBatch = true) {
         case (None, _)             => monad.unit(Batch(Vector.empty, None, Nil))
@@ -135,18 +141,18 @@ private[mediawiki4s] final class QueryRun[F[_], R](
               response.continuation.filter(server.contains).foreach(c => throw stuck(c))
               val acc = add(emptyAcc, response)
               val inside = response.continuation.isDefined && !response.batchComplete
-              Batch(results(acc), next(response, chunk, inside), acc.warnings)
+              Batch(sliced(acc), next(response, chunk, inside), acc.warnings)
             }
           }
       }
     }
 
-  private def batchStep(continuation: Option[Continuation]): F[Batch[QueryBatch[R]]] =
+  private def batchStep(continuation: Option[Continuation]): F[Batch[QueryBatch[R, P]]] =
     prepared(continuation, insideBatch = false) {
       case (None, _)             => monad.unit(Batch(Vector.empty, None, Nil))
       case (Some(chunk), server) =>
         type State = (Option[Continuation], Acc, Set[Continuation])
-        wiki.runtime.loop[State, Batch[QueryBatch[R]]]((server, emptyAcc, server.toSet)) {
+        wiki.runtime.loop[State, Batch[QueryBatch[R, P]]]((server, emptyAcc, server.toSet)) {
           case (current, acc, seen) =>
             monad.flatMap(send(chunk, current)) { response =>
               guarded {
@@ -313,7 +319,9 @@ private[mediawiki4s] final class QueryRun[F[_], R](
       case NonFatal(e)  => monad.error(DecodeError(Option(e.getMessage).getOrElse(e.toString), e))
 
   /** A failure of `module` on `page` becomes a [[DecodeError]] that names both. */
-  private def inModule[B](module: PropModule[?, ?], what: String, page: ujson.Obj)(value: => B): B =
+  private def inModule[B](module: PropModule[?, ?, ?], what: String, page: ujson.Obj)(
+      value: => B
+  ): B =
     try value
     catch
       case e: WikiError => throw e
@@ -348,19 +356,31 @@ private[mediawiki4s] final class QueryRun[F[_], R](
         page.value.get("title") match
           case Some(ujson.Str(title)) => Key.Title(title)
           case _                      => Key.Alone(acc.order.size)
-    val decoded = props.map(m => inModule(m, "decode", page)(m.decode(page)))
     acc.entries.get(key) match
       case None =>
-        acc.copy(order = acc.order :+ key, entries = acc.entries + (key -> Entry(page, decoded)))
+        acc.copy(order = acc.order :+ key, entries = acc.entries + (key -> Entry(page)))
       case Some(entry) =>
-        val merged = props.indices.toVector.map { i =>
-          inModule(props(i), "merge", page)(props(i).merge(entry.props(i), decoded(i)))
-        }
-        acc.copy(entries = acc.entries + (key -> Entry(mergeRaw(entry.raw, page), merged)))
+        acc.copy(entries = acc.entries + (key -> Entry(mergeRaw(entry.raw, page))))
 
-  /** The pages in first-seen order, classified on their merged JSON, then the interwiki titles. */
-  private def results(acc: Acc): Vector[PageResult[R]] =
+  /** The complete pages in first-seen order, classified on their merged JSON: a found page's row
+    * read with each module's `decode`, a known page's with `decodeSlice`; then the interwiki
+    * titles.
+    */
+  private def results(acc: Acc): Vector[PageResult[R, P]] =
     acc.order.map { key =>
-      val entry = acc.entries(key)
-      PageResult.fromPage(entry.raw)(row(entry.props))
+      val raw = acc.entries(key).raw
+      PageResult.fromPage(raw)(
+        row(props.map(m => inModule(m, "decode", raw)(m.decode(raw)))),
+        sliceOf(raw)
+      )
     } ++ acc.interwiki.distinctBy(_.title0)
+
+  /** One response's pages as [[PageFragment]]s, read with each module's `decodeSlice` only. */
+  private def sliced(acc: Acc): Vector[PageFragment[P]] =
+    acc.order.map { key =>
+      val raw = acc.entries(key).raw
+      PageFragment(PageResult.fromPage(raw)(sliceOf(raw), sliceOf(raw)))
+    } ++ acc.interwiki.distinctBy(_.title0).map(PageFragment(_))
+
+  private def sliceOf(raw: ujson.Obj): P =
+    slice(props.map(m => inModule(m, "decode", raw)(m.decodeSlice(raw))))

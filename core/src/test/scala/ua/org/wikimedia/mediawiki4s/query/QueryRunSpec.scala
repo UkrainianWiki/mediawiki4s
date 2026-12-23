@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.concurrent.{Await, ExecutionContext}
 import scala.concurrent.duration.*
+import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.{ApiError, DecodeError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.{Continuation, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.ModuleUnavailable
@@ -53,6 +54,104 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(steps*)
     (backend, Wiki(TestWiki.config, backend))
 
+  private def obj(pairs: (String, ujson.Value)*): ujson.Obj = ujson.Obj.from(pairs)
+
+  private def answer(pages: Seq[ujson.Obj], continue: Option[ujson.Obj]): Reply =
+    val status = continue.fold(obj("batchcomplete" -> true))(c => obj("continue" -> c))
+    Reply.json(
+      ujson.write(ujson.Obj.from(status.value ++ obj("query" -> obj("pages" -> pages)).value))
+    )
+
+  private val recordingTitles = Seq("prop" -> "recording")
+
+  /** Page "A" in two answers: key `a` with a continuation, then key `b` with `batchcomplete`. */
+  private def twoAnswers(module: Recording) =
+    val page = obj("pageid" -> 1, "ns" -> 0, "title" -> "A")
+    val (backend, wiki) = setup(
+      q(recordingTitles :+ ("titles" -> "A")*)(
+        answer(
+          Seq(obj((page.value.toSeq :+ ("a" -> ujson.Num(1)))*)),
+          Some(obj("rcontinue" -> "x", "continue" -> "||"))
+        )
+      ),
+      q(recordingTitles ++ Seq("titles" -> "A", "rcontinue" -> "x", "continue" -> "||")*)(
+        answer(Seq(obj((page.value.toSeq :+ ("b" -> ujson.Num(2)))*)), None)
+      )
+    )
+    (backend, wiki.query.titles(Seq("A")).prop(module))
+
+  "pages" should "decode a found page once, from all the answers of its batch" in {
+    val module = Recording()
+    val (backend, query) = twoAnswers(module)
+    val found = query.pages.all
+    found.map(_.title) shouldBe Vector(Some("A"))
+    module.decoded shouldBe Vector(
+      obj("pageid" -> 1, "ns" -> 0, "title" -> "A", "a" -> 1, "b" -> 2)
+    )
+    module.sliced shouldBe empty
+    backend.assertExhausted()
+  }
+
+  it should "decode only found pages" in {
+    val module = Recording()
+    val (backend, wiki) = setup(
+      q(recordingTitles :+ ("titles" -> "A|B|C|Special:D")*)(
+        answer(
+          Seq(
+            obj("pageid" -> 1, "ns" -> 0, "title" -> "A"),
+            obj("ns" -> 0, "title" -> "B", "missing" -> true),
+            obj("title" -> "C", "invalid" -> true),
+            obj("ns" -> -1, "title" -> "Special:D", "special" -> true)
+          ),
+          None
+        )
+      )
+    )
+    wiki.query.titles(Seq("A", "B", "C", "Special:D")).prop(module).pages.all.map(_.title) shouldBe
+      Vector(Some("A"), Some("B"), Some("C"), Some("Special:D"))
+    module.decoded.map(_("title").str) shouldBe Vector("A")
+    backend.assertExhausted()
+  }
+
+  it should "read a known page with decodeSlice" in {
+    val module = Recording()
+    val raw = obj("ns" -> 6, "title" -> "File:Shared.png", "missing" -> true, "known" -> true)
+    val (backend, wiki) = setup(
+      q(recordingTitles :+ ("titles" -> "File:Shared.png")*)(answer(Seq(raw), None))
+    )
+    wiki.query.titles(Seq("File:Shared.png")).prop(module).pages.all shouldBe
+      Vector(PageResult.Known(6, "File:Shared.png", Tuple1(Ran.Sliced), raw))
+    module.decoded shouldBe empty
+    backend.assertExhausted()
+  }
+
+  it should "fail the step inside F when decode fails at batchcomplete" in {
+    val module = new Recording(_.value.get("title").contains(ujson.Str("A")))
+    val (backend, wiki) = setup(
+      q(recordingTitles :+ ("titles" -> "A")*)(
+        answer(Seq(obj("pageid" -> 1, "ns" -> 0, "title" -> "A")), None)
+      )
+    )
+    val error = intercept[DecodeError](wiki.query.titles(Seq("A")).prop(module).pages.all)
+    error.getMessage shouldBe "prop recording could not decode page \"A\", pageid 1: x is absent"
+    backend.assertExhausted()
+  }
+
+  "fragments" should "give each answer's pages as PageFragments read with decodeSlice" in {
+    val module = Recording()
+    val (backend, query) = twoAnswers(module)
+    query.fragments.all.map(_.page.title) shouldBe Vector(Some("A"), Some("A"))
+    module.decoded shouldBe empty
+    module.sliced.size shouldBe 2
+    backend.assertExhausted()
+  }
+
+  it should "not compile where a PageResult is expected" in {
+    typeCheckErrors(
+      """val p: PageResult[Any, Any] = PageFragment(PageResult.Missing(None, None))"""
+    ) should not be empty
+  }
+
   "pages" should "merge a page that arrives in three fragments, one of them without the prop" in {
     val (backend, wiki) = setup(three*)
     val result = two(wiki).pages.all
@@ -74,7 +173,7 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val f = two(wiki).fragments.all
     f should have size 6
     f(2) match
-      case Found(PageId(1L), _, "Example A", p, _) => p.beta shouldBe empty
+      case PageFragment(Found(PageId(1L), _, "Example A", p, _)) => p.beta shouldBe empty
       case other => fail(s"not page A of the second response: $other")
     backend.assertExhausted()
   }
@@ -212,11 +311,11 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "turn a decoder failure into DecodeError and pass an API error through" in {
-    val boom = new PropModule["boom", Int]:
+    val boom = new PropModule["boom", Int, Int]:
       def name: "boom" = "boom"
       def params: Vector[(String, ParamValue)] = Vector.empty
       def decode(page: ujson.Obj): Int = throw new IllegalStateException("no boom")
-      def merge(earlier: Int, later: Int): Int = later
+      def decodeSlice(page: ujson.Obj): Int = decode(page)
     val (backend, wiki) = setup(
       q("prop" -> "boom", "titles" -> "A")(Reply.json(pagesJson(Seq("A")))),
       q("titles" -> "A|B")(Reply.fixture("/errors", "invalidparammix"))
@@ -367,11 +466,12 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     val token =
       Continuation(Map("betacontinue" -> "b1", "continue" -> "||alpha", Key -> "0:2/partial"))
     val second = two(wiki).fragments.step(Some(token))
-    second.items.map(_.title) shouldBe Vector(Some("Example A"), Some("Example B"))
+    second.items.map(_.page.title) shouldBe Vector(Some("Example A"), Some("Example B"))
     second.next.map(_.params) shouldBe
       Some(Map("betacontinue" -> "b2", "continue" -> "||alpha", Key -> "0:2/partial"))
     val third = two(wiki).fragments.step(second.next)
-    third.items.collect { case Found(PageId(1L), _, _, p, _) => p.beta } shouldBe Vector(Vector(11))
+    third.items.collect { case PageFragment(Found(PageId(1L), _, _, p, _)) => p.beta } shouldBe
+      Vector(Vector(11))
     third.next shouldBe None
     backend.assertExhausted()
   }
@@ -429,12 +529,12 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
   }
 
   "pages" should "name the page whose decoding failed" in {
-    val picky = new PropModule["picky", Int]:
+    val picky = new PropModule["picky", Int, Int]:
       def name: "picky" = "picky"
       def params: Vector[(String, ParamValue)] = Vector.empty
       def decode(page: ujson.Obj): Int =
         if page("title").str == "Example B" then throw new IllegalStateException("bad") else 0
-      def merge(earlier: Int, later: Int): Int = later
+      def decodeSlice(page: ujson.Obj): Int = decode(page)
     val titles = Seq("Example A", "Example B", "Example C")
     val (backend, wiki) =
       setup(q("prop" -> "picky", "titles" -> titles.mkString("|"))(Reply.json(pagesJson(titles))))
@@ -443,18 +543,32 @@ class QueryRunSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
-  it should "turn a merge failure into DecodeError" in {
+  "fragments" should "turn a slice decoder failure into DecodeError naming the module" in {
     val beta = counter("beta")
-    val failing = new PropModule["beta", Vector[Int]]:
+    val failing = new PropModule["beta", Vector[Int], Vector[Int]]:
       def name: "beta" = "beta"
       def params: Vector[(String, ParamValue)] = beta.params
       def decode(page: ujson.Obj): Vector[Int] = beta.decode(page)
-      def merge(earlier: Vector[Int], later: Vector[Int]): Vector[Int] =
-        throw new IllegalStateException("no merge")
-    val (backend, wiki) = setup(three.take(2)*)
+      def decodeSlice(page: ujson.Obj): Vector[Int] = throw new IllegalStateException("no slice")
+    val (backend, wiki) = setup(three.take(1)*)
     val query =
       wiki.query.titles(Seq("Example A", "Example B")).prop(counter("alpha")).prop(failing)
-    intercept[DecodeError](query.pages.all).getMessage should include("merge")
+    intercept[DecodeError](query.fragments.step(None)).getMessage should
+      (include("prop beta could not decode") and include("no slice"))
+    backend.assertExhausted()
+  }
+
+  "pages" should "decode nothing with a module's slice decoder for a found page" in {
+    val beta = counter("beta")
+    val failing = new PropModule["beta", Vector[Int], Vector[Int]]:
+      def name: "beta" = "beta"
+      def params: Vector[(String, ParamValue)] = beta.params
+      def decode(page: ujson.Obj): Vector[Int] = beta.decode(page)
+      def decodeSlice(page: ujson.Obj): Vector[Int] = throw new IllegalStateException("no slice")
+    val (backend, wiki) = setup(three*)
+    val query =
+      wiki.query.titles(Seq("Example A", "Example B")).prop(counter("alpha")).prop(failing)
+    query.pages.all.map(_.title) shouldBe Vector(Some("Example A"), Some("Example B"))
     backend.assertExhausted()
   }
 

@@ -319,7 +319,7 @@ object OracleModules:
   /** The request the query engine sends for a prop module over one chunk of a page set: `prop`, the
     * page set, then the module's own parameters (no `redirects`, which is asked separately).
     */
-  private def propForm(set: (String, ParamValue), module: PropModule[?, ?]): Form =
+  private def propForm(set: (String, ParamValue), module: PropModule[?, ?, ?]): Form =
     Form(
       ApiRequest(Query, Vector(QueryProp -> Multi(Seq(module.name)), set) ++ module.params),
       Claims.pages(module)
@@ -454,7 +454,7 @@ object OracleModules:
 
   /** A selected prop module over the seeded titles. */
   private def selectedProp(meta: ModuleMeta, binding: AnyRef, rows: Option[KeyPath])(
-      module: Selection => PropModule[?, ?]
+      module: Selection => PropModule[?, ?, ?]
   ): Entry =
     selected(meta, binding, rows, baselineOf(titleSet), titleTargets, PageSetParams)(
       (seeded, single) => propForm(titleSet(seeded), module(single))
@@ -462,7 +462,7 @@ object OracleModules:
 
   /** A fixed prop module over the seeded titles. */
   private def fixedProp(meta: ModuleMeta, rows: Option[KeyPath])(
-      module: PropModule[?, ?]
+      module: PropModule[?, ?, ?]
   ): Entry =
     fixed(meta, rows, baselineOf(titleSet), titleTargets, PageSetParams)(seeded =>
       propForm(titleSet(seeded), module)

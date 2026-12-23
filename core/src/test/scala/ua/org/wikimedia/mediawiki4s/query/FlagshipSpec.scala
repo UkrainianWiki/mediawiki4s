@@ -72,7 +72,8 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
       val pager: Pager[
         Identity,
         PageResult[
-          (info: Info.default.Row, revisions: Vector[rev.Row], imageinfo: Vector[ii.Row])
+          (info: Info.default.Row, revisions: Vector[rev.Row], imageinfo: Vector[ii.Row]),
+          (info: Info.default.Slice, revisions: Vector[rev.Row], imageinfo: Vector[ii.Row])
         ]
       ] = call.pages
       pager shouldBe a[Pager[?, ?]]
@@ -120,8 +121,8 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
     val f = files(wiki).fragments.all
     f should have size 7
     f(2) match
-      case Found(_, _, _, props, _) => props.revisions shouldBe empty
-      case other                    => fail(s"not a found page: $other")
+      case PageFragment(Found(_, _, _, props, _)) => props.revisions shouldBe empty
+      case other                                  => fail(s"not a found page: $other")
     backend.assertExhausted()
   }
 

@@ -138,11 +138,25 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
       .counts shouldBe Some(Map("a" -> 1))
   }
 
-  "merge" should "fill optionals, or flags and keep the earlier required value" in {
-    val f = Fields.optional[String]("a") ++ Fields.flag("b", Gate.Always) ++
-      Fields.required[Long]("c")
-    val m = f.merge(f.decode(o("c" -> 1)), f.decode(o("a" -> "x", "b" -> true, "c" -> 2)))
-    (m.a, m.b, m.c) shouldBe (Some("x"), true, 1L)
+  "decodeSlice" should "give None for an absent key and Some for a present one" in {
+    val f = Fields.required[Int]("a") ++ Fields.optional[String]("b") ++
+      Fields.optionalId[PageId]("c") ++ Fields.flag("d", Gate.Always)
+    val none = f.decodeSlice(o())
+    (none.a, none.b, none.c, none.d) shouldBe (None, None, None, None)
+    val some = f.decodeSlice(o("a" -> 1, "b" -> "x", "c" -> 0, "d" -> true))
+    (some.a, some.b, some.c, some.d) shouldBe (Some(1), Some(Some("x")), Some(None), Some(true))
+  }
+
+  it should "type every cell as an Option, ids included" in {
+    val s = Fields.required[RevisionId]("r").decodeSlice(o("r" -> 7))
+    val r: Option[RevisionId] = s.r
+    r shouldBe Some(RevisionId(7))
+  }
+
+  it should "read a null key as absent and always read a computed field" in {
+    val f = Fields.required[Int]("a") ++ Fields.computed("n", Gate.Always)(_.value.size)
+    val s = f.decodeSlice(o("a" -> ujson.Null))
+    (s.a, s.n) shouldBe (None, Some(1))
   }
 
   "selecting a field twice" should "not compile and name the field" in {
@@ -164,7 +178,7 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
         "Fields.Distinct[N, M]) on the generic method, with N and M as your method names them."
     )
     typeCheckErrors(
-      """def both[N <: Tuple, V <: Tuple](q: QueryBuilder[Identity, N, V]) = q.prop(Info())"""
+      """def both[N <: Tuple, V <: Tuple, S <: Tuple](q: QueryBuilder[Identity, N, V, S]) = q.prop(Info())"""
     ).map(_.message) shouldBe abstractRow
     typeCheckErrors(
       """def join[N <: Tuple, V <: Tuple](f: Fields[N, V]) = f ++ Fields.optional[String]("user")"""
@@ -174,11 +188,11 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
   it should "accept a generic method that declares the evidence" in {
     val wiki = Wiki(TestWiki.config, ScriptedBackend.sync())
     typeCheckErrors(
-      """def both[N <: Tuple, V <: Tuple](q: QueryBuilder[Identity, N, V])(using
+      """def both[N <: Tuple, V <: Tuple, S <: Tuple](q: QueryBuilder[Identity, N, V, S])(using
            Fields.Distinct[N, "info" *: EmptyTuple]
          ) = q.prop(Info())"""
     ) shouldBe empty
-    def both[N <: Tuple, V <: Tuple](q: QueryBuilder[Identity, N, V])(using
+    def both[N <: Tuple, V <: Tuple, S <: Tuple](q: QueryBuilder[Identity, N, V, S])(using
         Fields.Distinct[N, "info" *: EmptyTuple]
     ) = q.prop(Info())
     typeCheckErrors("""both(wiki.query.titles(Seq("A")))""") shouldBe empty

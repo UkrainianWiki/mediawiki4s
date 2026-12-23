@@ -46,16 +46,18 @@ object Categories:
 
   val default: title.type = title
 
-  def apply(): PropModule["categories", Vector[default.Row]] = module(default, CategoriesParams())
+  def apply(): PropModule["categories", Vector[default.Row], Vector[default.Row]] =
+    module(default, CategoriesParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V]
-  ): PropModule["categories", Vector[RowOf[N, V]]] = module(fields, CategoriesParams())
+  ): PropModule["categories", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
+    module(fields, CategoriesParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: CategoriesParams
-  ): PropModule["categories", Vector[RowOf[N, V]]] = module(fields, params)
+  ): PropModule["categories", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] = module(fields, params)
 
   /** The categories of the queried pages as a generator of a query. */
   def generator(): GeneratorModule = generator(CategoriesParams())
@@ -68,7 +70,7 @@ object Categories:
   private def module[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: CategoriesParams
-  ): PropModule["categories", Vector[RowOf[N, V]]] =
+  ): PropModule["categories", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
     SelectedRows(
       "categories",
       "categories",

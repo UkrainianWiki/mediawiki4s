@@ -6,61 +6,65 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, Pager, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** One composed `action=query` request: a page set, the prop modules in call order and whether
-  * redirects are resolved. `N` and `V` are the labels and types of a page's row, one per prop
-  * module; [[prop]] rejects a module selected twice at compile time.
+  * redirects are resolved. `N` and `V` are the labels and types of a found page's row, one per prop
+  * module, and `S` the types of the slice row under the same labels (a fragment, a known page);
+  * [[prop]] rejects a module selected twice at compile time.
   *
   * A value is immutable and sends nothing; every method returns a new builder.
   */
-final class QueryBuilder[F[_], N <: Tuple, V <: Tuple] private[mediawiki4s] (
+final class QueryBuilder[F[_], N <: Tuple, V <: Tuple, S <: Tuple] private[mediawiki4s] (
     wiki: Wiki[F],
     pageSet: PageSet,
-    modules: Vector[PropModule[?, ?]],
+    modules: Vector[PropModule[?, ?, ?]],
     resolveRedirects: Boolean
 ):
   type Row = RowOf[N, V]
+  type Slice = RowOf[N, S]
 
   /** Replaces the page set. */
-  def titles(titles: Seq[String]): QueryBuilder[F, N, V] = withPageSet(PageSet.Titles(titles))
+  def titles(titles: Seq[String]): QueryBuilder[F, N, V, S] = withPageSet(PageSet.Titles(titles))
 
   /** Replaces the page set. */
-  def pageIds(ids: Seq[PageId]): QueryBuilder[F, N, V] = withPageSet(PageSet.PageIds(ids))
+  def pageIds(ids: Seq[PageId]): QueryBuilder[F, N, V, S] = withPageSet(PageSet.PageIds(ids))
 
   /** Replaces the page set. */
-  def revIds(ids: Seq[RevisionId]): QueryBuilder[F, N, V] = withPageSet(PageSet.RevIds(ids))
+  def revIds(ids: Seq[RevisionId]): QueryBuilder[F, N, V, S] = withPageSet(PageSet.RevIds(ids))
 
   /** Replaces the page set. */
-  def generator(module: GeneratorModule): QueryBuilder[F, N, V] =
+  def generator(module: GeneratorModule): QueryBuilder[F, N, V, S] =
     withPageSet(PageSet.Generated(module))
 
-  /** Appends `(module.name: R)` to the row. */
-  def prop[Name <: String & Singleton, R](module: PropModule[Name, R])(using
+  /** Appends `(module.name: R)` to the row and `(module.name: P)` to the slice row. */
+  def prop[Name <: String & Singleton, R, P](module: PropModule[Name, R, P])(using
       Fields.Distinct[N, Name *: EmptyTuple]
-  ): QueryBuilder[F, Tuple.Append[N, Name], Tuple.Append[V, R]] =
+  ): QueryBuilder[F, Tuple.Append[N, Name], Tuple.Append[V, R], Tuple.Append[S, P]] =
     new QueryBuilder(wiki, pageSet, modules :+ module, resolveRedirects)
 
-  def redirects(): QueryBuilder[F, N, V] = new QueryBuilder(wiki, pageSet, modules, true)
+  def redirects(): QueryBuilder[F, N, V, S] = new QueryBuilder(wiki, pageSet, modules, true)
 
-  /** Complete pages, one batch per step: the fragments of a page are merged by each module's
-    * `merge` until `batchcomplete`, and each page is emitted once per chunk of the page set; the
-    * same page reached from two chunks (two spellings of one title, two redirects to one target) is
-    * emitted in each. A continuation it hands out is a complete resume token for an equal query.
+  /** Complete pages, one batch per step: a page's answers are merged as JSON until `batchcomplete`,
+    * then a found page's row is read once from all of them and a known page's slice row likewise.
+    * Each page is emitted once per chunk of the page set; the same page reached from two chunks
+    * (two spellings of one title, two redirects to one target) is emitted in each. A continuation
+    * it hands out is a complete resume token for an equal query.
     */
-  def pages: Pager[F, PageResult[RowOf[N, V]]] = run.pages
+  def pages: Pager[F, PageResult[Row, Slice]] = run.pages
 
-  /** What each response holds, one response per step, without merging. A continuation it takes at
-    * the end of a batch resumes any of the three pagers; one it takes inside a batch is marked and
-    * resumes `fragments` only: `pages` and `batches` refuse it inside `F`, since they would give
-    * the rest of the batch as complete pages.
+  /** What each response holds, one response per step, without merging: each page as that answer
+    * shows it, its props read as slices. A continuation it takes at the end of a batch resumes any
+    * of the three pagers; one it takes inside a batch is marked and resumes `fragments` only:
+    * `pages` and `batches` refuse it inside `F`, since they would give the rest of the batch as
+    * complete pages.
     */
-  def fragments: Pager[F, PageResult[RowOf[N, V]]] = run.fragments
+  def fragments: Pager[F, PageFragment[Slice]] = run.fragments
 
   /** One item per complete batch, with the title map of the same responses. */
-  def batches: Pager[F, QueryBatch[RowOf[N, V]]] = run.batches
+  def batches: Pager[F, QueryBatch[Row, Slice]] = run.batches
 
   /** The title map of the page set: the same requests without props, every continuation followed.
     */
   def titleMap: F[TitleMap] =
-    new QueryBuilder[F, EmptyTuple, EmptyTuple](
+    new QueryBuilder[F, EmptyTuple, EmptyTuple, EmptyTuple](
       wiki,
       pageSet,
       Vector.empty,
@@ -68,13 +72,14 @@ final class QueryBuilder[F[_], N <: Tuple, V <: Tuple] private[mediawiki4s] (
     ).batches
       .foldLeft(TitleMap.empty)(_ ++ _.titles)
 
-  private def run: QueryRun[F, RowOf[N, V]] =
+  private def run: QueryRun[F, Row, Slice] =
     val labels = modules.map(_.name: String)
     new QueryRun(
       wiki,
       plan(_),
       modules,
-      cells => RowOf.build[N, V](labels, cells.map(_.asInstanceOf[AnyRef]).toArray)
+      cells => RowOf.build[N, V](labels, cells.map(_.asInstanceOf[AnyRef]).toArray),
+      cells => RowOf.build[N, S](labels, cells.map(_.asInstanceOf[AnyRef]).toArray)
     )
 
   /** One request per chunk of the page set. Values are deduplicated keeping the first occurrence
@@ -114,11 +119,13 @@ final class QueryBuilder[F[_], N <: Tuple, V <: Tuple] private[mediawiki4s] (
       case PageSet.RevIds(values)    => explicit("revids", values.map(_.value.toString))
       case PageSet.Generated(module) => QueryPlan.Generated(request(module.generatorParams))
 
-  private def withPageSet(set: PageSet): QueryBuilder[F, N, V] =
+  private def withPageSet(set: PageSet): QueryBuilder[F, N, V, S] =
     new QueryBuilder(wiki, set, modules, resolveRedirects)
 
 object QueryBuilder:
 
   /** A builder with no page set and no prop module. */
-  private[mediawiki4s] def start[F[_]](wiki: Wiki[F]): QueryBuilder[F, EmptyTuple, EmptyTuple] =
+  private[mediawiki4s] def start[F[_]](
+      wiki: Wiki[F]
+  ): QueryBuilder[F, EmptyTuple, EmptyTuple, EmptyTuple] =
     new QueryBuilder(wiki, PageSet.Unset, Vector.empty, false)

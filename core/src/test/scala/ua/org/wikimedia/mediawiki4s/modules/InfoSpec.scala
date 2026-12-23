@@ -26,7 +26,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
 
   private def titles = Seq("Main Page", "Category:Example", "NoSuchPageXyz123")
 
-  private def byTitle[R](results: Vector[PageResult[R]], title: String): PageResult[R] =
+  private def byTitle[R, P](results: Vector[PageResult[R, P]], title: String): PageResult[R, P] =
     results.find(_.title.contains(title)).getOrElse(fail(s"no result for $title"))
 
   "Info" should "send no inprop by default and read the always-present fields" in {
@@ -64,20 +64,6 @@ class InfoSpec extends AnyFlatSpec with Matchers:
         p.info.talkid shouldBe Some(PageId(102))
       case other => fail(s"not the found page: $other")
     backend.assertExhausted()
-  }
-
-  it should "keep its values when a later or an earlier fragment has no info keys" in {
-    val page = ujson
-      .read(Fixtures.load("/info", "pages"))("query")("pages")
-      .arr
-      .find(_("title").str == "Main Page")
-      .get
-      .obj
-    val full = Info.default.decode(page)
-    val bare = Info.default.decode(ujson.Obj("pageid" -> 101))
-    Info.default.merge(full, bare).touched should be(defined)
-    Info.default.merge(bare, full).touched should be(defined)
-    bare.redirect shouldBe false
   }
 
   it should "read nothing for the missing pages of a generator" in {

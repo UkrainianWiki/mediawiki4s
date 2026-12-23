@@ -361,8 +361,11 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
           slots: Map[String, RevisionSlot]
       )
     ]
-    val module: PropModule["revisions", Vector[(revid: RevisionId, parentid: Option[RevisionId])]] =
-      Revisions(Revisions.ids)
+    val module: PropModule[
+      "revisions",
+      Vector[(revid: RevisionId, parentid: Option[RevisionId])],
+      Vector[(revid: RevisionId, parentid: Option[RevisionId])]
+    ] = Revisions(Revisions.ids)
     val history: PagedCall[(revid: RevisionId, parentid: Option[RevisionId])] =
       Revisions.history("A", Revisions.ids)
     (module.name, history.request.action) shouldBe ("revisions", "query")

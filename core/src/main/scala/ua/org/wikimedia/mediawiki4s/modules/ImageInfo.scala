@@ -273,13 +273,14 @@ object ImageInfo:
   /** The versions of each file in a query: a page's row is `(imageinfo: Vector[row])`. */
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V]
-  ): PropModule["imageinfo", Vector[RowOf[N, V]]] = apply(fields, ImageInfoParams())
+  ): PropModule["imageinfo", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
+    apply(fields, ImageInfoParams())
 
   /** No `iilimit` is added: it counts the versions of each file, and without it the latest only. */
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: ImageInfoParams
-  ): PropModule["imageinfo", Vector[RowOf[N, V]]] =
+  ): PropModule["imageinfo", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
     new SelectedRows(
       "imageinfo",
       "imageinfo",

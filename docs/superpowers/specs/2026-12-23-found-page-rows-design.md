@@ -101,19 +101,29 @@ What a `Known` page carries (owner's choice: 1):
   server always sends for an existing page.
 - `decodeSlice(page): P` reads one answer's page or a `Known` page; it tolerates every key's absence.
 - `merge` is removed.
-- The slice type travels with the module (a type member or a third type parameter: the builder's
-  call, whichever keeps the bindings' `apply` signatures readable).
+- The slice type travels with the module as a third type parameter,
+  `PropModule[Name, R, P]`; `QueryBuilder[F, N, V, S]` tracks the slice types `S` beside `V`.
 - For array modules (`SelectedRows`, `FixedRows`, `Revisions`, `ImageInfo`, …) `P` is `R`: the rows,
   empty when the key is absent. `BindingSupport` gives both decoders from one.
 
 ### The slice row of a selection
 
-For a `Fields` row, the slice row holds every field as `Option`: a field that is `Option` already
-stays so (now also `None` for "not in this slice"), any other (`A`, a flag's `Boolean`, a
-`Vector`) becomes `Option[A]` (`None`: this answer or this page did not carry it). `Fields` gives the
-slice decoder and its row type (`Fields.slice`, or a decoder on `Fields`: the builder's call). The
+For a `Fields` row, the slice row holds every field as `Option`: any field (`A`, a flag's
+`Boolean`, a `Vector`) becomes `Option[A]` (`None`: this answer or this page did not carry it). The
 uniform rule is the author's call: it never states a value a slice did not carry, a flag's `false`
 included.
+
+Ruling (made while building it): a field that is `Option` already does not stay so; it becomes
+`Option[Option[A]]` (`None`: not in this slice; `Some(None)`: carried as none). The slice row is
+`SliceOf[N, V] = RowOf[N, Tuple.Map[V, Option]]` (`Row.scala`), given by `Fields.decodeSlice` with
+the type member `Fields.Slice`. A match type that left `Option` fields as they are does not reduce
+on the opaque ids (`PageId`, `RevisionId` are not provably disjoint from `Option`), so this is the
+form. A slice cell is `None` when none of the field's keys is present and not `null`, else
+`Some(read(obj))`; a `computed` field, which names no key, is always `Some(read(obj))`. The keys
+travel in `Fields.Spec` (`keys`, empty for `computed`).
+
+`PageImages` keeps `P = R` with `CategoryInfo` and `Extracts`: every field of its row already means
+absence (no image, no address), so its slice reads as its row.
 
 ### Rows and results
 
@@ -122,8 +132,8 @@ included.
 - `QueryBuilder` tracks the slice row beside the row; `pages: Pager[F, PageResult[Row, Slice]]`,
   `batches: Pager[F, QueryBatch[Row, Slice]]`.
 - `fragments: Pager[F, PageFragment[Slice]]`, `PageFragment[+P]` a new case class holding one
-  answer's view of one page, classified as that answer shows it (`PageFragment(slice:
-  PageResult[P, P])` is the author's proposal; the builder may flatten it). Code that reads a
+  answer's view of one page, classified as that answer shows it: `PageFragment(page:
+  PageResult[P, P])`, a found page's props read with `decodeSlice` too. Code that reads a
   `Found` of `pages` does not compile on a `PageFragment`.
 
 ### `Info` and the other selections

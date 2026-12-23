@@ -64,15 +64,17 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     propParameter(meta, Categories.title, own) shouldBe Vector("cllimit" -> Single("2"))
   }
 
-  "SelectedRows" should "decode the rows under its key through the fields and append on merge" in {
-    val module: PropModule["categories", Vector[Categories.title.Row]] =
+  "SelectedRows" should "decode the rows under its key through the fields, a slice alike" in {
+    val module: PropModule["categories", Vector[Categories.title.Row], Vector[
+      Categories.title.Row
+    ]] =
       SelectedRows("categories", "categories", meta, Categories.title, () => Vector("a" -> Flag))
     module.name shouldBe "categories"
     module.params shouldBe Vector("a" -> Flag)
     val rows = module.decode(obj("""{"categories":[{"ns":14,"title":"Category:A"}]}"""))
     rows.map(r => (r.ns, r.title)) shouldBe Vector((14, "Category:A"))
     module.decode(obj("""{"title":"Example"}""")) shouldBe empty
-    module.merge(rows, rows) shouldBe rows ++ rows
+    module.decodeSlice(obj("""{"categories":[{"ns":14,"title":"Category:A"}]}""")) shouldBe rows
   }
 
   it should "build its parameters on every access" in {
@@ -92,24 +94,26 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     built.get shouldBe 2
   }
 
-  "FixedRows" should "read the rows under its key and append on merge" in {
-    val module: PropModule["links", Vector[PageLink]] =
+  "FixedRows" should "read the rows under its key, a slice alike" in {
+    val module: PropModule["links", Vector[PageLink], Vector[PageLink]] =
       FixedRows("links", "links", LinksParams.meta, () => Vector("pllimit" -> Single("max")))
     module.params shouldBe Vector("pllimit" -> Single("max"))
     val rows = module.decode(obj("""{"links":[{"ns":0,"title":"A"},{"ns":12,"title":"Help:B"}]}"""))
     rows shouldBe Vector(PageLink(0, "A"), PageLink(12, "Help:B"))
-    module.merge(rows.take(1), rows.drop(1)) shouldBe rows
+    module.decodeSlice(
+      obj("""{"links":[{"ns":0,"title":"A"},{"ns":12,"title":"Help:B"}]}""")
+    ) shouldBe rows
   }
 
   it should "read no rows for an absent or null key" in {
-    val module: PropModule["links", Vector[PageLink]] =
+    val module: PropModule["links", Vector[PageLink], Vector[PageLink]] =
       FixedRows("links", "links", LinksParams.meta, () => Vector.empty)
     module.decode(obj("""{"title":"Example"}""")) shouldBe empty
     module.decode(obj("""{"links":null}""")) shouldBe empty
   }
 
   it should "name the key for every malformed shape" in {
-    val module: PropModule["links", Vector[PageLink]] =
+    val module: PropModule["links", Vector[PageLink], Vector[PageLink]] =
       FixedRows("links", "links", LinksParams.meta, () => Vector.empty)
     def failure(json: String): String =
       (the[IllegalArgumentException] thrownBy module.decode(obj(json))).getMessage
@@ -222,7 +226,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)
     val bogus = Fields.optional[String]("bogus", Gate.anyOf("nosuchprop"))
-    def pages[R](module: PropModule[?, R]) =
+    def pages[R, P](module: PropModule[?, R, P]) =
       () => wiki.query.titles(Seq("File:A.png")).prop(module).pages.all
     val paths: Seq[(String, () => Any)] = Seq(
       "categories" -> pages(Categories(bogus)),
@@ -259,7 +263,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     (the[IllegalArgumentException] thrownBy rows.params).getMessage shouldBe
       "clcontinue is set: the query engine continues prop=categories itself; resume a query " +
       "from its pager's continuation instead"
-    val fixed: PropModule["links", Vector[PageLink]] =
+    val fixed: PropModule["links", Vector[PageLink], Vector[PageLink]] =
       FixedRows("links", "links", LinksParams.meta, () => LinksParams().continue("1|0|A").toParams)
     (the[IllegalArgumentException] thrownBy fixed.params).getMessage should
       startWith("plcontinue is set: ")
@@ -388,7 +392,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     )).getMessage should startWith("merged: key method")
   }
 
-  "optionalBy" should "read a present value that may stand for none, and join fragments with orElse" in {
+  "optionalBy" should "read a present value that may stand for none, and a slice only when its key is present" in {
     val field = BindingSupport.optionalBy("width", Gate.anyOf("size"), "w") {
       case ujson.Num(0) => None
       case value        => Some(value.num.toInt)
@@ -397,10 +401,9 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     Seq("""{"w":4}""", """{"w":0}""", """{"w":null}""", "{}").map(j =>
       field.decode(obj(j)).width
     ) shouldBe Seq(Some(4), None, None, None)
-    val none = field.decode(obj("{}"))
-    val four = field.decode(obj("""{"w":4}"""))
-    field.merge(none, four).width shouldBe Some(4)
-    field.merge(four, field.decode(obj("""{"w":5}"""))).width shouldBe Some(4)
+    Seq("""{"w":4}""", """{"w":0}""", """{"w":null}""", "{}").map(j =>
+      field.decodeSlice(obj(j)).width
+    ) shouldBe Seq(Some(Some(4)), Some(None), None, None)
     (the[IllegalArgumentException] thrownBy field.decode(obj("""{"w":"x"}"""))).getMessage should
       startWith("field width: key w: ")
   }

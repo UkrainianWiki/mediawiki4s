@@ -298,12 +298,12 @@ object ProbeSpec:
   given Reader[Entry] = upickle.default.macroR
 
   /** A prop module over the `revisions` rows of each page. */
-  def rows(single: Fields[Tuple, Tuple]): PropModule["revisions", Vector[Any]] =
-    new PropModule["revisions", Vector[Any]]:
+  def rows(single: Fields[Tuple, Tuple]): PropModule["revisions", Vector[Any], Vector[Any]] =
+    new PropModule["revisions", Vector[Any], Vector[Any]]:
       def name: "revisions" = "revisions"
       def params: Vector[(String, ParamValue)] = Vector.empty
       def decode(page: ujson.Obj): Vector[Any] = single.decodeArray(page, "revisions")
-      def merge(earlier: Vector[Any], later: Vector[Any]): Vector[Any] = earlier ++ later
+      def decodeSlice(page: ujson.Obj): Vector[Any] = decode(page)
 
   /** A wrapper model holding rows, as `PageRevisions` does. */
   final case class Group(title: String, revisions: Vector[Any])

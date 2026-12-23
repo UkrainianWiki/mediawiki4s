@@ -49,16 +49,18 @@ object Redirects:
     PageId *: Int *: String *: EmptyTuple
   ] = pageid ++ title
 
-  def apply(): PropModule["redirects", Vector[default.Row]] = module(default, RedirectsParams())
+  def apply(): PropModule["redirects", Vector[default.Row], Vector[default.Row]] =
+    module(default, RedirectsParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V]
-  ): PropModule["redirects", Vector[RowOf[N, V]]] = module(fields, RedirectsParams())
+  ): PropModule["redirects", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
+    module(fields, RedirectsParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: RedirectsParams
-  ): PropModule["redirects", Vector[RowOf[N, V]]] = module(fields, params)
+  ): PropModule["redirects", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] = module(fields, params)
 
   /** The redirects to the queried pages as a generator of a query. */
   def generator(): GeneratorModule = generator(RedirectsParams())
@@ -71,7 +73,7 @@ object Redirects:
   private def module[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: RedirectsParams
-  ): PropModule["redirects", Vector[RowOf[N, V]]] =
+  ): PropModule["redirects", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
     new SelectedRows["redirects", N, V](
       "redirects",
       Key,

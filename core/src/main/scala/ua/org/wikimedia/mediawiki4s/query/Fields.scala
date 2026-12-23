@@ -51,6 +51,9 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
 ):
   type Row = RowOf[N, V]
 
+  /** The slice row: every cell an `Option`, `None` when the object did not carry the field. */
+  type Slice = SliceOf[N, V]
+
   val labels: Vector[String] = specs.map(_.label)
 
   /** The prop values to send: each single-prop gate's value, and for a gate with alternatives its
@@ -66,6 +69,19 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
 
   def decode(obj: ujson.Obj): Row =
     RowOf.build[N, V](labels, specs.iterator.map(_.read(obj).asInstanceOf[Object]).toArray)
+
+  /** The slice row of `obj`: a cell is `None` when none of its field's keys is present and not
+    * `null`, else the field read from `obj`; a computed field, which names no key, is always read.
+    * A present key that does not read fails as [[decode]] does.
+    */
+  def decodeSlice(obj: ujson.Obj): Slice =
+    val cells = specs.iterator.map { spec =>
+      val carried = spec.keys.isEmpty || spec.keys.exists(key =>
+        obj.value.get(key).exists(value => value != ujson.Null)
+      )
+      Option.when(carried)(spec.read(obj)).asInstanceOf[Object]
+    }
+    RowOf.build[N, Tuple.Map[V, Option]](labels, cells.toArray)
 
   /** Decodes the array under `key` of `holder` item by item: an absent or `null` key is empty; a
     * value that is not an array, or an item that is not an object, fails naming the key.
@@ -83,13 +99,6 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
   /** A value as an error message shows it. */
   private def show(value: ujson.Value): String = ApiResponse.shown(value)
 
-  /** Joins two fragments of the same row, field by field. */
-  def merge(earlier: Row, later: Row): Row =
-    val cells = Array.tabulate[Object](specs.size) { index =>
-      specs(index).merge(RowOf.cell(earlier, index), RowOf.cell(later, index)).asInstanceOf[Object]
-    }
-    RowOf.build[N, V](labels, cells)
-
   def ++[N2 <: Tuple, V2 <: Tuple](that: Fields[N2, V2])(using
       Fields.Distinct[N, N2]
   ): Fields[Tuple.Concat[N, N2], Tuple.Concat[V, V2]] =
@@ -99,14 +108,14 @@ final class Fields[N <: Tuple, V <: Tuple] private[mediawiki4s] (
 
 object Fields:
 
-  /** One selected field: its label, gate, how it is read from the object holding it and how two
-    * fragments of it are joined.
+  /** One selected field: its label, gate, how it is read from the object holding it and the keys it
+    * reads (none for a computed field), which [[Fields.decodeSlice]] looks for.
     */
   private[mediawiki4s] final case class Spec(
       label: String,
       gate: Gate,
       read: ujson.Obj => Any,
-      merge: (Any, Any) => Any
+      keys: Vector[String]
   )
 
   /** Evidence that no label of `A` is in `B`.
@@ -165,20 +174,17 @@ object Fields:
   val empty: Fields[EmptyTuple, EmptyTuple] = new Fields(Vector.empty)
 
   /** A field the server always sends; an absent or `null` key fails the decoding. */
-  def required[A]: Define[A, A] = new Define(readRequired, (earlier, _) => earlier)
+  def required[A]: Define[A, A] = new Define(readRequired)
 
   /** A field the server may omit: `None` for an absent or `null` key. */
-  def optional[A]: Define[A, Option[A]] =
-    new Define(readOptional, (earlier, later) => earlier.orElse(later))
+  def optional[A]: Define[A, Option[A]] = new Define(readOptional)
 
   /** An id for which MediaWiki sends 0 to mean "none" (a page creation's `parentid`, an anonymous
     * edit's `userid`): `None` for an absent or `null` key and for 0.
     */
   def optionalId[A](using id: IdNumber[A]): Define[A, Option[A]] =
-    new Define(
-      (label, key, reader) =>
-        obj => readOptional(label, key, reader)(obj).filter(value => id.number(value) != 0L),
-      (earlier, later) => earlier.orElse(later)
+    new Define((label, key, reader) =>
+      obj => readOptional(label, key, reader)(obj).filter(value => id.number(value) != 0L)
     )
 
   /** A presence flag: `true` when the key is present and neither `false` nor `null`. */
@@ -193,21 +199,16 @@ object Fields:
       gate: Gate,
       key: String
   ): Fields[label.type *: EmptyTuple, Boolean *: EmptyTuple] =
-    single(label, gate, readFlag(key), _ || _)
+    single(label, gate, readFlag(key), Vector(key))
 
-  /** A field read by `read` from the whole object; merge keeps the earlier value. */
+  /** A field read by `read` from the whole object; it names no key, so a slice always reads it. */
   def computed[T](label: String & Singleton, gate: Gate)(
       read: ujson.Obj => T
   ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
-    single(
-      label,
-      gate,
-      obj => reading(s"field $label")(read(obj)),
-      (earlier, _) => earlier
-    )
+    single(label, gate, obj => reading(s"field $label")(read(obj)), Vector.empty)
 
   /** The definition of a field of one kind: how a value of `A` read from a key becomes a cell of
-    * `T`, and how two cells are joined.
+    * `T`.
     *
     * The label's type is the singleton type of the label argument (`label.type`) rather than a type
     * parameter: a type parameter that occurs only invariantly in the result stays uninstantiated
@@ -215,8 +216,7 @@ object Fields:
     * `Fields.optional[String]("user").decode(obj).user`, then fails with "Malformed NamedTuple".
     */
   final class Define[A, T] private[Fields] (
-      reading: (String, String, FieldReader[A]) => ujson.Obj => T,
-      joining: (T, T) => T
+      reading: (String, String, FieldReader[A]) => ujson.Obj => T
   ):
     /** The gate and the key are the label. */
     def apply(label: String & Singleton)(using
@@ -233,7 +233,7 @@ object Fields:
     def apply(label: String & Singleton, gate: Gate, key: String)(using
         reader: FieldReader[A]
     ): Fields[label.type *: EmptyTuple, T *: EmptyTuple] =
-      single(label, gate, reading(label, key, reader), joining)
+      single(label, gate, reading(label, key, reader), Vector(key))
 
   private def readRequired[A](label: String, key: String, reader: FieldReader[A])(
       obj: ujson.Obj
@@ -266,7 +266,7 @@ object Fields:
       label: String,
       gate: Gate,
       read: ujson.Obj => T,
-      merge: (T, T) => T
+      keys: Vector[String]
   ): Fields[N, T *: EmptyTuple] =
     if Reserved(label) then
       throw IllegalArgumentException(
@@ -276,6 +276,4 @@ object Fields:
       case Gate.AnyOf(props) if props.isEmpty =>
         throw IllegalArgumentException(s"field $label: a gate needs at least one prop value")
       case _ => ()
-    new Fields(
-      Vector(Spec(label, gate, read, (a, b) => merge(a.asInstanceOf[T], b.asInstanceOf[T])))
-    )
+    new Fields(Vector(Spec(label, gate, read, keys)))

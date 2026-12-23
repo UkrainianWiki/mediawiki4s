@@ -70,7 +70,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     * is given once per chunk of `titles`: two spellings of one title in different chunks give it
     * twice.
     */
-  def texts(titles: Seq[String]): Pager[F, PageResult[PageText]] =
+  def texts(titles: Seq[String]): Pager[F, PageResult[PageText, Nothing]] =
     val fields = Revisions.ids ++ Revisions.timestamp ++ Revisions.content
     mapped(wiki.query.titles(titles).prop(Revisions(fields)).pages) {
       _.map {

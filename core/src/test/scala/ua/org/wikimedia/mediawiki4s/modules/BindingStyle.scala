@@ -27,7 +27,7 @@ object BindingStyle:
     Seq(
       classOf[ApiCall[?]],
       classOf[ListModule[?]],
-      classOf[PropModule[?, ?]],
+      classOf[PropModule[?, ?, ?]],
       classOf[PagedCall[?]],
       classOf[GeneratorModule]
     )

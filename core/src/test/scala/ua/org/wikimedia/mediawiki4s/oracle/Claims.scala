@@ -79,15 +79,31 @@ object Claims:
       if kept.exists(same(_, single)) then kept else kept :+ single
     }
 
-  /** A decoder over an answer body: every page object of `query.pages` through `module.decode`, as
-    * the query engine reads them (no `query` or no `pages` is no page).
+  /** A decoder over an answer body, its continuations merged: every page object of `query.pages` as
+    * the query engine reads a complete page, a found page through `module.decode` and a page marked
+    * `missing` (a known one too), `invalid` or `special` through `module.decodeSlice` (no `query`
+    * or no `pages` is no page). A page is told by its flags alone, so a sample without `pageid` or
+    * `ns` is still read as a found page.
     */
-  def pages(module: PropModule[?, ?]): ujson.Value => Any = body =>
+  def pages(module: PropModule[?, ?, ?]): ujson.Value => Any = body =>
     body.obj
       .get(QueryKey)
       .flatMap(_.obj.get(PagesKey))
       .fold(Vector.empty[ujson.Value])(_.arr.toVector)
-      .map(page => module.decode(page.obj))
+      .map(page => decoded(module, page.obj))
+
+  private def decoded(module: PropModule[?, ?, ?], page: ujson.Obj): Any =
+    if NotFound.exists(flag => page.value.get(flag).exists(set)) then module.decodeSlice(page)
+    else module.decode(page)
+
+  /** The flags of a page that is not found here, which the engine reads with `decodeSlice`. */
+  private val NotFound = Seq("missing", "invalid", "special")
+
+  /** A flag is set unless `false` or `null`, as the engine reads it. */
+  private def set(value: ujson.Value): Boolean = value match
+    case ujson.Bool(on) => on
+    case ujson.Null     => false
+    case _              => true
 
   def batch(call: PagedCall[?]): ujson.Value => Any = body => call.decodeBatch(answer(body))
 

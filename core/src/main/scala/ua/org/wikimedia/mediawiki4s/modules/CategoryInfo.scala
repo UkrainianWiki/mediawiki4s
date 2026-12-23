@@ -18,13 +18,16 @@ export generated.CategoryInfoParams
   */
 object CategoryInfo:
 
-  def apply(): PropModule["categoryinfo", Option[model.CategoryInfo]] = apply(CategoryInfoParams())
+  def apply(): PropModule["categoryinfo", Option[model.CategoryInfo], Option[model.CategoryInfo]] =
+    apply(CategoryInfoParams())
 
-  def apply(params: CategoryInfoParams): PropModule["categoryinfo", Option[model.CategoryInfo]] =
+  def apply(
+      params: CategoryInfoParams
+  ): PropModule["categoryinfo", Option[model.CategoryInfo], Option[model.CategoryInfo]] =
     Prop(params)
 
   private final class Prop(options: CategoryInfoParams)
-      extends PropModule["categoryinfo", Option[model.CategoryInfo]]:
+      extends PropModule["categoryinfo", Option[model.CategoryInfo], Option[model.CategoryInfo]]:
     def name: "categoryinfo" = "categoryinfo"
 
     def params: Vector[(String, ParamValue)] =
@@ -36,7 +39,7 @@ object CategoryInfo:
         case Some(value)             =>
           Some(readObject[model.CategoryInfo]("categoryinfo", value))
 
-    def merge(
-        earlier: Option[model.CategoryInfo],
-        later: Option[model.CategoryInfo]
-    ): Option[model.CategoryInfo] = earlier.orElse(later)
+    /** The object arrives whole, and its absence means a page that is not a category with members,
+      * in a slice too.
+      */
+    def decodeSlice(page: ujson.Obj): Option[model.CategoryInfo] = decode(page)

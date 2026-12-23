@@ -7,7 +7,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.Protection
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId}
-import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf, SliceOf}
 import ua.org.wikimedia.mediawiki4s.record.PageRecord
 import ua.org.wikimedia.mediawiki4s.title.Title
 
@@ -25,8 +25,8 @@ export generated.InfoParams
 
 /** Response tier: selected.
   *
-  * The fields are read from the page object itself, so a page's row is `(info: row)`; a page the
-  * server sends in two fragments joins them field by field.
+  * The fields are read from the page object itself, so a page's row is `(info: row)`, read from the
+  * page's answers merged; a fragment or a known page has the slice row, every field an `Option`.
   * {{{
   * wiki.query.titles(Seq("Example")).prop(Info(Info.default ++ Info.url)).pages
   * }}}
@@ -85,18 +85,20 @@ object Info:
       touched = info.touched
     )
 
-  def apply(): PropModule["info", default.Row] = Prop(default, InfoParams())
+  def apply(): PropModule["info", default.Row, default.Slice] = Prop(default, InfoParams())
 
-  def apply[N <: Tuple, V <: Tuple](fields: Fields[N, V]): PropModule["info", RowOf[N, V]] =
+  def apply[N <: Tuple, V <: Tuple](
+      fields: Fields[N, V]
+  ): PropModule["info", RowOf[N, V], SliceOf[N, V]] =
     Prop(fields, InfoParams())
 
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: InfoParams
-  ): PropModule["info", RowOf[N, V]] = Prop(fields, params)
+  ): PropModule["info", RowOf[N, V], SliceOf[N, V]] = Prop(fields, params)
 
   private final class Prop[N <: Tuple, V <: Tuple](fields: Fields[N, V], options: InfoParams)
-      extends PropModule["info", RowOf[N, V]]:
+      extends PropModule["info", RowOf[N, V], SliceOf[N, V]]:
     def name: "info" = "info"
 
     def params: Vector[(String, ParamValue)] =
@@ -107,5 +109,4 @@ object Info:
 
     def decode(page: ujson.Obj): RowOf[N, V] = fields.decode(page)
 
-    def merge(earlier: RowOf[N, V], later: RowOf[N, V]): RowOf[N, V] =
-      fields.merge(earlier, later)
+    def decodeSlice(page: ujson.Obj): SliceOf[N, V] = fields.decodeSlice(page)

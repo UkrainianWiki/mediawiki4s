@@ -16,10 +16,10 @@ export generated.LinksParams
   */
 object Links:
 
-  def apply(): PropModule["links", Vector[PageLink]] = apply(LinksParams())
+  def apply(): PropModule["links", Vector[PageLink], Vector[PageLink]] = apply(LinksParams())
 
   /** `pllimit=max` unless `params` set a limit. */
-  def apply(params: LinksParams): PropModule["links", Vector[PageLink]] =
+  def apply(params: LinksParams): PropModule["links", Vector[PageLink], Vector[PageLink]] =
     FixedRows("links", "links", LinksParams.meta, () => sized(LinksParams.meta, params.toParams))
 
   /** The pages linked to by the queried pages, as a generator of a query. */

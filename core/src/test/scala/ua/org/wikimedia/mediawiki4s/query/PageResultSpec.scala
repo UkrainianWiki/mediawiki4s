@@ -7,7 +7,8 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class PageResultSpec extends AnyFlatSpec with Matchers:
 
-  private def page(json: String): PageResult[Int] = PageResult.fromPage(ujson.read(json).obj)(7)
+  private def page(json: String): PageResult[Int, String] =
+    PageResult.fromPage(ujson.read(json).obj)(7, "slice")
 
   "fromPage" should "classify a page object" in {
     page("""{"pageid":1,"ns":0,"title":"A"}""") should matchPattern {
@@ -16,7 +17,7 @@ class PageResultSpec extends AnyFlatSpec with Matchers:
     page("""{"ns":0,"title":"A","missing":true}""") shouldBe Missing(Some("A"), None)
     page("""{"pageid":9,"missing":true}""") shouldBe Missing(None, Some(PageId(9L)))
     page("""{"ns":6,"title":"File:Shared.jpg","missing":true,"known":true}""") should matchPattern {
-      case Known(6, "File:Shared.jpg", 7, _) =>
+      case Known(6, "File:Shared.jpg", "slice", _) =>
     }
     // errorformat=plaintext: ApiPageSet formats the reason as a message object
     page(
@@ -40,16 +41,26 @@ class PageResultSpec extends AnyFlatSpec with Matchers:
   it should "not evaluate props for a page without any" in {
     noException should be thrownBy PageResult.fromPage(
       ujson.read("""{"ns":0,"title":"A","missing":true}""").obj
-    )(sys.error("no"))
+    )(sys.error("no"), sys.error("no"))
   }
 
-  "map" should "change props and keep the other cases" in {
+  it should "evaluate only the found row for a found page and only the slice for a known one" in {
+    PageResult.fromPage(ujson.read("""{"pageid":1,"ns":0,"title":"A"}""").obj)(
+      7,
+      sys.error("no slice")
+    ) should matchPattern { case Found(PageId(1L), 0, "A", 7, _) => }
+    PageResult.fromPage(
+      ujson.read("""{"ns":6,"title":"File:A.jpg","missing":true,"known":true}""").obj
+    )(sys.error("no row"), "slice") should matchPattern { case Known(6, "File:A.jpg", "slice", _) =>
+    }
+  }
+
+  "map" should "change a found page's props and keep the other cases" in {
     Found(PageId(1L), 0, "A", 7, ujson.Obj()).map(_ + 1) should matchPattern {
       case Found(PageId(1L), 0, "A", 8, _) =>
     }
-    Known(6, "File:A.jpg", 7, ujson.Obj()).map(_ + 1) should matchPattern {
-      case Known(6, "File:A.jpg", 8, _) =>
-    }
+    val known: PageResult[Int, Int] = Known(6, "File:A.jpg", 7, ujson.Obj())
+    known.map(_ + 1) should matchPattern { case Known(6, "File:A.jpg", 7, _) => }
     Missing(Some("A"), None).map((_: Int) + 1) shouldBe Missing(Some("A"), None)
     Found(PageId(1L), 0, "A", 7, ujson.Obj()).title shouldBe Some("A")
     Missing(None, Some(PageId(9L))).title shouldBe None
