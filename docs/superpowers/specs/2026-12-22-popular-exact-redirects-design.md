@@ -175,3 +175,9 @@ Made with the owner after the first version of the branch was measured, on 2026-
   `PageDump` and the HTTP client `Http` live in `dumps` (`mediawiki4s-dumps`, published), which
   `pageviews` and the bot depend on; a dump that cannot be read is a `DumpError` (`Http`, `NoFile`,
   `Damaged`), and `PageviewsError` stays the page views' own.
+- **The offline resolver is library code:** `dumps.PageIndex` holds a run's `page` and `redirect`
+  tables and follows a title through its redirects (`path`, `resolve`), as the measurement above
+  did in a test kept outside the repository; over the same files it gives the same 137,586 of
+  137,677. It keeps every row as an object: the Ukrainian Wikipedia's 5,417,426 pages and 1,159,138
+  redirects took 32 s to read, in a 3.3 GB process (sbt included). A packed form, as `PageTable`
+  is for the counts, is a follow-up if a bot needs a larger wiki.

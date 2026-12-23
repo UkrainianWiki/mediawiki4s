@@ -198,7 +198,7 @@ val december = DumpFile(DumpSpan.Month(YearMonth.of(2025, 12)), Agent.User)
 dumps.counts("uk.wikipedia", december).pages.top(10).foreach(page => println(page.title))
 ```
 
-The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's do; Wikimedia asks for a way to reach the operator in it. `Http`, the client both sources share, comes from `mediawiki4s-dumps`, which also reads the wikis' [database dumps](https://dumps.wikimedia.org/backup-index.html): `RedirectDump` and `PageDump` give the rows of a wiki's `redirect` and `page` tables from its newest run, and `SqlDump` the rows of any table of a dump, as they stream. [The popular-articles bot](bots/popular/README.md) is built on it.
+The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's do; Wikimedia asks for a way to reach the operator in it. `Http`, the client both sources share, comes from `mediawiki4s-dumps`, which also reads the wikis' [database dumps](https://dumps.wikimedia.org/backup-index.html): `RedirectDump` and `PageDump` give the rows of a wiki's `redirect` and `page` tables from its newest run, `PageIndex` follows a title through both to the page it leads to, offline, and `SqlDump` gives the rows of any table of a dump, as they stream. [The popular-articles bot](bots/popular/README.md) is built on it.
 
 ## API help and request checks
 
