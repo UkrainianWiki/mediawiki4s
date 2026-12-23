@@ -18,7 +18,7 @@ A field that was not selected does not exist on the row (it does not compile). A
 
 ## Ids
 
-A page id is `id.PageId` (in `mediawiki4s-model`), an opaque type over `Long`: it costs nothing at run time and is read and written as the number, the wiki's wire form, but a `Long` is not taken for it nor it for a `Long`. `PageId(101)` makes one, `.value` gives the number back, and a pattern matches it as `PageId(101L)`. A generated setter still takes the number (`EditParams().pageid(id.value)`). Revision, user and log ids and namespaces are still `Long` (namespaces `Int`); each is planned to become an opaque type the same way, in a breaking version.
+A page id is `id.PageId` (in `mediawiki4s-model`), an opaque type over `Long`: it costs nothing at run time and is read and written as the number, the wiki's wire form, but a `Long` is not taken for it nor it for a `Long`. `PageId(101)` makes one, `.value` gives the number back, and a pattern matches it as `PageId(101L)`. A generated setter still takes the number (`EditParams().pageid(id.value)`). `mediawiki4s-model` depends on no JSON library, so the id's upickle codec is `core`'s: a caller who reads or writes a `PageId` with upickle, or derives a reader of a case class that holds one, imports `ua.org.wikimedia.mediawiki4s.json.IdCodecs.given`. Revision, user and log ids and namespaces are still `Long` (namespaces `Int`); each is planned to become an opaque type the same way, in a breaking version.
 
 ## What the gates see
 

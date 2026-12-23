@@ -78,8 +78,8 @@ Under a new folder `tables/`, aggregated by an unpublished project `tables` (`pu
 
 The packages sit under `ua.org.wikimedia.mediawiki4s` as every other. The base module depends on
 `model` alone (for the namespace ids of a page link), never on `core`, so a tool that only writes
-tables takes no HTTP client; `model` brings upickle until it is made JSON-free in a later pull
-request.
+tables takes no HTTP client; `model` brought upickle until it was made JSON-free in the next pull
+request ([its design](2026-12-23-json-free-model-design.md)).
 
 FastCSV: the version wlxjury pins (4.4.1), or the newest 4.x at the time of the work. ujson: the
 build's.
