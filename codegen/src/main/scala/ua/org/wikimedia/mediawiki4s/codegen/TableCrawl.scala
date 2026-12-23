@@ -131,6 +131,10 @@ object TableCrawl:
   private[codegen] def published(directory: Path): Vector[String] =
     readPublished(directory).map(_.table)
 
+  /** The wiki that each table of `published.tsv` was recorded from. */
+  private[codegen] def wikis(directory: Path): Map[String, String] =
+    readPublished(directory).map(line => line.table -> line.wiki).toMap
+
   private def readSources(directory: Path): Vector[Source] =
     if !Files.isRegularFile(directory.resolve(SourcesFile)) then
       throw CrawlError(s"no snapshots/tables/$SourcesFile")

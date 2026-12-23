@@ -87,11 +87,18 @@ object TableSchema:
       yield s"${table("name").str}.$column"
     columns.toSet
 
-  /** The published tables; a list that is missing or malformed is an error, unlike for a crawl. */
-  private def published(directory: Path): Vector[String] =
+  /** The wiki each published table was recorded from: the first of [[TableCrawl.Wikis]] with it. */
+  def wikis(directory: Path): Map[String, String] = listed(directory)(TableCrawl.wikis)
+
+  private def published(directory: Path): Vector[String] = listed(directory)(TableCrawl.published)
+
+  /** What `read` gives of the published tables; a list that is missing or malformed is an error,
+    * unlike for a crawl.
+    */
+  private def listed[A](directory: Path)(read: Path => A): A =
     if !Files.isRegularFile(directory.resolve(TableCrawl.PublishedFile)) then
       throw GenerationError(s"${TableCrawl.PublishedFile} is missing")
-    try TableCrawl.published(directory)
+    try read(directory)
     catch
       case e: CrawlError  => throw GenerationError(e.getMessage)
       case e: IOException => throw unreadable(TableCrawl.PublishedFile, e)

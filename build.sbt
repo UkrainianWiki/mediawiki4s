@@ -280,8 +280,8 @@ addCommandAlias("snapshotParamInfo", "codegen/run snapshot")
 // CREATE TABLE of every table in the wikis' dumps.
 addCommandAlias("snapshotTables", "codegen/run snapshot-tables")
 
-// sbt generateModules writes every set under snapshots/ to its output directories, then the sets'
-// examples as code (apidocsGen), then formats.
+// sbt generateModules writes every set under snapshots/ to its output directories and the dump
+// tables of snapshots/tables to dumps, then the sets' examples as code (apidocsGen), then formats.
 addCommandAlias("generateModules", "codegen/run generate; apidocsGen/run; scalafmtAll")
 
 // sbt coverageReport writes docs/coverage.md: modules reachable, with generated parameters, typed.

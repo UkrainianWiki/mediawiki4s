@@ -94,6 +94,9 @@ object Main:
 
   private val SetName = "[A-Za-z0-9_-]+".r
 
+  /** The folder of `snapshots/` that holds the dump tables' schemas, which is no set. */
+  private val TablesFolder = "tables"
+
   /** The set of stock MediaWiki, whose classes the other sets' help may link to. */
   private val CoreSet = "core"
   private val DefaultContainerEndpoint = "http://localhost:8080/api.php"
@@ -188,7 +191,7 @@ object Main:
     */
   def snapshotTables(root: Path, env: Map[String, String], backend: SyncBackend): Unit =
     val agent = env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent)
-    val directory = root.resolve("snapshots").resolve("tables")
+    val directory = root.resolve("snapshots").resolve(TablesFolder)
     val recorded = TableCrawl.record(directory, TableCrawl.Wikis, agent, backend)
     // The crawl's one line of output, at the command line's edge.
     println( // scalafix:ok DisableSyntax.println
@@ -326,6 +329,7 @@ object Main:
     * set is generated, and every output directory and file checked, the docs resources' too, before
     * any file is written, so a failure leaves all of them as they were. A set's `output`,
     * `testOutput` and `docsOutput` are paths inside `root`, each the output of one set and kind.
+    * The objects of the dump tables, from `snapshots/tables/`, are written with them.
     */
   def generate(root: Path): Vector[String] =
     val snapshots = root.resolve("snapshots")
@@ -362,12 +366,18 @@ object Main:
       val linked = if name == CoreSet then Map.empty[String, String] else coreLinks
       SetOutput(output, testOutput, docsOutput, Generator.generate(set, names, open, linked))
     }
-    val targets = generated.flatMap { set =>
+    val tables = Option.when(Files.isDirectory(snapshots.resolve(TablesFolder))) {
+      TableRenderer.generate(snapshots.resolve(TablesFolder), TableNotes.load())
+    }
+    val setTargets = generated.flatMap { set =>
       Vector(
         Option.when(set.files.main.nonEmpty)(Target(set.output, set.files.main)),
         Option.when(set.files.test.nonEmpty)(Target(set.testOutput, set.files.test))
       ).flatten
     }
+    val base = root.toAbsolutePath.normalize
+    val targets =
+      setTargets ++ tables.map(t => Target(base.resolve(TableRenderer.Folder), t.files))
     val resources = generated.flatMap { set =>
       for
         directory <- set.docsOutput
@@ -388,7 +398,7 @@ object Main:
         Output.planResource(resource.directory.resolve(DocsResource.FileName), resource.content)
       )
     plans.foreach(Output.apply)
-    generated.flatMap(_.files.warnings)
+    generated.flatMap(_.files.warnings) ++ tables.toVector.flatMap(_.warnings)
 
   /** `value` of a set's `key`, resolved against `root`, which it must not leave. */
   private def inside(root: Path, set: String, key: String, value: String): Path =
