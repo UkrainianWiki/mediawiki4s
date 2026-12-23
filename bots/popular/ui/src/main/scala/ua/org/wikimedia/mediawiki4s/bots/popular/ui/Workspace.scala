@@ -10,66 +10,9 @@ import scala.annotation.tailrec
 import scala.util.control.NonFatal
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
-import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Cards, DisplayName, Rendered}
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{Cards, Rendered}
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
-
-/** A count that has ended: what was asked, the review table it was read with and its decisions, the
-  * report, and the names Wikidata suggests for every counted row (`None` when they could not be
-  * looked up, as the run's lines tell).
-  */
-final case class CountedRun(
-    options: Options,
-    reviewPath: Path,
-    report: Report,
-    decisions: Vector[Decision],
-    names: Option[Map[PageId, DisplayName]]
-):
-  /** The review applied to the count. */
-  def reviewed: Reviewed = Review(report.ranking.rows, decisions, options.selection)
-
-  /** The review table's articles with a row by page id and one by title alone, as the page tells
-    * them.
-    */
-  def conflicts: Vector[String] =
-    val file = reviewPath.toString
-    reviewed.conflicts.map(title =>
-      s"$file: two rows for $title, one by page_id and one by title alone: keep one"
-    )
-
-  /** The table the review path holds after a decision: every counted article with its decision and
-    * suggested name, then the decisions on articles this count lacks.
-    */
-  def table: Vector[TableRow] =
-    val suggested = names.getOrElse(Map.empty).view.mapValues(_.name).toMap
-    Review.table(report.ranking.rows, decisions, suggested, options.flag)
-
-/** Where the run is. */
-enum Stage:
-  /** No count has started. */
-  case Idle
-
-  /** A count runs: `done` dump files counted of `total` (both 0 before the first is counted). */
-  case Counting(done: Int, total: Int)
-
-  /** The count stopped; `why` tells it as the command line does. */
-  case Failed(why: String)
-
-  /** The count has ended. */
-  case Counted(run: CountedRun)
-
-/** Why a write wrote nothing. */
-enum WriteRefusal:
-  /** No count has ended, or one runs: `why` tells which. */
-  case NoRun(why: String)
-
-  /** The paths break a rule of the files, each refusal at the setting it is about. */
-  case Fields(refusals: Vector[(Field, String)])
-
-  /** The review leaves the list unfit to write, as the command line would refuse it: the lines say
-    * why.
-    */
-  case Held(why: Vector[String])
 
 /** The run of one server: a value of its own, never global state. One count at a time; a count goes
   * on whether or not a page watches it, and the page reads where it is from [[stage]] and
@@ -82,11 +25,7 @@ enum WriteRefusal:
   */
 final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) => Unit):
 
-  /** `unsaved`: why the review table on disk lacks a decision made, `None` when it holds them all.
-    */
-  private final case class State(stage: Stage, lines: Vector[String], unsaved: Option[String])
-
-  private val state = AtomicReference(State(Stage.Idle, Vector.empty, None))
+  private val state = AtomicReference(Snapshot(Stage.Idle, Vector.empty, None))
 
   // Decisions one at a time, each read, applied, stored and saved whole; the poll takes no lock.
   private val deciding = ReentrantLock()
@@ -94,6 +33,11 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
   // The cards' fonts and logos, kept after the first load that succeeds.
   private val assets = AtomicReference(Option.empty[CardAssets])
   private val loading = ReentrantLock()
+
+  /** Where the run is, its lines and what the table on disk lacks, read at one moment: a page that
+    * shows more than one of them reads them here, so they agree.
+    */
+  def snapshot: Snapshot = state.get
 
   /** Where the run is. */
   def stage: Stage = state.get.stage
@@ -277,29 +221,57 @@ final class Workspace(engineFor: (Event => Unit) => Engine, start: (() => Unit) 
 
   /** Starts a count of `options` with the review table at `reviewPath`, which is read first: a path
     * that names nothing, or an empty file, is a new table. Refused with a message while a count
-    * runs ([[Workspace.Running]]), or with `ReviewFiles`' text when the table cannot be read, and
-    * then nothing is counted.
+    * runs ([[Workspace.Running]]), while a decision or a write is being saved
+    * ([[Workspace.Saving]]: the count would read the table without it), or with `ReviewFiles`' text
+    * when the table cannot be read, and then nothing is counted.
     */
   def count(options: Options, reviewPath: Path): Either[String, Unit] =
-    val before = state.get
-    val claimed = State(Stage.Counting(0, 0), Vector.empty, None)
-    val running = before.stage match
-      case Stage.Counting(_, _) => true
-      case _                    => false
-    if running || !state.compareAndSet(before, claimed) then Left(Workspace.Running)
+    // Not waited for: a write may hold the lock through a first fetch of the fonts.
+    if !deciding.tryLock() then Left(Workspace.Saving)
     else
-      decisionsAt(reviewPath) match
-        case Left(why) =>
-          state.set(before)
-          Left(why)
-        case Right(decisions) =>
-          // A count that never began says so rather than stay counting; a fatal error goes on.
-          try Right(start(() => run(options, reviewPath, decisions)))
-          catch
-            case NonFatal(e)      => Left(failed(e))
-            case fatal: Throwable =>
-              failed(fatal): Unit
-              throw fatal
+      val read =
+        try claimed(reviewPath)
+        finally deciding.unlock()
+      read.flatMap(decisions => started(options, reviewPath, decisions))
+
+  /** Claims the run for a count and reads the review table's decisions; on a refusal the run is as
+    * it was. A failure of the read ends the run as failed rather than leave it counting.
+    */
+  private def claimed(reviewPath: Path): Either[String, Vector[Decision]] =
+    val counting = Snapshot(Stage.Counting(0, 0), Vector.empty, None)
+    val running = (now: Snapshot) =>
+      now.stage match
+        case Stage.Counting(_, _) => true
+        case _                    => false
+    Workspace.claim(state, running, counting) match
+      case None         => Left(Workspace.Running)
+      case Some(before) =>
+        try
+          decisionsAt(reviewPath) match
+            case Left(why) =>
+              state.set(before)
+              Left(why)
+            case found => found
+        catch
+          case NonFatal(e)      => Left(failed(e))
+          case fatal: Throwable =>
+            failed(fatal): Unit
+            throw fatal
+
+  /** Starts the claimed count. A count that never began says so rather than stay counting; a fatal
+    * error goes on.
+    */
+  private def started(
+      options: Options,
+      reviewPath: Path,
+      decisions: Vector[Decision]
+  ): Either[String, Unit] =
+    try Right(start(() => run(options, reviewPath, decisions)))
+    catch
+      case NonFatal(e)      => Left(failed(e))
+      case fatal: Throwable =>
+        failed(fatal): Unit
+        throw fatal
 
   private def decisionsAt(path: Path): Either[String, Vector[Decision]] =
     val empty =
@@ -346,6 +318,9 @@ object Workspace:
 
   /** The refusal of a count while another runs. */
   val Running: String = "a count is running"
+
+  /** The refusal of a count while a decision or a write is being saved. */
+  val Saving: String = "a decision or write is being saved"
 
   /** Why a count whose thread was interrupted stopped. */
   val Interrupted: String = "the count was interrupted"
@@ -423,3 +398,14 @@ object Workspace:
     Option.when(why.nonEmpty)(why)
 
   private val FileFields = Set(Field.Out, Field.ReviewOut, Field.ReviewIn, Field.Cards)
+
+  /** Puts `claimed` in `ref` unless `running` holds for what it holds: what it held before, or
+    * `None` when it was running. A change that lands between the read and the claim (a line told
+    * while the cards load) is read again, so only a run that is running refuses the claim.
+    */
+  @tailrec
+  private[ui] def claim[S](ref: AtomicReference[S], running: S => Boolean, claimed: S): Option[S] =
+    val before = ref.get
+    if running(before) then None
+    else if ref.compareAndSet(before, claimed) then Some(before)
+    else claim(ref, running, claimed)

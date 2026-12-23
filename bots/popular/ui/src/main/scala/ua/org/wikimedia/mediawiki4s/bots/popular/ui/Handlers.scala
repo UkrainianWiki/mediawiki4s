@@ -51,17 +51,20 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
         Response.refused(NotAllowed, "this address takes the other method")
       case _ => Response.refused(NotFound, "not found")
 
-  private def progress: Html = Pages.progress(workspace.stage, workspace.lines)
+  private def progress(now: Snapshot): Html = Pages.progress(now.stage, now.lines)
 
   /** The progress, and once a count has ended its review, the cards' placeholder and the Write
     * step, out of band: the last poll of a count fills the steps below it without waiting for the
-    * cards' fonts and logos, which the placeholder asks for itself.
+    * cards' fonts and logos, which the placeholder asks for itself. All of it is read from one
+    * snapshot, so the poll that stops polling is the one that brings the review.
     */
   private def progressAnswer: Html =
-    workspace.stage match
+    val now = workspace.snapshot
+    now.stage match
       case Stage.Counted(run) =>
-        html"$progress${review(run, true)}${Pages.drawing(true)}${writeStep(run, true)}"
-      case _ => progress
+        val reviewed = review(run, now.unsaved, true)
+        html"${progress(now)}$reviewed${Pages.drawing(true)}${writeStep(run, true)}"
+      case _ => progress(now)
 
   private def writeStep(run: CountedRun, oob: Boolean): Html =
     WritePage.section(WritePage.defaults(run), Vector.empty, Vector.empty, Vector.empty, oob)
@@ -74,16 +77,16 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
       case Stage.Counted(_) => cards(false)
       case _                => Pages.noCards
 
-  private def review(run: CountedRun, oob: Boolean): Html =
-    Pages.review(run.table, summary(run, oob), oob)
+  private def review(run: CountedRun, unsaved: Option[String], oob: Boolean): Html =
+    Pages.review(run.table, summary(run, unsaved, oob), oob)
 
-  private def summary(run: CountedRun, oob: Boolean): Html =
+  private def summary(run: CountedRun, unsaved: Option[String], oob: Boolean): Html =
     val reviewed = run.reviewed
     Pages.summary(
       Review.notes(reviewed, run.options.selection),
       reviewed.shortBy,
       run.conflicts,
-      workspace.unsaved,
+      unsaved,
       oob
     )
 
@@ -91,14 +94,17 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
 
   private def page: Response =
     val form = Pages.form(RunForm.defaults(today()), Vector.empty, None)
-    val whole = workspace.stage match
+    val now = workspace.snapshot
+    val whole = now.stage match
       case Stage.Counted(run) =>
-        Pages.page(form, progress, review(run, false), Pages.drawing(false), writeStep(run, false))
-      case _ => Pages.page(form, progress, Pages.noReview, Pages.noCards, WritePage.waiting)
+        val reviewed = review(run, now.unsaved, false)
+        Pages.page(form, progress(now), reviewed, Pages.drawing(false), writeStep(run, false))
+      case _ => Pages.page(form, progress(now), Pages.noReview, Pages.noCards, WritePage.waiting)
     Response.page(Ok, whole)
 
-  /** The decision on the page `id` names, answered with its row and, out of band, the summary and
-    * the cards; a page id that is not a whole positive number, or not counted, is 404.
+  /** The decision on the page `id` names, answered with its row as saved (which the page does not
+    * swap in: the person may be typing in it) and, out of band, the summary and the cards; a page
+    * id that is not a whole positive number, or not counted, is 404.
     */
   private def decide(id: String, request: Request): Response =
     val pageId =
@@ -109,20 +115,22 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
         workspace.decide(chosen, request.field("leave_out"), request.field("card_name")) match
           case Right(run) =>
             val row = Html.join(run.table.filter(_.pageId.contains(chosen)).map(Pages.row))
-            Response.page(Ok, html"$row${summary(run, true)}${cards(true)}")
+            Response.page(Ok, html"$row${summary(run, workspace.unsaved, true)}${cards(true)}")
           case Left(Workspace.NotInCount) =>
             Response.page(NotFound, Pages.refusal(Workspace.NotInCount))
           case Left(why) => Response.page(Conflict, Pages.refusal(why))
 
-  /** The progress of the count started, or the form with why it was not. */
+  /** The progress of the count started, or the form with why it was not: 409 while a count runs or
+    * a decision or write is being saved, 422 for refused fields or a table that cannot be read.
+    */
   private def count(fields: Vector[(String, String)]): Response =
     RunForm.options(fields, today(), cache) match
       case Left(refusals) => Response.page(Unprocessable, Pages.form(fields, refusals, None))
       case Right((options, review)) =>
         workspace.count(options, review) match
           case Right(()) => Response.page(Ok, html"$progressAnswer${Pages.taken(fields)}")
-          case Left(Workspace.Running) =>
-            Response.page(Conflict, Pages.form(fields, Vector.empty, Some(Workspace.Running)))
+          case Left(busy @ (Workspace.Running | Workspace.Saving)) =>
+            Response.page(Conflict, Pages.form(fields, Vector.empty, Some(busy)))
           case Left(why) =>
             Response.page(Unprocessable, Pages.form(fields, Vector(Field.ReviewIn -> why), None))
 

@@ -5,11 +5,15 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.time.LocalDate
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
+
+import scala.collection.immutable.AbstractMap
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.{CardSvg, DisplayName}
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.Decision
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 class WorkspaceSpec extends AnyFlatSpec with Matchers:
@@ -64,6 +68,33 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
       Map.empty
     def cardAssets(cache: Path, tell: Event => Unit): CardAssets = CardAssets(Map.empty, Map.empty)
+
+  /** The names `inner` holds; the first walk through them once `armed` is set tells `entered` and
+    * waits for `open`. A decision's save walks them between its store and its write.
+    */
+  private final class GatedNames(
+      inner: Map[PageId, DisplayName],
+      armed: AtomicBoolean,
+      entered: CountDownLatch,
+      open: CountDownLatch
+  ) extends AbstractMap[PageId, DisplayName]:
+    def get(key: PageId): Option[DisplayName] = inner.get(key)
+    def iterator: Iterator[(PageId, DisplayName)] =
+      if armed.compareAndSet(true, false) then
+        entered.countDown()
+        open.await()
+      inner.iterator
+    def removed(key: PageId): Map[PageId, DisplayName] = inner.removed(key)
+    def updated[V >: DisplayName](key: PageId, value: V): Map[PageId, V] =
+      inner.updated(key, value)
+
+  /** Sources that count as `inner` does and suggest `suggested` as the names. */
+  private final class Suggesting(inner: Sources, suggested: Map[PageId, DisplayName])
+      extends Sources:
+    def count(options: Options, tell: Event => Unit): Report = inner.count(options, tell)
+    def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
+      suggested
+    def cardAssets(cache: Path, tell: Event => Unit): CardAssets = inner.cardAssets(cache, tell)
 
   "Workspace" should "start idle, with no lines" in {
     val workspace = synchronous(FakeSources(names))
@@ -205,4 +236,84 @@ class WorkspaceSpec extends AnyFlatSpec with Matchers:
     workspace.lines.size shouldBe Workspace.LineLimit
     workspace.lines.last shouldBe "redirects from 1970-01-01T00:00:00Z"
     workspace.lines.head shouldBe "line 104"
+  }
+
+  "count" should "be refused while a decision is saved, and then count with it" in {
+    val armed = AtomicBoolean(false)
+    val entered = CountDownLatch(1)
+    val open = CountDownLatch(1)
+    val gated = GatedNames(names.removed(PageId(3)), armed, entered, open)
+    val workspace = synchronous(Suggesting(FakeSources(names), gated))
+    val review = absent
+    workspace.count(options, review) shouldBe Right(())
+    armed.set(true)
+    val deciding = Thread.ofPlatform().start { () =>
+      workspace.decide(PageId(1), Some("a duplicate"), None): Unit
+    }
+    entered.await()
+    // Stored, not yet saved: a count now would read the table without the decision.
+    workspace.count(options, review) shouldBe Left("a decision or write is being saved")
+    open.countDown()
+    deciding.join()
+    workspace.count(options, review) shouldBe Right(())
+    workspace.stage match
+      case Stage.Counted(run) =>
+        // The saved table has a row per counted article; the decision is in it.
+        run.decisions.find(_.pageId.contains(PageId(1))) shouldBe
+          Some(Decision(Some(PageId(1)), "One", None, Some("a duplicate")))
+      case other => fail(s"not counted: ${other.toString}")
+  }
+
+  it should "be refused while a write runs, and count once it has ended" in {
+    val entered = CountDownLatch(1)
+    val open = CountDownLatch(1)
+    val inner = FakeSources(names)
+    val sources = new Sources:
+      def count(options: Options, tell: Event => Unit): Report = inner.count(options, tell)
+      def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
+        inner.names(wiki, rows, tell)
+      // The write's first fetch of the fonts, held.
+      def cardAssets(cache: Path, tell: Event => Unit): CardAssets =
+        entered.countDown()
+        open.await()
+        inner.cardAssets(cache, tell)
+    val workspace = synchronous(sources)
+    val review = absent
+    workspace.count(options, review) shouldBe Right(())
+    val place = Files.createTempDirectory(folder, "write")
+    val writing = Thread.ofPlatform().start { () =>
+      workspace.write(
+        Format.Text,
+        place.resolve("list.txt"),
+        place.resolve("cards"),
+        place.resolve("review.tsv")
+      ): Unit
+    }
+    entered.await()
+    workspace.count(options, review) shouldBe Left("a decision or write is being saved")
+    open.countDown()
+    writing.join()
+    workspace.count(options, review) shouldBe Right(())
+    workspace.stage shouldBe a[Stage.Counted]
+  }
+
+  "claim" should "claim again when the state changed between its read and its claim" in {
+    val ref = AtomicReference("counted")
+    val reads = AtomicInteger()
+    val running = (now: String) =>
+      // A line told while the cards load lands between the read and the claim, once.
+      if reads.getAndIncrement() == 0 then ref.set("counted, a font's line told")
+      now.startsWith("counting")
+    Workspace.claim(ref, running, "counting") shouldBe Some("counted, a font's line told")
+    ref.get shouldBe "counting"
+  }
+
+  it should "be refused when a count was claimed between its read and its claim" in {
+    val ref = AtomicReference("counted")
+    val reads = AtomicInteger()
+    val running = (now: String) =>
+      if reads.getAndIncrement() == 0 then ref.set("counting elsewhere")
+      now.startsWith("counting")
+    Workspace.claim(ref, running, "counting") shouldBe None
+    ref.get shouldBe "counting elsewhere"
   }
