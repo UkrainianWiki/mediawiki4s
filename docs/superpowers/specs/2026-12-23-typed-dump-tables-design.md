@@ -281,6 +281,20 @@ file is laid out; whether the third and fourth pull requests are one.
   | zstd-jni, level 3 | 0.24 s | 0.78 s | 168 MB |
   | zstd-jni, level 9 | 0.19 s | 0.79 s | 141 MB |
   | lz4-java, native | 0.15 s | 0.71 s | 271 MB |
+
+  And 13.07 GB, the larger of the two files of `ukwiki`'s content of 1 December 2026 (2,842,050
+  pages), in 780 blocks, the same way; other work ran beside it, so only the large gaps count:
+
+  | Format | Unpacked | Unpacked and parsed | Size |
+  |---|---|---|---|
+  | bzip2 | 118 s | 151 s | 1.97 GB |
+  | gzip | 5.1 s | 14.7 s | 2.79 GB |
+  | zstd-jni, level 3 | 2.4 s | 11.9 s | 2.56 GB |
+  | zstd-jni, level 9 | 3.0 s | 12.5 s | 2.14 GB |
+  | lz4-java, native | 2.6 s | 14.6 s | 4.26 GB |
+
+  zstd at level 9 fits best: a tenth larger than bzip2 and as fast to read as the others; gzip in
+  blocks is the choice without a dependency.
 - **Whether an article has sources** can be told from `templatelinks` and `externallinks` without
   its text. Of 965 random `ukwiki` articles, 110 had neither a citation template nor an outside
   link, and 8 of those had footnotes. How many sources it has cannot, since a template is recorded
