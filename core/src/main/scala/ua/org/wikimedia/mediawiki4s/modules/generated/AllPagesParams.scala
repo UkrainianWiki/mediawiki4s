@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Enumerate all pages sequentially in a given namespace.
   *
@@ -60,8 +61,8 @@ final class AllPagesParams private (private val underlying: Vector[(String, Para
     *
     * `apnamespace`: namespace; default `0`.
     */
-  def namespace(value: Int): AllPagesParams =
-    withParam("apnamespace", ParamValue.Single(value.toString))
+  def namespace(value: Namespace): AllPagesParams =
+    withParam("apnamespace", ParamValue.Single(value.value.toString))
 
   /** Which pages to list.
     *

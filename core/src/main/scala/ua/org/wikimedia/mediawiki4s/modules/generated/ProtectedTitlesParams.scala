@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** List all titles protected from creation.
   *
@@ -36,8 +37,8 @@ final class ProtectedTitlesParams private (private val underlying: Vector[(Strin
     * `ptnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): ProtectedTitlesParams =
-    withParam("ptnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): ProtectedTitlesParams =
+    withParam("ptnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `ptnamespace` = `*`: every value. */
   def namespaceAll(): ProtectedTitlesParams = withParam("ptnamespace", ParamValue.Single("*"))

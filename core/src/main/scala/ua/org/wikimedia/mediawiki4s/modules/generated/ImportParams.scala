@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Import a page from another wiki, or from an XML file.
   *
@@ -99,8 +100,8 @@ final class ImportParams private (
     *
     * `namespace`: namespace.
     */
-  def namespace(value: Int): ImportParams =
-    withParam("namespace", ParamValue.Single(value.toString))
+  def namespace(value: Namespace): ImportParams =
+    withParam("namespace", ParamValue.Single(value.value.toString))
 
   /** Assign edits to local users where the named user exists locally.
     *

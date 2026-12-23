@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Enumerate recent changes.
   *
@@ -60,8 +61,8 @@ final class RecentChangesParams private (private val underlying: Vector[(String,
     * `rcnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): RecentChangesParams =
-    withParam("rcnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): RecentChangesParams =
+    withParam("rcnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `rcnamespace` = `*`: every value. */
   def namespaceAll(): RecentChangesParams = withParam("rcnamespace", ParamValue.Single("*"))

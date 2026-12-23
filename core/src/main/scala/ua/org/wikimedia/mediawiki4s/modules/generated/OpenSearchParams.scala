@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Search the wiki using the OpenSearch protocol.
   *
@@ -37,8 +38,8 @@ final class OpenSearchParams private (private val underlying: Vector[(String, Pa
     * `0`.
     */
   @varargs
-  def namespace(values: Int*): OpenSearchParams =
-    withParam("namespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): OpenSearchParams =
+    withParam("namespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `namespace` = `*`: every value. */
   def namespaceAll(): OpenSearchParams = withParam("namespace", ParamValue.Single("*"))

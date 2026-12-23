@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Returns a user's contributions feed.
   *
@@ -42,8 +43,8 @@ final class FeedContributionsParams private (private val underlying: Vector[(Str
     *
     * `namespace`: namespace.
     */
-  def namespace(value: Int): FeedContributionsParams =
-    withParam("namespace", ParamValue.Single(value.toString))
+  def namespace(value: Namespace): FeedContributionsParams =
+    withParam("namespace", ParamValue.Single(value.value.toString))
 
   /** From year (and earlier).
     *

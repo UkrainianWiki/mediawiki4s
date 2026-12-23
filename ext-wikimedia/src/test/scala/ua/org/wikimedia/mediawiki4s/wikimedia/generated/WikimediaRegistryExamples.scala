@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.nowarn
 
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** One example per module of the set wikimedia, in path order: its class built with every setter
   * called once, the wire values of its enums and its request.
@@ -190,7 +191,7 @@ object WikimediaRegistryExamples:
           .sort(GeoSearchParams.Sort.Distance)
           .limit(7)
           .globe(GeoSearchParams.Globe.Earth)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .prop(GeoSearchParams.Prop.Country)
           .primary(GeoSearchParams.Primary.All)
           .debug())
@@ -269,7 +270,7 @@ object WikimediaRegistryExamples:
         (GlobalUsageParams()
           .prop(GlobalUsageParams.Prop.Namespace)
           .limit(7)
-          .namespace(0)
+          .namespace(Namespace.Main)
           .site("x")
           .continue("x")
           .filterlocal())

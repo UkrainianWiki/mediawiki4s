@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** List all deleted revisions by a user or in a namespace.
   *
@@ -178,8 +179,8 @@ final class AllDeletedRevisionsParams private (
     * `adrnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): AllDeletedRevisionsParams =
-    withParam("adrnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): AllDeletedRevisionsParams =
+    withParam("adrnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `adrnamespace` = `*`: every value. */
   def namespaceAll(): AllDeletedRevisionsParams = withParam("adrnamespace", ParamValue.Single("*"))

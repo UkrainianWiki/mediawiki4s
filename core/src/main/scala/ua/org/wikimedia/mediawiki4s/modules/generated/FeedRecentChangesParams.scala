@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Returns a recent changes feed.
   *
@@ -43,8 +44,8 @@ final class FeedRecentChangesParams private (private val underlying: Vector[(Str
     *
     * `namespace`: namespace.
     */
-  def namespace(value: Int): FeedRecentChangesParams =
-    withParam("namespace", ParamValue.Single(value.toString))
+  def namespace(value: Namespace): FeedRecentChangesParams =
+    withParam("namespace", ParamValue.Single(value.value.toString))
 
   /** All namespaces but the selected one.
     *

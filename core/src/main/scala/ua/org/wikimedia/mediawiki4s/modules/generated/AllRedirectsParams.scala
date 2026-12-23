@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** List all redirects to a namespace.
   *
@@ -84,8 +85,8 @@ final class AllRedirectsParams private (private val underlying: Vector[(String, 
     *
     * `arnamespace`: namespace; default `0`.
     */
-  def namespace(value: Int): AllRedirectsParams =
-    withParam("arnamespace", ParamValue.Single(value.toString))
+  def namespace(value: Namespace): AllRedirectsParams =
+    withParam("arnamespace", ParamValue.Single(value.value.toString))
 
   /** How many total items to return.
     *

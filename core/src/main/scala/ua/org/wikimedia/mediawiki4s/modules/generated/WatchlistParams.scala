@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Get recent changes to pages in the current user's watchlist.
   *
@@ -68,8 +69,8 @@ final class WatchlistParams private (private val underlying: Vector[(String, Par
     * `wlnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): WatchlistParams =
-    withParam("wlnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): WatchlistParams =
+    withParam("wlnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `wlnamespace` = `*`: every value. */
   def namespaceAll(): WatchlistParams = withParam("wlnamespace", ParamValue.Single("*"))

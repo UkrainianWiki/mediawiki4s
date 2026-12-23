@@ -68,4 +68,4 @@ object AllDeletedRevisions:
       fields: Fields[N, V]
   ): ListModule[DeletedPage[RowOf[N, V]]] =
     val bare = if ns == Namespace.Main then title else title.substring(title.indexOf(':') + 1)
-    apply(fields, AllDeletedRevisionsParams().namespace(ns.value).from(bare).to(bare))
+    apply(fields, AllDeletedRevisionsParams().namespace(ns).from(bare).to(bare))

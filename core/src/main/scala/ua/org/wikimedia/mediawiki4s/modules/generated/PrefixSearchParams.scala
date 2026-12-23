@@ -6,6 +6,7 @@ import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Perform a prefix search for page titles.
   *
@@ -35,8 +36,8 @@ final class PrefixSearchParams private (private val underlying: Vector[(String, 
     * `0`.
     */
   @varargs
-  def namespace(values: Int*): PrefixSearchParams =
-    withParam("psnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): PrefixSearchParams =
+    withParam("psnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `psnamespace` = `*`: every value. */
   def namespaceAll(): PrefixSearchParams = withParam("psnamespace", ParamValue.Single("*"))
