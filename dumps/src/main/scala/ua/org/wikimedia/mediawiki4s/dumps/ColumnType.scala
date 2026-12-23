@@ -29,7 +29,10 @@ private[mediawiki4s] object ColumnType:
       case 1L => true
       case _  => throw IllegalArgumentException("neither 0 nor 1")
 
-  val double: ColumnType[Double] = (row, index) => row.text(index).toDouble
+  /** A number that a `Double` holds, read to the nearest one; a number too large is refused, and so
+    * is other text that Java reads as a number (`NaN`, `1d`).
+    */
+  val double: ColumnType[Double] = (row, index) => doubleOf(row.text(index))
 
   /** The number with all its digits, never rounded. */
   val decimal: ColumnType[BigDecimal] = (row, index) => BigDecimal.exact(row.text(index))
@@ -62,6 +65,15 @@ private[mediawiki4s] object ColumnType:
   /** A column in which the value written `none` means that there is none; `NULL` is `None` too. */
   def noneWhen[A](none: String, of: ColumnType[A]): ColumnType[Option[A]] = (row, index) =>
     if row.isNull(index) || row.text(index) == none then None else Some(of.read(row, index))
+
+  private def doubleOf(text: String): Double =
+    val number = if text.forall(isOfNumber) then text.toDouble else Double.NaN
+    if !number.isFinite then throw IllegalArgumentException("not a number that a Double holds")
+    number
+
+  /** Whether a dump writes a number with this character. */
+  private def isOfNumber(c: Char): Boolean =
+    (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '+' || c == 'e' || c == 'E'
 
   /** A form a time is written in: where each of its two-digit parts starts, after a year of four
     * digits.

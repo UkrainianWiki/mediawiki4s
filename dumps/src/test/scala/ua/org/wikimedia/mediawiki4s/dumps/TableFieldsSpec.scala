@@ -200,6 +200,7 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
   it should "fail for a value that does not read, naming the table and the column only" in {
     damage(ColumnType.boolean, "2") shouldBe Unread
     damage(ColumnType.long, "'x'") shouldBe Unread
+    damage(ColumnType.long, "9223372036854775808") shouldBe Unread
     damage(ColumnType.int, "2147483648") shouldBe Unread
     damage(ColumnType.namespace, "2147483648") shouldBe Unread
     damage(ColumnType.double, "'x'") shouldBe Unread
@@ -207,6 +208,14 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
     damage(ColumnType.pageId, "'x'") shouldBe Unread
     damage(ColumnType.nullable(ColumnType.long), "'x'") shouldBe Unread
     damage(ColumnType.noneWhen("", ColumnType.long), "'x'") shouldBe Unread
+  }
+
+  it should "refuse a double out of range, and text that only Java reads as a number" in {
+    val wrong =
+      Seq("1e999", "-1e999", "'NaN'", "'Infinity'", "'1d'", "'1f'", "'0x1p3'", "' 1'", "''")
+    wrong.foreach(value => withClue(value)(damage(ColumnType.double, value) shouldBe Unread))
+    cell(ColumnType.double, "-1.5E+7") shouldBe -1.5e7
+    cell(ColumnType.double, "1e-999") shouldBe 0.0
   }
 
   it should "keep the value out of the failure's cause too" in {
