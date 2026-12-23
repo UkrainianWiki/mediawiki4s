@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.GlobalUserId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -31,10 +32,12 @@ final class GlobalUsersParams private (private val underlying: Vector[(String, P
   @varargs
   def users(values: String*): GlobalUsersParams = withParam("gususers", ParamValue.Multi(values))
 
-  /** `guscentralids`: integer, multi-value; at most 50 values (500 with `apihighlimits`). */
+  /** `guscentralids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `GlobalUserId`.
+    */
   @varargs
-  def centralids(values: Long*): GlobalUsersParams =
-    withParam("guscentralids", ParamValue.Multi(values.map(_.toString)))
+  def centralids(values: GlobalUserId*): GlobalUsersParams =
+    withParam("guscentralids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `guslocalgroups`: boolean. */
   def localgroups(): GlobalUsersParams = withParam("guslocalgroups", ParamValue.Flag)

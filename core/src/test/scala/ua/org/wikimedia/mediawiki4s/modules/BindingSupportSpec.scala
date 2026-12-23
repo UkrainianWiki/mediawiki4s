@@ -239,7 +239,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       "revisions" -> (() => wiki.pager(Revisions.history("A", bogus)).all),
       "imageinfo" -> (() => wiki.pager(ImageInfo.history("File:A.png", bogus)).all),
       "users" -> (() => wiki.pager(Users.byNames(Seq("ExampleUser"), bogus)).all),
-      "users" -> (() => wiki.pager(Users(bogus, UsersParams().userids(1L))).all),
+      "users" -> (() => wiki.pager(Users(bogus, UsersParams().userids(UserId(1)))).all),
       "allusers" -> (() => wiki.pager(AllUsers(bogus)).all),
       "allusers" -> (() => wiki.pager(AllUsers.active(bogus)).all),
       "usercontribs" -> (() => wiki.pager(UserContribs.byUser("ExampleUser", bogus)).all)

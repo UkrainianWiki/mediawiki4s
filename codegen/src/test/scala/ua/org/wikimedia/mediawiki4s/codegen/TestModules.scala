@@ -13,6 +13,10 @@ object TestModules:
       Path.of(getClass.getResource("/golden/snapshots/sample/set.json").toURI).getParent
     )
 
+  /** The id parameters of the golden set: `query+samples`' `pageid` and `sampleedit`'s `ids`. */
+  val sampleIds: IdParams =
+    IdParams.parse("query+samples\tpageid\tPageId\nsampleedit\tids\tRevisionId\n")
+
   def module(path: String): SnapshotModule =
     sample.modules.find(_.path == path).getOrElse(throw new NoSuchElementException(path))
 

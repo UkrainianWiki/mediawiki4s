@@ -3,7 +3,17 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import TestModules.{action, flat, golden, goldenWithoutHelp, listModule, module, param, sample}
+import TestModules.{
+  action,
+  flat,
+  golden,
+  goldenWithoutHelp,
+  listModule,
+  module,
+  param,
+  sample,
+  sampleIds
+}
 
 class RendererSpec extends AnyFlatSpec with Matchers:
 
@@ -12,6 +22,37 @@ class RendererSpec extends AnyFlatSpec with Matchers:
 
   private def render(m: SnapshotModule): Rendered =
     Renderer.render("sample", "example.generated", m, names, open)
+
+  private def render(m: SnapshotModule, ids: IdParams): Rendered =
+    Renderer.render("sample", "example.generated", m, names, open, ids)
+
+  "An id parameter" should "take its type, send its number and import the type" in {
+    val m = listModule("x", param(1, "ids", "integer").copy(multi = true))
+    val out = render(m, IdParams.parse("query+x\tids\tPageId\n"))
+    out.source should include("def ids(values: PageId*): XParams")
+    out.source should include(
+      "withParam(\"xxids\", ParamValue.Multi(values.map(_.value.toString)))"
+    )
+    out.source should include("import ua.org.wikimedia.mediawiki4s.id.PageId")
+    out.example should include(".ids(PageId(7))")
+  }
+
+  it should "import two id types in one line, in its sorted place" in {
+    val m = listModule("x", param(1, "pageid", "integer"), param(2, "revid", "integer"))
+    val out =
+      render(m, IdParams.parse("query+x\tpageid\tPageId\nquery+x\trevid\tRevisionId\n")).source
+    out should include("def pageid(value: PageId): XParams")
+    out should include("def revid(value: RevisionId): XParams")
+    val ids = out.indexOf("import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}\n")
+    ids should be > out.indexOf("import ua.org.wikimedia.mediawiki4s.api.")
+    ids should be < out.indexOf("import ua.org.wikimedia.mediawiki4s.modules.")
+  }
+
+  it should "stay a Long when no line names it" in {
+    val out = render(listModule("x", param(1, "ids", "integer")), IdParams.Empty).source
+    out should include("def ids(value: Long): XParams")
+    out should not include "mediawiki4s.id."
+  }
 
   /** The classes of the golden set's generated modules, by path, as the generator gives them. */
   private val classes =
@@ -22,7 +63,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
 
   /** A module of the golden set rendered with its help, as the generator renders it. */
   private def out(path: String): Rendered =
-    val model = ApiModel.module(module(path), open, sample.help.get(path))
+    val model = ApiModel.module(module(path), open, sampleIds, sample.help.get(path))
     Renderer.render("sample", "example.generated", model, names, classes.get)
 
   private def failure(m: SnapshotModule): String =
@@ -51,8 +92,8 @@ class RendererSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render a module without help as it did before help was read" in {
-    render(module("query+samples")).source shouldBe goldenWithoutHelp("SamplesParams")
-    render(module("sampleedit")).source shouldBe goldenWithoutHelp("SampleeditParams")
+    render(module("query+samples"), sampleIds).source shouldBe goldenWithoutHelp("SamplesParams")
+    render(module("sampleedit"), sampleIds).source shouldBe goldenWithoutHelp("SampleeditParams")
   }
 
   it should "write the class scaladoc: description, parameters line, examples, then the URLs" in {
@@ -212,7 +253,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     Seq(
       "final class SamplesParams private (",
       "def title(value: String): SamplesParams",
-      "def pageid(value: Long): SamplesParams",
+      "def pageid(value: PageId): SamplesParams",
       "def namespace(values: Namespace*): SamplesParams",
       "def namespaceAll(): SamplesParams",
       "def limit(n: Int): SamplesParams",
@@ -472,7 +513,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
   it should "put required parameters in apply and never the token" in {
     val text = flat(out("sampleedit").source)
     Seq(
-      "def apply(text: String, ids: Seq[Long]): SampleeditParams",
+      "def apply(text: String, ids: Seq[RevisionId]): SampleeditParams",
       "def token(value: String): SampleeditParams",
       "def file(fileName: String, contentType: String, bytes: Array[Byte]): SampleeditParams",
       "def expiry(value: String): SampleeditParams",
@@ -613,7 +654,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
     val full = module("query+samples")
     val less = full.copy(parameters = full.parameters.filterNot(_.name == "start"))
     def defs(text: String) = text.linesIterator.map(_.trim).filter(_.startsWith("def ")).toSet
-    val without = render(less).source
+    val without = render(less, sampleIds).source
     without should not include "def start("
     defs(without) shouldBe defs(out("query+samples").source).filterNot(_.startsWith("def start("))
   }
@@ -826,7 +867,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
 
   it should "sample every setter once in the example" in {
     flat(out("sampleedit").example) shouldBe
-      "SampleeditParams(\"x\", Seq(7L)).file(\"example.bin\", \"application/octet-stream\", " +
+      "SampleeditParams(\"x\", Seq(RevisionId(7))).file(\"example.bin\", \"application/octet-stream\", " +
       "Array[Byte](1)).password(\"x\").expiry(\"x\").token(\"x\")"
     val samples = out("query+samples").example
     Seq(
@@ -836,7 +877,7 @@ class RendererSpec extends AnyFlatSpec with Matchers:
       ".format(SamplesParams.Format.Empty)",
       ".start(Instant.parse(\"2026-01-02T03:04:05Z\"))",
       ".namespace(Namespace.Main)",
-      ".pageid(7L)"
+      ".pageid(PageId(7))"
     ).foreach(s => samples should include(s))
     samples should startWith("SamplesParams().title(\"x\")")
     Seq(".tags(", "Max", "All").foreach(s => samples should not include s)

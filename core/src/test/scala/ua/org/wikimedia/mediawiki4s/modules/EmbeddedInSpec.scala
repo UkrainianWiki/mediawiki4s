@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -42,7 +43,7 @@ class EmbeddedInSpec extends AnyFlatSpec with Matchers:
       "eilimit" -> Single("10"),
       "eifilterredir" -> Single("nonredirects")
     )
-    EmbeddedInParams().pageid(7L).toParams shouldBe Vector("eipageid" -> Single("7"))
+    EmbeddedInParams().pageid(PageId(7)).toParams shouldBe Vector("eipageid" -> Single("7"))
   }
 
   "EmbeddedIn" should "serve as a generator" in {

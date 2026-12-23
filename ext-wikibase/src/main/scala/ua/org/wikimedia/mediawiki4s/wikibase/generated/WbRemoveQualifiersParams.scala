@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.wikibase.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
 /** Parameters of `wbremovequalifiers`. */
@@ -27,9 +28,9 @@ final class WbRemoveQualifiersParams private (private val underlying: Vector[(St
   /** `token`: string; sensitive; the session supplies it when it is not set. */
   def token(value: String): WbRemoveQualifiersParams = withParam("token", ParamValue.Single(value))
 
-  /** `baserevid`: integer. */
-  def baserevid(value: Long): WbRemoveQualifiersParams =
-    withParam("baserevid", ParamValue.Single(value.toString))
+  /** `baserevid`: integer; a `RevisionId`. */
+  def baserevid(value: RevisionId): WbRemoveQualifiersParams =
+    withParam("baserevid", ParamValue.Single(value.value.toString))
 
   /** `bot`: boolean. */
   def bot(): WbRemoveQualifiersParams = withParam("bot", ParamValue.Flag)

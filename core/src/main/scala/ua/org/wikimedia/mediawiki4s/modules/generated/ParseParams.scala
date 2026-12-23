@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -58,9 +59,10 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
 
   /** Revision ID, for `{{REVISIONID}}` and similar variables.
     *
-    * `revid`: integer.
+    * `revid`: integer; a `RevisionId`.
     */
-  def revid(value: Long): ParseParams = withParam("revid", ParamValue.Single(value.toString))
+  def revid(value: RevisionId): ParseParams =
+    withParam("revid", ParamValue.Single(value.value.toString))
 
   /** Summary to parse.
     *
@@ -76,9 +78,10 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
 
   /** Parse the content of this page. Overrides `page`.
     *
-    * `pageid`: integer.
+    * `pageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): ParseParams = withParam("pageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): ParseParams =
+    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** If `page` or `pageid` is set to a redirect, resolve it.
     *
@@ -92,9 +95,10 @@ final class ParseParams private (private val underlying: Vector[(String, ParamVa
 
   /** Parse the content of this revision. Overrides `page` and `pageid`.
     *
-    * `oldid`: integer.
+    * `oldid`: integer; a `RevisionId`.
     */
-  def oldid(value: Long): ParseParams = withParam("oldid", ParamValue.Single(value.toString))
+  def oldid(value: RevisionId): ParseParams =
+    withParam("oldid", ParamValue.Single(value.value.toString))
 
   /** Which pieces of information to get.
     *

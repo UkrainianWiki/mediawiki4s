@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.GlobalUserId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
 /** Parameters of `globaluserrights`. */
@@ -16,10 +17,10 @@ final class GlobalUserRightsParams private (private val underlying: Vector[(Stri
   /** `user`: user; subtypes `name`, `id`. */
   def user(value: String): GlobalUserRightsParams = withParam("user", ParamValue.Single(value))
 
-  /** `userid`: integer. */
+  /** `userid`: integer; a `GlobalUserId`. */
   @deprecated("Deprecated in the MediaWiki API.", "")
-  def userid(value: Long): GlobalUserRightsParams =
-    withParam("userid", ParamValue.Single(value.toString))
+  def userid(value: GlobalUserId): GlobalUserRightsParams =
+    withParam("userid", ParamValue.Single(value.value.toString))
 
   /** `add`: string, multi-value; at most 50 values (500 with `apihighlimits`). */
   @varargs

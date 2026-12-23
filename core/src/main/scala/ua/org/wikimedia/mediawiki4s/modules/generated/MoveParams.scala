@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -39,9 +40,10 @@ final class MoveParams private (private val underlying: Vector[(String, ParamVal
 
   /** Page ID of the page to rename. Cannot be used together with `from`.
     *
-    * `fromid`: integer.
+    * `fromid`: integer; a `PageId`.
     */
-  def fromid(value: Long): MoveParams = withParam("fromid", ParamValue.Single(value.toString))
+  def fromid(value: PageId): MoveParams =
+    withParam("fromid", ParamValue.Single(value.value.toString))
 
   /** Reason for the rename.
     *

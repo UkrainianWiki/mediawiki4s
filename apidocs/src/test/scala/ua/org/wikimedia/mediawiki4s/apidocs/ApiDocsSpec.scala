@@ -196,6 +196,37 @@ class ApiDocsSpec extends AnyFlatSpec with Matchers:
     error.getMessage should include(CategoryMembers)
   }
 
+  it should "read a parameter's id type, null as none, and refuse an unknown one naming it" in {
+    val text = Source.fromResource(s"$Package/$Bare/docs.json", getClass.getClassLoader).mkString
+    def withIdType(value: ujson.Value): ujson.Value =
+      val json = ujson.read(text)
+      val module = json("modules").arr.find(_("path").str == CategoryMembers).get
+      module("parameters").arr.find(_("wireName").str == "cmweight").get("idType") = value
+      json
+    def idTypeOf(json: ujson.Value): Option[IdType] =
+      DocsReader
+        .resource(Bare, json)
+        .find(_.path == CategoryMembers)
+        .flatMap(_.parameters.find(_.wireName == "cmweight"))
+        .flatMap(_.idType)
+    idTypeOf(withIdType(ujson.Str("RevisionId"))) shouldBe Some(IdType.RevisionId)
+    idTypeOf(withIdType(ujson.Null)) shouldBe None
+    val error = the[IllegalArgumentException] thrownBy DocsReader.resource(
+      Bare,
+      withIdType(ujson.Str("Rev"))
+    )
+    error.getMessage should include("Rev")
+    error.getMessage should include("cmweight")
+  }
+
+  it should "read the id types the generator gives the core set" in {
+    docs.module("query").flatMap(_.parameter("pageids")).flatMap(_.idType) shouldBe
+      Some(IdType.PageId)
+    docs.module("query+revisions").flatMap(_.parameter("rvstartid")).flatMap(_.idType) shouldBe
+      Some(IdType.RevisionId)
+    docs.module("query").flatMap(_.parameter("titles")).flatMap(_.idType) shouldBe None
+  }
+
   it should "refuse a resource whose stream fails, naming the set" in {
     val failing = new InputStream:
       override def read(): Int = throw IOException("the disk is gone")

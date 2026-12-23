@@ -1,8 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
-import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import scala.compiletime.testing.typeCheckErrors
+
+import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.generated.{ModuleRegistry, ModuleRegistryExamples}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Every generated class of the core set, checked against the snapshot it was generated from: the
   * cases every set shares (`GeneratedSetBehaviours`), and those that name a core module or its
@@ -19,6 +23,22 @@ class GeneratedParamsSpec
   "ModuleRegistry" should "list a hundred modules or more" in {
     CoreSnapshot.generatedPaths.size should be > 100
     ModuleRegistryExamples.all.count(_.request().isDefined) should be > 30
+  }
+
+  "an id or namespace setter" should "refuse a plain number and take the typed value" in {
+    typeCheckErrors("generated.QueryParams().pageids(1L)") should not be empty
+    typeCheckErrors("generated.QueryParams().pageids(1)") should not be empty
+    typeCheckErrors("generated.RevisionsParams().startid(1L)") should not be empty
+    typeCheckErrors("generated.LogEventsParams().ids(1L)") should not be empty
+    typeCheckErrors("generated.CategoryMembersParams().namespace(6)") should not be empty
+    generated.QueryParams().pageids(PageId(1), PageId(2)).toParams shouldBe
+      Vector("pageids" -> ParamValue.Multi(Vector("1", "2")))
+    generated.RevisionsParams().startid(RevisionId(5)).toParams shouldBe
+      Vector("rvstartid" -> Single("5"))
+    generated.LogEventsParams().ids(LogId(9)).toParams shouldBe
+      Vector("leids" -> ParamValue.Multi(Vector("9")))
+    generated.CategoryMembersParams().namespace(Namespace.File).toParams shouldBe
+      Vector("cmnamespace" -> ParamValue.Multi(Vector("6")))
   }
 
   "the core snapshot" should "be recorded with its help" in {

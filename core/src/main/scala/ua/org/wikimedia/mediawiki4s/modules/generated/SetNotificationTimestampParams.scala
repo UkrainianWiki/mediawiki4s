@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -62,17 +63,17 @@ final class SetNotificationTimestampParams private (
 
   /** Revision to set the notification timestamp to (one page only).
     *
-    * `torevid`: integer.
+    * `torevid`: integer; a `RevisionId`.
     */
-  def torevid(value: Long): SetNotificationTimestampParams =
-    withParam("torevid", ParamValue.Single(value.toString))
+  def torevid(value: RevisionId): SetNotificationTimestampParams =
+    withParam("torevid", ParamValue.Single(value.value.toString))
 
   /** Revision to set the notification timestamp newer than (one page only).
     *
-    * `newerthanrevid`: integer.
+    * `newerthanrevid`: integer; a `RevisionId`.
     */
-  def newerthanrevid(value: Long): SetNotificationTimestampParams =
-    withParam("newerthanrevid", ParamValue.Single(value.toString))
+  def newerthanrevid(value: RevisionId): SetNotificationTimestampParams =
+    withParam("newerthanrevid", ParamValue.Single(value.value.toString))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on
@@ -93,21 +94,23 @@ final class SetNotificationTimestampParams private (
 
   /** A list of page IDs to work on.
     *
-    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `PageId`.
     */
   @varargs
-  def pageids(values: Long*): SetNotificationTimestampParams =
-    withParam("pageids", ParamValue.Multi(values.map(_.toString)))
+  def pageids(values: PageId*): SetNotificationTimestampParams =
+    withParam("pageids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** A list of revision IDs to work on. Note that almost all query modules will convert revision
     * IDs to the corresponding page ID and work on the latest revision instead. Only
     * `prop=revisions` uses exact revisions for its response.
     *
-    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `RevisionId`.
     */
   @varargs
-  def revids(values: Long*): SetNotificationTimestampParams =
-    withParam("revids", ParamValue.Multi(values.map(_.toString)))
+  def revids(values: RevisionId*): SetNotificationTimestampParams =
+    withParam("revids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `generator`: enum. */
   def generator(

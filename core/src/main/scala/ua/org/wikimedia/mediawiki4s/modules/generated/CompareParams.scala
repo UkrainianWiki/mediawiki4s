@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -42,15 +43,17 @@ final class CompareParams private (private val underlying: Vector[(String, Param
 
   /** First page ID to compare.
     *
-    * `fromid`: integer.
+    * `fromid`: integer; a `PageId`.
     */
-  def fromid(value: Long): CompareParams = withParam("fromid", ParamValue.Single(value.toString))
+  def fromid(value: PageId): CompareParams =
+    withParam("fromid", ParamValue.Single(value.value.toString))
 
   /** First revision to compare.
     *
-    * `fromrev`: integer.
+    * `fromrev`: integer; a `RevisionId`.
     */
-  def fromrev(value: Long): CompareParams = withParam("fromrev", ParamValue.Single(value.toString))
+  def fromrev(value: RevisionId): CompareParams =
+    withParam("fromrev", ParamValue.Single(value.value.toString))
 
   /** Override content of the revision specified by `fromtitle`, `fromid` or `fromrev`.
     *
@@ -111,15 +114,17 @@ final class CompareParams private (private val underlying: Vector[(String, Param
 
   /** Second page ID to compare.
     *
-    * `toid`: integer.
+    * `toid`: integer; a `PageId`.
     */
-  def toid(value: Long): CompareParams = withParam("toid", ParamValue.Single(value.toString))
+  def toid(value: PageId): CompareParams =
+    withParam("toid", ParamValue.Single(value.value.toString))
 
   /** Second revision to compare.
     *
-    * `torev`: integer.
+    * `torev`: integer; a `RevisionId`.
     */
-  def torev(value: Long): CompareParams = withParam("torev", ParamValue.Single(value.toString))
+  def torev(value: RevisionId): CompareParams =
+    withParam("torev", ParamValue.Single(value.value.toString))
 
   /** Use a revision relative to the revision determined from `fromtitle`, `fromid` or `fromrev`.
     * All of the other 'to' options will be ignored.

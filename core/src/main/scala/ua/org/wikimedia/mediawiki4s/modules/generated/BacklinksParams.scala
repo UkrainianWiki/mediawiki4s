@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -41,10 +42,10 @@ final class BacklinksParams private (private val underlying: Vector[(String, Par
 
   /** Page ID to search. Cannot be used together with `bltitle`.
     *
-    * `blpageid`: integer.
+    * `blpageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): BacklinksParams =
-    withParam("blpageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): BacklinksParams =
+    withParam("blpageid", ParamValue.Single(value.value.toString))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on

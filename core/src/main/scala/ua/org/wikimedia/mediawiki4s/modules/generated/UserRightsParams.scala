@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -40,10 +41,11 @@ final class UserRightsParams private (private val underlying: Vector[(String, Pa
 
   /** Specify `user=#ID` instead.
     *
-    * `userid`: integer.
+    * `userid`: integer; a `UserId`.
     */
   @deprecated("Deprecated in the MediaWiki API.", "")
-  def userid(value: Long): UserRightsParams = withParam("userid", ParamValue.Single(value.toString))
+  def userid(value: UserId): UserRightsParams =
+    withParam("userid", ParamValue.Single(value.value.toString))
 
   /** Add the user to these groups, or if they are already a member, update the expiry of their
     * membership in that group.

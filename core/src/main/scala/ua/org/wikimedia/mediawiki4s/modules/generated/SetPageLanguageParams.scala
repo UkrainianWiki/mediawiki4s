@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -42,10 +43,10 @@ final class SetPageLanguageParams private (private val underlying: Vector[(Strin
 
   /** Page ID of the page whose language you wish to change. Cannot be used together with `title`.
     *
-    * `pageid`: integer.
+    * `pageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): SetPageLanguageParams =
-    withParam("pageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): SetPageLanguageParams =
+    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Reason for the change.
     *

@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.GlobalUserId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -22,8 +23,9 @@ final class GlobalUserInfoParams private (private val underlying: Vector[(String
   /** `guiuser`: user; subtypes `name`, `temp`, `interwiki`. */
   def user(value: String): GlobalUserInfoParams = withParam("guiuser", ParamValue.Single(value))
 
-  /** `guiid`: integer. */
-  def id(value: Long): GlobalUserInfoParams = withParam("guiid", ParamValue.Single(value.toString))
+  /** `guiid`: integer; a `GlobalUserId`. */
+  def id(value: GlobalUserId): GlobalUserInfoParams =
+    withParam("guiid", ParamValue.Single(value.value.toString))
 
   /** `guiprop`: enum, multi-value; at most 50 values (500 with `apihighlimits`). */
   @varargs

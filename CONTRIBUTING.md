@@ -280,7 +280,7 @@ should dismiss stale approvals on new pushes (or require approval of the most re
 
 ### The name files
 
-Two files in `codegen/src/main/resources/` are kept by hand. Both are tab-separated, one entry per
+Three files in `codegen/src/main/resources/` are kept by hand. All are tab-separated, one entry per
 line, sorted (as plain text, by the whole line) and without duplicates; a line that starts with `#`
 and a blank line are skipped; an error names the line number.
 
@@ -299,6 +299,17 @@ and a blank line are skipped; an error names the line number.
   comment line under the heading at the end of the file. `GeneratedSetBehaviours` fails for a
   generated enumeration whose openness is not what this file, a submodule list or the lack of values
   gives.
+- `id-params.tsv`: `{module path or *}<TAB>{unprefixed parameter name}<TAB>{type}`, the type one of
+  `PageId`, `RevisionId`, `UserId`, `GlobalUserId` and `LogId`. The `integer` parameter a line names
+  takes that id type of `mediawiki4s-model` in its setter or argument of `apply` (a snapshot types
+  an id only as `integer`), and its docs resource entry gives it as `idType`. A `*` line names the
+  parameter in every module of every set; a module is a path or `*` alone, never a pattern.
+  `sbt generateModules` fails when a line matches a parameter that is not an `integer` or two lines
+  match one parameter; `NameFilesSpec` also fails for a line that matches no parameter of any set,
+  and lists every `integer` parameter whose name ends in `id` or `ids` that is neither in the file
+  nor in its `LeftOut` table, each kind there with its reason (block ids, recent-change ids,
+  filearchive ids, AbuseFilter log and filter ids): a new id parameter gets a line here or an entry
+  there.
 
 ### MediaWiki added or changed a parameter
 
@@ -321,7 +332,8 @@ and a blank line are skipped; an error names the line number.
 3. `sbt test`. A compile error in a binding, or a line from `BindingsOracleSpec`, names the
    parameter that changed under a hand-written response side: fix that side.
 4. A new module whose name has several words gets a line in `module-names.tsv`; an enumeration
-   whose values depend on configuration gets a line in `open-enums.tsv`. When the generator stops
+   whose values depend on configuration gets a line in `open-enums.tsv`, and a new id parameter a
+   line in `id-params.tsv` (or an entry of `NameFilesSpec`'s `LeftOut`). When the generator stops
    because two names collide, its message says which file to change. Regenerate.
 5. Commit the snapshot and the generated files together as
    `chore: refresh the paraminfo snapshot and regenerate` (the message `Snapshot refresh` uses), and

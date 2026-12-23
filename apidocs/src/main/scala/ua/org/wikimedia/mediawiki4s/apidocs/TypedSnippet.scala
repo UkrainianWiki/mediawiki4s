@@ -2,7 +2,6 @@ package ua.org.wikimedia.mediawiki4s.apidocs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet.NotTyped
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** What a typed snippet takes as the library's. */
 private[apidocs] object Typed:
@@ -51,18 +50,9 @@ private[apidocs] object TypedSnippet:
 
   private val Join = " ++ "
 
-  /** The id type of each numbered page set, its name and import, from its companion (an opaque type
-    * has no class of its own).
-    */
+  /** The id type of each numbered page set. */
   private val IdTypes: Map[String, IdType] =
-    Map("pageids" -> IdType(PageId), "revids" -> IdType(RevisionId))
-
-  private final case class IdType(name: String, importPath: String)
-
-  private object IdType:
-    def apply(companion: AnyRef): IdType =
-      val name = companion.getClass.getSimpleName.stripSuffix("$")
-      IdType(name, s"${companion.getClass.getPackageName}.$name")
+    Map("pageids" -> IdType.PageId, "revids" -> IdType.RevisionId)
 
   /** Where a module stands in the call: a call is a meta module of a query, an action one of a
     * typed call or write.
@@ -251,7 +241,7 @@ private[apidocs] object TypedSnippet:
         if name == Titles then Some(values.map(Snippet.literal))
         else
           val numbers = values.map(v => v.toLongOption.filter(_.toString == v))
-          val ids = numbers.map(_.map(n => s"${IdTypes(name).name}($n)"))
+          val ids = numbers.map(_.map(n => Snippet.idText(IdTypes(name), n)))
           Option.when(ids.forall(_.isDefined))(ids.flatten)
       // The engine sends no page set of no pages, and each page of a page set once
       // (`QueryBuilder.plan` takes its values `distinct`): an empty page set or a repeated value
@@ -263,7 +253,7 @@ private[apidocs] object TypedSnippet:
             s".${PageSets(name)}(${list.mkString("Seq(", ", ", ")")})",
             None,
             Vector.empty,
-            IdTypes.get(name).map(_.importPath).toVector
+            IdTypes.get(name).map(Snippet.idImport).toVector
           )
         )
         .toRight(NotTyped.StrayParameter(name))

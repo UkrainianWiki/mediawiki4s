@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -40,9 +41,10 @@ final class DeleteParams private (private val underlying: Vector[(String, ParamV
 
   /** Page ID of the page to delete. Cannot be used together with `title`.
     *
-    * `pageid`: integer.
+    * `pageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): DeleteParams = withParam("pageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): DeleteParams =
+    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Reason for the deletion. If not set, an automatically generated reason will be used.
     *
