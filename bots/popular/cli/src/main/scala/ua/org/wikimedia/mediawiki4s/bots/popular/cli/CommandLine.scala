@@ -63,8 +63,9 @@ object CommandLine:
 
   /** What `args` ask for, or what to show instead: `ui` alone is the local UI, which takes no
     * option, and any other line a count. A count's line is read by the count's command alone, so
-    * its errors and usage are the count's, as before the `ui` command; the help asked for names
-    * both. `today` is the current day in UTC, whose views are not counted yet.
+    * its errors and usage are the count's, as before the `ui` command; the help asked for on a line
+    * with nothing wrong names both. `today` is the current day in UTC, whose views are not counted
+    * yet.
     */
   def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[Stop, Invocation] =
     val count = countOptions(today, defaultCache)
@@ -78,9 +79,9 @@ object CommandLine:
         .map(Invocation.Count(_))
         .left
         .map(help =>
-          val counted = stop(help)
-          if counted.helpWanted then Stop(Help.fromCommand(whole).toString, helpWanted = true)
-          else counted
+          // The help names both commands only when nothing on the line is wrong.
+          if help.errors.isEmpty then Stop(Help.fromCommand(whole).toString, helpWanted = true)
+          else stop(help)
         )
 
   private val ui: Opts[Invocation] =

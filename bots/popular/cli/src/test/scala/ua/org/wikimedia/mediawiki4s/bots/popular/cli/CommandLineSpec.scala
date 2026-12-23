@@ -290,6 +290,30 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       Left(CommandLine.Stop(bareLine, helpWanted = false))
   }
 
+  /** The text the bot printed before the `ui` command for a line whose one error is `error`: the
+    * error, then the count's usage and options word for word.
+    */
+  private def before(error: String): String =
+    s"$error\n\n" + bareLine.substring(bareLine.indexOf("Usage:"))
+
+  it should "keep its errors beside a request for help, with the text it had before ui" in {
+    val unexpected = before("Unexpected option: --bogus")
+    CommandLine.parse(Vector("--bogus", "-h"), today, cache) shouldBe
+      Left(CommandLine.Stop(unexpected, helpWanted = true))
+    CommandLine.parse(Vector("--bogus", "--help"), today, cache) shouldBe
+      Left(CommandLine.Stop(unexpected, helpWanted = true))
+  }
+
+  it should "read -h alone as before ui: decline knows only --help, which names both commands" in {
+    CommandLine.parse(Vector("-h"), today, cache) shouldBe
+      Left(CommandLine.Stop(before("Unexpected option: -h"), helpWanted = true))
+    val help = CommandLine.parse(Vector("--help"), today, cache).left.toOption.get
+    help.helpWanted shouldBe true
+    help.text should include("popular ui")
+    help.text should include("--min-views")
+    help.text should not include "Unexpected"
+  }
+
   it should "name --wiki without arguments, and not the ui command" in {
     val text = CommandLine.parse(Vector.empty, today, cache).left.toOption.get.text
     text should include("Missing expected flag --wiki!")
