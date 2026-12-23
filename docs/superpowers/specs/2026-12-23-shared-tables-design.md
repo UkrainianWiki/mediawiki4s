@@ -77,8 +77,9 @@ Under a new folder `tables/`, aggregated by an unpublished project `tables` (`pu
 | `tables/json` | `mediawiki4s-tables-json` | `tables.json` | JSON lines, JSON array; columns taken from JSON values | `mediawiki4s-tables`, ujson |
 
 The packages sit under `ua.org.wikimedia.mediawiki4s` as every other. The base module depends on
-no project of the build, so `model` and `core` are not dragged into a tool that only writes
-tables.
+`model` alone (for the namespace ids of a page link), never on `core`, so a tool that only writes
+tables takes no HTTP client; `model` brings upickle until it is made JSON-free in a later pull
+request.
 
 FastCSV: the version wlxjury pins (4.4.1), or the newest 4.x at the time of the work. ujson: the
 build's.
@@ -128,7 +129,8 @@ build's.
   `|-` and a line per row (`| a || b`), `|}`. A text cell is escaped so it cannot change the
   table: `|` as `&#124;` (not `{{!}}`, which the preprocessor turns back into a `|` before the
   table is parsed), a line break as a space, a header's `!` as `&#33;`, and a cell that holds
-  markup anywhere (`[[`, `]]`, `{{`, `}}`, `''`, `<`, `&`, `~~~`, `__`) wrapped in
+  markup anywhere (`[`, `]`, `{{`, `}}`, `''`, `<`, `&`, `~~~`, `__`, `://`, so external links
+  and bare addresses too) wrapped in
   `<nowiki>…</nowiki>` (a `</nowiki>` inside it escaped); a character that means something at a
   line's start (`#`, `*`, `-`) needs nothing, since every cell is written after `| ` or `! `. A
   link to a category or a file (namespace 14 or 6) is written with a leading `:`, so it is

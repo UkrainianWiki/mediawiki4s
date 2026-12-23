@@ -129,11 +129,18 @@ private[tables] object Headers:
   /** What starts a file written with a byte-order mark. */
   val ByteOrderMark: String = "\uFEFF"
 
-  /** The first field, in order, whose required column the header lacks. */
+  /** The first name the header gives two columns (an empty name may repeat), else the first field,
+    * in order, whose required column the header lacks.
+    */
   def check(header: Vector[String], fields: Seq[Field[?]], file: String): Either[ReadError, Unit] =
-    fields
+    val named = header.filter(_.nonEmpty)
+    val twice = named
+      .diff(named.distinct)
+      .headOption
+      .map(name => ReadError(file, None, Some(name), s"the header has two $name columns"))
+    def missing = fields
       .find(field => field.columnRequired && !header.contains(field.header))
       .map(field =>
         ReadError(file, None, Some(field.header), s"the header has no ${field.header} column")
       )
-      .toLeft(())
+    twice.orElse(missing).toLeft(())

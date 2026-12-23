@@ -45,6 +45,11 @@ class ReviewTableSpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "refuse a header with two columns of one name, which would leave a decision unread" in {
+    read("title\tleave_out\tleave_out", "A\t\ttechnical") shouldBe
+      Left("review.tsv: the header has two leave_out columns")
+  }
+
   it should "read a cell of spaces as empty" in {
     read("title\tleave_out\tcard_name", "Example Page\t  \t ") shouldBe
       Right(Vector(Decision(None, "Example Page", None, None)))

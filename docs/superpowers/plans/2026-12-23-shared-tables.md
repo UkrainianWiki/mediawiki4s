@@ -6,7 +6,7 @@
 write it as a text table, TSV, wikitext, HTML, CSV or JSON, and read CSV and TSV back by header;
 `mwx` and the popular bot moved onto them.
 
-**Architecture:** `tables/core` (no dependencies) holds `Cell`, `Column`, `Columns`, the
+**Architecture:** `tables/core` (on `model` alone, for namespace ids; amended after review) holds `Cell`, `Column`, `Columns`, the
 `TableFormat` and `RowSink` interfaces, the four formats without a library, and the reading model
 (`Field`, `Record`, `ReadError`) with the TSV reader. `tables/csv` wraps FastCSV and `tables/json`
 writes with ujson. `mwx`'s `Formats` keeps its JSON-value rows and its counting, now through an
@@ -22,7 +22,7 @@ ujson 4.4.1, scalatest 3.2.20.
 - Folders, artifacts, packages: `tables/core` = `mediawiki4s-tables`, package
   `ua.org.wikimedia.mediawiki4s.tables`; `tables/csv` = `mediawiki4s-tables-csv`, package
   `…tables.csv`; `tables/json` = `mediawiki4s-tables-json`, package `…tables.json`.
-- `tables/core` depends on no project of the build and no library; `tables/csv` on it and FastCSV;
+- `tables/core` depends on `model` alone (amended after review: namespace ids), never on `core`; `tables/csv` on it and FastCSV;
   `tables/json` on it and ujson.
 - An unpublished aggregate project `tables` (`publish / skip := true`, `compatNotPublished`); the
   root aggregates it; the three modules have `compatSettings` and `styleChecks` (thirteen

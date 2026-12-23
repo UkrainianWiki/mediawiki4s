@@ -35,6 +35,13 @@ class ReadingSpec extends AnyFlatSpec with Matchers:
       Left("review.tsv: the header has no leave_out column")
   }
 
+  it should "refuse a header that names a column twice, but for empty names" in {
+    read("title\tleave_out\tleave_out", "A\t\tx").left.map(_.text) shouldBe
+      Left("review.tsv: the header has two leave_out columns")
+    read("title\tleave_out\t\t", "A\tx\t\t").map(_.map(_(title))) shouldBe
+      Right(Vector(Right("A")))
+  }
+
   it should "read a missing optional column and a short row's cell as none" in {
     read("title\tleave_out", "Example Page").toOption.get.map(record =>
       (record(id), record(leaveOut))

@@ -2,15 +2,11 @@ package ua.org.wikimedia.mediawiki4s.tables.csv
 
 import java.io.{PushbackReader, Reader, Writer}
 
+import scala.collection.mutable
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-import de.siegmar.fastcsv.reader.{
-  CommentStrategy,
-  CsvParseException,
-  CsvReader,
-  FieldMismatchStrategy
-}
+import de.siegmar.fastcsv.reader.*
 import de.siegmar.fastcsv.writer.{CsvWriter, LineDelimiter}
 import ua.org.wikimedia.mediawiki4s.tables.*
 
@@ -21,7 +17,8 @@ enum LineEnd:
 /** Comma-separated values (RFC 4180) through FastCSV: a header record, then a record per row, a
   * field quoted only where it must be. A field that starts with `#` is not quoted (the comment
   * character is U+0000, as wlxjury has it). With `neutraliseFormulas` a text cell that a
-  * spreadsheet would read as a formula gets a leading `'` ([[Formulas]]); a number never does.
+  * spreadsheet would read as a formula gets a leading `'` ([[Formulas]]), and so does such a
+  * header; a number never does.
   */
 final case class Csv(options: Csv.Options) extends TableFormat:
 
@@ -37,7 +34,11 @@ final case class Csv(options: Csv.Options) extends TableFormat:
         case LineEnd.Lf   => LineDelimiter.LF)
       .bufferSize(0)
       .build(out)
-    val _ = writer.writeRecord(columns.headers*)
+    val _ = writer.writeRecord(
+      columns.headers.map(header =>
+        if options.neutraliseFormulas then Formulas.neutralised(header) else header
+      )*
+    )
     new RowSink[R]:
       def emit(row: R): Unit =
         val _ = writer.writeRecord(columns.columns.map(column => field(column.cell(row)))*)
@@ -78,10 +79,10 @@ object Csv:
     case _                                => false
 
   /** What `use` makes of a CSV's records, or why it cannot be read, naming `file`: the first record
-    * left after comments (and, as `options` say, lines of blanks and commas only) is the header, a
-    * byte-order mark at the start dropped and its names trimmed, checked against `fields` before
-    * any record; extra and missing cells are allowed. The reader is closed after `use`. A file that
-    * is not valid CSV (an unclosed quote) fails with the line FastCSV names.
+    * left after comments (and, as `options` say, lines of unquoted blanks and commas only) is the
+    * header, a byte-order mark at the start dropped and its names trimmed, checked against `fields`
+    * before any record; extra and missing cells are allowed. The reader is closed after `use`. A
+    * file that is not valid CSV (an unclosed quote) fails with the line FastCSV names.
     */
   def records[A](in: Reader, file: String, fields: Seq[Field[?]], options: ReadOptions)(
       use: Iterator[Record] => A
@@ -97,12 +98,19 @@ object Csv:
       .missingFieldStrategy(FieldMismatchStrategy.IGNORE)
       .allowUnclosedQuote(false)
     options.comment.foreach(c => builder.commentCharacter(c))
+    // The lines of the records with a quoted field, so a quoted blank is not taken for a blank line.
+    val quoted = mutable.Set.empty[Long]
+    val marking = new FieldModifier:
+      override def modify(line: Long, index: Int, isQuoted: Boolean, field: String): String =
+        if isQuoted then quoted += line
+        field
+    val handler = CsvRecordHandler.builder().fieldModifier(marking).build()
+    def blank(row: CsvRecord): Boolean =
+      val wasQuoted = quoted.remove(row.getStartingLineNumber)
+      options.skipBlank && !wasQuoted && row.getFields.asScala.forall(_.isBlank)
     try
-      Using.resource(builder.ofCsvRecord(withoutMark(in))) { reader =>
-        val rows = reader
-          .iterator()
-          .asScala
-          .filterNot(row => options.skipBlank && row.getFields.asScala.forall(_.isBlank))
+      Using.resource(builder.build(handler, withoutMark(in))) { reader =>
+        val rows = reader.iterator().asScala.filterNot(blank)
         if !rows.hasNext then Right(use(Iterator.empty))
         else
           val header = rows.next().getFields.asScala.toVector.map(_.trim)

@@ -27,6 +27,17 @@ class WikiTableSpec extends AnyFlatSpec with Matchers:
         |""".stripMargin
   }
 
+  it should "keep an external link and a bare address in a plain cell as text" in {
+    val texts = Columns[String](Column.text("[x]")(identity))
+    val lines = WikiTable(WikiTable.Options.Default)
+      .text(texts, Vector("[https://example.org label]", "see https://example.org"))
+      .linesIterator
+      .toVector
+    lines(1) shouldBe "! <nowiki>[x]</nowiki>"
+    lines(3) shouldBe "| <nowiki>[https://example.org label]</nowiki>"
+    lines(5) shouldBe "| <nowiki>see https://example.org</nowiki>"
+  }
+
   it should "write a link whose title no page can have as a plain text" in {
     val links = Columns[String](Column.page("P")(identity))
     val table = WikiTable(WikiTable.Options.Default)

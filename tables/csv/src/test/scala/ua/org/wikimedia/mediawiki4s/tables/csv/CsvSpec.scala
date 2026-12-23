@@ -58,6 +58,33 @@ class CsvSpec extends AnyFlatSpec with Matchers:
       Right(Vector(Right("X" -> 5L), Right("Y" -> 7L)))
   }
 
+  it should "keep a record of quoted blanks while skipping lines of blanks" in {
+    val title = Field.text("title")
+    Csv.records(
+      StringReader("title\n\" \"\n  \nX\n"),
+      "c.csv",
+      Vector(title),
+      ReadOptions(None, true)
+    )(
+      _.map(_(title)).toVector
+    ) shouldBe Right(Vector(Right(" "), Right("X")))
+  }
+
+  it should "refuse a header that names a column twice" in {
+    val name = Field.text("name")
+    Csv
+      .records(StringReader("name,name\nA,B\n"), "c.csv", Vector(name), ReadOptions.Default)(
+        _.toVector
+      )
+      .left
+      .map(_.text) shouldBe Left("c.csv: the header has two name columns")
+  }
+
+  it should "neutralise a header as it does a text cell" in {
+    Csv(Csv.Options(LineEnd.Lf, true))
+      .text(Columns[Row](Column.text("=cmd")(_.name)), Vector(Row(1, "a", 1))) shouldBe "'=cmd\na\n"
+  }
+
   it should "find a header name with blanks around it" in {
     val name = Field.text("name")
     Csv.records(StringReader(" name ,b\nA,1\n"), "c.csv", Vector(name), ReadOptions.Default)(

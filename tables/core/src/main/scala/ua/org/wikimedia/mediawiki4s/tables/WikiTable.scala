@@ -55,8 +55,11 @@ object WikiTable:
     /** A sortable `wikitable`, without a caption or `formatnum`. */
     val Default: Options = Options("wikitable sortable", None, Set.empty)
 
-  /** What makes a plain text be wrapped in `<nowiki>`, found anywhere in it. */
-  val Markup: Vector[String] = Vector("[[", "]]", "{{", "}}", "''", "<", "&", "~~~", "__")
+  /** What makes a plain text be wrapped in `<nowiki>`, found anywhere in it: links, external links
+    * and bare addresses included.
+    */
+  val Markup: Vector[String] =
+    Vector("[", "]", "{{", "}}", "''", "<", "&", "~~~", "__", "://")
 
   private val LineEnd = "\n"
 

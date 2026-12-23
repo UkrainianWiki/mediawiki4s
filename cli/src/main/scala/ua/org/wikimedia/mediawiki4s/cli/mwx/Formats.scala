@@ -36,8 +36,8 @@ private[mediawiki4s] object Formats:
     def apply(output: Output, io: Io): Sink = output match
       case Output.Jsonl => Values(io, JsonLines.values)
       case Output.Json  => Values(io, JsonArray.values)
-      case Output.Table => Columned(io, TextTable(Some(io.width)))
-      case Output.Csv   => Columned(io, Csv(Csv.Options(LineEnd.Lf, false)))
+      case Output.Table => Columned(io, TextTable(Some(io.width)), false)
+      case Output.Csv   => Columned(io, Csv(Csv.Options(LineEnd.Lf, false)), true)
 
   /** Told on stderr, once, by a table or CSV whose first row has no field to make a column of. */
   val NoColumns: String = "no columns: the first row has no fields; -o jsonl shows the rows"
@@ -55,7 +55,7 @@ private[mediawiki4s] object Formats:
       io: Io,
       open: (Writer, () => Unit) => RowSink[ujson.Value]
   ) extends Sink:
-    private val lines = IoLines(io)
+    private val lines = IoLines(io, false)
     private val count = Count(io)
     private val values = open(lines, count.wrote)
     def emit(row: ujson.Value): Unit = values.emit(row)
@@ -65,10 +65,10 @@ private[mediawiki4s] object Formats:
       count.total
 
   /** A table or CSV of the first row's columns, opened at that row; a row it shows no column of
-    * counts as written.
+    * counts as written. `quoted` keeps a line break inside a quoted CSV field in its line.
     */
-  private final class Columned(io: Io, format: TableFormat) extends Sink:
-    private val lines = IoLines(io)
+  private final class Columned(io: Io, format: TableFormat, quoted: Boolean) extends Sink:
+    private val lines = IoLines(io, quoted)
     private val count = Count(io)
     // Set once, at the first row: its columns' sink, or none when it has no columns.
     private val opened = mutable.ArrayBuffer.empty[Option[RowSink[ujson.Value]]]
