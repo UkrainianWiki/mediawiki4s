@@ -329,7 +329,8 @@ final class Seeder(
       .title(title)
       .`type`(RecentChangesParams.Type.Edit, RecentChangesParams.Type.New)
     def unwritten(): Vector[Long] =
-      val written = admin.pager(RecentChanges(RecentChanges.ids, params)).all.flatMap(_.revid)
+      val written =
+        admin.pager(RecentChanges(RecentChanges.ids, params)).all.flatMap(_.revid.map(_.value))
       revisions.filterNot(written.contains)
     waited += Waited(
       UnwrittenChanges,
@@ -422,7 +423,7 @@ final class Seeder(
     upload(fileName, text)
     upload(fileName, text)
     val title = FilePrefix + fileName
-    made(state, title, admin.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid))
+    made(state, title, admin.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid.value))
 
   private def fileWithOldVersionDeleted(fileName: String): Made =
     val two = file(OldVersionDeleted, fileName, "A file whose old version is deleted.")
@@ -548,7 +549,10 @@ final class Seeder(
       )
       .all
     rows.flatMap { row =>
-      row.revid.flatMap(revisions.get).orElse(row.logid.flatMap(logs.get)).map(row.rcid -> _)
+      row.revid
+        .flatMap(id => revisions.get(id.value))
+        .orElse(row.logid.flatMap(logs.get))
+        .map(row.rcid -> _)
     }.toMap
 
   private def isBlocked(name: String): Boolean =

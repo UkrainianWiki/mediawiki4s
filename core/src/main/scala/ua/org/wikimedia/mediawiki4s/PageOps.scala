@@ -74,7 +74,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
           val content = rev.content.getOrElse(
             malformed(title, NoText)
           )
-          Found(id, ns, title, PageText(id, title, rev.revid, rev.timestamp, content), raw)
+          Found(id, ns, title, PageText(id, title, rev.revid.value, rev.timestamp, content), raw)
         case Known(_, title, _, _) => Missing(Some(title), None)
         case other @ (Missing(_, _) | Invalid(_, _) | Special(_) | Interwiki(_, _)) => other
       }
@@ -107,7 +107,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
     mapped(wiki.query.generator(generator).prop(Revisions(fields)).pages) {
       _.collect { case Found(id, _, title, props, _) =>
         val rev = props.revisions.headOption.getOrElse(malformed(title, "it has no revision"))
-        PageRevision(id, title, rev.revid, rev.timestamp)
+        PageRevision(id, title, rev.revid.value, rev.timestamp)
       }
     }
 

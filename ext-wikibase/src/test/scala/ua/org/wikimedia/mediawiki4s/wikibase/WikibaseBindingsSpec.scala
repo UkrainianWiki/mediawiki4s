@@ -19,7 +19,7 @@ import ua.org.wikimedia.mediawiki4s.wikibase.model.{EntityLookup, WbSearchHit, W
 import java.nio.file.Path
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** The response sides of the Wikibase pack, scripted on hand-built answers whose keys follow
   * Wikibase's PHP source (`GetEntities`, `ResultBuilder`, `AddPageInfo`, the entity serializers,
@@ -74,7 +74,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     val e = found(result.head)
     (e.id, e.entityType, e.redirectedFrom) shouldBe ("Q101", "item", None)
     (e.pageid, e.ns, e.title, e.lastrevid, e.modified) shouldBe
-      (PageId(101), 0, "Q101", 5001L, at("2026-01-02T03:04:05Z"))
+      (PageId(101), 0, "Q101", RevisionId(5001), at("2026-01-02T03:04:05Z"))
     e.labels.get("en")("value").str shouldBe "Example item"
     result(1) shouldBe EntityLookup.MissingId("Q102")
     backend.assertExhausted()
@@ -93,7 +93,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     } shouldBe Vector("Q101", "P101", "MissingId(Q102)")
     val item = found(result(0))
     val property = found(result(1))
-    (item.entityType, item.datatype, item.lastrevid) shouldBe ("item", None, 5001L)
+    (item.entityType, item.datatype, item.lastrevid) shouldBe ("item", None, RevisionId(5001))
     item.descriptions.get("en")("value").str shouldBe "an example"
     item.aliases.get("en")(0)("value").str shouldBe "Example alias"
     item.claims.get("P101")(0)("mainsnak")("datavalue")("value").str shouldBe "Example value"

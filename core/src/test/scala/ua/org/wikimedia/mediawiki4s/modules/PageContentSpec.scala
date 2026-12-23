@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** The page-content actions, each a selection: `parse`, `expandtemplates` and `compare`. */
 class PageContentSpec extends AnyFlatSpec with Matchers:
@@ -94,7 +94,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       )
     )
     (page.title, page.pageid, page.revid, page.text) shouldBe
-      (("Example page", Some(PageId(101)), Some(5001L), "<p>x</p>"))
+      (("Example page", Some(PageId(101)), Some(RevisionId(5001)), "<p>x</p>"))
     val deleted = run(
       Parse(Parse.revid ++ Parse.text ++ Parse.visibility, ParseParams().oldid(5001L)),
       "action" -> "parse",
@@ -107,7 +107,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       )
     )
     (deleted.revid, deleted.textdeleted, deleted.textsuppressed) shouldBe
-      ((Some(5001L), true, true))
+      ((Some(RevisionId(5001)), true, true))
   }
 
   it should "send the selection's props first, and ignore a prop set in the params" in {
@@ -293,9 +293,9 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       "torev" -> "5002"
     )(fixture("compare-revisions"))
     (r.fromid, r.fromrevid, r.fromns, r.fromtitle) shouldBe
-      ((Some(PageId(101)), Some(5001L), Some(0), Some("Example page")))
+      ((Some(PageId(101)), Some(RevisionId(5001)), Some(0), Some("Example page")))
     (r.toid, r.torevid, r.tons, r.totitle) shouldBe
-      ((Some(PageId(101)), Some(5002L), Some(0), Some("Example page")))
+      ((Some(PageId(101)), Some(RevisionId(5002)), Some(0), Some("Example page")))
     (r.fromsize, r.tosize, r.fromtimestamp, r.totimestamp) shouldBe
       ((Some(120L), Some(139L), Some(at(5)), Some(at(6))))
     (r.fromuser, r.fromuserid, r.touser, r.touserid) shouldBe
@@ -327,7 +327,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       )
     )
     (r.fromid, r.fromrevid, r.fromtexthidden, r.fromarchive) shouldBe
-      ((None, Some(5001L), true, true))
+      ((None, Some(RevisionId(5001)), true, true))
     (r.toid, r.toarchive, r.body) shouldBe ((Some(PageId(101)), false, ""))
   }
 

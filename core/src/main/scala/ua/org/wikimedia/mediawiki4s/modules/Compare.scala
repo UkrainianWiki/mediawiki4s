@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.ModuleError
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiResponse}
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
@@ -57,13 +57,16 @@ object Compare:
     */
   val ids: Fields[
     "fromid" *: "fromrevid" *: "toid" *: "torevid" *: EmptyTuple,
-    Option[PageId] *: Option[Long] *: Option[PageId] *: Option[Long] *: EmptyTuple
+    Option[PageId] *: Option[RevisionId] *: Option[PageId] *: Option[RevisionId] *: EmptyTuple
   ] =
-    optionalId[PageId]("fromid", Gate.anyOf("ids")) ++ optional[Long](
+    optionalId[PageId]("fromid", Gate.anyOf("ids")) ++ optional[RevisionId](
       "fromrevid",
       Gate.anyOf("ids")
     ) ++
-      optionalId[PageId]("toid", Gate.anyOf("ids")) ++ optional[Long]("torevid", Gate.anyOf("ids"))
+      optionalId[PageId]("toid", Gate.anyOf("ids")) ++ optional[RevisionId](
+        "torevid",
+        Gate.anyOf("ids")
+      )
 
   /** `prop=title`: each side's namespace and prefixed title, `None` for a side given as a text. */
   val title: Fields[
@@ -176,9 +179,10 @@ object Compare:
       "totitle" *: "fromtexthidden" *: "fromuserhidden" *: "fromcommenthidden" *:
       "fromsuppressed" *: "totexthidden" *: "touserhidden" *: "tocommenthidden" *: "tosuppressed" *:
       "fromarchive" *: "toarchive" *: EmptyTuple,
-    String *: Option[PageId] *: Option[Long] *: Option[PageId] *: Option[Long] *: Option[Int] *:
-      Option[String] *: Option[Int] *: Option[String] *: Boolean *: Boolean *: Boolean *: Boolean *:
-      Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: EmptyTuple
+    String *: Option[PageId] *: Option[RevisionId] *: Option[PageId] *: Option[RevisionId] *:
+      Option[Int] *: Option[String] *: Option[Int] *: Option[String] *: Boolean *: Boolean *:
+      Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *:
+      EmptyTuple
   ] = diff ++ ids ++ title ++ visibility ++ archive
 
   /** Revision `from` against revision `to`, the [[default]] selection. */

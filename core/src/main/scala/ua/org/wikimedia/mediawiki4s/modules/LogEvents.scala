@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
@@ -44,10 +44,13 @@ object LogEvents:
     */
   val ids: Fields[
     "logid" *: "pageid" *: "logpage" *: "revid" *: EmptyTuple,
-    Long *: Option[PageId] *: Option[PageId] *: Option[Long] *: EmptyTuple
+    Long *: Option[PageId] *: Option[PageId] *: Option[RevisionId] *: EmptyTuple
   ] =
     required[Long]("logid", Gate.anyOf("ids")) ++ optionalId[PageId]("pageid", Gate.anyOf("ids")) ++
-      optionalId[PageId]("logpage", Gate.anyOf("ids")) ++ optional[Long]("revid", Gate.anyOf("ids"))
+      optionalId[PageId]("logpage", Gate.anyOf("ids")) ++ optional[RevisionId](
+        "revid",
+        Gate.anyOf("ids")
+      )
 
   /** `leprop=title`: the target's namespace and prefixed title, `None` when the action is hidden
     * from this reader.
@@ -157,7 +160,7 @@ object LogEvents:
         Long,
         Option[PageId],
         Option[PageId],
-        Option[Long],
+        Option[RevisionId],
         Option[Int],
         Option[String],
         String,

@@ -19,7 +19,7 @@ class RevisionsIntegrationSpec extends AnyFlatSpec with Matchers:
     val result =
       Wiki(host).pager(Revisions.history(title, meta, RevisionsParams().limit(500))).take(500)
     result should not be empty
-    result.foreach(_.revid should be > 0L)
+    result.foreach(_.revid.value should be > 0L)
   }
 
   it should "return one revision with content, stopping after the first response" taggedAs

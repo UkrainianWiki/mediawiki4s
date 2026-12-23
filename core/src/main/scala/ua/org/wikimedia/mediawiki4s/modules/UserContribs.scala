@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
@@ -41,10 +41,13 @@ object UserContribs:
   /** `ucprop=ids`: the page and revision ids; `parentid` is `None` for a page creation (0). */
   val ids: Fields[
     "pageid" *: "revid" *: "parentid" *: EmptyTuple,
-    PageId *: Long *: Option[Long] *: EmptyTuple
+    PageId *: RevisionId *: Option[RevisionId] *: EmptyTuple
   ] =
-    required[PageId]("pageid", Gate.anyOf("ids")) ++ required[Long]("revid", Gate.anyOf("ids")) ++
-      optionalId[Long]("parentid", Gate.anyOf("ids"))
+    required[PageId]("pageid", Gate.anyOf("ids")) ++ required[RevisionId](
+      "revid",
+      Gate.anyOf("ids")
+    ) ++
+      optionalId[RevisionId]("parentid", Gate.anyOf("ids"))
 
   /** `ucprop=title`: the page's namespace and prefixed title. */
   val title: Fields["ns" *: "title" *: EmptyTuple, Int *: String *: EmptyTuple] =
@@ -105,8 +108,8 @@ object UserContribs:
         Option[Long],
         String,
         PageId,
-        Long,
-        Option[Long],
+        RevisionId,
+        Option[RevisionId],
         Int,
         String,
         Instant,

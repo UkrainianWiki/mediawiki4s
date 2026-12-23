@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, PagedCall}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
@@ -80,7 +80,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
   it should "read an unregistered performer and an associated revision" in {
     val fourth = logRows(3)
     (fourth.user, fourth.userid, fourth.anon, fourth.revid) shouldBe
-      (Some("192.0.2.1"), None, true, Some(5002L))
+      (Some("192.0.2.1"), None, true, Some(RevisionId(5002)))
     fourth.comment shouldBe Some("")
   }
 
@@ -170,7 +170,11 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     val edit = changeRows.head
     (edit.changetype, edit.ns, edit.title, edit.rcid) shouldBe
       ("edit", Some(0), Some("Example page"), 9002L)
-    (edit.pageid, edit.revid, edit.old_revid) shouldBe (Some(PageId(101)), Some(5002L), Some(5001L))
+    (edit.pageid, edit.revid, edit.old_revid) shouldBe (
+      Some(PageId(101)),
+      Some(RevisionId(5002)),
+      Some(RevisionId(5001))
+    )
     (edit.user, edit.userid, edit.anon, edit.temp) shouldBe
       (Some("ExampleUser"), Some(1001L), false, false)
     (edit.bot, edit.newpage, edit.minor, edit.oldlen, edit.newlen) shouldBe
@@ -209,7 +213,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     (anonymous.user, anonymous.userid, anonymous.anon, anonymous.temp) shouldBe
       (Some("192.0.2.1"), None, true, false)
     (anonymous.changetype, anonymous.revid, anonymous.comment) shouldBe
-      ("edit", Some(5003L), Some(""))
+      ("edit", Some(RevisionId(5003)), Some(""))
   }
 
   it should "offer suppressed only with every part it covers, and read it for a suppressed performer" in {
@@ -275,7 +279,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       )
     )
     rows.map(r => (r.changetype, r.title, r.revid, r.old_revid, r.actionhidden)) shouldBe
-      Vector(("new", Some("Example page"), Some(5001L), None, false))
+      Vector(("new", Some("Example page"), Some(RevisionId(5001)), None, false))
     RecentChanges().params shouldBe
       Vector("rcprop" -> Multi(Seq("ids", "timestamp", "title")), "rclimit" -> Single("max"))
   }

@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.{typeCheckErrors, typeChecks}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{CategoryInfo, Info}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
@@ -79,6 +79,14 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
     page.decode(o("pageid" -> 0)).pageid shouldBe None
     page.decode(o("pageid" -> ujson.Null)).pageid shouldBe None
     page.decode(o()).pageid shouldBe None
+  }
+
+  it should "read a revision id the same way, as a RevisionId" in {
+    val parent = Fields.optionalId[RevisionId]("parentid", Gate.Always)
+    val typed: Fields["parentid" *: EmptyTuple, Option[RevisionId] *: EmptyTuple] = parent
+    typed.decode(o("parentid" -> 7)).parentid shouldBe Some(RevisionId(7))
+    parent.decode(o("parentid" -> 0)).parentid shouldBe None
+    parent.decode(o()).parentid shouldBe None
   }
 
   "a renamed field" should "read its key and keep its label" in {

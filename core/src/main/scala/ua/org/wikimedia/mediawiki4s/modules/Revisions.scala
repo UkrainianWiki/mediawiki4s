@@ -4,7 +4,8 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
@@ -42,8 +43,12 @@ object Revisions:
   // `flags` reads the key `minor`. `parentid` and `userid` read 0 (a page creation, an anonymous
   // edit) as None; `unregistered` tells an id 0 from an absent one.
 
-  val ids: Fields["revid" *: "parentid" *: EmptyTuple, Long *: Option[Long] *: EmptyTuple] =
-    required[Long]("revid", Gate.anyOf("ids")) ++ optionalId[Long]("parentid", Gate.anyOf("ids"))
+  val ids: Fields[
+    "revid" *: "parentid" *: EmptyTuple,
+    RevisionId *: Option[RevisionId] *: EmptyTuple
+  ] =
+    required[RevisionId]("revid", Gate.anyOf("ids")) ++
+      optionalId[RevisionId]("parentid", Gate.anyOf("ids"))
 
   val timestamp: Fields["timestamp" *: EmptyTuple, Instant *: EmptyTuple] =
     required[Instant]("timestamp")
@@ -141,9 +146,9 @@ object Revisions:
     "revid" *: "parentid" *: "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *:
       "anon" *: "temp" *: "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
       "minor" *: EmptyTuple,
-    Long *: Option[Long] *: Instant *: Option[String] *: Option[Long] *: Boolean *: Boolean *:
-      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *: Boolean *:
-      Boolean *: EmptyTuple
+    RevisionId *: Option[RevisionId] *: Instant *: Option[String] *: Option[Long] *: Boolean *:
+      Boolean *: Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *:
+      Boolean *: Boolean *: EmptyTuple
   ] =
     ids ++ timestamp ++ user ++ userid ++ unregistered ++ userhidden ++ anon ++ temp ++ comment ++
       commenthidden ++ size ++ sha1 ++ sha1hidden ++ flags
@@ -153,9 +158,9 @@ object Revisions:
     "revid" *: "parentid" *: "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *:
       "anon" *: "temp" *: "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
       "minor" *: "content" *: "slots" *: EmptyTuple,
-    Long *: Option[Long] *: Instant *: Option[String] *: Option[Long] *: Boolean *: Boolean *:
-      Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *: Boolean *:
-      Boolean *: Option[String] *: Map[String, RevisionSlot] *: EmptyTuple
+    RevisionId *: Option[RevisionId] *: Instant *: Option[String] *: Option[Long] *: Boolean *:
+      Boolean *: Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *:
+      Boolean *: Boolean *: Option[String] *: Map[String, RevisionSlot] *: EmptyTuple
   ] =
     recordFields ++ content ++ slots
 
@@ -363,8 +368,8 @@ object Revisions:
   /** `mainSlot` is `None` when no content was selected, `Some(None)` when no main slot was sent. */
   private def revisionRecord(
       pageId: Option[PageId],
-      revid: Long,
-      parentid: Option[Long],
+      revid: RevisionId,
+      parentid: Option[RevisionId],
       timestamp: Instant,
       contributor: Option[Contributor],
       userhidden: Boolean,

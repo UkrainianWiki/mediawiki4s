@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.Protection
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId}
@@ -37,13 +37,13 @@ object Info:
   val default: Fields[
     "contentmodel" *: "pagelanguage" *: "touched" *: "lastrevid" *: "length" *: "redirect" *:
       "newpage" *: EmptyTuple,
-    Option[String] *: Option[String] *: Option[Instant] *: Option[Long] *: Option[Int] *: Boolean *:
-      Boolean *: EmptyTuple
+    Option[String] *: Option[String] *: Option[Instant] *: Option[RevisionId] *: Option[Int] *:
+      Boolean *: Boolean *: EmptyTuple
   ] =
     optional[String]("contentmodel", Gate.Always) ++
       optional[String]("pagelanguage", Gate.Always) ++
       optional[Instant]("touched", Gate.Always) ++
-      optionalId[Long]("lastrevid", Gate.Always) ++
+      optionalId[RevisionId]("lastrevid", Gate.Always) ++
       optional[Int]("length", Gate.Always) ++
       flag("redirect", Gate.Always) ++
       flag("newpage", Gate.Always, "new")
