@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.time.{Instant, LocalDate}
+import java.time.{Duration, Instant, LocalDate}
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.Views
@@ -50,6 +50,12 @@ object RedirectChanges:
 
   /** Nothing changed. */
   val None: RedirectChanges = RedirectChanges(Set.empty, Vector.empty, Set.empty, 0)
+
+  /** How long before a read's instant the next read of the changes starts: a change can be written
+    * with a time a little before it shows (a deferred update, a replica behind), and a change read
+    * twice does no harm, since the changes are the pages as they are now.
+    */
+  val Overlap: Duration = Duration.ofHours(1)
 
 /** What a page id of the dumps is on the wiki now. */
 enum PageNow:

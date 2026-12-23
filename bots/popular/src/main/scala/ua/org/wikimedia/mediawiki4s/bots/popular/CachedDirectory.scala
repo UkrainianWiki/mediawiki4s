@@ -11,8 +11,10 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
   * A kept list is brought up to date with the changes since it was read
   * ([[PageDirectory.redirectChangesSince]]), and a kept resolution is used only when no change
   * since touched its title, a title it passed or its article ([[Resolution.touchedBy]]); both are
-  * kept again as of this run. When a change since is hidden from the reader, so that what it
-  * changed is not known, the list is read again and no kept resolution is used.
+  * kept again as of this run. The changes are read from [[RedirectChanges.Overlap]] before the kept
+  * list's instant. A list read whole a day ago ([[RedirectStore.MaxAge]]) is read whole again. A
+  * change hidden from the reader (in practice removed vandalism) is not read: the list and the
+  * resolutions are brought up to date with the others.
   */
 final class CachedDirectory(
     directory: PageDirectory,
@@ -26,16 +28,14 @@ final class CachedDirectory(
     val at = now()
     store.loadRedirects(wiki, at) match
       case Some(kept) =>
-        val changes = directory.redirectChangesSince(kept.readAt)
-        if changes.hidden > 0 then fresh()
-        else
-          val updated = kept.updated(changes, at)
-          val resolved = store
-            .loadArticles(wiki, kept.readAt)
-            .filterNot((title, resolution) => resolution.touchedBy(changes.touched, title))
-          store.saveRedirects(wiki, updated)
-          store.saveArticles(wiki, updated.readAt, resolved)
-          updated
+        val changes = directory.redirectChangesSince(kept.readAt.minus(RedirectChanges.Overlap))
+        val updated = kept.updated(changes, at)
+        val resolved = store
+          .loadArticles(wiki, kept.readAt)
+          .filterNot((title, resolution) => resolution.touchedBy(changes.touched, title))
+        store.saveRedirects(wiki, updated)
+        store.saveArticles(wiki, updated.readAt, resolved)
+        updated
       case None => fresh()
 
   private def fresh(): RedirectTargets =

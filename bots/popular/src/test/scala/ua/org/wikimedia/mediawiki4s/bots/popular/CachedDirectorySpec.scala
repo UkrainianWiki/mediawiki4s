@@ -68,7 +68,8 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
     setup.wiki.changes.set(RedirectChanges(Set(PageId(5)), Vector.empty, Set("A"), 0))
     listed(setup.cached().redirectTargets()) shouldBe Vector(PageId(6) -> "B")
     setup.wiki.lists.get shouldBe 1
-    setup.wiki.changesAsked.get shouldBe Vector(At, At.plus(Duration.ofHours(1)))
+    setup.wiki.changesAsked.get shouldBe
+      Vector(At, At.plus(Duration.ofHours(1))).map(_.minus(RedirectChanges.Overlap))
   }
 
   it should "read the wiki again after a day" in {
@@ -79,7 +80,17 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
     setup.wiki.lists.get shouldBe 2
   }
 
-  it should "read the wiki again when a change since the stored list is hidden from the reader" in {
+  it should "read the wiki again a day after the list was read whole, however often it was brought up to date" in {
+    val setup = Setup()
+    setup.cached().redirectTargets()
+    setup.clock.set(At.plus(Duration.ofHours(12)))
+    setup.cached().redirectTargets()
+    setup.clock.set(At.plus(RedirectStore.MaxAge))
+    setup.cached().redirectTargets().firstReadAt shouldBe At.plus(RedirectStore.MaxAge)
+    setup.wiki.lists.get shouldBe 2
+  }
+
+  it should "keep the stored list and its resolutions when a change since is hidden from the reader" in {
     val setup = Setup()
     setup.cached().resolve(Vector("A"))
     setup.clock.set(At.plus(Duration.ofHours(1)))
@@ -87,8 +98,8 @@ class CachedDirectorySpec extends AnyFlatSpec with Matchers:
     val directory = setup.cached()
     directory.redirectTargets().readAt shouldBe At.plus(Duration.ofHours(1))
     directory.resolve(Vector("A"))
-    setup.wiki.lists.get shouldBe 2
-    setup.wiki.titlesAsked.get shouldBe Vector("A", "A")
+    setup.wiki.lists.get shouldBe 1
+    setup.wiki.titlesAsked.get shouldBe Vector("A")
   }
 
   it should "ask the wiki once per instance however often it is called" in {

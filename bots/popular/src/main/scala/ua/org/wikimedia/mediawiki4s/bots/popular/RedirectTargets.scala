@@ -9,7 +9,8 @@ import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The redirects of a wiki into its article namespace, each redirect's own id with the title it
-  * names, as read at `readAt` from `source`.
+  * names, as read at `readAt` from `source`: read whole at `firstReadAt` and brought up to date
+  * since with the changes up to `readAt`.
   *
   * Held as arrays: the ids in order, beside each the index of its target in a table of distinct
   * titles, whose UTF-8 bytes lie end to end, so a list of a million redirects is a few objects and
@@ -21,6 +22,7 @@ final class RedirectTargets private (
     starts: Array[Int],
     bytes: Array[Byte],
     val readAt: Instant,
+    val firstReadAt: Instant,
     val source: RedirectSource
 ):
 
@@ -36,10 +38,10 @@ final class RedirectTargets private (
     ids.indices.foreach(at => use(PageId(ids(at)), title(targets(at))))
 
   /** This list with `changes` applied, read at `readAt`: the ids `changes.removed` taken out, then
-    * `changes.redirects` put in, each with its own title.
+    * `changes.redirects` put in, each with its own title. It keeps the instant it was read whole.
     */
   def updated(changes: RedirectChanges, readAt: Instant): RedirectTargets =
-    val builder = RedirectTargets.builder(readAt, source)
+    val builder = RedirectTargets.Builder(readAt, firstReadAt, source)
     foreach((id, target) => if !changes.removed.contains(id) then builder.add(id, target))
     changes.redirects.foreach(page => builder.add(page.pageId, page.title))
     builder.result()
@@ -52,10 +54,22 @@ final class RedirectTargets private (
 
 object RedirectTargets:
 
-  def builder(readAt: Instant, source: RedirectSource): Builder = Builder(readAt, source)
+  /** A list read whole at `readAt`. */
+  def builder(readAt: Instant, source: RedirectSource): Builder = Builder(readAt, readAt, source)
+
+  /** A list read whole at `firstReadAt` and brought up to date to `readAt`. */
+  private[popular] def builder(
+      readAt: Instant,
+      firstReadAt: Instant,
+      source: RedirectSource
+  ): Builder = Builder(readAt, firstReadAt, source)
 
   /** Collects redirects in any order; a later redirect of an id already added replaces it. */
-  final class Builder private[RedirectTargets] (readAt: Instant, source: RedirectSource):
+  final class Builder private[RedirectTargets] (
+      readAt: Instant,
+      firstReadAt: Instant,
+      source: RedirectSource
+  ):
     private val ids = mutable.ArrayBuilder.make[Long]
     private val targets = mutable.ArrayBuilder.make[Int]
     private val indexOf = mutable.HashMap.empty[String, Int]
@@ -81,5 +95,6 @@ object RedirectTargets:
         starts,
         encoded.toArray.flatten,
         readAt,
+        firstReadAt,
         source
       )

@@ -42,4 +42,5 @@ class RedirectTargetsSpec extends AnyFlatSpec with Matchers:
     )
     updated.readAt shouldBe Now
     updated.source shouldBe Source
+    updated.firstReadAt shouldBe Read
   }

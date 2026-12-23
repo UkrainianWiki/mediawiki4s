@@ -12,7 +12,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.*
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, SafeError, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, Http, RedirectDump}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, DumpError, Http}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.*
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -88,27 +88,32 @@ object Main:
       def resolve(titles: Vector[String]): Map[String, Resolution] =
         tell(s"resolving ${titles.size.toString} redirect targets")
         directory.resolve(titles)
-    val table = RedirectTable(RedirectDump(http), options.wiki)
+    val tables = DumpTables(DatabaseDumps(http), options.wiki)
+    val mainPage = () => wiki.site.info.general.mainpage
     CachedDirectory(
-      DumpedRedirects(read, table, now, step => tell(told(step))),
+      DumpedRedirects(read, tables, mainPage, now, step => tell(told(step))),
       store,
       options.wiki,
       now
     )
 
   private def told(step: RedirectStep): String = step match
-    case RedirectStep.FromDump(run, rows) =>
-      s"the dump of ${run.toString}: ${rows.toString} rows of its redirect table"
+    case RedirectStep.FromDump(run, redirects, pages) =>
+      s"the dump of ${run.toString}: ${redirects.toString} rows of its redirect table, " +
+        s"${pages.toString} of its page table"
     case RedirectStep.ChangedSince(since, removed, redirects) =>
       s"since ${since.toString}: ${removed.toString} pages may no longer be redirects, " +
         s"${redirects.toString} are"
     case RedirectStep.HiddenChanges(since, entries) =>
-      s"${entries.toString} log entries since ${since.toString} are hidden from this reader, " +
-        "so the wiki's own list is read"
-    case RedirectStep.NoDump          => "no dump of the redirect table"
+      s"${entries.toString} log entries since ${since.toString} are hidden from this reader; " +
+        "what they changed is left as it was"
+    case RedirectStep.NoDump          => "no dump of the page and redirect tables"
     case RedirectStep.DumpTooOld(run) =>
-      s"the newest dump of the redirect table, of ${run.toString}, is older than the recent changes"
-    case RedirectStep.DumpUnreadable(why) => s"the dump of the redirect table was not read: $why"
+      s"the newest dump of the page and redirect tables, of ${run.toString}, " +
+        "is older than the recent changes"
+    case RedirectStep.DumpUnreadable(why) => s"the dump of the tables was not read: $why"
+    case RedirectStep.ResolvedOffline(offline, asked) =>
+      s"${offline.toString} redirect targets resolved from the dump, ${asked.toString} to ask"
 
   private def counted(options: Options, decisions: Vector[Decision]): ExitStatus =
     val userAgent = UserAgent.fromEnv

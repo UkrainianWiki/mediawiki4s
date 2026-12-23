@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 import java.io.{BufferedReader, InputStreamReader, OutputStreamWriter}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
-import java.time.{Instant, LocalDate}
+import java.time.{Duration, Instant, LocalDate}
 import java.util.zip.{GZIPInputStream, GZIPOutputStream}
 
 import scala.jdk.CollectionConverters.*
@@ -74,6 +74,16 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
     store.loadRedirects(Wiki, At.plus(RedirectStore.MaxAge)) shouldBe None
   }
 
+  it should "not use a list first read a day ago or more, however lately it was brought up to date" in {
+    val store = RedirectStore(folder())
+    val later = At.plus(Duration.ofHours(23))
+    store.saveRedirects(Wiki, targets(3L -> "A").updated(RedirectChanges.None, later))
+    val loaded = store.loadRedirects(Wiki, later.plusSeconds(60))
+    loaded.map(_.readAt) shouldBe Some(later)
+    loaded.map(_.firstReadAt) shouldBe Some(At)
+    store.loadRedirects(Wiki, At.plus(RedirectStore.MaxAge)) shouldBe None
+  }
+
   it should "not use a list dated after now" in {
     val store = RedirectStore(folder())
     store.saveRedirects(Wiki, targets(3L -> "A"))
@@ -94,7 +104,7 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
     val saved = lines(path)
     rewrite(path, saved.dropRight(1))
     store.loadRedirects(Wiki, At.plusSeconds(60)) shouldBe None
-    rewrite(path, saved.updated(0, saved.head.replace("\t2\t", "\t1\t")))
+    rewrite(path, saved.updated(0, saved.head.replace("\t3\t", "\t2\t")))
     store.loadRedirects(Wiki, At.plusSeconds(60)) shouldBe None
   }
 
