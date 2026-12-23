@@ -1,0 +1,11 @@
+/* The page's own layout; the components are Codex's. */
+
+body {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+section + section {
+  margin-top: 2rem;
+}
