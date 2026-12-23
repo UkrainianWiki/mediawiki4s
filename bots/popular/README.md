@@ -22,6 +22,9 @@ java -jar "$JAR" --wiki {language}.wikipedia --year 2025 --all-traffic --format 
 # Every article read at least 10,000 times in the period
 java -jar "$JAR" --wiki {language}.wikipedia --from 2026-01-01 --to 2026-11-30 \
   --min-views 10000 --format tsv --out articles.tsv
+
+# The same run in a page of the browser ([The local UI](#the-local-ui))
+java -jar "$JAR" ui
 ```
 
 Wikimedia asks for a contact in the User-Agent; without one the bot does not start.
@@ -216,6 +219,39 @@ IMGSRC.RU	technical traffic: left out of the 2025 list
 
 The wikitable's column headers are in the wiki's language where the bot has them
 (`labels/{language}.tsv` in its resources, English otherwise).
+
+## The local UI
+
+`popular ui` runs the same count in a page of the browser, with the numbers, the flags and the
+cards side by side:
+
+```bash
+java -jar "$JAR" ui
+```
+
+It takes no option (`ui --help` says so), reads the same environment as the command line (the
+User-Agent's contact, the credentials) and prints the page's address,
+`popular ui: http://127.0.0.1:{port}/{token}/`, which it opens in the desktop's browser where there
+is one; elsewhere, open the printed address. The server listens on `127.0.0.1` only, on a port the
+system picks, and every address carries a random token made at the start: a request without it, or
+with another `Host`, is refused. It serves until the program is stopped (Ctrl-C).
+
+The page has five steps:
+
+1. **Run:** the wiki, the period and the other options of a count, with the review table's path.
+2. **Progress:** the count's lines and the dump files counted so far. One count runs at a time;
+   closing the tab does not stop it, and the page shows where it is when opened again.
+3. **Review:** every counted article with its numbers and flag, and the fields `leave_out` and
+   `card_name`. Each decision is saved into the review table as it is made, so the table on disk
+   stays the record and a spreadsheet can still edit it between sessions.
+4. **Cards:** the cards as they would be written, drawn again after each decision.
+5. **Write:** the list, the cards and the review table, each where the page says. Nothing is
+   written before this step but the review table.
+
+The page loads [htmx](https://htmx.org/) 4.0.2 (BSD-0-Clause) and the stylesheet of
+[Codex](https://doc.wikimedia.org/codex/latest/) 2.9.0 (GPL-2.0-or-later), Wikimedia's design
+system, from the bot itself, never from another site: their addresses, checksums and licences are
+pinned in `ui/src/main/resources/ua/org/wikimedia/mediawiki4s/bots/popular/ui/assets/NOTICE.md`.
 
 ## Known gaps
 

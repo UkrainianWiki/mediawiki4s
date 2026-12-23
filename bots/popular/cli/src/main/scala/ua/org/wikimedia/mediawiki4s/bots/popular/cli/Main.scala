@@ -1,30 +1,36 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cli
 
 import java.io.{IOException, PrintStream}
+import java.nio.file.Path
 import java.time.{LocalDate, ZoneOffset}
+import java.util.concurrent.CountDownLatch
 
 import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
+import ua.org.wikimedia.mediawiki4s.bots.popular.ui.{Server, Ui}
 import ua.org.wikimedia.mediawiki4s.bots.popular.{Engine, LiveSources, Options, Outcome, RunFailure}
 import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** The entry point: the list goes to the standard output or `--out`, the notes and the progress to
-  * the standard error. It reads only, without a login.
+  * the standard error. It reads only, logged in when credentials are set. `popular ui` serves the
+  * local UI until the JVM is stopped (Ctrl-C), its lines on the standard error.
   */
 object Main:
   def main(args: Array[String]): Unit =
     val today = LocalDate.now(ZoneOffset.UTC)
-    val status = CommandLine.parse(args.toVector, today, SliceStore.defaultFolder(sys.env)) match
+    val cache = SliceStore.defaultFolder(sys.env)
+    CommandLine.parse(args.toVector, today, cache) match
       case Left(stop) =>
         tell(stop.text)
-        if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage
-      case Right(options) => guarded(run(options))
-    sys.exit(status.code)
+        sys.exit((if stop.helpWanted then ExitStatus.Ok else ExitStatus.Usage).code)
+      case Right(Invocation.Count(options)) => sys.exit(guarded(run(options)).code)
+      // Returns only while the JVM stops, with nothing left to exit with; a failed start exits.
+      case Right(Invocation.Ui) => serve(cache).foreach(status => sys.exit(status.code))
 
   private def tell(line: String): Unit = System.err.print(line + "\n")
 
@@ -35,14 +41,48 @@ object Main:
 
   private def guarded(body: => ExitStatus): ExitStatus =
     try body
-    catch
-      case NonFatal(e) =>
-        val failure = RunFailure.of(e)
-        tell(failure.text)
-        failure match
-          case RunFailure.Usage(_)   => ExitStatus.Usage
-          case RunFailure.Failed(_)  => ExitStatus.Failed
-          case RunFailure.Stopped(_) => ExitStatus.Transport
+    catch case NonFatal(e) => failed(e)
+
+  /** Tells `error` as the run's failure and gives its status. */
+  private def failed(error: Throwable): ExitStatus =
+    val failure = RunFailure.of(error)
+    tell(failure.text)
+    failure match
+      case RunFailure.Usage(_)   => ExitStatus.Usage
+      case RunFailure.Failed(_)  => ExitStatus.Failed
+      case RunFailure.Stopped(_) => ExitStatus.Transport
+
+  /** Serves the UI until the JVM stops, then gives `None`: the server is stopped and the backend
+    * closed by a shutdown hook. A server that cannot start gives its status.
+    */
+  private def serve(cache: Path): Option[ExitStatus] =
+    val backend = DefaultSyncBackend()
+    val started =
+      try
+        val sources = LiveSources(backend, UserAgent.fromEnv, Credentials.fromEnv)
+        val today = () => LocalDate.now(ZoneOffset.UTC)
+        Right(Ui.start(sources, today, cache, tell, Ui.desktopBrowse(tell)))
+      catch
+        case NonFatal(e) =>
+          backend.close()
+          Left(failed(e))
+    started match
+      case Left(status)  => Some(status)
+      case Right(server) =>
+        awaitStop(server, () => backend.close())
+        None
+
+  /** Blocks until the JVM stops, when a shutdown hook stops `server`, runs `close` and lets go. */
+  private def awaitStop(server: Server, close: () => Unit): Unit =
+    val stopped = CountDownLatch(1)
+    val hook = Thread(() =>
+      try
+        server.stop()
+        close()
+      finally stopped.countDown()
+    )
+    Runtime.getRuntime.addShutdownHook(hook)
+    stopped.await()
 
   private def run(options: Options): ExitStatus =
     // The review is read before anything is counted, so a wrong table costs no download.

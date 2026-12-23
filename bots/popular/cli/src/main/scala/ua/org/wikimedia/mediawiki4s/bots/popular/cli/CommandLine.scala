@@ -12,7 +12,16 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.CardSvg
 import ua.org.wikimedia.mediawiki4s.pageviews.Dumps
 
-/** The command line: the arguments read into [[Options]], with the rules' refusals named as flags.
+/** What a command line asks for. */
+enum Invocation:
+  /** A count of `options`, written as the options say. */
+  case Count(options: Options)
+
+  /** The local UI (`popular ui`). */
+  case Ui
+
+/** The command line: the arguments read into an [[Invocation]], a count's with the rules' refusals
+  * named as flags.
   */
 object CommandLine:
   private val December = 12
@@ -48,59 +57,51 @@ object CommandLine:
       .fromList(Options.problems(options, today).map(_.text(flagName)).toList)
       .fold(options.validNel[String])(_.invalid[Options])
 
-  /** The options of `args`, or what to show instead. `today` is the current day in UTC, whose views
-    * are not counted yet.
+  /** What `args` ask for, or what to show instead: `ui` alone is the local UI, which takes no
+    * option, and any other line a count. `today` is the current day in UTC, whose views are not
+    * counted yet.
     */
-  def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[Stop, Options] =
-    command(today, defaultCache)
+  def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[Stop, Invocation] =
+    Command("popular", "The most read articles of a Wikimedia wiki over a period.")(
+      ui.orElse(count(today, defaultCache).map(Invocation.Count(_)))
+    )
       .parse(args, Map.empty)
       .left
       .map(help => Stop(help.toString, help.errors.isEmpty || args.exists(HelpFlags.contains)))
 
-  private def command(today: LocalDate, defaultCache: Path) =
-    Command("popular", "The most read articles of a Wikimedia wiki over a period.")(
-      (
-        wiki,
-        period,
-        selectionAndSpare,
-        Opts
-          .flag("all-traffic", "also count views by crawlers and scripts (REST API, slower)")
-          .orFalse,
-        Opts
-          .option[Path]("review", "the review table: what to leave out, the cards' names")
-          .orNone,
-        Opts
-          .option[Path]("review-out", "write the review table, filled with this count, here")
-          .orNone,
-        flag,
-        format,
-        Opts.option[Path]("out", "write the list to this file").orNone,
-        Opts
-          .option[Path]("cache", "folder for the counted parts of the dumps")
-          .withDefault(defaultCache),
-        connections,
-        cards
-      ).mapN {
-        case (
-              wiki,
-              (from, to),
-              (selection, spare),
-              all,
-              review,
-              reviewOut,
-              flag,
-              format,
-              out,
-              cache,
-              connections,
-              cards
-            ) =>
-          Options(
+  private val ui: Opts[Invocation] =
+    Opts.subcommand(
+      "ui",
+      "start the local UI in the browser: the count, the review, the cards and the files"
+    )(Opts(Invocation.Ui))
+
+  private def count(today: LocalDate, defaultCache: Path): Opts[Options] =
+    (
+      wiki,
+      period,
+      selectionAndSpare,
+      Opts
+        .flag("all-traffic", "also count views by crawlers and scripts (REST API, slower)")
+        .orFalse,
+      Opts
+        .option[Path]("review", "the review table: what to leave out, the cards' names")
+        .orNone,
+      Opts
+        .option[Path]("review-out", "write the review table, filled with this count, here")
+        .orNone,
+      flag,
+      format,
+      Opts.option[Path]("out", "write the list to this file").orNone,
+      Opts
+        .option[Path]("cache", "folder for the counted parts of the dumps")
+        .withDefault(defaultCache),
+      connections,
+      cards
+    ).mapN {
+      case (
             wiki,
-            from,
-            to,
-            selection,
-            spare,
+            (from, to),
+            (selection, spare),
             all,
             review,
             reviewOut,
@@ -110,9 +111,24 @@ object CommandLine:
             cache,
             connections,
             cards
-          )
-      }.mapValidated(checked(_, today))
-    )
+          ) =>
+        Options(
+          wiki,
+          from,
+          to,
+          selection,
+          spare,
+          all,
+          review,
+          reviewOut,
+          flag,
+          format,
+          out,
+          cache,
+          connections,
+          cards
+        )
+    }.mapValidated(checked(_, today))
 
   private val cards: Opts[Option[CardOptions]] =
     (

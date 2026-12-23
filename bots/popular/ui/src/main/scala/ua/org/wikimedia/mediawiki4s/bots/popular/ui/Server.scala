@@ -41,8 +41,11 @@ object Server:
     "Referrer-Policy" -> "no-referrer"
   )
 
-  /** Listens on 127.0.0.1 on a port the system picks, a virtual thread per request. */
-  def start(routes: Int => Routes): Server = // the routes may need the port
+  /** Listens on 127.0.0.1 on a port the system picks, a virtual thread per request. The routes are
+    * made with the port, which they may need. A handler's failure is answered 500 without its
+    * detail and given to `failed`, which tells it where the page cannot.
+    */
+  def start(routes: Int => Routes, failed: Throwable => Unit): Server =
     val bytes = new Array[Byte](TokenBytes)
     SecureRandom().nextBytes(bytes)
     val token = HexFormat.of.formatHex(bytes)
@@ -51,18 +54,22 @@ object Server:
     val port = http.getAddress.getPort
     val guard = Guard(token, port, routes(port))
     val executor = Executors.newVirtualThreadPerTaskExecutor()
-    http.createContext("/", exchange => handle(guard, exchange))
+    http.createContext("/", exchange => handle(guard, failed, exchange))
     http.setExecutor(executor)
     http.start()
     new Server(http, executor, URI.create(s"http://$Loopback:${port.toString}/$token/"))
 
-  private def handle(guard: Guard, exchange: HttpExchange): Unit =
+  private def handle(guard: Guard, failed: Throwable => Unit, exchange: HttpExchange): Unit =
     try
       val response =
         try answer(guard, exchange)
         catch
           // Nothing of the failure goes to the page: its text may hold what a page must not.
-          case NonFatal(_) => Response.refused(Failed, "the bot could not answer this request")
+          case NonFatal(error) =>
+            // A sink that fails costs the page nothing: the answer is sent all the same.
+            try failed(error)
+            catch case NonFatal(_) => ()
+            Response.refused(Failed, "the bot could not answer this request")
       send(exchange, response)
     finally exchange.close()
 

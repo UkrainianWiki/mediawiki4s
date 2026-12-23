@@ -5,7 +5,9 @@ import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.net.http.HttpRequest.BodyPublishers
 import java.net.http.HttpResponse.BodyHandlers
 import java.nio.charset.StandardCharsets.{ISO_8859_1, UTF_8}
+import java.util.concurrent.ConcurrentLinkedQueue
 
+import scala.jdk.CollectionConverters.*
 import scala.jdk.OptionConverters.*
 
 import org.scalatest.flatspec.AnyFlatSpec
@@ -21,7 +23,10 @@ class ServerSpec extends AnyFlatSpec with Matchers:
         case _              => Response.page(200, html"<p>port ${port}</p>")
 
   private def serving[A](test: (Server, HttpClient) => A): A =
-    val server = Server.start(routes)
+    servingWith(_ => ())(test)
+
+  private def servingWith[A](failed: Throwable => Unit)(test: (Server, HttpClient) => A): A =
+    val server = Server.start(routes, failed)
     val client = HttpClient.newHttpClient()
     try test(server, client)
     finally
@@ -129,8 +134,23 @@ class ServerSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "give the handler's failure to its sink, and still answer 500" in {
+    val failures = ConcurrentLinkedQueue[Throwable]()
+    servingWith(failures.add(_): Unit) { (server, client) =>
+      get(client, server.address.resolve("fail")).statusCode shouldBe 500
+      get(client, server.address).statusCode shouldBe 200
+    }
+    failures.asScala.toVector.map(_.getMessage) shouldBe Vector("a secret detail")
+  }
+
+  it should "answer 500 when its sink fails too" in {
+    servingWith(_ => throw IllegalStateException("the sink")) { (server, client) =>
+      get(client, server.address.resolve("fail")).statusCode shouldBe 500
+    }
+  }
+
   it should "free the port when stopped" in {
-    val server = Server.start(routes)
+    val server = Server.start(routes, _ => ())
     server.stop()
     a[ConnectException] should be thrownBy Socket(server.address.getHost, server.address.getPort)
   }

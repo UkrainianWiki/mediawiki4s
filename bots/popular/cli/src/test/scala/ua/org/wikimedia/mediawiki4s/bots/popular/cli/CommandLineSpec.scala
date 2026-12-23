@@ -26,23 +26,32 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   private def refused(args: String*): String =
     parse(args*).left.toOption.filterNot(_.helpWanted).get.text
 
+  /** The options of a count's line; a line of the `ui` command fails the case. */
+  private def options(args: String*): Either[CommandLine.Stop, Options] =
+    parse(args*).map {
+      case Invocation.Count(options) => options
+      case Invocation.Ui             => fail("a count's line read as the ui command")
+    }
+
   "parse" should "read a year with the defaults" in {
     parse("--year", "2025") shouldBe Right(
-      Options(
-        "xx.wikipedia",
-        LocalDate.of(2025, 1, 1),
-        LocalDate.of(2025, 12, 31),
-        Selection.Top(50),
-        spare = 50,
-        allTraffic = false,
-        review = None,
-        reviewOut = None,
-        MobileFlag.Default,
-        Format.Text,
-        out = None,
-        cache,
-        connections = 3,
-        cards = None
+      Invocation.Count(
+        Options(
+          "xx.wikipedia",
+          LocalDate.of(2025, 1, 1),
+          LocalDate.of(2025, 12, 31),
+          Selection.Top(50),
+          spare = 50,
+          allTraffic = false,
+          review = None,
+          reviewOut = None,
+          MobileFlag.Default,
+          Format.Text,
+          out = None,
+          cache,
+          connections = 3,
+          cards = None
+        )
       )
     )
   }
@@ -52,21 +61,23 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
       "--all-traffic --review r.tsv --review-out r.tsv --flag-mobile-below 10 " +
       "--flag-mobile-above 90 --format wiki --out list.txt --cache here --connections 2"
     parse(args.split(' ')*) shouldBe Right(
-      Options(
-        "xx.wikibooks",
-        LocalDate.of(2026, 2, 24),
-        LocalDate.of(2026, 5, 24),
-        Selection.AtLeast(10000),
-        spare = 0,
-        allTraffic = true,
-        Some(Path.of("r.tsv")),
-        Some(Path.of("r.tsv")),
-        MobileFlag(10, 90),
-        Format.Wiki,
-        Some(Path.of("list.txt")),
-        Path.of("here"),
-        connections = 2,
-        cards = None
+      Invocation.Count(
+        Options(
+          "xx.wikibooks",
+          LocalDate.of(2026, 2, 24),
+          LocalDate.of(2026, 5, 24),
+          Selection.AtLeast(10000),
+          spare = 0,
+          allTraffic = true,
+          Some(Path.of("r.tsv")),
+          Some(Path.of("r.tsv")),
+          MobileFlag(10, 90),
+          Format.Wiki,
+          Some(Path.of("list.txt")),
+          Path.of("here"),
+          connections = 2,
+          cards = None
+        )
       )
     )
   }
@@ -87,11 +98,11 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read the cards' options" in {
-    parse("--year", "2025", "--cards", "out", "--bar-width", "600")
+    options("--year", "2025", "--cards", "out", "--bar-width", "600")
       .map(_.cards) shouldBe Right(
       Some(CardOptions(Path.of("out"), Some(600), CardSvg.DefaultRows))
     )
-    parse("--year", "2025", "--cards", "out", "--card-rows", "5").map(_.cards) shouldBe Right(
+    options("--year", "2025", "--cards", "out", "--card-rows", "5").map(_.cards) shouldBe Right(
       Some(CardOptions(Path.of("out"), None, 5))
     )
   }
@@ -118,11 +129,11 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "read the spare rows" in {
-    parse("--year", "2025", "--top", "10", "--spare", "0").map(_.counted) shouldBe
+    options("--year", "2025", "--top", "10", "--spare", "0").map(_.counted) shouldBe
       Right(Selection.Top(10))
-    parse("--year", "2025", "--top", "10", "--spare", "5").map(_.counted) shouldBe
+    options("--year", "2025", "--top", "10", "--spare", "5").map(_.counted) shouldBe
       Right(Selection.Top(15))
-    parse("--year", "2025", "--min-views", "10").map(_.counted) shouldBe
+    options("--year", "2025", "--min-views", "10").map(_.counted) shouldBe
       Right(Selection.AtLeast(10))
   }
 
@@ -215,4 +226,27 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     refused("--year", "2025", "--connections", "4") should include("1 to 3")
     refused("--year", "2025", "--connections", "0") should include("1 to 3")
     refused("--from", "soon", "--to", "2026-02-01") should include("--from is a date")
+  }
+
+  "the ui command" should "read alone as the ui" in {
+    CommandLine.parse(Vector("ui"), today, cache) shouldBe Right(Invocation.Ui)
+  }
+
+  it should "take no option" in {
+    val stop = CommandLine.parse(Vector("ui", "--top", "5"), today, cache).left.toOption.get
+    stop.helpWanted shouldBe false
+    stop.text should include("--top")
+  }
+
+  it should "give its usage for --help" in {
+    val stop = CommandLine.parse(Vector("ui", "--help"), today, cache).left.toOption.get
+    stop.helpWanted shouldBe true
+    stop.text should include("popular ui")
+    stop.text should not include "--min-views"
+  }
+
+  it should "be named in the bot's help" in {
+    val stop = CommandLine.parse(Vector("--help"), today, cache).left.toOption.get
+    stop.text should include("ui")
+    stop.text should include("the local UI")
   }

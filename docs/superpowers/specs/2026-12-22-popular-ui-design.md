@@ -1,6 +1,6 @@
 # The popular bot's local UI
 
-Date: 2026-12-22. Status: draft for the owner. Builds on the review table
+Date: 2026-12-22. Status: approved; built on the branch popular-ui. Builds on the review table
 (`2026-12-22-popular-review-design.md`), which it reads and writes.
 
 ## Intent
