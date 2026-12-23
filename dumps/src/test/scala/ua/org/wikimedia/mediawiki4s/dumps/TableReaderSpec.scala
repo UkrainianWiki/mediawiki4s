@@ -133,7 +133,92 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
     read(TableFile(file)) shouldBe SmallRead
   }
 
-  it should "open a stream anew for every read, and close it" in {
+  /** `Small` as three gzip members, each of whole statements, so that the SQL does not tell when
+    * one is lost.
+    */
+  private val Members: Vector[Array[Byte]] =
+    String(Small, UTF_8).split("(?=INSERT)").toVector.map(part => gzip(part.getBytes(UTF_8)))
+
+  private val GzipHeader = 10
+
+  it should "tell a cut anywhere in a later gzip member as damaged" in temporary { folder =>
+    Members should have size 3
+    val first = Members.head
+    val second = Members(1)
+    (1 until second.length).foreach { kept =>
+      withClue(s"$kept bytes of the second member: ") {
+        val file = Files.write(folder.resolve("page.sql.gz"), first ++ second.take(kept))
+        val (message, _) = damage(TableFile(file))
+        message should include("page.sql.gz: page table")
+      }
+    }
+  }
+
+  it should "tell a corrupt header of a later gzip member as damaged" in temporary { folder =>
+    val second = Members(1)
+    // The mark and the method: Java checks no other byte of a header.
+    Vector(0, 1, 2).foreach { place =>
+      withClue(s"byte $place: ") {
+        val corrupt = second.updated(place, (second(place) ^ 0xe0).toByte)
+        val file =
+          Files.write(folder.resolve("page.sql.gz"), Members.head ++ corrupt ++ Members.last)
+        val (_, rows) = damage(TableFile(file))
+        rows shouldBe 0
+      }
+    }
+  }
+
+  it should "tell bytes after the last gzip member as damaged" in temporary { folder =>
+    Vector(1, GzipHeader, 512).foreach { padding =>
+      val bytes = gzip(Small) ++ new Array[Byte](padding)
+      damage(TableFile(Files.write(folder.resolve("page.sql.gz"), bytes)))
+    }
+  }
+
+  "TableReader.unpacked" should "pass on a failure of its source between gzip members" in {
+    val first = Members.head
+    val whole = first ++ Members(1)
+    (0 until GzipHeader).foreach { more =>
+      withClue(s"$more bytes of the second member: ") {
+        val failure = IOException("no such device")
+        val end = first.length + more
+        val in = new ByteArrayInputStream(whole):
+          override def read(): Int = if pos >= end then throw failure else super.read()
+          override def read(into: Array[Byte], from: Int, length: Int): Int =
+            if pos >= end then throw failure
+            else super.read(into, from, length.min(end - pos))
+        val thrown = the[IOException] thrownBy
+          TableReader.unpacked(in, "page table")(_.readAllBytes())
+        thrown should be theSameInstanceAs failure
+      }
+    }
+  }
+
+  it should "read several gzip members however few bytes arrive at a time" in {
+    (1 to 99).foreach { chunk =>
+      withClue(s"$chunk bytes at a time: ") {
+        val in = new ByteArrayInputStream(Members.reduce(_ ++ _)):
+          override def available(): Int = 0
+          override def read(into: Array[Byte], from: Int, length: Int): Int =
+            super.read(into, from, length.min(chunk))
+        TableReader.unpacked(in, "page table")(_.readAllBytes()) shouldBe Small
+      }
+    }
+  }
+
+  "TableReader.GzipSource" should "have bytes available until its end, whatever its source says" in {
+    val source = TableReader.GzipSource(new ByteArrayInputStream(Array[Byte](1, 2)):
+      override def available(): Int = 0)
+    source.available() should be > 0
+    source.read() shouldBe 1
+    source.available() should be > 0
+    source.passed shouldBe 1L
+    source.read() shouldBe 2
+    source.available() shouldBe 0
+    source.passed shouldBe 2L
+  }
+
+  "TableFile of a stream" should "open it anew for every read, and close it" in {
     val opened = AtomicInteger()
     val closed = AtomicInteger()
     val reader = TableFile { () =>
@@ -192,6 +277,21 @@ class TableReaderSpec extends AnyFlatSpec with Matchers:
         override def read(): Int = throw failure
     }
     (the[IOException] thrownBy failing.raw("page")(_ => ())) should be theSameInstanceAs failure
+  }
+
+  it should "not tell an end of the stream that an interrupt caused as damage" in {
+    val failure = EOFException("interrupted")
+    val interrupted = TableFile { () =>
+      new InputStream:
+        override def read(): Int =
+          Thread.currentThread.interrupt()
+          throw failure
+    }
+    try
+      (the[IOException] thrownBy interrupted.raw("page")(_ =>
+        ()
+      )) should be theSameInstanceAs failure
+    finally Thread.interrupted(): Unit
   }
 
   "RawRow" should "give its values by the names of the columns" in {

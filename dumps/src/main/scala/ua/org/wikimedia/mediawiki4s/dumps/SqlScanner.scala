@@ -57,7 +57,7 @@ private[dumps] final class SqlScanner private (
   import SqlScanner.*
 
   def this(in: InputStream, table: String, bufferSize: Int) =
-    this(in, table, bufferSize, None, s"$table table")
+    this(in, table, bufferSize, None, TableReader.tableSource(table))
 
   /** A scanner whose failures name the text as `source`. */
   def this(in: InputStream, table: String, source: String) =
@@ -468,7 +468,7 @@ private[dumps] object SqlScanner:
     * comma that follows a row: whether the dump itself ends there is for the caller to know.
     */
   def ofRows(in: InputStream, table: String, columns: Vector[String]): SqlScanner =
-    new SqlScanner(in, table, BufferSize, Some(columns), s"$table table")
+    new SqlScanner(in, table, BufferSize, Some(columns), TableReader.tableSource(table))
 
   /** Where the scanner is in the text. */
   private enum Place:

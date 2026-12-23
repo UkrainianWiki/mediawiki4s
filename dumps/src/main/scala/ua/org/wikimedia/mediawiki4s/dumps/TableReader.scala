@@ -11,8 +11,10 @@ import scala.util.Using
   * ([[TableFile]]). It is not for callers to implement.
   *
   * A dump that is cut short or does not read fails with [[DumpError.Damaged]] after the rows before
-  * the damage were given. What the caller's own function throws reaches the caller as it is, and
-  * ends the reading.
+  * the damage were given. Two cuts leave no trace in the bytes and read as the end of the dump: one
+  * exactly between two members of a gzip file, and one between two statements of a text that is not
+  * packed. The files of a run that a [[DumpStore]] keeps were checked against the run's size and
+  * SHA-1. What the caller's own function throws reaches the caller as it is, and ends the reading.
   */
 trait TableReader:
 
@@ -49,6 +51,9 @@ private[dumps] object TableReader:
   /** The bytes unpacked at a time. */
   private val BufferSize = 1 << 16
 
+  /** The checksum and the length after a gzip member's data. */
+  private val TrailerSize = 8
+
   /** How a failure names a table whose file is not known. */
   def tableSource(table: String): String = s"$table table"
 
@@ -58,18 +63,22 @@ private[dumps] object TableReader:
   def received(in: InputStream, source: String): InputStream =
     Checked(in, source, !Http.interrupted(_))
 
-  /** Gives `use` what the gzip file `in` holds, all its members, and closes it. */
+  /** Gives `use` what the gzip file `in` holds, all its members, and closes it. Anything after the
+    * last member, zero padding too, is [[DumpError.Damaged]], since it cannot be told from a member
+    * that is cut short or corrupt.
+    */
   def unpacked[A](in: InputStream, source: String)(use: InputStream => A): A =
-    Using.resource(opened(GZIPInputStream(Ahead(in), BufferSize), source))(use)
+    Using.resource(opened(Members(GzipSource(in)), source))(use)
 
   /** The stream that `open` gives, a gzip text in it (or read to open it) that is cut short or
-    * corrupt being [[DumpError.Damaged]]; its other failures stay what they are.
+    * corrupt being [[DumpError.Damaged]]; its other failures, an interrupt's among them, stay what
+    * they are.
     */
   def opened(open: => InputStream, source: String): InputStream =
     Checked(checked(source, isBrokenGzip)(open), source, isBrokenGzip)
 
   private def isBrokenGzip(error: IOException): Boolean = error match
-    case _: EOFException | _: ZipException => true
+    case _: EOFException | _: ZipException => !Http.interrupted(error)
     case _                                 => false
 
   private def checked[A](source: String, damage: IOException => Boolean)(read: => A): A =
@@ -88,17 +97,74 @@ private[dumps] object TableReader:
       checked(source, damage)(in.read(into, from, length))
     override def close(): Unit = in.close()
 
-  /** Says that bytes are available whenever more follow, waiting for them. The `GZIPInputStream` of
-    * older Java releases takes none available after a gzip member for the end of the file, and
-    * would silently drop the members that have not arrived yet.
+  /** The bytes of a gzip file, with what [[Members]] must know of them: how many were `passed` on,
+    * and the last failure of `in`.
+    *
+    * It says that bytes are available whenever more follow, waiting for them: the `GZIPInputStream`
+    * of Java 21 before 21.0.9, and of Java 22, takes none available after a gzip member for the end
+    * of the file, and would drop the members that have not arrived yet.
     */
-  private final class Ahead(source: InputStream) extends PushbackInputStream(source):
+  private[dumps] final class GzipSource(source: InputStream) extends PushbackInputStream(source):
+    // The state of a stream.
+    // scalafix:off DisableSyntax.var
+    private var count = 0L
+    private var failed = Option.empty[IOException]
+    // scalafix:on DisableSyntax.var
+
+    def passed: Long = count
+
+    def failure: Option[IOException] = failed
+
+    override def read(): Int =
+      val byte = remembered(super.read())
+      if byte >= 0 then count += 1
+      byte
+
+    override def read(into: Array[Byte], from: Int, length: Int): Int =
+      val read = remembered(super.read(into, from, length))
+      if read > 0 then count += read
+      read
+
     override def available(): Int =
-      val next = read()
+      val next = super.read()
       if next < 0 then 0
       else
         unread(next)
         1
+
+    private def remembered(read: => Int): Int =
+      try read
+      catch
+        case e: IOException =>
+          failed = Some(e)
+          throw e
+
+  /** Unpacks all the members of a gzip file. `GZIPInputStream` takes whatever fails while it reads
+    * the header of a later member for the end of the file; here a failure of the source is thrown,
+    * and bytes after the last whole member are a `ZipException`.
+    */
+  private final class Members(source: GzipSource) extends GZIPInputStream(source, BufferSize):
+    // scalafix:off DisableSyntax.var
+    /** What the source had passed on when the inflater was last given bytes. */
+    private var atFill = 0L
+    // scalafix:on DisableSyntax.var
+
+    override protected def fill(): Unit =
+      super.fill()
+      atFill = source.passed
+
+    override def read(into: Array[Byte], from: Int, length: Int): Int =
+      val read = super.read(into, from, length)
+      if read < 0 then requireEnd()
+      read
+
+    /** What follows the packed data of the last member, the bytes that the inflater left and those
+      * read past it, must be the member's trailer alone.
+      */
+    private def requireEnd(): Unit =
+      source.failure.foreach(throw _)
+      if source.passed - atFill + inf.getRemaining > TrailerSize then
+        throw ZipException("bytes after the last member")
 
 /** The tables in a file or a stream of the caller's, as `mysqldump` writes them. */
 object TableFile:
