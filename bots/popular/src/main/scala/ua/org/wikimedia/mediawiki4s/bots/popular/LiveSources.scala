@@ -1,0 +1,154 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular
+
+import java.nio.file.Path
+import java.time.Instant
+import java.util.concurrent.atomic.AtomicInteger
+
+import sttp.client4.Backend
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
+import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, Site, Sites}
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, Http}
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.pageviews.*
+import ua.org.wikimedia.mediawiki4s.session.Credentials
+import ua.org.wikimedia.mediawiki4s.{UserAgent, Wiki}
+
+/** A run's data from the network: the dumps, the REST API and the wikis on `backend`, asked with
+  * `userAgent`, the wiki read as the account of `credentials` when given.
+  */
+final class LiveSources(
+    backend: Backend[Identity],
+    userAgent: UserAgent,
+    credentials: Option[Credentials]
+) extends Sources:
+  import LiveSources.*
+
+  def count(options: Options, tell: Event => Unit): Report =
+    val line = (text: String) => tell(Event.Line(text))
+    val config =
+      BotConfig.forSite(
+        Site.wikimedia(options.wiki, s"https://${options.wiki}.org"),
+        userAgent,
+        line
+      )
+    // Logged in before anything is counted, so a wrong password costs no download.
+    val reading = Sites.reader(credentials, config, backend)
+    try ranked(options, reading, tell)
+    finally reading.close()
+
+  private def ranked(options: Options, reading: ReadingSite, tell: Event => Unit): Report =
+    val line = (text: String) => tell(Event.Line(text))
+    line(readingAs(reading))
+    val http = Http(backend)
+    val dumps = Dumps(http, SliceStore(options.cache), options.connections)
+    val api = PageviewsApi(http)
+    val views = new ViewSource:
+      def allTraffic(title: String): Long =
+        api.article(options.wiki, title, Agent.All, options.from, options.to)
+      def wikiTotal: Long =
+        api.total(options.wiki, Agent.User, options.from, options.to)
+    def counts(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
+      line(s"reading ${files.size.toString} files, ${Dumps.FilesAtOnce.toString} at once")
+      val done = AtomicInteger()
+      dumps.counts(options.wiki, files) { slice =>
+        tell(Event.Counted(slice.file.name, done.incrementAndGet(), files.size))
+        use(slice)
+      }
+    Run(options, counts, views, directory(options, reading.wiki, http, line)).report()
+
+  def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
+    if rows.isEmpty then Map.empty
+    else
+      val language = wiki.takeWhile(_ != '.')
+      val source = WikidataNames(wikimedia(Wikidata, tell), SiteId(wiki), language)
+      val names = DisplayNames.names(rows.map(_.article.title), source, language)
+      rows.map(_.article.pageId).zip(names).toMap
+
+  def cardAssets(cache: Path, tell: Event => Unit): CardAssets =
+    val fetch = HttpFetch(backend, userAgent)
+    val fonts = Fonts.load(cache.resolve(FontsFolder), fetch)
+    val files = Look.All.flatMap(_.logoFiles).distinct
+    val logos = Logos.load(wikimedia(Commons, tell), files, Cards.LogoWidth, fetch)
+    files
+      .filterNot(logos.contains)
+      .foreach(file => tell(Event.Line(s"logo not found on Commons: $file")))
+    CardAssets(fonts, logos)
+
+  private def wikimedia(id: String, tell: Event => Unit): Wiki[Identity] =
+    Wiki(
+      BotConfig.forSite(
+        Site.wikimedia(id, s"https://$id.org"),
+        userAgent,
+        text => tell(Event.Line(text))
+      ),
+      backend
+    )
+
+object LiveSources:
+  private val Commons = "commons.wikimedia"
+  private val Wikidata = "www.wikidata"
+
+  /** The folder of the cache the cards' fonts are kept in. */
+  val FontsFolder: String = "fonts"
+
+  /** What a logged-in reader may ask in one request, said before the reads. */
+  private def readingAs(reading: ReadingSite): String =
+    val limits =
+      if reading.highLimits then "500 titles and 5,000 rows a request"
+      else "50 titles and 500 rows a request"
+    reading.user.fold(s"reading anonymously: $limits")(user => s"reading as ${user.name}: $limits")
+
+  /** The wiki's pages; its redirects from the newest database dump and the recent changes since
+    * (else the wiki's API), kept with their articles under the cache for a day.
+    */
+  private def directory(
+      options: Options,
+      wiki: Wiki[Identity],
+      http: Http,
+      tell: String => Unit
+  ): PageDirectory =
+    val store = RedirectStore(options.cache.resolve(RedirectStore.Folder))
+    val now = () => Instant.now()
+    val read = new PageDirectory:
+      private val directory = WikiPageDirectory(wiki, now)
+      def lookup(ids: Vector[PageId]): Map[PageId, PageNow] = directory.lookup(ids)
+      def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
+        directory.redirectsOf(ids)
+      def redirectTargets(): RedirectTargets =
+        tell("reading the wiki's redirects")
+        val redirects = directory.redirectTargets()
+        tell(s"${redirects.size.toString} redirects")
+        redirects
+      def redirectChangesSince(since: Instant): RedirectChanges =
+        tell(s"reading the changes to redirects since ${since.toString}")
+        directory.redirectChangesSince(since)
+      def resolve(titles: Vector[String]): Map[String, Resolution] =
+        tell(s"resolving ${titles.size.toString} redirect targets")
+        directory.resolve(titles)
+    val tables = DumpTables(DatabaseDumps(http), options.wiki)
+    val mainPage = () => wiki.site.info.general.mainpage
+    CachedDirectory(
+      DumpedRedirects(read, tables, mainPage, now, step => tell(told(step))),
+      store,
+      options.wiki,
+      now
+    )
+
+  private def told(step: RedirectStep): String = step match
+    case RedirectStep.FromDump(run, redirects, pages) =>
+      s"the dump of ${run.toString}: ${redirects.toString} rows of its redirect table, " +
+        s"${pages.toString} of its page table"
+    case RedirectStep.ChangedSince(since, removed, redirects) =>
+      s"since ${since.toString}: ${removed.toString} pages may no longer be redirects, " +
+        s"${redirects.toString} are"
+    case RedirectStep.HiddenChanges(since, entries) =>
+      s"${entries.toString} log entries since ${since.toString} are hidden from this reader; " +
+        "what they changed is left as it was"
+    case RedirectStep.NoDump          => "no dump of the page and redirect tables"
+    case RedirectStep.DumpTooOld(run) =>
+      s"the newest dump of the page and redirect tables, of ${run.toString}, " +
+        "is older than the recent changes"
+    case RedirectStep.DumpUnreadable(why) => s"the dump of the tables was not read: $why"
+    case RedirectStep.ResolvedOffline(offline, asked) =>
+      s"${offline.toString} redirect targets resolved from the dump, ${asked.toString} to ask"

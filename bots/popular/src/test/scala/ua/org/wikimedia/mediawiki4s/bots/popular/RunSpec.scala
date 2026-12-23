@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.{Decision, Review}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.pageviews.{DumpFile, PageTable, PageViews, SliceCounts, Views}
+import ua.org.wikimedia.mediawiki4s.pageviews.Views
 
 class RunSpec extends AnyFlatSpec with Matchers:
 
@@ -28,37 +28,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
     cards = None
   )
 
-  private def counts(file: DumpFile): SliceCounts =
-    val pages = file.name match
-      case "pageviews-202601-user.bz2" =>
-        Vector(
-          PageViews(PageId(1), "One", Views(30, 70)),
-          PageViews(PageId(2), "Two", Views(40, 0))
-        )
-      case "pageviews-20260201-user.bz2" => Vector(PageViews(PageId(2), "Two", Views(5, 0)))
-    SliceCounts("xx.wiki", file, "v", PageTable(pages), 10)
-
-  private def inOrder(files: Vector[DumpFile], use: SliceCounts => Unit): Unit =
-    files.foreach(file => use(counts(file)))
-
-  private object Wiki extends NoRedirectList:
-    def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
-      ids
-        .map(id => id -> PageNow.Current(Article(id, if id == PageId(1) then "One" else "Two")))
-        .toMap
-    def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
-      // "One" also redirects: the stored title of an article renamed since, counted once.
-      ids
-        .filter(_ == PageId(1))
-        .map(id => id -> Vector(RedirectPage(PageId(9), "Uno"), RedirectPage(PageId(10), "One")))
-        .toMap
-
-  private final class Source(total: Long) extends ViewSource:
-    def allTraffic(title: String): Long = Map("One" -> 150L, "Uno" -> 7L, "Two" -> 46L)(title)
-    def wikiTotal: Long = total
-
   private def report(total: Long) =
-    Run(options, inOrder, Source(total), Wiki).report()
+    Run(options, FakeSources.inOrder, FakeSources.views(total), FakeSources.Directory).report()
 
   "report" should "count the spare rows, sum months and days, and count redirects in all traffic" in {
     report(165).ranking.rows shouldBe Vector(

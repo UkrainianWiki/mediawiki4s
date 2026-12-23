@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
-import java.nio.file.Files
+import java.nio.file.{Files, Path}
 import java.time.{Instant, LocalDate}
 import javax.xml.parsers.DocumentBuilderFactory
 
@@ -43,6 +43,16 @@ class CardsSpec extends AnyFlatSpec with Matchers:
   private def names(rows: Int) =
     Vector.tabulate(math.min(rows, CardSvg.DefaultRows))(i => s"Назва ${i + 1}")
 
+  /** The cards rendered, then written to `folder`. */
+  private def written(
+      folder: Path,
+      list: Vector[Ranked],
+      names: Vector[String],
+      barWidth: Option[Int],
+      slots: Int
+  ): Written =
+    Cards.write(folder, Cards.render(list, names, text, Map.empty, fonts, barWidth, slots))
+
   "the cards" should "be drawn as the JDK's layout measures them" in {
     val fonts = TestFonts.require()
     val titles = Vector(
@@ -73,12 +83,11 @@ class CardsSpec extends AnyFlatSpec with Matchers:
 
   "write" should "write the four cards and the sheet" in {
     val folder = Files.createTempDirectory("cards")
-    val written = Cards
-      .write(folder, rows(12), names(12), text, Map.empty, fonts, None, CardSvg.DefaultRows)
-      .files
-    written.map(_.getFileName.toString).toSet shouldBe
+    val files = written(folder, rows(12), names(12), None, CardSvg.DefaultRows).files
+    files shouldBe Cards.files(folder)
+    files.map(_.getFileName.toString).toSet shouldBe
       Set("blue-square.svg", "blue-story.svg", "codex-square.svg", "codex-story.svg", "cards.csv")
-    written.filter(_.toString.endsWith(".svg")).foreach { file =>
+    files.filter(_.toString.endsWith(".svg")).foreach { file =>
       DocumentBuilderFactory.newInstance
         .newDocumentBuilder()
         .parse(ByteArrayInputStream(Files.readAllBytes(file)))
@@ -90,13 +99,13 @@ class CardsSpec extends AnyFlatSpec with Matchers:
 
   it should "write as many rows as the card holds" in {
     val folder = Files.createTempDirectory("cards")
-    Cards.write(folder, rows(12), names(12).take(5), text, Map.empty, fonts, None, 5)
+    written(folder, rows(12), names(12).take(5), None, 5)
     String(Files.readAllBytes(folder.resolve("cards.csv")), UTF_8).split("\r\n").length shouldBe 6
   }
 
   it should "write the rows there are" in {
     val folder = Files.createTempDirectory("cards")
-    Cards.write(folder, rows(3), names(3), text, Map.empty, fonts, Some(500), CardSvg.DefaultRows)
+    written(folder, rows(3), names(3), Some(500), CardSvg.DefaultRows)
     String(Files.readAllBytes(folder.resolve("cards.csv")), UTF_8)
       .split("\r\n")
       .toVector
@@ -106,18 +115,7 @@ class CardsSpec extends AnyFlatSpec with Matchers:
   it should "name the names a card had to cut" in {
     val folder = Files.createTempDirectory("cards")
     val long = "Дуже довга назва " * 10
-    Cards
-      .write(
-        folder,
-        rows(3),
-        Vector(long, "Б", "В"),
-        text,
-        Map.empty,
-        fonts,
-        None,
-        CardSvg.DefaultRows
-      )
-      .cut shouldBe
+    written(folder, rows(3), Vector(long, "Б", "В"), None, CardSvg.DefaultRows).cut shouldBe
       Vector(long)
   }
 
@@ -126,10 +124,24 @@ class CardsSpec extends AnyFlatSpec with Matchers:
     Cards.skipped(rows(1)) shouldBe None
   }
 
-  "write" should "write nothing for an empty list" in {
+  "render" should "draw the four cards and the sheet" in {
+    val rendered =
+      Cards.render(rows(3), names(3), text, Map.empty, fonts, None, CardSvg.DefaultRows)
+    rendered.svgs.map(svg => (svg.look, svg.shape)) shouldBe
+      (for
+        look <- Look.All
+        shape <- Shape.values.toVector
+      yield (look, shape))
+    rendered.svgs.foreach(svg => svg.svg should startWith("<svg"))
+    rendered.sheet should include("Назва 1")
+    rendered.cut shouldBe empty
+  }
+
+  it should "render nothing for an empty list, and write nothing of it" in {
     val folder = Files.createTempDirectory("cards")
-    Cards
-      .write(folder, rows(0), Vector.empty, text, Map.empty, fonts, None, CardSvg.DefaultRows)
-      .files shouldBe empty
+    val rendered =
+      Cards.render(rows(0), Vector.empty, text, Map.empty, fonts, None, CardSvg.DefaultRows)
+    rendered shouldBe Rendered(Vector.empty, "", Vector.empty)
+    Cards.write(folder, rendered).files shouldBe empty
     Files.list(folder).count shouldBe 0
   }

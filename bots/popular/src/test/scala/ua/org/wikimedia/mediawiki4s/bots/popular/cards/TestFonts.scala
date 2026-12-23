@@ -7,7 +7,7 @@ import org.apache.pdfbox.io.RandomAccessReadBuffer
 import org.scalatest.Assertions
 import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.popular.Main
+import ua.org.wikimedia.mediawiki4s.bots.popular.LiveSources
 import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 
 /** The six pinned fonts as the bot loads them: fetched once from their pinned addresses into the
@@ -17,7 +17,7 @@ object TestFonts:
 
   private lazy val pinned: Try[Map[Face, Array[Byte]]] = Try(
     Fonts.load(
-      SliceStore.defaultFolder(sys.env).resolve(Main.FontsFolder),
+      SliceStore.defaultFolder(sys.env).resolve(LiveSources.FontsFolder),
       HttpFetch(DefaultSyncBackend(), UserAgent.Default)
     )
   )

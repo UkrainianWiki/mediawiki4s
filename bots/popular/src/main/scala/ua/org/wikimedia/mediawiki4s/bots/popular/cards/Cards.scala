@@ -17,7 +17,15 @@ final class CardsFailure(message: String, cause: Option[Throwable])
 /** The files written, and the names some card had to cut. */
 final case class Written(files: Vector[Path], cut: Vector[String])
 
-/** Writes a list's first rows as the four cards and the sheet. */
+/** One card drawn: its look, its shape and its SVG. */
+final case class RenderedSvg(look: Look, shape: Shape, svg: String)
+
+/** The cards drawn and not yet written: the four SVGs, the sheet (empty with no SVGs) and the names
+  * some card had to cut.
+  */
+final case class Rendered(svgs: Vector[RenderedSvg], sheet: String, cut: Vector[String])
+
+/** Draws a list's first rows as the four cards and the sheet, and writes them. */
 object Cards:
 
   /** The logos' thumbnails are asked this wide: twice the widest slot. */
@@ -46,12 +54,11 @@ object Cards:
     case failure: CardsFailure => failure.getMessage
     case other                 => SafeError.describe(other)
 
-  /** The files written (none for an empty list) and the names cut on some card. A card holds the
-    * list's first `slots` rows; `names` are their display names, in order; `barWidth` is the
-    * longest bar of the sheet's template, the square card's when `None`.
+  /** The cards of the list's first `slots` rows, drawn but not written, and the names some card had
+    * to cut; nothing for an empty list. `names` are the rows' display names, in order; `barWidth`
+    * is the longest bar of the sheet's template, the square card's when `None`.
     */
-  def write(
-      folder: Path,
+  def render(
       list: Vector[Ranked],
       names: Vector[String],
       text: CardText,
@@ -59,24 +66,20 @@ object Cards:
       fonts: Map[Face, Array[Byte]],
       barWidth: Option[Int],
       slots: Int
-  ): Written =
+  ): Rendered =
     val rows = list
       .take(slots)
       .zip(names)
       .zipWithIndex
       .map { case ((row, name), index) => CardRow(index + 1, name, row.views.total) }
-    if rows.isEmpty then Written(Vector.empty, Vector.empty)
+    if rows.isEmpty then Rendered(Vector.empty, "", Vector.empty)
     else
-      Files.createDirectories(folder)
       val measure = FontMeasure(fonts)
       val card = Card(text, rows, logos, slots)
       val svgs = for
         look <- Look.All
         shape <- Shape.values.toVector
-      yield written(
-        svgFile(folder, look, shape),
-        CardSvg.render(card, look, shape, measure)
-      )
+      yield RenderedSvg(look, shape, CardSvg.render(card, look, shape, measure))
       val square = CardSvg.barArea(Shape.Square)
       val longest = barWidth.getOrElse(math.round(square).toInt)
       val minimums = CardSvg
@@ -87,10 +90,17 @@ object Cards:
         shape <- Shape.values.toVector
         name <- CardSvg.cut(card, look, shape, measure)
       yield name).distinct
-      Written(
-        svgs :+ written(folder.resolve(Sheet), SheetsCsv.render(rows, text, longest, minimums)),
-        cut
-      )
+      Rendered(svgs, SheetsCsv.render(rows, text, longest, minimums), cut)
+
+  /** Writes the rendered cards and the sheet to `folder` ([[files]]); nothing, and no folder, for
+    * cards of an empty list.
+    */
+  def write(folder: Path, rendered: Rendered): Written =
+    if rendered.svgs.isEmpty then Written(Vector.empty, rendered.cut)
+    else
+      Files.createDirectories(folder)
+      val svgs = rendered.svgs.map(svg => written(svgFile(folder, svg.look, svg.shape), svg.svg))
+      Written(svgs :+ written(folder.resolve(Sheet), rendered.sheet), rendered.cut)
 
   private def written(file: Path, content: String): Path =
     val part = Files.createTempFile(file.getParent, file.getFileName.toString, ".part")
