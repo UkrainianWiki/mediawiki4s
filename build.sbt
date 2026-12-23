@@ -388,7 +388,14 @@ lazy val botsChecks = Seq(
 // API explorer with troubleshooting tools; direct style on Wiki[Identity].
 lazy val cli = project
   .in(file("cli"))
-  .dependsOn(core % "compile->compile;test->test", apidocs, extWikibase, extWikimedia)
+  .dependsOn(
+    core % "compile->compile;test->test",
+    apidocs,
+    extWikibase,
+    extWikimedia,
+    tablesCsv,
+    tablesJson
+  )
   .settings(
     compatSettings,
     integrationSettings,
