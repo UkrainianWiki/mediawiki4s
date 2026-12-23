@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.testkit
 import scala.collection.immutable.SortedMap
 
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.session.{Credentials, RateLimit, UserInfo}
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 
@@ -38,7 +38,7 @@ object TestSession:
 
   /** The logged-in user: an administrator with `apihighlimits`. */
   val user: UserInfo = UserInfo(
-    id = 1,
+    id = Some(UserId(1)),
     name = "ExampleAdmin",
     anonymous = false,
     groups = Set("*", "user", "sysop"),
@@ -49,7 +49,7 @@ object TestSession:
   /** A `meta=userinfo` answer that reads back as `user`. */
   def userInfoJson(user: UserInfo = user): String =
     val info = ujson.Obj(
-      "id" -> ujson.Num(user.id.toDouble),
+      "id" -> ujson.Num(user.id.fold(0L)(_.value).toDouble),
       "name" -> user.name,
       "groups" -> ujson.Arr.from(user.groups.toSeq.sorted.map(ujson.Str(_))),
       "rights" -> ujson.Arr.from(user.rights.toSeq.sorted.map(ujson.Str(_))),
@@ -73,7 +73,7 @@ object TestSession:
     val success = ujson.Obj(
       "login" -> ujson.Obj(
         "result" -> "Success",
-        "lguserid" -> ujson.Num(user.id.toDouble),
+        "lguserid" -> ujson.Num(user.id.fold(0L)(_.value).toDouble),
         "lgusername" -> user.name
       )
     )

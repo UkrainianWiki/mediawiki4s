@@ -19,6 +19,7 @@ import ua.org.wikimedia.mediawiki4s.EditTesting.edits
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, Pacing, Pipeline, PipelineTesting}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.UserId
 
 /** Token resolution and the two repairs of `SessionCore.execute`: a new token after `badtoken`, a
   * new login after a failed assertion, each at most once per request. Every case counts what was
@@ -745,7 +746,9 @@ class SessionRepairSpec extends AnyFlatSpec with Matchers:
       "lgtoken" -> "login-2+\\"
     )(Reply.json("""{"login":{"result":"Success","lguserid":2,"lgusername":"ExampleUser"}}""")),
     Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
-      Reply.json(TestSession.userInfoJson(TestSession.user.copy(id = 2, name = "ExampleUser")))
+      Reply.json(
+        TestSession.userInfoJson(TestSession.user.copy(id = Some(UserId(2)), name = "ExampleUser"))
+      )
     )
   )
   private val logoutStep =

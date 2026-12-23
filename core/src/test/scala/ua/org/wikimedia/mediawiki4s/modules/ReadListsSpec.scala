@@ -189,7 +189,14 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
     )
     val info = Wiki(TestWiki.config, backend).call(UserInfo())
     info.anonymous shouldBe true
-    info shouldBe session.UserInfo(0L, "192.0.2.1", true, Set("*"), Set("read", "edit"), Map.empty)
+    info shouldBe session.UserInfo(
+      None,
+      "192.0.2.1",
+      true,
+      Set("*"),
+      Set("read", "edit"),
+      Map.empty
+    )
     UserInfo().request shouldBe session.UserInfo.request
     UserInfo().request.params shouldBe Vector(
       "meta" -> Multi(Seq("userinfo")),
