@@ -79,12 +79,14 @@ object SiteInfo:
       generator = required("generator"),
       caseRule = Namespace.Case.fromWire(required("case")),
       lang = required("lang"),
-      server = str(g, "server"),
-      articlepath = str(g, "articlepath"),
-      scriptpath = str(g, "scriptpath"),
-      wikiid = str(g, "wikiid"),
+      server = required("server"),
+      articlepath = required("articlepath"),
+      scriptpath = required("scriptpath"),
+      wikiid = required("wikiid"),
       maxuploadsize = long(g, "maxuploadsize"),
-      minuploadchunksize = long(g, "minuploadchunksize")
+      minuploadchunksize = long(g, "minuploadchunksize").getOrElse(
+        throw IllegalArgumentException("siteinfo general: 'minuploadchunksize' is missing")
+      )
     )
 
   private def readNamespace(n: ujson.Obj): Namespace =

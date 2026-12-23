@@ -20,12 +20,12 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
       generator = "MediaWiki 1.43.0",
       caseRule = FirstLetter,
       lang = "uk",
-      server = None,
-      articlepath = None,
-      scriptpath = None,
-      wikiid = None,
+      server = "https://example.org",
+      articlepath = "/wiki/$1",
+      scriptpath = "/w",
+      wikiid = "examplewiki",
       maxuploadsize = None,
-      minuploadchunksize = None
+      minuploadchunksize = 1024L
     ),
     Vector(
       ns(-1, "Спеціальна", Some("Special"), FirstLetter),
