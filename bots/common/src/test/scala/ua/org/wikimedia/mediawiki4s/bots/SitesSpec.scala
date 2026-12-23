@@ -7,6 +7,7 @@ import scala.concurrent.duration.*
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 import ua.org.wikimedia.mediawiki4s.testkit.{
   Reply,
@@ -88,7 +89,7 @@ class SitesSpec extends AnyFlatSpec with Matchers:
   )
 
   it should "refuse a writer that logs in as another account and log out the sessions it opened" in {
-    val other = fast.copy(id = 7, name = "ExampleOther")
+    val other = fast.copy(id = Some(UserId(7)), name = "ExampleOther")
     val backend = ScriptedBackend.sync(
       (TestSession.login(fast) ++ TestSession.login(fast) ++ TestSession.login(other) ++
         logout("ExampleOther") ++ logout() ++ logout())*

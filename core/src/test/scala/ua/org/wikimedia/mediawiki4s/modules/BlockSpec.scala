@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.model.BlockResult
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.id.UserId
 
 class BlockSpec extends AnyFlatSpec with Matchers:
 
@@ -82,13 +83,24 @@ class BlockSpec extends AnyFlatSpec with Matchers:
 
   it should "read the ids, the expiry and the hidden flag, not the name or reason" in {
     run(Reply.fixture("/oversight", "block-ok")) shouldBe
-      BlockResult.Blocked(Some(1003L), Some(5L), "infinite", false)
+      BlockResult.Blocked(Some(UserId(1003)), Some(5L), "infinite", false)
     run(Reply.fixture("/oversight", "block-hidden")) shouldBe
-      BlockResult.Blocked(Some(1003L), Some(5L), "infinite", true)
+      BlockResult.Blocked(Some(UserId(1003)), Some(5L), "infinite", true)
     run(
       Reply.json("""{"block":{"user":"ExampleVandal","userID":0,"expiry":"","id":""}}""")
     ) shouldBe
       BlockResult.Blocked(None, None, "", false)
+  }
+
+  it should "read a userID of 0, \"\" or none as no user id, and a number or string as one" in {
+    def userId(field: String) =
+      run(Reply.json(s"""{"block":{$field"expiry":"infinite"}}""")) match
+        case BlockResult.Blocked(id, _, _, _) => id
+        case other                            => fail(s"not blocked: $other")
+    for field <- Seq(""""userID":0,""", """"userID":"",""", "") do
+      withClue(field)(userId(field) shouldBe None)
+    for field <- Seq(""""userID":1003,""", """"userID":"1003",""") do
+      withClue(field)(userId(field) shouldBe Some(UserId(1003)))
   }
 
   it should "map its error codes, keeping the API error as the cause" in {

@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.{ActiveUser, UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.record.AccountRecord
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 
 class UserModulesSpec extends AnyFlatSpec with Matchers:
 
@@ -60,9 +60,9 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     val result = wiki.pager(Users.byNames(lookupNames, fields)).all
     val found = result.collect { case UserLookup.Found(row) => row }
     found.map(r => (r.userid, r.name, r.editcount, r.groups, r.block)) shouldBe Vector(
-      (1001L, "ExampleUser", 42L, standard, None),
+      (UserId(1001), "ExampleUser", 42L, standard, None),
       (
-        1003L,
+        UserId(1003),
         "ExampleBlocked",
         3L,
         standard,
@@ -81,7 +81,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     )
     result should contain(UserLookup.MissingName("NoSuchUser"))
     result should contain(UserLookup.Invalid("<bad>"))
-    result should contain(UserLookup.MissingId(999999999L))
+    result should contain(UserLookup.MissingId(UserId(999999999)))
     result should have size 5
     backend.assertExhausted()
   }
@@ -92,7 +92,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     val first = decoded.collect { case UserLookup.Found(r) => r }.head
     (first.userid, first.name, first.editcount, first.registration, first.rights) shouldBe
       (
-        1001L,
+        UserId(1001),
         "ExampleUser",
         42L,
         Some(Instant.parse("2020-01-02T03:04:05Z")),
@@ -109,7 +109,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       )
     )
     decoded.collect { case UserLookup.Found(r) => (r.userid, r.registration) } shouldBe
-      Vector((1002L, None))
+      Vector((UserId(1002), None))
   }
 
   it should "send no usprop for the default selection" in {
@@ -166,7 +166,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
     val rows = decoded.collect { case UserLookup.Found(row) => row }
     Users.toRecord(rows.head) shouldBe AccountRecord(
       "ExampleUser",
-      Some(1001L),
+      Some(UserId(1001)),
       None,
       Some(Instant.parse("2020-01-02T03:04:05Z")),
       Some(42L)
@@ -183,7 +183,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       )
       .collect { case UserLookup.Found(row) => row }
     Users.toRecord(rows.head) shouldBe
-      AccountRecord("ExampleBot", Some(1002L), None, None, Some(7L))
+      AccountRecord("ExampleBot", Some(UserId(1002)), None, None, Some(7L))
   }
 
   it should "not accept a row of another selection" in {
@@ -202,7 +202,10 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       .pager(AllUsers())
       .step(None)
       .items
-      .map(r => (r.userid, r.name)) shouldBe Vector((1001L, "ExampleUser"), (1002L, "ExampleBot"))
+      .map(r => (r.userid, r.name)) shouldBe Vector(
+      (UserId(1001), "ExampleUser"),
+      (UserId(1002), "ExampleBot")
+    )
     plain.assertExhausted()
 
     val full = ScriptedBackend.sync(
@@ -456,7 +459,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
       (r.userid, r.user, r.pageid, r.revid, r.parentid, r.ns, r.title, r.timestamp)
     ) shouldBe Vector(
       (
-        Some(1001L),
+        Some(UserId(1001)),
         "ExampleUser",
         PageId(101),
         RevisionId(5002),
@@ -466,7 +469,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         timestamp
       ),
       (
-        Some(1001L),
+        Some(UserId(1001)),
         "ExampleUser",
         PageId(102),
         RevisionId(5001),
@@ -528,7 +531,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         )
       )
       .map(r => (r.userid, r.user)) shouldBe
-      Vector((None, "192.0.2.1"), (Some(1001L), "ExampleUser"))
+      Vector((None, "192.0.2.1"), (Some(UserId(1001)), "ExampleUser"))
   }
 
   it should "read a hidden comment as None and keep the rest" in {
@@ -540,7 +543,7 @@ class UserModulesSpec extends AnyFlatSpec with Matchers:
         )
       )
       .map(r => (r.userid, r.user, r.comment, r.commenthidden)) shouldBe
-      Vector((Some(1001L), "ExampleUser", None, true))
+      Vector((Some(UserId(1001)), "ExampleUser", None, true))
   }
 
   it should "read a size the wiki does not have as None, and a flag it leaves out as false" in {

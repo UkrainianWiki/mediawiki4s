@@ -15,10 +15,10 @@ private[mediawiki4s] object WhoAmI:
   /** [[lines]] laid out to `Io.DefaultWidth`. */
   def lines(info: UserInfo): Vector[String] = lines(info, Io.DefaultWidth)
 
-  /** The account's name, id, whether it is anonymous, its groups and rights (sorted, wrapped to
-    * `width`, the following lines under the first), its rate limits (`{action}: {group}
-    * {hits}/{seconds}s`, one a line, sorted) and whether it has the high limits (`apihighlimits`:
-    * `yes (500)`, else `no (50)`).
+  /** The account's name, id (`none` for an anonymous session), whether it is anonymous, its groups
+    * and rights (sorted, wrapped to `width`, the following lines under the first), its rate limits
+    * (`{action}: {group} {hits}/{seconds}s`, one a line, sorted) and whether it has the high limits
+    * (`apihighlimits`: `yes (500)`, else `no (50)`).
     */
   def lines(info: UserInfo, width: Int): Vector[String] =
     val limits = for
@@ -28,7 +28,7 @@ private[mediawiki4s] object WhoAmI:
     val high = info.multiValueLimit == UserInfo.HighMultiValueLimit
     Vector(
       field("name", Vector(info.name)),
-      field("id", Vector(info.id.toString)),
+      field("id", Vector(info.id.fold(NoneText)(_.value.toString))),
       field("anonymous", Vector(if info.anonymous then Yes else No)),
       listed("groups", info.groups, width),
       listed("rights", info.rights, width),

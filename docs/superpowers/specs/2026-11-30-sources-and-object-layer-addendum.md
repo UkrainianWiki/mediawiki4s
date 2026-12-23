@@ -144,7 +144,7 @@ The revised records (they replace the first version in the design's "Shared mode
 ```scala
 package ua.org.wikimedia.mediawiki4s.record
 
-import ua.org.wikimedia.mediawiki4s.id.PageId   // the opaque page id (opaque-ids design, step 1)
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}   // opaque ids (opaque-ids design)
 
 /** A SHA-1 held as 40 lower-case hexadecimal characters, whatever the source's encoding. */
 opaque type Sha1 = String
@@ -156,8 +156,8 @@ object Sha1:
     def base36: String                            // 31 characters, zero-padded
 
 enum Contributor:
-  case Named(id: Long, name: String)
-  case Temporary(id: Long, name: String)          // registered, not named
+  case Named(id: UserId, name: String)
+  case Temporary(id: UserId, name: String)         // registered, not named
   case Ip(address: String)
   case Unregistered(name: String)                 // no account id and not an IP address
   case Hidden

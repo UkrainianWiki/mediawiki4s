@@ -11,9 +11,11 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.imageinfo.{ExtMetadataValue, MetadataItem}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, PropModule, QueryTestKit, RowOf}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
+import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.title.Title
 import upickle.default.read
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 
 class ImageInfoSpec extends AnyFlatSpec with Matchers:
 
@@ -135,7 +137,15 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
   it should "read numeric fields" in {
     val i = first(ImageInfo.userid ++ ImageInfo.bitdepth ++ ImageInfo.size, "bitdepth|size|userid")
     (i.userid, i.bitdepth, i.bytes, i.width, i.height) shouldBe
-      (Some(54321L), Some(8), Some(46928L), Some(255), Some(320))
+      (Some(UserId(54321)), Some(8), Some(46928L), Some(255), Some(320))
+  }
+
+  it should "still record a userid of 0 as an unregistered uploader" in {
+    val row = ImageInfo.recordFields.decode(
+      ujson.read("""{"user":"ImportedName","userid":0}""").obj
+    )
+    ImageInfo.toRecord(Title(6, "Example.png"), row).contributor shouldBe
+      Some(Contributor.Unregistered("ImportedName"))
   }
 
   it should "read an anonymous uploader's userid 0 as None" in {
@@ -146,7 +156,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     wiki(backend).query.titles(Seq("File:Anon.jpg")).prop(module).pages.all match
       case Vector(Found(_, _, _, p, _)) =>
         p.imageinfo.map(i => (i.user, i.userid)) shouldBe
-          Vector((Some("192.0.2.1"), None), (Some("ExampleUploader"), Some(54321L)))
+          Vector((Some("192.0.2.1"), None), (Some("ExampleUploader"), Some(UserId(54321))))
       case other => fail(s"not one found file: $other")
     backend.assertExhausted()
   }
@@ -264,7 +274,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       every.Row =:= (
           timestamp: Option[Instant],
           user: Option[String],
-          userid: Option[Long],
+          userid: Option[UserId],
           comment: Option[String],
           parsedcomment: Option[String],
           canonicaltitle: Option[String],

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.model.BlockResult
 
 /** The parameters of `action=block`, generated from the snapshot, in the order they were set. The
@@ -24,7 +25,7 @@ object Block:
         else
           val block = response.body("block")
           BlockResult.Blocked(
-            id(block, "userID"),
+            id(block, "userID").map(UserId(_)),
             id(block, "id"),
             block.obj.get("expiry").flatMap(_.strOpt).getOrElse(""),
             block.obj.get("hidename").exists(_.boolOpt.contains(true))

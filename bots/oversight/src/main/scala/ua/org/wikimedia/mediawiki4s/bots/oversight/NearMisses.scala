@@ -47,7 +47,7 @@ private[oversight] final class NearMissReader(
     seen.note(s"log:${l.logId}", meta, l.comment.toVector ++ l.title ++ l.user ++ l.params)
 
   private def change(c: Change): Unit =
-    val key = c.revId.map(id => s"rev:$id") orElse c.logId.map(id => s"log:$id") getOrElse
+    val key = c.revId.map(id => s"rev:${id.value}") orElse c.logId.map(id => s"log:$id") getOrElse
       s"row:${c.timestamp.toString}:${c.title}"
     seen.note(key, meta, c.comment.toVector ++ c.user ++ c.logParams :+ c.title)
 

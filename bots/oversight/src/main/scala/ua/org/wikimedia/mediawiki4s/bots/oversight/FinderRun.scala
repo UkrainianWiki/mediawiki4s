@@ -249,7 +249,7 @@ private[oversight] final class FinderRun(
           case Some(_) =>
             // The diffs said it carries, its text says it does not: the text decides.
             val corrected = findings.flatMap { f =>
-              if f.item.kind != Kind.Revision || f.item.id != cur.revId then Some(f)
+              if !Kind.refine(Kind.Revision, f.item).exists(_.id == cur.revId) then Some(f)
               else Option.when(f.parts != Set(Part.Text))(f.copy(parts = f.parts - Part.Text))
             }
             PageResult(corrected, unreadable, None)

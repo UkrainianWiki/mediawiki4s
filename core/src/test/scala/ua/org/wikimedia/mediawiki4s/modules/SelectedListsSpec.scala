@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, PagedCall}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
@@ -49,7 +49,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     (first.ns, first.title, first.logtype, first.action) shouldBe
       (Some(0), Some("Example page"), "move", "move")
     (first.user, first.userid, first.anon, first.temp) shouldBe
-      (Some("ExampleUser"), Some(1001L), false, false)
+      (Some("ExampleUser"), Some(UserId(1001)), false, false)
     (first.timestamp, first.comment, first.parsedcomment, first.tags) shouldBe
       (at(5), Some("Example move"), Some("Example move"), Vector.empty)
     first.params.map(_("target_title").str) shouldBe Some("Example page two")
@@ -176,7 +176,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
       Some(RevisionId(5001))
     )
     (edit.user, edit.userid, edit.anon, edit.temp) shouldBe
-      (Some("ExampleUser"), Some(1001L), false, false)
+      (Some("ExampleUser"), Some(UserId(1001)), false, false)
     (edit.bot, edit.newpage, edit.minor, edit.oldlen, edit.newlen) shouldBe
       (false, false, true, 20L, 120L)
     (edit.timestamp, edit.comment, edit.parsedcomment, edit.redirect, edit.tags) shouldBe

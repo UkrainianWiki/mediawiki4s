@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
@@ -55,8 +55,8 @@ object Revisions:
 
   val user: Fields["user" *: EmptyTuple, Option[String] *: EmptyTuple] = optional[String]("user")
 
-  val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId[Long]("userid")
+  val userid: Fields["userid" *: EmptyTuple, Option[UserId] *: EmptyTuple] =
+    optionalId[UserId]("userid")
 
   /** true when the server reports user id 0: an IP address or a name without a local account. */
   val unregistered: Fields["unregistered" *: EmptyTuple, Boolean *: EmptyTuple] =
@@ -146,7 +146,7 @@ object Revisions:
     "revid" *: "parentid" *: "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *:
       "anon" *: "temp" *: "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
       "minor" *: EmptyTuple,
-    RevisionId *: Option[RevisionId] *: Instant *: Option[String] *: Option[Long] *: Boolean *:
+    RevisionId *: Option[RevisionId] *: Instant *: Option[String] *: Option[UserId] *: Boolean *:
       Boolean *: Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *:
       Boolean *: Boolean *: EmptyTuple
   ] =
@@ -158,7 +158,7 @@ object Revisions:
     "revid" *: "parentid" *: "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *:
       "anon" *: "temp" *: "comment" *: "commenthidden" *: "bytes" *: "sha1" *: "sha1hidden" *:
       "minor" *: "content" *: "slots" *: EmptyTuple,
-    RevisionId *: Option[RevisionId] *: Instant *: Option[String] *: Option[Long] *: Boolean *:
+    RevisionId *: Option[RevisionId] *: Instant *: Option[String] *: Option[UserId] *: Boolean *:
       Boolean *: Boolean *: Boolean *: Option[String] *: Boolean *: Long *: Option[String] *:
       Boolean *: Boolean *: Option[String] *: Map[String, RevisionSlot] *: EmptyTuple
   ] =
@@ -401,12 +401,12 @@ object Revisions:
       )
     )
 
-  /** The contributor of a revision or an upload (`ImageInfo` uses it too); `unregistered` restores
-    * the id 0 that `userid` reads as `None`.
+  /** The contributor of a revision or an upload (`ImageInfo` uses it too); `unregistered` tells the
+    * id 0, which `userid` reads as `None`, from an absent id.
     */
   private[modules] def contributorOf(
       user: Option[String],
-      userid: Option[Long],
+      userid: Option[UserId],
       unregistered: Boolean,
       userhidden: Boolean,
       anon: Boolean,
@@ -414,7 +414,8 @@ object Revisions:
   ): Option[Contributor] =
     Contributor.from(
       user,
-      userid.orElse(if unregistered then Some(0L) else None),
+      userid,
+      unregistered = unregistered,
       hidden = userhidden,
       anonymous = anon,
       temporary = temp

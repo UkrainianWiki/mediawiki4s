@@ -8,7 +8,7 @@ import java.time.Instant
 import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 
 /** A write the fake received, whatever its outcome. */
 enum FakeWrite:
@@ -54,7 +54,7 @@ final class FakeSite(val site: Site):
       val page: Option[PageId] = None
   )
   private final class UserRec(
-      val id: Long,
+      val id: UserId,
       var editCount: Long,
       var blocked: Boolean,
       var stopped: Boolean,
@@ -262,7 +262,7 @@ final class FakeSite(val site: Site):
     (if writesFrom.isAfter(latest) then writesFrom else latest).plusSeconds(1)
   private def newUser(count: Long): UserRec =
     nextUser += 1
-    UserRec(nextUser - 1, count, blocked = false, stopped = false)
+    UserRec(UserId(nextUser - 1), count, blocked = false, stopped = false)
 
   private def addRev(
       pid: PageId,
@@ -341,7 +341,7 @@ final class FakeSite(val site: Site):
     def operator: UserInfo =
       count("operator")
       UserInfo(
-        if anonymous then 0L else 1L,
+        Option.when(!anonymous)(UserId(1)),
         if anonymous then "192.0.2.1" else OperatorName,
         anonymous,
         if anonymous || !rights("suppressrevision") then Set.empty else Set("suppress"),

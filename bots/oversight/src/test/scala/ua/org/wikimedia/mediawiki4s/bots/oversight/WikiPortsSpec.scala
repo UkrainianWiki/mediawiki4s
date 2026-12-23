@@ -8,7 +8,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 
 /** The ports over the library, each method scripted with the exact parameters it sends. Every
   * answer is hand-built with synthetic data.
@@ -72,7 +72,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"users":[{"name":"ExampleVandal","missing":true}]}}"""
       )
     ) { r => (r.account(Vandal), r.account(Vandal)) } shouldBe
-      ((Some(LocalAccount(9, 12, blocked = true, stopped = true)), None))
+      ((Some(LocalAccount(UserId(9), 12, blocked = true, stopped = true)), None))
   }
 
   it should "read a partial or a finite block as a block that does not stop the account" in {
@@ -84,8 +84,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           |"editcount":12}]}}""".stripMargin
       )
     ) { r => Vector.fill(3)(r.account(Vandal)) } shouldBe
-      Vector.fill(2)(Some(LocalAccount(9, 12, blocked = true, stopped = false))) :+
-      Some(LocalAccount(9, 12, blocked = false, stopped = false))
+      Vector.fill(2)(Some(LocalAccount(UserId(9), 12, blocked = true, stopped = false))) :+
+      Some(LocalAccount(UserId(9), 12, blocked = false, stopped = false))
   }
 
   "WikiSiteReader.contributions" should "read the account's edits oldest first, hidden parts flagged" in {
