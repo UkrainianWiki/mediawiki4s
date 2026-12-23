@@ -21,8 +21,9 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       |  {"name": "page_id", "type": "integer"}, {"name": "page_title", "type": "binary"}]}]""".stripMargin
 
   private val Created = create("el_from", "el_title", "el_type")
-  private val Names = "ex_links\tExLinksTable\texlinkstable"
-  private val Columns = "ex_links.el_from\t-\t-\tpage.page_id\t-\nex_links.el_title\t-\ttext\t-\t''"
+  private val Names = "ex_links\tExLinksTable"
+  private val Columns =
+    "ex_links.el_from\t-\t-\tpage.page_id\t-\t-\nex_links.el_title\t-\ttext\t-\t''\tMay be cut."
 
   private def create(columns: String*): String =
     columns
@@ -34,7 +35,7 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val root = temp.create("tables")
     Files.createDirectory(root.resolve("schemas"))
     Files.createDirectory(root.resolve("created"))
-    Files.writeString(root.resolve("published.tsv"), "ex_links\txxwiki\t20261201\n")
+    Files.writeString(root.resolve("published.tsv"), "ex_links\txxwiki\t20261201\texlinkstable\n")
     Files.writeString(root.resolve("schemas/core.json"), schema)
     Files.writeString(root.resolve("created/ex_links.sql"), created)
     root
@@ -59,7 +60,10 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "refuse a published table that no schema file, or two of them, describe" in {
-    refusal(TableSchema.read(folder("[]", Created))) should include("ex_links")
+    refusal(TableSchema.read(folder("[]", Created))) should
+      (include("ex_links") and include("snapshots/tables/sources.tsv") and include(
+        "snapshotTables"
+      ))
 
     val twice = folder(Schema, Created)
     Files.writeString(twice.resolve("schemas/extra.json"), Schema)
@@ -117,11 +121,11 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   "TableNotes" should "give each table's names and each column's note" in {
     val notes = TableNotes.parse(Names, Columns, "")
     notes.className("ex_links") shouldBe "ExLinksTable"
-    notes.job("ex_links") shouldBe "exlinkstable"
     notes.column("ex_links", "el_from") shouldBe
-      ColumnNote(None, None, Some("page.page_id"), None)
-    notes.column("ex_links", "el_title") shouldBe ColumnNote(None, Some("text"), None, Some("''"))
-    notes.column("ex_links", "el_type") shouldBe ColumnNote(None, None, None, None)
+      ColumnNote(None, None, Some("page.page_id"), None, None)
+    notes.column("ex_links", "el_title") shouldBe
+      ColumnNote(None, Some("text"), None, Some("''"), Some("May be cut."))
+    notes.column("ex_links", "el_type") shouldBe ColumnNote(None, None, None, None, None)
     notes.differences shouldBe empty
     noException should be thrownBy check(notes, folder(Schema, Created))
   }
@@ -133,29 +137,29 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "refuse a note on a column that does not exist" in {
-    val notes = TableNotes.parse(Names, s"$Columns\nex_links.el_zone\t-\ttext\t-\t-", "")
+    val notes = TableNotes.parse(Names, s"$Columns\nex_links.el_zone\t-\ttext\t-\t-\t-", "")
     refusal(check(notes, folder(Schema, Created))) should
       (include("table-columns.tsv") and include("ex_links.el_zone"))
   }
 
   it should "refuse a published table without a name line, and a name of another table" in {
     refusal(check(TableNotes.parse("", Columns, ""), folder(Schema, Created))) should
-      (include("table-names.tsv") and include("ex_links"))
+      (include("codegen/src/main/resources/table-names.tsv") and include("ex_links"))
     refusal(TableNotes.parse("", "", "").className("ex_links")) should include("ex_links")
-    val other = TableNotes.parse(s"$Names\ngone\tGoneTable\tgonetable", Columns, "")
+    val other = TableNotes.parse(s"$Names\ngone\tGoneTable", Columns, "")
     refusal(check(other, folder(Schema, Created))) should
       (include("table-names.tsv") and include("gone"))
   }
 
   it should "refuse a kind or a none value that does not suit the column's type" in {
     for line <- Seq(
-        "ex_links.el_from\t-\ttext\t-\t-",
-        "ex_links.el_from\t-\tboolean\t-\t-",
-        "ex_links.el_from\t-\t-\t-\t''",
-        "ex_links.el_type\t-\tnamespace\t-\t-"
+        "ex_links.el_from\t-\ttext\t-\t-\t-",
+        "ex_links.el_from\t-\tboolean\t-\t-\t-",
+        "ex_links.el_from\t-\t-\t-\t''\t-",
+        "ex_links.el_type\t-\tnamespace\t-\t-\t-"
       )
     do
-      val rest = "ex_links.el_title\t-\ttext\t-\t-"
+      val rest = "ex_links.el_title\t-\ttext\t-\t-\t-"
       val notes = TableNotes.parse(Names, Vector(line, rest).sorted.mkString("\n"), "")
       refusal(check(notes, folder(Schema, Created))) should include(line.takeWhile(_ != '\t'))
   }
@@ -164,7 +168,7 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val mistyped = TableNotes.parse(Names, Columns.replace("page.page_id", "page.page_di"), "")
     refusal(check(mistyped, folder(Schema, Created))) should
       (include("table-columns.tsv") and include("ex_links.el_from") and include("page.page_di"))
-    val ofText = TableNotes.parse(Names, "ex_links.el_title\t-\ttext\tpage.page_id\t-", "")
+    val ofText = TableNotes.parse(Names, "ex_links.el_title\t-\ttext\tpage.page_id\t-\t-", "")
     refusal(check(ofText, folder(Schema, Created))) should
       (include("table-columns.tsv") and include("ex_links.el_title"))
   }
@@ -188,7 +192,8 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   it should "refuse a difference that is not listed" in {
     val notes = TableNotes.parse(Names, Columns, "")
     refusal(check(notes, folder(Schema, create("el_from", "el_title")))) should
-      (include("table-differences.tsv") and include("ex_links.el_type"))
+      (include("codegen/src/main/resources/table-differences.tsv") and
+        include("ex_links.el_type") and include("reason"))
     refusal(
       check(notes, folder(Schema, create("el_from", "el_title", "el_type", "el_old")))
     ) should (include("table-differences.tsv") and include("ex_links.el_old"))
@@ -221,19 +226,21 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     def differences(text: String) = refusal(TableNotes.parse("", "", text))
 
     for bad <- Seq(
-        "ex_links\texLinksTable\texlinkstable",
-        "ex_links\tOtherTable\texlinkstable",
-        "ex_links\tExLinksTable\texlinks",
-        "ex_links\tExLinksTable"
+        "ex_links\texLinksTable",
+        "ex_links\tOtherTable",
+        "ex_links\tExLinksTable\texlinkstable",
+        "ex_links"
       )
     do names(s"# c\n$bad") should (include("table-names.tsv") and include("line 2"))
     for bad <- Seq(
-        "el_from\t-\t-\tpage.page_id\t-",
-        "ex_links.el_from\tFrom\t-\t-\t-",
-        "ex_links.el_from\t-\tnumber\t-\t-",
-        "ex_links.el_from\t-\t-\tpage\t-",
-        "ex_links.el_from\t-\t-\t-\tnone",
-        "ex_links.el_from\t-\t-\t-\t-"
+        "el_from\t-\t-\tpage.page_id\t-\t-",
+        "ex_links.el_from\tFrom\t-\t-\t-\t-",
+        "ex_links.el_from\t-\tnumber\t-\t-\t-",
+        "ex_links.el_from\t-\t-\tpage\t-\t-",
+        "ex_links.el_from\t-\t-\t-\tnone\t-",
+        "ex_links.el_from\t-\t-\t-\t-\t-",
+        "ex_links.el_from\t-\t-\tpage.page_id\t-",
+        "ex_links.el_from\t-\t-\tpage.page_id\t-\tno sentence"
       )
     do columns(s"# c\n$bad") should (include("table-columns.tsv") and include("line 2"))
     differences("# c\nex_links.el_old\tgone\tan old one") should
@@ -241,9 +248,9 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "refuse two lines for one table or column" in {
-    val twoNames = s"$Names\nex_links\tExLinksTable\tzlinkstable"
+    val twoNames = s"$Names\nex_links\tExLinksTable2"
     refusal(TableNotes.parse(twoNames, "", "")) should include("line 2")
-    val twoColumns = "ex_links.el_title\t-\tbytes\t-\t-\nex_links.el_title\t-\ttext\t-\t-"
+    val twoColumns = "ex_links.el_title\t-\tbytes\t-\t-\t-\nex_links.el_title\t-\ttext\t-\t-\t-"
     refusal(TableNotes.parse("", twoColumns, "")) should include("line 2")
   }
 

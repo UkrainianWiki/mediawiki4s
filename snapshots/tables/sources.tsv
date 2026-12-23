@@ -1,12 +1,14 @@
-# The schema files of the published dump tables, each copied to schemas/{file}.json from GitHub: file, repository, commit, path.
+# The schema files of the published dump tables, each copied to schemas/{file}.json from GitHub: file, repository, commit, path, licence.
 # To refresh them, set each commit to the head of its repository's master branch and run `sbt snapshotTables`.
-babel	wikimedia/mediawiki-extensions-Babel	103cd18c5a417c2226d430bc45567084b2cfc5d1	sql/tables.json
-flaggedrevs	wikimedia/mediawiki-extensions-FlaggedRevs	2414b93eac441c9935f20720523901fc9697a540	includes/backend/schema/tables.json
-geodata	wikimedia/mediawiki-extensions-GeoData	99d667490a428609210e671e2673212d9dd16481	sql/tables.json
-globalusage	wikimedia/mediawiki-extensions-GlobalUsage	4739a6a65237a90a7f419292d267e368c1cb992e	sql/tables.json
-mediawiki	wikimedia/mediawiki	240d3c8484795b643111e8bc6b34ab8139d9d7ae	sql/tables.json
-propertysuggester	wikimedia/mediawiki-extensions-PropertySuggester	ff2a753e978b1fb62c98abe2e974fd06e82713a0	sql/tables.json
-wb_changes_subscription	wikimedia/mediawiki-extensions-Wikibase	119418245ca224fcbda48b367a58d75977170f73	repo/sql/abstract/wb_changes_subscription.json
-wb_items_per_site	wikimedia/mediawiki-extensions-Wikibase	119418245ca224fcbda48b367a58d75977170f73	repo/sql/abstract/wb_items_per_site.json
-wb_property_info	wikimedia/mediawiki-extensions-Wikibase	119418245ca224fcbda48b367a58d75977170f73	repo/sql/abstract/wb_property_info.json
-wbc_entity_usage	wikimedia/mediawiki-extensions-Wikibase	119418245ca224fcbda48b367a58d75977170f73	client/sql/abstract/entity_usage.json
+# The licence is the SPDX id that the repository names at that commit. MIT asks that its notice go with a copy: GlobalUsage's is
+# globalusage-licence.txt.
+babel	wikimedia/mediawiki-extensions-Babel	103cd18c5a417c2226d430bc45567084b2cfc5d1	sql/tables.json	GPL-2.0-or-later
+flaggedrevs	wikimedia/mediawiki-extensions-FlaggedRevs	2414b93eac441c9935f20720523901fc9697a540	includes/backend/schema/tables.json	GPL-2.0-or-later
+geodata	wikimedia/mediawiki-extensions-GeoData	99d667490a428609210e671e2673212d9dd16481	sql/tables.json	WTFPL
+globalusage	wikimedia/mediawiki-extensions-GlobalUsage	4739a6a65237a90a7f419292d267e368c1cb992e	sql/tables.json	MIT
+mediawiki	wikimedia/mediawiki	240d3c8484795b643111e8bc6b34ab8139d9d7ae	sql/tables.json	GPL-2.0-or-later
+propertysuggester	wikimedia/mediawiki-extensions-PropertySuggester	ff2a753e978b1fb62c98abe2e974fd06e82713a0	sql/tables.json	GPL-2.0-or-later
+wb_changes_subscription	wikimedia/mediawiki-extensions-Wikibase	119418245ca224fcbda48b367a58d75977170f73	repo/sql/abstract/wb_changes_subscription.json	GPL-2.0-or-later
+wb_items_per_site	wikimedia/mediawiki-extensions-Wikibase	119418245ca224fcbda48b367a58d75977170f73	repo/sql/abstract/wb_items_per_site.json	GPL-2.0-or-later
+wb_property_info	wikimedia/mediawiki-extensions-Wikibase	119418245ca224fcbda48b367a58d75977170f73	repo/sql/abstract/wb_property_info.json	GPL-2.0-or-later
+wbc_entity_usage	wikimedia/mediawiki-extensions-Wikibase	119418245ca224fcbda48b367a58d75977170f73	client/sql/abstract/entity_usage.json	GPL-2.0-or-later

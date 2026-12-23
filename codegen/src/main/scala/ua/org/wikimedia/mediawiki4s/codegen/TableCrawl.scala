@@ -41,23 +41,35 @@ object TableCrawl:
   private val RawFiles = uri"https://raw.githubusercontent.com"
   private val DumpsSite = uri"https://dumps.wikimedia.org"
 
-  /** A line of `sources.tsv`: the recorded copy's name, and the file it is a copy of. */
+  /** A line of `sources.tsv`: the recorded copy's name, and the file it is a copy of. The licence
+    * is checked when the line is read and not used after.
+    */
   private final case class Source(file: String, repository: String, commit: String, path: String):
     def address: Uri = RawFiles.addPath(repository.split('/') ++ (commit +: path.split('/')))
 
   private object Source:
-    val Fields: Int = 4
+    val Fields: Int = 5
 
-  /** A line of `published.tsv`: a table, and the run its `CREATE TABLE` is from. */
-  private final case class Published(table: String, wiki: String, run: String):
-    def line: String = s"$table\t$wiki\t$run"
+  /** A line of `published.tsv`: a table, and the run its `CREATE TABLE` is from.
+    *
+    * @param job
+    *   what the run's status calls the job that writes the table
+    */
+  private[codegen] final case class Published(
+      table: String,
+      wiki: String,
+      run: String,
+      job: String
+  ):
+    def line: String = s"$table\t$wiki\t$run\t$job"
     def address: Uri = DumpsSite.addPath(wiki, run, s"${filePrefix(wiki, run)}$table$FileSuffix")
 
-  private object Published:
-    val Fields: Int = 3
+  private[codegen] object Published:
+    val Fields: Int = 4
     val Head: String =
       "# The tables of the wikis' database dumps, each with the wiki and the run its CREATE " +
-        "TABLE in created/ is from: table, wiki, run.\n" +
+        "TABLE in created/ is from and the name of its job in the run's dumpstatus.json: table, " +
+        "wiki, run, job.\n" +
         "# Written by `sbt snapshotTables`, which keeps the line of a table no wiki publishes " +
         "any more.\n"
 
@@ -77,6 +89,7 @@ object TableCrawl:
 
   /** How the name of a table's job in a run's status ends, and no other job's. */
   private val TableJob = "table"
+  private val Job = s"[a-z0-9]+$TableJob".r
   private val Done = "done"
 
   /** The most of a dump that is unpacked to find its `CREATE TABLE`: 1 MiB. */
@@ -127,29 +140,43 @@ object TableCrawl:
     )
     TablesRecorded(schemas.size, published.size, changes.contains(true))
 
-  /** The names of the tables that `published.tsv` of `directory` lists. */
-  private[codegen] def published(directory: Path): Vector[String] =
-    readPublished(directory).map(_.table)
-
-  /** The wiki that each table of `published.tsv` was recorded from. */
-  private[codegen] def wikis(directory: Path): Map[String, String] =
-    readPublished(directory).map(line => line.table -> line.wiki).toMap
+  /** The names of those of `tables` that a later run of their wiki may lack: a table whose run is
+    * older than the newest recorded of its wiki, or that is the wiki's only one, so that no other
+    * tells whether its run is the newest.
+    */
+  private[codegen] def kept(tables: Vector[Published]): Set[String] =
+    val names =
+      for
+        ofWiki <- tables.groupBy(_.wiki).values
+        newest = ofWiki.map(_.run).max
+        line <- ofWiki
+        if ofWiki.size == 1 || line.run < newest
+      yield line.table
+    names.toSet
 
   private def readSources(directory: Path): Vector[Source] =
     if !Files.isRegularFile(directory.resolve(SourcesFile)) then
       throw CrawlError(s"no snapshots/tables/$SourcesFile")
     val sources = readList(directory, SourcesFile, Source.Fields) {
-      case Vector(file @ Name(), repository @ Repository(), commit @ Commit(), path @ FilePath()) =>
+      case Vector(
+            file @ Name(),
+            repository @ Repository(),
+            commit @ Commit(),
+            path @ FilePath(),
+            licence
+          ) if HelpFilter.compatibleLicence(licence) =>
         Source(file, repository, commit, path)
     }(_.file)
     if sources.isEmpty then throw CrawlError(s"$SourcesFile lists no file")
     sources
 
-  private def readPublished(directory: Path): Vector[Published] =
+  /** The lines of `published.tsv` of `directory`, none without the file. */
+  private[codegen] def readPublished(directory: Path): Vector[Published] =
     if !Files.isRegularFile(directory.resolve(PublishedFile)) then Vector.empty
     else
       readList(directory, PublishedFile, Published.Fields) {
-        case Vector(table @ Name(), wiki @ Name(), run @ Run()) => Published(table, wiki, run)
+        case Vector(table @ Name(), wiki @ Name(), run @ Run(), job @ Job()) =>
+          Published(table, wiki, run, job)
       }(_.table)
 
   /** The entries of a list; a line `read` does not take, or two with one `key`, are refused. */
@@ -211,8 +238,8 @@ object TableCrawl:
         case file if file.startsWith(prefix) && file.endsWith(FileSuffix) =>
           file.stripPrefix(prefix).stripSuffix(FileSuffix)
       } match
-        case Vector(table @ Name()) => Published(table, wiki, run)
-        case _                      => bad(s"the job ${Shown(name)} does not name one table's file")
+        case Vector(table @ Name()) if Job.matches(name) => Published(table, wiki, run, name)
+        case _ => bad(s"the job ${Shown(name)} does not name one table's file")
 
     def isDone(job: ujson.Value): Boolean =
       job.objOpt.flatMap(_.get("status")).flatMap(_.strOpt).contains(Done)

@@ -29,8 +29,8 @@ class TableCrawlSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   private val Dumps = "https://dumps.wikimedia.org"
 
   private val Sources =
-    s"# a comment\ncore\texample/wiki\t$Commit\tsql/tables.json\n" +
-      s"extra\texample/extra\t$Commit\tclient/sql/extra.json\n"
+    s"# a comment\ncore\texample/wiki\t$Commit\tsql/tables.json\tMIT\n" +
+      s"extra\texample/extra\t$Commit\tclient/sql/extra.json\tGPL-2.0-or-later\n"
   private val CoreAddress = s"$Raw/example/wiki/$Commit/sql/tables.json"
   private val ExtraAddress = s"$Raw/example/extra/$Commit/client/sql/extra.json"
 
@@ -131,7 +131,7 @@ class TableCrawlSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     TableCrawl.record(directory, Wikis, Agent, fake.backend)
 
   private def published(directory: Path): Vector[Vector[String]] =
-    TsvFile.entries(Files.readString(directory.resolve("published.tsv")), 3).map(_.fields)
+    TsvFile.entries(Files.readString(directory.resolve("published.tsv")), 4).map(_.fields)
 
   /** Fails with a `CrawlError` that says `parts`, and leaves the folder as it was. */
   private def refused(
@@ -164,9 +164,9 @@ class TableCrawlSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val directory = folder("sources.tsv" -> Sources)
     record(directory, FakeSite(site)) shouldBe TablesRecorded(schemas = 2, tables = 3, true)
     published(directory) shouldBe Vector(
-      Vector("page", "xxwiki", "20261201"),
-      Vector("page_props", "xxwiki", "20261201"),
-      Vector("wb_x", "yywiki", "20261101")
+      Vector("page", "xxwiki", "20261201", "pagetable"),
+      Vector("page_props", "xxwiki", "20261201", "pagepropstable"),
+      Vector("wb_x", "yywiki", "20261101", "wbxtable")
     )
     Files.readString(directory.resolve("published.tsv")) should startWith("# ")
     contents(directory) - "published.tsv" shouldBe Map(
@@ -220,8 +220,8 @@ class TableCrawlSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val fake = FakeSite(pages)
     record(directory, fake)
     published(directory) shouldBe Vector(
-      Vector("page", "xxwiki", "20261101"),
-      Vector("wb_x", "yywiki", "20261101")
+      Vector("page", "xxwiki", "20261101", "pagetable"),
+      Vector("wb_x", "yywiki", "20261101", "wbxtable")
     )
     fake.asked.filter(_.startsWith(s"$Dumps/xxwiki/2026")) shouldBe Vector(
       address("20261220"),
@@ -234,24 +234,42 @@ class TableCrawlSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   it should "keep a listed table that no wiki publishes any more, with its file" in {
     val directory = folder(
       "sources.tsv" -> Sources,
-      "published.tsv" -> "gone\tzzwiki\t20260101\npage\txxwiki\t20260101\n",
+      "published.tsv" ->
+        ("gone\tzzwiki\t20260101\tgoneitemstable\n" +
+          "page\txxwiki\t20260101\toldtable\n"),
       "created/gone.sql" -> "CREATE TABLE as it was\n"
     )
     val fake = FakeSite(site)
     record(directory, fake).tables shouldBe 4
     published(directory).take(2) shouldBe
-      Vector(Vector("gone", "zzwiki", "20260101"), Vector("page", "xxwiki", "20261201"))
+      Vector(
+        Vector("gone", "zzwiki", "20260101", "goneitemstable"),
+        Vector("page", "xxwiki", "20261201", "pagetable")
+      )
     Files.readString(directory.resolve("created/gone.sql")) shouldBe "CREATE TABLE as it was\n"
     fake.asked.filter(_.contains("zzwiki")) shouldBe empty
   }
 
   it should "read the file of a table added by hand from the run its line names" in {
     val directory =
-      folder("sources.tsv" -> Sources, "published.tsv" -> "added\tzzwiki\t20260101\n")
+      folder("sources.tsv" -> Sources, "published.tsv" -> "added\tzzwiki\t20260101\taddedtable\n")
     val address = fileOf("zzwiki", "20260101", "added")
     record(directory, FakeSite(site + (address -> ok(gzip(dump("added"))))))
     Files.readString(directory.resolve("created/added.sql")) shouldBe s"${create("added")}\n"
-    published(directory).head shouldBe Vector("added", "zzwiki", "20260101")
+    published(directory).head shouldBe Vector("added", "zzwiki", "20260101", "addedtable")
+  }
+
+  it should "keep the name a run gives a table's job, which the table does not tell" in {
+    val run = ujson.Obj(
+      "status" -> "done",
+      "files" -> ujson.Obj("xxwiki-20261201-page.sql.gz" -> ujson.Obj())
+    )
+    def named(job: String) = site + (s"$Dumps/xxwiki/20261201/dumpstatus.json" ->
+      ok(ujson.write(ujson.Obj("jobs" -> ujson.Obj(job -> run)))))
+    val directory = folder("sources.tsv" -> Sources)
+    record(directory, FakeSite(named("pagestable")))
+    published(directory).head shouldBe Vector("page", "xxwiki", "20261201", "pagestable")
+    refused(named("page\ttable"))("dumpstatus.json", "job")
   }
 
   it should "remove the recorded files that are no longer listed, and no others" in {
@@ -321,17 +339,50 @@ class TableCrawlSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
       fake.asked shouldBe empty
     bad()("sources.tsv")
     bad("sources.tsv" -> "# nothing\n")("sources.tsv")
-    bad("sources.tsv" -> "core\texample/wiki\tmaster\tsql/tables.json\n")("sources.tsv", "line 1")
-    bad("sources.tsv" -> s"../core\texample/wiki\t$Commit\ta.json\n")("sources.tsv", "line 1")
-    bad("sources.tsv" -> s"core\texample\t$Commit\ta.json\n")("sources.tsv", "line 1")
-    bad("sources.tsv" -> s"core\texample/wiki\t$Commit\t../a.json\n")("sources.tsv", "line 1")
+    bad("sources.tsv" -> "core\texample/wiki\tmaster\tsql/tables.json\tMIT\n")(
+      "sources.tsv",
+      "line 1"
+    )
+    bad("sources.tsv" -> s"../core\texample/wiki\t$Commit\ta.json\tMIT\n")("sources.tsv", "line 1")
+    bad("sources.tsv" -> s"core\texample\t$Commit\ta.json\tMIT\n")("sources.tsv", "line 1")
+    bad("sources.tsv" -> s"core\texample/wiki\t$Commit\t../a.json\tMIT\n")("sources.tsv", "line 1")
+    bad("sources.tsv" -> s"core\texample/wiki\t$Commit\ta.json\n")("sources.tsv", "line 1")
+    bad("sources.tsv" -> s"core\texample/wiki\t$Commit\ta.json\tnone\n")("sources.tsv", "line 1")
     bad("sources.tsv" -> s"core\texample/wiki\t$Commit\n")("sources.tsv", "line 1")
     bad(
       "sources.tsv" ->
-        s"core\texample/wiki\t$Commit\ta.json\ncore\texample/wiki\t$Commit\tb.json\n"
+        s"core\texample/wiki\t$Commit\ta.json\tMIT\ncore\texample/wiki\t$Commit\tb.json\tMIT\n"
     )("sources.tsv", "core")
-    bad("sources.tsv" -> Sources, "published.tsv" -> "page\txxwiki\tlatest\n")("published.tsv")
-    bad("sources.tsv" -> Sources, "published.tsv" -> "../page\txxwiki\t20261201\n")("published.tsv")
+    bad("sources.tsv" -> Sources, "published.tsv" -> "page\txxwiki\tlatest\tpagetable\n")(
+      "published.tsv"
+    )
+    bad("sources.tsv" -> Sources, "published.tsv" -> "page\txxwiki\t20261201\n")("published.tsv")
+    bad("sources.tsv" -> Sources, "published.tsv" -> "page\txxwiki\t20261201\tpage\n")(
+      "published.tsv"
+    )
+    bad("sources.tsv" -> Sources, "published.tsv" -> "../page\txxwiki\t20261201\tpagetable\n")(
+      "published.tsv"
+    )
+  }
+
+  "kept" should "name the tables of an older run and those alone on their wiki" in {
+    def line(table: String, wiki: String, run: String) =
+      TableCrawl.Published(table, wiki, run, s"${table}table")
+    TableCrawl.kept(
+      Vector(
+        line("a", "xxwiki", "20261201"),
+        line("b", "xxwiki", "20261101"),
+        line("c", "xxwiki", "20261201"),
+        line("d", "yywiki", "20261201"),
+        line("e", "zzwiki", "20260901"),
+        line("f", "zzwiki", "20260901")
+      )
+    ) shouldBe Set("b", "d")
+  }
+
+  it should "be true of globalimagelinks alone among the recorded tables" in {
+    val directory = Path.of(getClass.getResource("/tables/published.tsv").toURI).getParent
+    TableCrawl.kept(TableSchema.published(directory)) shouldBe Set("globalimagelinks")
   }
 
   "snapshotTables" should "read the three wikis as the project and print one line" in {

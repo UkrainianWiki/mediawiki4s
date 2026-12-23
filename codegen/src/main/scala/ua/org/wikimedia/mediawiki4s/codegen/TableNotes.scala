@@ -12,12 +12,15 @@ import java.util.Locale
   *   the column whose id it holds, as `table.column`
   * @param none
   *   the value that means none, as a dump writes it: `''` or `0`
+  * @param remark
+  *   what else a reader of the column has to know, in plain sentences
   */
 final case class ColumnNote(
     name: Option[String],
     kind: Option[String],
     refers: Option[String],
-    none: Option[String]
+    none: Option[String],
+    remark: Option[String]
 )
 
 /** How a column of a published table may differ from its schema.
@@ -45,17 +48,15 @@ final case class TableDifference(kind: DifferenceKind, reason: String)
   *   the accepted differences, by `table.column`
   */
 final class TableNotes private (
-    names: Map[String, TableNotes.Names],
+    names: Map[String, String],
     columns: Map[String, ColumnNote],
     val differences: Map[String, TableDifference]
 ):
   import TableNotes.*
 
   /** The name of the object generated for `table`. */
-  def className(table: String): String = namesOf(table).className
-
-  /** The job that writes `table` in a run's status. */
-  def job(table: String): String = namesOf(table).job
+  def className(table: String): String =
+    names.getOrElse(table, throw GenerationError(s"$NamesFile: ${noName(table)}"))
 
   /** What is noted of a column, an empty note when nothing is. */
   def column(table: String, column: String): ColumnNote =
@@ -75,12 +76,12 @@ final class TableNotes private (
       differenceProblems(tables, created)
     if problems.nonEmpty then throw GenerationError(problems.mkString("\n"))
 
-  private def namesOf(table: String): Names =
-    names.getOrElse(table, throw GenerationError(s"$NamesFile: no line for the table $table"))
+  private def noName(table: String): String =
+    s"no line for the published table $table: add one with its class name to $Folder/$NamesFile"
 
   private def nameProblems(tables: Vector[SchemaTable]): Vector[String] =
     val published = tables.map(_.name)
-    val missing = published.filterNot(names.contains).map(t => s"no line for the table $t")
+    val missing = published.filterNot(names.contains).map(noName)
     val unknown =
       names.keys.toVector.sorted.diff(published).map(t => s"$t is not a published table")
     (missing ++ unknown).map(problem => s"$NamesFile: $problem")
@@ -130,7 +131,8 @@ final class TableNotes private (
       .toMap
     val unlisted = found.toVector.sortBy((column, _) => column).collect {
       case (column, kind) if !differences.get(column).exists(_.kind == kind) =>
-        s"$column: '${kind.text}', which no line says"
+        s"$column: '${kind.text}', which no line says: add one with the reason to " +
+          s"$Folder/$DifferencesFile"
     }
     val gone = differences.toVector.sortBy((column, _) => column).collect {
       case (column, listed) if !found.get(column).contains(listed.kind) =>
@@ -156,13 +158,14 @@ final class TableNotes private (
 
 object TableNotes:
 
+  private val Folder = "codegen/src/main/resources"
   private val NamesFile = "table-names.tsv"
   private val ColumnsFile = "table-columns.tsv"
   private val DifferencesFile = "table-differences.tsv"
 
   /** The fields of a line of each file. */
-  private val NamesFields = 3
-  private val ColumnsFields = 5
+  private val NamesFields = 2
+  private val ColumnsFields = 6
   private val DifferencesFields = 3
 
   private val Text = "text"
@@ -185,15 +188,12 @@ object TableNotes:
   private val NoneValues: Map[String, Set[String]] =
     Map("''" -> TextTypes, "0" -> WholeNumbers)
 
-  private val NoNote = ColumnNote(None, None, None, None)
+  private val NoNote = ColumnNote(None, None, None, None, None)
 
   /** An empty field of a line. */
   private val Empty = "-"
 
   private val ColumnPath = "[A-Za-z0-9_]+\\.[A-Za-z0-9_]+".r
-  private val Job = "[a-z0-9]+table".r
-
-  private final case class Names(className: String, job: String)
 
   def load(): TableNotes =
     parse(
@@ -227,23 +227,24 @@ object TableNotes:
     catch case e: IllegalArgumentException => throw GenerationError(s"$file: ${e.getMessage}")
 
   /** A class name is the table's name and `Table`, without the separators and in any case. */
-  private def nameEntry(table: String, fields: Vector[String]): Either[String, Names] =
+  private def nameEntry(table: String, fields: Vector[String]): Either[String, String] =
     fields match
-      case Vector(className, job @ Job())
+      case Vector(className)
           if className.head.isUpper && Naming.isIdentifier(className) &&
             className.toLowerCase(Locale.ROOT) == s"${table.replace("_", "")}table" =>
-        Right(Names(className, job))
-      case _ => Left("not a table with its class name and job")
+        Right(className)
+      case _ => Left("not a table with its class name")
 
   private def columnEntry(column: String, fields: Vector[String]): Either[String, ColumnNote] =
     def isName(name: String) = Naming.isIdentifier(name) && name.head.isLower
     fields.map(field => Option.when(field != Empty)(field)) match
-      case Vector(name, kind, refers, none)
+      case Vector(name, kind, refers, none, remark)
           if ColumnPath.matches(column) && name.forall(isName) && kind.forall(Kinds.contains) &&
             refers.forall(ColumnPath.matches) && none.forall(NoneValues.contains) &&
-            Vector(name, kind, refers, none).exists(_.isDefined) =>
-        Right(ColumnNote(name, kind, refers, none))
-      case _ => Left("not a column with its name, kind, reference and none value")
+            remark.forall(_.endsWith(".")) &&
+            Vector(name, kind, refers, none, remark).exists(_.isDefined) =>
+        Right(ColumnNote(name, kind, refers, none, remark))
+      case _ => Left("not a column with its name, kind, reference, none value and remark")
 
   private def differenceEntry(
       column: String,

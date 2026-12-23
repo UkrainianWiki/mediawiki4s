@@ -39,7 +39,7 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
 
   private type AnyColumn = TableFields[?, ?, ?]
 
-  /** A published table with its object and what `table-names.tsv` says of it. */
+  /** A published table with its object and the job that its recorded run names. */
   private final case class Published(name: String, job: String, table: DumpTable):
 
     /** The columns the object has, by the name of the member. */
@@ -54,12 +54,18 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
       lines(s"/tables/created/$name.sql").collect { case s"  `$column` $_" => column }
 
   private val published: Vector[Published] =
-    val recorded = entries("/tables/published.tsv").map(_.head)
-    val named = entries("/table-names.tsv").collect { case Vector(name, className, job) =>
+    val jobs = entries("/tables/published.tsv").collect { case Vector(name, _, _, job) =>
+      name -> job
+    }.toMap
+    val named = entries("/table-names.tsv").collect { case Vector(name, className) =>
       val companion = Class.forName(s"${getClass.getPackageName}.$className$$")
-      Published(name, job, companion.getField("MODULE$").get(companion).asInstanceOf[DumpTable])
+      Published(
+        name,
+        jobs(name),
+        companion.getField("MODULE$").get(companion).asInstanceOf[DumpTable]
+      )
     }
-    named.map(_.name) should contain theSameElementsAs recorded
+    named.map(_.name) should contain theSameElementsAs jobs.keys
     named
 
   /** The columns that a listed difference says are in one place only. */

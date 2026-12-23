@@ -35,6 +35,9 @@ class TableRendererSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
   private def render(columns: String): String = render(columns, "")
 
   private def render(columns: String, columnNotes: String): String =
+    render(columns, columnNotes, "")
+
+  private def render(columns: String, columnNotes: String, differences: String): String =
     val made = columns
       .split(' ')
       .toVector
@@ -43,8 +46,11 @@ class TableRendererSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
         val values = if kind == "mwenum" then Vector("page", "file") else Vector.empty
         SchemaColumn(name, kind, nullable = false, values, None)
       }
-    val names = TableNotes.parse("ex\tExTable\textable", columnNotes, "")
-    TableRenderer.render(SchemaTable("ex", None, made), names, None).source
+    val names = TableNotes.parse("ex\tExTable", columnNotes, differences)
+    TableRenderer.render(SchemaTable("ex", None, made), names, recorded("ukwiki"), false).source
+
+  private def recorded(wiki: String): TableCrawl.Published =
+    TableCrawl.Published("ex", wiki, "20261001", "exitemstable")
 
   private def refusal(body: => Any): String = (the[GenerationError] thrownBy body).getMessage
 
@@ -79,12 +85,53 @@ class TableRendererSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
       withClue(label) {
         refusal(render(s"ex_$label:integer")) should
           (include(s"ex.ex_$label") and include("table-columns.tsv"))
-        noException should be thrownBy render(s"ex_$label:integer", s"ex.ex_$label\tother\t-\t-\t-")
+        noException should be thrownBy render(
+          s"ex_$label:integer",
+          s"ex.ex_$label\tother\t-\t-\t-\t-"
+        )
       }
   }
 
+  it should "refuse a label that every object has, which a value of it cannot take" in {
+    val members = Seq("clone", "wait", "notify", "toString", "hashCode", "getClass", "equals")
+    for label <- members do
+      withClue(label) {
+        refusal(render("ex_a:integer", s"ex.ex_a\t$label\t-\t-\t-\t-")) should
+          (include("ex.ex_a") and include(label) and include("table-columns.tsv"))
+      }
+    refusal(render("ex_wait:integer")) should include("ex.ex_wait")
+  }
+
+  it should "take the job from the recorded run" in {
+    render("ex_a:integer") should include("""extends DumpTable("ex", "exitemstable")""")
+  }
+
+  it should "say of a table where it is, and of one kept from an earlier run which run" in {
+    def doc(wiki: String, kept: Boolean): String =
+      val table =
+        SchemaTable("ex", None, Vector(SchemaColumn("ex_a", "integer", false, Vector.empty, None)))
+      val notes = TableNotes.parse("ex\tExTable", "", "")
+      TestModules.flat(TableRenderer.render(table, notes, recorded(wiki), kept).source)
+    doc("ukwiki", false) should include("/** The table `ex`. */")
+    doc("wikidatawiki", false) should
+      include("`ex`. It is in Wikidata's dumps; an ordinary wiki does not have it. */")
+    doc("ukwiki", true) should
+      include("`ex`. It was recorded from `ukwiki`'s run of `20261001`; later runs may lack it. */")
+  }
+
+  it should "say what a listed difference does to a read, unless a NULL reads as none" in {
+    def doc(difference: String, note: String) =
+      TestModules.flat(render("ex_a:integer", note, s"ex.ex_a\t$difference\ta reason"))
+    doc("may be null in production", "") should
+      include("The published table lets it be `NULL`; a `NULL` would fail the read. */")
+    doc("may be null in production", "ex.ex_a\t-\t-\t-\t0\t-") should not include "would fail"
+    doc("not in production", "") should
+      include("The published table does not have it: selecting it fails with `NoColumn`. */")
+    doc("may be null in production", "") should not include "a reason"
+  }
+
   it should "refuse a given name that is reserved, and a name without a word" in {
-    refusal(render("ex_a:integer", "ex.ex_a\tsize\t-\t-\t-")) should include("ex.ex_a")
+    refusal(render("ex_a:integer", "ex.ex_a\tsize\t-\t-\t-\t-")) should include("ex.ex_a")
     refusal(render("ex_:integer")) should include("ex.ex_")
   }
 
@@ -105,7 +152,7 @@ class TableRendererSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
   }
 
   it should "compare the hand-kept files with the recorded tables before it renders" in {
-    val other = TableNotes.parse("gone\tGoneTable\tgonetable", "", "")
+    val other = TableNotes.parse("gone\tGoneTable", "", "")
     refusal(TableRenderer.generate(folder("/golden/tables/published.tsv"), other)) should
       include("table-names.tsv")
   }

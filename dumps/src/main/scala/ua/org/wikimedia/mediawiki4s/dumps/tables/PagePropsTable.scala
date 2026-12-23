@@ -19,7 +19,9 @@ object PagePropsTable extends DumpTable("page_props", "pagepropstable"):
   val name: DumpTable.Column[PagePropsTable.type, "name", String] =
     column("name", "pp_propname", ColumnType.text)
 
-  /** The column `pp_value`. */
+  /** The column `pp_value`. The bytes are UTF-8 text for most properties; TemplateData stores gzip,
+    * which is why the column is not text.
+    */
   val value: DumpTable.Column[PagePropsTable.type, "value", Array[Byte]] =
     column("value", "pp_value", ColumnType.bytes)
 

@@ -6,7 +6,9 @@ import ua.org.wikimedia.mediawiki4s.dumps.{ColumnType, DumpTable}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
-/** The table `globalimagelinks`. It is in Commons' dumps; an ordinary wiki does not have it. */
+/** The table `globalimagelinks`. It was recorded from Commons' run of `20261001`; later runs may
+  * lack it, and an ordinary wiki does not have it.
+  */
 object GlobalImageLinksTable extends DumpTable("globalimagelinks", "globalimagelinkstable"):
 
   /** Wiki id
@@ -18,7 +20,8 @@ object GlobalImageLinksTable extends DumpTable("globalimagelinks", "globalimagel
 
   /** page_id on the local wiki
     *
-    * The column `gil_page`, an id of `page.page_id`. `None` for 0.
+    * The column `gil_page`, an id of `page.page_id`. `None` for 0. The page is of the wiki in
+    * gil_wiki, not of Commons, so it does not join with the page table of Commons' dumps.
     */
   val page: DumpTable.Column[GlobalImageLinksTable.type, "page", Option[PageId]] =
     column("page", "gil_page", ColumnType.noneWhen("0", ColumnType.pageId))

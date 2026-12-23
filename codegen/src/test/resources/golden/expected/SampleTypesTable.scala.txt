@@ -11,7 +11,8 @@ import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Holds one column of every type. It is made up
   *
-  * The table `sample_types`. It is in Commons' dumps; an ordinary wiki does not have it.
+  * The table `sample_types`. It was recorded from Commons' run of `20261201`; later runs may lack
+  * it, and an ordinary wiki does not have it.
   */
 object SampleTypesTable extends DumpTable("sample_types", "sampletypestable"):
 
@@ -116,7 +117,7 @@ object SampleTypesTable extends DumpTable("sample_types", "sampletypestable"):
   val length: DumpTable.Column[SampleTypesTable.type, "length", Option[String]] =
     column("length", "st_size", ColumnType.noneWhen("", ColumnType.text))
 
-  /** The column `st_data`. */
+  /** The column `st_data`. Most values are text: a few are packed, so &#42;&#47; all are bytes. */
   val data: DumpTable.Column[SampleTypesTable.type, "data", Array[Byte]] =
     column("data", "st_data", ColumnType.bytes)
 

@@ -1,36 +1,36 @@
-# The tables of the wikis' database dumps, each with the wiki and the run its CREATE TABLE in created/ is from: table, wiki, run.
+# The tables of the wikis' database dumps, each with the wiki and the run its CREATE TABLE in created/ is from and the name of its job in the run's dumpstatus.json: table, wiki, run, job.
 # Written by `sbt snapshotTables`, which keeps the line of a table no wiki publishes any more.
-babel	ukwiki	20261201
-category	ukwiki	20261201
-categorylinks	ukwiki	20261201
-change_tag	ukwiki	20261201
-change_tag_def	ukwiki	20261201
-externallinks	ukwiki	20261201
-flaggedpage_config	ukwiki	20261201
-flaggedpages	ukwiki	20261201
-flaggedrevs	ukwiki	20261201
-flaggedrevs_promote	ukwiki	20261201
-flaggedrevs_statistics	ukwiki	20261201
-geo_tags	ukwiki	20261201
-globalimagelinks	commonswiki	20261001
-image	ukwiki	20261201
-imagelinks	ukwiki	20261201
-iwlinks	ukwiki	20261201
-langlinks	ukwiki	20261201
-linktarget	ukwiki	20261201
-page	ukwiki	20261201
-page_props	ukwiki	20261201
-page_restrictions	ukwiki	20261201
-pagelinks	ukwiki	20261201
-protected_titles	ukwiki	20261201
-redirect	ukwiki	20261201
-site_stats	ukwiki	20261201
-sites	ukwiki	20261201
-templatelinks	ukwiki	20261201
-user_former_groups	ukwiki	20261201
-user_groups	ukwiki	20261201
-wb_changes_subscription	wikidatawiki	20261201
-wb_items_per_site	wikidatawiki	20261201
-wb_property_info	wikidatawiki	20261201
-wbc_entity_usage	ukwiki	20261201
-wbs_propertypairs	wikidatawiki	20261201
+babel	ukwiki	20261201	babeltable
+category	ukwiki	20261201	categorytable
+categorylinks	ukwiki	20261201	categorylinkstable
+change_tag	ukwiki	20261201	changetagstable
+change_tag_def	ukwiki	20261201	changetagdeftable
+externallinks	ukwiki	20261201	externallinkstable
+flaggedpage_config	ukwiki	20261201	flaggedpageconfigtable
+flaggedpages	ukwiki	20261201	flaggedpagestable
+flaggedrevs	ukwiki	20261201	flaggedrevstable
+flaggedrevs_promote	ukwiki	20261201	flaggedrevspromotetable
+flaggedrevs_statistics	ukwiki	20261201	flaggedrevsstatisticstable
+geo_tags	ukwiki	20261201	geotagstable
+globalimagelinks	commonswiki	20261001	globalimagelinkstable
+image	ukwiki	20261201	imagetable
+imagelinks	ukwiki	20261201	imagelinkstable
+iwlinks	ukwiki	20261201	iwlinkstable
+langlinks	ukwiki	20261201	langlinkstable
+linktarget	ukwiki	20261201	linktargettable
+page	ukwiki	20261201	pagetable
+page_props	ukwiki	20261201	pagepropstable
+page_restrictions	ukwiki	20261201	pagerestrictionstable
+pagelinks	ukwiki	20261201	pagelinkstable
+protected_titles	ukwiki	20261201	protectedtitlestable
+redirect	ukwiki	20261201	redirecttable
+site_stats	ukwiki	20261201	sitestatstable
+sites	ukwiki	20261201	sitestable
+templatelinks	ukwiki	20261201	templatelinkstable
+user_former_groups	ukwiki	20261201	userformergroupstable
+user_groups	ukwiki	20261201	usergroupstable
+wb_changes_subscription	wikidatawiki	20261201	wbchangessubscriptiontable
+wb_items_per_site	wikidatawiki	20261201	wbitemspersitetable
+wb_property_info	wikidatawiki	20261201	wbpropertyinfotable
+wbc_entity_usage	ukwiki	20261201	wbcentityusagetable
+wbs_propertypairs	wikidatawiki	20261201	wbspropertypairstable

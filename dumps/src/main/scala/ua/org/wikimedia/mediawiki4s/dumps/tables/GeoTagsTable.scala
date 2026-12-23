@@ -55,14 +55,14 @@ object GeoTagsTable extends DumpTable("geo_tags", "geotagstable"):
 
   /** Latitude of the point in degrees
     *
-    * The column `gt_lat`.
+    * The column `gt_lat`. The published table lets it be `NULL`; a `NULL` would fail the read.
     */
   val lat: DumpTable.Column[GeoTagsTable.type, "lat", BigDecimal] =
     column("lat", "gt_lat", ColumnType.decimal)
 
   /** Longitude of the point in degrees
     *
-    * The column `gt_lon`.
+    * The column `gt_lon`. The published table lets it be `NULL`; a `NULL` would fail the read.
     */
   val lon: DumpTable.Column[GeoTagsTable.type, "lon", BigDecimal] =
     column("lon", "gt_lon", ColumnType.decimal)

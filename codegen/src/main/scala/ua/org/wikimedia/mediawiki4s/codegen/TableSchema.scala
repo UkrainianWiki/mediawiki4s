@@ -51,18 +51,22 @@ object TableSchema:
         table <- tablesOf(file)
       yield (file.getFileName.toString, table)
     val byName = described.groupBy((_, table) => table("name").str)
-    published(directory).sorted.map { name =>
+    published(directory).map(_.table).sorted.map { name =>
       byName.getOrElse(name, Vector.empty) match
         case Vector((file, table)) => tableOf(file, name, table)
-        case Vector()              => throw GenerationError(s"no file of schemas/ describes $name")
-        case several               =>
+        case Vector()              =>
+          throw GenerationError(
+            s"no file of schemas/ describes $name: list its schema file in " +
+              "snapshots/tables/sources.tsv and run `sbt snapshotTables`"
+          )
+        case several =>
           val files = several.map((file, _) => file).mkString(", ")
           throw GenerationError(s"schemas/ describes $name more than once: $files")
     }
 
   /** The columns of each published table's `CREATE TABLE`, in its order. */
   def created(directory: Path): Map[String, Vector[CreatedColumn]] =
-    published(directory).map(table => table -> createdColumns(directory, table)).toMap
+    published(directory).map(line => line.table -> createdColumns(directory, line.table)).toMap
 
   private def createdColumns(directory: Path, table: String): Vector[CreatedColumn] =
     val file = s"created/$table.sql"
@@ -87,18 +91,13 @@ object TableSchema:
       yield s"${table("name").str}.$column"
     columns.toSet
 
-  /** The wiki each published table was recorded from: the first of [[TableCrawl.Wikis]] with it. */
-  def wikis(directory: Path): Map[String, String] = listed(directory)(TableCrawl.wikis)
-
-  private def published(directory: Path): Vector[String] = listed(directory)(TableCrawl.published)
-
-  /** What `read` gives of the published tables; a list that is missing or malformed is an error,
-    * unlike for a crawl.
+  /** The published tables, each with the run it was recorded from; a list that is missing is an
+    * error, unlike for a crawl.
     */
-  private def listed[A](directory: Path)(read: Path => A): A =
+  private[codegen] def published(directory: Path): Vector[TableCrawl.Published] =
     if !Files.isRegularFile(directory.resolve(TableCrawl.PublishedFile)) then
       throw GenerationError(s"${TableCrawl.PublishedFile} is missing")
-    try read(directory)
+    try TableCrawl.readPublished(directory)
     catch
       case e: CrawlError  => throw GenerationError(e.getMessage)
       case e: IOException => throw unreadable(TableCrawl.PublishedFile, e)

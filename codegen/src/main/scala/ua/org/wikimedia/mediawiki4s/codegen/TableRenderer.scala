@@ -38,28 +38,38 @@ object TableRenderer:
   def generate(directory: Path, notes: TableNotes): RenderedTables =
     val tables = TableSchema.read(directory)
     notes.check(tables, TableSchema.created(directory), TableSchema.recorded(directory))
-    val wikis = TableSchema.wikis(directory)
-    val rendered = tables.map(table => render(table, notes, wikis.get(table.name)))
+    val published = TableSchema.published(directory)
+    val kept = TableCrawl.kept(published)
+    val rendered =
+      for
+        table <- tables
+        line <- published.find(_.table == table.name)
+      yield render(table, notes, line, kept(table.name))
     RenderedTables(
       rendered.map(table => s"${table.className}.scala" -> table.source).toMap,
       rendered.flatMap(_.warnings)
     )
 
-  /** The file of `table`, not yet formatted; `wiki` is the one the table was recorded from. */
-  def render(table: SchemaTable, notes: TableNotes, wiki: Option[String]): RenderedTable =
+  /** The file of `table`, not yet formatted; `published` is its line of `published.tsv`, and `kept`
+    * says that later runs may lack it ([[TableCrawl.kept]]).
+    */
+  def render(
+      table: SchemaTable,
+      notes: TableNotes,
+      published: TableCrawl.Published,
+      kept: Boolean
+  ): RenderedTable =
     val cls = notes.className(table.name)
     val columns =
-      table.columns.map(column =>
-        columnOf(table.name, cls, column, notes.column(table.name, column.name))
-      )
+      table.columns.map(column => columnOf(table.name, cls, column, notes))
     checkNames(table.name, cls, columns)
     val enumerations = columns.flatMap(_.reading.enumeration)
     val arguments =
-      Vector(table.name, notes.job(table.name)).map(Naming.stringLiteral).mkString(", ")
+      Vector(table.name, published.job).map(Naming.stringLiteral).mkString(", ")
     val source = Vector(
       Vector(Header + ScalaText.packageClause(TablesPackage)),
       imports(columns),
-      Vector(s"${tableDoc(table, wiki)}\nobject $cls extends DumpTable($arguments):"),
+      Vector(s"${tableDoc(table, published, kept)}\nobject $cls extends DumpTable($arguments):"),
       columns.map(definition(cls, _)),
       enumerations.map(_.render)
     ).flatten.mkString("", "\n\n", "\n")
@@ -94,6 +104,7 @@ object TableRenderer:
   private final case class TableColumn(
       schema: SchemaColumn,
       note: ColumnNote,
+      difference: Option[DifferenceKind],
       label: String,
       reading: Reading,
       ownId: Boolean
@@ -103,12 +114,17 @@ object TableRenderer:
   private val Instant = Reading.imported("java.time", "Instant", "instant")
   private val Expiry = Reading.plain("String", "expiry")
 
+  /** An id of the shared model; its `ColumnType` has the type's name with a small first letter. */
+  private def modelId(kind: IdKind): Reading =
+    val name = kind.modelName
+    Reading.imported(ScalaParam.IdPackage, name, s"${name.head.toLower}${name.tail}")
+
   /** The columns whose ids have a type of their own, as `table.column`. */
   private val Ids: Map[String, Reading] = Map(
-    "page.page_id" -> Reading.imported(s"$Root.id", "PageId", "pageId"),
-    "revision.rev_id" -> Reading.imported(s"$Root.id", "RevisionId", "revisionId"),
-    "user.user_id" -> Reading.imported(s"$Root.id", "UserId", "userId"),
-    "logging.log_id" -> Reading.imported(s"$Root.id", "LogId", "logId"),
+    "page.page_id" -> modelId(IdKind.Page),
+    "revision.rev_id" -> modelId(IdKind.Revision),
+    "user.user_id" -> modelId(IdKind.User),
+    "logging.log_id" -> modelId(IdKind.Log),
     "linktarget.lt_id" -> Reading.imported(DumpsPackage, "LinkTargetId", "linkTargetId")
   )
 
@@ -145,21 +161,28 @@ object TableRenderer:
       table: String,
       cls: String,
       schema: SchemaColumn,
-      note: ColumnNote
+      notes: TableNotes
   ): TableColumn =
     val path = s"$table.${schema.name}"
+    val note = notes.column(table, schema.name)
     val label = note.name.getOrElse(
       Renderer.guarded(path, "the column")(Naming.variable(withoutPrefix(schema.name)))
     )
-    if ReservedLabels(label) || TableMembers(label) then
-      val owner = if ReservedLabels(label) then "named tuple" else "table"
+    val taken = Vector(
+      "a member of every named tuple" -> ReservedLabels,
+      "a member of every table" -> TableMembers,
+      "reserved for the members of an object" -> Naming.ReservedMembers
+    ).collectFirst { case (why, members) if members(label) => why }
+    taken.foreach { why =>
       throw GenerationError(
-        s"$path: $label is a member of every $owner: give the column another name in " +
+        s"$path: $label is $why: give the column another name in " +
           "table-columns.tsv"
       )
+    }
     TableColumn(
       schema,
       note,
+      notes.differences.get(path).map(_.kind),
       label,
       readingOf(table, cls, schema, note, label),
       note.refers.contains(path)
@@ -243,11 +266,20 @@ object TableRenderer:
   /** The wikis that have tables an ordinary wiki lacks. */
   private val SpecialWikis = Map("wikidatawiki" -> "Wikidata's", "commonswiki" -> "Commons'")
 
-  private def tableDoc(table: SchemaTable, wiki: Option[String]): String =
-    val where = wiki
-      .flatMap(SpecialWikis.get)
-      .map(owner => s" It is in $owner dumps; an ordinary wiki does not have it.")
-    documented("", table.comment, s"The table ${code(table.name)}.${where.getOrElse("")}")
+  private def tableDoc(
+      table: SchemaTable,
+      published: TableCrawl.Published,
+      kept: Boolean
+  ): String =
+    val special = SpecialWikis.get(published.wiki)
+    val where =
+      if kept then
+        val owner = special.getOrElse(s"${code(published.wiki)}'s")
+        val ordinary = special.fold("")(_ => ", and an ordinary wiki does not have it")
+        s" It was recorded from $owner run of ${code(published.run)}; " +
+          s"later runs may lack it$ordinary."
+      else special.fold("")(owner => s" It is in $owner dumps; an ordinary wiki does not have it.")
+    documented("", table.comment, s"The table ${code(table.name)}.$where")
 
   private def definition(cls: String, column: TableColumn): String =
     import column.{label, reading, schema}
@@ -264,8 +296,8 @@ object TableRenderer:
       s"column($name, ${Naming.stringLiteral(schema.name)}, ${optional.getOrElse(reading.reader)})"
     )
 
-  /** What the schema's comment does not say: the column's name, what an id refers to, and when an
-    * `Option` is `None`.
+  /** What the schema's comment does not say: the column's name, what an id refers to, when an
+    * `Option` is `None`, what a difference of the published table does to a read, and the remark.
     */
   private def columnFacts(column: TableColumn, none: Option[NoneValue]): String =
     val reference = column.note.refers.map { target =>
@@ -275,7 +307,14 @@ object TableRenderer:
     Vector(
       Some(s"The column ${code(column.schema.name)}${reference.getOrElse("")}."),
       Option.when(column.reading == Expiry)("A timestamp or `infinity`, as it is written."),
-      Option.when(absent.nonEmpty)(s"`None` for ${absent.mkString(" or ")}.")
+      Option.when(absent.nonEmpty)(s"`None` for ${absent.mkString(" or ")}."),
+      column.difference.collect {
+        case DifferenceKind.Nullable if none.isEmpty =>
+          "The published table lets it be `NULL`; a `NULL` would fail the read."
+        case DifferenceKind.Absent =>
+          "The published table does not have it: selecting it fails with `NoColumn`."
+      },
+      column.note.remark.map(plain)
     ).flatten.mkString(" ")
 
   /** A scaladoc of the schema's comment, as plain text in one paragraph, and then `facts`. */
