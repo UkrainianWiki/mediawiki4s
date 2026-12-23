@@ -42,7 +42,7 @@ class NewerValuesSpec extends AnyFlatSpec with Matchers:
 
   private def facts(path: String, presentWith: Set[String]): (KeyPath, KeyFacts) =
     val at = KeyPath.parse(path)
-    at -> KeyFacts(at, Set(JsonType.Text), presentWith, Set.empty, false, false, true)
+    at -> KeyFacts(at, Set(JsonType.Text), presentWith, Set.empty, Set.empty, false, false, true)
 
   "split" should "take out only the newer values' refusals" in {
     val known = refusal(Reader.Anonymous, Shape.PropValue("a"), Denied)

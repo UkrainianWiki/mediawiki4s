@@ -44,9 +44,9 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     Links().decode(missing("full")) shouldBe empty
   }
 
-  it should "append the later fragment on merge" in {
-    Links().merge(Vector(PageLink(0, "A")), Vector(PageLink(0, "B"))) shouldBe
-      Vector(PageLink(0, "A"), PageLink(0, "B"))
+  it should "read a slice as it reads a found page" in {
+    Links().decodeSlice(page("full")) shouldBe Links().decode(page("full"))
+    Links().decodeSlice(missing("full")) shouldBe empty
   }
 
   it should "be usable as a generator" in {
@@ -93,7 +93,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     Images.generator().generatorParams.head shouldBe "generator" -> Single("images")
     Templates().params shouldBe Vector("tllimit" -> Single("max"))
     Images().params shouldBe Vector("imlimit" -> Single("max"))
-    Images().merge(Vector(PageLink(6, "A")), Vector(PageLink(6, "B"))).size shouldBe 2
+    Images().decodeSlice(page("full")) shouldBe Images().decode(page("full"))
   }
 
   "Categories" should "read exactly the selected fields" in {
@@ -152,9 +152,8 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     thrown.getMessage should include("sortkey")
   }
 
-  it should "append the later fragment on merge and work as a generator" in {
-    val rows = Categories().decode(page("plain"))
-    Categories().merge(rows.take(1), rows.drop(1)) shouldBe rows
+  it should "read a slice as it reads a found page and work as a generator" in {
+    Categories().decodeSlice(page("plain")) shouldBe Categories().decode(page("plain"))
     Categories.generator(CategoriesParams().limit(5)).generatorParams shouldBe
       Vector("generator" -> Single("categories"), "gcllimit" -> Single("5"))
     Categories.generator().generatorParams shouldBe
@@ -226,9 +225,8 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       Vector("lllimit" -> Single("2"))
   }
 
-  it should "append the later fragment on merge" in {
-    val rows = LangLinks().decode(page("plain"))
-    LangLinks().merge(rows.take(1), rows.drop(1)) shouldBe rows
+  it should "read a slice as it reads a found page" in {
+    LangLinks().decodeSlice(page("plain")) shouldBe LangLinks().decode(page("plain"))
   }
 
   "Links, Templates and Images" should "read no rows for a null key and fail naming the key for a non-array" in {
@@ -278,7 +276,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
   "The link-style props" should "refuse a caller's continue in the prop form inside F, sending nothing" in {
     val backend = ScriptedBackend.sync()
     val wiki = Wiki(TestWiki.config, backend)
-    def failure[R](module: PropModule[?, R]): String =
+    def failure[R, P](module: PropModule[?, R, P]): String =
       (the[IllegalArgumentException] thrownBy
         wiki.query.titles(Seq("A")).prop(module).pages.all).getMessage
     failure(Links(LinksParams().continue("1|0|A"))) should

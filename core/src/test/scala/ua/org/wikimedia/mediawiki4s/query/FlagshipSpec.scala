@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.query
 
+import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.typeCheckErrors
@@ -72,7 +73,8 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
       val pager: Pager[
         Identity,
         PageResult[
-          (info: Info.default.Row, revisions: Vector[rev.Row], imageinfo: Vector[ii.Row])
+          (info: Info.default.Row, revisions: Vector[rev.Row], imageinfo: Vector[ii.Row]),
+          (info: Info.default.Slice, revisions: Vector[rev.Row], imageinfo: Vector[ii.Row])
         ]
       ] = call.pages
       pager shouldBe a[Pager[?, ?]]
@@ -91,10 +93,13 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
     )
     found
       .map((id, _, _) => id) shouldBe Vector(PageId(1001), PageId(1002), PageId(1003), PageId(1004))
-    found.foreach { (_, _, props) =>
-      props.revisions should have size 1
-      props.info.touched shouldBe defined
-    }
+    found.foreach((_, _, props) => props.revisions should have size 1)
+    found.map((_, _, props) => props.info.touched).toSet shouldBe Set(
+      "2026-01-01T12:00:00Z",
+      "2026-01-02T12:00:00Z",
+      "2026-01-03T12:00:00Z",
+      "2026-01-04T12:00:00Z"
+    ).map(Instant.parse)
     val byTitle = found.map((_, title, props) => title -> props).toMap
     val c = byTitle("File:Example C.jpg")
     c.revisions.head.revid shouldBe RevisionId(2003)
@@ -120,8 +125,8 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
     val f = files(wiki).fragments.all
     f should have size 7
     f(2) match
-      case Found(_, _, _, props, _) => props.revisions shouldBe empty
-      case other                    => fail(s"not a found page: $other")
+      case PageFragment(Found(_, _, _, props, _)) => props.revisions shouldBe empty
+      case other                                  => fail(s"not a found page: $other")
     backend.assertExhausted()
   }
 

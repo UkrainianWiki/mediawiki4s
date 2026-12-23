@@ -16,10 +16,12 @@ export generated.TemplatesParams
   */
 object Templates:
 
-  def apply(): PropModule["templates", Vector[PageLink]] = apply(TemplatesParams())
+  def apply(): PropModule["templates", Vector[PageLink], Vector[PageLink]] = apply(
+    TemplatesParams()
+  )
 
   /** `tllimit=max` unless `params` set a limit. */
-  def apply(params: TemplatesParams): PropModule["templates", Vector[PageLink]] =
+  def apply(params: TemplatesParams): PropModule["templates", Vector[PageLink], Vector[PageLink]] =
     FixedRows(
       "templates",
       "templates",

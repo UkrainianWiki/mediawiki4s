@@ -33,12 +33,10 @@ class CategoryInfoSpec extends AnyFlatSpec with Matchers:
     backend.assertExhausted()
   }
 
-  it should "merge by keeping the first object and send no parameter" in {
+  it should "read a slice as it reads a found page and send no parameter" in {
     val module = CategoryInfo()
     module.params shouldBe empty
-    val a = Some(model.CategoryInfo(1, 1, 0, 0))
-    module.merge(None, a) shouldBe a
-    module.merge(a, Some(model.CategoryInfo(9, 9, 9, 9))) shouldBe a
+    module.decodeSlice(ujson.Obj("pageid" -> 1)) shouldBe None
     module.decode(ujson.Obj("pageid" -> 1)) shouldBe None
     module.decode(
       ujson.Obj(

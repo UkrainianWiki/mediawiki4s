@@ -187,7 +187,8 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
       Info.default.decode(
         ujson
           .read(
-            """{"contentmodel":"wikitext","touched":"2026-01-02T03:04:05Z","lastrevid":501,"length":42}"""
+            """{"contentmodel":"wikitext","pagelanguage":"en","touched":"2026-01-02T03:04:05Z",""" +
+              """"lastrevid":501,"length":42}"""
           )
           .obj
       )

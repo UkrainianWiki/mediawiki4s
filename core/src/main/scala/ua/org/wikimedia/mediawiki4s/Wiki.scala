@@ -71,7 +71,7 @@ final class Wiki[F[_]] private (
     }
 
   /** A query with no page set and no prop module. */
-  def query: QueryBuilder[F, EmptyTuple, EmptyTuple] = QueryBuilder.start(this)
+  def query: QueryBuilder[F, EmptyTuple, EmptyTuple, EmptyTuple] = QueryBuilder.start(this)
 
   /** What this wiki says about itself, fetched on first use and kept. */
   val site: SiteOps[F] = new SiteOps(this)

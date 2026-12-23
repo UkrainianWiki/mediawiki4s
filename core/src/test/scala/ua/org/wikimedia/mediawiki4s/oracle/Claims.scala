@@ -31,7 +31,15 @@ final case class ClaimUnit(
     decode: ujson.Value => Any,
     withAllValues: Boolean,
     form: String = Shape.MainForm
-)
+):
+
+  /** Whether the decoder reads the pages of `query.pages` ([[Claims.pages]]): its page flags
+    * ([[Claims.PageFlags]]) classify a page rather than carry a field, and only a found page is
+    * read with `decode`.
+    */
+  def overPages: Boolean = decode match
+    case _: Claims.Pages => true
+    case _               => false
 
 object ClaimUnit:
 
@@ -79,22 +87,87 @@ object Claims:
       if kept.exists(same(_, single)) then kept else kept :+ single
     }
 
-  /** A decoder over an answer body: every page object of `query.pages` through `module.decode`, as
-    * the query engine reads them (no `query` or no `pages` is no page).
+  private val QueryKey = "query"
+  private val PagesKey = "pages"
+
+  /** A decoder over an answer body, its continuations merged: every page object of `query.pages`
+    * (no `query` or no `pages` is no page), a found page through `module.decode`, as the query
+    * engine reads it at `batchcomplete`, and every other page (missing, known, invalid or special)
+    * through `module.decodeSlice`. The engine decodes only a known page so, and nothing of a
+    * missing, invalid or special one; the oracle reads them all, so that their lookups are seen.
+    *
+    * A page is classified by the flags `PageResult.fromPage` reads, in its order (`invalid`,
+    * `special`, `missing`, a known page being a missing one too), which on a page with its
+    * `pageid`, `ns` and `title` gives what `fromPage` gives; `fromPage` itself is not called,
+    * because the probe's samples (`ProbeSpec`) carry no `pageid`, `ns` or `title`, on which it
+    * fails. The flags are read by walking the page's entries, so they are no lookups of the
+    * module's ([[Lookups]] records only a `get`).
     */
-  def pages(module: PropModule[?, ?]): ujson.Value => Any = body =>
-    body.obj
-      .get(QueryKey)
-      .flatMap(_.obj.get(PagesKey))
-      .fold(Vector.empty[ujson.Value])(_.arr.toVector)
-      .map(page => module.decode(page.obj))
+  def pages(module: PropModule[?, ?, ?]): ujson.Value => Any = Pages(module)
+
+  /** The decoder of [[pages]], a class of its own so that a unit tells it is over `query.pages`
+    * ([[ClaimUnit.overPages]]).
+    */
+  final class Pages(module: PropModule[?, ?, ?]) extends (ujson.Value => Any):
+    def apply(body: ujson.Value): Any =
+      body.obj
+        .get(QueryKey)
+        .flatMap(_.obj.get(PagesKey))
+        .fold(Vector.empty[ujson.Value])(_.arr.toVector)
+        .map(page => decoded(module, page.obj))
+
+  private def decoded(module: PropModule[?, ?, ?], page: ujson.Obj): Any =
+    if found(page) then module.decode(page) else module.decodeSlice(page)
+
+  /** The flags of a page that is not found, which `PageResult.fromPage` reads. */
+  private val NotFound = Set("invalid", "special", "missing")
+
+  /** The flags of a page object (`known` beside `missing` too): they classify the page, so the
+    * probe of a unit over `query.pages` does not alter them; removing `missing` would make the
+    * decoder read a missing page as a found one, which the engine never does.
+    */
+  val PageFlags: Set[KeyPath] =
+    (NotFound + "known").map(flag => KeyPath.parse(s"$QueryKey.$PagesKey[]") / flag)
+
+  /** Whether a page object is found: none of the flags `invalid`, `special` and `missing` is set.
+    */
+  def found(page: ujson.Obj): Boolean =
+    !page.value.iterator.exists((key, value) => NotFound.contains(key) && set(value))
+
+  /** The body with only its found pages in `query.pages` (the pages the engine reads with
+    * `decode`); a body without them as it is.
+    */
+  def foundPagesOnly(body: ujson.Value): ujson.Value =
+    within(body, QueryKey)(within(_, PagesKey) {
+      case ujson.Arr(pages) =>
+        ujson.Arr.from(pages.filter {
+          case page: ujson.Obj => found(page)
+          case _               => true
+        })
+      case other => other
+    })
+
+  /** The object with the value of `key` changed by `change`; any other value as it is. */
+  private def within(value: ujson.Value, key: String)(
+      change: ujson.Value => ujson.Value
+  ): ujson.Value = value match
+    case ujson.Obj(fields) =>
+      ujson.Obj.from(
+        fields.iterator.map((name, inner) =>
+          if name == key then name -> change(inner) else name -> inner
+        )
+      )
+    case other => other
+
+  /** A flag is set unless `false` or `null`, as `PageResult.fromPage` reads it. */
+  private def set(value: ujson.Value): Boolean = value match
+    case ujson.Bool(on) => on
+    case ujson.Null     => false
+    case _              => true
 
   def batch(call: PagedCall[?]): ujson.Value => Any = body => call.decodeBatch(answer(body))
 
   def call(call: ApiCall[?]): ujson.Value => Any = body => call.decode(answer(body))
-
-  private val QueryKey = "query"
-  private val PagesKey = "pages"
 
   /** A whole answer as one complete batch: no warnings and no continuation. */
   private def answer(body: ujson.Value): ApiResponse =

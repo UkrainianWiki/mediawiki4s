@@ -57,7 +57,7 @@ object BindingRuns:
       place match
         case Place.Prop =>
           // The name of a prop module is a singleton type; the row is not read.
-          val module = value.asInstanceOf[PropModule["example", Any]]
+          val module = value.asInstanceOf[PropModule["example", Any, Any]]
           wiki.query.titles(Seq(Example)).prop(module).pages.all
         case Place.Generator =>
           wiki.query.generator(value.asInstanceOf[GeneratorModule]).pages.all

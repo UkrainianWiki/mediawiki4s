@@ -85,9 +85,8 @@ class RedirectsSpec extends AnyFlatSpec with Matchers:
     thrown.getMessage should include("pageid")
   }
 
-  it should "append the later fragment on merge and work as a generator" in {
-    val rows = Redirects().decode(page("plain", 101))
-    Redirects().merge(rows.take(1), rows.drop(1)) shouldBe rows
+  it should "read a slice as it reads a found page and work as a generator" in {
+    Redirects().decodeSlice(page("plain", 101)) shouldBe Redirects().decode(page("plain", 101))
     Redirects.generator().generatorParams shouldBe
       Vector("generator" -> Single("redirects"), "grdlimit" -> Single("max"))
     Redirects.generator(RedirectsParams().limit(5)).generatorParams shouldBe

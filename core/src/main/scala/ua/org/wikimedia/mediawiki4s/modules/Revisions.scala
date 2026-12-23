@@ -212,7 +212,8 @@ object Revisions:
     */
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V]
-  ): PropModule["revisions", Vector[RowOf[N, V]]] = apply(fields, RevisionsParams())
+  ): PropModule["revisions", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
+    apply(fields, RevisionsParams())
 
   /** A limit, a direction, a start or end (time or id), a user or an excluded user in `params`
     * fails inside `F` when the query runs: it would page through the history of every page; use
@@ -221,7 +222,7 @@ object Revisions:
   def apply[N <: Tuple, V <: Tuple](
       fields: Fields[N, V],
       params: RevisionsParams
-  ): PropModule["revisions", Vector[RowOf[N, V]]] =
+  ): PropModule["revisions", Vector[RowOf[N, V]], Vector[RowOf[N, V]]] =
     new SelectedRows(
       "revisions",
       "revisions",
