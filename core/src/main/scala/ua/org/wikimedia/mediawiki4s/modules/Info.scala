@@ -61,9 +61,10 @@ object Info:
   /** The page's addresses.
     *
     * `ApiQueryInfo::extractPageInfo` (REL1_35, REL1_39, REL1_43 and master) writes all three for
-    * every title whenever `inprop=url` is asked, so they read plain. REL1_35 writes the value of
-    * `wfExpandUrl`, which is `false` only for an address that cannot be made valid (a broken
-    * `$wgServer`); such an answer fails with a `DecodeError`. REL1_39 and later write a string.
+    * every title whenever `inprop=url` is asked, so they read plain. Before 1.43 (REL1_35 and
+    * REL1_39 read) it writes the value of `wfExpandUrl`, which is `false` only for an address that
+    * cannot be made valid (a broken `$wgServer`); such an answer fails with a `DecodeError`.
+    * REL1_43 and master cast the expanded address to a string.
     */
   val url: Fields[
     "fullurl" *: "editurl" *: "canonicalurl" *: EmptyTuple,
