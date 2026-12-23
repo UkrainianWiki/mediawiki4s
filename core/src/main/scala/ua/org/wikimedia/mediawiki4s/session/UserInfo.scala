@@ -3,17 +3,20 @@ package ua.org.wikimedia.mediawiki4s.session
 import ua.org.wikimedia.mediawiki4s.DecodeError
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.id.UserId
 
 /** At most `hits` actions in `seconds`. */
 final case class RateLimit(hits: Int, seconds: Int)
 
 /** Who the session is and what it may do, from `meta=userinfo`.
   *
+  * @param id
+  *   the user's id; none for an anonymous session, whose id the wiki sends as 0
   * @param rateLimits
   *   action -> limit group -> limit, as the wiki reports them for this user
   */
 final case class UserInfo(
-    id: Long,
+    id: Option[UserId],
     name: String,
     anonymous: Boolean,
     groups: Set[String],
@@ -50,9 +53,12 @@ object UserInfo:
     "uiprop" -> Multi(Seq("groups", "rights", "ratelimits"))
   )
 
-  /** Reads `query.userinfo`. `id` and `name` are required; absent groups or rights are empty; rate
-    * limits that are not an object are none, and a limit without numeric `hits` and `seconds` is
-    * skipped.
+  /** The id `meta=userinfo` sends for a session without an account. */
+  private val NoUserId = 0L
+
+  /** Reads `query.userinfo`. `id` and `name` are required (an `id` of 0 reads as `None`); absent
+    * groups or rights are empty; rate limits that are not an object are none, and a limit without
+    * numeric `hits` and `seconds` is skipped.
     *
     * The rate limits are read leniently on purpose, although `ApiQueryUserInfo::getRateLimits`
     * always sends `hits` and `seconds` for every limit it lists: this decoder runs on every login
@@ -81,7 +87,10 @@ object UserInfo:
       action -> objects(groups).flatMap((group, value) => limit(value).map(group -> _))
     }
     UserInfo(
-      id = info.get("id").flatMap(_.numOpt).fold(missing("id"))(_.toLong),
+      id = info
+        .get("id")
+        .flatMap(_.numOpt)
+        .fold(missing("id"))(number => Some(number.toLong).filter(_ != NoUserId).map(UserId(_))),
       name = info.get("name").flatMap(_.strOpt).getOrElse(missing("name")),
       anonymous = info.get("anon").flatMap(_.boolOpt).contains(true),
       groups = strings("groups"),

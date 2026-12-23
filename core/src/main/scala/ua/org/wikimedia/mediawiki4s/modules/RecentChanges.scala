@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
@@ -76,8 +76,8 @@ object RecentChanges:
   /** `rcprop=userid`: the performer's id, `None` for an unregistered performer (the server sends 0)
     * and when the performer is hidden from this reader.
     */
-  val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId[Long]("userid", Gate.anyOf("userid"))
+  val userid: Fields["userid" *: EmptyTuple, Option[UserId] *: EmptyTuple] =
+    optionalId[UserId]("userid", Gate.anyOf("userid"))
 
   /** `rcprop=flags`: a bot's change, a page creation (`newpage`, the key `new`), a minor edit. */
   val flags: Fields[

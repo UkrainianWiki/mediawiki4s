@@ -3,6 +3,8 @@ package ua.org.wikimedia.mediawiki4s.modules
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
+import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{UserBlock, UserLookup}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
@@ -37,8 +39,8 @@ object Users:
   val MaxNames: Int = 50
 
   /** Always sent for a found user: the id and the name. */
-  val identity: Fields["userid" *: "name" *: EmptyTuple, Long *: String *: EmptyTuple] =
-    required[Long]("userid", Gate.Always) ++ required[String]("name", Gate.Always)
+  val identity: Fields["userid" *: "name" *: EmptyTuple, UserId *: String *: EmptyTuple] =
+    required[UserId]("userid", Gate.Always) ++ required[String]("name", Gate.Always)
 
   /** `prop=editcount`. */
   val editcount: Fields["editcount" *: EmptyTuple, Long *: EmptyTuple] =
@@ -94,7 +96,7 @@ object Users:
   /** The fields an [[AccountRecord]] is made of; convert a row with [[toRecord]]. */
   val recordFields: Fields[
     "userid" *: "name" *: "registration" *: "editcount" *: EmptyTuple,
-    Long *: String *: Option[Instant] *: Long *: EmptyTuple
+    UserId *: String *: Option[Instant] *: Long *: EmptyTuple
   ] = identity ++ registration ++ editcount
 
   /** The local account: `localId` is this wiki's user id; the global id is not known from this
@@ -150,7 +152,7 @@ object Users:
     else if present(obj, "missing") then
       obj.value.get("name") match
         case Some(name) => UserLookup.MissingName(name.str)
-        case None       => UserLookup.MissingId(key(obj, "userid").num.toLong)
+        case None       => UserLookup.MissingId(UserId(key(obj, "userid").num.toLong))
     else UserLookup.Found(fields.decode(obj))
 
   private def present(obj: ujson.Obj, key: String): Boolean =

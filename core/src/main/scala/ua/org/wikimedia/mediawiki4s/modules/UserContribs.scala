@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
@@ -35,8 +35,8 @@ object UserContribs:
   /** Always sent: the user's id and name; `userid` is `None` for an unregistered (IP) contributor,
     * for whom MediaWiki sends 0.
     */
-  val user: Fields["userid" *: "user" *: EmptyTuple, Option[Long] *: String *: EmptyTuple] =
-    optionalId[Long]("userid", Gate.Always) ++ required[String]("user", Gate.Always)
+  val user: Fields["userid" *: "user" *: EmptyTuple, Option[UserId] *: String *: EmptyTuple] =
+    optionalId[UserId]("userid", Gate.Always) ++ required[String]("user", Gate.Always)
 
   /** `ucprop=ids`: the page and revision ids; `parentid` is `None` for a page creation (0). */
   val ids: Fields[
@@ -105,7 +105,7 @@ object UserContribs:
         "top"
     ),
     (
-        Option[Long],
+        Option[UserId],
         String,
         PageId,
         RevisionId,

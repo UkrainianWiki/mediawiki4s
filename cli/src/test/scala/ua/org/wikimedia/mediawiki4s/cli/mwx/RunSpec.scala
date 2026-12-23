@@ -1570,7 +1570,7 @@ class RunSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     Step.api("action" -> "query", "meta" -> "userinfo", "uiprop" -> "groups|rights|ratelimits")(
       Reply.json(
         TestSession.userInfoJson(
-          UserInfo(0, "192.0.2.1", anonymous = true, Set("*"), Set("read"), Map.empty)
+          UserInfo(None, "192.0.2.1", anonymous = true, Set("*"), Set("read"), Map.empty)
         )
       )
     )

@@ -7,7 +7,7 @@ import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
 
@@ -22,7 +22,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   private val LinkForm = """^(index\.php\?curid=\d+&action=delete|Special:AbuseLog/\d+)$""".r
 
   private def operator(rights: String*): UserInfo =
-    UserInfo(1, "ExampleAdmin", anonymous = false, Set.empty, rights.toSet, Map.empty)
+    UserInfo(Some(UserId(1)), "ExampleAdmin", anonymous = false, Set.empty, rights.toSet, Map.empty)
   private val oversighter = operator("block", "edit", "suppressrevision")
 
   private def rev(page: Long, id: Long, user: String, current: Boolean = false): Rev =
@@ -96,7 +96,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       logFinding(site, 30, Part.Summary, Part.Author)
     )
     val page = dirty(current, Vector(current), Some(20))
-    val account = Some(LocalAccount(7, editCount, blocked, stopped))
+    val account = Some(LocalAccount(UserId(7), editCount, blocked, stopped))
     def input(op: UserInfo = oversighter): SiteInput =
       SiteInput(found(site, account, findings, Vector(page)), op, oversighters = 2)
 
@@ -286,7 +286,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
         else findings
       val input =
         SiteInput(
-          found(siteA, Some(LocalAccount(7, 10, false, false)), shown, pages),
+          found(siteA, Some(LocalAccount(UserId(7), 10, false, false)), shown, pages),
           oversighter,
           0
         )
@@ -351,7 +351,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val input = SiteInput(
       found(
         siteA,
-        Some(LocalAccount(7, 10, false, false)),
+        Some(LocalAccount(UserId(7), 10, false, false)),
         Vector(preAttack, logFinding(siteA, 30, Part.Summary)),
         titleHits = Vector(PageRef(PageId(8), 0, Street)),
         abuseLog = Vector(5, 6),
@@ -380,7 +380,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
 
   it should "hand off each file the account uploaded, by the page id of the file's history" in {
     val input = SiteInput(
-      found(siteA, Some(LocalAccount(7, 10, false, false)), Vector.empty)
+      found(siteA, Some(LocalAccount(UserId(7), 10, false, false)), Vector.empty)
         .copy(uploads = Vector(FileUpload(40, Some(PageId(9))), FileUpload(41, None))),
       oversighter,
       0
@@ -415,7 +415,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
         dirty(bot, Vector(vandal, bot), Some(10)).copy(taggedByBots = tagged.map(RevisionId(_)))
       val input =
         SiteInput(
-          found(siteA, Some(LocalAccount(7, 10, false, false)), findings, Vector(page)),
+          found(siteA, Some(LocalAccount(UserId(7), 10, false, false)), findings, Vector(page)),
           oversighter,
           0
         )
@@ -430,7 +430,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val input = SiteInput(
       found(
         siteA,
-        Some(LocalAccount(7, 10, false, false)),
+        Some(LocalAccount(UserId(7), 10, false, false)),
         Vector(finding(siteA, bot, Part.Text)),
         Vector(page)
       ),

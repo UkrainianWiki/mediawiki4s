@@ -4,6 +4,8 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
+import ua.org.wikimedia.mediawiki4s.id.UserId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.imageinfo.{ExtMetadataValue, MetadataItem}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId}
 import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, PropModule, RowOf}
@@ -47,8 +49,8 @@ object ImageInfo:
 
   val user: Fields["user" *: EmptyTuple, Option[String] *: EmptyTuple] = optional[String]("user")
 
-  val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId[Long]("userid")
+  val userid: Fields["userid" *: EmptyTuple, Option[UserId] *: EmptyTuple] =
+    optionalId[UserId]("userid")
 
   /** true when the server reports user id 0: an IP address or a name without a local account. */
   val unregistered: Fields["unregistered" *: EmptyTuple, Boolean *: EmptyTuple] =
@@ -204,7 +206,7 @@ object ImageInfo:
     (
         Option[Instant],
         Option[String],
-        Option[Long],
+        Option[UserId],
         Option[String],
         Option[String],
         Option[String],
@@ -234,10 +236,10 @@ object ImageInfo:
     "timestamp" *: "user" *: "userid" *: "unregistered" *: "userhidden" *: "anon" *: "temp" *:
       "comment" *: "commenthidden" *: "bytes" *: "width" *: "height" *: "sha1" *: "mime" *: "url" *:
       "descriptionurl" *: "descriptionshorturl" *: "archivename" *: "filehidden" *: EmptyTuple,
-    Option[Instant] *: Option[String] *: Option[Long] *: Boolean *: Boolean *: Boolean *: Boolean *:
-      Option[String] *: Boolean *: Option[Long] *: Option[Int] *: Option[Int] *: Option[String] *:
+    Option[Instant] *: Option[String] *: Option[UserId] *: Boolean *: Boolean *: Boolean *:
+      Boolean *: Option[String] *: Boolean *: Option[Long] *: Option[Int] *: Option[Int] *:
       Option[String] *: Option[String] *: Option[String] *: Option[String] *: Option[String] *:
-      Boolean *: EmptyTuple
+      Option[String] *: Boolean *: EmptyTuple
   ] =
     timestamp ++ user ++ userid ++ unregistered ++ userhidden ++ anon ++ temp ++ comment ++
       commenthidden ++ size ++ sha1 ++ mime ++ url ++ archivename ++ filehidden

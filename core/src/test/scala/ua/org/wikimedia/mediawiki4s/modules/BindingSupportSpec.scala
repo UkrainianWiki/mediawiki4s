@@ -7,6 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiError}
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
@@ -144,7 +145,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       true
     )
     list.decodeBatch(response).map(r => (r.userid, r.name, r.editcount)) shouldBe
-      Vector((7L, "ExampleUser", 3L))
+      Vector((UserId(7), "ExampleUser", 3L))
   }
 
   it should "fail naming the list for an item that is not an object" in {
@@ -286,7 +287,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       true
     )
     module.decodeBatch(response).map(r => (r.userid, r.name, r.editcount)) shouldBe
-      Vector((7L, "ExampleUser", 3L))
+      Vector((UserId(7), "ExampleUser", 3L))
   }
 
   it should "build both forms' parameters on every access" in {

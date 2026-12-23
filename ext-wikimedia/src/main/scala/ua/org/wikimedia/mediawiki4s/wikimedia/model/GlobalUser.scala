@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.wikimedia.model
 
 import java.time.Instant
 
+import ua.org.wikimedia.mediawiki4s.id.UserId
+
 /** A block of a local account, as CentralAuth's `meta=globaluserinfo` reports it: `expiry` is
   * `infinity` or an ISO 8601 timestamp (`Language::formatExpiry` with `TS_ISO_8601`), `reason` the
   * block's reason as given. A block hidden by an oversighter is not reported.
@@ -18,7 +20,7 @@ final case class LocalBlock(expiry: String, reason: String)
   *   the wiki's canonical server (`WikiMap::getWiki(...)->getCanonicalServer()`; an attachment to a
   *   wiki the farm does not know is dropped before, in `queryAttachedBasic`)
   * @param localId
-  *   the account's user id on that wiki (`id`, `intval`)
+  *   the account's id on `wiki` (`id`, `intval`)
   * @param attached
   *   when the account was attached (`timestamp`); `wfTimestamp` turns an attachment without a
   *   recorded time into the time of the request, so the key is always a timestamp
@@ -41,7 +43,7 @@ final case class LocalBlock(expiry: String, reason: String)
 final case class MergedAccount(
     wiki: String,
     url: String,
-    localId: Long,
+    localId: UserId,
     attached: Instant,
     method: Option[String],
     editCount: Long,

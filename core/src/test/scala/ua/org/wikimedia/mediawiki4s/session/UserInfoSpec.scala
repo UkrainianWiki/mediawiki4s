@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.session
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.testkit.TestSession
 import ua.org.wikimedia.mediawiki4s.{DecodeError, LoginFailed, TestFixtures}
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse}
@@ -18,7 +19,7 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
   "UserInfo.decode" should "read identity, groups, rights and rate limits" in {
     val user = fixture("userinfo")
     user shouldBe UserInfo(
-      1,
+      Some(UserId(1)),
       "ExampleAdmin",
       false,
       Set("*", "user", "sysop"),
@@ -49,13 +50,22 @@ class UserInfoSpec extends AnyFlatSpec with Matchers:
   it should "mark an anonymous user" in {
     val user = fixture("userinfo_anon")
     (user.id, user.name, user.anonymous, user.highLimits, user.rateLimits) shouldBe
-      (0, "192.0.2.1", true, false, Map.empty)
+      (None, "192.0.2.1", true, false, Map.empty)
     user.multiValueLimit shouldBe UserInfo.MultiValueLimit
+  }
+
+  it should "read the wiki's 0 as no id, and any other as the user's" in {
+    UserInfo
+      .decode(response("""{"query":{"userinfo":{"id":0,"name":"127.0.0.1","anon":true}}}"""))
+      .id shouldBe None
+    UserInfo
+      .decode(response("""{"query":{"userinfo":{"id":1,"name":"ExampleUser"}}}"""))
+      .id shouldBe Some(UserId(1))
   }
 
   it should "tolerate absent groups, rights and rate limits" in {
     val user = UserInfo.decode(response("""{"query":{"userinfo":{"id":2,"name":"ExampleUser"}}}"""))
-    user shouldBe UserInfo(2, "ExampleUser", false, Set.empty, Set.empty, Map.empty)
+    user shouldBe UserInfo(Some(UserId(2)), "ExampleUser", false, Set.empty, Set.empty, Map.empty)
   }
 
   it should "read rate limits that are not an object as none" in {

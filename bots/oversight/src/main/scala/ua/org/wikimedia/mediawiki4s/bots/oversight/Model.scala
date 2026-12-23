@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 
 /** Which parts of a revision or log entry are hidden (`suppressed`: from administrators too). */
 final case class Hidden(text: Boolean, comment: Boolean, user: Boolean, suppressed: Boolean)
@@ -91,7 +91,7 @@ final case class TitleRef(ns: Int, title: String)
   * `stopped`: a block that stops the account for good, infinite and sitewide, so no block of the
   * bot's is needed.
   */
-final case class LocalAccount(id: Long, editCount: Long, blocked: Boolean, stopped: Boolean)
+final case class LocalAccount(id: UserId, editCount: Long, blocked: Boolean, stopped: Boolean)
 
 /** A global account. `unplaced`: ids of wikis the account is attached to or has an unattached
   * account on that the central wiki could not place (no address), so no work runs there; the report

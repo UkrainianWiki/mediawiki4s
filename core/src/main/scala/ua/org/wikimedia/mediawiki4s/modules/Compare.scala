@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.ModuleError
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiResponse}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
@@ -121,13 +121,13 @@ object Compare:
     */
   val user: Fields[
     "fromuser" *: "fromuserid" *: "touser" *: "touserid" *: EmptyTuple,
-    Option[String] *: Option[Long] *: Option[String] *: Option[Long] *: EmptyTuple
+    Option[String] *: Option[UserId] *: Option[String] *: Option[UserId] *: EmptyTuple
   ] =
-    optional[String]("fromuser", Gate.anyOf("user")) ++ optionalId[Long](
+    optional[String]("fromuser", Gate.anyOf("user")) ++ optionalId[UserId](
       "fromuserid",
       Gate.anyOf("user")
     ) ++
-      optional[String]("touser", Gate.anyOf("user")) ++ optionalId[Long](
+      optional[String]("touser", Gate.anyOf("user")) ++ optionalId[UserId](
         "touserid",
         Gate.anyOf("user")
       )

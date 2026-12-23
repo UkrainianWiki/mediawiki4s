@@ -26,7 +26,7 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
 import java.nio.file.Path
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, PageId, RevisionId, UserId}
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
   * extensions' PHP source (CentralAuth `ApiQueryGlobalUserInfo`, GlobalUsage `ApiQueryGlobalUsage`,
@@ -69,13 +69,21 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     val u = wiki(backend).call(GlobalUserInfo.byName("ExampleUser", everyGlobal)).get
     (u.id, u.name, u.home, u.registration, u.locked, u.hidden, u.editcount) shouldBe
-      (1001L, "ExampleUser", Some("examplewiki"), at("2020-01-02T03:04:05Z"), false, false, 42L)
+      (
+        GlobalUserId(1001),
+        "ExampleUser",
+        Some("examplewiki"),
+        at("2020-01-02T03:04:05Z"),
+        false,
+        false,
+        42L
+      )
     (u.groups, u.rights) shouldBe (Vector.empty, Vector.empty)
     u.merged shouldBe Vector(
       MergedAccount(
         "examplewiki",
         "https://example.org",
-        5001L,
+        UserId(5001),
         at("2020-01-02T03:04:05Z"),
         Some("new"),
         40L,
@@ -86,7 +94,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       MergedAccount(
         "example2wiki",
         "https://two.example.org",
-        5002L,
+        UserId(5002),
         at("2021-02-03T04:05:06Z"),
         Some("login"),
         2L,
@@ -155,7 +163,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     val w = wiki(backend)
     w.call(GlobalUserInfo.byName("ExampleUser")).map(u => (u.id, u.home)) shouldBe
-      Some((1001L, Some("examplewiki")))
+      Some((GlobalUserId(1001), Some("examplewiki")))
     val call = GlobalUserInfo.byName(
       "ExampleUser",
       GlobalUserInfo.identity ++ GlobalUserInfo.merged ++ GlobalUserInfo.editcount
@@ -214,7 +222,13 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )
     )
     GlobalUserInfo.toRecord(row) shouldBe
-      AccountRecord("ExampleUser", None, Some(7001L), Some(at("2020-01-02T03:04:05Z")), Some(420L))
+      AccountRecord(
+        "ExampleUser",
+        None,
+        Some(GlobalUserId(7001)),
+        Some(at("2020-01-02T03:04:05Z")),
+        Some(420L)
+      )
   }
 
   it should "not accept a row of another selection" in {

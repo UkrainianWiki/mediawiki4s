@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
@@ -77,8 +77,8 @@ object LogEvents:
   /** `leprop=userid`: the performer's id, `None` for an unregistered performer (the server sends 0)
     * and when the performer is hidden from this reader.
     */
-  val userid: Fields["userid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId[Long]("userid", Gate.anyOf("userid"))
+  val userid: Fields["userid" *: EmptyTuple, Option[UserId] *: EmptyTuple] =
+    optionalId[UserId]("userid", Gate.anyOf("userid"))
 
   /** `leprop=timestamp`, sent for every entry. */
   val timestamp: Fields["timestamp" *: EmptyTuple, Instant *: EmptyTuple] =

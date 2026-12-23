@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.apidocs.Limits
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 class DiagnoseSpec extends AnyFlatSpec with Matchers:
@@ -112,7 +113,8 @@ class DiagnoseSpec extends AnyFlatSpec with Matchers:
   }
 
   "Diagnose.limits" should "be high with --high-limits or a logged-in user with apihighlimits" in {
-    val high = UserInfo(1, "ExampleBot", false, Set("bot"), Set("apihighlimits"), Map.empty)
+    val high =
+      UserInfo(Some(UserId(1)), "ExampleBot", false, Set("bot"), Set("apihighlimits"), Map.empty)
     val low = high.copy(rights = Set("read"))
     Diagnose.limits(highLimits = true, None) shouldBe Limits.High
     Diagnose.limits(highLimits = false, Some(high)) shouldBe Limits.High
