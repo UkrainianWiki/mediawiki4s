@@ -31,3 +31,19 @@ class NearMissesSpec extends AnyFlatSpec with Matchers:
     reader.window(Instant.EPOCH, 0)((n, rows) => n + rows.size) shouldBe 1
     seen.count shouldBe 1
   }
+
+  it should "count a revision and a log entry of the same number apart" in {
+    val fake = FakeSite(site)
+    val at = Instant.parse("2026-01-01T00:00:10Z")
+    val firstRevision = 100
+    (1 until firstRevision).foreach(_ => fake.log("block", "block", "ExampleUser", None, at))
+    val logId =
+      fake.log("block", "block", "ExampleUser", None, at, comment = Some("ExampleVandal2"))
+    val revId = fake.edit("Other", "ExampleUser", "text", "ExampleVandal2", at)
+    (logId.value, revId.value) shouldBe (firstRevision.toLong, firstRevision.toLong)
+    val seen = NearMisses()
+    val reader =
+      NearMissReader(fake.reader(), sensitive.textMatcher, sensitive.metaMatcher, seen)
+    reader.window(Instant.EPOCH, 0)((n, rows) => n + rows.size) shouldBe firstRevision + 1
+    seen.count shouldBe 2
+  }

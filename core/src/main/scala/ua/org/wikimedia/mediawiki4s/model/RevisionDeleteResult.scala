@@ -6,7 +6,8 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
   *
   * @param id
   *   the item's id: a `Long` from `RevisionDelete.apply`, a `RevisionId` from
-  *   `RevisionDelete.revisions`, an `Instant` from `RevisionDelete.archived`
+  *   `RevisionDelete.revisions`, an `Instant` from `RevisionDelete.archived`, a `LogId` from
+  *   `RevisionDelete.logEntries`
   * @param ok
   *   whether the wiki changed or kept the item as asked; `false` for an item it refused
   * @param errors

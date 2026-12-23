@@ -20,6 +20,11 @@ export generated.RevisionDeleteParams
   *
   * [[revisions]], [[archived]] and [[logEntries]] name their items by the kind's own id; [[apply]]
   * takes any kind (file versions, `tags` too) and names its items by the wiki's number.
+  *
+  * The typed forms send an empty `hide` or `show` not at all. The wiki refuses, as a whole, a
+  * request that hides and shows nothing, and one that names a part in both (`badparams`, with the
+  * messages `apierror-revdel-paramneeded` and `apierror-revdel-mutuallyexclusive`;
+  * `ApiRevisionDelete::execute`): that error is `RevisionDeleteError.Other`.
   */
 object RevisionDelete:
 
