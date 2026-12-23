@@ -224,6 +224,15 @@ The wikitable's column headers are in the wiki's language where the bot has them
 - A change hidden from the reader (a log entry of a deletion, move, import or merge whose page is
   hidden) is not read: a redirect it made or unmade keeps its place in the list. The run tells how
   many there were.
+- A double redirect (a redirect whose target is itself a redirect) is an error on the wiki, not a
+  chain: MediaWiki follows one redirect, so its readers see the middle redirect's page, and the
+  dumps count them under that redirect's id. The bot joins that id, like any redirect's, to the
+  article at the end of the chain, so those views count toward an article its readers did not see,
+  and a reader who followed the link on the redirect's page counts twice. A page that was an article
+  in the period and is a redirect now gives its views to the end of its chain too, where the wiki
+  will lead once the double redirect is fixed. The wiki lists its double redirects on
+  [Special:DoubleRedirects](https://www.mediawiki.org/wiki/Help:Redirects#Double_redirects) and bots
+  fix them within days, so these views are few.
 - The page and redirect tables of one run are held in memory as rows: the Ukrainian Wikipedia's
   article namespace and redirects take a few gigabytes with the JVM; a larger wiki needs `-Xmx` to
   match.
