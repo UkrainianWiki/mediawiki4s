@@ -14,13 +14,20 @@ import sttp.model.{StatusCode, Uri}
 /** The tables of the wikis' database dumps at `root`
   * ([dumps.wikimedia.org](https://dumps.wikimedia.org/backup-index.html), made twice a month, each
   * table as `{db}-{date}-{table}.sql.gz`): a wiki's runs and the tables each has finished, the
-  * newest run that has a table, and its rows. A file is one request, through `http`.
+  * newest run that has a table, and its rows. A file is one request, through `http`. `store` is
+  * where the files of the runs' tables are kept, when they are.
   */
-final class DatabaseDumps(http: Http, root: Uri):
+final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[DumpStore]):
   import DatabaseDumps.*
 
-  /** The dumps at [[DatabaseDumps.Root]]. */
+  /** The dumps at `root`, keeping no files. */
+  def this(http: Http, root: Uri) = this(http, root, None)
+
+  /** The dumps at [[DatabaseDumps.Root]], keeping no files. */
   def this(http: Http) = this(http, DatabaseDumps.Root)
+
+  /** The dumps at [[DatabaseDumps.Root]], the tables of their runs kept in `store`. */
+  def this(http: Http, store: DumpStore) = this(http, DatabaseDumps.Root, Some(store))
 
   /** The days of the runs in `wiki`'s listing, the newest first; none for a wiki without dumps. */
   def runs(wiki: String): Vector[LocalDate] =
@@ -37,7 +44,7 @@ final class DatabaseDumps(http: Http, root: Uri):
   /** `wiki`'s run of `date`; [[DumpError.NoFile]] when it has no `dumpstatus.json`. */
   def run(wiki: String, date: LocalDate): DumpRun =
     statusOf(wiki, date) match
-      case Some(status) => DumpRun(wiki, date, http, status.finished)
+      case Some(status) => DumpRun(wiki, date, http, store, status.finished)
       case None         => throw DumpError.NoFile(statusAddress(wiki, date).toString)
 
   /** The newest run of `wiki` that has finished every one of `tables`; `None` for a wiki without a
@@ -54,7 +61,7 @@ final class DatabaseDumps(http: Http, root: Uri):
         status <- statusOf(wiki, date)
         _ = requirePublished(status, wanted, wiki, date)
         if wanted.forall(status.hasFinished)
-      yield DumpRun(wiki, date, http, status.finished)
+      yield DumpRun(wiki, date, http, store, status.finished)
     finished.nextOption()
 
   /** The day of the newest run whose `table` is done, as the table's feed names it; `None` for a
@@ -89,11 +96,7 @@ final class DatabaseDumps(http: Http, root: Uri):
         case e: IOException => throw DumpError.Damaged(s"$address: ${e.getClass.getSimpleName}")
         case e: SttpClientException if !Http.interrupted(e) =>
           throw DumpError.Damaged(s"$address: cut short (${e.getClass.getSimpleName})")
-    if response.code == StatusCode.NotFound then throw DumpError.NoFile(address.toString)
-    succeeded(response, address)
-    response.body match
-      case Right(count) => count
-      case Left(_)      => throw DumpError.Http(response.code.code, address.toString)
+    streamed(response, address)
 
   private def requirePublished(
       status: RunStatus,
@@ -165,6 +168,16 @@ object DatabaseDumps:
   /** How [[DumpError.NoTable]] names a run. */
   private[dumps] def runName(wiki: String, date: LocalDate): String =
     s"${database(wiki)} ${date.format(BASIC_ISO_DATE)}"
+
+  /** What was made of the streamed body of the file at `address`; [[DumpError.NoFile]] for a 404,
+    * [[DumpError.Http]] for any other answer without one.
+    */
+  private[dumps] def streamed[A](response: Response[Either[String, A]], address: Uri): A =
+    if response.code == StatusCode.NotFound then throw DumpError.NoFile(address.toString)
+    succeeded(response, address)
+    response.body match
+      case Right(made) => made
+      case Left(_)     => throw DumpError.Http(response.code.code, address.toString)
 
   private def succeeded(response: Response[?], address: Uri): Unit =
     if !response.code.isSuccess then throw DumpError.Http(response.code.code, address.toString)

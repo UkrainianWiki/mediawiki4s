@@ -16,6 +16,7 @@ final class DumpRun private[dumps] (
     val wiki: String,
     val date: LocalDate,
     private[dumps] val http: Http,
+    private[dumps] val store: Option[DumpStore],
     finished: Map[String, TableDump]
 ):
 
