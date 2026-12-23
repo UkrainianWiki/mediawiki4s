@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -43,9 +44,10 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
 
   /** Page ID of the page to edit. Cannot be used together with `title`.
     *
-    * `pageid`: integer.
+    * `pageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): EditParams = withParam("pageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): EditParams =
+    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Section identifier. `0` for the top section, `new` for a new section. Often a positive
     * integer, but can also be non-numeric.
@@ -120,9 +122,10 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
   /** ID of the base revision, used to detect edit conflicts. May be obtained through
     * [[RevisionsParams]]. Self-conflicts cause the edit to fail unless basetimestamp is set.
     *
-    * `baserevid`: integer.
+    * `baserevid`: integer; a `RevisionId`.
     */
-  def baserevid(value: Long): EditParams = withParam("baserevid", ParamValue.Single(value.toString))
+  def baserevid(value: RevisionId): EditParams =
+    withParam("baserevid", ParamValue.Single(value.value.toString))
 
   /** Timestamp of the base revision, used to detect edit conflicts. May be obtained through
     * [[RevisionsParams]]. Self-conflicts are ignored.
@@ -226,15 +229,17 @@ final class EditParams private (private val underlying: Vector[(String, ParamVal
 
   /** Undo this revision. Overrides text, prependtext and appendtext.
     *
-    * `undo`: integer; at least 0.
+    * `undo`: integer; at least 0; a `RevisionId`.
     */
-  def undo(value: Long): EditParams = withParam("undo", ParamValue.Single(value.toString))
+  def undo(value: RevisionId): EditParams =
+    withParam("undo", ParamValue.Single(value.value.toString))
 
   /** Undo all revisions from undo to this one. If not set, just undo one revision.
     *
-    * `undoafter`: integer; at least 0.
+    * `undoafter`: integer; at least 0; a `RevisionId`.
     */
-  def undoafter(value: Long): EditParams = withParam("undoafter", ParamValue.Single(value.toString))
+  def undoafter(value: RevisionId): EditParams =
+    withParam("undoafter", ParamValue.Single(value.value.toString))
 
   /** Automatically resolve redirects.
     *

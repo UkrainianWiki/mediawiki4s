@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -38,10 +39,10 @@ final class EmbeddedInParams private (private val underlying: Vector[(String, Pa
 
   /** Page ID to search. Cannot be used together with eititle.
     *
-    * `eipageid`: integer.
+    * `eipageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): EmbeddedInParams =
-    withParam("eipageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): EmbeddedInParams =
+    withParam("eipageid", ParamValue.Single(value.value.toString))
 
   /** When more results are available, use this to continue. More detailed information on how to
     * continue queries [can be found on

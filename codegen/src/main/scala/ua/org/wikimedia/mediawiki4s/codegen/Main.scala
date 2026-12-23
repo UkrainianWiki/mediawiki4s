@@ -344,7 +344,7 @@ object Main:
       val testOutput = inside(root, name, "testOutput", set.config.testOutput)
       val docsOutput = set.config.docsOutput.map(inside(root, name, "docsOutput", _))
       val linked = if name == CoreSet then Map.empty[String, String] else coreLinks
-      SetOutput(output, testOutput, docsOutput, Generator.generate(set, names, open, linked))
+      SetOutput(output, testOutput, docsOutput, Generator.generate(set, names, open, ids, linked))
     }
     val targets = generated.flatMap { set =>
       Vector(

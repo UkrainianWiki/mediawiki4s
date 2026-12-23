@@ -6,6 +6,7 @@ import java.time.Instant
 
 import scala.annotation.nowarn
 
+import ua.org.wikimedia.mediawiki4s.id.GlobalUserId
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -77,7 +78,7 @@ object WikimediaRegistryExamples:
       () =>
         (GlobalUserRightsParams()
           .user("x")
-          .userid(7L)
+          .userid(GlobalUserId(7))
           .add("x")
           .expiry("x")
           .remove("x")
@@ -91,7 +92,7 @@ object WikimediaRegistryExamples:
         Some(
           (GlobalUserRightsParams()
             .user("x")
-            .userid(7L)
+            .userid(GlobalUserId(7))
             .add("x")
             .expiry("x")
             .remove("x")
@@ -284,7 +285,7 @@ object WikimediaRegistryExamples:
       () =>
         (GlobalUserInfoParams()
           .user("x")
-          .id(7L)
+          .id(GlobalUserId(7))
           .prop(GlobalUserInfoParams.Prop.Editcount))
           .toParams,
       () => Vector.empty,
@@ -297,7 +298,7 @@ object WikimediaRegistryExamples:
         (GlobalUsersParams()
           .prop(GlobalUsersParams.Prop.Editcount)
           .users("x")
-          .centralids(7L)
+          .centralids(GlobalUserId(7))
           .localgroups())
           .toParams,
       () => Vector.empty,

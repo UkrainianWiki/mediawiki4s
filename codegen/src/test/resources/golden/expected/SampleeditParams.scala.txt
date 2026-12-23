@@ -5,6 +5,7 @@ package example.generated
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, FilePart, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
 /** Edits a sample. A text such as &#42;&#47; &#64;x &#36;y stays text, as does &#47;&#42; this
@@ -84,11 +85,11 @@ object SampleeditParams:
     * @param text The new text.
     * @param ids The ids of the samples to edit.
     */
-  def apply(text: String, ids: Seq[Long]): SampleeditParams =
+  def apply(text: String, ids: Seq[RevisionId]): SampleeditParams =
     new SampleeditParams(
       Vector(
         "text" -> ParamValue.Single(text),
-        "ids" -> ParamValue.Multi(ids.map(_.toString))
+        "ids" -> ParamValue.Multi(ids.map(_.value.toString))
       ),
       Vector.empty
     )

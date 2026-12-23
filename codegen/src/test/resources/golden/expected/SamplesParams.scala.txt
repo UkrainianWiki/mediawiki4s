@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport, WireValue}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -41,8 +42,9 @@ final class SamplesParams private (private val underlying: Vector[(String, Param
     */
   def title(value: String): SamplesParams = withParam("smtitle", ParamValue.Single(value))
 
-  /** `smpageid`: integer; at least 1. */
-  def pageid(value: Long): SamplesParams = withParam("smpageid", ParamValue.Single(value.toString))
+  /** `smpageid`: integer; at least 1; a `PageId`. */
+  def pageid(value: PageId): SamplesParams =
+    withParam("smpageid", ParamValue.Single(value.value.toString))
 
   /** Only list samples in these namespaces.
     *

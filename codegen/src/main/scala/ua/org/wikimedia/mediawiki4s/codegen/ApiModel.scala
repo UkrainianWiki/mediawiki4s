@@ -91,6 +91,8 @@ final case class ApiExample(query: String, description: Option[DocText])
   * @param submoduleParamPrefix
   *   for a parameter that selects submodules, the prefix the parameters of the selected submodule
   *   take in its stead (`g` for `query`'s `generator`), `None` when it has none
+  * @param idKind
+  *   for an `integer` parameter that `id-params.tsv` names, the id it holds; `None` for any other
   */
 final case class ApiParam(
     index: Int,
@@ -120,7 +122,8 @@ final case class ApiParam(
     internalValues: Vector[String],
     description: Option[DocText],
     info: Vector[ApiInfo],
-    valueText: Map[String, DocText]
+    valueText: Map[String, DocText],
+    idKind: Option[IdKind]
 ):
 
   /** The paraminfo type name; `enum` for a list of values. */
@@ -201,6 +204,15 @@ object ApiModel:
     * one or a value the module lacks) is a `GenerationError` naming its file.
     */
   def module(snapshot: SnapshotModule, open: OpenEnums, help: Option[ModuleHelp]): ApiModule =
+    module(snapshot, open, IdParams.Empty, help)
+
+  /** The model of a module whose `integer` parameters `ids` names hold those ids. */
+  def module(
+      snapshot: SnapshotModule,
+      open: OpenEnums,
+      ids: IdParams,
+      help: Option[ModuleHelp]
+  ): ApiModule =
     val warnings = Vector.newBuilder[String]
     val sessionAction = isSessionAction(snapshot)
     help.flatMap(Snapshot.helpDisagreement(_, snapshot)).foreach { problem =>
@@ -248,7 +260,8 @@ object ApiModel:
         ),
         valueText = text.toVector
           .flatMap(_.values.flatMap((value, entry) => docOf(entry).map(value -> _)))
-          .toMap
+          .toMap,
+        idKind = if kind == ParamKind.Integer then ids.kindOf(snapshot.path, p.name) else None
       )
     val parameters = snapshot.parameters.map(build(_, templated = false))
     val templated = snapshot.templated.map(build(_, templated = true))

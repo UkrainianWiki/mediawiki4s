@@ -24,16 +24,27 @@ object Generator:
 
   /** File name to content for one set, whose help links only to its own modules. */
   def generate(set: SnapshotSet, names: ModuleNames, open: OpenEnums): Generated =
-    generate(set, names, open, Map.empty)
+    generate(set, names, open, IdParams.Empty, Map.empty)
 
-  /** File name to content for one set. Pure: no file is read or written. A link of the help to a
-    * module of the set is a link to its class; to a module of `linked` (path to a qualified class
-    * name, the core set's for a pack), a link to that class; to any other, a code span.
+  /** File name to content for one set without id parameters (see the overload with `ids`). */
+  def generate(
+      set: SnapshotSet,
+      names: ModuleNames,
+      open: OpenEnums,
+      linked: Map[String, String]
+  ): Generated =
+    generate(set, names, open, IdParams.Empty, linked)
+
+  /** File name to content for one set. Pure: no file is read or written. The `integer` parameters
+    * `ids` names take their id types. A link of the help to a module of the set is a link to its
+    * class; to a module of `linked` (path to a qualified class name, the core set's for a pack), a
+    * link to that class; to any other, a code span.
     */
   def generate(
       set: SnapshotSet,
       names: ModuleNames,
       open: OpenEnums,
+      ids: IdParams,
       linked: Map[String, String]
   ): Generated =
     val config = set.config
@@ -41,7 +52,7 @@ object Generator:
       set.modules
         .filter(ApiModel.isGenerated)
         .sortBy(_.path)
-        .map(m => ApiModel.module(m, open, set.help.get(m.path)))
+        .map(m => ApiModel.module(m, open, ids, set.help.get(m.path)))
     if models.isEmpty then Generated(Map.empty, Map.empty, Vector.empty, None)
     else
       val classes = classNames(models, names)
@@ -154,12 +165,12 @@ object Generator:
       ),
       Option.when(deprecated)(NoWarnImport),
       Some(
-        ("import ua.org.wikimedia.mediawiki4s.modules.ParamsExample" +:
-          Option
-            .when(rendered.exists(_.output.example.contains(ScalaParam.SampleNamespace)))(
-              ScalaParam.NamespaceImport
-            )
-            .toVector).mkString("\n")
+        Renderer
+          .importsOf(
+            "ua.org.wikimedia.mediawiki4s.modules.ParamsExample" +:
+              rendered.flatMap(_.output.exampleImports)
+          )
+          .mkString("\n")
       ),
       Some(
         s"/** One example per module of the set ${ScalaText.comment(config.name)}, in path order: its " +

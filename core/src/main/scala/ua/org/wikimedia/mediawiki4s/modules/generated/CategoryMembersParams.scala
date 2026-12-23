@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -41,10 +42,10 @@ final class CategoryMembersParams private (private val underlying: Vector[(Strin
 
   /** Page ID of the category to enumerate. Cannot be used together with `cmtitle`.
     *
-    * `cmpageid`: integer.
+    * `cmpageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): CategoryMembersParams =
-    withParam("cmpageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): CategoryMembersParams =
+    withParam("cmpageid", ParamValue.Single(value.value.toString))
 
   /** Which pieces of information to include.
     *

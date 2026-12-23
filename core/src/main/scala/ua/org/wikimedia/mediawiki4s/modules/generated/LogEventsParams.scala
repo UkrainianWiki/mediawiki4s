@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.LogId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -79,11 +80,11 @@ final class LogEventsParams private (private val underlying: Vector[(String, Par
 
   /** Filter entries to those matching the given log ID(s).
     *
-    * `leids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `leids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a `LogId`.
     */
   @varargs
-  def ids(values: Long*): LogEventsParams =
-    withParam("leids", ParamValue.Multi(values.map(_.toString)))
+  def ids(values: LogId*): LogEventsParams =
+    withParam("leids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** Filter entries to those made by the given user.
     *

@@ -3,6 +3,7 @@
 package ua.org.wikimedia.mediawiki4s.modules.generated
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
 /** Merge page histories.
@@ -29,10 +30,10 @@ final class MergeHistoryParams private (private val underlying: Vector[(String, 
 
   /** Page ID of the page from which history will be merged. Cannot be used together with `from`.
     *
-    * `fromid`: integer.
+    * `fromid`: integer; a `PageId`.
     */
-  def fromid(value: Long): MergeHistoryParams =
-    withParam("fromid", ParamValue.Single(value.toString))
+  def fromid(value: PageId): MergeHistoryParams =
+    withParam("fromid", ParamValue.Single(value.value.toString))
 
   /** Title of the page to which history will be merged. Cannot be used together with `toid`.
     *
@@ -42,9 +43,10 @@ final class MergeHistoryParams private (private val underlying: Vector[(String, 
 
   /** Page ID of the page to which history will be merged. Cannot be used together with `to`.
     *
-    * `toid`: integer.
+    * `toid`: integer; a `PageId`.
     */
-  def toid(value: Long): MergeHistoryParams = withParam("toid", ParamValue.Single(value.toString))
+  def toid(value: PageId): MergeHistoryParams =
+    withParam("toid", ParamValue.Single(value.value.toString))
 
   /** Timestamp up to which revisions will be moved from the source page's history to the
     * destination page's history. If omitted, the entire page history of the source page will be
