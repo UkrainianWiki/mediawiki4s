@@ -14,3 +14,14 @@ object DumpError:
 
   /** The file does not read as the table's dump. */
   final case class Damaged(what: String) extends DumpError(s"damaged dump: $what")
+
+  /** The run does not list the table: this wiki, or this run, has none. */
+  final case class NoTable(table: String, run: String)
+      extends DumpError(s"no table $table in the run $run")
+
+  /** The table's dump has no such column: its schema is older or newer than the library's. */
+  final case class NoColumn(table: String, column: String)
+      extends DumpError(s"the $table table has no column $column")
+
+  /** A downloaded file is not the one the site describes. */
+  final case class Mismatch(file: String) extends DumpError(s"$file does not match its checksum")
