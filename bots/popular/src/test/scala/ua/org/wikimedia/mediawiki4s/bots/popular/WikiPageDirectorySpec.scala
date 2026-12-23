@@ -124,6 +124,20 @@ class WikiPageDirectorySpec extends AnyFlatSpec with Matchers:
     )
   }
 
+  it should "give no article for a redirect loop, whose way ends at a redirect" in {
+    directory(
+      query("prop" -> "info", "titles" -> "Loop A|Loop B", "redirects" -> "")(
+        """{"batchcomplete":true,"query":{
+          |"redirects":[{"from":"Loop A","to":"Loop B"},{"from":"Loop B","to":"Loop A"}],
+          |"pages":[{"pageid":11,"ns":0,"title":"Loop A","redirect":true},
+          |{"pageid":12,"ns":0,"title":"Loop B","redirect":true}]}}""".stripMargin
+      )
+    )(_.resolve(Vector("Loop A", "Loop B"))) shouldBe Map(
+      "Loop A" -> Resolution(None, Vector("Loop B")),
+      "Loop B" -> Resolution(None, Vector("Loop A"))
+    )
+  }
+
   it should "ask nothing for no titles" in {
     directory()(_.resolve(Vector.empty)) shouldBe empty
   }

@@ -6,7 +6,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.*
-import ua.org.wikimedia.mediawiki4s.query.{PageResult, QueryBatch}
+import ua.org.wikimedia.mediawiki4s.query.{PageResult, TitleMap}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** [[PageDirectory]] over the wiki's API, without a login. */
@@ -37,13 +37,14 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
     resolve(titles).collect { case (title, Resolution(Some(article), _)) => title -> article }
 
   /** Where the titles one batch was asked lead: those it normalized, converted or followed, and the
-    * pages it found; so no title is matched against another batch's pages.
+    * pages it found; so no title is matched against another batch's pages. A way that ends at a
+    * redirect (a loop, which the wiki stops following where a title repeats) leads to no article.
     */
-  private def resolvedIn(batch: QueryBatch[?]): Vector[(String, Resolution)] =
-    val articles = batch.pages.collect { case PageResult.Found(id, ns, title, _, _) =>
-      title -> current(id, ns, title)
-    }.toMap
-    val map = batch.titles
+  private def resolvedIn(
+      map: TitleMap,
+      found: Vector[(String, PageNow)]
+  ): Vector[(String, Resolution)] =
+    val articles = found.toMap
     val asked =
       map.normalized.keySet ++ map.converted.keySet ++ map.redirects.keySet ++ articles.keySet
     asked.toVector.map { title =>
@@ -56,7 +57,15 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
     if titles.isEmpty then Map.empty
     else
       val batches = wiki.query.titles(titles).redirects().prop(Info()).batches.all
-      val resolved = batches.flatMap(resolvedIn).toMap
+      val resolved = batches.flatMap { batch =>
+        resolvedIn(
+          batch.titles,
+          batch.pages.collect {
+            case PageResult.Found(id, ns, title, props, _) if !props.info.redirect =>
+              title -> current(id, ns, title)
+          }
+        )
+      }.toMap
       titles.map(title => title -> resolved.getOrElse(title, Resolution(None, Vector.empty))).toMap
 
   /** Read from the wiki's recent changes and logs since `since` (MediaWiki core's rules, which the

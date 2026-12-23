@@ -139,7 +139,8 @@ template's layers as the ids, set `--bar-width` to the template's longest bar, a
   redirects with views are resolved, each title once and a chain of redirects to its end: offline,
   from the [`page` table](https://www.mediawiki.org/wiki/Manual:Page_table) of the same dump run,
   for every title whose way the two tables finish in the article namespace and no change since
-  touched, and through the API for the rest. The list and the resolved titles, each with the
+  touched, and through the API for the rest. A redirect loop leads to no article: both the dump's
+  tables and the wiki stop where a title repeats, at a redirect. The list and the resolved titles, each with the
   titles it passed, are kept under `{cache}/redirects/` for a day from when the list was read whole;
   a later run that day reads only the changes since and resolves again the titles they touched. A suppressed deletion is in no log an
   anonymous reader sees, so the wiki is also asked about every listed redirect counted toward an
