@@ -128,3 +128,90 @@ object OpenEnums:
     })
 
   def load(): OpenEnums = parse(TsvFile.read("/open-enums.tsv"))
+
+/** The `integer` parameters that hold an id of the shared model, by module path (or `*`, every
+  * module) and unprefixed name: `id-params.tsv`.
+  */
+final class IdParams(rules: Vector[IdParams.Rule]):
+
+  private def matching(modulePath: String, parameterName: String): Vector[IdParams.Rule] =
+    rules.filter(r =>
+      (r.module == IdParams.AnyModule || r.module == modulePath) && r.parameter == parameterName
+    )
+
+  /** The id the parameter holds, `None` when no line names it. */
+  def kindOf(modulePath: String, parameterName: String): Option[IdKind] =
+    matching(modulePath, parameterName).headOption.map(_.kind)
+
+  /** What is wrong with the file against the sets, one message each: a line that matches no
+    * parameter of any set, then the `typeProblems`.
+    */
+  def problems(sets: Seq[SnapshotSet]): Vector[String] =
+    val params = parameters(sets)
+    rules
+      .filterNot(r => params.exists((path, p) => matching(path, p.name).contains(r)))
+      .map(r => s"${r.line}: matches no parameter of any set") ++ typeProblems(params)
+
+  /** What `generate` refuses, whatever sets it reads: a parameter a line matches that is not an
+    * `integer`, and a parameter that two lines match. (A line that matches nothing is found by the
+    * generator's spec, as an unmatched line of `open-enums.tsv` is: `generate` also runs on sets
+    * that are not the repository's.)
+    */
+  def typeProblems(sets: Seq[SnapshotSet]): Vector[String] = typeProblems(parameters(sets))
+
+  private def typeProblems(params: Vector[(String, SnapshotParam)]): Vector[String] =
+    val notInteger = for
+      (path, p) <- params
+      rule <- matching(path, p.name)
+      if p.typeName != IdParams.IntegerType
+    yield s"${rule.line}: $path has ${p.name} of type ${p.typeName}"
+    val conflicts = params.collect {
+      case (path, p) if matching(path, p.name).size > 1 =>
+        s"$path: ${p.name} is matched by more than one line: " +
+          matching(path, p.name).map(_.line).mkString(", ")
+    }
+    notInteger ++ conflicts.distinct
+
+  private def parameters(sets: Seq[SnapshotSet]): Vector[(String, SnapshotParam)] =
+    for
+      set <- sets.toVector
+      module <- set.modules
+      param <- module.parameters ++ module.templated
+    yield (module.path, param)
+
+object IdParams:
+
+  /** A line of id-params.tsv: the module path or `*`, the unprefixed name and the type. */
+  private val Fields = 3
+
+  /** The module field of a line that applies to every module. */
+  val AnyModule = "*"
+
+  private val IntegerType = "integer"
+
+  final case class Rule(module: String, parameter: String, kind: IdKind):
+    /** The line as the file writes it. */
+    def line: String = s"$module\t$parameter\t${kind.modelName}"
+
+  val Empty: IdParams = IdParams(Vector.empty)
+
+  def parse(text: String): IdParams =
+    IdParams(TsvFile.entries(text, Fields).map {
+      case TsvFile.Entry(number, line, Vector(module, parameter, typeName)) =>
+        if module != AnyModule && module.exists(c => c == '*' || c == '?') then
+          throw TsvFile.bad(number, s"a module is a path or `*` alone, not a pattern: $line")
+        val kind = IdKind
+          .byModelName(typeName)
+          .getOrElse(
+            throw TsvFile.bad(
+              number,
+              s"unknown id type $typeName (one of ${IdKind.values.map(_.modelName).mkString(", ")})"
+            )
+          )
+        Rule(module, parameter, kind)
+      // entries has checked the count; never reached.
+      case TsvFile.Entry(number, line, _) =>
+        throw TsvFile.bad(number, s"expected $Fields fields: $line")
+    })
+
+  def load(): IdParams = parse(TsvFile.read("/id-params.tsv"))

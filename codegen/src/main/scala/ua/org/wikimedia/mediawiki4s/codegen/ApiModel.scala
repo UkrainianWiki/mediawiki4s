@@ -26,6 +26,21 @@ enum Openness:
 
   def isOpen: Boolean = this != Closed
 
+/** The id of the shared model an `integer` parameter holds, as `id-params.tsv` names it: the type's
+  * name in the package `id` of `mediawiki4s-model`.
+  */
+enum IdKind(val modelName: String):
+  case Page extends IdKind("PageId")
+  case Revision extends IdKind("RevisionId")
+  case User extends IdKind("UserId")
+  case GlobalUser extends IdKind("GlobalUserId")
+  case Log extends IdKind("LogId")
+
+object IdKind:
+
+  /** The kind whose model type is named `name`. */
+  def byModelName(name: String): Option[IdKind] = values.find(_.modelName == name)
+
 /** One value of an enumeration, as sent. */
 final case class ApiValue(wire: String, deprecated: Boolean)
 

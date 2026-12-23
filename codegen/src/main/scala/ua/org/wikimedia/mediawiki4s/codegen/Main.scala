@@ -331,6 +331,10 @@ object Main:
         throw GenerationError(s"snapshots/$name/set.json names the set ${set.config.name}")
       set
     }
+    val ids = IdParams.load()
+    val idProblems = ids.typeProblems(read)
+    if idProblems.nonEmpty then
+      throw GenerationError(idProblems.mkString("id-params.tsv: ", "; ", ""))
     // A pack's help may link to a module of the core set, on which every pack depends.
     val coreLinks =
       read.find(_.config.name == CoreSet).map(Generator.links(_, names, open)).getOrElse(Map.empty)
