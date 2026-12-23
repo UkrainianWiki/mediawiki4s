@@ -1,0 +1,147 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular
+
+import java.nio.file.Files
+import java.time.{Duration, Instant}
+import java.util.concurrent.atomic.AtomicReference
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
+class CachedDirectorySpec extends AnyFlatSpec with Matchers:
+
+  private val At = Instant.parse("2026-01-02T03:04:05Z")
+  private val Wiki = "xx.wikipedia"
+
+  /** A wiki whose redirect list is read at the instant `clock` holds, whose changes since any
+    * instant are `changes`, recording what it is asked.
+    */
+  private final class Counting(clock: AtomicReference[Instant]) extends PageDirectory:
+    val lists = AtomicReference(0)
+    val titlesAsked = AtomicReference(Vector.empty[String])
+    val idsAsked = AtomicReference(Vector.empty[PageId])
+    val changesAsked = AtomicReference(Vector.empty[Instant])
+    val changes = AtomicReference(RedirectChanges.None)
+    def redirectTargets(): RedirectTargets =
+      lists.updateAndGet(_ + 1)
+      val builder = RedirectTargets.builder(clock.get, RedirectSource.Api)
+      builder.add(PageId(5), "A")
+      builder.result()
+    def resolve(titles: Vector[String]): Map[String, Resolution] =
+      titlesAsked.updateAndGet(_ ++ titles)
+      titles.map(title => title -> resolution(title)).toMap
+    def lookup(ids: Vector[PageId]): Map[PageId, PageNow] =
+      idsAsked.updateAndGet(_ ++ ids)
+      ids.map(id => id -> PageNow.Gone).toMap
+    def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] = Map.empty
+    def redirectChangesSince(since: Instant): RedirectChanges =
+      changesAsked.updateAndGet(_ :+ since)
+      changes.get
+
+  /** "C" leads nowhere; any other title through "{title} via" to the article "{title} now". */
+  private def resolution(title: String): Resolution =
+    Resolution(Option.when(title != "C")(Article(PageId(1), s"$title now")), Vector(s"$title via"))
+
+  private final class Setup:
+    val clock = AtomicReference(At)
+    val wiki = Counting(clock)
+    val store = RedirectStore(Files.createTempDirectory("cached-directory"))
+    def cached(): CachedDirectory = CachedDirectory(wiki, store, Wiki, () => clock.get)
+
+  private def listed(redirects: RedirectTargets): Vector[(PageId, String)] =
+    val rows = Vector.newBuilder[(PageId, String)]
+    redirects.foreach((id, target) => rows += (id -> target))
+    rows.result()
+
+  "redirectTargets" should "read the wiki once, then the store with the changes since, within a day" in {
+    val setup = Setup()
+    setup.cached().redirectTargets()
+    setup.wiki.changesAsked.get shouldBe empty
+    setup.clock.set(At.plus(Duration.ofHours(1)))
+    setup.wiki.changes.set(
+      RedirectChanges(Set.empty, Vector(RedirectPage(PageId(6), "B")), Set("B"), 0)
+    )
+    val second = setup.cached().redirectTargets()
+    listed(second) shouldBe Vector(PageId(5) -> "A", PageId(6) -> "B")
+    second.readAt shouldBe At.plus(Duration.ofHours(1))
+    setup.clock.set(At.plus(Duration.ofHours(2)))
+    setup.wiki.changes.set(RedirectChanges(Set(PageId(5)), Vector.empty, Set("A"), 0))
+    listed(setup.cached().redirectTargets()) shouldBe Vector(PageId(6) -> "B")
+    setup.wiki.lists.get shouldBe 1
+    setup.wiki.changesAsked.get shouldBe
+      Vector(At, At.plus(Duration.ofHours(1))).map(_.minus(RedirectChanges.Overlap))
+  }
+
+  it should "read the wiki again after a day" in {
+    val setup = Setup()
+    setup.cached().redirectTargets()
+    setup.clock.set(At.plus(RedirectStore.MaxAge))
+    setup.cached().redirectTargets().readAt shouldBe At.plus(RedirectStore.MaxAge)
+    setup.wiki.lists.get shouldBe 2
+  }
+
+  it should "read the wiki again a day after the list was read whole, however often it was brought up to date" in {
+    val setup = Setup()
+    setup.cached().redirectTargets()
+    setup.clock.set(At.plus(Duration.ofHours(12)))
+    setup.cached().redirectTargets()
+    setup.clock.set(At.plus(RedirectStore.MaxAge))
+    setup.cached().redirectTargets().firstReadAt shouldBe At.plus(RedirectStore.MaxAge)
+    setup.wiki.lists.get shouldBe 2
+  }
+
+  it should "keep the stored list and its resolutions when a change since is hidden from the reader" in {
+    val setup = Setup()
+    setup.cached().resolve(Vector("A"))
+    setup.clock.set(At.plus(Duration.ofHours(1)))
+    setup.wiki.changes.set(RedirectChanges(Set.empty, Vector.empty, Set.empty, 1))
+    val directory = setup.cached()
+    directory.redirectTargets().readAt shouldBe At.plus(Duration.ofHours(1))
+    directory.resolve(Vector("A"))
+    setup.wiki.lists.get shouldBe 1
+    setup.wiki.titlesAsked.get shouldBe Vector("A")
+  }
+
+  it should "ask the wiki once per instance however often it is called" in {
+    val setup = Setup()
+    val directory = setup.cached()
+    directory.redirectTargets()
+    directory.redirectTargets()
+    setup.wiki.lists.get shouldBe 1
+  }
+
+  "resolve" should "ask the wiki only for titles not yet resolved for this redirect list" in {
+    val setup = Setup()
+    setup.cached().resolve(Vector("A", "B"))
+    setup.clock.set(At.plus(Duration.ofHours(1)))
+    setup.cached().resolve(Vector("A", "B", "C")) shouldBe Map(
+      "A" -> resolution("A"),
+      "B" -> resolution("B"),
+      "C" -> resolution("C")
+    )
+    setup.wiki.titlesAsked.get shouldBe Vector("A", "B", "C")
+  }
+
+  it should "ask again for a title when a change since touched it, a title it passed or its article" in {
+    val setup = Setup()
+    setup.cached().resolve(Vector("A", "B", "C", "D"))
+    setup.clock.set(At.plus(Duration.ofHours(1)))
+    setup.wiki.changes.set(RedirectChanges(Set.empty, Vector.empty, Set("A now", "B via", "C"), 0))
+    setup.cached().resolve(Vector("A", "B", "C", "D"))
+    setup.wiki.titlesAsked.get shouldBe Vector("A", "B", "C", "D", "A", "B", "C")
+  }
+
+  it should "not reuse titles resolved for an older redirect list" in {
+    val setup = Setup()
+    setup.cached().resolve(Vector("A"))
+    setup.clock.set(At.plus(RedirectStore.MaxAge))
+    setup.cached().resolve(Vector("A"))
+    setup.wiki.titlesAsked.get shouldBe Vector("A", "A")
+    setup.wiki.lists.get shouldBe 2
+  }
+
+  "lookup" should "go to the wiki" in {
+    val setup = Setup()
+    setup.cached().lookup(Vector(PageId(7))) shouldBe Map(PageId(7) -> PageNow.Gone)
+    setup.wiki.idsAsked.get shouldBe Vector(PageId(7))
+  }

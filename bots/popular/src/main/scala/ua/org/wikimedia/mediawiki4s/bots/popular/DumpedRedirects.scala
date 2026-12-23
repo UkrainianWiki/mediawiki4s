@@ -1,0 +1,161 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular
+
+import java.time.{Duration, Instant, LocalDate, ZoneOffset}
+import java.util.concurrent.atomic.AtomicReference
+
+import sttp.client4.SttpClientException
+import ua.org.wikimedia.mediawiki4s.dumps.*
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
+/** A wiki's `page` and `redirect` tables in its database dumps. */
+trait DumpTables:
+
+  /** The day of the newest run that has both tables; `None` when there is none. */
+  def latestRun(): Option[LocalDate]
+
+  /** Gives `use` every row of the `redirect` table of the run of `run`, and gives their count. */
+  def redirects(run: LocalDate)(use: RedirectRow => Unit): Int
+
+  /** Gives `use` every row of the `page` table of the run of `run`, and gives their count. */
+  def pages(run: LocalDate)(use: PageRow => Unit): Int
+
+object DumpTables:
+
+  /** The tables of `wiki` in Wikimedia's dumps, read through `dumps`. */
+  def apply(dumps: DatabaseDumps, wiki: String): DumpTables = new DumpTables:
+    def latestRun(): Option[LocalDate] = PageIndex.latestRun(dumps, wiki)
+    def redirects(run: LocalDate)(use: RedirectRow => Unit): Int =
+      RedirectDump(dumps).rows(wiki, run)(use)
+    def pages(run: LocalDate)(use: PageRow => Unit): Int = PageDump(dumps).rows(wiki, run)(use)
+
+/** How the redirects were read, for the operator. */
+enum RedirectStep:
+
+  /** The run of `run` held `redirects` rows of its redirect table and `pages` of its page table. */
+  case FromDump(run: LocalDate, redirects: Int, pages: Int)
+
+  /** The changes since `since`: `removed` pages may no longer be redirects, `redirects` are. */
+  case ChangedSince(since: Instant, removed: Int, redirects: Int)
+
+  /** `entries` log entries since `since` are hidden from the reader: what they changed is not read
+    * (in practice removed vandalism, a page whose title or text was suppressed).
+    */
+  case HiddenChanges(since: Instant, entries: Int)
+
+  /** The wiki has no dump of its tables: the API is read. */
+  case NoDump
+
+  /** The newest dump, of `run`, is older than the recent changes reach: the API is read. */
+  case DumpTooOld(run: LocalDate)
+
+  /** The dump could not be read (`why`): the API is read. */
+  case DumpUnreadable(why: String)
+
+  /** Of the titles to resolve, `offline` were resolved from the dump's tables, `asked` asked. */
+  case ResolvedOffline(offline: Int, asked: Int)
+
+/** `directory` with its redirect list read from the wiki's newest database dump: every redirect
+  * into the article namespace in the dump's `redirect` table, with the changes since a day before
+  * the run began applied ([[PageDirectory.redirectChangesSince]]: the pages no longer redirects
+  * taken out, then every page that is a redirect now put in with its own title, which leads through
+  * it to its target when it is resolved), so the list is the wiki's as it is today. One download
+  * and a few dozen requests instead of one request per 500 redirects (5,000 with `apihighlimits`).
+  * The run's `page` table, of the article namespace, with its `redirect` table resolves offline the
+  * titles whose way the tables finish and no change since touched ([[DumpedTitles]]); the others
+  * are asked of `directory`.
+  *
+  * Without a dump, with one older than [[DumpedRedirects.Reach]] (the recent changes would not
+  * reach back to it), or one that cannot be read (its site failing or out of reach included),
+  * `directory`'s own list is read, with the changes since [[RedirectChanges.Overlap]] before its
+  * read began, and every title is asked. A change hidden from the reader is not read and is
+  * counted. Each step is told to `told`; `mainPage` is the wiki's main page, as it names it.
+  */
+final class DumpedRedirects(
+    directory: PageDirectory,
+    tables: DumpTables,
+    mainPage: () => String,
+    now: () => Instant,
+    told: RedirectStep => Unit
+) extends PageDirectory:
+  import DumpedRedirects.*
+
+  /** The dump's titles, once the list has come from the dump. */
+  private val offline = AtomicReference(Option.empty[DumpedTitles])
+
+  def redirectTargets(): RedirectTargets =
+    val read = now()
+    dumped(read) match
+      case Right(fromDump) => fromDump
+      case Left(step)      =>
+        told(step)
+        val listed = directory.redirectTargets()
+        listed.updated(changesSince(listed.readAt.minus(RedirectChanges.Overlap)), now())
+
+  def resolve(titles: Vector[String]): Map[String, Resolution] =
+    offline.get.fold(directory.resolve(titles)) { dump =>
+      val known = titles.flatMap(title => dump.resolve(title).map(title -> _)).toMap
+      val asked = titles.filterNot(known.contains)
+      told(RedirectStep.ResolvedOffline(known.size, asked.size))
+      if asked.isEmpty then known else known ++ directory.resolve(asked)
+    }
+
+  def lookup(ids: Vector[PageId]): Map[PageId, PageNow] = directory.lookup(ids)
+
+  def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
+    directory.redirectsOf(ids)
+
+  def redirectChangesSince(since: Instant): RedirectChanges = changesSince(since)
+
+  /** The list from the dump with the changes since, or why the API's is read. */
+  private def dumped(read: Instant): Either[RedirectStep, RedirectTargets] =
+    try
+      tables.latestRun() match
+        case None => Left(RedirectStep.NoDump)
+        case Some(run) if Duration.between(startOf(run), read).compareTo(Reach) > 0 =>
+          Left(RedirectStep.DumpTooOld(run))
+        case Some(run) =>
+          val builder = RedirectTargets.builder(read, RedirectSource.Dump(run))
+          val index = PageIndex.builder()
+          val redirects = tables.redirects(run) { row =>
+            index.addRedirect(row)
+            if row.namespace == Namespace.Main && row.interwiki.isEmpty then
+              builder.add(row.from, row.title.replace('_', ' '))
+          }
+          val pages = tables.pages(run) { row =>
+            if row.namespace == Namespace.Main then index.addPage(row)
+          }
+          told(RedirectStep.FromDump(run, redirects, pages))
+          val changes = changesSince(startOf(run).minus(Margin))
+          offline.set(Some(DumpedTitles(index.result(), changes, mainPage())))
+          Right(builder.result().updated(changes, read))
+    catch
+      case e: DumpError => Left(RedirectStep.DumpUnreadable(e.getMessage))
+      case e: SttpClientException if !Http.interrupted(e) =>
+        Left(
+          RedirectStep.DumpUnreadable(
+            s"the dumps' site was not reached (${e.getClass.getSimpleName})"
+          )
+        )
+
+  /** The changes since `since`, told, a hidden part counted. */
+  private def changesSince(since: Instant): RedirectChanges =
+    val changes = directory.redirectChangesSince(since)
+    if changes.hidden > 0 then told(RedirectStep.HiddenChanges(since, changes.hidden))
+    told(RedirectStep.ChangedSince(since, changes.removed.size, changes.redirects.size))
+    changes
+
+object DumpedRedirects:
+
+  /** How long before its run's day the changes are read: a page's row is read during the run, which
+    * may take more than its day, and a change read twice does no harm.
+    */
+  private val Margin = Duration.ofDays(1)
+
+  /** How old a dump's run may be: two days less than the 30 days of recent changes Wikimedia's
+    * wikis keep (`$wgRCMaxAge`), so the changes since a day before the run are all there.
+    */
+  val Reach: Duration = Duration.ofDays(28)
+
+  /** A run's day as an instant: its tables were read during the run, after this. */
+  private def startOf(run: LocalDate): Instant = run.atStartOfDay().toInstant(ZoneOffset.UTC)

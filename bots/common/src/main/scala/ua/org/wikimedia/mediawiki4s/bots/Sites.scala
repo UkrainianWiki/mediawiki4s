@@ -23,6 +23,21 @@ final case class OpenSite(
 ):
   override def toString: String = s"OpenSite(${site.id}, ${writers.size} writers)"
 
+/** A wiki the bot only reads: logged in as `user` when it was given credentials, else anonymous.
+  * Its text says which, never the account.
+  */
+final case class ReadingSite(wiki: Wiki[Identity], user: Option[UserInfo]):
+
+  /** Whether the account may ask the most a request takes (`apihighlimits`): 500 titles or ids and
+    * 5,000 rows of a list, against 50 and 500 for anyone else.
+    */
+  def highLimits: Boolean = user.exists(_.hasRight(UserRight.Apihighlimits))
+
+  /** Logs out of a logged-in session, ignoring any failure; an anonymous one sends nothing. */
+  def close(): Unit = if user.nonEmpty then Sites.logOut(wiki)
+
+  override def toString: String = s"ReadingSite(${user.fold("anonymous")(_ => "logged in")})"
+
 /** Opens the wikis of a site. */
 object Sites:
 
@@ -72,8 +87,18 @@ object Sites:
           (opened.result().reverse :+ wiki).foreach(logOut)
           throw e
 
+  /** A wiki on `config` that reads as the account of `credentials` when they are given, so it asks
+    * as much in one request as that account may, else anonymously, sending nothing until asked. A
+    * login that fails fails the call.
+    */
+  def reader(credentials: Option[Credentials], config: WikiConfig, backend: Backend[Identity])(using
+      ApiRuntime[Identity]
+  ): ReadingSite =
+    val wiki = Wiki(config, backend)
+    ReadingSite(wiki, credentials.map(wiki.session.login))
+
   /** Logs out of `wiki`, ignoring any failure. */
-  private def logOut(wiki: Wiki[Identity]): Unit =
+  private[bots] def logOut(wiki: Wiki[Identity]): Unit =
     try wiki.session.logout
     catch case NonFatal(_) => ()
 

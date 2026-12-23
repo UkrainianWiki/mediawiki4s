@@ -382,6 +382,21 @@ private[apidocs] object TypedBindings:
       Set(EntryForm.Empty, EntryForm.Params),
       Some(EntryForm.Params)
     ),
+    selected(
+      "query+allredirects",
+      AllRedirects,
+      Shape.ListGenerator,
+      Set(EntryForm.Empty, EntryForm.Fields, EntryForm.FieldsParams),
+      Some(EntryForm.FieldsParams),
+      Vector(
+        Selection.of("ids", AllRedirects.ids),
+        Selection.of("title", AllRedirects.title),
+        Selection.of("fragment", AllRedirects.fragment),
+        Selection.of("interwiki", AllRedirects.interwiki),
+        Selection.of("default", AllRedirects.default)
+      ),
+      Some("default")
+    ),
     fixed(
       "query+backlinks",
       Backlinks,

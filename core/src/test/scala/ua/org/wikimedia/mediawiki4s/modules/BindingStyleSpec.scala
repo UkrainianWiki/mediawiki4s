@@ -25,6 +25,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
   private val Tiers: Map[String, String] = Map(
     "AllDeletedRevisions" -> "selected",
     "AllPages" -> "fixed",
+    "AllRedirects" -> "selected",
     "AllRevisions" -> "selected",
     "AllUsers" -> "selected",
     "Backlinks" -> "fixed",
@@ -264,6 +265,20 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
     form("LogEvents.apply(Fields)", LogEventsParams.meta)(LogEvents(LogEvents.ids).request.params),
     form("LogEvents.apply(Fields, LogEventsParams)", LogEventsParams.meta)(
       LogEvents(LogEvents.ids, LogEventsParams().user("ExampleUser")).request.params
+    ),
+    form("AllRedirects.apply()", AllRedirectsParams.meta)(AllRedirects().request.params),
+    generatorForm("AllRedirects.apply()", AllRedirectsParams.meta)(AllRedirects().generatorParams),
+    form("AllRedirects.apply(Fields)", AllRedirectsParams.meta)(
+      AllRedirects(AllRedirects.ids).request.params
+    ),
+    generatorForm("AllRedirects.apply(Fields)", AllRedirectsParams.meta)(
+      AllRedirects(AllRedirects.ids).generatorParams
+    ),
+    form("AllRedirects.apply(Fields, AllRedirectsParams)", AllRedirectsParams.meta)(
+      AllRedirects(AllRedirects.ids, AllRedirectsParams().namespace(4)).request.params
+    ),
+    generatorForm("AllRedirects.apply(Fields, AllRedirectsParams)", AllRedirectsParams.meta)(
+      AllRedirects(AllRedirects.ids, AllRedirectsParams().namespace(4)).generatorParams
     ),
     form("RecentChanges.apply()", RecentChangesParams.meta)(RecentChanges().request.params),
     generatorForm("RecentChanges.apply()", RecentChangesParams.meta)(

@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Twelve artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Thirteen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -19,6 +19,7 @@ Twelve artifacts, all under the organization `ua.org.wikimedia` and all at one v
 | `mediawiki4s-ext-wikimedia` | the Wikimedia extension modules |
 | `mediawiki4s-apidocs` | the API's own help for every generated module, requests written as code, and checks of a request |
 | `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
+| `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read as they stream |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
 
 ```
@@ -186,6 +187,7 @@ println(wikidata.call(WbGetEntities.byIds(Seq("Q101"))))
 ```scala
 import java.time.{LocalDate, YearMonth}
 import sttp.client4.DefaultSyncBackend
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 import ua.org.wikimedia.mediawiki4s.pageviews.*
 
 val http = Http(DefaultSyncBackend())
@@ -196,7 +198,7 @@ val december = DumpFile(DumpSpan.Month(YearMonth.of(2025, 12)), Agent.User)
 dumps.counts("uk.wikipedia", december).pages.top(10).foreach(page => println(page.title))
 ```
 
-The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's do; Wikimedia asks for a way to reach the operator in it. [The popular-articles bot](bots/popular/README.md) is built on it.
+The requests carry the User-Agent of `MEDIAWIKI4S_USER_AGENT`, as the client's do; Wikimedia asks for a way to reach the operator in it. `Http`, the client both sources share, comes from `mediawiki4s-dumps`, which also reads the wikis' [database dumps](https://dumps.wikimedia.org/backup-index.html): `RedirectDump` and `PageDump` give the rows of a wiki's `redirect` and `page` tables from its newest run, `PageIndex` follows a title through both to the page it leads to, offline, and `SqlDump` gives the rows of any table of a dump, as they stream. [The popular-articles bot](bots/popular/README.md) is built on it.
 
 ## API help and request checks
 

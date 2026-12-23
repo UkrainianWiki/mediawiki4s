@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular
 
-import java.time.LocalDate
+import java.time.{Duration, Instant, LocalDate}
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.Views
@@ -18,6 +18,44 @@ final case class Article(pageId: PageId, title: String)
 
 /** A redirect page of the wiki as it is now. */
 final case class RedirectPage(pageId: PageId, title: String)
+
+/** Where a title leads now: its article, `None` when it leads to none (no page, the main page, a
+  * page outside the article namespace), and the titles passed on the way (its normalized form and
+  * each redirect's target, the title itself left out); a change to any of them, to the title or to
+  * the article can change where it leads.
+  */
+final case class Resolution(article: Option[Article], via: Vector[String]):
+
+  /** Whether a change to one of `titles` can change where `title`, which this resolves, leads. */
+  def touchedBy(titles: Set[String], title: String): Boolean =
+    titles.contains(title) || via.exists(titles.contains) ||
+      article.exists(found => titles.contains(found.title))
+
+/** The pages changed since an instant that can make or unmake a redirect, as the wiki has them now:
+  * `removed`, the ids of pages that may no longer be redirects (edited into other pages, blanked or
+  * deleted); `redirects`, the pages that are redirects now, each with its title, which leads on to
+  * its target; `touched`, every title whose page changed so (made, moved, deleted, restored,
+  * imported or merged), the titles of both lists among them; and `hidden`, the log entries of those
+  * kinds whose page this reader may not see. A list read before applies `removed`, then
+  * `redirects`.
+  */
+final case class RedirectChanges(
+    removed: Set[PageId],
+    redirects: Vector[RedirectPage],
+    touched: Set[String],
+    hidden: Int
+)
+
+object RedirectChanges:
+
+  /** Nothing changed. */
+  val None: RedirectChanges = RedirectChanges(Set.empty, Vector.empty, Set.empty, 0)
+
+  /** How long before a read's instant the next read of the changes starts: a change can be written
+    * with a time a little before it shows (a deferred update, a replica behind), and a change read
+    * twice does no harm, since the changes are the pages as they are now.
+    */
+  val Overlap: Duration = Duration.ofHours(1)
 
 /** What a page id of the dumps is on the wiki now. */
 enum PageNow:
@@ -43,6 +81,20 @@ trait PageDirectory:
     */
   def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]]
 
+  /** Every redirect of the wiki that leads into the article namespace, from any namespace, each
+    * with the title it names, and the instant they were read; redirects to other wikis are left
+    * out.
+    */
+  def redirectTargets(): RedirectTargets
+
+  /** Where each of `titles` leads now, following redirects to the end. Every title is a key. */
+  def resolve(titles: Vector[String]): Map[String, Resolution]
+
+  /** What changed since `since` that can make a page a redirect or stop it being one, as the wiki
+    * has it now.
+    */
+  def redirectChangesSince(since: Instant): RedirectChanges
+
 /** Where the views come from. */
 trait ViewSource:
 
@@ -64,9 +116,44 @@ enum Reason:
 
 final case class LeftOut(title: String, views: Long, reason: Reason)
 
-/** The counted articles, most read first, and the pages with as many views that were deleted since.
+/** Where a list of redirects ([[RedirectTargets]]) came from. */
+enum RedirectSource:
+
+  /** The wiki's API (`list=allredirects`), read whole. */
+  case Api
+
+  /** The database dump of the run of `run` (its `redirect` table), with the pages made redirects or
+    * edited since that day.
+    */
+  case Dump(run: LocalDate)
+
+/** One of the page ids whose views an article of the list took: the title and views the dumps give
+  * it.
   */
-final case class Ranking(rows: Vector[Ranked], deleted: Vector[LeftOut])
+final case class Part(pageId: PageId, title: String, views: Long)
+
+/** The ids an article's views came from when they are more than one: its own first, then the others
+  * by views, at most a few, and how many more there were.
+  */
+final case class Combined(parts: Vector[Part], more: Int)
+
+/** The counted articles, most read first, and the pages with as many views that were deleted since.
+  *
+  * @param combined
+  *   by the article's id, the ids each article of the list took views from, for an article whose
+  *   views came from more than one
+  * @param redirectsAt
+  *   when the wiki's redirects that grouped the views were read
+  * @param redirectSource
+  *   where they were read from
+  */
+final case class Ranking(
+    rows: Vector[Ranked],
+    deleted: Vector[LeftOut],
+    combined: Map[PageId, Combined],
+    redirectsAt: Instant,
+    redirectSource: RedirectSource
+)
 
 /** The result of a run.
   *

@@ -20,6 +20,15 @@ object Catalogue:
   /** The section [[SectionRedirect]] leads to. */
   val SectionFragment: String = "Example section"
 
+  /** A redirect to a page of another wiki, [[InterwikiTarget]] under the run's prefix there,
+    * through the interwiki prefix `Seeder.InterwikiPrefix`, so that `allredirects` has a row with
+    * an `interwiki`; the row's title, the other wiki's, is labelled with this state too.
+    */
+  val InterwikiRedirect: StateId = StateId("interwiki redirect")
+
+  /** The page of the other wiki [[InterwikiRedirect]] leads to, after the run's prefix. */
+  val InterwikiTarget: String = "Elsewhere"
+
   /** A page protected against editing and moving. */
   val Protected: StateId = StateId("protected")
 
@@ -153,6 +162,7 @@ object Catalogue:
     OtherNamespace,
     Redirect,
     SectionRedirect,
+    InterwikiRedirect,
     Protected,
     EmptyCategory,
     FullCategory,

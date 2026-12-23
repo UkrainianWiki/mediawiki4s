@@ -89,6 +89,18 @@ object Render:
       s"${report.wiki}, ${report.from.toString} to ${report.to.toString}: " +
         s"${reviewed.list.size.toString} articles, ranked by readers' views"
     val check = totals(report.dumpTotal, report.apiTotal)
+    val from = report.ranking.redirectSource match
+      case RedirectSource.Api       => " from the wiki's API"
+      case RedirectSource.Dump(run) =>
+        s": the dump of ${run.toString} and the recent changes since"
+    val redirects = s"redirects read ${report.ranking.redirectsAt.toString}$from"
+    val combined = reviewed.list.flatMap(row =>
+      report.ranking.combined.get(row.article.pageId).map { parts =>
+        val named = parts.parts.map(part => s"${part.title} ${part.views.toString}")
+        val more = Option.when(parts.more > 0)(s"${parts.more.toString} more")
+        s"combined: ${row.article.title} = ${(named ++ more).mkString(" + ")}"
+      }
+    )
     val lopsided = reviewed.list
       .filter(row => flag.flags(row.views))
       .map(row => s"look at: ${row.article.title} (${share(row)} mobile), perhaps not readers")
@@ -100,4 +112,5 @@ object Render:
           case Reason.Deleted        => "deleted since"
         s"left out: ${out.title}, ${out.views.toString} views, $why"
       }
-    Vector(period, check) ++ lopsided ++ leftOut ++ Review.notes(reviewed, selection)
+    Vector(period, check, redirects) ++ combined ++ lopsided ++ leftOut ++
+      Review.notes(reviewed, selection)
