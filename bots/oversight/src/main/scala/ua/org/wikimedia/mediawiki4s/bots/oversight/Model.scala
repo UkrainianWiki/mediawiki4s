@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 
 /** Which parts of a revision or log entry are hidden (`suppressed`: from administrators too). */
 final case class Hidden(text: Boolean, comment: Boolean, user: Boolean, suppressed: Boolean)
@@ -40,7 +40,7 @@ final case class ArchivedRev(
   * was made for no page or its action is hidden. The page may no longer exist.
   */
 final case class Log(
-    logId: Long,
+    logId: LogId,
     logType: String,
     action: String,
     ns: Int,
@@ -63,7 +63,7 @@ final case class Change(
     pageId: Option[PageId],
     revId: Option[RevisionId],
     oldRevId: Option[RevisionId],
-    logId: Option[Long],
+    logId: Option[LogId],
     user: Option[String],
     comment: Option[String],
     logParams: Vector[String],
@@ -116,7 +116,7 @@ enum Part:
 enum Kind[Id](val number: Id => Long):
   case Revision extends Kind[RevisionId](_.value)
   case Archive extends Kind[RevisionId](_.value)
-  case Logging extends Kind[Long](identity)
+  case Logging extends Kind[LogId](_.value)
 
 object Kind:
 

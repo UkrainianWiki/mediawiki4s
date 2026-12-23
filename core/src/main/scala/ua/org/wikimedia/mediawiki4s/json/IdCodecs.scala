@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.json
 
-import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, LogId, PageId, RevisionId, UserId}
 import upickle.default.{ReadWriter, readwriter}
 
 /** The upickle codecs of `model`'s ids, which `model` keeps out of its own companions so that it
@@ -21,3 +21,6 @@ object IdCodecs:
 
   /** A global user id as its number. */
   given ReadWriter[GlobalUserId] = readwriter[Long].bimap[GlobalUserId](_.value, GlobalUserId(_))
+
+  /** A log id as its number. */
+  given ReadWriter[LogId] = readwriter[Long].bimap[LogId](_.value, LogId(_))

@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
 
 /** The applier under a stop: a unit of writes started runs to its end, with the follow-ups that
   * cover what the bot itself just did; no other unit starts.
@@ -49,7 +49,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       mark("block")
       inner.block(n, h, rb, r)
-    def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
+    def blockEntry(n: String): Option[LogId] = inner.blockEntry(n)
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       mark("suppress")
       inner.suppress(s, r)
@@ -171,7 +171,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val failing = new SiteWriter:
       def site: Site = scene.fake.writer.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
-      def blockEntry(n: String): Option[Long] = None
+      def blockEntry(n: String): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         stop.requestStop()
         throw IllegalStateException("summaries' step")
@@ -198,7 +198,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val refusing = new SiteWriter:
       def site: Site = scene.fake.writer.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
-      def blockEntry(n: String): Option[Long] = None
+      def blockEntry(n: String): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         stop.requestStop()
         s.ids.map(id =>

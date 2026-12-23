@@ -5,7 +5,7 @@ import java.time.Instant
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
 import ua.org.wikimedia.mediawiki4s.bots.{SafeError, Site}
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{BlockResult, EditResult, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult
@@ -32,7 +32,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
   /** The latest block log entry the session's user made for `User:{name}` (`list=logevents`,
     * `letype=block`, `letitle`, `leuser`, newest first, one row).
     */
-  def blockEntry(name: String): Option[Long] =
+  def blockEntry(name: String): Option[LogId] =
     val me = wiki.session.userInfo
     val params = LogEventsParams()
       .`type`(LogEventsParams.Type.Block)
@@ -72,11 +72,7 @@ final class WikiSiteWriter(val site: Site, wiki: Wiki[Identity]) extends SiteWri
       case Kind.Revision =>
         each(outcomes(RevisionDelete.revisions(s.target, s.ids, hide, Vector.empty, yes, reason)))
       case Kind.Logging =>
-        val params = RevisionDeleteParams(RevisionDeleteParams.Type.Logging, s.ids.map(_.toString))
-          .hide(hide*)
-          .suppress(yes)
-          .reason(reason)
-        each(outcomes(RevisionDelete(params)))
+        each(outcomes(RevisionDelete.logEntries(s.ids, hide, Vector.empty, yes, reason)))
       case Kind.Archive =>
         archived(s.target) match
           case Left(code)   => s.ids.map(id => ItemOutcome(ref(id), Outcome.Refused(code)))

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, PagedCall}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
@@ -45,7 +45,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
   "LogEvents" should "decode an entry and keep its details as JSON" in {
     val first = logRows.head
     (first.logid, first.pageid, first.logpage, first.revid) shouldBe
-      (7001L, Some(PageId(101)), Some(PageId(101)), None)
+      (LogId(7001), Some(PageId(101)), Some(PageId(101)), None)
     (first.ns, first.title, first.logtype, first.action) shouldBe
       (Some(0), Some("Example page"), "move", "move")
     (first.user, first.userid, first.anon, first.temp) shouldBe
@@ -73,7 +73,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     (third.ns, third.title, third.pageid, third.logpage, third.params) shouldBe
       (None, None, None, None, None)
     (third.actionhidden, third.suppressed, third.logid, third.logtype) shouldBe
-      (true, false, 7003L, "block")
+      (true, false, LogId(7003), "block")
     third.user shouldBe Some("ExampleAdmin")
   }
 
@@ -190,9 +190,17 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     val log = changeRows(1)
     (log.changetype, log.pageid, log.revid, log.old_revid, log.bot) shouldBe
       ("log", None, None, None, true)
-    (log.logid, log.logtype, log.logaction) shouldBe (Some(7005L), Some("block"), Some("block"))
+    (log.logid, log.logtype, log.logaction) shouldBe
+      (Some(LogId(7005)), Some("block"), Some("block"))
     log.logparams.map(_("duration").str) shouldBe Some("infinity")
     log.sha1 shouldBe None
+  }
+
+  it should "read a log id of 0 as none" in {
+    val rows = RecentChanges(RecentChanges.loginfo).decodeBatch(
+      response("""{"query":{"recentchanges":[{"type":"log","logid":0,"logtype":"block"}]}}""")
+    )
+    rows.map(_.logid).toVector shouldBe Vector(None)
   }
 
   it should "read a hidden log entry's parts as None with the visibility flags set" in {

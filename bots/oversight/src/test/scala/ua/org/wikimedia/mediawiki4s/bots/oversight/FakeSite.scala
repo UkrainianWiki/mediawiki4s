@@ -8,7 +8,7 @@ import java.time.Instant
 import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 
 /** A write the fake received, whatever its outcome. */
 enum FakeWrite:
@@ -41,7 +41,7 @@ final class FakeSite(val site: Site):
       var hidden: Hidden
   )
   private final class LogRec(
-      val logId: Long,
+      val logId: LogId,
       val logType: String,
       val action: String,
       val ns: Int,
@@ -112,7 +112,7 @@ final class FakeSite(val site: Site):
     rec.revId
 
   /** Deletes the page: its revisions move to the archive and a log entry is made. */
-  def delete(title: String, by: String, reason: String, at: Instant): Long =
+  def delete(title: String, by: String, reason: String, at: Instant): LogId =
     val pid = pages.getOrElse(title, throw IllegalArgumentException(s"no page $title"))
     val moving = live.filter(_.pageId == pid)
     live --= moving
@@ -144,8 +144,8 @@ final class FakeSite(val site: Site):
       comment: Option[String] = None,
       params: Vector[String] = Vector.empty,
       hidden: Hidden = Hidden.Visible
-  ): Long =
-    val id = nextLog
+  ): LogId =
+    val id = LogId(nextLog)
     nextLog += 1
     latest = if at.isAfter(latest) then at else latest
     // The page the entry was made for (`logpage`): it stays with the page through moves.
@@ -173,7 +173,7 @@ final class FakeSite(val site: Site):
     (live ++ archive).find(_.revId == revId).getOrElse(missingRev(revId)).hidden = hidden
 
   /** Sets which parts of a log entry are hidden. */
-  def revdelLog(logId: Long, hidden: Hidden): Unit =
+  def revdelLog(logId: LogId, hidden: Hidden): Unit =
     logs.find(_.logId == logId).getOrElse(throw IllegalArgumentException("no log")).hidden = hidden
 
   /** The operator's rights (what `reader()` and `writer` may do). */
@@ -211,7 +211,7 @@ final class FakeSite(val site: Site):
     * new (a revision in namespace 6), and an `upload` log entry is made (`overwrite` when the file
     * existed). Returns the log id.
     */
-  def upload(title: String, user: String, at: Instant): Long =
+  def upload(title: String, user: String, at: Instant): LogId =
     val exists = pages.contains(title)
     if !exists then edit(title, user, "", "upload", at, ns = 6)
     log("upload", if exists then "overwrite" else "upload", user, Some(title), at, ns = 6)
@@ -503,7 +503,7 @@ final class FakeSite(val site: Site):
           log("block", action, OperatorName, Some(s"User:$name"), writeTime, ns = 2, Some(reason))
           Outcome.Done
 
-    def blockEntry(name: String): Option[Long] =
+    def blockEntry(name: String): Option[LogId] =
       logs
         .findLast(l =>
           l.logType == "block" && l.title.contains(s"User:$name") && l.user == OperatorName

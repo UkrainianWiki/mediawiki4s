@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
@@ -44,9 +44,12 @@ object LogEvents:
     */
   val ids: Fields[
     "logid" *: "pageid" *: "logpage" *: "revid" *: EmptyTuple,
-    Long *: Option[PageId] *: Option[PageId] *: Option[RevisionId] *: EmptyTuple
+    LogId *: Option[PageId] *: Option[PageId] *: Option[RevisionId] *: EmptyTuple
   ] =
-    required[Long]("logid", Gate.anyOf("ids")) ++ optionalId[PageId]("pageid", Gate.anyOf("ids")) ++
+    required[LogId]("logid", Gate.anyOf("ids")) ++ optionalId[PageId](
+      "pageid",
+      Gate.anyOf("ids")
+    ) ++
       optionalId[PageId]("logpage", Gate.anyOf("ids")) ++ optional[RevisionId](
         "revid",
         Gate.anyOf("ids")
@@ -157,7 +160,7 @@ object LogEvents:
         "suppressed"
     ),
     (
-        Long,
+        LogId,
         Option[PageId],
         Option[PageId],
         Option[RevisionId],

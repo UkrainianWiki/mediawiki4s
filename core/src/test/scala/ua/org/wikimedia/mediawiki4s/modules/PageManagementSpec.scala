@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.model.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import scala.concurrent.duration.*
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
 
 /** The page-management writes `move`, `delete`, `undelete`, `protect` and `purge`, scripted. */
 class PageManagementSpec extends AnyFlatSpec with Matchers:
@@ -217,7 +217,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
 
   "Delete" should "decode a deletion and a queued one" in {
     run(del, delStep(Reply.fixture("/manage", "delete"))) shouldBe
-      DeleteResult.Deleted("Example one", 21L)
+      DeleteResult.Deleted("Example one", LogId(21))
     run(del, delStep(Reply.fixture("/manage", "delete-scheduled"))) shouldBe
       DeleteResult.Scheduled("Example one")
   }

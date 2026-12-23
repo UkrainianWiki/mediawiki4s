@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.id.LogId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.DeleteResult
 
 import BindingSupport.*
@@ -56,7 +58,7 @@ object Delete:
               data = delete
             )
           )
-        case Some(_) => DeleteResult.Deleted(title, requiredKey[Long](delete, "delete", "logid"))
+        case Some(_) => DeleteResult.Deleted(title, requiredKey[LogId](delete, "delete", "logid"))
 
 /** What `action=delete` can fail with, beyond the errors every request has. Each case keeps the
   * original error as its cause.

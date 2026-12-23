@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserRight
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
 
 class ReportSpec extends AnyFlatSpec with Matchers:
   import RunScene.*
@@ -150,7 +150,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
               Set(Part.Summary, Part.Text)
             ),
             Suppression(a, Kind.Archive, Some("Title"), Vector(RevisionId(20)), Set(Part.Author)),
-            Suppression(a, Kind.Logging, None, Vector(30), Set(Part.Target))
+            Suppression(a, Kind.Logging, None, Vector(LogId(30)), Set(Part.Target))
           ),
           Vector(
             HandOff(
@@ -208,7 +208,7 @@ class ReportSpec extends AnyFlatSpec with Matchers:
               Set(Part.Text),
               Some(PageId(3))
             ),
-            Suppression(a, Kind.Logging, None, Vector(30), Set(Part.Target))
+            Suppression(a, Kind.Logging, None, Vector(LogId(30)), Set(Part.Target))
           ),
           Vector.empty
         )

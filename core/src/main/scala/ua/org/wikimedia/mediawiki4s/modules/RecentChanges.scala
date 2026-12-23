@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
@@ -122,13 +122,14 @@ object RecentChanges:
 
   /** `rcprop=loginfo`: the log entry's id, log, action and parameters (`logparams`, whose shape
     * differs per log type). Sent only for a log entry (`changetype` `log`) whose action this reader
-    * may see: `None` for every other change and for a hidden action.
+    * may see: `None` for every other change and for a hidden action. A log id of 0 reads `None`
+    * too: `ApiQueryRecentChanges::extractRowInfo` writes `rc_logid`, whose schema default is 0.
     */
   val loginfo: Fields[
     "logid" *: "logtype" *: "logaction" *: "logparams" *: EmptyTuple,
-    Option[Long] *: Option[String] *: Option[String] *: Option[ujson.Obj] *: EmptyTuple
+    Option[LogId] *: Option[String] *: Option[String] *: Option[ujson.Obj] *: EmptyTuple
   ] =
-    optional[Long]("logid", Gate.anyOf("loginfo")) ++
+    optionalId[LogId]("logid", Gate.anyOf("loginfo")) ++
       optional[String]("logtype", Gate.anyOf("loginfo")) ++
       optional[String]("logaction", Gate.anyOf("loginfo")) ++
       optional[ujson.Obj]("logparams", Gate.anyOf("loginfo"))
