@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
 
@@ -28,7 +29,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   private def rev(page: Long, id: Long, user: String, current: Boolean = false): Rev =
     Rev(
       PageId(page),
-      0,
+      Namespace.Main,
       s"Page $page",
       RevisionId(id),
       Some(RevisionId(id - 1)),
@@ -50,7 +51,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
 
   private def dirty(current: Rev, since: Vector[Rev], lastClean: Option[Long]): PageState =
     PageState(
-      PageRef(current.pageId, 0, current.title),
+      PageRef(current.pageId, Namespace.Main, current.title),
       current,
       s"text\n$Street\nmore",
       since,
@@ -353,7 +354,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
         siteA,
         Some(LocalAccount(UserId(7), 10, false, false)),
         Vector(preAttack, logFinding(siteA, LogId(30), Part.Summary)),
-        titleHits = Vector(PageRef(PageId(8), 0, Street)),
+        titleHits = Vector(PageRef(PageId(8), Namespace.Main, Street)),
         abuseLog = Vector(5, 6),
         unreadable = Vector(archived)
       ),
@@ -462,7 +463,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val bInput = b.input()
     val withTitle =
       bInput.copy(findings =
-        bInput.findings.copy(titleHits = Vector(PageRef(PageId(8), 0, "Title")))
+        bInput.findings.copy(titleHits = Vector(PageRef(PageId(8), Namespace.Main, "Title")))
       )
     val p = plan(
       Set.empty,

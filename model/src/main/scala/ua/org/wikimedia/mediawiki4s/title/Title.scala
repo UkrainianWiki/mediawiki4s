@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.title
 
 /** A parsed page title. `text` has spaces, no namespace prefix and no fragment. */
 final case class Title(
-    ns: Int,
+    ns: Namespace,
     text: String,
     fragment: Option[String] = None,
     interwiki: Option[String] = None
@@ -10,11 +10,11 @@ final case class Title(
 
 object Title:
 
-  /** For an API or XML title: when ns != 0 the text after the first ':'; underscores become spaces.
-    * A title of namespace 0 is kept whole, colons included, and so is one of another namespace that
-    * has no ':'; no namespace table is needed.
+  /** For an API or XML title: when `ns` is not the main namespace the text after the first ':';
+    * underscores become spaces. A title of the main namespace is kept whole, colons included, and
+    * so is one of another namespace that has no ':'; no namespace table is needed.
     */
-  def fromPrefixed(ns: Int, prefixed: String): Title =
+  def fromPrefixed(ns: Namespace, prefixed: String): Title =
     val text =
       if ns == Namespace.Main then prefixed
       else

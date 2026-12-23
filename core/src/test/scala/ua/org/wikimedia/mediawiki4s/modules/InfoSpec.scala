@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class InfoSpec extends AnyFlatSpec with Matchers:
 
@@ -84,7 +85,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
     val backend = ScriptedBackend.sync(info("prop" -> "info")(pages))
     val results = wiki(backend).query.titles(titles).prop(Info()).pages.all
     byTitle(results, "Main Page") match
-      case Found(PageId(101L), 0, "Main Page", p, _) =>
+      case Found(PageId(101L), Namespace.Main, "Main Page", p, _) =>
         (
           p.info.contentmodel,
           p.info.touched,

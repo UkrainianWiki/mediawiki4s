@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, RevisionSlot}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
 import ua.org.wikimedia.mediawiki4s.record.{Contributor, RevisionRecord, Sha1, Visibility}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{SelectedRows, mainSlot, objectOf, propParameter, sized}
 
@@ -334,7 +335,7 @@ object Revisions:
         Option.unless(absent)(PageId(page("pageid").num.toLong)).map { id =>
           PageRevisions(
             id,
-            page("ns").num.toInt,
+            Namespace(page("ns").num.toInt),
             page("title").str,
             fields.decodeArray(page, "revisions")
           )

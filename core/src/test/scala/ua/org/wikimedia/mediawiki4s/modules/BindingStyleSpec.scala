@@ -11,6 +11,7 @@ import java.nio.file.{Files, Path}
 import java.util.Arrays
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** What every hand-written binding file shares, so that the bindings read alike. */
 class BindingStyleSpec extends AnyFlatSpec with Matchers:
@@ -126,7 +127,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       AllDeletedRevisions.byUser("ExampleUser", revisions).request.params
     ),
     form("AllDeletedRevisions.ofPage(int, String, Fields)", AllDeletedRevisionsParams.meta)(
-      AllDeletedRevisions.ofPage(2, "User:ExampleUser", revisions).request.params
+      AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", revisions).request.params
     ),
     form("AllPages.apply()", AllPagesParams.meta)(AllPages().request.params),
     generatorForm("AllPages.apply()", AllPagesParams.meta)(AllPages().generatorParams),

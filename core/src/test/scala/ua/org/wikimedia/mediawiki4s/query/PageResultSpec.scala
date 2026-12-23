@@ -4,6 +4,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class PageResultSpec extends AnyFlatSpec with Matchers:
 
@@ -12,12 +13,12 @@ class PageResultSpec extends AnyFlatSpec with Matchers:
 
   "fromPage" should "classify a page object" in {
     page("""{"pageid":1,"ns":0,"title":"A"}""") should matchPattern {
-      case Found(PageId(1L), 0, "A", 7, _) =>
+      case Found(PageId(1L), Namespace.Main, "A", 7, _) =>
     }
     page("""{"ns":0,"title":"A","missing":true}""") shouldBe Missing(Some("A"), None)
     page("""{"pageid":9,"missing":true}""") shouldBe Missing(None, Some(PageId(9L)))
     page("""{"ns":6,"title":"File:Shared.jpg","missing":true,"known":true}""") should matchPattern {
-      case Known(6, "File:Shared.jpg", "slice", _) =>
+      case Known(Namespace.File, "File:Shared.jpg", "slice", _) =>
     }
     // errorformat=plaintext: ApiPageSet formats the reason as a message object
     page(
@@ -48,28 +49,29 @@ class PageResultSpec extends AnyFlatSpec with Matchers:
     PageResult.fromPage(ujson.read("""{"pageid":1,"ns":0,"title":"A"}""").obj)(
       7,
       sys.error("no slice")
-    ) should matchPattern { case Found(PageId(1L), 0, "A", 7, _) => }
+    ) should matchPattern { case Found(PageId(1L), Namespace.Main, "A", 7, _) => }
     PageResult.fromPage(
       ujson.read("""{"ns":6,"title":"File:A.jpg","missing":true,"known":true}""").obj
-    )(sys.error("no row"), "slice") should matchPattern { case Known(6, "File:A.jpg", "slice", _) =>
+    )(sys.error("no row"), "slice") should matchPattern {
+      case Known(Namespace.File, "File:A.jpg", "slice", _) =>
     }
   }
 
   "map" should "change a found page's props and keep the other cases" in {
-    Found(PageId(1L), 0, "A", 7, ujson.Obj()).map(_ + 1) should matchPattern {
-      case Found(PageId(1L), 0, "A", 8, _) =>
+    Found(PageId(1L), Namespace.Main, "A", 7, ujson.Obj()).map(_ + 1) should matchPattern {
+      case Found(PageId(1L), Namespace.Main, "A", 8, _) =>
     }
-    val known: PageResult[Int, Int] = Known(6, "File:A.jpg", 7, ujson.Obj())
-    known.map(_ + 1) should matchPattern { case Known(6, "File:A.jpg", 7, _) => }
+    val known: PageResult[Int, Int] = Known(Namespace.File, "File:A.jpg", 7, ujson.Obj())
+    known.map(_ + 1) should matchPattern { case Known(Namespace.File, "File:A.jpg", 7, _) => }
     Missing(Some("A"), None).map((_: Int) + 1) shouldBe Missing(Some("A"), None)
-    Found(PageId(1L), 0, "A", 7, ujson.Obj()).title shouldBe Some("A")
+    Found(PageId(1L), Namespace.Main, "A", 7, ujson.Obj()).title shouldBe Some("A")
     Missing(None, Some(PageId(9L))).title shouldBe None
     Interwiki("fr:A", "fr").title shouldBe Some("fr:A")
   }
 
   it should "treat a flag that is false as not set" in {
     page("""{"pageid":1,"ns":0,"title":"A","missing":false}""") should matchPattern {
-      case Found(PageId(1L), 0, "A", 7, _) =>
+      case Found(PageId(1L), Namespace.Main, "A", 7, _) =>
     }
   }
 

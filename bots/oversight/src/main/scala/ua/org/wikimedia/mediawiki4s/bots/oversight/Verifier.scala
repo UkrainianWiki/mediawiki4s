@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.UserName
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, UserName}
 
 /** The planned global lock as it bears on one wiki: `covers`, the global account is attached there;
   * `hide`, the lock was planned with the name hidden; `done`, its outcome was `Done`.
@@ -188,7 +188,7 @@ object Verifier:
       reader: SiteReader,
       name: String,
       items: Vector[PlannedItem],
-      ns: Map[String, Int],
+      ns: Map[String, Namespace],
       logRows: Vector[LogRow]
   ): Map[ItemKey[?], Hidden] =
     def of[Id](kind: Kind[Id]) = items.map(_.ref).flatMap(Kind.refine(kind, _))
@@ -209,7 +209,7 @@ object Verifier:
       reader: SiteReader,
       name: String,
       archives: Vector[ItemRef[RevisionId]],
-      rowNs: Map[String, Int]
+      rowNs: Map[String, Namespace]
   ): Map[ItemKey[?], Hidden] =
     val titles = archives.flatMap(_.target).distinct
     if titles.isEmpty then Map.empty
@@ -278,7 +278,7 @@ object Verifier:
   * matched, not the operator's), each once.
   */
 private final case class Seen(
-    ns: Map[String, Int],
+    ns: Map[String, Namespace],
     logRows: Vector[LogRow],
     visible: Vector[ItemRef[?]],
     acts: Vector[Activity]

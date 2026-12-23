@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{
   FixedRows,
@@ -73,7 +74,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
     module.name shouldBe "categories"
     module.params shouldBe Vector("a" -> Flag)
     val rows = module.decode(obj("""{"categories":[{"ns":14,"title":"Category:A"}]}"""))
-    rows.map(r => (r.ns, r.title)) shouldBe Vector((14, "Category:A"))
+    rows.map(r => (r.ns, r.title)) shouldBe Vector((Namespace.Category, "Category:A"))
     module.decode(obj("""{"title":"Example"}""")) shouldBe empty
     module.decodeSlice(obj("""{"categories":[{"ns":14,"title":"Category:A"}]}""")) shouldBe rows
   }
@@ -100,7 +101,7 @@ class BindingSupportSpec extends AnyFlatSpec with Matchers:
       FixedRows("links", "links", LinksParams.meta, () => Vector("pllimit" -> Single("max")))
     module.params shouldBe Vector("pllimit" -> Single("max"))
     val rows = module.decode(obj("""{"links":[{"ns":0,"title":"A"},{"ns":12,"title":"Help:B"}]}"""))
-    rows shouldBe Vector(PageLink(0, "A"), PageLink(12, "Help:B"))
+    rows shouldBe Vector(PageLink(Namespace.Main, "A"), PageLink(Namespace.Help, "Help:B"))
     module.decodeSlice(
       obj("""{"links":[{"ns":0,"title":"A"},{"ns":12,"title":"Help:B"}]}""")
     ) shouldBe rows

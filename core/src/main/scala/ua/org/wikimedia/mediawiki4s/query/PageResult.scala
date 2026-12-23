@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.query
 
 import ua.org.wikimedia.mediawiki4s.api.ApiResponse
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** How one page of a `query` response is classified. `R` is the row of a found page, read from
   * everything its batch brought; `P` the slice row of a page that does not exist here but is known
@@ -16,15 +17,20 @@ sealed trait PageResult[+R, +P]:
 object PageResult:
 
   /** A page with a row on this wiki. */
-  final case class Found[+R](pageId: PageId, ns: Int, title0: String, props: R, raw: ujson.Obj)
-      extends PageResult[R, Nothing]:
+  final case class Found[+R](
+      pageId: PageId,
+      ns: Namespace,
+      title0: String,
+      props: R,
+      raw: ujson.Obj
+  ) extends PageResult[R, Nothing]:
     def title: Option[String] = Some(title0)
     def map[B](f: R => B): PageResult[B, Nothing] = copy(props = f(props))
 
   /** A page with no row on this wiki that is still readable (a file from a shared repository): its
     * props are the slice row, since the page fields an existing page always has are absent.
     */
-  final case class Known[+P](ns: Int, title0: String, props: P, raw: ujson.Obj)
+  final case class Known[+P](ns: Namespace, title0: String, props: P, raw: ujson.Obj)
       extends PageResult[Nothing, P]:
     def title: Option[String] = Some(title0)
     def map[B](f: Nothing => B): PageResult[B, P] = this
@@ -81,7 +87,8 @@ object PageResult:
       throw new NoSuchElementException(s"page without $what: ${ApiResponse.shown(page)}")
     def title = str(page, "title")
     def required = title.getOrElse(fail("title"))
-    def ns = page.value.get("ns").collect { case ujson.Num(n) => n.toInt }.getOrElse(fail("ns"))
+    def ns =
+      page.value.get("ns").collect { case ujson.Num(n) => Namespace(n.toInt) }.getOrElse(fail("ns"))
     if flag(page, "invalid") then Invalid(required, reason(page))
     else if flag(page, "special") then Special(required)
     else if flag(page, "missing") && !flag(page, "known") then

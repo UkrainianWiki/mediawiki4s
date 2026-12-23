@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The ports over the library, each method scripted with the exact parameters it sends. Every
   * answer is hand-built with synthetic data.
@@ -109,7 +110,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     revs shouldBe Vector(
       Rev(
         PageId(7),
-        0,
+        Namespace.Main,
         "Example page",
         RevisionId(101),
         None,
@@ -121,7 +122,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       ),
       Rev(
         PageId(7),
-        0,
+        Namespace.Main,
         "Example page",
         RevisionId(103),
         Some(RevisionId(102)),
@@ -145,7 +146,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   private val deletedRevs = Vector(
     ArchivedRev(
-      0,
+      Namespace.Main,
       "Deleted page",
       RevisionId(204),
       at("08:00:00"),
@@ -155,7 +156,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       Hidden(text = true, comment = true, user = true, suppressed = true)
     ),
     ArchivedRev(
-      0,
+      Namespace.Main,
       "Deleted page",
       RevisionId(205),
       at("09:00:00"),
@@ -191,7 +192,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           "adrto" -> "ExampleVandal/notes"
         ) ++ deletedProps)*
       )(deletedAnswer)
-    )(_.deletedOf(2, "User:ExampleVandal/notes")) shouldBe deletedRevs
+    )(_.deletedOf(Namespace.User, "User:ExampleVandal/notes")) shouldBe deletedRevs
   }
 
   private val logProps =
@@ -215,7 +216,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       LogId(42),
       "move",
       "move",
-      0,
+      Namespace.Main,
       Some("Example page"),
       Some(Vandal),
       Some("moving"),
@@ -228,7 +229,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       LogId(43),
       "delete",
       "delete",
-      0,
+      Namespace.Main,
       None,
       Some(Vandal),
       None,
@@ -282,7 +283,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           |{"ns":3,"title":"User talk:ExampleVandal","missing":true}]}}""".stripMargin
       )
     )(_.pages(Seq(s"User:$Vandal", s"User talk:$Vandal"))) shouldBe
-      Vector(PageRef(PageId(7), 2, s"User:$Vandal"))
+      Vector(PageRef(PageId(7), Namespace.User, s"User:$Vandal"))
     read()(_.pages(Seq.empty)) shouldBe empty
   }
 
@@ -326,7 +327,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     rows shouldBe Vector(
       Change(
         "edit",
-        0,
+        Namespace.Main,
         "Example page",
         Some(PageId(7)),
         Some(RevisionId(102)),
@@ -339,7 +340,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       ),
       Change(
         "log",
-        2,
+        Namespace.User,
         "User:ExampleVandal",
         None,
         None,
@@ -352,7 +353,19 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         logType = "block",
         logAction = "block"
       ),
-      Change("log", 0, "", None, None, None, None, None, None, Vector.empty, at("13:00:00"))
+      Change(
+        "log",
+        Namespace.Main,
+        "",
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        Vector.empty,
+        at("13:00:00")
+      )
     )
   }
 
@@ -399,7 +412,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     Vector(
       Change(
         "new",
-        0,
+        Namespace.Main,
         "Example page",
         Some(PageId(7)),
         Some(RevisionId(101)),
@@ -412,7 +425,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       ),
       Change(
         "edit",
-        0,
+        Namespace.Main,
         "Example page",
         Some(PageId(7)),
         Some(RevisionId(102)),
@@ -425,7 +438,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       ),
       Change(
         "log",
-        2,
+        Namespace.User,
         "User:ExampleVandal",
         None,
         None,
@@ -515,7 +528,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   private val base =
     Rev(
       PageId(7),
-      0,
+      Namespace.Main,
       "Example page",
       RevisionId(100),
       None,
@@ -528,7 +541,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   private val first =
     Rev(
       PageId(7),
-      0,
+      Namespace.Main,
       "Example page",
       RevisionId(101),
       Some(RevisionId(100)),
@@ -541,7 +554,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   private val second =
     Rev(
       PageId(7),
-      0,
+      Namespace.Main,
       "Example page",
       RevisionId(102),
       Some(RevisionId(101)),
@@ -664,7 +677,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           |{"pageid":11,"ns":4,"title":"Project:Noticeboard"}]}}""".stripMargin
       )
     )(_.backlinks("User:ExampleVandal")) shouldBe Vector(
-      PageRef(PageId(11), 4, "Project:Noticeboard")
+      PageRef(PageId(11), Namespace.Project, "Project:Noticeboard")
     )
   }
 
@@ -679,8 +692,8 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         """{"batchcomplete":true,"query":{"allpages":[
           |{"pageid":12,"ns":2,"title":"User:ExampleVandal/notes"}]}}""".stripMargin
       )
-    )(_.subpages(2, "User:ExampleVandal")) shouldBe Vector(
-      PageRef(PageId(12), 2, "User:ExampleVandal/notes")
+    )(_.subpages(Namespace.User, "User:ExampleVandal")) shouldBe Vector(
+      PageRef(PageId(12), Namespace.User, "User:ExampleVandal/notes")
     )
   }
 
@@ -706,7 +719,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[Identity])
     WikiSiteReader(site, wiki).search(s"Say \"$Street\"") shouldBe
-      Vector(PageRef(PageId(7), 0, "Example page"))
+      Vector(PageRef(PageId(7), Namespace.Main, "Example page"))
     backend.assertExhausted()
     backend.sent.map(_.method) shouldBe Vector("POST")
     backend.sent.head.uri should not include "Example"

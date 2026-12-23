@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{SelectedRows, propGenerator, propParameter, sized}
 
@@ -34,8 +35,8 @@ object Redirects:
     required[PageId]("pageid", Gate.anyOf("pageid"))
 
   /** `rdprop=title`: the redirect page's namespace and prefixed title. */
-  val title: Fields["ns" *: "title" *: EmptyTuple, Int *: String *: EmptyTuple] =
-    required[Int]("ns", Gate.anyOf("title")) ++ required[String]("title", Gate.anyOf("title"))
+  val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: String *: EmptyTuple] =
+    required[Namespace]("ns", Gate.anyOf("title")) ++ required[String]("title", Gate.anyOf("title"))
 
   /** `rdprop=fragment`: the section the redirect leads to. `None` for a redirect to the whole page:
     * the server leaves an empty fragment out (`ApiQueryBacklinksprop::run`).
@@ -46,7 +47,7 @@ object Redirects:
   /** The server's default props, `pageid|title`. */
   val default: Fields[
     "pageid" *: "ns" *: "title" *: EmptyTuple,
-    PageId *: Int *: String *: EmptyTuple
+    PageId *: Namespace *: String *: EmptyTuple
   ] = pageid ++ title
 
   def apply(): PropModule["redirects", Vector[default.Row], Vector[default.Row]] =

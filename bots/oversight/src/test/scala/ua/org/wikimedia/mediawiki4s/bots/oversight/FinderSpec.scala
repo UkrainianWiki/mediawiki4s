@@ -9,6 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class FinderSpec extends AnyFlatSpec with Matchers:
 
@@ -29,20 +30,34 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     fake.grant("suppressrevision", "deletedtext")
     fake.edit("Article", "ExampleUser", "intro\nend", "start", t(1))
-    fake.edit("Project:Noticeboard", "ExampleUser", "Reports", "start", t(1), ns = 4)
+    fake.edit(
+      "Project:Noticeboard",
+      "ExampleUser",
+      "Reports",
+      "start",
+      t(1),
+      ns = Namespace.Project
+    )
     val streetBase = fake.edit("Street article", "ExampleUser", s"About $Street", "start", t(2))
     val otherBase = fake.edit("Other article", "ExampleUser", "one\ntwo", "start", t(3))
 
     val vandalEdit = fake.edit("Article", Vandal, s"intro\nend\n$Street", "add", t(10))
     val revert = fake.edit("Article", Patroller, "intro\nend", s"Reverted edits by $Vandal", t(11))
-    val welcome = fake.edit(s"User talk:$Vandal", "ExampleBot", "Welcome", "Welcome", t(12), ns = 3)
+    val welcome = fake.edit(
+      s"User talk:$Vandal",
+      "ExampleBot",
+      "Welcome",
+      "Welcome",
+      t(12),
+      ns = Namespace.UserTalk
+    )
     val report = fake.edit(
       "Project:Noticeboard",
       Patroller,
       s"Reports\nSomeone added $Street to Article",
       "report",
       t(13),
-      ns = 4
+      ns = Namespace.Project
     )
     val reportKept = fake.edit(
       "Project:Noticeboard",
@@ -50,7 +65,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       s"Reports\nSomeone added $Street to Article\nAnother report",
       "another",
       t(14),
-      ns = 4
+      ns = Namespace.Project
     )
     val reportRemoved = fake.edit(
       "Project:Noticeboard",
@@ -58,7 +73,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       "Reports\nAnother report",
       "removing",
       t(15),
-      ns = 4
+      ns = Namespace.Project
     )
     val laterReport = fake.edit(
       "Project:Noticeboard",
@@ -66,7 +81,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       "Reports\nAnother report\nThird report",
       "third",
       t(16),
-      ns = 4
+      ns = Namespace.Project
     )
     val streetVandal =
       fake.edit("Street article", Vandal, s"About $Street\nsee $Street", "more", t(17))
@@ -210,7 +225,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       "ExampleAdmin",
       Some(s"User:$Vandal"),
       t(11),
-      ns = 2,
+      ns = Namespace.User,
       comment = Some("Vandalism")
     )
     val move =
@@ -241,11 +256,11 @@ class FinderSpec extends AnyFlatSpec with Matchers:
   it should "sweep every window edit" in {
     val fake = FakeSite(site)
     (1 to 5).foreach(i => fake.edit(s"Page $i", "ExampleUser", "a", "c", t(1)))
-    fake.edit("Project:One", "ExampleUser", "a", "c", t(1), ns = 4)
-    fake.edit("Project:Two", "ExampleUser", "a", "c", t(1), ns = 4)
+    fake.edit("Project:One", "ExampleUser", "a", "c", t(1), ns = Namespace.Project)
+    fake.edit("Project:Two", "ExampleUser", "a", "c", t(1), ns = Namespace.Project)
     (1 to 5).foreach(i => fake.edit(s"Page $i", "ExampleUser", "a\nb", "c", t(10 + i)))
-    fake.edit("Project:One", "ExampleUser", "a\nb", "c", t(20), ns = 4)
-    fake.edit("Project:Two", "ExampleUser", "a\nb", "c", t(21), ns = 4)
+    fake.edit("Project:One", "ExampleUser", "a\nb", "c", t(20), ns = Namespace.Project)
+    fake.edit("Project:Two", "ExampleUser", "a\nb", "c", t(21), ns = Namespace.Project)
     val f = Finder.find(fake.reader(), sensitive, FindOptions(Some(t(10))), t(100))
     fake.reads("diff") shouldBe 7
     f.windowStart shouldBe Some(t(10))
@@ -267,7 +282,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     fake.edit("Page", Vandal, "a", "c", t(10))
     val summary = fake.edit("Elsewhere", Patroller, "b", s"Warning about $Vandal", t(11))
-    val sub = fake.edit(s"User:$Vandal/sandbox", "ExampleBot", "t", "c", t(12), ns = 2)
+    val sub = fake.edit(s"User:$Vandal/sandbox", "ExampleBot", "t", "c", t(12), ns = Namespace.User)
     val linking = fake.edit("Links", "ExampleUser", s"see [[User talk:$Vandal]]", "c", t(13))
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
     revision(f, summary).map(_.parts) shouldBe Some(Set(Part.Summary))
@@ -351,7 +366,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
 
   it should "list the account's user page made before its first action, its title the name" in {
     val fake = FakeSite(site)
-    fake.edit(s"User:$Vandal", "ExampleUser", "Hello", "c", t(1), ns = 2)
+    fake.edit(s"User:$Vandal", "ExampleUser", "Hello", "c", t(1), ns = Namespace.User)
     fake.edit("Page", Vandal, "a", "c", t(10))
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
     f.titleHits.map(_.title) shouldBe Vector(s"User:$Vandal")
@@ -418,7 +433,14 @@ class FinderSpec extends AnyFlatSpec with Matchers:
 
   it should "start the window at the account's first edit, not at its creation" in {
     val fake = FakeSite(site)
-    fake.log("newusers", "create", Vandal, Some(s"User:$Vandal"), t(-100000000), ns = 2)
+    fake.log(
+      "newusers",
+      "create",
+      Vandal,
+      Some(s"User:$Vandal"),
+      t(-100000000),
+      ns = Namespace.User
+    )
     fake.edit("Page", Vandal, "a", "c", t(10))
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
     f.windowStart shouldBe Some(t(10))
@@ -439,14 +461,15 @@ class FinderSpec extends AnyFlatSpec with Matchers:
 
   it should "find the seed logs on a wiki without a window" in {
     val fake = FakeSite(site)
-    val created = fake.log("newusers", "autocreate", Vandal, Some(s"User:$Vandal"), t(1), ns = 2)
+    val created =
+      fake.log("newusers", "autocreate", Vandal, Some(s"User:$Vandal"), t(1), ns = Namespace.User)
     val block = fake.log(
       "block",
       "block",
       "ExampleAdmin",
       Some(s"User:$Vandal"),
       t(2),
-      ns = 2,
+      ns = Namespace.User,
       comment = Some(s"Posted $Street")
     )
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
@@ -459,8 +482,8 @@ class FinderSpec extends AnyFlatSpec with Matchers:
 
   it should "widen the window to an earlier since" in {
     val fake = FakeSite(site)
-    fake.edit("Board", "ExampleUser", "a", "c", t(1), ns = 4)
-    val early = fake.edit("Board", "ExampleUser", s"a\n$Street", "c", t(5), ns = 4)
+    fake.edit("Board", "ExampleUser", "a", "c", t(1), ns = Namespace.Project)
+    val early = fake.edit("Board", "ExampleUser", s"a\n$Street", "c", t(5), ns = Namespace.Project)
     fake.edit("Page", Vandal, "b", "c", t(10))
     revision(Finder.find(fake.reader(), sensitive, defaults, t(100)), early) shouldBe None
     val f = Finder.find(fake.reader(), sensitive, FindOptions(Some(t(3))), t(100))
@@ -629,7 +652,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def account(name: String) = locked(inner.account(name))
     def contributions(name: String) = locked(inner.contributions(name))
     def deletedContributions(name: String) = locked(inner.deletedContributions(name))
-    def deletedOf(ns: Int, title: String) = locked(inner.deletedOf(ns, title))
+    def deletedOf(ns: Namespace, title: String) = locked(inner.deletedOf(ns, title))
     def logsBy(name: String) = locked(inner.logsBy(name))
     def logsAbout(title: String) = locked(inner.logsAbout(title))
     // The step may read through the other workers: it runs outside the lock.
@@ -643,7 +666,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def content(revIds: Seq[RevisionId]) = locked(inner.content(revIds))
     def diff(from: RevisionId, to: RevisionId) = locked(inner.diff(from, to))
     def backlinks(title: String) = locked(inner.backlinks(title))
-    def subpages(ns: Int, prefix: String) = locked(inner.subpages(ns, prefix))
+    def subpages(ns: Namespace, prefix: String) = locked(inner.subpages(ns, prefix))
     def search(query: String) = locked(inner.search(query))
     def abuseLog(name: String) = locked(inner.abuseLog(name))
     def bots(names: Seq[String]) = locked(inner.bots(names))

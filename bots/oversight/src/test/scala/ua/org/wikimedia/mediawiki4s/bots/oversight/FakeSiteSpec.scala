@@ -6,6 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class FakeSiteSpec extends AnyFlatSpec with Matchers:
 
@@ -126,7 +127,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     fake.reader().contributions(Vandal) shouldBe Vector.empty
     val del = fake.reader().deletedContributions(Vandal)
     del.map(_.content) shouldBe Vector(Some(Street))
-    fake.reader().deletedOf(0, "Page") shouldBe del
+    fake.reader().deletedOf(Namespace.Main, "Page") shouldBe del
     fake.reader().logsAbout("Page").map(l => (l.logType, l.action)) shouldBe
       Vector(("delete", "delete"))
   }
@@ -270,9 +271,9 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     fake.edit("A", "ExampleUser", "see [[Target]] and [[Other|x]]", "x", t(1))
     fake.edit("B", "ExampleUser", "plain " + Street, "x", t(2))
-    fake.edit("User:ExampleVandal/sandbox", "ExampleUser", "t", "x", t(3), ns = 2)
+    fake.edit("User:ExampleVandal/sandbox", "ExampleUser", "t", "x", t(3), ns = Namespace.User)
     fake.reader().backlinks("Target").map(_.title) shouldBe Vector("A")
-    fake.reader().subpages(2, "User:ExampleVandal").map(_.title) shouldBe
+    fake.reader().subpages(Namespace.User, "User:ExampleVandal").map(_.title) shouldBe
       Vector("User:ExampleVandal/sandbox")
     fake.reader().search("example street").map(_.title) shouldBe Vector("B")
   }

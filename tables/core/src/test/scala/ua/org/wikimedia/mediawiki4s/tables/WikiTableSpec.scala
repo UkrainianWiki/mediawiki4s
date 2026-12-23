@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.tables
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class WikiTableSpec extends AnyFlatSpec with Matchers:
@@ -79,7 +80,7 @@ class WikiTableSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "put a colon before the title of a file or a category only" in {
-    final case class Link(namespace: Int, title: String)
+    final case class Link(namespace: Namespace, title: String)
     val links = Columns[Link](Column.pageIn[Link]("P")(_.namespace, _.title))
     def written(link: Link) =
       WikiTable(WikiTable.Options.Default).text(links, Vector(link)).linesIterator.toVector(3)
@@ -87,6 +88,8 @@ class WikiTableSpec extends AnyFlatSpec with Matchers:
     written(Link(Namespace.Template, "Template:Example")) shouldBe "| [[Template:Example]]"
     written(Link(Namespace.Category, "Category:Example")) shouldBe "| [[:Category:Example]]"
     written(Link(Namespace.File, "Файл:Example.jpg")) shouldBe "| [[:Файл:Example.jpg]]"
+    written(Link(Namespace(100), "Lexeme:Example")) shouldBe "| [[Lexeme:Example]]"
+    typeCheckErrors("Cell.PageLink(6, \"File:X\", None)") should not be empty
     WikiTable(WikiTable.Options.Default)
       .text(Columns[String](Column.page("P")(identity)), Vector("Star Wars: Episode IV")) should
       include("| [[Star Wars: Episode IV]]")

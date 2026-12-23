@@ -4,6 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Which parts of a revision or log entry are hidden (`suppressed`: from administrators too). */
 final case class Hidden(text: Boolean, comment: Boolean, user: Boolean, suppressed: Boolean)
@@ -13,7 +14,7 @@ object Hidden:
 
 final case class Rev(
     pageId: PageId,
-    ns: Int,
+    ns: Namespace,
     title: String,
     revId: RevisionId,
     parentId: Option[RevisionId],
@@ -25,7 +26,7 @@ final case class Rev(
 )
 
 final case class ArchivedRev(
-    ns: Int,
+    ns: Namespace,
     title: String,
     revId: RevisionId,
     timestamp: Instant,
@@ -43,7 +44,7 @@ final case class Log(
     logId: LogId,
     logType: String,
     action: String,
-    ns: Int,
+    ns: Namespace,
     title: Option[String],
     user: Option[String],
     comment: Option[String],
@@ -58,7 +59,7 @@ final case class Log(
   */
 final case class Change(
     kind: String,
-    ns: Int,
+    ns: Namespace,
     title: String,
     pageId: Option[PageId],
     revId: Option[RevisionId],
@@ -81,10 +82,10 @@ final case class Diff(
     context: Vector[String] = Vector.empty
 )
 
-final case class PageRef(pageId: PageId, ns: Int, title: String)
+final case class PageRef(pageId: PageId, ns: Namespace, title: String)
 
 /** A prefixed title with its namespace, whether or not a page has it now. */
-final case class TitleRef(ns: Int, title: String)
+final case class TitleRef(ns: Namespace, title: String)
 
 /** A local account. `blocked`: any block in force (partial, finite or infinite), so CentralAuth's
   * local suppression of a global hide cannot place its block here and leaves the name visible.

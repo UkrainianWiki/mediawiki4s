@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class VerifierSpec extends AnyFlatSpec with Matchers:
   import RunScene.*
@@ -110,7 +111,14 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
   it should "find nothing left after a complete run, the operator's own rows aside" in {
     val (scene, found, plan, outcome) = run()
     // The operator's block log about the account's user page, made after the search started.
-    scene.fake.log("block", "block", "ExampleAdmin", Some(s"User:$Vandal"), t(150), ns = 2)
+    scene.fake.log(
+      "block",
+      "block",
+      "ExampleAdmin",
+      Some(s"User:$Vandal"),
+      t(150),
+      ns = Namespace.User
+    )
     val check = scene.verify(plan.sites.head, found)
     check.notHidden shouldBe empty
     check.newActivity shouldBe 0

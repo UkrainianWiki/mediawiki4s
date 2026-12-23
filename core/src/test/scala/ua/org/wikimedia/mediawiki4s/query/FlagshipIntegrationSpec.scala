@@ -6,6 +6,7 @@ import org.scalatest.tags.Slow
 import ua.org.wikimedia.mediawiki4s.{Integration, Wiki}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import PageResult.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 @Slow
 class FlagshipIntegrationSpec extends AnyFlatSpec with Matchers:
@@ -24,7 +25,7 @@ class FlagshipIntegrationSpec extends AnyFlatSpec with Matchers:
     result should have size 30
     val found = result.collect { case f: Found[?] => f }
     found should have size 30
-    found.foreach(_.ns shouldBe 6)
+    found.foreach(_.ns shouldBe Namespace.File)
     found.map(_.pageId).distinct should have size 30
     found.foreach { f =>
       f.props.revisions should have size 1

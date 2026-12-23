@@ -6,7 +6,7 @@ package ua.org.wikimedia.mediawiki4s.title
   */
 final case class SiteInfo(
     general: SiteInfo.General,
-    namespaces: Vector[Namespace],
+    namespaces: Vector[NamespaceInfo],
     namespaceAliases: Vector[SiteInfo.NamespaceAlias],
     interwikiMap: Vector[SiteInfo.Interwiki],
     extensions: Vector[SiteInfo.Extension]
@@ -25,7 +25,7 @@ object SiteInfo:
       mainpage: String,
       base: String,
       generator: String,
-      caseRule: Namespace.Case,
+      caseRule: NamespaceInfo.Case,
       lang: String,
       server: String,
       articlepath: String,
@@ -43,7 +43,7 @@ object SiteInfo:
   object General:
     private val Version = """^MediaWiki (\d+)\.(\d+)""".r.unanchored
 
-  final case class NamespaceAlias(id: Int, alias: String)
+  final case class NamespaceAlias(id: Namespace, alias: String)
 
   final case class Interwiki(prefix: String, url: String, local: Boolean, language: Option[String])
 

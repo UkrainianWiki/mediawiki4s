@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
-import ua.org.wikimedia.mediawiki4s.title.UserName
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, UserName}
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */
 private[oversight] final case class Found(
@@ -301,7 +301,7 @@ private[oversight] final class FinderRun(
   private def deleted(
       reader: SiteReader,
       seeds: Seeds,
-      ns: Int,
+      ns: Namespace,
       title: String
   ): Vector[ArchivedRev] =
     val revs = reader.deletedOf(ns, title)

@@ -27,6 +27,7 @@ import java.nio.file.Path
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
   * extensions' PHP source (CentralAuth `ApiQueryGlobalUserInfo`, GlobalUsage `ApiQueryGlobalUsage`,
@@ -305,14 +306,14 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         "en.example.org",
         Some("https://en.example.org/wiki/Example_page"),
         PageId(201),
-        0
+        Namespace.Main
       ),
       (
         "Project:Example_two",
         "uk.example.org",
         Some("https://uk.example.org/wiki/Project:Example_two"),
         PageId(202),
-        4
+        Namespace.Project
       )
     )
     file.extracts shouldBe None
@@ -330,7 +331,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       """{"pageid":101,"ns":6,"title":"File:Example.jpg","globalusage":[{"title":"Example_page","wiki":"en.example.org","url":"","pageid":201,"ns":0}]}"""
     )
     GlobalUsage(everyUse).decode(page).map(u => (u.url, u.pageid, u.ns)) shouldBe
-      Vector((None, PageId(201), 0))
+      Vector((None, PageId(201), Namespace.Main))
   }
 
   it should "read an extract beyond the limit, and a page without one, as None" in {
@@ -371,6 +372,16 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     val pages = wiki(backend).query.titles(propTitles).prop(GlobalUsage()).pages
     the[ModuleUnavailable] thrownBy pages.all shouldBe ModuleUnavailable("query+globalusage")
     backend.assertExhausted()
+  }
+
+  it should "read a namespace sent as a string or as a number" in {
+    GlobalUsage(GlobalUsage.namespace)
+      .decode(
+        obj(
+          """{"globalusage":[{"title":"A","wiki":"en.example.org","ns":"6"},{"title":"B","wiki":"en.example.org","ns":100}]}"""
+        )
+      )
+      .map(_.ns) shouldBe Vector(Namespace.File, Namespace(100))
   }
 
   it should "fail loudly, naming the field, for a row without a selected field or a malformed one" in {
@@ -517,7 +528,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     pages shouldBe Vector(
       PageResult.Found(
         PageId(101),
-        6,
+        Namespace.File,
         JoinTitle,
         (extracts = Some("Example extract.")),
         joinPage("extract" -> "Example extract.")
@@ -564,8 +575,8 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     )
     val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal")).all
     rows.map(r => (r.id, r.ns, r.title, r.result, r.hidden, r.revid)) shouldBe Vector(
-      (5L, 0, "Example", Vector("warn", "disallow"), false, None),
-      (4L, 2, "User:ExampleVandal", Vector.empty, true, Some(RevisionId(31)))
+      (5L, Namespace.Main, "Example", Vector("warn", "disallow"), false, None),
+      (4L, Namespace.User, "User:ExampleVandal", Vector.empty, true, Some(RevisionId(31)))
     )
     rows.head.timestamp shouldBe at("2026-12-01T00:00:00Z")
     backend.assertExhausted()

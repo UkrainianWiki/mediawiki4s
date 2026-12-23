@@ -63,7 +63,7 @@ object Column:
     pageIn(header)(_ => Namespace.Main, title)
 
   /** A column of links to wiki pages of any namespace, by namespace id and prefixed title. */
-  def pageIn[R](header: String)(namespace: R => Int, title: R => String): Column[R] =
+  def pageIn[R](header: String)(namespace: R => Namespace, title: R => String): Column[R] =
     plain(header, Align.Left)(row => Cell.PageLink(namespace(row), title(row), None))
 
   /** A column of any cells, aligned as given. */

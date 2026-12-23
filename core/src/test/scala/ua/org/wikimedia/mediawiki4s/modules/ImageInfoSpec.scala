@@ -13,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.query.{Fields, PropModule, QueryTestKit, Row
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.title.Title
+import ua.org.wikimedia.mediawiki4s.title.{Namespace, Title}
 import upickle.default.read
 import ua.org.wikimedia.mediawiki4s.id.{PageId, UserId}
 
@@ -49,7 +49,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       wiki(backend).query.titles(Seq("File:A.jpg", "File:Missing.jpg")).prop(module).pages.all
     result should have size 2
     result(0) match
-      case Found(PageId(1001L), 6, "File:A.jpg", p, _) =>
+      case Found(PageId(1001L), Namespace.File, "File:A.jpg", p, _) =>
         p.imageinfo.map(_.timestamp) shouldBe Vector(
           at("2024-03-01T00:00:00Z"),
           at("2024-02-01T00:00:00Z"),
@@ -89,7 +89,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
       .pages
       .all
       .match
-        case Vector(Known(6, "File:Shared.jpg", p, _)) =>
+        case Vector(Known(Namespace.File, "File:Shared.jpg", p, _)) =>
           p.imageinfo.map(_.user) shouldBe Vector(Some("ExampleUploader"))
         case other => fail(s"not one known file: $other")
     backend.assertExhausted()
@@ -144,7 +144,7 @@ class ImageInfoSpec extends AnyFlatSpec with Matchers:
     val row = ImageInfo.recordFields.decode(
       ujson.read("""{"user":"ImportedName","userid":0}""").obj
     )
-    ImageInfo.toRecord(Title(6, "Example.png"), row).contributor shouldBe
+    ImageInfo.toRecord(Title(Namespace.File, "Example.png"), row).contributor shouldBe
       Some(Contributor.Unregistered("ImportedName"))
   }
 

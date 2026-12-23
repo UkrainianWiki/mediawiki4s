@@ -70,9 +70,9 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
     deleted(AllDeletedRevisionsParams().user(name))
 
   /** `title` is prefixed; the namespace's name is cut off for `adrfrom` and `adrto`. */
-  def deletedOf(ns: Int, title: String): Vector[ArchivedRev] =
+  def deletedOf(ns: Namespace, title: String): Vector[ArchivedRev] =
     val bare = unprefixed(ns, title)
-    deleted(AllDeletedRevisionsParams().namespace(ns).from(bare).to(bare))
+    deleted(AllDeletedRevisionsParams().namespace(ns.value).from(bare).to(bare))
 
   def logsBy(name: String): Vector[Log] = logs(LogEventsParams().user(name))
 
@@ -244,8 +244,8 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
     wiki.pager(Backlinks(title)).all.map(b => PageRef(b.pageId, b.ns, b.title))
 
   /** The subpages of `prefix`, a prefixed title in namespace `ns`. */
-  def subpages(ns: Int, prefix: String): Vector[PageRef] =
-    val params = AllPagesParams().namespace(ns).prefix(unprefixed(ns, prefix) + "/")
+  def subpages(ns: Namespace, prefix: String): Vector[PageRef] =
+    val params = AllPagesParams().namespace(ns.value).prefix(unprefixed(ns, prefix) + "/")
     wiki.pager(AllPages(params)).all.map(p => PageRef(p.pageId, p.ns, p.title))
 
   /** The pages that hold `query` as a phrase (quoted, its own quotes escaped), in every namespace.
@@ -418,7 +418,13 @@ object WikiSiteReader:
     RecentChanges.user ++ RecentChanges.comment ++ RecentChanges.loginfo ++
     RecentChanges.timestamp ++ RecentChanges.visibility
 
-  private def rev(pageId: PageId, ns: Int, title: String, r: RevFields.Row, current: Boolean): Rev =
+  private def rev(
+      pageId: PageId,
+      ns: Namespace,
+      title: String,
+      r: RevFields.Row,
+      current: Boolean
+  ): Rev =
     Rev(
       pageId,
       ns,
@@ -433,14 +439,14 @@ object WikiSiteReader:
     )
 
   /** A history's row with the namespace and title of the page it belongs to. */
-  private final case class OnPage[A](ns: Int, title: String, row: A)
+  private final case class OnPage[A](ns: Namespace, title: String, row: A)
 
   /** A history's rows with the namespace and title of the page they belong to. */
   private def onPage[A](page: PageRevisions[A]): Vector[OnPage[A]] =
     page.revisions.map(OnPage(page.ns, page.title, _))
 
   /** A prefixed title without its namespace's prefix. */
-  private[oversight] def unprefixed(ns: Int, title: String): String =
+  private[oversight] def unprefixed(ns: Namespace, title: String): String =
     Title.fromPrefixed(ns, title).text
 
   /** Every string in a log entry's parameters, depth first. */

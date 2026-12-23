@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class PageOpsSpec extends AnyFlatSpec with Matchers:
 
@@ -148,7 +149,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
     val r = wiki.pages.texts(titles).all
     r should have size 51
     r.last.map(_.content) should matchPattern {
-      case Found(PageId(101L), 0, "Example", "Example text", _) =>
+      case Found(PageId(101L), Namespace.Main, "Example", "Example text", _) =>
     }
     backend.assertExhausted()
   }

@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** `AllRevisions`, `Revisions.historyWithPage` and `Search.answers`, with `PagedCall.posted`. */
 class RevisionListsSpec extends AnyFlatSpec with Matchers:
@@ -46,9 +47,9 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
       .dir(AllRevisionsParams.Dir.Newer)
     val pages = Wiki(TestWiki.config, backend).pager(AllRevisions(rows, params)).all
     pages.map(p => (p.pageId, p.ns, p.title, p.revisions.map(_.revid))) shouldBe Vector(
-      (PageId(11), 0, "Example", Vector(RevisionId(101), RevisionId(102))),
-      (PageId(12), 2, "User:ExampleUser", Vector(RevisionId(103))),
-      (PageId(11), 0, "Example", Vector(RevisionId(104)))
+      (PageId(11), Namespace.Main, "Example", Vector(RevisionId(101), RevisionId(102))),
+      (PageId(12), Namespace.User, "User:ExampleUser", Vector(RevisionId(103))),
+      (PageId(11), Namespace.Main, "Example", Vector(RevisionId(104)))
     )
     pages.head.revisions.head.parentid shouldBe None
     backend.assertExhausted()
@@ -108,7 +109,7 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
       """{"query":{"pages":[{"pageid":11,"ns":0,"title":"Example"}]}}"""
     )
     Revisions.historyWithPage("Example", rows).decodeBatch(filtered) shouldBe
-      Vector(PageRevisions(PageId(11L), 0, "Example", Vector.empty))
+      Vector(PageRevisions(PageId(11L), Namespace.Main, "Example", Vector.empty))
   }
 
   "Search.answers" should "give each answer with the engine's count, posted when asked" in {

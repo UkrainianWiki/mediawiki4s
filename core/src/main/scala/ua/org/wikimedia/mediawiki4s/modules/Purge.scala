@@ -3,7 +3,9 @@ package ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{PurgeResult, PurgedPage}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{flagOf, objectOf, requiredKey}
 
@@ -48,7 +50,7 @@ object Purge:
     */
   private def page(page: ujson.Obj): PurgedPage =
     def title = requiredKey[String](page, "purge", "title")
-    def ns = requiredKey[Int](page, "purge", "ns")
+    def ns = requiredKey[Namespace](page, "purge", "ns")
     if flagOf(page, "invalid") then PurgedPage.Invalid(title, reason(page))
     else if flagOf(page, "special") then PurgedPage.Special(title)
     else if page.value.contains("iw") then

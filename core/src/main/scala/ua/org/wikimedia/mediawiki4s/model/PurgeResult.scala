@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.model
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** One page of `action=purge`'s page set, as `ApiPurge::execute` and
   * `ApiPageSet::getInvalidTitlesAndRevisions` report it.
@@ -14,12 +15,12 @@ enum PurgedPage:
     * were updated, which happens only with `forcelinkupdate` or `forcerecursivelinkupdate` and the
     * right to do so.
     */
-  case Found(ns: Int, title: String, purged: Boolean, linkUpdate: Boolean)
+  case Found(ns: Namespace, title: String, purged: Boolean, linkUpdate: Boolean)
 
   /** No page of this title exists (also a title the wiki knows without a page, such as a
     * `MediaWiki:` message at its default).
     */
-  case Missing(ns: Int, title: String)
+  case Missing(ns: Namespace, title: String)
 
   /** No page has this id (`pageids`). */
   case MissingId(pageId: PageId)

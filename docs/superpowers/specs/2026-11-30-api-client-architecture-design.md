@@ -171,7 +171,7 @@ Base package `ua.org.wikimedia.mediawiki4s`, all under `core/src/main/scala/ua/o
 | `api/ApiRuntime.scala` | `ApiRuntime[F]`, `Cell`, `Limiter`, instances for `Identity` and `Future` | 1 |
 | `api/Pager.scala` | `Pager[F, A]`, `Batch[A]` | 1 |
 | `query/` | `QueryBuilder`, `QueryRun`, `PageSet`, `PropModule`, `ListModule`, `Fields`, `Row`, `PageResult`, `TitleMap` | 2 |
-| `title/` | `Namespace`, `Title`, `TitleCodec`, `SiteInfo`; part of the shared model | 2 |
+| `title/` | `Namespace`, `NamespaceInfo`, `Title`, `TitleCodec`, `SiteInfo`; part of the shared model | 2 |
 | `session/` | `Credentials`, `Session`, `CookieJar`, `TokenWallet`, `UserInfo` | 3 |
 | `modules/` | one file per module binding, hand-written part | 1, 2, 3, 5 |
 | `modules/generated/` | generated parameter builders, enums, `ModuleRegistry` (package `…modules.generated`; each binding file re-exports its class with `export generated.{Module}Params`) | 4 |
@@ -481,9 +481,9 @@ sealed trait PageResult[+R, +P]:
   def title: Option[String]
   def map[B](f: R => B): PageResult[B, P]
 object PageResult:
-  final case class Found[+R](pageId: PageId, ns: Int, title0: String, props: R, raw: ujson.Obj)
+  final case class Found[+R](pageId: PageId, ns: Namespace, title0: String, props: R, raw: ujson.Obj)
   /** No row in this wiki but readable: a file from a shared repository, a default message. */
-  final case class Known[+P](ns: Int, title0: String, props: P, raw: ujson.Obj)
+  final case class Known[+P](ns: Namespace, title0: String, props: P, raw: ujson.Obj)
   final case class Missing(title0: Option[String], pageId: Option[PageId])
   final case class Invalid(title0: String, reason: Option[String])
   final case class Special(title0: String)

@@ -9,6 +9,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, PageRow, RedirectRow}
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
 
@@ -18,10 +19,10 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
   private val ApiRead = Instant.parse("2026-12-22T09:00:00Z")
   private val MainPage = "Головна сторінка"
 
-  private def row(id: Long, ns: Int, title: String, interwiki: Option[String]) =
+  private def row(id: Long, ns: Namespace, title: String, interwiki: Option[String]) =
     RedirectRow(PageId(id), ns, title, interwiki, None)
 
-  private def page(id: Long, ns: Int, title: String, redirect: Boolean) =
+  private def page(id: Long, ns: Namespace, title: String, redirect: Boolean) =
     PageRow(PageId(id), ns, title, redirect)
 
   /** A run's two tables, or a failure to give the run or to read a table. */
@@ -78,20 +79,20 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
     RedirectChanges(removed, redirects, redirects.map(_.title).toSet, hidden)
 
   private val redirectRows = Vector(
-    row(5, 0, "A_b", None),
-    row(6, 4, "Rules", None),
-    row(7, 0, "Elsewhere", Some("de")),
-    row(8, 0, "Old_target", None),
-    row(10, 0, "Deleted_since", None)
+    row(5, Namespace.Main, "A_b", None),
+    row(6, Namespace.Project, "Rules", None),
+    row(7, Namespace.Main, "Elsewhere", Some("de")),
+    row(8, Namespace.Main, "Old_target", None),
+    row(10, Namespace.Main, "Deleted_since", None)
   )
 
   private val pageRows = Vector(
-    page(5, 0, "To_A_b", true),
-    page(8, 0, "To_old_target", true),
-    page(10, 0, "Deleted_since_redirect", true),
-    page(11, 0, "A_b", false),
-    page(12, 0, "Old_target", false),
-    page(13, 4, "Rules", false)
+    page(5, Namespace.Main, "To_A_b", true),
+    page(8, Namespace.Main, "To_old_target", true),
+    page(10, Namespace.Main, "Deleted_since_redirect", true),
+    page(11, Namespace.Main, "A_b", false),
+    page(12, Namespace.Main, "Old_target", false),
+    page(13, Namespace.Project, "Rules", false)
   )
 
   private def dumped = Tables(() => Some(Run), Right(redirectRows), pageRows)

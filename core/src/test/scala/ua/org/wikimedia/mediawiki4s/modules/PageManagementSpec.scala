@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import scala.concurrent.duration.*
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The page-management writes `move`, `delete`, `undelete`, `protect` and `purge`, scripted. */
 class PageManagementSpec extends AnyFlatSpec with Matchers:
@@ -393,11 +394,11 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
         ),
         PurgedPage.Special("Special:Nothing here"),
         PurgedPage.Special("Special:Version"),
-        PurgedPage.Missing(0, "Missing page"),
-        PurgedPage.Missing(8, "MediaWiki:Mainpage"),
+        PurgedPage.Missing(Namespace.Main, "Missing page"),
+        PurgedPage.Missing(Namespace.MediaWiki, "MediaWiki:Mainpage"),
         PurgedPage.Interwiki("other:Example", "other"),
-        PurgedPage.Found(0, "Example one", purged = true, linkUpdate = true),
-        PurgedPage.Found(0, "Example two", purged = false, linkUpdate = false)
+        PurgedPage.Found(Namespace.Main, "Example one", purged = true, linkUpdate = true),
+        PurgedPage.Found(Namespace.Main, "Example two", purged = false, linkUpdate = false)
       )
     )
     fx.time.slept shouldBe Vector(10.seconds)

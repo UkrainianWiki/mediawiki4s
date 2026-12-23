@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{selectedGenerator, sized}
 
@@ -42,8 +43,8 @@ object AllRedirects:
     required[PageId]("fromid", Gate.anyOf("ids"))
 
   /** `arprop=title`: the namespace and prefixed title the redirect leads to. */
-  val title: Fields["ns" *: "title" *: EmptyTuple, Int *: String *: EmptyTuple] =
-    required[Int]("ns", Gate.anyOf("title")) ++ required[String]("title", Gate.anyOf("title"))
+  val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: String *: EmptyTuple] =
+    required[Namespace]("ns", Gate.anyOf("title")) ++ required[String]("title", Gate.anyOf("title"))
 
   /** `arprop=fragment`: the section the redirect leads to. `None` for a redirect to the whole page:
     * the server leaves a null or empty `rd_fragment` out (`ApiQueryAllLinks::run`).
@@ -59,7 +60,7 @@ object AllRedirects:
     optional[String]("interwiki", Gate.anyOf("interwiki"))
 
   /** The server's default prop, `title`. */
-  val default: Fields["ns" *: "title" *: EmptyTuple, Int *: String *: EmptyTuple] = title
+  val default: Fields["ns" *: "title" *: EmptyTuple, Namespace *: String *: EmptyTuple] = title
 
   /** Every redirect into the article namespace, the [[default]] selection, `arlimit=max`. */
   def apply(): ListModule[default.Row] & GeneratorModule = apply(default)

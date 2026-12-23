@@ -4,9 +4,11 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{optionalText, selectedList, sized}
 
@@ -56,8 +58,8 @@ object AbuseLog:
     required[String]("user", Gate.anyOf("user"))
 
   /** `aflprop=title`: the namespace and prefixed title of the page acted on. */
-  val title: Fields["ns" *: "title" *: EmptyTuple, Int *: String *: EmptyTuple] =
-    required[Int]("ns", Gate.anyOf("title")) ++ required[String]("title", Gate.anyOf("title"))
+  val title: Fields["ns" *: "title" *: EmptyTuple, Namespace *: String *: EmptyTuple] =
+    required[Namespace]("ns", Gate.anyOf("title")) ++ required[String]("title", Gate.anyOf("title"))
 
   /** `aflprop=action`: what the user did (`edit`, `move`, `upload`, `createaccount`, …). */
   val action: Fields["action" *: EmptyTuple, String *: EmptyTuple] =
@@ -111,7 +113,7 @@ object AbuseLog:
         Long,
         Option[String],
         String,
-        Int,
+        Namespace,
         String,
         String,
         Vector[String],

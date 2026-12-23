@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{answerObjectOf, propParameter, wireName}
 
@@ -73,11 +74,14 @@ object Compare:
   /** `prop=title`: each side's namespace and prefixed title, `None` for a side given as a text. */
   val title: Fields[
     "fromns" *: "fromtitle" *: "tons" *: "totitle" *: EmptyTuple,
-    Option[Int] *: Option[String] *: Option[Int] *: Option[String] *: EmptyTuple
+    Option[Namespace] *: Option[String] *: Option[Namespace] *: Option[String] *: EmptyTuple
   ] =
-    optional[Int]("fromns", Gate.anyOf("title")) ++
+    optional[Namespace]("fromns", Gate.anyOf("title")) ++
       optional[String]("fromtitle", Gate.anyOf("title")) ++
-      optional[Int]("tons", Gate.anyOf("title")) ++ optional[String]("totitle", Gate.anyOf("title"))
+      optional[Namespace]("tons", Gate.anyOf("title")) ++ optional[String](
+        "totitle",
+        Gate.anyOf("title")
+      )
 
   /** `prop=diff`: the diff as HTML table rows (`difftype` changes the form), `""` when the two
     * sides do not differ; sent whenever asked for, unless `slots` is set (refused here).
@@ -186,9 +190,9 @@ object Compare:
       "fromsuppressed" *: "totexthidden" *: "touserhidden" *: "tocommenthidden" *: "tosuppressed" *:
       "fromarchive" *: "toarchive" *: EmptyTuple,
     String *: Option[PageId] *: Option[RevisionId] *: Option[PageId] *: Option[RevisionId] *:
-      Option[Int] *: Option[String] *: Option[Int] *: Option[String] *: Boolean *: Boolean *:
+      Option[Namespace] *: Option[String] *: Option[Namespace] *: Option[String] *: Boolean *:
       Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *:
-      EmptyTuple
+      Boolean *: EmptyTuple
   ] = diff ++ ids ++ title ++ visibility ++ archive
 
   /** Revision `from` against revision `to`, the [[default]] selection. */
