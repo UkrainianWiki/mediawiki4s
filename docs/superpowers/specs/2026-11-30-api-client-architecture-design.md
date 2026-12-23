@@ -340,7 +340,7 @@ final class Wiki[F[_]] /* private constructor */:
   def call[R](call: ApiCall[R]): F[R]
   def pager(request: ApiRequest): Pager[F, ApiResponse]
   def pager[A](call: PagedCall[A]): Pager[F, A]
-  def query: QueryBuilder[F, EmptyTuple, EmptyTuple]            // project 2
+  def query: QueryBuilder[F, EmptyTuple, EmptyTuple, EmptyTuple]  // project 2
   def site: SiteOps[F]                                          // project 2
   def pages: PageOps[F]                                         // reads project 2, writes project 3
   def session: Session[F]                                       // project 3
@@ -454,17 +454,19 @@ final class Fields[N <: Tuple, V <: Tuple] /* private[mediawiki4s] constructor *
   def labels: Vector[String]
   def values: Set[String]
   def decode(obj: ujson.Obj): Row
-  def merge(earlier: Row, later: Row): Row
+  type Slice = SliceOf[N, V]  // every cell an Option: RowOf[N, Tuple.Map[V, Option]]
+  def decodeSlice(obj: ujson.Obj): Slice      // None for a field none of whose keys is there
   def ++[N2 <: Tuple, V2 <: Tuple](that: Fields[N2, V2])(using
       Fields.Distinct[N, N2]                      // compile error with a readable message on overlap
   ): Fields[Tuple.Concat[N, N2], Tuple.Concat[V, V2]]
 
-/** A `prop=` module: what it adds to the request and how its part of a page is read and merged. */
-trait PropModule[Name <: String & Singleton, R]:
+/** A `prop=` module: what it adds to the request and how its part of a page is read. `R` is the row
+  * of a found page, `P` the row of a slice; a module whose data arrives whole has `P = R`. */
+trait PropModule[Name <: String & Singleton, R, P]:
   def name: Name                                  // "revisions"
   def params: Vector[(String, ParamValue)]
-  def decode(page: ujson.Obj): R
-  def merge(earlier: R, later: R): R              // across continuation fragments
+  def decode(page: ujson.Obj): R                  // a found page, merged over its batch's answers
+  def decodeSlice(page: ujson.Obj): P             // one answer's page or a known page
   def pageLimit: Option[Int] = None               // most pages per request for this module
   def declinedContinuation: Set[String] = Set.empty  // own continuation keys not followed
 
@@ -475,25 +477,29 @@ trait ListModule[A] extends PagedCall[A]:
 trait GeneratorModule:
   def generatorParams: Vector[(String, ParamValue)]   // `generator=` plus g-prefixed parameters
 
-sealed trait PageResult[+R]:
+sealed trait PageResult[+R, +P]:
   def title: Option[String]
-  def map[B](f: R => B): PageResult[B]
+  def map[B](f: R => B): PageResult[B, P]
 object PageResult:
   final case class Found[+R](pageId: PageId, ns: Int, title0: String, props: R, raw: ujson.Obj)
   /** No row in this wiki but readable: a file from a shared repository, a default message. */
-  final case class Known[+R](ns: Int, title0: String, props: R, raw: ujson.Obj)
+  final case class Known[+P](ns: Int, title0: String, props: P, raw: ujson.Obj)
   final case class Missing(title0: Option[String], pageId: Option[PageId])
   final case class Invalid(title0: String, reason: Option[String])
   final case class Special(title0: String)
   final case class Interwiki(title0: String, prefix: String)
 
+/** One answer's view of one page, as `fragments` gives it. */
+final case class PageFragment[+P](page: PageResult[P, P])
+
 // wiki.query.titles(...) | .pageIds(...) | .revIds(...) | .generator(g)
-//   .prop(p)            each call appends (p.name: R) to the page's result row
+//   .prop(p)            each call appends (p.name: R) to the row and (p.name: P) to the slice row
 //   .redirects()
-//   .pages      : Pager[F, PageResult[Row]]     complete pages, emitted at `batchcomplete`
-//   .fragments  : Pager[F, PageResult[Row]]     what each response holds, unmerged
-//   .batches    : Pager[F, QueryBatch[Row]]     one item per complete batch, with its title map
-//                 QueryBatch[+R](pages: Vector[PageResult[R]], titles: TitleMap)
+//   .pages      : Pager[F, PageResult[Row, Slice]]  complete pages, emitted at `batchcomplete`;
+//                                                   a found page decoded once, from all answers
+//   .fragments  : Pager[F, PageFragment[Slice]]     what each response holds, unmerged
+//   .batches    : Pager[F, QueryBatch[Row, Slice]]  one item per complete batch, with its title map
+//                 QueryBatch[+R, +P](pages: Vector[PageResult[R, P]], titles: TitleMap)
 //   .titleMap   : F[TitleMap]                   normalized, converted, redirects
 ```
 
@@ -533,7 +539,7 @@ final case class PageText(pageId: PageId, title: String, revId: RevisionId, time
 final class PageOps[F[_]] /* file PageOps.scala; created by project 2, extended by project 3 */:
   // project 2
   def text(title: String): F[Option[PageText]]                      // None when the page is missing
-  def texts(titles: Seq[String]): Pager[F, PageResult[PageText]]    // batched by multiValueLimit
+  def texts(titles: Seq[String]): Pager[F, PageResult[PageText, Nothing]]  // by multiValueLimit
   def exists(titles: Seq[String]): F[Map[String, Boolean]]          // keyed by the input title
   def revisionIds(generator: GeneratorModule): Pager[F, PageRevision]
   // project 3
