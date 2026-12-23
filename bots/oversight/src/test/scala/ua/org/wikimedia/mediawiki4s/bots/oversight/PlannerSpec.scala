@@ -7,7 +7,7 @@ import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
 
@@ -30,8 +30,8 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       PageId(page),
       0,
       s"Page $page",
-      id,
-      Some(id - 1),
+      RevisionId(id),
+      Some(RevisionId(id - 1)),
       t0.plusSeconds(id),
       Some(user),
       None,
@@ -39,14 +39,14 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       current
     )
 
-  private def ref(site: Site, r: Rev): ItemRef =
-    ItemRef(site, ItemType.Revision, r.revId, Some(r.pageId), Some(r.title))
+  private def ref(site: Site, r: Rev): ItemRef[?] =
+    ItemRef(site, Kind.Revision, r.revId, Some(r.pageId), Some(r.title))
 
   private def finding(site: Site, r: Rev, parts: Part*): Finding =
     Finding(ref(site, r), parts.toSet, r.current, preAttack = false)
 
   private def logFinding(site: Site, id: Long, parts: Part*): Finding =
-    Finding(ItemRef(site, ItemType.Logging, id, None, None), parts.toSet, false, false)
+    Finding(ItemRef(site, Kind.Logging, id, None, None), parts.toSet, false, false)
 
   private def dirty(current: Rev, since: Vector[Rev], lastClean: Option[Long]): PageState =
     PageState(
@@ -54,7 +54,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       current,
       s"text\n$Street\nmore",
       since,
-      lastClean
+      lastClean.map(RevisionId(_))
     )
 
   private def found(
@@ -64,7 +64,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       dirtyPages: Vector[PageState] = Vector.empty,
       titleHits: Vector[PageRef] = Vector.empty,
       abuseLog: Vector[Long] = Vector.empty,
-      unreadable: Vector[ItemRef] = Vector.empty
+      unreadable: Vector[ItemRef[?]] = Vector.empty
   ): SiteFindings =
     SiteFindings(
       site,
@@ -174,7 +174,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     // b was already blocked, so CentralAuth skips it and the author stays.
     hideOf(pb, 10) shouldBe Set(Part.Text, Part.Author)
     hideOf(pb, 30) shouldBe Set(Part.Summary, Part.Author)
-    pa.clean.map(_.kind) shouldBe Vector(CleanKind.Restore(20))
+    pa.clean.map(_.kind) shouldBe Vector(CleanKind.Restore(RevisionId(20)))
     val shown = p.toString + p.sites.flatMap(_.handOffs).mkString
     shown should not include Street
     shown should not include Vandal
@@ -294,12 +294,12 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       val clean = sp.clean
       withClue(level) {
         clean.map(_.kind) shouldBe Vector(
-          CleanKind.Restore(10),
-          CleanKind.Undo(Vector(21)),
+          CleanKind.Restore(RevisionId(10)),
+          CleanKind.Undo(Vector(RevisionId(21))),
           CleanKind.Redact,
           CleanKind.Redact,
-          CleanKind.Undo(Vector(53, 51)),
-          CleanKind.Undo(Vector(61))
+          CleanKind.Undo(Vector(RevisionId(53), RevisionId(51))),
+          CleanKind.Undo(Vector(RevisionId(61)))
         )
         clean.map(_.baseRevId) shouldBe Vector(11, 22, 33, 41, 53, 62)
         clean.map(_.pageId) shouldBe Vector(1, 2, 3, 4, 5, 6)
@@ -347,7 +347,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   it should "hand off pre-attack pages, titles and AbuseLog entries with links made of ids" in {
     val old = rev(6, 60, "ExampleUser")
     val preAttack = finding(siteA, old, Part.Text).copy(preAttack = true)
-    val archived = ItemRef(siteA, ItemType.Archive, 70, None, Some("Gone"))
+    val archived = ItemRef(siteA, Kind.Archive, RevisionId(70), None, Some("Gone"))
     val input = SiteInput(
       found(
         siteA,
@@ -390,14 +390,14 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     files shouldBe Vector(
       HandOff(
         siteA,
-        Some(ItemRef(siteA, ItemType.Logging, 40, Some(PageId(9)), None)),
+        Some(ItemRef(siteA, Kind.Logging, 40, Some(PageId(9)), None)),
         Set.empty,
         HandOffReason.FileUploaded,
         Some("index.php?curid=9&action=history")
       ),
       HandOff(
         siteA,
-        Some(ItemRef(siteA, ItemType.Logging, 41, None, None)),
+        Some(ItemRef(siteA, Kind.Logging, 41, None, None)),
         Set.empty,
         HandOffReason.FileUploaded,
         None
@@ -411,7 +411,8 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val findings =
       Vector(finding(siteA, vandal, Part.Text, Part.Author), finding(siteA, bot, Part.Text))
     def kind(tagged: Set[Long]) =
-      val page = dirty(bot, Vector(vandal, bot), Some(10)).copy(taggedByBots = tagged)
+      val page =
+        dirty(bot, Vector(vandal, bot), Some(10)).copy(taggedByBots = tagged.map(RevisionId(_)))
       val input =
         SiteInput(
           found(siteA, Some(LocalAccount(7, 10, false, false)), findings, Vector(page)),
@@ -419,13 +420,13 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
           0
         )
       plan(Set.empty, None, Vector(input)).sites.head.clean.map(_.kind)
-    kind(Set(12)) shouldBe Vector(CleanKind.Restore(10))
-    kind(Set.empty) shouldBe Vector(CleanKind.Undo(Vector(11)))
+    kind(Set(12)) shouldBe Vector(CleanKind.Restore(RevisionId(10)))
+    kind(Set.empty) shouldBe Vector(CleanKind.Undo(Vector(RevisionId(11))))
   }
 
   it should "not restore when only tagging bots edited after the last clean revision" in {
     val bot = rev(1, 12, "ExampleBot", current = true)
-    val page = dirty(bot, Vector(bot), Some(10)).copy(taggedByBots = Set(12))
+    val page = dirty(bot, Vector(bot), Some(10)).copy(taggedByBots = Set(RevisionId(12)))
     val input = SiteInput(
       found(
         siteA,
@@ -494,7 +495,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   it should "give a revision suppression its finding's page, and none to an archive or log one" in {
     val a = Scene(siteA)
     val archived = Finding(
-      ItemRef(siteA, ItemType.Archive, 70, None, Some("Gone")),
+      ItemRef(siteA, Kind.Archive, RevisionId(70), None, Some("Gone")),
       Set(Part.Text),
       false,
       false
@@ -505,15 +506,15 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       2
     )
     val sp = plan(Set.empty, None, Vector(input)).sites.head
-    val byType = sp.suppressions.groupBy(_.itemType)
-    byType(ItemType.Revision).foreach { s =>
+    val byType = sp.suppressions.groupBy(_.kind)
+    byType(Kind.Revision).foreach { s =>
       val pages = s.ids.map(id => a.findings.find(_.item.id == id).get.item.pageId)
       pages.distinct shouldBe Vector(s.pageId)
       s.pageId should not be empty
     }
-    byType(ItemType.Revision).flatMap(_.pageId).toSet shouldBe Set(PageId(1), PageId(2))
-    byType(ItemType.Archive).map(_.pageId) shouldBe Vector(None)
-    byType(ItemType.Logging).map(_.pageId) shouldBe Vector(None)
+    byType(Kind.Revision).flatMap(_.pageId).toSet shouldBe Set(PageId(1), PageId(2))
+    byType(Kind.Archive).map(_.pageId) shouldBe Vector(None)
+    byType(Kind.Logging).map(_.pageId) shouldBe Vector(None)
   }
 
   it should "carry the wiki's near misses into its plan" in {

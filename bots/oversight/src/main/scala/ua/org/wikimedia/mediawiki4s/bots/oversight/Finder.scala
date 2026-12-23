@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** How far the finder reads. The window starts at the account's first action on the wiki; `since`
   * moves it earlier (never later), or starts it on a wiki where the account did not act (a
@@ -24,15 +24,15 @@ final case class PageState(
     currentText: String,
     /** Revisions after the last revision that does not carry, oldest first. */
     sinceClean: Vector[Rev],
-    lastClean: Option[Long],
+    lastClean: Option[RevisionId],
     /** Ids of the revisions of `sinceClean` by a bot that only tagged the page
       * ([[FinderItems.onlyAddsTags]]), which a restore of `lastClean` may discard.
       */
-    taggedByBots: Set[Long] = Set.empty
+    taggedByBots: Set[RevisionId] = Set.empty
 ):
   override def toString: String =
-    s"PageState(page ${page.pageId.value}, current ${current.revId}, ${sinceClean.size} since clean, " +
-      s"last clean ${lastClean.fold("none")(_.toString)})"
+    s"PageState(page ${page.pageId.value}, current ${current.revId.value}, ${sinceClean.size} since clean, " +
+      s"last clean ${lastClean.fold("none")(_.value.toString)})"
 
 /** What one wiki holds of one attack. Titles, texts and comments are data for the planner; its text
   * shows the wiki's id and counts only.
@@ -45,7 +45,7 @@ final case class SiteFindings(
     dirtyPages: Vector[PageState],
     titleHits: Vector[PageRef],
     abuseLog: Vector[Long],
-    unreadable: Vector[ItemRef],
+    unreadable: Vector[ItemRef[?]],
     windowStart: Option[Instant],
     startedAt: Instant,
     /** The files the account uploaded, one per file. */
@@ -208,7 +208,7 @@ private[oversight] final case class Seeds(
   def logs: Vector[Log] = (by ++ about).distinctBy(_.logId)
 
   /** The revision ids the account made, live and deleted. */
-  def revIds: Set[Long] = (contribs.map(_.revId) ++ deleted.map(_.revId)).toSet
+  def revIds: Set[RevisionId] = (contribs.map(_.revId) ++ deleted.map(_.revId)).toSet
 
   /** The account's first action, account creation left out. */
   def firstAction: Option[Instant] =

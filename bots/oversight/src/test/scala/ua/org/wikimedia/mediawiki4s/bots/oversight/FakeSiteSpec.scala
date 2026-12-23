@@ -5,6 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 
 class FakeSiteSpec extends AnyFlatSpec with Matchers:
 
@@ -19,13 +20,13 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
 
   "FakeSite.edit" should "make the new revision current and the previous one not" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", "ExampleUser", "a", "first", t(1))
-    val r2 = fake.edit("Page", Vandal, "a\nb", "second", t(2))
-    val revs = fake.reader().revisions(Seq(r1, r2))
-    revs.map(r => (r.revId, r.current)) shouldBe Vector((r1, false), (r2, true))
-    revs(1).parentId shouldBe Some(r1)
+    val rev1 = fake.edit("Page", "ExampleUser", "a", "first", t(1))
+    val rev2 = fake.edit("Page", Vandal, "a\nb", "second", t(2))
+    val revs = fake.reader().revisions(Seq(rev1, rev2))
+    revs.map(r => (r.revId, r.current)) shouldBe Vector((rev1, false), (rev2, true))
+    revs(1).parentId shouldBe Some(rev1)
     revs(0).parentId shouldBe None
-    fake.reader().contributions(Vandal).map(_.revId) shouldBe Vector(r2)
+    fake.reader().contributions(Vandal).map(_.revId) shouldBe Vector(rev2)
     fake.reader().account(Vandal).map(_.editCount) shouldBe Some(1L)
   }
 
@@ -68,52 +69,52 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
 
   "FakeSite readers" should "hide the text from an anonymous reader and show it to one with suppressrevision" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", Vandal, Street, "x", t(1))
-    fake.edit("Page", "ExampleUser", "clean", "y", t(2))
-    fake.revdel(r1, hiddenText)
+    val rev1 = fake.edit("Page", Vandal, Street, "x", t(1))
+    val rev2 = fake.edit("Page", "ExampleUser", "clean", "y", t(2))
+    fake.revdel(rev1, hiddenText)
     fake.grant("suppressrevision")
-    fake.reader(anonymous = true).content(Seq(r1)) shouldBe Map(r1 -> None)
-    fake.reader().content(Seq(r1)) shouldBe Map(r1 -> Some(Street))
-    fake.reader(anonymous = true).diff(r1, r1 + 1) shouldBe None
-    fake.reader().diff(r1, r1 + 1) shouldBe Some(Diff(Vector(Street), Vector("clean")))
+    fake.reader(anonymous = true).content(Seq(rev1)) shouldBe Map(rev1 -> None)
+    fake.reader().content(Seq(rev1)) shouldBe Map(rev1 -> Some(Street))
+    fake.reader(anonymous = true).diff(rev1, rev2) shouldBe None
+    fake.reader().diff(rev1, rev2) shouldBe Some(Diff(Vector(Street), Vector("clean")))
   }
 
   it should "need deletedtext for text that is hidden but not suppressed" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", Vandal, "secret", "x", t(1))
+    val rev1 = fake.edit("Page", Vandal, "secret", "x", t(1))
     fake.edit("Page", "ExampleUser", "clean", "y", t(2))
-    fake.revdel(r1, hiddenText.copy(suppressed = false))
+    fake.revdel(rev1, hiddenText.copy(suppressed = false))
     fake.grant("suppressrevision")
-    fake.reader().content(Seq(r1)) shouldBe Map(r1 -> None)
+    fake.reader().content(Seq(rev1)) shouldBe Map(rev1 -> None)
     fake.grant("deletedtext")
-    fake.reader().content(Seq(r1)) shouldBe Map(r1 -> Some("secret"))
+    fake.reader().content(Seq(rev1)) shouldBe Map(rev1 -> Some("secret"))
   }
 
   it should "give the changed lines of a line diff, with the unchanged lines around them" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", "ExampleUser", "one\ntwo\nthree", "x", t(1))
-    val r2 = fake.edit("Page", "ExampleUser", "one\n2\nthree\nfour", "y", t(2))
-    fake.reader().diff(r1, r2) shouldBe
+    val rev1 = fake.edit("Page", "ExampleUser", "one\ntwo\nthree", "x", t(1))
+    val rev2 = fake.edit("Page", "ExampleUser", "one\n2\nthree\nfour", "y", t(2))
+    fake.reader().diff(rev1, rev2) shouldBe
       Some(Diff(Vector("two"), Vector("2", "four"), Vector("one", "three")))
   }
 
   it should "start the history with the last revision before `since`" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", "ExampleUser", "a", "x", t(1))
-    val r2 = fake.edit("Page", "ExampleUser", "b", "x", t(5))
-    val r3 = fake.edit("Page", Vandal, "c", "x", t(10))
-    val r4 = fake.edit("Page", Vandal, "d", "x", t(11))
+    val rev1 = fake.edit("Page", "ExampleUser", "a", "x", t(1))
+    val rev2 = fake.edit("Page", "ExampleUser", "b", "x", t(5))
+    val rev3 = fake.edit("Page", Vandal, "c", "x", t(10))
+    val rev4 = fake.edit("Page", Vandal, "d", "x", t(11))
     val pid = fake.pageId("Page")
-    fake.reader().history(pid, t(8)).map(_.revId) shouldBe Vector(r2, r3, r4)
-    fake.reader().history(pid, t(0)).map(_.revId) shouldBe Vector(r1, r2, r3, r4)
+    fake.reader().history(pid, t(8)).map(_.revId) shouldBe Vector(rev2, rev3, rev4)
+    fake.reader().history(pid, t(0)).map(_.revId) shouldBe Vector(rev1, rev2, rev3, rev4)
   }
 
   it should "count the revision ids read by content" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", "ExampleUser", "a", "x", t(1))
-    val r2 = fake.edit("Page", "ExampleUser", "b", "x", t(2))
-    fake.reader().content(Seq(r1, r2))
-    fake.reader().content(Seq(r2))
+    val rev1 = fake.edit("Page", "ExampleUser", "a", "x", t(1))
+    val rev2 = fake.edit("Page", "ExampleUser", "b", "x", t(2))
+    fake.reader().content(Seq(rev1, rev2))
+    fake.reader().content(Seq(rev2))
     fake.reads("content") shouldBe 3
     fake.reads("history") shouldBe 0
   }
@@ -133,24 +134,24 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
   "FakeSite.suppress" should "refuse the text of the current revision, per item" in {
     val fake = FakeSite(site)
     fake.grant("suppressrevision")
-    val r1 = fake.edit("Page", Vandal, Street, "x", t(1))
-    val r2 = fake.edit("Page", Vandal, Street + " again", "y", t(2))
-    val s = Suppression(site, ItemType.Revision, None, Vector(r1, r2), Set(Part.Text))
+    val rev1 = fake.edit("Page", Vandal, Street, "x", t(1))
+    val rev2 = fake.edit("Page", Vandal, Street + " again", "y", t(2))
+    val s = Suppression(site, Kind.Revision, None, Vector(rev1, rev2), Set(Part.Text))
     val out = fake.writer.suppress(s, "Personal data")
     out.map(_.outcome) shouldBe Vector(Outcome.Done, Outcome.Refused("revdelete-hide-current"))
-    out.map(_.item.id) shouldBe Vector(r1, r2)
-    fake.reader(anonymous = true).content(Seq(r1, r2)) shouldBe
-      Map(r1 -> None, r2 -> Some(Street + " again"))
+    out.map(_.item.id) shouldBe Vector(rev1, rev2)
+    fake.reader(anonymous = true).content(Seq(rev1, rev2)) shouldBe
+      Map(rev1 -> None, rev2 -> Some(Street + " again"))
     fake.writes shouldBe Vector(FakeWrite.Suppressed(s, "Personal data"))
   }
 
   it should "hide the author and summary of the current revision" in {
     val fake = FakeSite(site)
     fake.grant("suppressrevision")
-    val r1 = fake.edit("Page", Vandal, "a", "x", t(1))
-    val s = Suppression(site, ItemType.Revision, None, Vector(r1), Set(Part.Author, Part.Summary))
+    val rev1 = fake.edit("Page", Vandal, "a", "x", t(1))
+    val s = Suppression(site, Kind.Revision, None, Vector(rev1), Set(Part.Author, Part.Summary))
     fake.writer.suppress(s, "Personal data").map(_.outcome) shouldBe Vector(Outcome.Done)
-    val seen = fake.reader(anonymous = true).revisions(Seq(r1)).head
+    val seen = fake.reader(anonymous = true).revisions(Seq(rev1)).head
     (seen.user, seen.comment) shouldBe (None, None)
     seen.hidden shouldBe Hidden(text = false, comment = true, user = true, suppressed = true)
   }
@@ -159,7 +160,7 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
     val fake = FakeSite(site)
     fake.grant("suppressrevision")
     val id = fake.log("move", "move", Vandal, Some(Street), t(1))
-    val s = Suppression(site, ItemType.Logging, None, Vector(id), Set(Part.Text, Part.Target))
+    val s = Suppression(site, Kind.Logging, None, Vector(id), Set(Part.Text, Part.Target))
     fake.writer.suppress(s, "Personal data").map(_.outcome) shouldBe Vector(Outcome.Done)
     fake.reader(anonymous = true).logsAbout(Street) shouldBe Vector.empty
     fake.reader().logsAbout(Street).map(_.logId) shouldBe Vector(id)
@@ -167,9 +168,9 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
 
   it should "refuse everything without suppressrevision" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", Vandal, "a", "x", t(1))
+    val rev1 = fake.edit("Page", Vandal, "a", "x", t(1))
     fake.edit("Page", Vandal, "b", "x", t(2))
-    val s = Suppression(site, ItemType.Revision, None, Vector(r1), Set(Part.Text))
+    val s = Suppression(site, Kind.Revision, None, Vector(rev1), Set(Part.Text))
     fake.writer.suppress(s, "r").map(_.outcome) shouldBe Vector(Outcome.Refused("permissiondenied"))
   }
 
@@ -201,9 +202,9 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
 
   it should "hide the name from the edits of a small account" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", Vandal, "a", "x", t(1))
+    val rev1 = fake.edit("Page", Vandal, "a", "x", t(1))
     fake.writer.block(Vandal, hideName = true, reblock = false, "Abuse") shouldBe Outcome.Done
-    fake.reader(anonymous = true).revisions(Seq(r1)).head.user shouldBe None
+    fake.reader(anonymous = true).revisions(Seq(rev1)).head.user shouldBe None
   }
 
   "FakeSite.clean" should "redact the current text in a new revision" in {
@@ -219,9 +220,9 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
 
   it should "restore an earlier revision's text" in {
     val fake = FakeSite(site)
-    val r1 = fake.edit("Page", "ExampleUser", "good", "x", t(1))
+    val rev1 = fake.edit("Page", "ExampleUser", "good", "x", t(1))
     val cur = fake.edit("Page", Vandal, "bad " + Street, "y", t(2))
-    val e = CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Restore(r1), "")
+    val e = CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Restore(rev1), "")
     fake.writer.clean(e, "s", matcher).outcome shouldBe Outcome.Done
     fake.text("Page") shouldBe Some("good")
     fake.reader().revisions(Seq(cur)).head.current shouldBe false
@@ -250,15 +251,15 @@ class FakeSiteSpec extends AnyFlatSpec with Matchers:
   it should "save one revision per undo, and name an earlier one that still carries the string" in {
     val fake = FakeSite(site)
     fake.edit("Page", "ExampleUser", "one\ntwo", "x", t(1))
-    val a1 = fake.edit("Page", Vandal, "one\n" + Street + "\ntwo", "y", t(2))
-    val a2 = fake.edit("Page", Vandal, "one\n" + Street + "\ntwo\nmore", "y", t(3))
+    val rev1 = fake.edit("Page", Vandal, "one\n" + Street + "\ntwo", "y", t(2))
+    val rev2 = fake.edit("Page", Vandal, "one\n" + Street + "\ntwo\nmore", "y", t(3))
     val cur = fake.edit("Page", "ExamplePatroller", "ONE\n" + Street + "\ntwo\nmore", "z", t(4))
     val e =
-      CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Undo(Vector(a2, a1)), "")
+      CleanEdit(site, fake.pageId("Page"), "Page", cur, CleanKind.Undo(Vector(rev2, rev1)), "")
     val result = fake.writer.clean(e, "s", matcher)
     result.outcome shouldBe Outcome.Done
     result.saved should have size 2
-    // Undoing a2 alone leaves a1's string in the revision it saves.
+    // Undoing rev2 alone leaves rev1's string in the revision it saves.
     result.carrying shouldBe result.saved.take(1)
     result.saved.map(id => fake.reader().content(Seq(id))(id).exists(matcher.matches)) shouldBe
       Vector(true, false)

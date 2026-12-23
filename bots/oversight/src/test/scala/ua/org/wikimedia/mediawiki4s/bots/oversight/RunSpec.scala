@@ -585,7 +585,8 @@ class RunSpec extends AnyFlatSpec with Matchers:
       def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
         inner.block(name, hideName, reblock, reason)
       def blockEntry(name: String): Option[Long] = None
-      def suppress(s: Suppression, reason: String): Vector[ItemOutcome] = inner.suppress(s, reason)
+      def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] =
+        inner.suppress(s, reason)
       def clean(edit: CleanEdit, summary: String, matcher: Matcher): CleanResult =
         inner.clean(edit, summary, matcher)
     val h = Harness(Vector(scene), writers = Map("a" -> noEntry))
@@ -717,7 +718,7 @@ object RunSpec:
       events.add("write")
       inner.block(n, h, rb, r)
     def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
-    def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+    def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       events.add("write")
       inner.suppress(s, r)
     def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =

@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.bots.oversight
 
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
+
 /** Whether a revision carries a sensitive string (`Unknown`: its text could not be read). */
 enum Carry:
   case Yes, No, Unknown
@@ -17,10 +19,10 @@ object History:
       revs: Vector[Rev],
       matcher: Matcher,
       reader: SiteReader
-  ): Map[Long, Carry] =
+  ): Map[RevisionId, Carry] =
     if revs.isEmpty then Map.empty
     else
-      def carryOf(id: Long): Carry =
+      def carryOf(id: RevisionId): Carry =
         reader.content(Vector(id)).get(id).flatten match
           case Some(text) => if matcher.matches(text) then Carry.Yes else Carry.No
           case None       => Carry.Unknown
@@ -44,4 +46,4 @@ object History:
         .byRev
 
   /** The carry of each revision read so far, and of the last one. */
-  private final case class Carries(byRev: Map[Long, Carry], last: Carry)
+  private final case class Carries(byRev: Map[RevisionId, Carry], last: Carry)

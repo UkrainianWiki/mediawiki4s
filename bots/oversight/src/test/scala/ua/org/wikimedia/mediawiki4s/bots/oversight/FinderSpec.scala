@@ -8,7 +8,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 class FinderSpec extends AnyFlatSpec with Matchers:
 
@@ -79,10 +79,10 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def find(options: FindOptions = defaults): SiteFindings =
       Finder.find(fake.reader(), sensitive, options, t(100))
 
-  private def finding(f: SiteFindings, itemType: ItemType, id: Long): Option[Finding] =
-    f.findings.find(x => x.item.itemType == itemType && x.item.id == id)
+  private def finding[Id](f: SiteFindings, kind: Kind[Id], id: Id): Option[Finding] =
+    f.findings.find(_.item.key == ItemKey(kind, id))
 
-  private def revision(f: SiteFindings, id: Long) = finding(f, ItemType.Revision, id)
+  private def revision(f: SiteFindings, id: RevisionId) = finding(f, Kind.Revision, id)
 
   "Finder" should "find the vandal's revisions, the revert summary and the report" in {
     val s = Scene()
@@ -97,7 +97,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     revision(f, s.vandalEdit).map(_.item) shouldBe Some(
       ItemRef(
         site,
-        ItemType.Revision,
+        Kind.Revision,
         s.vandalEdit,
         Some(s.fake.pageId("Article")),
         Some("Article")
@@ -113,15 +113,15 @@ class FinderSpec extends AnyFlatSpec with Matchers:
   it should "find a deleted page's revisions and its deletion log comment" in {
     val s = Scene()
     val f = s.find()
-    finding(f, ItemType.Archive, s.deletedRev) shouldBe Some(
+    finding(f, Kind.Archive, s.deletedRev) shouldBe Some(
       Finding(
-        ItemRef(site, ItemType.Archive, s.deletedRev, None, Some("Vandal page")),
+        ItemRef(site, Kind.Archive, s.deletedRev, None, Some("Vandal page")),
         Set(Part.Text, Part.Author),
         current = false,
         preAttack = false
       )
     )
-    finding(f, ItemType.Logging, s.deletion).map(_.parts) shouldBe Some(Set(Part.Summary))
+    finding(f, Kind.Logging, s.deletion).map(_.parts) shouldBe Some(Set(Part.Summary))
   }
 
   it should "list the talk page whose title carries the name" in {
@@ -185,7 +185,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val f = s.find()
     revision(f, s.vandalEdit).map(_.parts) shouldBe Some(Set(Part.Author))
     revision(f, s.revert) shouldBe None
-    finding(f, ItemType.Logging, s.deletion) shouldBe None
+    finding(f, Kind.Logging, s.deletion) shouldBe None
     f.unreadable shouldBe empty
   }
 
@@ -197,7 +197,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     fake.edit("Page", "ExampleUser", "a\nb", "c", t(11))
     fake.revdel(hidden, Hidden(text = true, comment = false, user = false, suppressed = false))
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
-    f.unreadable.map(r => (r.itemType, r.id)) shouldBe Vector((ItemType.Revision, hidden))
+    f.unreadable.map(r => (r.kind, r.id)) shouldBe Vector((Kind.Revision, hidden))
     revision(f, hidden).map(_.parts) shouldBe Some(Set(Part.Author))
   }
 
@@ -216,10 +216,10 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val move =
       fake.log("move", "move", Vandal, Some("Page"), t(12), params = Vector(s"$Street page"))
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
-    finding(f, ItemType.Logging, block).map(_.parts) shouldBe Some(Set(Part.Target))
-    finding(f, ItemType.Logging, move).map(_.parts) shouldBe Some(Set(Part.Target, Part.Author))
-    finding(f, ItemType.Logging, move).map(_.item) shouldBe
-      Some(ItemRef(site, ItemType.Logging, move, None, None))
+    finding(f, Kind.Logging, block).map(_.parts) shouldBe Some(Set(Part.Target))
+    finding(f, Kind.Logging, move).map(_.parts) shouldBe Some(Set(Part.Target, Part.Author))
+    finding(f, Kind.Logging, move).map(_.item) shouldBe
+      Some(ItemRef(site, Kind.Logging, move, None, None))
   }
 
   it should "read nothing more on a wiki where the account never acted" in {
@@ -329,11 +329,11 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       comment = Some(s"Suppressed: $Vandal")
     )
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
-    finding(f, ItemType.Logging, deletion) shouldBe None
-    finding(f, ItemType.Archive, quoted).map(x => (x.parts, x.preAttack, x.item.target)) shouldBe
+    finding(f, Kind.Logging, deletion) shouldBe None
+    finding(f, Kind.Archive, quoted).map(x => (x.parts, x.preAttack, x.item.target)) shouldBe
       Some((Set(Part.Text), false, Some("Quote page")))
-    finding(f, ItemType.Archive, suppressed).map(_.parts) shouldBe Some(Set(Part.Text))
-    finding(f, ItemType.Logging, suppressLog).map(_.parts) shouldBe Some(Set(Part.Summary))
+    finding(f, Kind.Archive, suppressed).map(_.parts) shouldBe Some(Set(Part.Text))
+    finding(f, Kind.Logging, suppressLog).map(_.parts) shouldBe Some(Set(Part.Summary))
   }
 
   it should "read the archive of every page deleted in the window, its log carrying no string" in {
@@ -345,7 +345,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val copied = fake.edit("Copy page", "ExampleUser", s"Copied: $Street", "c", t(20))
     fake.delete("Copy page", "ExampleAdmin", "cleanup", t(21))
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
-    finding(f, ItemType.Archive, copied).map(x => (x.parts, x.item.target)) shouldBe
+    finding(f, Kind.Archive, copied).map(x => (x.parts, x.item.target)) shouldBe
       Some((Set(Part.Text), Some("Copy page")))
   }
 
@@ -367,7 +367,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val split = fake.edit("Page", Vandal, "1 Example\nStreet", "c", t(10))
     val apart = fake.edit("Page", "ExampleUser", "1 Example\nother\nStreet", "c", t(11))
     val noContext = new Forwarding(fake.reader()):
-      override def diff(from: Long, to: Long) =
+      override def diff(from: RevisionId, to: RevisionId) =
         fake.reader().diff(from, to).map(_.copy(context = Vector.empty))
     val f = Finder.find(noContext, sensitive, defaults, t(100))
     revision(f, split).map(_.parts) shouldBe Some(Set(Part.Text, Part.Author))
@@ -409,9 +409,9 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     val vandal = fake.edit("Mixed", Vandal, "y\nz", "c", t(25))
     fake.edit("Page", Vandal, "a", "c", t(10))
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
-    finding(f, ItemType.Archive, carried).map(x => (x.parts, x.preAttack)) shouldBe
+    finding(f, Kind.Archive, carried).map(x => (x.parts, x.preAttack)) shouldBe
       Some((Set(Part.Text), false))
-    finding(f, ItemType.Archive, removed) shouldBe None
+    finding(f, Kind.Archive, removed) shouldBe None
     revision(f, vandal).map(_.parts) shouldBe Some(Set(Part.Author))
     fake.reads("deletedOf") shouldBe 2
   }
@@ -450,8 +450,8 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       comment = Some(s"Posted $Street")
     )
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
-    finding(f, ItemType.Logging, created).map(_.parts) shouldBe Some(Set(Part.Target, Part.Author))
-    finding(f, ItemType.Logging, block).map(_.parts) shouldBe Some(Set(Part.Summary, Part.Target))
+    finding(f, Kind.Logging, created).map(_.parts) shouldBe Some(Set(Part.Target, Part.Author))
+    finding(f, Kind.Logging, block).map(_.parts) shouldBe Some(Set(Part.Summary, Part.Target))
     f.windowStart shouldBe None
     fake.reads("window") shouldBe 0
     fake.reads("history") shouldBe 0
@@ -485,7 +485,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       comment = Some(s"Redirect by $Vandal")
     )
     val f = Finder.find(fake.reader(), sensitive, defaults, t(100))
-    finding(f, ItemType.Archive, redirect).map(_.parts) shouldBe Some(Set(Part.Text))
+    finding(f, Kind.Archive, redirect).map(_.parts) shouldBe Some(Set(Part.Text))
   }
 
   it should "list each file the account uploaded once, by its page id, no page for a deleted file" in {
@@ -533,7 +533,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
       text: String,
       base: String = "intro\nend",
       wrap: SiteReader => SiteReader = identity
-  ): (Long, PageState) =
+  ): (RevisionId, PageState) =
     val fake = FakeSite(site)
     fake.grant("suppressrevision", "deletedtext")
     if bot then fake.bot(by)
@@ -607,7 +607,7 @@ class FinderSpec extends AnyFlatSpec with Matchers:
 
   /** `inner` whose diffs the reader may not see. */
   private final class NoDiff(inner: SiteReader) extends Forwarding(inner):
-    override def diff(from: Long, to: Long) = None
+    override def diff(from: RevisionId, to: RevisionId) = None
 
   /** `inner` for one worker of several: every read runs under `lock`, since the fake is not safe
     * for threads; `history` first calls `entered` with the worker's index and the page, outside the
@@ -639,9 +639,9 @@ class FinderSpec extends AnyFlatSpec with Matchers:
     def history(pageId: PageId, since: Instant) =
       entered(index, pageId)
       locked(inner.history(pageId, since))
-    def revisions(revIds: Seq[Long]) = locked(inner.revisions(revIds))
-    def content(revIds: Seq[Long]) = locked(inner.content(revIds))
-    def diff(from: Long, to: Long) = locked(inner.diff(from, to))
+    def revisions(revIds: Seq[RevisionId]) = locked(inner.revisions(revIds))
+    def content(revIds: Seq[RevisionId]) = locked(inner.content(revIds))
+    def diff(from: RevisionId, to: RevisionId) = locked(inner.diff(from, to))
     def backlinks(title: String) = locked(inner.backlinks(title))
     def subpages(ns: Int, prefix: String) = locked(inner.subpages(ns, prefix))
     def search(query: String) = locked(inner.search(query))

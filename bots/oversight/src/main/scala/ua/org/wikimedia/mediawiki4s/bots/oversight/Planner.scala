@@ -36,13 +36,13 @@ enum HandOffReason:
   */
 final case class HandOff(
     site: Site,
-    item: Option[ItemRef],
+    item: Option[ItemRef[?]],
     parts: Set[Part],
     reason: HandOffReason,
     link: Option[String]
 ):
   override def toString: String =
-    val what = item.fold("no item")(i => s"${i.itemType.toString} ${i.id}")
+    val what = item.fold("no item")(i => s"${i.kind.toString} ${i.number}")
     s"HandOff(${site.id}, $what, ${Planner.partNames(parts)}, ${reason.toString}, ${link.getOrElse("no link")})"
 
 /** What the bot does on one wiki, in this order: stop, clean edits, suppressions. Its text shows
@@ -53,7 +53,7 @@ final case class SitePlan(
     oversighters: Int,
     stop: Option[Stop.LocalBlock],
     clean: Vector[CleanEdit],
-    suppressions: Vector[Suppression],
+    suppressions: Vector[Suppression[?]],
     handOffs: Vector[HandOff],
     /** The findings' [[SiteFindings.nearMisses]]: nothing is planned for them. */
     nearMisses: Int = 0,

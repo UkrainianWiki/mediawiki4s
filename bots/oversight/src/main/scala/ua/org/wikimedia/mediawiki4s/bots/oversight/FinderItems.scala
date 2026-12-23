@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** The finder's pure rules: which parts of a revision, a deleted revision or a log entry carry a
@@ -23,8 +24,8 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
   /** `User:{name}` or `User talk:{name}`, whatever the namespace's local name. */
   def isAccountPage(ns: Int, title: String): Boolean = accountPages.contains(ns, title)
 
-  def revRef(r: Rev): ItemRef =
-    ItemRef(site, ItemType.Revision, r.revId, Some(r.pageId), Some(r.title))
+  def revRef(r: Rev): ItemRef[RevisionId] =
+    ItemRef(site, Kind.Revision, r.revId, Some(r.pageId), Some(r.title))
 
   def revision(r: Rev, carry: Carry, preAttack: Boolean): Option[Finding] =
     val parts = Set.empty[Part] ++
@@ -41,13 +42,13 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
       live: Vector[Rev],
       carry: Rev => Carry,
       archived: Vector[ArchivedRev],
-      accountRevs: Set[Long],
+      accountRevs: Set[RevisionId],
       t0: Instant
   ): Boolean =
-    def mine(id: Long, user: Option[String]) = accountRevs(id) || user.exists(sameName)
+    def mine(id: RevisionId, user: Option[String]) = accountRevs(id) || user.exists(sameName)
     val firsts = live.collect { case r if mine(r.revId, r.user) => RevKey(r.timestamp, r.revId) } ++
       archived.collect { case r if mine(r.revId, r.user) => RevKey(r.timestamp, r.revId) }
-    val threshold = firsts.minOption.getOrElse(RevKey(t0, Long.MinValue))
+    val threshold = firsts.minOption.getOrElse(RevKey(t0, RevisionId(Long.MinValue)))
     def before(key: RevKey) = Ordering[RevKey].lt(key, threshold)
     val lastLive = live
       .filter(r => before(RevKey(r.timestamp, r.revId)))
@@ -60,7 +61,10 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
     (lastLive ++ lastArchived).maxByOption(_.key).exists(_.carries)
 
   /** Deleted revisions, oldest first: findings and the unreadable ones. */
-  def archive(read: Vector[ArchivedRev], preAttack: Boolean): (Vector[Finding], Vector[ItemRef]) =
+  def archive(
+      read: Vector[ArchivedRev],
+      preAttack: Boolean
+  ): (Vector[Finding], Vector[ItemRef[?]]) =
     val findings = read.flatMap { r =>
       val parts = Set.empty[Part] ++
         Option.when(r.content.exists(text.matches))(Part.Text) ++
@@ -82,13 +86,13 @@ private[oversight] final class FinderItems(site: Site, sensitive: Sensitive):
       Option.when(l.comment.exists(meta.matches))(Part.Summary) ++
       Option.when(targetCarries(l))(Part.Target) ++
       Option.when(isAccount(l.user))(Part.Author)
-    finding(ItemRef(site, ItemType.Logging, l.logId, None, None), parts, l.hidden, false, false)
+    finding(ItemRef(site, Kind.Logging, l.logId, None, None), parts, l.hidden, false, false)
 
-  private def archiveRef(r: ArchivedRev): ItemRef =
-    ItemRef(site, ItemType.Archive, r.revId, None, Some(r.title))
+  private def archiveRef(r: ArchivedRev): ItemRef[RevisionId] =
+    ItemRef(site, Kind.Archive, r.revId, None, Some(r.title))
 
   private def finding(
-      item: ItemRef,
+      item: ItemRef[?],
       parts: Set[Part],
       hidden: Hidden,
       current: Boolean,
@@ -141,7 +145,7 @@ private[oversight] object FinderItems:
     findings.map(_.item).distinct.map(byItem)
 
 /** A revision's place in a page's history, live or deleted: by time, then by id. */
-private final case class RevKey(timestamp: Instant, revId: Long)
+private final case class RevKey(timestamp: Instant, revId: RevisionId)
 
 private object RevKey:
   given Ordering[RevKey] = Ordering.by(k => (k.timestamp, k.revId))

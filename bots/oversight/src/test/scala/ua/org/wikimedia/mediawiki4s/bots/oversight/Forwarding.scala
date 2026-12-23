@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** A reader that passes every read to `inner`; a test overrides the reads it changes. */
 class Forwarding(inner: SiteReader) extends SiteReader:
@@ -18,9 +18,9 @@ class Forwarding(inner: SiteReader) extends SiteReader:
   def window[S](since: Instant, zero: S)(step: (S, Vector[Change]) => S): S =
     inner.window(since, zero)(step)
   def history(pageId: PageId, since: Instant) = inner.history(pageId, since)
-  def revisions(revIds: Seq[Long]) = inner.revisions(revIds)
-  def content(revIds: Seq[Long]) = inner.content(revIds)
-  def diff(from: Long, to: Long) = inner.diff(from, to)
+  def revisions(revIds: Seq[RevisionId]) = inner.revisions(revIds)
+  def content(revIds: Seq[RevisionId]) = inner.content(revIds)
+  def diff(from: RevisionId, to: RevisionId) = inner.diff(from, to)
   def backlinks(title: String) = inner.backlinks(title)
   def subpages(ns: Int, prefix: String) = inner.subpages(ns, prefix)
   def search(query: String) = inner.search(query)

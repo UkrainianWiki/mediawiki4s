@@ -6,7 +6,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** The applier under a stop: a unit of writes started runs to its end, with the follow-ups that
   * cover what the bot itself just did; no other unit starts.
@@ -30,14 +30,14 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val fake = new FakeSite(site)
     fake.grant("block", "edit", "suppressrevision")
     fake.register(Name, 3)
-    val r1: Long = fake.edit("Page", Name, s"a\n$Street\nb", "new", t0)
-    val r2: Long = fake.edit("Other", Name, s"c\n$Street\nd", "new", t0.plusSeconds(1))
+    val rev1: RevisionId = fake.edit("Page", Name, s"a\n$Street\nb", "new", t0)
+    val rev2: RevisionId = fake.edit("Other", Name, s"c\n$Street\nd", "new", t0.plusSeconds(1))
     val plan: SitePlan = SitePlan(
       site,
       1,
       Some(new Stop.LocalBlock(site, hideName = false, reblock = false, hideEntry = hideEntry)),
-      Vector(CleanEdit(site, fake.pageId("Page"), "Page", r1, CleanKind.Redact, "preview")),
-      Vector(Suppression(site, ItemType.Revision, None, Vector(r1, r2), Set(Part.Text))),
+      Vector(CleanEdit(site, fake.pageId("Page"), "Page", rev1, CleanKind.Redact, "preview")),
+      Vector(Suppression(site, Kind.Revision, None, Vector(rev1, rev2), Set(Part.Text))),
       Vector.empty
     )
 
@@ -50,7 +50,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
       mark("block")
       inner.block(n, h, rb, r)
     def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
-    def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+    def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       mark("suppress")
       inner.suppress(s, r)
     def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
@@ -88,7 +88,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val out = Applier.site(Vector(scene.fake.writer), Name, scene.plan, matcher, texts, stop)
     out.handOffs shouldBe empty
     out.items.map(i => i.item.id -> i.outcome) shouldBe
-      Vector(scene.r1 -> Outcome.NotSent, scene.r2 -> Outcome.NotSent)
+      Vector(scene.rev1 -> Outcome.NotSent, scene.rev2 -> Outcome.NotSent)
   }
 
   /** A page the account edited twice, then another user: undoing both saves two revisions, the
@@ -98,33 +98,35 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
     val fake = new FakeSite(site)
     fake.grant("edit", "suppressrevision")
     fake.edit("Page", "ExampleUser", "one\ntwo", "x", t0)
-    val a1: Long = fake.edit("Page", Name, s"one\n$Street\ntwo", "y", t0.plusSeconds(1))
-    val a2: Long = fake.edit("Page", Name, s"one\n$Street\ntwo\nmore", "y", t0.plusSeconds(2))
-    val cur: Long =
+    val rev1: RevisionId = fake.edit("Page", Name, s"one\n$Street\ntwo", "y", t0.plusSeconds(1))
+    val rev2: RevisionId =
+      fake.edit("Page", Name, s"one\n$Street\ntwo\nmore", "y", t0.plusSeconds(2))
+    val cur: RevisionId =
       fake.edit("Page", "ExamplePatroller", s"ONE\n$Street\ntwo\nmore", "z", t0.plusSeconds(3))
-    val other: Long = fake.edit("Other", Name, s"c\n$Street\nd", "new", t0.plusSeconds(4))
+    val other: RevisionId = fake.edit("Other", Name, s"c\n$Street\nd", "new", t0.plusSeconds(4))
     val page: PageId = fake.pageId("Page")
     val plan: SitePlan = SitePlan(
       site,
       1,
       None,
       Vector(
-        CleanEdit(site, page, "Page", cur, CleanKind.Undo(Vector(a2, a1)), "p"),
+        CleanEdit(site, page, "Page", cur, CleanKind.Undo(Vector(rev2, rev1)), "p"),
         CleanEdit(site, fake.pageId("Other"), "Other", other, CleanKind.Redact, "p")
       ),
       Vector(
         Suppression(
           site,
-          ItemType.Revision,
+          Kind.Revision,
           Some("Page"),
-          Vector(a1, a2, cur),
+          Vector(rev1, rev2, cur),
           Set(Part.Text),
           Some(page)
         )
       ),
       Vector.empty
     )
-    def saved: Vector[Long] = fake.reader().history(page, t0).map(_.revId).filter(_ > cur)
+    def saved: Vector[RevisionId] =
+      fake.reader().history(page, t0).map(_.revId).filter(_.value > cur.value)
 
   it should "finish a started clean edit with all its saves" in {
     val scene = UndoScene()
@@ -162,7 +164,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
       stop = None,
       clean = Vector.empty,
       suppressions = Vector(
-        Suppression(site, ItemType.Revision, None, Vector(scene.r2), Set(Part.Text, Part.Summary))
+        Suppression(site, Kind.Revision, None, Vector(scene.rev2), Set(Part.Text, Part.Summary))
       )
     )
     // The summaries' step fails as the stop is requested; the text step is then not sent.
@@ -170,7 +172,7 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
       def site: Site = scene.fake.writer.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
       def blockEntry(n: String): Option[Long] = None
-      def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+      def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         stop.requestStop()
         throw IllegalStateException("summaries' step")
       def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = CleanResult(Outcome.Done)
@@ -183,12 +185,12 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
   it should "still hand off a deleted revision refused for its timestamp when its text was cut" in {
     val scene = Scene()
     val stop = StopSignal()
-    val archived = 9001L
+    val archived = RevisionId(9001)
     val plan = scene.plan.copy(
       stop = None,
       clean = Vector.empty,
       suppressions = Vector(
-        Suppression(site, ItemType.Archive, None, Vector(archived), Set(Part.Text, Part.Summary))
+        Suppression(site, Kind.Archive, None, Vector(archived), Set(Part.Text, Part.Summary))
       )
     )
     // The summaries' step is refused for the shared timestamp as the stop is requested; the text
@@ -197,11 +199,11 @@ class ApplierStopSpec extends AnyFlatSpec with Matchers:
       def site: Site = scene.fake.writer.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
       def blockEntry(n: String): Option[Long] = None
-      def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+      def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         stop.requestStop()
         s.ids.map(id =>
           ItemOutcome(
-            ItemRef(site, s.itemType, id, None, s.target),
+            ItemRef(site, s.kind, id, None, s.target),
             Outcome.Refused(WikiSiteWriter.SameTimestamp)
           )
         )
