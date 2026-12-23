@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 class InfoSpec extends AnyFlatSpec with Matchers:
 
@@ -43,7 +43,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
         ) shouldBe (
           Some("wikitext"),
           Some(Instant.parse("2026-01-01T00:00:00Z")),
-          Some(201L),
+          Some(RevisionId(201)),
           Some(1234),
           false
         )
@@ -113,7 +113,7 @@ class InfoSpec extends AnyFlatSpec with Matchers:
           contentmodel: Option[String],
           pagelanguage: Option[String],
           touched: Option[Instant],
-          lastrevid: Option[Long],
+          lastrevid: Option[RevisionId],
           length: Option[Int],
           redirect: Boolean,
           newpage: Boolean

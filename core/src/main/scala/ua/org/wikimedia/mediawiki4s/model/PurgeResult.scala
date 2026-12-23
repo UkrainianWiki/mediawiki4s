@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** One page of `action=purge`'s page set, as `ApiPurge::execute` and
   * `ApiPageSet::getInvalidTitlesAndRevisions` report it.
@@ -25,7 +25,7 @@ enum PurgedPage:
   case MissingId(pageId: PageId)
 
   /** No revision has this id (`revids`). */
-  case MissingRevision(revId: Long)
+  case MissingRevision(revId: RevisionId)
 
   /** The title names no page; `reason` is the server's explanation as a message (`code`, such as
     * `title-invalid-characters`, and `text`): `ApiPageSet::processTitlesArray` always sets

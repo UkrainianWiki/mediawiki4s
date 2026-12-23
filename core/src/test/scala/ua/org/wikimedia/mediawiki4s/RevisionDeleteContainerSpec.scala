@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s
 
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.model.{BlockResult, RevisionDeleteResult}
@@ -41,7 +42,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
     // The wiki reports no suppression per item: read it back as the operator.
     val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed
     val operator = wiki.query
-      .revIds(Seq(first.toLong, second.toLong))
+      .revIds(Seq(RevisionId(first.toLong), RevisionId(second.toLong)))
       .prop(Revisions(fields))
       .pages
       .all
@@ -50,7 +51,7 @@ class RevisionDeleteContainerSpec extends AnyFlatSpec with Matchers:
         case other                               => fail(s"not a found page: $other")
       }
     operator.map(r => (r.revid, r.texthidden, r.suppressed)).toSet shouldBe
-      Set((first.toLong, true, true), (second.toLong, true, true))
+      Set((RevisionId(first.toLong), true, true), (RevisionId(second.toLong), true, true))
 
     val refused = wiki.call(
       RevisionDelete(

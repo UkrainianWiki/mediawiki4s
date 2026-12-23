@@ -9,7 +9,7 @@ import scala.util.control.NonFatal
 import sttp.monad.MonadError
 import sttp.monad.syntax.*
 import ua.org.wikimedia.mediawiki4s.api.{Batch, Pacing, Pager}
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, UploadResult}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
@@ -19,13 +19,18 @@ import ua.org.wikimedia.mediawiki4s.query.{GeneratorModule, PageResult}
 final case class PageText(
     pageId: PageId,
     title: String,
-    revId: Long,
+    revId: RevisionId,
     timestamp: Instant,
     content: String
 )
 
 /** A page's current revision. */
-final case class PageRevision(pageId: PageId, title: String, revId: Long, timestamp: Instant)
+final case class PageRevision(
+    pageId: PageId,
+    title: String,
+    revId: RevisionId,
+    timestamp: Instant
+)
 
 /** Common page reads, each one query of [[Wiki.query]] with its results mapped, and the writes most
   * bots need: a whole-page `save`, a guarded read-modify-write `edit`, `addSection` and `upload`.
@@ -285,7 +290,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
       .title(title)
       .text(text)
       .summary(summary)
-      .baserevid(page.revId)
+      .baserevid(page.revId.value)
       .starttimestamp(page.timestamp)
       .nocreate()
 

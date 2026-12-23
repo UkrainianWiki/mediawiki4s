@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, ListModule, RowOf}
@@ -54,10 +54,10 @@ object RecentChanges:
     */
   val ids: Fields[
     "rcid" *: "pageid" *: "revid" *: "old_revid" *: EmptyTuple,
-    Long *: Option[PageId] *: Option[Long] *: Option[Long] *: EmptyTuple
+    Long *: Option[PageId] *: Option[RevisionId] *: Option[RevisionId] *: EmptyTuple
   ] =
     required[Long]("rcid", Gate.anyOf("ids")) ++ optionalId[PageId]("pageid", Gate.anyOf("ids")) ++
-      optionalId[Long]("revid", Gate.anyOf("ids")) ++ optionalId[Long](
+      optionalId[RevisionId]("revid", Gate.anyOf("ids")) ++ optionalId[RevisionId](
         "old_revid",
         Gate.anyOf("ids")
       )
@@ -199,8 +199,8 @@ object RecentChanges:
         Instant,
         Long,
         Option[PageId],
-        Option[Long],
-        Option[Long],
+        Option[RevisionId],
+        Option[RevisionId],
         Boolean
     )
   ] = changetype ++ title ++ timestamp ++ ids ++ actionhidden

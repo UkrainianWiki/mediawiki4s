@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.testkit
 import scala.collection.immutable.SortedMap
 
 import sttp.shared.Identity
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.{Credentials, RateLimit, UserInfo}
 import ua.org.wikimedia.mediawiki4s.{Wiki, WikiConfig}
 
@@ -120,7 +120,7 @@ object TestSession:
   def pageJson(
       title: String,
       pageId: PageId,
-      revId: Long,
+      revId: RevisionId,
       timestamp: String,
       content: String
   ): String =
@@ -130,7 +130,7 @@ object TestSession:
       "content" -> content
     )
     val revision = ujson.Obj(
-      "revid" -> ujson.Num(revId.toDouble),
+      "revid" -> ujson.Num(revId.value.toDouble),
       "parentid" -> 0,
       "timestamp" -> timestamp,
       "slots" -> ujson.Obj("main" -> main)

@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikimedia
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ApiResponse, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{computed, flag, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule, RowOf}
@@ -85,10 +86,10 @@ object AbuseLog:
     * server leaves the key out when `afl_rev_id` is null), and `None` also for REL1_43's `""` to a
     * reader who may not see the filter's details.
     */
-  val revid: Fields["revid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
+  val revid: Fields["revid" *: EmptyTuple, Option[RevisionId] *: EmptyTuple] =
     BindingSupport.optionalBy("revid", Gate.anyOf("revid"), "revid") {
       case ujson.Str("") => None
-      case other         => Some(BindingSupport.wholeNumber.read(other))
+      case other         => Some(RevisionId(BindingSupport.wholeNumber.read(other)))
     }
 
   /** `aflprop=details`: the variables the filter saw, as the server exports them: always an object,
@@ -116,7 +117,7 @@ object AbuseLog:
         Vector[String],
         Instant,
         Boolean,
-        Option[Long]
+        Option[RevisionId]
     )
   ] = ids ++ user ++ title ++ action ++ result ++ timestamp ++ hidden ++ revid
 

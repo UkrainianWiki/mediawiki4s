@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.{DecodeError, Wiki}
@@ -25,11 +26,11 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)
     val fields = Revisions.ids ++ Revisions.content ++ Revisions.texthidden ++ Revisions.suppressed
-    wiki.query.revIds(Seq(7002L)).prop(Revisions(fields)).pages.all match
+    wiki.query.revIds(Seq(RevisionId(7002))).prop(Revisions(fields)).pages.all match
       case Vector(Found(_, _, _, props, _)) =>
         val row = props.revisions.head
         (row.revid, row.texthidden, row.suppressed, row.content) shouldBe
-          (7002L, true, true, None)
+          (RevisionId(7002), true, true, None)
       case other => fail(s"not one found page: $other")
     backend.assertExhausted()
   }
@@ -146,8 +147,8 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     val rows =
       wiki.pager(AllDeletedRevisions.byUser("ExampleUser", fields)).all.flatMap(_.revisions)
     rows.map(row => (row.revid, row.content, row.texthidden)) shouldBe Vector(
-      (7102L, Some("Example deleted text"), false),
-      (7101L, None, true)
+      (RevisionId(7102), Some("Example deleted text"), false),
+      (RevisionId(7101), None, true)
     )
     backend.assertExhausted()
   }

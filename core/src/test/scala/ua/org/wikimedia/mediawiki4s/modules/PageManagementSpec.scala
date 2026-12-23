@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.model.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import scala.concurrent.duration.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** The page-management writes `move`, `delete`, `undelete`, `protect` and `purge`, scripted. */
 class PageManagementSpec extends AnyFlatSpec with Matchers:
@@ -414,7 +414,9 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
     val revStep = Step.user("action" -> "purge", "revids" -> "5001")(
       json("""{"batchcomplete":true,"purge":[{"revid":5001,"missing":true}]}""")
     )
-    runPurge(byRev, revStep) shouldBe PurgeResult.Purged(Vector(PurgedPage.MissingRevision(5001L)))
+    runPurge(byRev, revStep) shouldBe PurgeResult.Purged(
+      Vector(PurgedPage.MissingRevision(RevisionId(5001)))
+    )
   }
 
   it should "fail loudly, naming the key, on a page without a title" in {

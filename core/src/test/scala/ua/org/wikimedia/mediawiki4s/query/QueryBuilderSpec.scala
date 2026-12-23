@@ -6,7 +6,7 @@ import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Flag, Multi, Single}
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import QueryTestKit.*
 
@@ -45,8 +45,14 @@ class QueryBuilderSpec extends AnyFlatSpec with Matchers:
       .map(_.params.head)
       .map((name, _) => name) shouldBe
       Vector("pageids", "pageids")
-    wiki.query.revIds(Seq(7L)).requests(50).head.params shouldBe
+    wiki.query.revIds(Seq(RevisionId(7))).requests(50).head.params shouldBe
       Vector("revids" -> Multi(Seq("7")))
+  }
+
+  it should "send a typed revision set as its numbers, and refuse plain numbers" in {
+    wiki.query.revIds(Seq(RevisionId(7), RevisionId(8))).requests(50).head.params shouldBe
+      Vector("revids" -> Multi(Seq("7", "8")))
+    typeCheckErrors("wiki.query.revIds(Seq(7L))") should not be empty
   }
 
   it should "send a typed page set as its numbers" in {

@@ -8,12 +8,12 @@ import java.time.Instant
 import scala.collection.mutable
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** A write the fake received, whatever its outcome. */
 enum FakeWrite:
   case Blocked(name: String, hideName: Boolean, reblock: Boolean, reason: String)
-  case Suppressed(suppression: Suppression, reason: String)
+  case Suppressed(suppression: Suppression[?], reason: String)
   case Cleaned(edit: CleanEdit, summary: String)
 
 final case class FakeLock(name: String, hide: Boolean, reason: String)
@@ -32,8 +32,8 @@ final class FakeSite(val site: Site):
       val pageId: PageId,
       val ns: Int,
       val title: String,
-      val revId: Long,
-      val parentId: Option[Long],
+      val revId: RevisionId,
+      val parentId: Option[RevisionId],
       val timestamp: Instant,
       val user: String,
       val comment: Option[String],
@@ -90,7 +90,7 @@ final class FakeSite(val site: Site):
       comment: String,
       at: Instant,
       ns: Int = 0
-  ): Long =
+  ): RevisionId =
     val created = !pages.contains(title)
     val pid = pages.getOrElseUpdate(title, { nextPage += 1; PageId(nextPage - 1) })
     val parent = live.findLast(_.pageId == pid).map(_.revId)
@@ -124,7 +124,7 @@ final class FakeSite(val site: Site):
   /** Moves the page to `to` as `by`: a null revision under the new title, which becomes current,
     * and a move log entry. Returns the null revision's id.
     */
-  def move(from: String, to: String, by: String, at: Instant): Long =
+  def move(from: String, to: String, by: String, at: Instant): RevisionId =
     val pid = pages.getOrElse(from, throw IllegalArgumentException(s"no page $from"))
     val cur = live.findLast(_.pageId == pid).get
     pages -= from
@@ -169,7 +169,7 @@ final class FakeSite(val site: Site):
     id
 
   /** Sets which parts of a revision (live or archived) are hidden. */
-  def revdel(revId: Long, hidden: Hidden): Unit =
+  def revdel(revId: RevisionId, hidden: Hidden): Unit =
     (live ++ archive).find(_.revId == revId).getOrElse(missingRev(revId)).hidden = hidden
 
   /** Sets which parts of a log entry are hidden. */
@@ -239,7 +239,7 @@ final class FakeSite(val site: Site):
     pages.get(title).flatMap(pid => live.findLast(_.pageId == pid)).map(_.text)
 
   /** Every revision made at or after `at`, oldest first: its id, its text and what is hidden. */
-  def savedSince(at: Instant): Vector[(Long, String, Hidden)] =
+  def savedSince(at: Instant): Vector[(RevisionId, String, Hidden)] =
     live.filterNot(_.timestamp.isBefore(at)).map(r => (r.revId, r.text, r.hidden)).toVector
 
   /** Every write received, in order. */
@@ -254,7 +254,8 @@ final class FakeSite(val site: Site):
 
   // ---- internals ----
 
-  private def missingRev(id: Long) = throw IllegalArgumentException(s"no revision $id")
+  private def missingRev(id: RevisionId) =
+    throw IllegalArgumentException(s"no revision ${id.value}")
 
   /** The time of the writer's next revision or log entry. */
   private def writeTime: Instant =
@@ -267,13 +268,14 @@ final class FakeSite(val site: Site):
       pid: PageId,
       ns: Int,
       title: String,
-      parent: Option[Long],
+      parent: Option[RevisionId],
       at: Instant,
       user: String,
       comment: Option[String],
       text: String
   ): RevRec =
-    val rec = RevRec(pid, ns, title, nextRev, parent, at, user, comment, text, Hidden.Visible)
+    val rec =
+      RevRec(pid, ns, title, RevisionId(nextRev), parent, at, user, comment, text, Hidden.Visible)
     nextRev += 1
     latest = if at.isAfter(latest) then at else latest
     live += rec
@@ -420,16 +422,16 @@ final class FakeSite(val site: Site):
       val all = live.filter(_.pageId == pageId).sortBy(_.timestamp).toVector
       val (before, after) = all.partition(_.timestamp.isBefore(since))
       (before.lastOption.toVector ++ after).map(rev)
-    def revisions(revIds: Seq[Long]): Vector[Rev] =
+    def revisions(revIds: Seq[RevisionId]): Vector[Rev] =
       count("revisions", revIds.size)
       revIds.flatMap(id => live.find(_.revId == id)).map(rev).toVector
-    def content(revIds: Seq[Long]): Map[Long, Option[String]] =
+    def content(revIds: Seq[RevisionId]): Map[RevisionId, Option[String]] =
       count("content", revIds.size)
       revIds
         .flatMap(id => (live ++ archive).find(_.revId == id))
         .map(r => r.revId -> seenText(r))
         .toMap
-    def diff(from: Long, to: Long): Option[Diff] =
+    def diff(from: RevisionId, to: RevisionId): Option[Diff] =
       count("diff")
       for
         a <- live.find(_.revId == from).flatMap(seenText)
@@ -508,11 +510,11 @@ final class FakeSite(val site: Site):
         )
         .map(_.logId)
 
-    def suppress(s: Suppression, reason: String): Vector[ItemOutcome] =
+    def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] =
       written += FakeWrite.Suppressed(s, reason)
       s.ids.map { id =>
-        val (pid, outcome) = s.itemType match
-          case ItemType.Logging =>
+        val (pid, outcome) = s.kind match
+          case Kind.Logging =>
             (
               None,
               logs.find(_.logId == id).fold(Outcome.Refused("nosuchlogid"): Outcome) { l =>
@@ -520,19 +522,19 @@ final class FakeSite(val site: Site):
               }
             )
           case other =>
-            val pool = if other == ItemType.Revision then live else archive
+            val pool = if other == Kind.Revision then live else archive
             pool.find(_.revId == id) match
               case None    => (None, Outcome.Refused("nosuchrevid"))
               case Some(r) =>
                 val res =
                   if !rights("suppressrevision") then Outcome.Refused("permissiondenied")
-                  else if other == ItemType.Revision && s.hide(Part.Text) && isCurrent(r) then
+                  else if other == Kind.Revision && s.hide(Part.Text) && isCurrent(r) then
                     Outcome.Refused("revdelete-hide-current")
                   else
                     r.hidden = merged(r.hidden, s.hide, logEntry = false)
                     Outcome.Done
-                (Some(r.pageId).filter(_ => other == ItemType.Revision), res)
-        ItemOutcome(ItemRef(site, s.itemType, id, pid, s.target), outcome)
+                (Some(r.pageId).filter(_ => other == Kind.Revision), res)
+        ItemOutcome(ItemRef(site, s.kind, id, pid, s.target), outcome)
       }
 
     private def guarded(action: => Unit): Outcome =
@@ -563,7 +565,7 @@ final class FakeSite(val site: Site):
         case Some(_) if !restores(edit) && !pageTitle.contains(edit.title) =>
           CleanResult(Outcome.Refused("moved"))
         case Some(cur) =>
-          val saved = mutable.ArrayBuffer.empty[Long]
+          val saved = mutable.ArrayBuffer.empty[RevisionId]
           def save(text: String): Unit =
             val c = current.get
             if text != c.text then saved += saveRev(c, text, summary)
@@ -590,7 +592,7 @@ final class FakeSite(val site: Site):
           CleanResult(outcome, saved.toVector, carrying)
 
     /** A revision of the operator's over `cur`'s page, also a recent change. */
-    private def saveRev(cur: RevRec, text: String, summary: String): Long =
+    private def saveRev(cur: RevRec, text: String, summary: String): RevisionId =
       val at = writeTime
       val r = addRev(
         cur.pageId,
@@ -621,7 +623,7 @@ final class FakeSite(val site: Site):
       case CleanKind.Restore(_) => true
       case _                    => false
 
-    private def undo(current: String, ids: Vector[Long]): Either[String, String] =
+    private def undo(current: String, ids: Vector[RevisionId]): Either[String, String] =
       val revs = ids.map(id => live.find(_.revId == id))
       if revs.exists(_.isEmpty) then Left("nosuchrevid")
       else

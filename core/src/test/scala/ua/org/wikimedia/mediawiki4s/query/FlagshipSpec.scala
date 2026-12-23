@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.api.Pager
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import PageResult.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** A generator with info, revisions and imageinfo as one typed call, over responses shaped like
   * those of a live wiki (`flagship/`). The continuation structure was recorded from a generator
@@ -97,7 +97,7 @@ class FlagshipSpec extends AnyFlatSpec with Matchers:
     }
     val byTitle = found.map((_, title, props) => title -> props).toMap
     val c = byTitle("File:Example C.jpg")
-    c.revisions.head.revid shouldBe 2003L
+    c.revisions.head.revid shouldBe RevisionId(2003)
     c.revisions.head.content shouldBe Some("Example description C")
     val a = byTitle("File:Example A.jpg")
     a.imageinfo.head.url shouldBe Some("https://example.org/files/Example_A.jpg")

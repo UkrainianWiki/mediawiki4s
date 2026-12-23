@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** What the engine reads from one wiki. Every method blocks until the wiki has answered; a read
@@ -33,13 +33,13 @@ trait SiteReader:
 
   /** The last revision before `since` (if any) first, then every later one. */
   def history(pageId: PageId, since: Instant): Vector[Rev]
-  def revisions(revIds: Seq[Long]): Vector[Rev]
+  def revisions(revIds: Seq[RevisionId]): Vector[Rev]
 
   /** `None`: the reader may not see the text. */
-  def content(revIds: Seq[Long]): Map[Long, Option[String]]
+  def content(revIds: Seq[RevisionId]): Map[RevisionId, Option[String]]
 
   /** `None`: the reader may not see one side. */
-  def diff(from: Long, to: Long): Option[Diff]
+  def diff(from: RevisionId, to: RevisionId): Option[Diff]
   def backlinks(title: String): Vector[PageRef]
   def subpages(ns: Int, prefix: String): Vector[PageRef]
   def search(query: String): Vector[PageRef]
@@ -62,7 +62,7 @@ trait SiteWriter:
 
   /** The id of the latest block log entry the operator made for the account `name`, if any. */
   def blockEntry(name: String): Option[Long]
-  def suppress(s: Suppression, reason: String): Vector[ItemOutcome]
+  def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome]
 
   /** The clean edit of one page; [[CleanResult.carrying]] names the revisions it saved before its
     * last whose text `matcher` still matches.

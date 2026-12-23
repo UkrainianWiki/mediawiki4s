@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** Which parts of a revision or log entry are hidden (`suppressed`: from administrators too). */
 final case class Hidden(text: Boolean, comment: Boolean, user: Boolean, suppressed: Boolean)
@@ -15,8 +15,8 @@ final case class Rev(
     pageId: PageId,
     ns: Int,
     title: String,
-    revId: Long,
-    parentId: Option[Long],
+    revId: RevisionId,
+    parentId: Option[RevisionId],
     timestamp: Instant,
     user: Option[String],
     comment: Option[String],
@@ -27,7 +27,7 @@ final case class Rev(
 final case class ArchivedRev(
     ns: Int,
     title: String,
-    revId: Long,
+    revId: RevisionId,
     timestamp: Instant,
     user: Option[String],
     comment: Option[String],
@@ -61,8 +61,8 @@ final case class Change(
     ns: Int,
     title: String,
     pageId: Option[PageId],
-    revId: Option[Long],
-    oldRevId: Option[Long],
+    revId: Option[RevisionId],
+    oldRevId: Option[RevisionId],
     logId: Option[Long],
     user: Option[String],
     comment: Option[String],
@@ -110,23 +110,41 @@ final case class GlobalAccount(
 enum Part:
   case Text, Summary, Author, Target
 
-enum ItemType:
-  case Revision, Archive, Logging
+/** The kind of an item `revisiondelete` hides, and the type of its id: a revision and a deleted
+  * revision by their revision id, a log entry by its log id.
+  */
+enum Kind[Id](val number: Id => Long):
+  case Revision extends Kind[RevisionId](_.value)
+  case Archive extends Kind[RevisionId](_.value)
+  case Logging extends Kind[Long](identity)
 
-final case class ItemRef(
+object Kind:
+
+  /** The item as one of `kind`, when it is one: the one checked narrowing of an item of any kind.
+    */
+  def refine[Id](kind: Kind[Id], item: ItemRef[?]): Option[ItemRef[Id]] =
+    item.kind match
+      case `kind` => Some(item.asInstanceOf[ItemRef[Id]]) // the kind fixes the id's type
+      case _      => None
+
+/** An item of one wiki: its kind, its id, and the page and target it belongs to where known. */
+final case class ItemRef[Id](
     site: Site,
-    itemType: ItemType,
-    id: Long,
+    kind: Kind[Id],
+    id: Id,
     pageId: Option[PageId],
     target: Option[String]
 ):
   /** The item without its site, page and target: what a wiki's answer names it by. */
-  def key: ItemKey = ItemKey(itemType, id)
+  def key: ItemKey[Id] = ItemKey(kind, id)
 
-/** An item of one wiki by type and id. */
-final case class ItemKey(itemType: ItemType, id: Long)
+  /** The id's number, as the wiki writes it. */
+  def number: Long = kind.number(id)
 
-final case class Finding(item: ItemRef, parts: Set[Part], current: Boolean, preAttack: Boolean)
+/** An item of one wiki by kind and id. */
+final case class ItemKey[Id](kind: Kind[Id], id: Id)
+
+final case class Finding(item: ItemRef[?], parts: Set[Part], current: Boolean, preAttack: Boolean)
 
 enum Outcome:
   case Done
@@ -138,7 +156,7 @@ enum Outcome:
     */
   case NotSent
 
-final case class ItemOutcome(item: ItemRef, outcome: Outcome)
+final case class ItemOutcome(item: ItemRef[?], outcome: Outcome)
 
 /** A planned clean edit with its outcome. */
 final case class CleanOutcome(edit: CleanEdit, outcome: Outcome)
@@ -146,25 +164,27 @@ final case class CleanOutcome(edit: CleanEdit, outcome: Outcome)
 /** One `revisiondelete`. `pageId`: the page of a revision suppression (its ids all belong to it),
   * which decides the worker that sends it ([[Dealing]]); `None` for the other types.
   */
-final case class Suppression(
+final case class Suppression[Id](
     site: Site,
-    itemType: ItemType,
+    kind: Kind[Id],
     target: Option[String],
-    ids: Vector[Long],
+    ids: Vector[Id],
     hide: Set[Part],
     pageId: Option[PageId] = None
-)
+):
+  /** Each id as an item of the suppression's kind and target. */
+  def items: Vector[ItemRef[Id]] = ids.map(ItemRef(site, kind, _, None, target))
 
 enum CleanKind:
-  case Restore(revId: Long)
-  case Undo(revIds: Vector[Long])
+  case Restore(revId: RevisionId)
+  case Undo(revIds: Vector[RevisionId])
   case Redact
 
 final case class CleanEdit(
     site: Site,
     pageId: PageId,
     title: String,
-    baseRevId: Long,
+    baseRevId: RevisionId,
     kind: CleanKind,
     preview: String
 )
@@ -177,8 +197,8 @@ final case class CleanEdit(
   */
 final case class CleanResult(
     outcome: Outcome,
-    saved: Vector[Long] = Vector.empty,
-    carrying: Vector[Long] = Vector.empty
+    saved: Vector[RevisionId] = Vector.empty,
+    carrying: Vector[RevisionId] = Vector.empty
 ):
   override def toString: String =
     s"CleanResult(${outcome.toString}, ${saved.size} saved, ${carrying.size} carrying)"

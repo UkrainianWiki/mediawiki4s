@@ -41,7 +41,7 @@ holds a user's local and CentralAuth ids side by side. A swapped id there acts o
 - Other ids: recent-change (`rcid`), block, AbuseFilter filter, file-archive and Wikibase entity ids
   (the last are strings) stay as they are; each is a candidate for the same treatment later.
 - Numbers that are not names of things (sizes, views, limits, offsets, timestamps).
-- A build-wide `strictEquality` in this step: settled before the `RevisionId` pull request (below).
+- `strictEquality`: not adopted (decided on the `RevisionId` pull request; below).
 - Any change on the wire: an id is sent and read as the number it is.
 
 ## Anti-goals
@@ -77,9 +77,18 @@ holds a user's local and CentralAuth ids side by side. A swapped id there acts o
   and `PageId(1) == RevisionId(1)` fail to compile, because `Long` has a `CanEqual` of its own. A
   wrapped one compiles and compares the numbers: `Option(PageId(1)) == Option(1L)` and
   `Vector(PageId(1)).contains(1L)` (a second probe, on the `PageId` pull request). Once a second id
-  kind exists, `Option(pageId) == Option(revId)` compiles too. Whether to add `strictEquality` (the
-  bots first, then the library) or `CanEqual` givens is decided before the `RevisionId` pull
-  request. ScalaTest's `shouldBe` compares as `Any`,
+  kind exists, `Option(pageId) == Option(revId)` compiles too. **Decided by the owner on the
+  `RevisionId` pull request (2026-12-23): a `CanEqual` given in each id's companion, no
+  `strictEquality`.** A probe there corrected the first one: two opaque ids over `Long` without a
+  given compare with each other (`PageId(1) == RevisionId(1)` compiled; the first probe had a
+  single id kind); with the givens a bare comparison of two kinds, or of an id with a number, is
+  refused in any code. Wrapped comparisons (`Option(pageId) == Option(revId)`, collections) still
+  compile and compare the numbers: `strictEquality` would refuse them, but a probe on the bots found
+  121 places from about 30 types (their own enums, `PageId`, a pack's enum, JDK types, a generated
+  enum) that would each need a `CanEqual`, a ceremony the owner did not take. What was probed, and
+  Scala's work that may make strict equality cheaper (SIP-67 and its follow-ups), are in
+  [docs/code-style-tooling.md](../../code-style-tooling.md#strict-equality-scalas-work-to-watch),
+  where they are tracked. ScalaTest's `shouldBe` compares as `Any`,
   so a test must write its expected values typed (`Vector(PageId(3))`, not `Vector(3L)`): the
   latter passes whatever the type, as `PageTableSpec` showed in #58.
 

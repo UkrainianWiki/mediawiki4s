@@ -15,7 +15,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.model.EditResult
 import ua.org.wikimedia.mediawiki4s.modules.EditError
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** `wiki.pages.save`, `edit` and `addSection` on a logged-in scripted wiki. Every case scripts the
   * exact parameters of each request, counts the edits sent and ends with `assertExhausted()`.
@@ -81,8 +81,8 @@ class PageOpsWriteSpec extends AnyFlatSpec with Matchers:
     exhausted(fx)(fx.wiki.pages.save("Sandbox", "new", "s")) shouldBe EditResult.Saved(
       PageId(7L),
       "Sandbox",
-      Some(10),
-      11,
+      Some(RevisionId(10)),
+      RevisionId(11),
       Instant.parse("2026-01-02T03:04:05Z"),
       created = false
     )

@@ -1,7 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.{ParsedCategory, ParsedLink}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optionalId, required}
@@ -52,8 +52,8 @@ object Parse:
     * a page or a revision, `$oldid` in `ApiParse::execute`); a request by `oldid` gets it whatever
     * the props.
     */
-  val revid: Fields["revid" *: EmptyTuple, Option[Long] *: EmptyTuple] =
-    optionalId[Long]("revid", Gate.anyOf("revid"))
+  val revid: Fields["revid" *: EmptyTuple, Option[RevisionId] *: EmptyTuple] =
+    optionalId[RevisionId]("revid", Gate.anyOf("revid"))
 
   /** `prop=text`: the HTML, sent whenever asked for. */
   val text: Fields["text" *: EmptyTuple, String *: EmptyTuple] =

@@ -22,7 +22,7 @@ import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
   * `SafeError` descriptions, and the clean edits' titles and previews masked by the sensitive
   * matcher (the name too, at every level but `NotSensitive`). An error reaches the operator only
   * through `SafeError.describe`, a [[UsageError]] by its fixed message. It never gives an
-  * `ItemRef`, a `Suppression`, a `CleanEdit` or a request.
+  * `ItemRef[?]`, a `Suppression[?]`, a `CleanEdit` or a request.
   */
 object Run:
 

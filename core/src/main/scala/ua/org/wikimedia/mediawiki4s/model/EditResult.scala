@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.model
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** What `action=edit` answered. */
 enum EditResult:
@@ -12,8 +12,8 @@ enum EditResult:
   case Saved(
       pageId: PageId,
       title: String,
-      oldRevId: Option[Long],
-      newRevId: Long,
+      oldRevId: Option[RevisionId],
+      newRevId: RevisionId,
       timestamp: Instant,
       created: Boolean
   )

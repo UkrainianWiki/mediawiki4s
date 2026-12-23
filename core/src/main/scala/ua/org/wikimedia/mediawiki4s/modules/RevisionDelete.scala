@@ -1,7 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import java.time.format.DateTimeFormatter
+import java.time.{Instant, ZoneOffset}
+
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
 
 /** The parameters of `action=revisiondelete`, generated from the snapshot, in the order they were
@@ -13,18 +17,75 @@ export generated.RevisionDeleteParams
 /** Response tier: fixed (`model.RevisionDeleteResult`).
   *
   * Failures: `RevisionDeleteError`. An item the wiki refuses is a `RevDelItem` with `ok = false`.
+  *
+  * [[revisions]] and [[archived]] name their items by the kind's own id; [[apply]] takes any kind
+  * (log entries, file versions, `tags`) and names its items by the wiki's number.
   */
 object RevisionDelete:
 
-  def apply(params: RevisionDeleteParams): ApiCall[RevisionDeleteResult] =
-    new ApiCall[RevisionDeleteResult]:
+  /** Any kind of item, as `params` set it; each item named by the number the wiki answers. */
+  def apply(params: RevisionDeleteParams): ApiCall[RevisionDeleteResult[Long]] =
+    typed(params)(identity)
+
+  /** The revisions `ids` (`type=revision`); `target` may be left out, the wiki finds the page from
+    * the ids. Hides and shows the parts named, sets `suppress` and gives the log `reason`.
+    */
+  def revisions(
+      target: Option[String],
+      ids: Seq[RevisionId],
+      hide: Seq[RevisionDeleteParams.Hide],
+      show: Seq[RevisionDeleteParams.Show],
+      suppress: RevisionDeleteParams.Suppress,
+      reason: String
+  ): ApiCall[RevisionDeleteResult[RevisionId]] =
+    val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Revision, ids.map(_.value.toString))
+    val targeted = target.fold(chosen)(chosen.target)
+    typed(change(targeted, hide, show, suppress, reason))(RevisionId(_))
+
+  /** The deleted revisions of `target` saved at `at` (`type=archive`). The wiki names a deleted
+    * revision by its timestamp (`yyyyMMddHHmmss`, UTC, whole seconds), so every deleted revision of
+    * that page saved in one second is one item, and an item reads back as that second.
+    */
+  def archived(
+      target: String,
+      at: Seq[Instant],
+      hide: Seq[RevisionDeleteParams.Hide],
+      show: Seq[RevisionDeleteParams.Show],
+      suppress: RevisionDeleteParams.Suppress,
+      reason: String
+  ): ApiCall[RevisionDeleteResult[Instant]] =
+    val chosen =
+      RevisionDeleteParams(RevisionDeleteParams.Type.Archive, at.map(ArchiveTimestamp.format))
+    typed(change(chosen.target(target), hide, show, suppress, reason)) { number =>
+      Instant.from(ArchiveTimestamp.parse(number.toString))
+    }
+
+  /** A deleted revision's name in `type=archive`: its timestamp as MediaWiki writes it. */
+  private val ArchiveTimestamp =
+    DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC)
+
+  private def change(
+      params: RevisionDeleteParams,
+      hide: Seq[RevisionDeleteParams.Hide],
+      show: Seq[RevisionDeleteParams.Show],
+      suppress: RevisionDeleteParams.Suppress,
+      reason: String
+  ): RevisionDeleteParams =
+    val hidden = if hide.isEmpty then params else params.hide(hide*)
+    val shown = if show.isEmpty then hidden else hidden.show(show*)
+    shown.suppress(suppress).reason(reason)
+
+  private def typed[Id](params: RevisionDeleteParams)(
+      idOf: Long => Id
+  ): ApiCall[RevisionDeleteResult[Id]] =
+    new ApiCall[RevisionDeleteResult[Id]]:
       def request: ApiRequest = params.toRequest
 
-      def decode(response: ApiResponse): RevisionDeleteResult =
+      def decode(response: ApiResponse): RevisionDeleteResult[Id] =
         if response.isDryRun then RevisionDeleteResult.DryRun(request)
         else
           val items = response.body("revisiondelete")("items").arr.toVector
-          RevisionDeleteResult.Done(items.map(item))
+          RevisionDeleteResult.Done(items.map(item(_, idOf)))
 
       override def mapError(error: WikiError): WikiError = RevisionDeleteError.from(error)
 
@@ -66,11 +127,12 @@ object RevisionDelete:
   private def flag(item: ujson.Value, key: String): Boolean =
     item.obj.get(key).exists(_.boolOpt.contains(true))
 
-  private def item(item: ujson.Value): RevDelItem =
+  /** One item; its id is read as a number, or a string of digits. */
+  private def item[Id](item: ujson.Value, idOf: Long => Id): RevDelItem[Id] =
     val errors = refusals(item)
     val ok = errors.isEmpty
     RevDelItem(
-      item("id").num.toLong,
+      idOf(BindingSupport.wholeNumber.read(item("id"))),
       ok,
       errors,
       flag(item, TextHidden) || flag(item, ContentHidden) || flag(item, ActionHidden),

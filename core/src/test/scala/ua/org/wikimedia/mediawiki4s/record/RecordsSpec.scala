@@ -5,7 +5,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{ImageInfo, Info, Revisions}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.record.Contributor.from
@@ -41,9 +41,9 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   "Revisions.toRecord" should "convert a metadata row" in {
     val row = revision(metadata + "}")
     Revisions.toRecord(row) shouldBe RevisionRecord(
-      501L,
+      RevisionId(501),
       None,
-      Some(500L),
+      Some(RevisionId(500)),
       ts,
       Some(Contributor.Named(1001L, "ExampleUser")),
       Some("fix"),
@@ -128,7 +128,7 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
       Title(4, "Example page"),
       Some(false),
       None,
-      Some(501L),
+      Some(RevisionId(501)),
       Some(42L),
       Some("wikitext"),
       Some(ts)
@@ -180,6 +180,15 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
   "PageRecord" should "hold a page id, not a number" in {
     typeCheckErrors("PageRecord(5L, Title(0, \"Example\"))") should not be empty
     typeCheckErrors("PageRecord(PageId(5), Title(0, \"Example\"))") shouldBe empty
+  }
+
+  "RevisionRecord" should "hold revision ids, not numbers" in {
+    typeCheckErrors(
+      "RevisionRecord(501L, None, None, Instant.EPOCH, None, None, None, None, None, None, None)"
+    ) should not be empty
+    typeCheckErrors(
+      "RevisionRecord(RevisionId(501), None, Some(PageId(500)), Instant.EPOCH, None, None, None, None, None, None, None)"
+    ) should not be empty
   }
 
   "FileSummary.fromVersions" should "find the first and the latest upload" in {
@@ -288,9 +297,9 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
           page.revisions.head,
           pageId = Some(pageId)
         ) shouldBe RevisionRecord(
-          501L,
+          RevisionId(501),
           Some(PageId(7)),
-          Some(500L),
+          Some(RevisionId(500)),
           ts,
           Some(Contributor.Named(1001L, "ExampleUser")),
           Some("fix"),

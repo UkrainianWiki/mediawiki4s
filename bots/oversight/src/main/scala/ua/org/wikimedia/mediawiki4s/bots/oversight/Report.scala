@@ -230,18 +230,18 @@ object Report:
         ) ++
         sp.clean.map { e =>
           val kind = e.kind match
-            case CleanKind.Restore(rev) => s"restore:$rev"
-            case CleanKind.Undo(revs)   => s"undo:${revs.mkString(",")}"
+            case CleanKind.Restore(rev) => s"restore:${rev.value}"
+            case CleanKind.Undo(revs)   => s"undo:${revs.map(_.value).mkString(",")}"
             case CleanKind.Redact       => "redact"
-          s"clean $id page=${e.pageId.value} base=${e.baseRevId} kind=$kind"
+          s"clean $id page=${e.pageId.value} base=${e.baseRevId.value} kind=$kind"
         } ++
         sp.suppressions.map { s =>
           val page = s.pageId.fold("")(p => s" page=${p.value}")
-          s"suppress $id type=${s.itemType.toString}$page ids=${s.ids.mkString(",")} " +
+          s"suppress $id type=${s.kind.toString}$page ids=${s.items.map(_.number).mkString(",")} " +
             s"hide=${parts(s.hide, ",")}"
         } ++
         sp.handOffs.map { h =>
-          val what = h.item.fold("-")(i => s"${i.itemType.toString}:${i.id}")
+          val what = h.item.fold("-")(i => s"${i.kind.toString}:${i.number}")
           s"handoff $id reason=${reason(h.reason)} item=$what hide=${parts(h.parts, ",")} " +
             s"link=${h.link.getOrElse("-")}"
         }
@@ -257,9 +257,9 @@ object Report:
     case Outcome.Failed(described) => s"failed $described"
     case Outcome.NotSent           => LockNotSentState
 
-  private def item(ref: ItemRef): String = s"${ref.itemType.toString} ${ref.id}"
+  private def item(ref: ItemRef[?]): String = s"${ref.kind.toString} ${ref.number}"
 
-  private def list(refs: Vector[ItemRef]): String =
+  private def list(refs: Vector[ItemRef[?]]): String =
     if refs.isEmpty then "" else refs.map(item).mkString(" (", ", ", ")")
 
   private def parts(ps: Set[Part], sep: String): String =

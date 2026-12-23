@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.modules.EmbeddedIn
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.query.QueryTestKit
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 class PageOpsSpec extends AnyFlatSpec with Matchers:
 
@@ -47,7 +47,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
   "text" should "return the current revision's text" in {
     val (backend, wiki) = sync(text("Example")(Reply.json(one)))
     wiki.pages.text("Example") shouldBe Some(
-      PageText(PageId(101L), "Example", 201L, at, "Example text")
+      PageText(PageId(101L), "Example", RevisionId(201), at, "Example text")
     )
     backend.assertExhausted()
   }
@@ -250,7 +250,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.revisionIds(EmbeddedIn("Template:Example")).all shouldBe
-      Vector(PageRevision(PageId(101L), "Example", 201L, at))
+      Vector(PageRevision(PageId(101L), "Example", RevisionId(201), at))
     backend.assertExhausted()
   }
 
@@ -272,7 +272,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.text("Redirect") shouldBe
-      Some(PageText(PageId(102L), "Redirect", 202L, at, "#REDIRECT [[Example]]"))
+      Some(PageText(PageId(102L), "Redirect", RevisionId(202), at, "#REDIRECT [[Example]]"))
     backend.assertExhausted()
   }
 
@@ -301,7 +301,7 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.text("main_Page") shouldBe Some(
-      PageText(PageId(101L), "Main Page", 201L, at, "Main text")
+      PageText(PageId(101L), "Main Page", RevisionId(201), at, "Main text")
     )
     backend.assertExhausted()
   }
@@ -377,8 +377,8 @@ class PageOpsSpec extends AnyFlatSpec with Matchers:
       )
     )
     wiki.pages.revisionIds(EmbeddedIn("Template:Example")).all shouldBe Vector(
-      PageRevision(PageId(101L), "Example", 201L, at),
-      PageRevision(PageId(102L), "Second", 202L, at)
+      PageRevision(PageId(101L), "Example", RevisionId(201), at),
+      PageRevision(PageId(102L), "Second", RevisionId(202), at)
     )
     backend.assertExhausted()
   }

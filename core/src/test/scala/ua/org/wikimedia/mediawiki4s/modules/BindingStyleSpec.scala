@@ -466,19 +466,22 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       Redirects.generator(RedirectsParams())
     )
     val ids: Seq[Vector[Long]] = Seq(
-      Revisions(Revisions.ids).decode(page).map(_.revid),
-      Revisions(Revisions.ids, RevisionsParams()).decode(page).map(_.revid),
-      Revisions.history("A", Revisions.ids).decodeBatch(batch).map(_.revid),
-      Revisions.history("A", Revisions.ids, RevisionsParams()).decodeBatch(batch).map(_.revid),
-      Revisions.historyById(PageId(1L), Revisions.ids).decodeBatch(batch).map(_.revid),
+      Revisions(Revisions.ids).decode(page).map(_.revid.value),
+      Revisions(Revisions.ids, RevisionsParams()).decode(page).map(_.revid.value),
+      Revisions.history("A", Revisions.ids).decodeBatch(batch).map(_.revid.value),
+      Revisions
+        .history("A", Revisions.ids, RevisionsParams())
+        .decodeBatch(batch)
+        .map(_.revid.value),
+      Revisions.historyById(PageId(1L), Revisions.ids).decodeBatch(batch).map(_.revid.value),
       Revisions
         .historyById(PageId(1L), Revisions.ids, RevisionsParams())
         .decodeBatch(batch)
-        .map(_.revid),
+        .map(_.revid.value),
       AllUsers.active().decodeBatch(batch).map(_.user.userid),
       AllUsers.active(Users.editcount).decodeBatch(batch).map(_.user.editcount),
       AllUsers.active(Users.editcount, AllUsersParams()).decodeBatch(batch).map(_.user.editcount),
-      UserContribs(UserContribs.ids, UserContribsParams()).decodeBatch(batch).map(_.revid)
+      UserContribs(UserContribs.ids, UserContribsParams()).decodeBatch(batch).map(_.revid.value)
     )
     val urls: Seq[Vector[Option[String]]] = Seq(
       ImageInfo(ImageInfo.url).decode(page).map(_.url),

@@ -15,6 +15,7 @@ import org.scalatest.matchers.should.Matchers
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{ApiError, Container, Wiki}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.model.{EditResult, RevisionDeleteResult}
@@ -184,7 +185,10 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
 
       // The noticeboard from the removal on is as it was.
       val board =
-        anon1.pager(Revisions.history(Board, Flags)).all.filter(_.revid >= removal.newRevId)
+        anon1
+          .pager(Revisions.history(Board, Flags))
+          .all
+          .filter(_.revid.value >= removal.newRevId.value)
       board.map(_.revid) should contain(removal.newRevId)
       board.foreach { r =>
         (r.texthidden, r.commenthidden, r.userhidden) shouldBe (false, false, false)
@@ -312,7 +316,7 @@ object OversightContainerSpec:
     case other               => throw IllegalStateException(s"not saved: $other")
 
   /** The revisions by id, as `wiki` reads them. */
-  def revisions(wiki: Wiki[Identity], ids: Seq[Long]) =
+  def revisions(wiki: Wiki[Identity], ids: Seq[RevisionId]) =
     wiki.query
       .revIds(ids)
       .prop(Revisions(Flags))

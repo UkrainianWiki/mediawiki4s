@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */
@@ -10,13 +10,13 @@ private[oversight] final case class Found(
     findings: Vector[Finding],
     dirtyPages: Vector[PageState],
     titleHits: Vector[PageRef],
-    unreadable: Vector[ItemRef]
+    unreadable: Vector[ItemRef[?]]
 )
 
 /** One page read from `t0` on. */
 private final case class PageResult(
     findings: Vector[Finding],
-    unreadable: Vector[ItemRef],
+    unreadable: Vector[ItemRef[?]],
     dirty: Option[PageState]
 )
 
@@ -197,17 +197,19 @@ private[oversight] final class FinderRun(
     * whole text; a side the reader cannot see counts as a hit, so the page's history decides.
     */
   private def changeCarries(reader: SiteReader, row: Change): Boolean =
-    val rev = row.revId.getOrElse(0L)
-    row.oldRevId.filter(_ > 0) match
-      case Some(old) =>
-        reader
-          .diff(old, rev)
-          .forall { d =>
-            items.text.matches(d.added.mkString("\n")) || items.text
-              .matches(d.removed.mkString("\n"))
-          }
-      case None =>
-        reader.content(Vector(rev)).get(rev).flatten.forall(items.text.matches)
+    // A row without a revision has no side to read, which counts as a hit.
+    row.revId.forall { rev =>
+      row.oldRevId.filter(_.value > 0) match
+        case Some(old) =>
+          reader
+            .diff(old, rev)
+            .forall { d =>
+              items.text.matches(d.added.mkString("\n")) || items.text
+                .matches(d.removed.mkString("\n"))
+            }
+        case None =>
+          reader.content(Vector(rev)).get(rev).flatten.forall(items.text.matches)
+    }
 
   /** A followed page: its revisions from `t0` on and its deleted revisions since `t0`. */
   private def page(seeds: Seeds)(reader: SiteReader, p: PageRef): PageResult =
@@ -226,7 +228,7 @@ private[oversight] final class FinderRun(
       p: PageRef,
       revs: Vector[Rev],
       archived: Vector[ArchivedRev],
-      carries: Map[Long, Carry]
+      carries: Map[RevisionId, Carry]
   ): PageResult =
     def carry(r: Rev): Carry = carries.getOrElse(r.revId, Carry.Unknown)
     val preAttack = items.preAttack(revs, carry, archived, seeds.revIds, t0)
@@ -247,7 +249,7 @@ private[oversight] final class FinderRun(
           case Some(_) =>
             // The diffs said it carries, its text says it does not: the text decides.
             val corrected = findings.flatMap { f =>
-              if f.item.itemType != ItemType.Revision || f.item.id != cur.revId then Some(f)
+              if f.item.kind != Kind.Revision || f.item.id != cur.revId then Some(f)
               else Option.when(f.parts != Set(Part.Text))(f.copy(parts = f.parts - Part.Text))
             }
             PageResult(corrected, unreadable, None)
@@ -267,18 +269,18 @@ private[oversight] final class FinderRun(
     * of every such page's later editors in one read (the first reader), the bots' diffs on the
     * worker of their page.
     */
-  private def botTagEdits(dirty: Vector[PageState]): Map[PageId, Set[Long]] =
+  private def botTagEdits(dirty: Vector[PageState]): Map[PageId, Set[RevisionId]] =
     def mine(r: Rev) = r.user.exists(UserName.same(_, name))
     val candidates = dirty.flatMap { s =>
       if !s.sinceClean.headOption.exists(mine) then Vector.empty
-      else s.sinceClean.filter(r => !mine(r) && r.user.isDefined && r.parentId.exists(_ > 0))
+      else s.sinceClean.filter(r => !mine(r) && r.user.isDefined && r.parentId.exists(_.value > 0))
     }
     if candidates.isEmpty then Map.empty
     else
       val bots = shared.bots(candidates.flatMap(_.user).distinct)
       val byBots = candidates.filter(_.user.exists(bots))
       val diffs = dealt(byBots)(r => Some(r.pageId)) { (reader, r) =>
-        reader.diff(r.parentId.getOrElse(0L), r.revId)
+        r.parentId.flatMap(parent => reader.diff(parent, r.revId))
       }
       byBots
         .zip(diffs)

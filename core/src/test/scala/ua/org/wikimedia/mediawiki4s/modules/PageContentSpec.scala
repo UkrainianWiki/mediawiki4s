@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** The page-content actions, each a selection: `parse`, `expandtemplates` and `compare`. */
 class PageContentSpec extends AnyFlatSpec with Matchers:
@@ -94,7 +94,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       )
     )
     (page.title, page.pageid, page.revid, page.text) shouldBe
-      (("Example page", Some(PageId(101)), Some(5001L), "<p>x</p>"))
+      (("Example page", Some(PageId(101)), Some(RevisionId(5001)), "<p>x</p>"))
     val deleted = run(
       Parse(Parse.revid ++ Parse.text ++ Parse.visibility, ParseParams().oldid(5001L)),
       "action" -> "parse",
@@ -107,7 +107,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       )
     )
     (deleted.revid, deleted.textdeleted, deleted.textsuppressed) shouldBe
-      ((Some(5001L), true, true))
+      ((Some(RevisionId(5001)), true, true))
   }
 
   it should "send the selection's props first, and ignore a prop set in the params" in {
@@ -286,23 +286,24 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   it should "decode every field of two revisions, a hidden user and comment as None with their flags" in {
     val r = run(
-      Compare.revisions(5001L, 5002L, everyCompareField),
+      Compare.revisions(RevisionId(5001), RevisionId(5002), everyCompareField),
       "action" -> "compare",
       "prop" -> everyCompareProp,
       "fromrev" -> "5001",
       "torev" -> "5002"
     )(fixture("compare-revisions"))
     (r.fromid, r.fromrevid, r.fromns, r.fromtitle) shouldBe
-      ((Some(PageId(101)), Some(5001L), Some(0), Some("Example page")))
+      ((Some(PageId(101)), Some(RevisionId(5001)), Some(0), Some("Example page")))
     (r.toid, r.torevid, r.tons, r.totitle) shouldBe
-      ((Some(PageId(101)), Some(5002L), Some(0), Some("Example page")))
+      ((Some(PageId(101)), Some(RevisionId(5002)), Some(0), Some("Example page")))
     (r.fromsize, r.tosize, r.fromtimestamp, r.totimestamp) shouldBe
       ((Some(120L), Some(139L), Some(at(5)), Some(at(6))))
     (r.fromuser, r.fromuserid, r.touser, r.touserid) shouldBe
       ((Some("192.0.2.1"), None, None, None))
     (r.fromcomment, r.fromparsedcomment, r.tocomment, r.toparsedcomment) shouldBe
       ((Some("Example edit"), Some("Example edit"), None, None))
-    (r.prev, r.next) shouldBe ((Some(5000L), None))
+    val neighbours: (Option[RevisionId], Option[RevisionId]) = (r.prev, r.next)
+    neighbours shouldBe ((Some(RevisionId(5000)), None))
     r.body should include("Example added line")
     r.diffsize shouldBe 335L
     (r.fromtexthidden, r.fromuserhidden, r.fromcommenthidden, r.fromsuppressed) shouldBe
@@ -314,7 +315,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   it should "read a deleted page's revision: no page id, the archive flag" in {
     val r = run(
-      Compare.revisions(5001L, 5002L),
+      Compare.revisions(RevisionId(5001), RevisionId(5002)),
       "action" -> "compare",
       "prop" -> "diff|ids|title",
       "fromrev" -> "5001",
@@ -327,7 +328,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       )
     )
     (r.fromid, r.fromrevid, r.fromtexthidden, r.fromarchive) shouldBe
-      ((None, Some(5001L), true, true))
+      ((None, Some(RevisionId(5001)), true, true))
     (r.toid, r.toarchive, r.body) shouldBe ((Some(PageId(101)), false, ""))
   }
 
@@ -355,7 +356,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "send the default selection for two revisions" in {
-    Compare.revisions(5001L, 5002L).request shouldBe ApiRequest(
+    Compare.revisions(RevisionId(5001), RevisionId(5002)).request shouldBe ApiRequest(
       "compare",
       Vector(
         "prop" -> Multi(Seq("diff", "ids", "title")),
@@ -363,8 +364,8 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
         "torev" -> Single("5002")
       )
     )
-    Compare.revisions(5001L, 5002L).request shouldBe
-      Compare.revisions(5001L, 5002L, Compare.default).request
+    Compare.revisions(RevisionId(5001), RevisionId(5002)).request shouldBe
+      Compare.revisions(RevisionId(5001), RevisionId(5002), Compare.default).request
     Compare(
       Compare.diffsize,
       CompareParams().fromrev(1L).torev(2L).prop(CompareParams.Prop.Diff)
@@ -375,7 +376,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   it should "leave a side whose text is hidden from the reader to ApiError missingcontent" in {
     intercept[ApiError](
       run(
-        Compare.revisions(5001L, 5002L, Compare.diff),
+        Compare.revisions(RevisionId(5001), RevisionId(5002), Compare.diff),
         "action" -> "compare",
         "prop" -> "diff",
         "fromrev" -> "5001",
@@ -391,7 +392,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
     )
     val e = intercept[CompareError.IncompleteDiff](
       run(
-        Compare.revisions(5001L, 5002L, Compare.diff),
+        Compare.revisions(RevisionId(5001), RevisionId(5002), Compare.diff),
         "action" -> "compare",
         "prop" -> "diff",
         "fromrev" -> "5001",
@@ -404,7 +405,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   it should "read an empty body without a warning as no difference" in {
     run(
-      Compare.revisions(5001L, 5002L, Compare.diff),
+      Compare.revisions(RevisionId(5001), RevisionId(5002), Compare.diff),
       "action" -> "compare",
       "prop" -> "diff",
       "fromrev" -> "5001",
@@ -421,7 +422,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
   it should "fail loudly, naming the field, for an answer without a selected field" in {
     intercept[DecodeError](
       run(
-        Compare.revisions(5001L, 5002L, Compare.diff),
+        Compare.revisions(RevisionId(5001), RevisionId(5002), Compare.diff),
         "action" -> "compare",
         "prop" -> "diff",
         "fromrev" -> "5001",
@@ -432,7 +433,7 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
 
   it should "not compile a read of a field that was not selected or a duplicate selection" in {
     typeCheckErrors(
-      """Compare.revisions(1L, 2L, Compare.diff).decode(response("{}")).diffsize"""
+      """Compare.revisions(RevisionId(1), RevisionId(2), Compare.diff).decode(response("{}")).diffsize"""
     ).head.message should include("value diffsize is not a member of")
     typeCheckErrors("Compare.default ++ Compare.ids").head.message should include("selected twice")
   }

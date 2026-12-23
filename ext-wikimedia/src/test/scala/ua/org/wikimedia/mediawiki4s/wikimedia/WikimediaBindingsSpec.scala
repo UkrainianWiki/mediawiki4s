@@ -26,7 +26,7 @@ import ua.org.wikimedia.mediawiki4s.wikimedia.model.{
 import java.nio.file.Path
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** The response sides of the Wikimedia pack, scripted on hand-built answers whose keys follow the
   * extensions' PHP source (CentralAuth `ApiQueryGlobalUserInfo`, GlobalUsage `ApiQueryGlobalUsage`,
@@ -485,7 +485,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
     val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal")).all
     rows.map(r => (r.id, r.ns, r.title, r.result, r.hidden, r.revid)) shouldBe Vector(
       (5L, 0, "Example", Vector("warn", "disallow"), false, None),
-      (4L, 2, "User:ExampleVandal", Vector.empty, true, Some(31L))
+      (4L, 2, "User:ExampleVandal", Vector.empty, true, Some(RevisionId(31)))
     )
     rows.head.timestamp shouldBe at("2026-12-01T00:00:00Z")
     backend.assertExhausted()
@@ -526,7 +526,10 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
       )(Reply.fixture("/wikimedia", "abuselog-rel143"))
     )
     val rows = wiki(backend).pager(AbuseLog.byUser("ExampleVandal")).all
-    rows.map(r => (r.revid, r.filterId)) shouldBe Vector((None, None), (Some(31L), Some("12")))
+    rows.map(r => (r.revid, r.filterId)) shouldBe Vector(
+      (None, None),
+      (Some(RevisionId(31)), Some("12"))
+    )
     backend.assertExhausted()
     val bad = ScriptedBackend.sync(
       abuselog("aflprop" -> "revid", "afllimit" -> "max")(

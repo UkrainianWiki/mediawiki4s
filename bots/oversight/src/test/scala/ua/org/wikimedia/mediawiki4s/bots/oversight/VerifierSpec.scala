@@ -2,12 +2,13 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 
 class VerifierSpec extends AnyFlatSpec with Matchers:
   import RunScene.*
 
-  private def ids(refs: Vector[ItemRef], itemType: ItemType): Set[Long] =
-    refs.filter(_.itemType == itemType).map(_.id).toSet
+  private def ids[Id](refs: Vector[ItemRef[?]], kind: Kind[Id]): Set[Id] =
+    refs.flatMap(Kind.refine(kind, _)).map(_.id).toSet
 
   /** Finds, plans and applies; returns the scene, findings, plan and outcome. */
   private def run(
@@ -115,19 +116,19 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     check.newActivity shouldBe 0
     check.accountStopped shouldBe true
     // The page whose title is the person's name stays visible: it is handed off.
-    ids(check.stillVisible, ItemType.Revision) shouldBe Set(scene.titled)
+    ids(check.stillVisible, Kind.Revision) shouldBe Set(scene.titled)
     Report.render(plan, None, Vector(outcome), Vector(check)) should not include "rerun"
   }
 
   it should "report a planned item left visible" in {
     val (scene, found, plan, outcome) = run(refuseSuppress = true)
     val check = scene.verify(plan.sites.head, found)
-    ids(check.notHidden, ItemType.Revision) should contain allOf (scene.vandalEdit, scene.revert)
-    ids(check.notHidden, ItemType.Archive) should contain(scene.deleted)
-    ids(check.notHidden, ItemType.Logging) should contain allOf (scene.moveLog, scene.deletion)
+    ids(check.notHidden, Kind.Revision) should contain allOf (scene.vandalEdit, scene.revert)
+    ids(check.notHidden, Kind.Archive) should contain(scene.deleted)
+    ids(check.notHidden, Kind.Logging) should contain allOf (scene.moveLog, scene.deletion)
     // Comments are still visible to everyone in the recent changes.
-    ids(check.stillVisible, ItemType.Revision) should contain allOf (scene.vandalEdit, scene.revert)
-    ids(check.stillVisible, ItemType.Logging) should contain(scene.deletion)
+    ids(check.stillVisible, Kind.Revision) should contain allOf (scene.vandalEdit, scene.revert)
+    ids(check.stillVisible, Kind.Logging) should contain(scene.deletion)
     Report.render(plan, None, Vector(outcome), Vector(check)) should include("rerun")
   }
 
@@ -156,7 +157,7 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
       val lock = LockResult.on(scene.site, plan.global, Some(lockOutcome), account)
       scene.verify(plan.sites.head, found, lock)
     val failed = check(Outcome.Refused("centralauth-admin-too-many-edits"))
-    ids(failed.notHidden, ItemType.Revision) should contain allOf (scene.otherVandal, scene.titled)
+    ids(failed.notHidden, Kind.Revision) should contain allOf (scene.otherVandal, scene.titled)
     failed.accountStopped shouldBe false
     Report.render(plan, Some(Outcome.Refused("x")), Vector(outcome), Vector(failed)) should
       include("rerun")
@@ -186,7 +187,7 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
     val account = central.account(Vandal)
     val lock = LockResult.on(scene.site, plan.global, Some(Outcome.Done), account)
     val check = scene.verify(sp, found, lock)
-    ids(check.notHidden, ItemType.Revision) should contain allOf (scene.otherVandal, scene.titled)
+    ids(check.notHidden, Kind.Revision) should contain allOf (scene.otherVandal, scene.titled)
     Report.render(plan, Some(Outcome.Done), Vector(outcome), Vector(check)) should
       include("rerun")
   }
@@ -209,7 +210,7 @@ class VerifierSpec extends AnyFlatSpec with Matchers:
       Vector(true)
     val lock = LockResult.on(scene.site, plan.global, Some(Outcome.Done), central.account(Vandal))
     val check = scene.verify(sp, found, lock)
-    ids(check.notHidden, ItemType.Revision) should contain(scene.titled)
+    ids(check.notHidden, Kind.Revision) should contain(scene.titled)
     check.accountStopped shouldBe true
   }
 

@@ -6,7 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 import scala.util.chaining.*
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** The texts of one wiki's search that hold a near miss ([[Matcher.nearMisses]]), each once, shared
@@ -37,11 +37,11 @@ private[oversight] final class NearMissReader(
 ) extends SiteReader:
 
   private def rev(r: Rev): Unit =
-    seen.note(s"rev:${r.revId}", meta, r.comment.toVector ++ r.user :+ r.title)
+    seen.note(s"rev:${r.revId.value}", meta, r.comment.toVector ++ r.user :+ r.title)
 
   private def archived(r: ArchivedRev): Unit =
-    seen.note(s"archive:${r.revId}", text, r.content)
-    seen.note(s"archive-meta:${r.revId}", meta, r.comment.toVector ++ r.user :+ r.title)
+    seen.note(s"archive:${r.revId.value}", text, r.content)
+    seen.note(s"archive-meta:${r.revId.value}", meta, r.comment.toVector ++ r.user :+ r.title)
 
   private def log(l: Log): Unit =
     seen.note(s"log:${l.logId}", meta, l.comment.toVector ++ l.title ++ l.user ++ l.params)
@@ -72,14 +72,18 @@ private[oversight] final class NearMissReader(
     }
   def history(pageId: PageId, since: Instant): Vector[Rev] =
     inner.history(pageId, since).tap(_.foreach(rev))
-  def revisions(revIds: Seq[Long]): Vector[Rev] = inner.revisions(revIds).tap(_.foreach(rev))
-  def content(revIds: Seq[Long]): Map[Long, Option[String]] =
-    inner.content(revIds).tap(_.foreach((id, t) => seen.note(s"text:$id", text, t)))
-  def diff(from: Long, to: Long): Option[Diff] =
+  def revisions(revIds: Seq[RevisionId]): Vector[Rev] = inner.revisions(revIds).tap(_.foreach(rev))
+  def content(revIds: Seq[RevisionId]): Map[RevisionId, Option[String]] =
+    inner.content(revIds).tap(_.foreach((id, t) => seen.note(s"text:${id.value}", text, t)))
+  def diff(from: RevisionId, to: RevisionId): Option[Diff] =
     inner
       .diff(from, to)
       .tap(_.foreach { d =>
-        seen.note(s"diff:$from:$to", text, Vector(d.removed.mkString("\n"), d.added.mkString("\n")))
+        seen.note(
+          s"diff:${from.value}:${to.value}",
+          text,
+          Vector(d.removed.mkString("\n"), d.added.mkString("\n"))
+        )
       })
   def backlinks(title: String): Vector[PageRef] = inner.backlinks(title).tap(pages)
   def subpages(ns: Int, prefix: String): Vector[PageRef] = inner.subpages(ns, prefix).tap(pages)

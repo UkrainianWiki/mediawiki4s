@@ -11,7 +11,7 @@ import ua.org.wikimedia.mediawiki4s.model.RevisionSlot
 import ua.org.wikimedia.mediawiki4s.query.{PropModule, QueryTestKit}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 class RevisionsSpec extends AnyFlatSpec with Matchers:
 
@@ -61,10 +61,10 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     val (backend, wiki) = setup(script*)
     revs(wiki).pages.all match
       case Vector(Found(PageId(15580374L), 0, "Main Page", p, _)) =>
-        p.revisions.map(_.revid) shouldBe Vector(1182154321L, 1182154000L)
+        p.revisions.map(_.revid) shouldBe Vector(RevisionId(1182154321L), RevisionId(1182154000L))
         p.revisions.head.timestamp shouldBe Instant.parse("2023-10-27T14:55:10Z")
         (p.revisions.head.user, p.revisions.head.parentid) shouldBe
-          (Some("ExampleUser"), Some(1182154000L))
+          (Some("ExampleUser"), Some(RevisionId(1182154000L)))
         (p.revisions.head.userid, p.revisions.head.comment) shouldBe
           (Some(12345L), Some("Fixed a typo"))
       case other => fail(s"not one found page: $other")
@@ -142,7 +142,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       case Found(PageId(11791L), 0, "Main Page", p, _) =>
         val r = p.revisions.head
         (r.revid, r.user, r.comment, r.userhidden, r.commenthidden) shouldBe
-          (1L, None, None, true, true)
+          (RevisionId(1), None, None, true, true)
       case other => fail(s"not the found page: $other")
     result(1) shouldBe Missing(Some("NoSuchPageXyz123"), None)
     result(2) match
@@ -180,7 +180,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
           case Vector(anonymous, first) => (anonymous, first)
           case other                    => fail(s"not two revisions: $other")
         (first.revid, first.parentid, first.userid, first.user, first.anon) shouldBe
-          (2000L, None, Some(12345L), Some("ExampleUser"), false)
+          (RevisionId(2000), None, Some(12345L), Some("ExampleUser"), false)
         (
           anonymous.revid,
           anonymous.parentid,
@@ -188,7 +188,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
           anonymous.user,
           anonymous.anon
         ) shouldBe
-          (2001L, Some(2000L), None, Some("192.0.2.1"), true)
+          (RevisionId(2001), Some(RevisionId(2000)), None, Some("192.0.2.1"), true)
       case other => fail(s"not one found page: $other")
     backend.assertExhausted()
   }
@@ -239,7 +239,11 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     ) match
       case Vector(Found(_, _, _, p, _)) =>
         val r = p.revisions.head
-        (r.revid, r.bytes, r.tags) shouldBe (2002L, 42L, Vector("mw-undo", "mw-reverted"))
+        (r.revid, r.bytes, r.tags) shouldBe (
+          RevisionId(2002),
+          42L,
+          Vector("mw-undo", "mw-reverted")
+        )
       case other => fail(s"not one found page: $other")
     sizeAndTagsOf("""{"revid":2003,"parentid":2002,"size":0,"tags":[]}""") match
       case Vector(Found(_, _, _, p, _)) =>
@@ -339,8 +343,8 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
       Revisions.tags ++ Revisions.content ++ Revisions.slots
     summon[
       all.Row =:= (
-          revid: Long,
-          parentid: Option[Long],
+          revid: RevisionId,
+          parentid: Option[RevisionId],
           timestamp: Instant,
           user: Option[String],
           userid: Option[Long],
@@ -357,9 +361,9 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
           slots: Map[String, RevisionSlot]
       )
     ]
-    val module: PropModule["revisions", Vector[(revid: Long, parentid: Option[Long])]] =
+    val module: PropModule["revisions", Vector[(revid: RevisionId, parentid: Option[RevisionId])]] =
       Revisions(Revisions.ids)
-    val history: PagedCall[(revid: Long, parentid: Option[Long])] =
+    val history: PagedCall[(revid: RevisionId, parentid: Option[RevisionId])] =
       Revisions.history("A", Revisions.ids)
     (module.name, history.request.action) shouldBe ("revisions", "query")
   }
@@ -370,7 +374,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     wiki
       .pager(Revisions.history("Main Page", meta, RevisionsParams().limit(1)))
       .take(1)
-      .map(_.revid) shouldBe Vector(1182154321L)
+      .map(_.revid) shouldBe Vector(RevisionId(1182154321L))
     backend.sent should have size 1
   }
 

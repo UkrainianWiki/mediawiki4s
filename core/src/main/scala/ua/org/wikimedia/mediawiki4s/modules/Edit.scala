@@ -5,7 +5,7 @@ import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.EditResult
 
 /** The parameters of `action=edit`, generated from the snapshot, in the order they were set. The
@@ -44,8 +44,8 @@ object Edit:
           EditResult.Saved(
             pageId,
             title,
-            edit.obj.get("oldrevid").map(_.num.toLong).filter(_ != 0L),
-            edit("newrevid").num.toLong,
+            edit.obj.get("oldrevid").map(_.num.toLong).filter(_ != 0L).map(RevisionId(_)),
+            RevisionId(edit("newrevid").num.toLong),
             Instant.parse(edit("newtimestamp").str),
             edit.obj.get("new").exists(_.boolOpt.contains(true))
           )

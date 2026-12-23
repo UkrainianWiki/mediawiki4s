@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRuntime}
 import ua.org.wikimedia.mediawiki4s.model.EditResult
 import ua.org.wikimedia.mediawiki4s.modules.{Edit, EditParams}
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** The session, a repaired write and the pacing of `wiki.pages` on an effect library's runtime:
   * each effect module's spec extends this and supplies the runtime, the sttp monad and how to run
@@ -39,7 +39,14 @@ abstract class SessionEffectBehaviours[F[_]] extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)(using VirtualTime[F](using runtime))
     run(wiki.session.login(TestSession.credentials)) shouldBe TestSession.user
     run(wiki.call(Edit(EditParams().title("Sandbox").text("new")))) should matchPattern {
-      case EditResult.Saved(PageId(7L), "Sandbox", Some(10), 11, _, false) =>
+      case EditResult.Saved(
+            PageId(7L),
+            "Sandbox",
+            Some(RevisionId(10L)),
+            RevisionId(11L),
+            _,
+            false
+          ) =>
     }
     backend.sent.map(r => r.params("action") + r.params.get("type").fold("")("/" + _)) shouldBe
       Vector(

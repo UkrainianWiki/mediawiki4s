@@ -5,7 +5,8 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 /** What `action=revisiondelete` did to one item (a revision, a log entry, a file version).
   *
   * @param id
-  *   the item's id
+  *   the item's id: a `Long` from `RevisionDelete.apply`, a `RevisionId` from
+  *   `RevisionDelete.revisions`, an `Instant` from `RevisionDelete.archived`
   * @param ok
   *   whether the wiki changed or kept the item as asked; `false` for an item it refused
   * @param errors
@@ -22,8 +23,8 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
   * The wiki reports no per-item `suppressed` flag (stock MediaWiki 1.43 to 1.47), so there is none
   * here: read `Revisions.suppressed` to learn it.
   */
-final case class RevDelItem(
-    id: Long,
+final case class RevDelItem[+Id](
+    id: Id,
     ok: Boolean,
     errors: Vector[String],
     textHidden: Boolean,
@@ -31,13 +32,13 @@ final case class RevDelItem(
     userHidden: Boolean
 )
 
-/** What `action=revisiondelete` answered. */
-enum RevisionDeleteResult:
+/** What `action=revisiondelete` answered, its items named by `Id`. */
+enum RevisionDeleteResult[+Id]:
 
   /** The wiki's answer, one item for each id it processed, in its order. A refusal of one item is
     * an item with `ok = false`, not an exception.
     */
-  case Done(items: Vector[RevDelItem])
+  case Done(items: Vector[RevDelItem[Id]])
 
   /** `config.dryRun`: what would have been sent, with the token unresolved. */
-  case DryRun(request: ApiRequest)
+  case DryRun(request: ApiRequest) extends RevisionDeleteResult[Nothing]

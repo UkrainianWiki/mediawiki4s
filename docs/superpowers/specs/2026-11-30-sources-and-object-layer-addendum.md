@@ -167,10 +167,10 @@ final case class Visibility(contentHidden: Boolean = false, commentHidden: Boole
     contributorHidden: Boolean = false)
 
 final case class PageRecord(pageId: PageId, title: Title, redirect: Option[Boolean] = None,
-    redirectTarget: Option[Title] = None, latestRevId: Option[Long] = None,
+    redirectTarget: Option[Title] = None, latestRevId: Option[RevisionId] = None,
     length: Option[Long] = None, contentModel: Option[String] = None, touched: Option[Instant] = None)
 
-final case class RevisionRecord(revId: Long, pageId: Option[PageId], parentId: Option[Long],
+final case class RevisionRecord(revId: RevisionId, pageId: Option[PageId], parentId: Option[RevisionId],
     timestamp: Instant, contributor: Option[Contributor], comment: Option[String],
     minor: Option[Boolean], bytes: Option[Long], sha1: Option[Sha1], content: Option[String],
     contentModel: Option[String], visibility: Visibility = Visibility())

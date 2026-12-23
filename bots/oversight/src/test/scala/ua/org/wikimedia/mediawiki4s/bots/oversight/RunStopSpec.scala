@@ -122,7 +122,7 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
         a.fake.writer.block(n, h, rb, r)
       def blockEntry(n: String): Option[Long] = None
-      def suppress(s: Suppression, r: String): Vector[ItemOutcome] = a.fake.writer.suppress(s, r)
+      def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] = a.fake.writer.suppress(s, r)
       def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = a.fake.writer.clean(e, s, m)
     val result = run(
       Seq("--site", s"a=${siteA.endpoint}", "--stop-first"),
@@ -283,7 +283,7 @@ object RunStopSpec:
       write()
       inner.block(name, hide, reblock, reason)
     def blockEntry(name: String): Option[Long] = inner.blockEntry(name)
-    def suppress(s: Suppression, reason: String): Vector[ItemOutcome] =
+    def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] =
       write()
       inner.suppress(s, reason)
     def clean(e: CleanEdit, summary: String, matcher: Matcher): CleanResult =
@@ -298,6 +298,6 @@ object RunStopSpec:
       blocked.countDown()
       outcome
     def blockEntry(name: String): Option[Long] = inner.blockEntry(name)
-    def suppress(s: Suppression, reason: String): Vector[ItemOutcome] = inner.suppress(s, reason)
+    def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] = inner.suppress(s, reason)
     def clean(e: CleanEdit, summary: String, matcher: Matcher): CleanResult =
       inner.clean(e, summary, matcher)

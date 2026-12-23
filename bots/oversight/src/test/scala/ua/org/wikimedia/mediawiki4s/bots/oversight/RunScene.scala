@@ -90,11 +90,11 @@ object RunScene:
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       inner.block(n, h, rb, r)
     def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
-    def suppress(s: Suppression, r: String): Vector[ItemOutcome] =
+    def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       if refuseSuppress then
         s.ids.map(id =>
           ItemOutcome(
-            ItemRef(s.site, s.itemType, id, None, None),
+            ItemRef(s.site, s.kind, id, None, None),
             Outcome.Refused("permissiondenied")
           )
         )

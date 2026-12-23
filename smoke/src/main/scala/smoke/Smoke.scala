@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
 import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, SqlDump}
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
 import ua.org.wikimedia.mediawiki4s.title.TitleCodec
@@ -27,7 +28,7 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   val wiki = Wiki(TestWiki.config, backend)
   val rows = wiki.query.titles(Seq("Example page")).prop(Info()).pages.all
   val revisions = rows.collect { case PageResult.Found(_, _, _, props, _) => props.info.lastrevid }
-  require(revisions == Vector(Some(5001L)), s"unexpected rows: $revisions")
+  require(revisions == Vector(Some(RevisionId(5001))), s"unexpected rows: $revisions")
   backend.assertExhausted()
 
   // requests built and not run

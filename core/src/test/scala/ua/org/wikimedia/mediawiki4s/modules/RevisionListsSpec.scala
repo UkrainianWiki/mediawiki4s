@@ -9,7 +9,7 @@ import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, SearchAnswer}
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** `AllRevisions`, `Revisions.historyWithPage` and `Search.answers`, with `PagedCall.posted`. */
 class RevisionListsSpec extends AnyFlatSpec with Matchers:
@@ -46,9 +46,9 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
       .dir(AllRevisionsParams.Dir.Newer)
     val pages = Wiki(TestWiki.config, backend).pager(AllRevisions(rows, params)).all
     pages.map(p => (p.pageId, p.ns, p.title, p.revisions.map(_.revid))) shouldBe Vector(
-      (11L, 0, "Example", Vector(101L, 102L)),
-      (12L, 2, "User:ExampleUser", Vector(103L)),
-      (11L, 0, "Example", Vector(104L))
+      (PageId(11), 0, "Example", Vector(RevisionId(101), RevisionId(102))),
+      (PageId(12), 2, "User:ExampleUser", Vector(RevisionId(103))),
+      (PageId(11), 0, "Example", Vector(RevisionId(104)))
     )
     pages.head.revisions.head.parentid shouldBe None
     backend.assertExhausted()
@@ -90,7 +90,7 @@ class RevisionListsSpec extends AnyFlatSpec with Matchers:
       .pager(call)
       .all
       .map(p => (p.title, p.revisions.map(_.revid))) shouldBe
-      Vector(("Example", Vector(101L)), ("Example", Vector(102L)))
+      Vector(("Example", Vector(RevisionId(101))), ("Example", Vector(RevisionId(102))))
     backend.assertExhausted()
   }
 

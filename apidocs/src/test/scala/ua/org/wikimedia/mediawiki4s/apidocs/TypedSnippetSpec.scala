@@ -7,7 +7,7 @@ import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet.NotTyped
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.Info
 
 /** The typed form of reads, calls and writes: a request written as a call of core's bindings, or
@@ -92,7 +92,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     call(redirectsQuery) should endWith(".prop(LangLinks()).redirects().pages.all")
   }
 
-  it should "write page ids as PageId values and revision ids as numbers" in {
+  it should "write page ids as PageId values and revision ids as RevisionId values" in {
     typed("action=query&prop=info&pageids=1|2").map(_.linesIterator.toVector) shouldBe Right(
       Vector(
         "// import ua.org.wikimedia.mediawiki4s.modules.Info",
@@ -100,14 +100,25 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
         "wiki.query.pageIds(Seq(PageId(1), PageId(2))).prop(Info()).pages.all"
       )
     )
-    call("action=query&prop=categories&revids=7") shouldBe
-      "wiki.query.revIds(Seq(7L)).prop(Categories()).pages.all"
+    typed("action=query&prop=categories&revids=7").map(_.linesIterator.toVector) shouldBe Right(
+      Vector(
+        "// import ua.org.wikimedia.mediawiki4s.modules.Categories",
+        "// import ua.org.wikimedia.mediawiki4s.id.RevisionId",
+        "wiki.query.revIds(Seq(RevisionId(7))).prop(Categories()).pages.all"
+      )
+    )
     typed("action=query&prop=info&pageids=x") shouldBe Left(NotTyped.StrayParameter("pageids"))
   }
 
   it should "write a page-id set that compiles" in {
     typeCheckErrors(
       "(wiki: Wiki[Identity]) => wiki.query.pageIds(Seq(PageId(1), PageId(2))).prop(Info()).pages.all"
+    ) shouldBe empty
+  }
+
+  it should "write a revision-id set that compiles" in {
+    typeCheckErrors(
+      "(wiki: Wiki[Identity]) => wiki.query.revIds(Seq(RevisionId(7))).prop(Info()).pages.all"
     ) shouldBe empty
   }
 
@@ -295,6 +306,8 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   // Calls and writes of an action
 
   it should "write a typed write as a call of its binding, its params in the request's order" in {
+    // `baserevid` stays a number: the generated setter takes a `Long` until the generator types
+    // its id parameters (step 2 of the opaque-ids design).
     call(
       "action=edit&title=Test&summary=test%20summary&text=article%20content&baserevid=1234567" +
         "&token=123ABC"

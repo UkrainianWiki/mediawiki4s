@@ -271,7 +271,7 @@ final class Seeder(
   /** One saved edit's revision id. */
   private def save(wiki: Wiki[Identity], title: String, text: String): Long =
     wiki.pages.save(title, text, Summary) match
-      case EditResult.Saved(_, _, _, revId, _, _) => revId
+      case EditResult.Saved(_, _, _, revId, _, _) => revId.value
       case other => throw IllegalStateException(s"$title was not saved: $other")
 
   private def created(state: StateId, title: String, text: String): Made =
@@ -315,7 +315,7 @@ final class Seeder(
     made(state, title, Vector(first)) ++
       Made(Map.empty, Map(current -> OrdinaryPage), Map.empty, Map.empty)
 
-  private def done(target: String, result: RevisionDeleteResult): Unit = result match
+  private def done(target: String, result: RevisionDeleteResult[?]): Unit = result match
     case RevisionDeleteResult.Done(items) if items.nonEmpty && items.forall(_.ok) => ()
     case other => throw IllegalStateException(s"$target was not hidden: $other")
 
@@ -329,7 +329,8 @@ final class Seeder(
       .title(title)
       .`type`(RecentChangesParams.Type.Edit, RecentChangesParams.Type.New)
     def unwritten(): Vector[Long] =
-      val written = admin.pager(RecentChanges(RecentChanges.ids, params)).all.flatMap(_.revid)
+      val written =
+        admin.pager(RecentChanges(RecentChanges.ids, params)).all.flatMap(_.revid.map(_.value))
       revisions.filterNot(written.contains)
     waited += Waited(
       UnwrittenChanges,
@@ -422,7 +423,7 @@ final class Seeder(
     upload(fileName, text)
     upload(fileName, text)
     val title = FilePrefix + fileName
-    made(state, title, admin.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid))
+    made(state, title, admin.pager(Revisions.history(title, Revisions.ids)).all.map(_.revid.value))
 
   private def fileWithOldVersionDeleted(fileName: String): Made =
     val two = file(OldVersionDeleted, fileName, "A file whose old version is deleted.")
@@ -548,7 +549,10 @@ final class Seeder(
       )
       .all
     rows.flatMap { row =>
-      row.revid.flatMap(revisions.get).orElse(row.logid.flatMap(logs.get)).map(row.rcid -> _)
+      row.revid
+        .flatMap(id => revisions.get(id.value))
+        .orElse(row.logid.flatMap(logs.get))
+        .map(row.rcid -> _)
     }.toMap
 
   private def isBlocked(name: String): Boolean =

@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.ApiMessage
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{PurgeResult, PurgedPage}
 
 import BindingSupport.{flagOf, objectOf, requiredKey}
@@ -57,7 +57,7 @@ object Purge:
       if page.value.contains("pageid") then
         PurgedPage.MissingId(PageId(requiredKey[Long](page, "purge", "pageid")))
       else if page.value.contains("revid") then
-        PurgedPage.MissingRevision(requiredKey[Long](page, "purge", "revid"))
+        PurgedPage.MissingRevision(RevisionId(requiredKey[Long](page, "purge", "revid")))
       else PurgedPage.Missing(ns, title)
     else PurgedPage.Found(ns, title, flagOf(page, "purged"), flagOf(page, "linkupdate"))
 

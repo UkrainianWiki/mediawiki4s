@@ -4,7 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.ModuleError
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiResponse}
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, RowOf}
@@ -44,7 +44,9 @@ export generated.CompareParams
   * `slots` is refused inside `F`, before anything is sent: with it the server answers one body per
   * slot (`bodies`) instead of `body`; send it with `wiki.request`.
   * {{{
-  * wiki.call(Compare.revisions(5001L, 5002L)).body
+  * import ua.org.wikimedia.mediawiki4s.id.RevisionId
+  *
+  * wiki.call(Compare.revisions(RevisionId(5001), RevisionId(5002))).body
   * }}}
   */
 object Compare:
@@ -57,13 +59,16 @@ object Compare:
     */
   val ids: Fields[
     "fromid" *: "fromrevid" *: "toid" *: "torevid" *: EmptyTuple,
-    Option[PageId] *: Option[Long] *: Option[PageId] *: Option[Long] *: EmptyTuple
+    Option[PageId] *: Option[RevisionId] *: Option[PageId] *: Option[RevisionId] *: EmptyTuple
   ] =
-    optionalId[PageId]("fromid", Gate.anyOf("ids")) ++ optional[Long](
+    optionalId[PageId]("fromid", Gate.anyOf("ids")) ++ optional[RevisionId](
       "fromrevid",
       Gate.anyOf("ids")
     ) ++
-      optionalId[PageId]("toid", Gate.anyOf("ids")) ++ optional[Long]("torevid", Gate.anyOf("ids"))
+      optionalId[PageId]("toid", Gate.anyOf("ids")) ++ optional[RevisionId](
+        "torevid",
+        Gate.anyOf("ids")
+      )
 
   /** `prop=title`: each side's namespace and prefixed title, `None` for a side given as a text. */
   val title: Fields[
@@ -88,8 +93,12 @@ object Compare:
     * there is none or the side is not a stored revision. Selected alone with neither, the answer is
     * `[]`, read as an empty object (`BindingSupport.answerObjectOf`).
     */
-  val rel: Fields["prev" *: "next" *: EmptyTuple, Option[Long] *: Option[Long] *: EmptyTuple] =
-    optional[Long]("prev", Gate.anyOf("rel")) ++ optional[Long]("next", Gate.anyOf("rel"))
+  val rel: Fields[
+    "prev" *: "next" *: EmptyTuple,
+    Option[RevisionId] *: Option[RevisionId] *: EmptyTuple
+  ] =
+    optional[RevisionId]("prev", Gate.anyOf("rel")) ++
+      optional[RevisionId]("next", Gate.anyOf("rel"))
 
   /** `prop=size`: each side's length in bytes, `None` for a side given as a text. */
   val size
@@ -176,21 +185,23 @@ object Compare:
       "totitle" *: "fromtexthidden" *: "fromuserhidden" *: "fromcommenthidden" *:
       "fromsuppressed" *: "totexthidden" *: "touserhidden" *: "tocommenthidden" *: "tosuppressed" *:
       "fromarchive" *: "toarchive" *: EmptyTuple,
-    String *: Option[PageId] *: Option[Long] *: Option[PageId] *: Option[Long] *: Option[Int] *:
-      Option[String] *: Option[Int] *: Option[String] *: Boolean *: Boolean *: Boolean *: Boolean *:
-      Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: EmptyTuple
+    String *: Option[PageId] *: Option[RevisionId] *: Option[PageId] *: Option[RevisionId] *:
+      Option[Int] *: Option[String] *: Option[Int] *: Option[String] *: Boolean *: Boolean *:
+      Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *: Boolean *:
+      EmptyTuple
   ] = diff ++ ids ++ title ++ visibility ++ archive
 
   /** Revision `from` against revision `to`, the [[default]] selection. */
-  def revisions(from: Long, to: Long): ApiCall[default.Row] = revisions(from, to, default)
+  def revisions(from: RevisionId, to: RevisionId): ApiCall[default.Row] =
+    revisions(from, to, default)
 
   /** Revision `from` against revision `to`. */
   def revisions[N <: Tuple, V <: Tuple](
-      from: Long,
-      to: Long,
+      from: RevisionId,
+      to: RevisionId,
       fields: Fields[N, V]
   ): ApiCall[RowOf[N, V]] =
-    apply(fields, CompareParams().fromrev(from).torev(to))
+    apply(fields, CompareParams().fromrev(from.value).torev(to.value))
 
   /** `params` must name both sides. */
   def apply[N <: Tuple, V <: Tuple](

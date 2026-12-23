@@ -83,7 +83,7 @@ private[oversight] final class PlannerSite(
       HandOff(site, None, Set.empty, HandOffReason.AbuseLog, Some(Links.abuseLog(id)))
     }
     val files = found.uploads.map { u =>
-      val entry = ItemRef(site, ItemType.Logging, u.logId, u.pageId, None)
+      val entry = ItemRef(site, Kind.Logging, u.logId, u.pageId, None)
       val link = u.pageId.map(Links.history)
       HandOff(site, Some(entry), Set.empty, HandOffReason.FileUploaded, link)
     }
@@ -136,19 +136,31 @@ private[oversight] final class PlannerSite(
     val parts = if keepsText then f.parts else f.parts - Part.Text
     Option.when(parts.nonEmpty)(f.copy(parts = parts))
 
-  private def group(findings: Vector[Finding]): Vector[Suppression] =
+  private def group(findings: Vector[Finding]): Vector[Suppression[?]] =
     findings
       .groupBy { f =>
-        val page = f.item.pageId.filter(_ => f.item.itemType == ItemType.Revision)
-        (f.item.itemType, f.item.target, f.parts, page)
+        val page = f.item.pageId.filter(_ => f.item.kind == Kind.Revision)
+        (f.item.kind, f.item.target, f.parts, page)
       }
       .toVector
-      .flatMap { case ((itemType, target, parts, page), fs) =>
-        fs.map(_.item.id).distinct.sorted.grouped(idsPerRequest).map { ids =>
-          Suppression(site, itemType, target, ids, parts, page)
-        }
+      .flatMap { case ((kind, target, parts, page), fs) =>
+        suppressions(kind, target, parts, page, fs)
       }
-      .sortBy(s => (s.itemType.ordinal, s.target.isDefined, s.target.getOrElse(""), s.ids.head))
+      .sortBy(s => (s.kind.ordinal, s.target.isDefined, s.target.getOrElse(""), first(s)))
+
+  /** The findings `fs`, all of `kind`, as its suppressions of at most `idsPerRequest` ids each. */
+  private def suppressions[Id](
+      kind: Kind[Id],
+      target: Option[String],
+      parts: Set[Part],
+      page: Option[PageId],
+      fs: Vector[Finding]
+  ): Vector[Suppression[Id]] =
+    val ids = fs.flatMap(f => Kind.refine(kind, f.item)).map(_.id).distinct.sortBy(kind.number)
+    ids.grouped(idsPerRequest).map(Suppression(site, kind, target, _, parts, page)).toVector
+
+  /** The number of a suppression's first id, which orders suppressions of one kind. */
+  private def first[Id](s: Suppression[Id]): Long = s.kind.number(s.ids.head)
 
   /** The characters of a preview kept around each masked span. */
   private val PreviewContext = Masking.DefaultContext

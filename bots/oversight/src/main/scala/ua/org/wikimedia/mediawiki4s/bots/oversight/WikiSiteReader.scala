@@ -9,7 +9,7 @@ import scala.util.matching.Regex
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.{Continuation, Pager}
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{PageRevisions, UserLookup}
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PageResult}
@@ -205,7 +205,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
       rev(pageId, row.ns, row.title, row.row, current = i == all.size - 1)
     }
 
-  def revisions(revIds: Seq[Long]): Vector[Rev] =
+  def revisions(revIds: Seq[RevisionId]): Vector[Rev] =
     if revIds.isEmpty then Vector.empty
     else
       wiki.query.revIds(revIds).prop(Revisions(RevFields)).prop(Info()).pages.all.flatMap {
@@ -215,7 +215,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
         case _ => Vector.empty
       }
 
-  def content(revIds: Seq[Long]): Map[Long, Option[String]] =
+  def content(revIds: Seq[RevisionId]): Map[RevisionId, Option[String]] =
     if revIds.isEmpty then Map.empty
     else
       wiki.query
@@ -234,7 +234,7 @@ final class WikiSiteReader(val site: Site, wiki: Wiki[Identity]) extends SiteRea
     * where the wiki looks (`nosuchrevid`: deleted while the search reads), or no right to read;
     * never an empty or partial diff in those cases.
     */
-  def diff(from: Long, to: Long): Option[Diff] =
+  def diff(from: RevisionId, to: RevisionId): Option[Diff] =
     try Option(changedLines(wiki.call(Compare.revisions(from, to, Compare.diff)).body))
     catch
       case ApiError(code, _, _, _, _) if Unseen(code) => None
