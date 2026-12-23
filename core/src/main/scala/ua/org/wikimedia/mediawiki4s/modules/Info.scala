@@ -4,6 +4,7 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.Protection
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, optionalId}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}

@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{CategoryInfo, Info}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestWiki}
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 
 class FieldsSpec extends AnyFlatSpec with Matchers:
 

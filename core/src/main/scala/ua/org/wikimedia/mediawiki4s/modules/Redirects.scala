@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.query.Fields.{optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, GeneratorModule, PropModule, RowOf}
 

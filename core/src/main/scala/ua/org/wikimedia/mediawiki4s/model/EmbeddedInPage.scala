@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import upickle.default.*
 
 /** A page that embeds a template or file; `redirect` is set by the server only for a redirect. */

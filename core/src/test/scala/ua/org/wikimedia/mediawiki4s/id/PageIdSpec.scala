@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.id
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import scala.compiletime.testing.typeCheckErrors
 
 class PageIdSpec extends AnyFlatSpec with Matchers:
