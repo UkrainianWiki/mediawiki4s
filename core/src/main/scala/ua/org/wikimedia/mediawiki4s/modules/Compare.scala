@@ -91,8 +91,12 @@ object Compare:
     * there is none or the side is not a stored revision. Selected alone with neither, the answer is
     * `[]`, read as an empty object (`BindingSupport.answerObjectOf`).
     */
-  val rel: Fields["prev" *: "next" *: EmptyTuple, Option[Long] *: Option[Long] *: EmptyTuple] =
-    optional[Long]("prev", Gate.anyOf("rel")) ++ optional[Long]("next", Gate.anyOf("rel"))
+  val rel: Fields[
+    "prev" *: "next" *: EmptyTuple,
+    Option[RevisionId] *: Option[RevisionId] *: EmptyTuple
+  ] =
+    optional[RevisionId]("prev", Gate.anyOf("rel")) ++
+      optional[RevisionId]("next", Gate.anyOf("rel"))
 
   /** `prop=size`: each side's length in bytes, `None` for a side given as a text. */
   val size

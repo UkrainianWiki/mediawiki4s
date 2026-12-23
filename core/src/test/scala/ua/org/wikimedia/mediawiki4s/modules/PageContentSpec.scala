@@ -302,7 +302,8 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       ((Some("192.0.2.1"), None, None, None))
     (r.fromcomment, r.fromparsedcomment, r.tocomment, r.toparsedcomment) shouldBe
       ((Some("Example edit"), Some("Example edit"), None, None))
-    (r.prev, r.next) shouldBe ((Some(5000L), None))
+    val neighbours: (Option[RevisionId], Option[RevisionId]) = (r.prev, r.next)
+    neighbours shouldBe ((Some(RevisionId(5000)), None))
     r.body should include("Example added line")
     r.diffsize shouldBe 335L
     (r.fromtexthidden, r.fromuserhidden, r.fromcommenthidden, r.fromsuppressed) shouldBe
