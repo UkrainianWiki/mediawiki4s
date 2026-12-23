@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** The planned global lock as it bears on one wiki: `covers`, the global account is attached there;
@@ -223,7 +223,7 @@ object Verifier:
   private def logStates(
       reader: SiteReader,
       name: String,
-      ids: Set[Long],
+      ids: Set[LogId],
       rows: Vector[LogRow]
   ): Map[ItemKey[?], Hidden] =
     def states(logs: Vector[Log]): Map[ItemKey[?], Hidden] =
@@ -288,14 +288,14 @@ private final case class Seen(
 private final case class PlannedItem(ref: ItemRef[?], parts: Set[Part])
 
 /** The window row of the log entry `logId`, with its title. */
-private final case class LogRow(logId: Long, title: String)
+private final case class LogRow(logId: LogId, title: String)
 
 /** One act seen since the search started: a revision, a log entry, or (a row with neither) the time
   * of the row.
   */
 private final case class Activity(
     revId: Option[RevisionId],
-    logId: Option[Long],
+    logId: Option[LogId],
     at: Option[Instant]
 )
 

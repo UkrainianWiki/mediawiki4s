@@ -7,7 +7,7 @@ import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.cli.Masking
 import ua.org.wikimedia.mediawiki4s.session.{UserInfo, UserRight}
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 
 class PlannerSpec extends AnyFlatSpec with Matchers:
 
@@ -45,7 +45,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   private def finding(site: Site, r: Rev, parts: Part*): Finding =
     Finding(ref(site, r), parts.toSet, r.current, preAttack = false)
 
-  private def logFinding(site: Site, id: Long, parts: Part*): Finding =
+  private def logFinding(site: Site, id: LogId, parts: Part*): Finding =
     Finding(ItemRef(site, Kind.Logging, id, None, None), parts.toSet, false, false)
 
   private def dirty(current: Rev, since: Vector[Rev], lastClean: Option[Long]): PageState =
@@ -93,7 +93,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     val findings = Vector(
       finding(site, old, Part.Text, Part.Author),
       finding(site, current, Part.Text, Part.Author),
-      logFinding(site, 30, Part.Summary, Part.Author)
+      logFinding(site, LogId(30), Part.Summary, Part.Author)
     )
     val page = dirty(current, Vector(current), Some(20))
     val account = Some(LocalAccount(UserId(7), editCount, blocked, stopped))
@@ -352,7 +352,7 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
       found(
         siteA,
         Some(LocalAccount(UserId(7), 10, false, false)),
-        Vector(preAttack, logFinding(siteA, 30, Part.Summary)),
+        Vector(preAttack, logFinding(siteA, LogId(30), Part.Summary)),
         titleHits = Vector(PageRef(PageId(8), 0, Street)),
         abuseLog = Vector(5, 6),
         unreadable = Vector(archived)
@@ -381,7 +381,9 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
   it should "hand off each file the account uploaded, by the page id of the file's history" in {
     val input = SiteInput(
       found(siteA, Some(LocalAccount(UserId(7), 10, false, false)), Vector.empty)
-        .copy(uploads = Vector(FileUpload(40, Some(PageId(9))), FileUpload(41, None))),
+        .copy(uploads =
+          Vector(FileUpload(LogId(40), Some(PageId(9))), FileUpload(LogId(41), None))
+        ),
       oversighter,
       0
     )
@@ -390,14 +392,14 @@ class PlannerSpec extends AnyFlatSpec with Matchers:
     files shouldBe Vector(
       HandOff(
         siteA,
-        Some(ItemRef(siteA, Kind.Logging, 40, Some(PageId(9)), None)),
+        Some(ItemRef(siteA, Kind.Logging, LogId(40), Some(PageId(9)), None)),
         Set.empty,
         HandOffReason.FileUploaded,
         Some("index.php?curid=9&action=history")
       ),
       HandOff(
         siteA,
-        Some(ItemRef(siteA, Kind.Logging, 41, None, None)),
+        Some(ItemRef(siteA, Kind.Logging, LogId(41), None, None)),
         Set.empty,
         HandOffReason.FileUploaded,
         None

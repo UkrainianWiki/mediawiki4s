@@ -3,7 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.session.UserInfo
 
 /** What the engine reads from one wiki. Every method blocks until the wiki has answered; a read
@@ -61,7 +61,7 @@ trait SiteWriter:
   def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome
 
   /** The id of the latest block log entry the operator made for the account `name`, if any. */
-  def blockEntry(name: String): Option[Long]
+  def blockEntry(name: String): Option[LogId]
   def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome]
 
   /** The clean edit of one page; [[CleanResult.carrying]] names the revisions it saved before its

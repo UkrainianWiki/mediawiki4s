@@ -8,7 +8,7 @@ import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.Site
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 
 /** The ports over the library, each method scripted with the exact parameters it sends. Every
   * answer is hand-built with synthetic data.
@@ -212,7 +212,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
 
   private val logRows = Vector(
     Log(
-      42,
+      LogId(42),
       "move",
       "move",
       0,
@@ -225,7 +225,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
       pageId = Some(PageId(7))
     ),
     Log(
-      43,
+      LogId(43),
       "delete",
       "delete",
       0,
@@ -344,7 +344,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         None,
         None,
         None,
-        Some(44),
+        Some(LogId(44)),
         Some("ExampleAdmin"),
         Some("Abuse"),
         Vector("infinite", "nocreate"),
@@ -430,7 +430,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         None,
         None,
         None,
-        Some(44),
+        Some(LogId(44)),
         Some("ExampleAdmin"),
         Some("Abuse"),
         Vector("infinite"),
@@ -810,7 +810,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
           """{"batchcomplete":true,"query":{"logevents":[{"logid":51,"pageid":0,"logpage":0}]}}"""
         )
       )
-    )(_.blockEntry(Vandal)) shouldBe Some(51L)
+    )(_.blockEntry(Vandal)) shouldBe Some(LogId(51))
   }
 
   "WikiSiteWriter.suppress" should "hide the parts of each item with suppression, item by item" in {
@@ -950,7 +950,7 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "hide a log entry's target and performer without a target of its own" in {
-    val s = Suppression(site, Kind.Logging, None, Vector(43), Set(Part.Target, Part.Author))
+    val s = Suppression(site, Kind.Logging, None, Vector(LogId(43)), Set(Part.Target, Part.Author))
     write(
       TestSession.csrf(),
       Step.write(
@@ -967,7 +967,28 @@ class WikiPortsSpec extends AnyFlatSpec with Matchers:
         )
       )
     )(_.suppress(s, "Personal data")) shouldBe
-      Vector(ItemOutcome(ItemRef(site, Kind.Logging, 43, None, None), Outcome.Done))
+      Vector(ItemOutcome(ItemRef(site, Kind.Logging, LogId(43), None, None), Outcome.Done))
+  }
+
+  it should "hide only a log entry's comment when only the summary is hidden" in {
+    val s = Suppression(site, Kind.Logging, None, Vector(LogId(44)), Set(Part.Summary))
+    write(
+      TestSession.csrf(),
+      Step.write(
+        "action" -> "revisiondelete",
+        "type" -> "logging",
+        "ids" -> "44",
+        "hide" -> "comment",
+        "suppress" -> "yes",
+        "reason" -> "Personal data"
+      )(
+        Reply.json(
+          """{"revisiondelete":{"status":"Success","items":[{"id":44,"status":"Success",
+            |"commenthidden":true}]}}""".stripMargin
+        )
+      )
+    )(_.suppress(s, "Personal data")) shouldBe
+      Vector(ItemOutcome(ItemRef(site, Kind.Logging, LogId(44), None, None), Outcome.Done))
   }
 
   private def saved(newRev: Long) =

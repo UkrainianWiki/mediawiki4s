@@ -7,7 +7,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
 
 class ApplierSpec extends AnyFlatSpec with Matchers:
 
@@ -78,7 +78,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
 
     val (other, s1, s2) = newFake()
     val noEntry = new Failing(other.writer, raise = false):
-      override def blockEntry(n: String): Option[Long] = None
+      override def blockEntry(n: String): Option[LogId] = None
     val hiding = plan(other, s1, s2).copy(
       clean = Vector.empty,
       stop = Some(new Stop.LocalBlock(site, hideName = false, reblock = false, hideEntry = true))
@@ -143,7 +143,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     def site: Site = inner.site
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       inner.block(n, h, rb, r)
-    def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
+    def blockEntry(n: String): Option[LogId] = inner.blockEntry(n)
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] = inner.suppress(s, r)
     def clean(e: CleanEdit, s: String, m: Matcher): CleanResult =
       if raise then throw new IllegalStateException(Street)
@@ -271,7 +271,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     val boom = new SiteWriter:
       def site: Site = fake.writer.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
-      def blockEntry(n: String): Option[Long] = None
+      def blockEntry(n: String): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         throw new IllegalStateException(Street)
       def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = CleanResult(Outcome.Done)
@@ -363,7 +363,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       log.add((index, "block", ""))
       Outcome.Done
-    def blockEntry(n: String): Option[Long] = None
+    def blockEntry(n: String): Option[LogId] = None
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       val step = if s.kind != Kind.Logging && s.hide(Part.Text) then "text" else "meta"
       log.add((index, step, s.target.getOrElse(s"${s.kind} ${s.ids.mkString(",")}")))
@@ -393,9 +393,9 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
       Vector(
         rev("A", 10, 11),
         rev("B", 20),
-        Suppression(site, Kind.Logging, None, Vector(5), Set(Part.Summary)),
+        Suppression(site, Kind.Logging, None, Vector(LogId(5)), Set(Part.Summary)),
         rev("C", 30),
-        Suppression(site, Kind.Logging, None, Vector(6), Set(Part.Text)),
+        Suppression(site, Kind.Logging, None, Vector(LogId(6)), Set(Part.Text)),
         rev("D", 40)
       ),
       Vector.empty
@@ -442,7 +442,7 @@ class ApplierSpec extends AnyFlatSpec with Matchers:
     final class Gated extends SiteWriter:
       def site: Site = ApplierSpec.this.site
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome = Outcome.Done
-      def blockEntry(n: String): Option[Long] = None
+      def blockEntry(n: String): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
         events.add("suppress")
         s.ids.map(id => ItemOutcome(ItemRef(site, s.kind, id, None, s.target), Outcome.Done))

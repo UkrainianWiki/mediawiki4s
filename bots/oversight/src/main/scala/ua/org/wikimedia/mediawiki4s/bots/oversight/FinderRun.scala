@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 
 import java.time.Instant
 
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.UserName
 
 /** What a run with a window found (the rest of [[SiteFindings]] is known before it starts). */
@@ -137,7 +137,7 @@ private[oversight] final class FinderRun(
     * the diff sweep of its edits on pages not followed (`before`: the pages followed whatever the
     * window holds) nor already hit.
     */
-  private def scan(before: Set[PageId], seedLogs: Set[Long])(
+  private def scan(before: Set[PageId], seedLogs: Set[LogId])(
       acc: Scan,
       batch: Vector[Change]
   ): Scan =
@@ -331,7 +331,7 @@ private[oversight] final class FinderRun(
   private def pageOf(c: Change): Option[PageRef] =
     c.pageId.filter(_.value > 0).map(PageRef(_, c.ns, c.title))
 
-  private def logOf(id: Long, r: Change): Log =
+  private def logOf(id: LogId, r: Change): Log =
     Log(
       id,
       r.logType,

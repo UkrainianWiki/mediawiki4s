@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.{ApiError, UserAgent, Wiki}
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site}
 import ua.org.wikimedia.mediawiki4s.cli.{StopSignal, Terminal}
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
+import ua.org.wikimedia.mediawiki4s.id.LogId
 
 class RunSpec extends AnyFlatSpec with Matchers:
   import RunScene.*
@@ -584,7 +585,7 @@ class RunSpec extends AnyFlatSpec with Matchers:
       def site: Site = inner.site
       def block(name: String, hideName: Boolean, reblock: Boolean, reason: String): Outcome =
         inner.block(name, hideName, reblock, reason)
-      def blockEntry(name: String): Option[Long] = None
+      def blockEntry(name: String): Option[LogId] = None
       def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] =
         inner.suppress(s, reason)
       def clean(edit: CleanEdit, summary: String, matcher: Matcher): CleanResult =
@@ -717,7 +718,7 @@ object RunSpec:
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       events.add("write")
       inner.block(n, h, rb, r)
-    def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
+    def blockEntry(n: String): Option[LogId] = inner.blockEntry(n)
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       events.add("write")
       inner.suppress(s, r)

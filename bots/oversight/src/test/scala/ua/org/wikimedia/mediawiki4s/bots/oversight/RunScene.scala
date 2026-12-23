@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.bots.oversight
 import java.time.Instant
 import sttp.client4.*
 import ua.org.wikimedia.mediawiki4s.bots.Site
+import ua.org.wikimedia.mediawiki4s.id.LogId
 
 /** One wiki of an attack, run through the real finder, planner and applier on a [[FakeSite]]:
   *
@@ -89,7 +90,7 @@ object RunScene:
     def site: Site = inner.site
     def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
       inner.block(n, h, rb, r)
-    def blockEntry(n: String): Option[Long] = inner.blockEntry(n)
+    def blockEntry(n: String): Option[LogId] = inner.blockEntry(n)
     def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] =
       if refuseSuppress then
         s.ids.map(id =>

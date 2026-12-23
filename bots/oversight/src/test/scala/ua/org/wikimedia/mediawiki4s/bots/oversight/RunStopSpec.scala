@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.bots.{OpenSite, Site}
 import ua.org.wikimedia.mediawiki4s.cli.StopSignal
 import ua.org.wikimedia.mediawiki4s.testkit.{ScriptedBackend, TestSession, TestWiki}
+import ua.org.wikimedia.mediawiki4s.id.LogId
 
 /** A run the operator stops (Ctrl-C inside a write window, [[StopSignal]]): the writes started end,
   * nothing more is read, asked or written, and the run ends with what is left.
@@ -121,7 +122,7 @@ class RunStopSpec extends AnyFlatSpec with Matchers:
       def site: Site = siteA
       def block(n: String, h: Boolean, rb: Boolean, r: String): Outcome =
         a.fake.writer.block(n, h, rb, r)
-      def blockEntry(n: String): Option[Long] = None
+      def blockEntry(n: String): Option[LogId] = None
       def suppress(s: Suppression[?], r: String): Vector[ItemOutcome] = a.fake.writer.suppress(s, r)
       def clean(e: CleanEdit, s: String, m: Matcher): CleanResult = a.fake.writer.clean(e, s, m)
     val result = run(
@@ -282,7 +283,7 @@ object RunStopSpec:
     def block(name: String, hide: Boolean, reblock: Boolean, reason: String): Outcome =
       write()
       inner.block(name, hide, reblock, reason)
-    def blockEntry(name: String): Option[Long] = inner.blockEntry(name)
+    def blockEntry(name: String): Option[LogId] = inner.blockEntry(name)
     def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] =
       write()
       inner.suppress(s, reason)
@@ -297,7 +298,7 @@ object RunStopSpec:
       val outcome = inner.block(name, hide, reblock, reason)
       blocked.countDown()
       outcome
-    def blockEntry(name: String): Option[Long] = inner.blockEntry(name)
+    def blockEntry(name: String): Option[LogId] = inner.blockEntry(name)
     def suppress(s: Suppression[?], reason: String): Vector[ItemOutcome] = inner.suppress(s, reason)
     def clean(e: CleanEdit, summary: String, matcher: Matcher): CleanResult =
       inner.clean(e, summary, matcher)

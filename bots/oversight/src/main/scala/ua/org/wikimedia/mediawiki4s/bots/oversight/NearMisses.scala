@@ -44,11 +44,12 @@ private[oversight] final class NearMissReader(
     seen.note(s"archive-meta:${r.revId.value}", meta, r.comment.toVector ++ r.user :+ r.title)
 
   private def log(l: Log): Unit =
-    seen.note(s"log:${l.logId}", meta, l.comment.toVector ++ l.title ++ l.user ++ l.params)
+    seen.note(s"log:${l.logId.value}", meta, l.comment.toVector ++ l.title ++ l.user ++ l.params)
 
   private def change(c: Change): Unit =
-    val key = c.revId.map(id => s"rev:${id.value}") orElse c.logId.map(id => s"log:$id") getOrElse
-      s"row:${c.timestamp.toString}:${c.title}"
+    val key =
+      c.revId.map(id => s"rev:${id.value}") orElse c.logId.map(id => s"log:${id.value}") getOrElse
+        s"row:${c.timestamp.toString}:${c.title}"
     seen.note(key, meta, c.comment.toVector ++ c.user ++ c.logParams :+ c.title)
 
   private def pages(ps: Vector[PageRef]): Unit =
