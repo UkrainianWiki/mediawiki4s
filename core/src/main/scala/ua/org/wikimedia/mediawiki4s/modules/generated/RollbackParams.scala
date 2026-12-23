@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -42,9 +43,10 @@ final class RollbackParams private (private val underlying: Vector[(String, Para
 
   /** Page ID of the page to roll back. Cannot be used together with `title`.
     *
-    * `pageid`: integer.
+    * `pageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): RollbackParams = withParam("pageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): RollbackParams =
+    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Tags to apply to the rollback.
     *

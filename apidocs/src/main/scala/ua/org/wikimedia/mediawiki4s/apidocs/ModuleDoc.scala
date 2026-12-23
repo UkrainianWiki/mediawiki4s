@@ -60,6 +60,24 @@ object ParamRole:
     case other      =>
       throw IllegalArgumentException(s"a role of unknown name: ${Snippet.literal(other)}")
 
+/** The id an `integer` parameter holds, as `id-params.tsv` names it: the type of the shared model
+  * (package `id`) its setter takes.
+  */
+enum IdType:
+  case PageId, RevisionId, UserId, GlobalUserId, LogId
+
+object IdType:
+
+  /** The id type of a name as the docs resource writes it (`PageId`, …); throws
+    * `IllegalArgumentException` for another.
+    */
+  private[apidocs] def of(name: String): IdType =
+    values
+      .find(_.toString == name)
+      .getOrElse(
+        throw IllegalArgumentException(s"an id type of unknown name: ${Snippet.literal(name)}")
+      )
+
 /** One value of an enumeration: its wire form, the name of its case in the generated enum, and its
   * help text, `None` when the help gives none.
   */
@@ -112,6 +130,8 @@ final case class InfoDoc(name: String, text: DocText)
   *   the prefix the parameters of the selected submodule take
   * @param description
   *   the help text, `None` when the help gives none
+  * @param idType
+  *   for an `integer` parameter that holds an id, the type its setter takes; `None` for any other
   */
 final case class ParamDoc(
     name: String,
@@ -140,7 +160,8 @@ final case class ParamDoc(
     submoduleParamPrefix: Option[String],
     enumeration: Option[EnumDoc],
     description: Option[DocText],
-    info: Vector[InfoDoc]
+    info: Vector[InfoDoc],
+    idType: Option[IdType]
 )
 
 /** An example of the help: its query string and its text, `None` when the help gives none. */

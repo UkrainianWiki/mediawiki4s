@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -38,17 +39,20 @@ final class TagParams private (private val underlying: Vector[(String, ParamValu
 
   /** One or more revision IDs from which to add or remove the tag.
     *
-    * `revid`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `revid`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `RevisionId`.
     */
   @varargs
-  def revid(values: Long*): TagParams = withParam("revid", ParamValue.Multi(values.map(_.toString)))
+  def revid(values: RevisionId*): TagParams =
+    withParam("revid", ParamValue.Multi(values.map(_.value.toString)))
 
   /** One or more log entry IDs from which to add or remove the tag.
     *
-    * `logid`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `logid`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a `LogId`.
     */
   @varargs
-  def logid(values: Long*): TagParams = withParam("logid", ParamValue.Multi(values.map(_.toString)))
+  def logid(values: LogId*): TagParams =
+    withParam("logid", ParamValue.Multi(values.map(_.value.toString)))
 
   /** Tags to add. Only manually defined tags can be added.
     *

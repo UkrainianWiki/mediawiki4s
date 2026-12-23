@@ -42,7 +42,7 @@ class EditSpec extends AnyFlatSpec with Matchers:
       .title("Sandbox")
       .text("new")
       .summary("s")
-      .baserevid(10)
+      .baserevid(RevisionId(10))
       .starttimestamp(t)
       .nocreate()
       .minor()
@@ -63,7 +63,7 @@ class EditSpec extends AnyFlatSpec with Matchers:
 
   it should "cover the remaining parameters, replace in place and omit a flag that is off" in {
     EditParams()
-      .pageid(7)
+      .pageid(PageId(7))
       .section("new")
       .sectiontitle("H")
       .appendtext("a")
@@ -147,7 +147,7 @@ class EditSpec extends AnyFlatSpec with Matchers:
       Step.write("action" -> "edit", "pageid" -> "7", "text" -> "new")(err("missingtitle"))
     )
     val e =
-      try intercept[EditError.Other](fx.wiki.call(Edit(EditParams().pageid(7).text("new"))))
+      try intercept[EditError.Other](fx.wiki.call(Edit(EditParams().pageid(PageId(7)).text("new"))))
       finally fx.backend.assertExhausted()
     e.error should matchPattern { case ApiError("missingtitle", _, _, _, _) => }
   }

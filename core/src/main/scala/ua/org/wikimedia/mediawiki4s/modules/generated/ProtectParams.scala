@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -41,9 +42,10 @@ final class ProtectParams private (private val underlying: Vector[(String, Param
 
   /** ID of the page to (un)protect. Cannot be used together with title.
     *
-    * `pageid`: integer.
+    * `pageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): ProtectParams = withParam("pageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): ProtectParams =
+    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Expiry timestamps. If only one timestamp is set, it'll be used for all protections. Use
     * `infinite`, `indefinite`, `infinity`, or `never`, for a never-expiring protection.

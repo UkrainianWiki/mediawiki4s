@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -47,10 +48,11 @@ final class UnblockParams private (private val underlying: Vector[(String, Param
 
   /** Specify `user=#ID` instead.
     *
-    * `userid`: integer.
+    * `userid`: integer; a `UserId`.
     */
   @deprecated("Deprecated in the MediaWiki API.", "")
-  def userid(value: Long): UnblockParams = withParam("userid", ParamValue.Single(value.toString))
+  def userid(value: UserId): UnblockParams =
+    withParam("userid", ParamValue.Single(value.value.toString))
 
   /** Reason for unblock.
     *

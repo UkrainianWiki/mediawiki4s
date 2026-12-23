@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.wikibase.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -35,9 +36,9 @@ final class WbSetDescriptionParams private (private val underlying: Vector[(Stri
   /** `title`: string. */
   def title(value: String): WbSetDescriptionParams = withParam("title", ParamValue.Single(value))
 
-  /** `baserevid`: integer. */
-  def baserevid(value: Long): WbSetDescriptionParams =
-    withParam("baserevid", ParamValue.Single(value.toString))
+  /** `baserevid`: integer; a `RevisionId`. */
+  def baserevid(value: RevisionId): WbSetDescriptionParams =
+    withParam("baserevid", ParamValue.Single(value.value.toString))
 
   /** `summary`: string. */
   def summary(value: String): WbSetDescriptionParams =

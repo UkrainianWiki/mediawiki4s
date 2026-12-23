@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.wikibase.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{ModuleGroup, ModuleMeta, ParamMeta, ParamsSupport}
 
 /** Parameters of `wbsetreference`. */
@@ -38,9 +39,9 @@ final class WbSetReferenceParams private (private val underlying: Vector[(String
   /** `token`: string; sensitive; the session supplies it when it is not set. */
   def token(value: String): WbSetReferenceParams = withParam("token", ParamValue.Single(value))
 
-  /** `baserevid`: integer. */
-  def baserevid(value: Long): WbSetReferenceParams =
-    withParam("baserevid", ParamValue.Single(value.toString))
+  /** `baserevid`: integer; a `RevisionId`. */
+  def baserevid(value: RevisionId): WbSetReferenceParams =
+    withParam("baserevid", ParamValue.Single(value.value.toString))
 
   /** `bot`: boolean. */
   def bot(): WbSetReferenceParams = withParam("bot", ParamValue.Flag)

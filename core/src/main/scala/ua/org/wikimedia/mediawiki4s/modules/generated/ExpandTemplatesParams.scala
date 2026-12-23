@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -39,10 +40,10 @@ final class ExpandTemplatesParams private (private val underlying: Vector[(Strin
 
   /** Revision ID, for `{{REVISIONID}}` and similar variables.
     *
-    * `revid`: integer.
+    * `revid`: integer; a `RevisionId`.
     */
-  def revid(value: Long): ExpandTemplatesParams =
-    withParam("revid", ParamValue.Single(value.toString))
+  def revid(value: RevisionId): ExpandTemplatesParams =
+    withParam("revid", ParamValue.Single(value.value.toString))
 
   /** Which pieces of information to get.
     *

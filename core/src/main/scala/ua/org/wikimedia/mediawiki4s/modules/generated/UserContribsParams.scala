@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -79,11 +80,12 @@ final class UserContribsParams private (private val underlying: Vector[(String, 
   /** The user IDs to retrieve contributions for. Cannot be used with `ucuser`, `ucuserprefix`, or
     * `uciprange`.
     *
-    * `ucuserids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `ucuserids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `UserId`.
     */
   @varargs
-  def userids(values: Long*): UserContribsParams =
-    withParam("ucuserids", ParamValue.Multi(values.map(_.toString)))
+  def userids(values: UserId*): UserContribsParams =
+    withParam("ucuserids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** Retrieve contributions for all users whose names begin with this value. Cannot be used with
     * `ucuser`, `ucuserids`, or `uciprange`.

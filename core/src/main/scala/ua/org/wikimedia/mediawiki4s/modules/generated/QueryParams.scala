@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -132,21 +133,23 @@ final class QueryParams private (private val underlying: Vector[(String, ParamVa
 
   /** A list of page IDs to work on.
     *
-    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `pageids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `PageId`.
     */
   @varargs
-  def pageids(values: Long*): QueryParams =
-    withParam("pageids", ParamValue.Multi(values.map(_.toString)))
+  def pageids(values: PageId*): QueryParams =
+    withParam("pageids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** A list of revision IDs to work on. Note that almost all query modules will convert revision
     * IDs to the corresponding page ID and work on the latest revision instead. Only
     * `prop=revisions` uses exact revisions for its response.
     *
-    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `revids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `RevisionId`.
     */
   @varargs
-  def revids(values: Long*): QueryParams =
-    withParam("revids", ParamValue.Multi(values.map(_.toString)))
+  def revids(values: RevisionId*): QueryParams =
+    withParam("revids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `generator`: enum. */
   def generator(value: String | QueryParams.Generator): QueryParams =

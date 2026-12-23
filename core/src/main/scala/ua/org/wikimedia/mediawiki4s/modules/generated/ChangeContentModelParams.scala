@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -39,10 +40,10 @@ final class ChangeContentModelParams private (private val underlying: Vector[(St
 
   /** Page ID of the page to change the contentmodel of. Cannot be used together with `title`.
     *
-    * `pageid`: integer.
+    * `pageid`: integer; a `PageId`.
     */
-  def pageid(value: Long): ChangeContentModelParams =
-    withParam("pageid", ParamValue.Single(value.toString))
+  def pageid(value: PageId): ChangeContentModelParams =
+    withParam("pageid", ParamValue.Single(value.value.toString))
 
   /** Edit summary and log entry reason
     *

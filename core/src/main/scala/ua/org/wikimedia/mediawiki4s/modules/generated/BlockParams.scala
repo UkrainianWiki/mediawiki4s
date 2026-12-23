@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -47,10 +48,11 @@ final class BlockParams private (private val underlying: Vector[(String, ParamVa
 
   /** Specify `user=#ID` instead.
     *
-    * `userid`: integer.
+    * `userid`: integer; a `UserId`.
     */
   @deprecated("Deprecated in the MediaWiki API.", "")
-  def userid(value: Long): BlockParams = withParam("userid", ParamValue.Single(value.toString))
+  def userid(value: UserId): BlockParams =
+    withParam("userid", ParamValue.Single(value.value.toString))
 
   /** Expiry time. May be relative (e.g. `5 months` or `2 weeks`) or absolute (e.g.
     * `2014-09-18T12:34:56Z`). If set to `infinite`, `indefinite`, or `never`, the block will never

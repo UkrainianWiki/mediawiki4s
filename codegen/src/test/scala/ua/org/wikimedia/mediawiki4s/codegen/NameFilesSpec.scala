@@ -92,15 +92,106 @@ class NameFilesSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "have no line that matches nothing in any snapshot set" in {
+    allSets.map(_.config.name) should contain("core")
+    OpenEnums.load().unmatched(allSets) shouldBe empty
+  }
+
+  "IdParams" should "read a module line and a `*` line" in {
+    val ids = IdParams.parse("*\tpageids\tPageId\nquery+revisions\tstartid\tRevisionId\n")
+    ids.kindOf("query", "pageids") shouldBe Some(IdKind.Page)
+    ids.kindOf("query+revisions", "startid") shouldBe Some(IdKind.Revision)
+    ids.kindOf("query+revisions", "endid") shouldBe None
+  }
+
+  it should "refuse an unknown type, a glob in the module, and an unsorted or short line" in {
+    val unknown = the[IllegalArgumentException] thrownBy IdParams.parse("*\tpageids\tPageID")
+    unknown.getMessage should include("line 1")
+    unknown.getMessage should include("PageID")
+    val glob = the[IllegalArgumentException] thrownBy IdParams.parse("query+*\tpageid\tPageId")
+    glob.getMessage should include("line 1")
+    val unsorted = the[IllegalArgumentException] thrownBy
+      IdParams.parse("query\tpageids\tPageId\n*\tpageid\tPageId")
+    unsorted.getMessage should include("line 2")
+    val short = the[IllegalArgumentException] thrownBy IdParams.parse("*\tpageids")
+    short.getMessage should include("line 1")
+  }
+
+  it should "find a line that matches nothing, a non-integer match and a conflict" in {
+    val set = TestModules.sample.copy(
+      modules = Vector(
+        TestModules.action(
+          "query",
+          TestModules.param(1, "pageids", "integer"),
+          TestModules.param(2, "ids")
+        ),
+        TestModules.action("move", TestModules.param(1, "fromid", "integer"))
+      )
+    )
+    val nothing = IdParams.parse("*\tnothing\tPageId").problems(Seq(set))
+    nothing.size shouldBe 1
+    nothing.head should include("*\tnothing\tPageId")
+    val text = IdParams.parse("query\tids\tLogId").problems(Seq(set))
+    text.size shouldBe 1
+    text.head should (include("query") and include("string"))
+    val both = IdParams.parse("*\tfromid\tPageId\nmove\tfromid\tPageId").problems(Seq(set))
+    both.size shouldBe 1
+    both.head should (include("move") and include("fromid"))
+    IdParams.parse("*\tpageids\tPageId").problems(Seq(set)) shouldBe empty
+  }
+
+  it should "have no problem against every snapshot set" in {
+    IdParams.load().problems(allSets) shouldBe empty
+  }
+
+  it should "name every id-like integer parameter, or leave it out with a reason" in {
+    val ids = IdParams.load()
+    val integers = for
+      set <- allSets
+      module <- set.modules
+      param <- module.parameters ++ module.templated
+      if param.typeName == "integer"
+    yield (module.path, param.name)
+    val idLike = integers.filter((_, name) => name.endsWith("id") || name.endsWith("ids"))
+    val leftOut = LeftOut.map((path, name, _) => (path, name)).toSet
+    idLike.filterNot((path, name) =>
+      ids.kindOf(path, name).isDefined || leftOut((path, name))
+    ) shouldBe
+      empty
+    val stale = LeftOut.filterNot((path, name, _) =>
+      integers.contains((path, name)) && ids.kindOf(path, name).isEmpty
+    )
+    stale shouldBe empty
+  }
+
+  /** The id-like integer parameters `id-params.tsv` leaves out: (module path, name, reason). */
+  private val LeftOut: Vector[(String, String, String)] =
+    val blocks = "a block id"
+    val changes = "a recent-change id (rcid)"
+    val abuseLog = "an AbuseFilter log id, not a logging id"
+    val filters = "an AbuseFilter filter id"
+    Vector(
+      ("abusefiltercheckmatch", "logid", abuseLog),
+      ("abusefiltercheckmatch", "rcid", changes),
+      ("abuselogprivatedetails", "logid", abuseLog),
+      ("block", "id", blocks),
+      ("patrol", "rcid", changes),
+      ("query+abusefilters", "endid", filters),
+      ("query+abusefilters", "startid", filters),
+      ("query+abuselog", "logid", abuseLog),
+      ("query+blocks", "ids", blocks),
+      ("tag", "rcid", changes),
+      ("unblock", "id", blocks),
+      ("undelete", "fileids", "a filearchive id")
+    )
+
+  /** Every snapshot set of the repository, read from the test classpath. */
+  private lazy val allSets: Vector[SnapshotSet] =
     val root = Paths.get(getClass.getResource("/core/set.json").toURI).getParent.getParent
     val directories =
       val stream = Files.list(root)
       try stream.iterator().asScala.toVector
       finally stream.close()
-    val allSets = directories
+    directories
       .filter(dir => Files.isRegularFile(dir.resolve("manifest.json")))
       .sortBy(_.getFileName.toString)
       .map(Snapshot.read)
-    allSets.map(_.config.name) should contain("core")
-    OpenEnums.load().unmatched(allSets) shouldBe empty
-  }
