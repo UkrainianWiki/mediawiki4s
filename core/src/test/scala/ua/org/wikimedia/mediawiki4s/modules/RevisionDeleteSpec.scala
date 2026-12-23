@@ -1,14 +1,17 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import java.net.URLDecoder
+import java.time.Instant
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.*
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.*
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import scala.compiletime.testing.typeCheckErrors
 
 class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
 
@@ -82,15 +85,15 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
     run(Reply.fixture("/oversight", "revisiondelete-partial")) shouldBe
       RevisionDeleteResult.Done(
         Vector(
-          RevDelItem(7001, true, Vector(), true, true, false),
-          RevDelItem(7003, false, Vector("revdelete-hide-current"), false, false, false)
+          RevDelItem(7001L, true, Vector(), true, true, false),
+          RevDelItem(7003L, false, Vector("revdelete-hide-current"), false, false, false)
         )
       )
     run(Reply.fixture("/oversight", "revisiondelete-ok")) shouldBe
       RevisionDeleteResult.Done(
         Vector(
-          RevDelItem(7002, true, Vector(), true, true, false),
-          RevDelItem(7001, true, Vector(), true, true, false)
+          RevDelItem(7002L, true, Vector(), true, true, false),
+          RevDelItem(7001L, true, Vector(), true, true, false)
         )
       )
   }
@@ -117,7 +120,7 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
 
   it should "read a log entry's hidden action as textHidden" in {
     runAs(Type.Logging, "Example page", "9001", "revisiondelete-logging") shouldBe
-      RevisionDeleteResult.Done(Vector(RevDelItem(9001, true, Vector.empty, true, false, false)))
+      RevisionDeleteResult.Done(Vector(RevDelItem(9001L, true, Vector.empty, true, false, false)))
   }
 
   it should "read no hidden flag of a refused item as false" in {
@@ -134,6 +137,71 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
           )
         )
       )
+  }
+
+  private def written(step: Step)(call: ApiCall[RevisionDeleteResult[?]]) =
+    val fx = TestSession.loggedIn(TestSession.csrf(), step)
+    try fx.wiki.call(call)
+    finally fx.backend.assertExhausted()
+
+  "RevisionDelete.revisions" should "send type=revision and give revision ids" in {
+    val call = RevisionDelete.revisions(
+      Some("Example page"),
+      Seq(RevisionId(7001), RevisionId(7002)),
+      Seq(Hide.Content, Hide.Comment),
+      Seq.empty,
+      Suppress.Yes,
+      "Personal data"
+    )
+    written(step(Reply.fixture("/oversight", "revisiondelete-ok")))(call) shouldBe
+      RevisionDeleteResult.Done(
+        Vector(
+          RevDelItem(RevisionId(7002), true, Vector(), true, true, false),
+          RevDelItem(RevisionId(7001), true, Vector(), true, true, false)
+        )
+      )
+  }
+
+  it should "leave out the target when none is given" in {
+    val call = RevisionDelete.revisions(
+      None,
+      Seq(RevisionId(7001)),
+      Seq.empty,
+      Seq(RevisionDeleteParams.Show.Comment),
+      Suppress.Nochange,
+      "r"
+    )
+    call.request.params.map((name, _) => name) shouldBe
+      Vector("type", "ids", "show", "suppress", "reason")
+  }
+
+  "RevisionDelete.archived" should "send timestamps and read the items back as instants" in {
+    val at = Instant.parse("2026-12-01T12:00:00Z")
+    val archiveStep = Step.write(
+      "action" -> "revisiondelete",
+      "type" -> "archive",
+      "ids" -> "20261201120000",
+      "target" -> "Example page",
+      "hide" -> "content|comment",
+      "suppress" -> "yes",
+      "reason" -> "Personal data"
+    )(Reply.fixture("/oversight", "revisiondelete-archive"))
+    val call = RevisionDelete.archived(
+      "Example page",
+      Seq(at),
+      Seq(Hide.Content, Hide.Comment),
+      Seq.empty,
+      Suppress.Yes,
+      "Personal data"
+    )
+    written(archiveStep)(call) shouldBe
+      RevisionDeleteResult.Done(Vector(RevDelItem(at, true, Vector(), true, true, false)))
+  }
+
+  it should "refuse revision ids where timestamps belong" in {
+    typeCheckErrors(
+      "RevisionDelete.archived(\"Example\", Seq(RevisionId(1)), Nil, Nil, Suppress.Yes, \"r\")"
+    ) should not be empty
   }
 
   it should "map its error codes, keeping the API error as the cause" in {

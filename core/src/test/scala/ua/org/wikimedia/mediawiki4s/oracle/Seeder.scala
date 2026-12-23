@@ -315,7 +315,7 @@ final class Seeder(
     made(state, title, Vector(first)) ++
       Made(Map.empty, Map(current -> OrdinaryPage), Map.empty, Map.empty)
 
-  private def done(target: String, result: RevisionDeleteResult): Unit = result match
+  private def done(target: String, result: RevisionDeleteResult[?]): Unit = result match
     case RevisionDeleteResult.Done(items) if items.nonEmpty && items.forall(_.ok) => ()
     case other => throw IllegalStateException(s"$target was not hidden: $other")
 
