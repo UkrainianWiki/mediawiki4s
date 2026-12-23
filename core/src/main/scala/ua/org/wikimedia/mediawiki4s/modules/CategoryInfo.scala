@@ -39,7 +39,7 @@ object CategoryInfo:
         case Some(value)             =>
           Some(readObject[model.CategoryInfo]("categoryinfo", value))
 
-    /** The object arrives whole, and its absence means a page that is not a category with members,
-      * in a slice too.
+    /** The object arrives whole: on a found page its absence means a page that is not a category
+      * with members; in a slice it can also mean that this answer does not carry it.
       */
     def decodeSlice(page: ujson.Obj): Option[model.CategoryInfo] = decode(page)
