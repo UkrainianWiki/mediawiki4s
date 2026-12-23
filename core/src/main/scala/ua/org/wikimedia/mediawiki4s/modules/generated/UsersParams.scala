@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -53,11 +54,12 @@ final class UsersParams private (private val underlying: Vector[(String, ParamVa
 
   /** A list of user IDs to obtain information for.
     *
-    * `ususerids`: integer, multi-value; at most 50 values (500 with `apihighlimits`).
+    * `ususerids`: integer, multi-value; at most 50 values (500 with `apihighlimits`); each a
+    * `UserId`.
     */
   @varargs
-  def userids(values: Long*): UsersParams =
-    withParam("ususerids", ParamValue.Multi(values.map(_.toString)))
+  def userids(values: UserId*): UsersParams =
+    withParam("ususerids", ParamValue.Multi(values.map(_.value.toString)))
 
   /** Any parameter by its wire name, also one the snapshot lacks; replaces an earlier value. */
   def param(wireName: String, value: ParamValue): UsersParams = withParam(wireName, value)

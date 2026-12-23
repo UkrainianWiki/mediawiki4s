@@ -27,7 +27,10 @@ package ua.org.wikimedia.mediawiki4s.codegen
   *     (`type`, `open`, `values`: `wire`, `case`, `deprecated` and `description`, and
   *     `internalValues`: the values of the type list that are internal, which no client sends and
   *     which have no case and no entry in `values`; a value of an open enumeration that the class
-  *     leaves out of its cases has no entry either), `description` and `info` (`name` and `text`).
+  *     leaves out of its cases has no entry either), `idType` (for an `integer` parameter that
+  *     `id-params.tsv` names, the id type its setter takes, `PageId`, `RevisionId`, `UserId`,
+  *     `GlobalUserId` or `LogId`; `null` for any other), `description` and `info` (`name` and
+  *     `text`).
   *
   * The names of code (`className`, `setter`, `maxSetter`, `allSetter`, an enum's `type` and each
   * value's `case`) are written bare, never in backticks: a consumer that writes code from them puts
@@ -119,6 +122,7 @@ object DocsResource:
         "deprecated" -> ujson.Bool(api.deprecated),
         "description" -> text(api.description),
         "enum" -> p.enumeration.fold[ujson.Value](ujson.Null)(enumeration(api, _)),
+        "idType" -> string(api.idKind.map(_.modelName)),
         "info" -> ujson.Arr.from(api.info.map { info =>
           ujson.Obj("name" -> info.name, "text" -> HelpText.toJson(info.text))
         }),

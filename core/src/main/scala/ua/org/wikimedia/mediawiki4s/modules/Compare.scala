@@ -204,7 +204,7 @@ object Compare:
       to: RevisionId,
       fields: Fields[N, V]
   ): ApiCall[RowOf[N, V]] =
-    apply(fields, CompareParams().fromrev(from.value).torev(to.value))
+    apply(fields, CompareParams().fromrev(from).torev(to))
 
   /** `params` must name both sides. */
   def apply[N <: Tuple, V <: Tuple](

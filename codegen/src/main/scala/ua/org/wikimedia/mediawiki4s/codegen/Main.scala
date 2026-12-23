@@ -355,6 +355,10 @@ object Main:
         throw GenerationError(s"snapshots/$name/set.json names the set ${set.config.name}")
       set
     }
+    val ids = IdParams.load()
+    val idProblems = ids.typeProblems(read)
+    if idProblems.nonEmpty then
+      throw GenerationError(idProblems.mkString("id-params.tsv: ", "; ", ""))
     // A pack's help may link to a module of the core set, on which every pack depends.
     val coreLinks =
       read.find(_.config.name == CoreSet).map(Generator.links(_, names, open)).getOrElse(Map.empty)
@@ -364,7 +368,7 @@ object Main:
       val testOutput = inside(root, name, "testOutput", set.config.testOutput)
       val docsOutput = set.config.docsOutput.map(inside(root, name, "docsOutput", _))
       val linked = if name == CoreSet then Map.empty[String, String] else coreLinks
-      SetOutput(output, testOutput, docsOutput, Generator.generate(set, names, open, linked))
+      SetOutput(output, testOutput, docsOutput, Generator.generate(set, names, open, ids, linked))
     }
     val tables = Option.when(Files.isDirectory(snapshots.resolve(TablesFolder))) {
       TableRenderer.generate(snapshots.resolve(TablesFolder), TableNotes.load())

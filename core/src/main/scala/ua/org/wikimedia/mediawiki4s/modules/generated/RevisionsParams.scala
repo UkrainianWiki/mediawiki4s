@@ -7,6 +7,7 @@ import java.time.Instant
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -170,21 +171,22 @@ final class RevisionsParams private (private val underlying: Vector[(String, Par
   /** Start enumeration from the timestamp of the revision with this ID. The revision must exist,
     * but need not belong to this page.
     *
-    * `rvstartid`: integer.
+    * `rvstartid`: integer; a `RevisionId`.
     *
     * May only be used with a single page (mode #2).
     */
-  def startid(value: Long): RevisionsParams =
-    withParam("rvstartid", ParamValue.Single(value.toString))
+  def startid(value: RevisionId): RevisionsParams =
+    withParam("rvstartid", ParamValue.Single(value.value.toString))
 
   /** Stop enumeration at the timestamp of the revision with this ID. The revision must exist, but
     * need not belong to this page.
     *
-    * `rvendid`: integer.
+    * `rvendid`: integer; a `RevisionId`.
     *
     * May only be used with a single page (mode #2).
     */
-  def endid(value: Long): RevisionsParams = withParam("rvendid", ParamValue.Single(value.toString))
+  def endid(value: RevisionId): RevisionsParams =
+    withParam("rvendid", ParamValue.Single(value.value.toString))
 
   /** From which revision timestamp to start enumeration.
     *

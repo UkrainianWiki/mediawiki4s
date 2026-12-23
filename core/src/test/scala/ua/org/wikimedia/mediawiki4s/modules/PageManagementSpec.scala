@@ -185,7 +185,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep missingtitle and nosuchpageid as Other for a move by page id" in {
-    val call = Move(MoveParams("Example two").fromid(7L))
+    val call = Move(MoveParams("Example two").fromid(PageId(7)))
     for code <- Seq("missingtitle", "nosuchpageid") do
       val step = Step.write("action" -> "move", "to" -> "Example two", "fromid" -> "7")(err(code))
       val e = intercept[MoveError.Other](run(call, step))
@@ -256,7 +256,7 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep nosuchpageid as Other for a deletion by page id" in {
-    val call = Delete(DeleteParams().pageid(7L))
+    val call = Delete(DeleteParams().pageid(PageId(7)))
     val step = Step.write("action" -> "delete", "pageid" -> "7")(err("nosuchpageid"))
     intercept[DeleteError.Other](run(call, step)).error should matchPattern {
       case ApiError("nosuchpageid", _, _, _, _) =>
@@ -406,12 +406,12 @@ class PageManagementSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "decode a missing page id and a missing revision id" in {
-    val call = Purge(PurgeParams().pageids(101L))
+    val call = Purge(PurgeParams().pageids(PageId(101)))
     val step = Step.user("action" -> "purge", "pageids" -> "101")(
       json("""{"batchcomplete":true,"purge":[{"pageid":101,"missing":true}]}""")
     )
     runPurge(call, step) shouldBe PurgeResult.Purged(Vector(PurgedPage.MissingId(PageId(101L))))
-    val byRev = Purge(PurgeParams().revids(5001L))
+    val byRev = Purge(PurgeParams().revids(RevisionId(5001)))
     val revStep = Step.user("action" -> "purge", "revids" -> "5001")(
       json("""{"batchcomplete":true,"purge":[{"revid":5001,"missing":true}]}""")
     )

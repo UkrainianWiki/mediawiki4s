@@ -3,16 +3,32 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import TestModules.{action, commentProblems, flat, golden, goldenWithoutHelp, module, param, sample}
+import TestModules.{
+  action,
+  commentProblems,
+  flat,
+  golden,
+  goldenWithoutHelp,
+  module,
+  param,
+  sample,
+  sampleIds
+}
 
 class GeneratorSpec extends AnyFlatSpec with Matchers:
 
   private val open = OpenEnums.load()
   private val names = ModuleNames.parse("")
-  private val g = Generator.generate(sample, names, open)
+  private val g = Generator.generate(sample, names, open, sampleIds, Map.empty)
 
   private def failure(set: SnapshotSet, names: ModuleNames = names): String =
-    (the[GenerationError] thrownBy Generator.generate(set, names, open)).getMessage
+    (the[GenerationError] thrownBy Generator.generate(
+      set,
+      names,
+      open,
+      sampleIds,
+      Map.empty
+    )).getMessage
 
   "generate" should "render every module that is not internal and not a format" in {
     g.main.keySet shouldBe Set(
@@ -59,10 +75,10 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
       Some(HelpEntry("See [[Special:ApiHelp/query+elsewhere|elsewhere]].", Vector.empty))
     )
     val set = sample.copy(help = sample.help + ("query+samples" -> linking))
-    Generator.generate(set, names, open).main("SamplesParams.scala") should
+    Generator.generate(set, names, open, sampleIds, Map.empty).main("SamplesParams.scala") should
       include("/** See `query+elsewhere`.")
     val linked = Map("query+elsewhere" -> "example.core.ElsewhereParams")
-    Generator.generate(set, names, open, linked).main("SamplesParams.scala") should
+    Generator.generate(set, names, open, sampleIds, linked).main("SamplesParams.scala") should
       include("/** See [[example.core.ElsewhereParams]].")
   }
 
@@ -73,7 +89,7 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "render a set without help exactly as before" in {
-    val bare = Generator.generate(sample.copy(help = Map.empty), names, open)
+    val bare = Generator.generate(sample.copy(help = Map.empty), names, open, sampleIds, Map.empty)
     Vector("SamplesParams", "SampleeditParams", "OldlistParams").foreach { name =>
       withClue(name)(bare.main(s"$name.scala") shouldBe goldenWithoutHelp(name))
     }
@@ -86,7 +102,7 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
     flat(g.main("SampleeditParams.scala")) should include(
       "/** The required parameters; the others are set by the methods of the class. * * " +
         "@param text The new text. * @param ids The ids of the samples to edit. */ " +
-        "def apply(text: String, ids: Seq[Long]): SampleeditParams"
+        "def apply(text: String, ids: Seq[RevisionId]): SampleeditParams"
     )
     g.main("SampleeditParams.scala") should not include "Each must exist."
   }
@@ -99,7 +115,7 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "close every comment of every file once, with no opener or terminator inside" in {
-    val bare = Generator.generate(sample.copy(help = Map.empty), names, open)
+    val bare = Generator.generate(sample.copy(help = Map.empty), names, open, sampleIds, Map.empty)
     (g.main ++ g.test ++ bare.main.map((name, text) => s"bare $name" -> text)).foreach {
       (name, text) => withClue(name)(commentProblems(text) shouldBe empty)
     }
@@ -158,8 +174,14 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "give byte-identical output whatever the order of the input" in {
-    Generator.generate(sample.copy(modules = sample.modules.reverse), names, open) shouldBe g
-    Generator.generate(sample, names, open) shouldBe g
+    Generator.generate(
+      sample.copy(modules = sample.modules.reverse),
+      names,
+      open,
+      sampleIds,
+      Map.empty
+    ) shouldBe g
+    Generator.generate(sample, names, open, sampleIds, Map.empty) shouldBe g
   }
 
   it should "carry no timestamp, host, user or absolute path" in {
@@ -190,14 +212,16 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
 
   it should "write nothing for a set with no generated module" in {
     val none = sample.copy(modules = sample.modules.filterNot(ApiModel.isGenerated))
-    Generator.generate(none, names, open) shouldBe
+    Generator.generate(none, names, open, sampleIds, Map.empty) shouldBe
       Generated(Map.empty, Map.empty, Vector.empty, None)
   }
 
   it should "collect the warnings of the modules, each with its module path" in {
     val odd = action("oddaction", param(1, "x", typeName = "quantum"))
     val warnings =
-      Generator.generate(sample.copy(modules = sample.modules :+ odd), names, open).warnings
+      Generator
+        .generate(sample.copy(modules = sample.modules :+ odd), names, open, sampleIds, Map.empty)
+        .warnings
     warnings.size shouldBe 1
     warnings.head should (startWith("oddaction: ") and include("quantum"))
     g.warnings shouldBe empty
@@ -210,7 +234,7 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
         .filterNot(_.deprecated)
         .map(m => m.copy(parameters = m.parameters.map(plain), templated = m.templated.map(plain)))
     )
-    val out = Generator.generate(current, names, open)
+    val out = Generator.generate(current, names, open, sampleIds, Map.empty)
     // An unused @nowarn is itself a warning under -Wunused, fatal with -Werror.
     out.main("SampleRegistry.scala") should not include "nowarn"
     out.test("SampleRegistryExamples.scala") should not include "nowarn"
@@ -233,7 +257,9 @@ class GeneratorSpec extends AnyFlatSpec with Matchers:
             )
           )
       )
-      Generator.generate(set, names, open).test("SampleRegistryExamples.scala")
+      Generator
+        .generate(set, names, open, sampleIds, Map.empty)
+        .test("SampleRegistryExamples.scala")
     // The example of `format` calls its first value that is not deprecated: `old` stays unused.
     examples(Set("old")) should not include "nowarn"
     // With every value deprecated the example calls a deprecated one.

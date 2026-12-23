@@ -6,6 +6,7 @@ import java.time.Instant
 
 import scala.annotation.nowarn
 
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.modules.ParamsExample
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -39,16 +40,16 @@ object SampleRegistryExamples:
     ),
     ParamsExample(
       "query+samples",
-      () => (SamplesParams().title("x").pageid(7L).namespace(Namespace.Main).`type`(SamplesParams.Type.File).limit(7).start(Instant.parse("2026-01-02T03:04:05Z")).`export`().show(SamplesParams.Show.NotMinor).format(SamplesParams.Format.Empty).contentmodel(SamplesParams.Contentmodel.OtherValue).offsetDir(SamplesParams.OffsetDir.Fwd).waitParam("x").user("x").oldkey("x").prop(SamplesParams.Prop.Ids).contentformatSlot("main", SamplesParams.ContentformatSlot.TextXWiki)).toParams,
+      () => (SamplesParams().title("x").pageid(PageId(7)).namespace(Namespace.Main).`type`(SamplesParams.Type.File).limit(7).start(Instant.parse("2026-01-02T03:04:05Z")).`export`().show(SamplesParams.Show.NotMinor).format(SamplesParams.Format.Empty).contentmodel(SamplesParams.Contentmodel.OtherValue).offsetDir(SamplesParams.OffsetDir.Fwd).waitParam("x").user("x").oldkey("x").prop(SamplesParams.Prop.Ids).contentformatSlot("main", SamplesParams.ContentformatSlot.TextXWiki)).toParams,
       () => Vector.empty,
       () => Vector("smtype" -> SamplesParams.Type.values.toVector.map(_.wire), "smshow" -> SamplesParams.Show.values.toVector.map(_.wire), "smformat" -> SamplesParams.Format.values.toVector.map(_.wire), "smcontentmodel" -> SamplesParams.Contentmodel.known.map(_.wire), "smtags" -> SamplesParams.Tags.known.map(_.wire), "smoffset-dir" -> SamplesParams.OffsetDir.values.toVector.map(_.wire), "smprop" -> SamplesParams.Prop.values.toVector.map(_.wire), "smcontentformat-{slot}" -> SamplesParams.ContentformatSlot.known.map(_.wire)),
       () => None
     ),
     ParamsExample(
       "sampleedit",
-      () => (SampleeditParams("x", Seq(7L)).file("example.bin", "application/octet-stream", Array[Byte](1)).password("x").expiry("x").token("x")).toParams,
-      () => (SampleeditParams("x", Seq(7L)).file("example.bin", "application/octet-stream", Array[Byte](1)).password("x").expiry("x").token("x")).toFiles.map(_.name),
+      () => (SampleeditParams("x", Seq(RevisionId(7))).file("example.bin", "application/octet-stream", Array[Byte](1)).password("x").expiry("x").token("x")).toParams,
+      () => (SampleeditParams("x", Seq(RevisionId(7))).file("example.bin", "application/octet-stream", Array[Byte](1)).password("x").expiry("x").token("x")).toFiles.map(_.name),
       () => Vector.empty,
-      () => Some((SampleeditParams("x", Seq(7L)).file("example.bin", "application/octet-stream", Array[Byte](1)).password("x").expiry("x").token("x")).toRequest)
+      () => Some((SampleeditParams("x", Seq(RevisionId(7))).file("example.bin", "application/octet-stream", Array[Byte](1)).password("x").expiry("x").token("x")).toRequest)
     )
   )

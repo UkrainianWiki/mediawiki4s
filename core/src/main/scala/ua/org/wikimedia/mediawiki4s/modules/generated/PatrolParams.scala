@@ -5,6 +5,7 @@ package ua.org.wikimedia.mediawiki4s.modules.generated
 import scala.annotation.varargs
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.{
   ModuleGroup,
   ModuleMeta,
@@ -37,9 +38,10 @@ final class PatrolParams private (private val underlying: Vector[(String, ParamV
 
   /** Revision ID to patrol.
     *
-    * `revid`: integer.
+    * `revid`: integer; a `RevisionId`.
     */
-  def revid(value: Long): PatrolParams = withParam("revid", ParamValue.Single(value.toString))
+  def revid(value: RevisionId): PatrolParams =
+    withParam("revid", ParamValue.Single(value.value.toString))
 
   /** Change tags to apply to the entry in the patrol log.
     *

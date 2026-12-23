@@ -6,7 +6,7 @@ import org.scalatest.BeforeAndAfterAll
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import TestModules.{golden, sample}
+import TestModules.{golden, sample, sampleIds}
 
 /** The generator gives the same result in every default locale. Turkish is the usual trap: there
   * `"I".toLowerCase` is a dotless `ı`. The default locale belongs to the whole JVM, so the build
@@ -40,7 +40,8 @@ class LocaleSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
   }
 
   it should "render the golden set byte for byte in a Turkish locale" in inTurkish {
-    val g = Generator.generate(sample, ModuleNames.parse(""), OpenEnums.load())
+    val g =
+      Generator.generate(sample, ModuleNames.parse(""), OpenEnums.load(), sampleIds, Map.empty)
     val all = g.main ++ g.test
     Vector(
       "SamplesParams",

@@ -139,5 +139,5 @@ class CategoryMembersSpec extends AnyFlatSpec with Matchers:
       "cmnamespace" -> Multi(Seq("0", "14")),
       "cmtype" -> Multi(Seq("page", "subcat"))
     )
-    CategoryMembersParams().pageid(7L).toParams shouldBe Vector("cmpageid" -> Single("7"))
+    CategoryMembersParams().pageid(PageId(7)).toParams shouldBe Vector("cmpageid" -> Single("7"))
   }

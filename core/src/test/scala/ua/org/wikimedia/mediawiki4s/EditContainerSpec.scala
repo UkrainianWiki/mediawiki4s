@@ -65,7 +65,7 @@ class EditContainerSpec extends AnyFlatSpec with Matchers:
     other.pages.save(title, "line B", "s")
     an[EditError.Conflict] should be thrownBy
       wiki.call(
-        Edit(EditParams().title(title).text("line C").baserevid(base.revId.value).nocreate())
+        Edit(EditParams().title(title).text("line C").baserevid(base.revId).nocreate())
       )
   }
 

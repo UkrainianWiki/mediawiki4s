@@ -66,7 +66,7 @@ private[codegen] final class ScalaParam(
 
   /** The type of one value, as a setter takes it. */
   private def valueType: String = (api.kind, enumeration) match
-    case (ParamKind.Integer, _)   => "Long"
+    case (ParamKind.Integer, _)   => api.idKind.fold("Long")(_.modelName)
     case (ParamKind.Namespace, _) => "Namespace"
     case (ParamKind.Limit, _)     => "Int"
     case (ParamKind.Timestamp, _) => "Instant"
@@ -76,21 +76,23 @@ private[codegen] final class ScalaParam(
 
   /** The wire text of one value `x`. */
   private def single(x: String): String = (api.kind, enumeration) match
-    case (ParamKind.Integer | ParamKind.Limit, _) => s"$x.toString"
-    case (ParamKind.Namespace, _)                 => s"$x.value.toString"
-    case (ParamKind.Timestamp, _)                 => s"ParamsSupport.instant($x)"
-    case (_, Some(e)) if e.open                   => s"ParamsSupport.wire($x)"
-    case (_, Some(_))                             => s"$x.wire"
-    case _                                        => x
+    case (ParamKind.Integer, _) if api.idKind.isDefined => s"$x.value.toString"
+    case (ParamKind.Integer | ParamKind.Limit, _)       => s"$x.toString"
+    case (ParamKind.Namespace, _)                       => s"$x.value.toString"
+    case (ParamKind.Timestamp, _)                       => s"ParamsSupport.instant($x)"
+    case (_, Some(e)) if e.open                         => s"ParamsSupport.wire($x)"
+    case (_, Some(_))                                   => s"$x.wire"
+    case _                                              => x
 
   /** The wire texts of the values `xs`. */
   private def multi(xs: String): String = (api.kind, enumeration) match
-    case (ParamKind.Integer, _)   => s"$xs.map(_.toString)"
-    case (ParamKind.Namespace, _) => s"$xs.map(_.value.toString)"
-    case (ParamKind.Timestamp, _) => s"$xs.map(ParamsSupport.instant)"
-    case (_, Some(e)) if e.open   => s"$xs.map(ParamsSupport.wire)"
-    case (_, Some(_))             => s"$xs.map(_.wire)"
-    case _                        => xs
+    case (ParamKind.Integer, _) if api.idKind.isDefined => s"$xs.map(_.value.toString)"
+    case (ParamKind.Integer, _)                         => s"$xs.map(_.toString)"
+    case (ParamKind.Namespace, _)                       => s"$xs.map(_.value.toString)"
+    case (ParamKind.Timestamp, _)                       => s"$xs.map(ParamsSupport.instant)"
+    case (_, Some(e)) if e.open                         => s"$xs.map(ParamsSupport.wire)"
+    case (_, Some(_))                                   => s"$xs.map(_.wire)"
+    case _                                              => xs
 
   private def isMultiSetter: Boolean = api.multi && (api.kind match
     case ParamKind.Limit | ParamKind.Bool | ParamKind.Upload => false
@@ -99,7 +101,14 @@ private[codegen] final class ScalaParam(
   def usesInstant: Boolean = api.kind == ParamKind.Timestamp ||
     (api.kind == ParamKind.Expiry && !isArgument && !api.multi)
 
-  def usesNamespace: Boolean = api.kind == ParamKind.Namespace
+  /** The qualified names of the types of the shared model the setter or argument takes. */
+  def typeImports: Vector[String] =
+    api.idKind.map(ScalaParam.idType).toVector ++
+      Option.when(api.kind == ParamKind.Namespace)(ScalaParam.NamespaceType)
+
+  /** The qualified names of the types the example passes for this parameter. */
+  def sampleImports: Vector[String] =
+    if sampleCall.nonEmpty || sampleArgument.nonEmpty then typeImports else Vector.empty
 
   def usesVarargs: Boolean = !isArgument && isMultiSetter
 
@@ -261,6 +270,9 @@ private[codegen] final class ScalaParam(
     api.default.foreach(d =>
       parts += (if d.isEmpty then "default empty" else s"default ${code(d)}")
     )
+    api.idKind.foreach { k =>
+      parts += (if api.multi then s"each a ${code(k.modelName)}" else s"a ${code(k.modelName)}")
+    }
     if api.sensitive then parts += "sensitive"
     if api.role == ParamRole.FilledBySession then
       parts += "the session supplies it when it is not set"
@@ -323,7 +335,7 @@ private[codegen] final class ScalaParam(
   // The example
 
   private def sampleValue: Option[String] = api.kind match
-    case ParamKind.Integer           => Some("7L")
+    case ParamKind.Integer           => Some(api.idKind.fold("7L")(k => s"${k.modelName}(7)"))
     case ParamKind.Namespace         => Some(ScalaParam.SampleNamespace)
     case ParamKind.Limit             => Some("7")
     case ParamKind.Timestamp         => Some(ScalaParam.SampleInstant)
@@ -362,13 +374,19 @@ private[codegen] object ScalaParam:
   /** The `timestamp` value of an example; its file imports `java.time.Instant`. */
   val SampleInstant: String = "Instant.parse(\"2026-01-02T03:04:05Z\")"
 
-  /** The `namespace` value of an example; its file imports `NamespaceImport`. */
+  /** The `namespace` value of an example; its file imports `NamespaceType`. */
   val SampleNamespace: String = "Namespace.Main"
 
-  /** The import of the type a namespace setter takes (the generator depends on no project of the
+  /** The type a namespace setter takes, qualified (the generator depends on no project of the
     * build, so it names the type as text).
     */
-  val NamespaceImport: String = "import ua.org.wikimedia.mediawiki4s.title.Namespace"
+  val NamespaceType: String = "ua.org.wikimedia.mediawiki4s.title.Namespace"
+
+  /** The package of the shared model's ids. */
+  private val IdPackage = "ua.org.wikimedia.mediawiki4s.id"
+
+  /** The qualified name of the type of an id. */
+  def idType(kind: IdKind): String = s"$IdPackage.${kind.modelName}"
 
   /** Names the bodies of setters and of `apply` use: a template variable may not take one. */
   def bodyNames(cls: String): Set[String] = Set(

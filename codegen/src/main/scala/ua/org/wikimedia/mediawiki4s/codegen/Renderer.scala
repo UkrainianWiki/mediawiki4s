@@ -19,7 +19,8 @@ final case class Rendered(
     warnings: Vector[String],
     exampleEnums: String,
     exampleDeprecated: Boolean,
-    params: Vector[ScalaParam]
+    params: Vector[ScalaParam],
+    exampleImports: Vector[String]
 )
 
 /** The Scala emitter: one `{Module}Params` file from the language-neutral model of one module. */
@@ -39,6 +40,16 @@ object Renderer:
     case several if several.size > WildcardAbove => Some(s"import $pkg.*")
     case several => Some(s"import $pkg.${several.mkString("{", ", ", "}")}")
 
+  /** The imports of these qualified names, one line a package in the order of the packages, each as
+    * [[importOf]] writes it.
+    */
+  def importsOf(qualified: Vector[String]): Vector[String] =
+    qualified.distinct
+      .groupMap(q => q.take(q.lastIndexOf('.')))(q => q.drop(q.lastIndexOf('.') + 1))
+      .toVector
+      .sortBy((pkg, _) => pkg)
+      .flatMap((pkg, names) => importOf(pkg, names.sorted))
+
   /** One `{Module}Params` file, not yet formatted. `example` is the expression of Task 8's
     * examples.
     */
@@ -50,6 +61,17 @@ object Renderer:
       open: OpenEnums
   ): Rendered =
     render(set, pkg, ApiModel.module(module, open), names)
+
+  /** One file, the `integer` parameters `ids` names taking their id types. */
+  def render(
+      set: String,
+      pkg: String,
+      module: SnapshotModule,
+      names: ModuleNames,
+      open: OpenEnums,
+      ids: IdParams
+  ): Rendered =
+    render(set, pkg, ApiModel.module(module, open, ids, None), names)
 
   /** The file of a module whose help links to no class: a link to a module is a code span. */
   def render(set: String, pkg: String, model: ApiModule, names: ModuleNames): Rendered =
@@ -100,7 +122,8 @@ object Renderer:
       model.warnings ++ enums.flatMap(_.warnings),
       if enumValues.isEmpty then "Vector.empty" else enumValues.mkString("Vector(", ", ", ")"),
       model.deprecated || params.exists(_.sampleDeprecated),
-      params
+      params,
+      params.flatMap(_.sampleImports).distinct.sorted
     )
 
   /** Runs `body`; a naming failure (`IllegalArgumentException`) becomes a `GenerationError` that
@@ -183,8 +206,6 @@ object Renderer:
     * the rest each a block of its own.
     */
   private def imports(model: ApiModule, params: Vector[ScalaParam]): String =
-    def group(pkg: String, names: Vector[String]): Vector[String] =
-      Renderer.importOf(pkg, names).toVector
     val api = Vector(
       Option.when(model.group == ApiGroup.Action)("ApiRequest"),
       Option.when(params.exists(_.isUpload))("FilePart"),
@@ -197,9 +218,11 @@ object Renderer:
       Option.when(params.exists(_.usesInstant))("import java.time.Instant"),
       Option.when(params.exists(_.usesVarargs))("import scala.annotation.varargs"),
       Some(
-        (group("ua.org.wikimedia.mediawiki4s.api", api) ++
-          group("ua.org.wikimedia.mediawiki4s.modules", modules) ++
-          Option.when(params.exists(_.usesNamespace))(ScalaParam.NamespaceImport)).mkString("\n")
+        importsOf(
+          api.map(n => s"ua.org.wikimedia.mediawiki4s.api.$n") ++
+            modules.map(n => s"ua.org.wikimedia.mediawiki4s.modules.$n") ++
+            params.flatMap(_.typeImports)
+        ).mkString("\n")
       )
     ).flatten.mkString("\n\n")
 

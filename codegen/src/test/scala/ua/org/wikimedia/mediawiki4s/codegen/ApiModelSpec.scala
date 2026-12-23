@@ -11,6 +11,14 @@ class ApiModelSpec extends AnyFlatSpec with Matchers:
 
   private def model(path: String): ApiModule = ApiModel.module(module(path), open)
 
+  "An id parameter" should "carry the kind id-params.tsv gives it, the others none" in {
+    val ids = IdParams.parse("query+samples\tpageid\tPageId\n")
+    val typed = ApiModel.module(module("query+samples"), open, ids, None).parameters
+    typed.find(_.name == "pageid").flatMap(_.idKind) shouldBe Some(IdKind.Page)
+    typed.filter(_.name != "pageid").flatMap(_.idKind) shouldBe empty
+    model("query+samples").parameters.flatMap(_.idKind) shouldBe empty
+  }
+
   private def p(m: ApiModule, name: String): ApiParam =
     m.allParameters.find(_.name == name).getOrElse(fail(s"no parameter $name"))
 

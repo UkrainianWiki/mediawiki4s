@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.query.GeneratorModule
 import java.nio.file.{Files, Path}
 import java.util.Arrays
 import scala.compiletime.testing.typeCheckErrors
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** What every hand-written binding file shares, so that the bindings read alike. */
@@ -439,7 +439,9 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
       wants("ParseParams")
     typeCheckErrors("Parse.page(Parse.text, \"A\")").head.message should
       include("Required: ua.org.wikimedia.mediawiki4s.query.Fields[N, V]")
-    typeCheckErrors("Compare(CompareParams().fromrev(1L), Compare.diff)").head.message should
+    typeCheckErrors(
+      "Compare(CompareParams().fromrev(RevisionId(1)), Compare.diff)"
+    ).head.message should
       wants("CompareParams")
     typeCheckErrors("Compare.revisions(Compare.diff, 1L, 2L)").head.message should
       include("Required: ua.org.wikimedia.mediawiki4s.query.Fields[N, V]")

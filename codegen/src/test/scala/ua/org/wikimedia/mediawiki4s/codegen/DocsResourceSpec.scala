@@ -3,14 +3,15 @@ package ua.org.wikimedia.mediawiki4s.codegen
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 
-import TestModules.{golden, sample}
+import TestModules.{golden, sample, sampleIds}
 
 class DocsResourceSpec extends AnyFlatSpec with Matchers:
 
   private val open = OpenEnums.load()
   private val names = ModuleNames.parse("")
-  private val g = Generator.generate(sample, names, open)
-  private val bare = Generator.generate(sample.copy(help = Map.empty), names, open)
+  private val g = Generator.generate(sample, names, open, sampleIds, Map.empty)
+  private val bare =
+    Generator.generate(sample.copy(help = Map.empty), names, open, sampleIds, Map.empty)
 
   private def docs(generated: Generated): ujson.Value =
     ujson.read(generated.docs.getOrElse(fail("no docs resource")))
@@ -34,12 +35,21 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
   "render" should "refuse a number a JSON reader cannot hold exactly, Long.MinValue included" in {
     val exact = 1L << 53
     Vector(Long.MinValue, -exact - 1, exact + 1, Long.MaxValue).foreach { n =>
-      val e = the[GenerationError] thrownBy Generator.generate(withMin(n), names, open)
+      val e = the[GenerationError] thrownBy Generator.generate(
+        withMin(n),
+        names,
+        open,
+        sampleIds,
+        Map.empty
+      )
       withClue(n)(e.getMessage should (include("\"limit\"") and include(s"min $n")))
     }
     Vector(-exact, exact).foreach { n =>
       val limit = paramOf(
-        moduleOf(docs(Generator.generate(withMin(n), names, open)), "query+samples"),
+        moduleOf(
+          docs(Generator.generate(withMin(n), names, open, sampleIds, Map.empty)),
+          "query+samples"
+        ),
         "limit"
       )
       limit("min").num shouldBe n.toDouble
@@ -172,6 +182,9 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
     namespace("lowLimit").num shouldBe 50
     namespace("highLimit").num shouldBe 500
     namespace("enum") shouldBe ujson.Null
+    namespace("idType") shouldBe ujson.Null
+    paramOf(samples, "pageid")("idType").str shouldBe "PageId"
+    paramOf(samples, "pageid")("kind").str shouldBe "integer"
     val edit = moduleOf(docs(g), "sampleedit")
     val arguments = edit("parameters").arr.filter(_("role").str == "argument")
     arguments.map(a => a("setter").str -> a("argumentPosition").num.toInt).toVector shouldBe
@@ -195,7 +208,13 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
       )
     val withChars =
       sample.copy(modules = sample.modules.map(m => if m.path == chars.path then chars else m))
-    paramOf(moduleOf(docs(Generator.generate(withChars, names, open)), "query+samples"), "title")(
+    paramOf(
+      moduleOf(
+        docs(Generator.generate(withChars, names, open, sampleIds, Map.empty)),
+        "query+samples"
+      ),
+      "title"
+    )(
       "maxChars"
     ).num shouldBe 100
   }
@@ -205,7 +224,7 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
     val dynamic = sample.copy(modules = sample.modules.map { m =>
       if m.path == "sampleedit" then m.copy(dynamicParameters = true) else m
     })
-    moduleOf(docs(Generator.generate(dynamic, names, open)), "sampleedit")(
+    moduleOf(docs(Generator.generate(dynamic, names, open, sampleIds, Map.empty)), "sampleedit")(
       "dynamicParameters"
     ).bool shouldBe true
   }
@@ -221,7 +240,10 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
         m.copy(parameters = m.parameters.map(_.copy(submoduleParamPrefix = Some("g"))))
       else m
     })
-    paramOf(moduleOf(docs(Generator.generate(prefixed, names, open)), "query"), "list")(
+    paramOf(
+      moduleOf(docs(Generator.generate(prefixed, names, open, sampleIds, Map.empty)), "query"),
+      "list"
+    )(
       "submoduleParamPrefix"
     ).str shouldBe "g"
   }
@@ -288,7 +310,9 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "be the same whatever the order of the input" in {
-    Generator.generate(sample.copy(modules = sample.modules.reverse), names, open).docs shouldBe
+    Generator
+      .generate(sample.copy(modules = sample.modules.reverse), names, open, sampleIds, Map.empty)
+      .docs shouldBe
       g.docs
   }
 
@@ -301,5 +325,5 @@ class DocsResourceSpec extends AnyFlatSpec with Matchers:
 
   it should "not be written for a set without docsOutput" in {
     val none = sample.copy(config = sample.config.copy(docsOutput = None))
-    Generator.generate(none, names, open).docs shouldBe None
+    Generator.generate(none, names, open, sampleIds, Map.empty).docs shouldBe None
   }

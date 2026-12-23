@@ -303,8 +303,8 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
     val singlePage = Seq(
       "rvstart" -> RevisionsParams().start(at),
       "rvend" -> RevisionsParams().end(at),
-      "rvstartid" -> RevisionsParams().startid(1L),
-      "rvendid" -> RevisionsParams().endid(1L),
+      "rvstartid" -> RevisionsParams().startid(RevisionId(1)),
+      "rvendid" -> RevisionsParams().endid(RevisionId(1)),
       "rvuser" -> RevisionsParams().user("ExampleUser"),
       "rvexcludeuser" -> RevisionsParams().excludeuser("ExampleUser")
     )

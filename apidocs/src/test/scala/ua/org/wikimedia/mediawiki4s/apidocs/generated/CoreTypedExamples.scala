@@ -6,6 +6,7 @@ import java.time.Instant
 
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.Wiki
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.modules.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -27,7 +28,10 @@ object CoreTypedExamples:
       "compare",
       0,
       "action=compare&fromrev=1&torev=2",
-      wiki => wiki.call(Compare(Compare.default, CompareParams().fromrev(1L).torev(2L)))
+      wiki =>
+        wiki.call(
+          Compare(Compare.default, CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2)))
+        )
     ),
     (
       "delete",
@@ -52,7 +56,7 @@ object CoreTypedExamples:
               .title("Test")
               .summary("test summary")
               .text("article content")
-              .baserevid(1234567L)
+              .baserevid(RevisionId(1234567))
           )
         )
     ),
@@ -81,8 +85,8 @@ object CoreTypedExamples:
           Edit(
             EditParams()
               .title("Test")
-              .undo(13585L)
-              .undoafter(13579L)
+              .undo(RevisionId(13585))
+              .undoafter(RevisionId(13579))
               .basetimestamp(Instant.parse("2007-08-24T12:34:54Z"))
           )
         )
