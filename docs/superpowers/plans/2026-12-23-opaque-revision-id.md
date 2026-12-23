@@ -2,15 +2,16 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The bots compile under strict equality, and every hand-written public signature that
-holds a MediaWiki revision id holds an `id.RevisionId`, from the records through `core`, the packs
-and the oversight bot, with `RevisionDelete` typed per kind at both ends.
+**Goal:** Every hand-written public signature that holds a MediaWiki revision id holds an
+`id.RevisionId`, from the records through `core`, the packs and the oversight bot, with
+`RevisionDelete` typed per kind at both ends, and a page id compared with a revision id fails to
+compile.
 
-**Architecture:** First the bots take `-language:strictEquality` (main code), so that comparing two
-ids of different kinds, bare or wrapped (`Option(pageId) == Option(revId)`), fails to compile there;
-each id type gets a `CanEqual` given in its companion, which code without strict equality ignores
-for wrapped values. Then `id.RevisionId` joins `id.PageId` in `model` (an opaque type over `Long`),
-its codec a given of `core`'s `json.IdCodecs`, its number a given of `query.IdNumber`. Each layer
+**Architecture:** `id.RevisionId` joins `id.PageId` in `model` (an opaque type over `Long`), its
+codec a given of `core`'s `json.IdCodecs`, its number a given of `query.IdNumber`. Both companions
+get a `CanEqual` given (the equality policy, option 2 of the design): without it two opaque ids over
+`Long` compare with each other (`PageId(1) == RevisionId(1)` compiles, a probe on this branch);
+with it that bare comparison is refused in any caller's code. No compiler option changes. Each layer
 takes the type: records, fields, the engine and the writes, `RevisionDelete`'s new entry points
 (`revisions`, `archived`), the typed snippets, the oversight bot (whose items are keyed by a
 `Kind[Id]` that carries the id type). Generated setters still take numbers: a binding unwraps with
@@ -23,13 +24,15 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
 
 ## Global Constraints
 
-- Owner's decision (2026-12-23): strict equality in the bots first; the library later. Main code
-  only (`Compile`), as `-Wtostring-interpolated` is: the tests compare with `shouldBe`, which strict
-  equality does not check.
+- Owner's decision (2026-12-23): the equality policy is a `CanEqual` given in each id's companion;
+  no `strictEquality` in the bots or the library (its ceremony, a `derives CanEqual` on every enum
+  compared and givens for JDK types, was judged not worth the wrapped comparisons it would catch).
+  A comparison of wrapped ids (`Option(pageId) == Option(revId)`) still compiles: typed signatures
+  and typed test expectations are the guard there.
 - Typed literals only: no entry point keeps a `Long` overload beside the `RevisionId` one; the one
   named exception is `RevisionDelete.apply(params)`, giving `RevisionDeleteResult[Long]`.
 - `RevisionId`'s companion has exactly `apply`, `value`, `unapply`, a `given Ordering` and a
-  `given CanEqual[RevisionId, RevisionId]`; no implicit conversion, no arithmetic. Its upickle
+  `given CanEqual[RevisionId, RevisionId]` (and `PageId`'s gains the same line); no implicit conversion, no arithmetic. Its upickle
   `ReadWriter` is a given of `core`'s `json.IdCodecs`, never in `model`, which depends on no library.
 - The wire is unchanged: a revision id is sent and read as the number it is; a deleted revision is
   sent and answered as its `yyyyMMddHHmmss` timestamp, a form `core` owns.
@@ -42,7 +45,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
   goes into a string as `id.value` (`-Wtostring-interpolated` does not see a bare opaque id).
 - Tests write their expected values typed (`RevisionId(5001)`, `Some(RevisionId(7))`), never
   `5001L`: `shouldBe` compares as `Any`.
-- The bots do not compile between Task 3 and Task 7 (the bindings change under them, as in the
+- The bots do not compile between Task 2 and Task 6 (the bindings change under them, as in the
   `PageId` pull request); each task's test command names the projects that do.
 - Synthetic ids and neutral accounts in fixtures; nothing personal in files or commit messages;
   the private-strings hook is never bypassed. Every commit message ends with the session's two
@@ -52,105 +55,29 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
 ## Review Focus
 
 1. A deleted revision's item in a `revisiondelete` answer, named by its timestamp
-   (`20261201120000`), reads as the `Instant` `2026-12-01T12:00:00Z` (test in Task 5).
+   (`20261201120000`), reads as the `Instant` `2026-12-01T12:00:00Z` (test in Task 4).
 2. A page creation's `parentid` 0 and a new page's `old_revid` 0 read as `None`, a revision id
-   otherwise, through `optionalId[RevisionId]` (Task 3).
+   otherwise, through `optionalId[RevisionId]` (Task 2).
 3. AbuseLog's `revid` of `""` (REL1_43, a reader not allowed to see it) reads as `None`, and a
-   number as `RevisionId` (Task 3).
+   number as `RevisionId` (Task 2).
 4. `wiki.pages.save`'s guard still goes out as `baserevid={number}` from a typed `PageText.revId`
-   (Task 4).
+   (Task 3).
 5. The oversight bot's one checked narrowing, `Kind.refine`, gives `None` for an item of another
    kind, also of another kind over the same id type (`Archive` asked of a `Revision` item); two
-   planned deleted revisions of one second share their one item's outcome, as before (Task 7).
+   planned deleted revisions of one second share their one item's outcome, as before (Task 6).
 
 ---
 
-### Task 1: Strict equality in the bots
-
-**Files:**
-- Modify: `build.sbt` (`botsChecks`: `Compile / scalacOptions` gains `-language:strictEquality`;
-  `Test / scalacOptions -= "-language:strictEquality"`, as the existing line does for
-  `-Wtostring-interpolated`, with the comment that tests compare through `shouldBe`)
-- Modify: `model/.../id/PageId.scala` (`given CanEqual[PageId, PageId] = CanEqual.derived`)
-- Modify: `ext-wikimedia/.../wikimedia/model/` the file of `HiddenLevel` (`derives CanEqual`)
-- Create: `bots/common/src/main/scala/ua/org/wikimedia/mediawiki4s/bots/Equality.scala`
-- Modify: the bots' own types the compiler names (`derives CanEqual` on the enums `Outcome`,
-  `ItemType`, `Part`, `NameLevel`, `Carry`, `ReplanReason`, `CleanKind`, `ApplyChoice`,
-  `UsageProblem`, `HandOffReason`, `RunEvent`, `RunResult` in `bots/oversight`; `Format`,
-  `RedirectSource`, `RedirectStep`, `Reason`, `PageNow`, `cards.Shape`, `cards.Anchor`,
-  `cards.Shaping.SpaceWidth`, `cards.Shaping.Kind` in `bots/popular`; a case class that is
-  compared derives it too), and `import ua.org.wikimedia.mediawiki4s.bots.Equality.given` in the
-  files that compare a type of `Equality`
-- Modify: `docs/superpowers/specs/2026-12-22-opaque-ids-design.md` (the equality paragraph: decided)
-- Modify: `CONTRIBUTING.md` (code style: the bots' main code compiles under strict equality; a type
-  they compare derives `CanEqual`)
-- Test: `core/src/test/scala/ua/org/wikimedia/mediawiki4s/id/PageIdSpec.scala`
-
-**Interfaces:**
-- Produces:
-  ```scala
-  package ua.org.wikimedia.mediawiki4s.bots
-  /** CanEqual for the types the bots compare that cannot derive it themselves. */
-  object Equality:
-    given CanEqual[Instant, Instant]
-    given CanEqual[MonthDay, MonthDay]
-    given CanEqual[Character.UnicodeScript, Character.UnicodeScript]
-    given CanEqual[LogEventsParams.Type, LogEventsParams.Type]   // generated: no derives
-  ```
-  each `= CanEqual.derived`. `PageId`'s and (Task 2) `RevisionId`'s `CanEqual` live in their
-  companions, so they need no import.
-
-- [ ] **Step 1: In `PageIdSpec`, pin what strict equality refuses**
-
-  In a nested object or a second spec file of the same package that starts with
-  `import scala.language.strictEquality`:
-  ```scala
-  "PageId under strict equality" should "compare with a page id only, bare or wrapped" in {
-    typeCheckErrors("PageId(1) == PageId(1)") shouldBe empty
-    typeCheckErrors("Option(PageId(1)) == Option(PageId(1))") shouldBe empty
-    typeCheckErrors("Option(PageId(1)) == Option(1L)") should not be empty
-    typeCheckErrors("Vector(PageId(1)) == Vector(1L)") should not be empty
-  }
-  ```
-
-- [ ] **Step 2: Run it, then turn the bots strict**
-
-  Run: `sbt -Dsbt.color=false "core/testOnly ua.org.wikimedia.mediawiki4s.id.PageIdSpec"`
-  Expected: FAIL on the first line (`PageId` has no `CanEqual`).
-  Then add the option to `botsChecks` and run
-  `sbt -Dsbt.color=false botsCommon/compile botsOversight/compile` and, separately,
-  `botsPopular/compile`.
-  Expected: `botsCommon` compiles; `botsOversight` fails with 95 `cannot be compared` errors (a probe
-  on this branch's base), `botsPopular` with 26.
-
-- [ ] **Step 3: Add the givens and the `derives CanEqual` clauses until the three compile**
-
-  Never by `.toString`, `.ordinal` or `.wire` comparisons, which would hide the types; a pattern
-  match on an enum case also needs the derivation.
-
-- [ ] **Step 4: Run** `sbt -Dsbt.color=false "core/testOnly *PageIdSpec" extWikimedia/test botsCommon/test botsOversight/test botsPopular/test`; expected: pass.
-
-- [ ] **Step 5: Amend the design and CONTRIBUTING.md**
-
-  In the design's "Equality refuses only a bare comparison" paragraph, replace "Whether to add
-  `strictEquality` … is decided before the `RevisionId` pull request" with the decision and its
-  grounds: strict equality in the bots' main code (owner, 2026-12-23), the library later; each id's
-  companion has a `CanEqual` given; without strict equality the givens refuse only a bare
-  comparison (`Option(pageId) == Option(revId)` still compiles, a probe on this branch), under it
-  every mix in `Option` and the collections is refused, while `Set(pageId).contains(revId)` still
-  compiles (a generic method, not `==`); the generated enums derive nothing until the generator
-  does (step 2 or the library's own strict equality), so the bots give `LogEventsParams.Type` a
-  given in `bots.Equality`.
-
-- [ ] **Step 6: Commit** (`The bots compile under strict equality`)
-
-### Task 2: `id.RevisionId`
+### Task 1: `id.RevisionId`, and `CanEqual` in the id companions
 
 **Files:**
 - Create: `model/src/main/scala/ua/org/wikimedia/mediawiki4s/id/RevisionId.scala`
+- Modify: `model/.../id/PageId.scala` (`given CanEqual[PageId, PageId] = CanEqual.derived`; the
+  scaladoc says a page id compares with a page id only)
 - Modify: `core/.../json/IdCodecs.scala` (a revision id as its number), `core/.../query/IdNumber.scala`
   (`given IdNumber[RevisionId] = _.value`)
 - Create: `core/src/test/scala/ua/org/wikimedia/mediawiki4s/id/RevisionIdSpec.scala`
+- Modify: `docs/superpowers/specs/2026-12-22-opaque-ids-design.md` (the equality paragraph: decided)
 
 **Interfaces:**
 - Produces:
@@ -163,6 +90,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
     def unapply(id: RevisionId): Some[Long]
     given Ordering[RevisionId]                       // Ordering.Long
     given CanEqual[RevisionId, RevisionId]           // CanEqual.derived
+  // PageId gains: given CanEqual[PageId, PageId]
   // core: json.IdCodecs
   given ReadWriter[RevisionId]                       // readwriter[Long].bimap
   // core: query.IdNumber
@@ -185,18 +113,39 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
     typeCheckErrors("val n: Long = RevisionId(5)") should not be empty
     typeCheckErrors("val r: RevisionId = 5L") should not be empty
     typeCheckErrors("val r: RevisionId = PageId(5)") should not be empty
+  }
+  it should "compare with a revision id, and not with a page id or a number" in {
+    typeCheckErrors("RevisionId(1) == RevisionId(1)") shouldBe empty
     typeCheckErrors("RevisionId(1) == PageId(1)") should not be empty
+    typeCheckErrors("PageId(1) != RevisionId(1)") should not be empty
+    typeCheckErrors("RevisionId(1) == 1L") should not be empty
   }
   ```
-  and, beside Task 1's strict-equality test (same file and import), `Option(RevisionId(1)) ==
-  Option(PageId(1))` not empty and `Option(RevisionId(1)) == Option(RevisionId(1))` empty.
 
 - [ ] **Step 2: Run** `sbt -Dsbt.color=false "core/testOnly ua.org.wikimedia.mediawiki4s.id.*"`; expected: compile error, `RevisionId` not found.
-- [ ] **Step 3: Create `RevisionId.scala`, add the two givens in `core`**
-- [ ] **Step 4: Run the same command**; expected: pass.
-- [ ] **Step 5: Commit** (`id.RevisionId, its codec in json.IdCodecs`)
+- [ ] **Step 3: Create `RevisionId.scala` without its `CanEqual` given, add the two givens in `core`, and run the same command**; expected: FAIL in "compare with a revision id…": the two mixed comparisons compile (neither side has a `CanEqual`, as the probe showed). This is the check that the givens are what refuse them.
+- [ ] **Step 4: Add the `CanEqual` givens to both companions, run the same command, then the projects that compare page ids**
 
-### Task 3: The records and the fields read revision ids
+  Run: `sbt -Dsbt.color=false "core/testOnly ua.org.wikimedia.mediawiki4s.id.*" core/Test/compile pageviews/test dumps/test botsPopular/test botsOversight/test`
+  Expected: pass; every comparison of two page ids still compiles.
+
+- [ ] **Step 5: Amend the design**
+
+  In the design's "Equality refuses only a bare comparison" paragraph, replace "Whether to add
+  `strictEquality` … is decided before the `RevisionId` pull request" with the decision and its
+  grounds: a `CanEqual` given in each id's companion (owner, 2026-12-23); without it two opaque ids
+  over `Long` compare (`PageId(1) == RevisionId(1)` compiled in a probe), with it a bare comparison
+  of two kinds, or with a number, is refused in any caller's code; wrapped comparisons
+  (`Option(pageId) == Option(revId)`, collections) still compile and compare the numbers.
+  `strictEquality` would refuse those too; it was probed on the bots (95 places in the oversight
+  bot and 26 in the popular bot, from about 30 types: their own enums, `PageId`, a pack enum, JDK
+  types and a generated enum) and not adopted for its ceremony. Scala's own work on that ceremony
+  (SIP-67, pattern matching on enum cases without `CanEqual`, experimental since Scala 3.8,
+  https://www.scala-lang.org/news/3.8/) may make it cheaper later.
+
+- [ ] **Step 6: Commit** (`id.RevisionId, its codec in json.IdCodecs; CanEqual in the id companions`)
+
+### Task 2: The records and the fields read revision ids
 
 **Files:**
 - Modify: `model/.../record/RevisionRecord.scala` (`revId: RevisionId`, `parentId:
@@ -217,7 +166,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
 
 **Interfaces:**
 - Consumes: `RevisionId`, its `ReadWriter` (import `IdCodecs.given` where `required[RevisionId]`
-  needs a reader) and `IdNumber[RevisionId]` (Task 2).
+  needs a reader) and `IdNumber[RevisionId]` (Task 1).
 - Produces: the row fields `revid: RevisionId`, `parentid: Option[RevisionId]` (Revisions,
   UserContribs), `lastrevid: Option[RevisionId]` (Info), `revid`/`old_revid: Option[RevisionId]`
   (RecentChanges), `revid: Option[RevisionId]` (LogEvents, Parse, AbuseLog),
@@ -248,7 +197,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
 - [ ] **Step 5: Run** `sbt -Dsbt.color=false core/test extWikibase/test extWikimedia/test apidocs/test`; expected: pass (`TypedBindingsSpec`, `BindingsOracleSpec` and the oracle's offline specs included).
 - [ ] **Step 6: Commit** (`The records and fields read RevisionId`)
 
-### Task 4: The engine, the page conveniences and the writes hold `RevisionId`
+### Task 3: The engine, the page conveniences and the writes hold `RevisionId`
 
 **Files:**
 - Modify: `core/.../query/PageSet.scala` (`RevIds(values: Seq[RevisionId])`), `QueryBuilder.scala`
@@ -266,7 +215,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
   `EditSpec`, `PurgeSpec`, `CompareSpec`, the adapters' specs in `integrations/` that read revision ids
 
 **Interfaces:**
-- Consumes: Tasks 2 and 3.
+- Consumes: Tasks 1 and 2.
 - Produces: `QueryBuilder.revIds(ids: Seq[RevisionId])`; `PageText(pageId, title, revId:
   RevisionId, timestamp, content)`; `PageRevision(pageId, title, revId: RevisionId, timestamp)`;
   `EditResult.Saved(pageId, title, oldRevId: Option[RevisionId], newRevId: RevisionId, timestamp,
@@ -293,7 +242,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
 - [ ] **Step 5: Run** `sbt -Dsbt.color=false core/test extWikibase/test extWikimedia/test integrations/test examples/test cli/test`; expected: pass (`DocSnippetsSpec` included). Smoke is checked by CI's `smoke` job; `smoke/` compiles against the published artifacts, so run it locally as CLAUDE.md shows if the local publish is quick, else rely on CI and say so in the pull request.
 - [ ] **Step 6: Commit** (`The engine, page conveniences and writes hold RevisionId`)
 
-### Task 5: `RevisionDelete` typed per kind
+### Task 4: `RevisionDelete` typed per kind
 
 **Files:**
 - Modify: `core/.../model/RevisionDeleteResult.scala` (generic over the id), `core/.../modules/RevisionDelete.scala`
@@ -302,7 +251,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
   exists, its items named by synthetic timestamps)
 
 **Interfaces:**
-- Consumes: `RevisionId` (Task 2).
+- Consumes: `RevisionId` (Task 1).
 - Produces:
   ```scala
   final case class RevDelItem[+Id](id: Id, ok: Boolean, errors: Vector[String],
@@ -350,7 +299,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
 - [ ] **Step 4: Run** `sbt -Dsbt.color=false "core/testOnly *RevisionDeleteSpec *BindingStyleSpec *TypedBindingsSpec" apidocs/test`; expected: pass (`BindingStyleSpec`: no default arguments; `TypedBindings` needs no entry, the write keeps its `apply` form).
 - [ ] **Step 5: Commit** (`RevisionDelete typed per kind: revisions and archived`)
 
-### Task 6: Typed snippets write `RevisionId`
+### Task 5: Typed snippets write `RevisionId`
 
 **Files:**
 - Modify: `apidocs/.../TypedSnippet.scala` (`pageSetCall` for `revids`)
@@ -360,7 +309,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
   it if a core example sends `revids`)
 
 **Interfaces:**
-- Consumes: `QueryBuilder.revIds(Seq[RevisionId])` (Task 4).
+- Consumes: `QueryBuilder.revIds(Seq[RevisionId])` (Task 3).
 - Produces: for `revids=7`, `.revIds(Seq(RevisionId(7)))` with the import
   `ua.org.wikimedia.mediawiki4s.id.RevisionId`.
 
@@ -378,7 +327,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
 - [ ] **Step 4: Run** `sbt -Dsbt.color=false apidocsGen/run apidocs/test cli/test`, then `git status --short apidocs/src/test`; expected: pass; the generated file committed if it changed.
 - [ ] **Step 5: Commit** (`Typed snippets write RevisionId`)
 
-### Task 7: The oversight bot holds `RevisionId`; items keyed by `Kind[Id]`
+### Task 6: The oversight bot holds `RevisionId`; items keyed by `Kind[Id]`
 
 **Files:**
 - Modify (`bots/oversight/src/main/scala/.../bots/oversight/`): `Model.scala` (below),
@@ -398,7 +347,7 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
   `KindSpec`
 
 **Interfaces:**
-- Consumes: Tasks 2 to 5.
+- Consumes: Tasks 1 to 4.
 - Produces (in `Model.scala`, replacing `ItemType`):
   ```scala
   enum Kind[Id]:
@@ -406,7 +355,6 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
     case Archive extends Kind[RevisionId]
     case Logging extends Kind[Long]            // LogId in its pull request
   object Kind:
-    given CanEqual[Kind[?], Kind[?]] = CanEqual.derived
     /** The item as one of `kind`, when it is one: the one checked narrowing. */
     def refine[Id](kind: Kind[Id], item: ItemRef[?]): Option[ItemRef[Id]]
   final case class ItemKey[Id](kind: Kind[Id], id: Id)
@@ -443,13 +391,13 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
   and in `WikiPortsSpec` (the writer's archive suppression): two planned deleted revisions of one
   second, sent as one timestamp, both get the outcome of its one answer item.
 
-- [ ] **Step 2: Run** `sbt -Dsbt.color=false "botsOversight/testOnly *KindSpec"`; expected: compile failure (no `Kind`; the bot does not compile against Tasks 3 to 5 yet either).
+- [ ] **Step 2: Run** `sbt -Dsbt.color=false "botsOversight/testOnly *KindSpec"`; expected: compile failure (no `Kind`; the bot does not compile against Tasks 2 to 4 yet either).
 - [ ] **Step 3: Change the model, the ports, the engine and the adapters as above; `FakeSite` follows the ports**
 - [ ] **Step 4: Update the specs' literals and expectations to `RevisionId` and `Kind`**
 - [ ] **Step 5: Run** `sbt -Dsbt.color=false botsCommon/test botsOversight/test botsPopular/test`; expected: pass (`OversightContainerSpec` cancels without the containers).
 - [ ] **Step 6: Commit** (`The oversight bot holds RevisionId; items keyed by Kind`)
 
-### Task 8: Documents and the whole build
+### Task 7: Documents and the whole build
 
 **Files:**
 - Modify: `docs/superpowers/specs/2026-11-30-api-client-architecture-design.md` (the contract's
@@ -458,8 +406,8 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
 - Modify: `docs/compatibility.md` (the id line names `RevisionId` beside `PageId`;
   `RevisionDelete.apply` keeps `Long` ids by design)
 - Modify: `CLAUDE.md` (`id` holds `PageId` and `RevisionId`; the bindings paragraph: `RevisionDelete`'s
-  `revisions` and `archived`, the generic result; `botsCommon` lists `Equality`; the bots compile
-  under strict equality), `bots/README.md` only if it names an item's id type
+  `revisions` and `archived`, the generic result; layering 10: each id compares with its own kind
+  only), `bots/README.md` only if it names an item's id type
 
 - [ ] **Step 1: Write the document changes**
 - [ ] **Step 2: Run the whole build as CI does**
@@ -469,6 +417,6 @@ amended by `docs/superpowers/specs/2026-12-23-json-free-model-design.md` (codecs
   `git grep -n -E "revId: Long|revIds: Seq\[Long\]|parentId: Option\[Long\]|optionalId\[Long\]\(\"(revid|parentid|lastrevid|old_revid)\""`
   outside `*/generated/*` gives nothing.
 
-- [ ] **Step 3: Commit** (`Documents: RevisionId and strict equality in the bots`), push the branch,
-  open the pull request (title `RevisionId: an opaque revision id; strict equality in the bots`),
+- [ ] **Step 3: Commit** (`Documents: RevisionId`), push the branch,
+  open the pull request (title `RevisionId: an opaque revision id across the library and the bots`),
   report its checks; do not merge.
