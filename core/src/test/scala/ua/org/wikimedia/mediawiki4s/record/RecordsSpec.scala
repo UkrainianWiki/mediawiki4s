@@ -26,18 +26,78 @@ class RecordsSpec extends AnyFlatSpec with Matchers:
     s"""{"revid":501,"parentid":500,"timestamp":"2026-01-02T03:04:05Z","user":"ExampleUser","userid":1001,"comment":"fix","size":42,"sha1":"$hex","minor":true"""
 
   "Contributor.from" should "tell the five kinds apart" in {
-    from(Some("ExampleUser"), Some(UserId(1001)), false, false, false, false) shouldBe
+    from(
+      Some("ExampleUser"),
+      Some(UserId(1001)),
+      unregistered = false,
+      hidden = false,
+      anonymous = false,
+      temporary = false
+    ) shouldBe
       Some(Contributor.Named(UserId(1001), "ExampleUser"))
-    from(Some("~2026-12345-6"), Some(UserId(2002)), false, false, false, true) shouldBe
+    from(
+      Some("~2026-12345-6"),
+      Some(UserId(2002)),
+      unregistered = false,
+      hidden = false,
+      anonymous = false,
+      temporary = true
+    ) shouldBe
       Some(Contributor.Temporary(UserId(2002), "~2026-12345-6"))
-    from(Some("192.0.2.1"), None, true, false, true, false) shouldBe
+    from(
+      Some("192.0.2.1"),
+      None,
+      unregistered = true,
+      hidden = false,
+      anonymous = true,
+      temporary = false
+    ) shouldBe
       Some(Contributor.Ip("192.0.2.1"))
-    from(Some("ExampleUser"), None, true, false, false, false) shouldBe
+    from(
+      Some("ExampleUser"),
+      None,
+      unregistered = true,
+      hidden = false,
+      anonymous = false,
+      temporary = false
+    ) shouldBe
       Some(Contributor.Unregistered("ExampleUser"))
-    from(Some("ExampleUser"), Some(UserId(1001)), false, true, false, false) shouldBe
+    from(
+      Some("ExampleUser"),
+      Some(UserId(1001)),
+      unregistered = false,
+      hidden = true,
+      anonymous = false,
+      temporary = false
+    ) shouldBe
       Some(Contributor.Hidden)
-    from(Some("ExampleUser"), None, false, false, false, false) shouldBe None
-    from(None, None, false, false, false, false) shouldBe None
+    from(
+      Some("ExampleUser"),
+      None,
+      unregistered = false,
+      hidden = false,
+      anonymous = false,
+      temporary = false
+    ) shouldBe None
+    from(
+      None,
+      None,
+      unregistered = false,
+      hidden = false,
+      anonymous = false,
+      temporary = false
+    ) shouldBe None
+  }
+
+  it should "keep the name of a temporary account the source reports as unregistered" in {
+    from(
+      Some("~2025-1"),
+      None,
+      unregistered = true,
+      hidden = false,
+      anonymous = false,
+      temporary = true
+    ) shouldBe Some(Contributor.Unregistered("~2025-1"))
   }
 
   "AccountRecord" should "not take a global id as the local one" in {

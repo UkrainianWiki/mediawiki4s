@@ -1,7 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.id
 
 /** A user's id on one wiki (MediaWiki's `user_id`); not the id of the CentralAuth global account
-  * ([[GlobalUserId]]). It is never 0, which MediaWiki sends for no account. An opaque type over
+  * ([[GlobalUserId]]). It is never 0, which MediaWiki sends for no account; the exception is
+  * `model.UserLookup.MissingId`, which echoes the number a caller asked for. An opaque type over
   * `Long`: the compiler tells it from any other number and refuses one for the other, while the
   * program holds it as a plain `long`, so it costs nothing. It compares with a user id only: `==`
   * with another id or a plain number does not compile. It is sent and read as the number it is

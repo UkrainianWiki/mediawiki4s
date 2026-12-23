@@ -515,7 +515,7 @@ object Credentials:
 
 trait Session[F[_]]:
   def login(credentials: Credentials): F[UserInfo]   // fails on a failed login, never stays anonymous
-  def userInfo: F[UserInfo]                          // name, id (Option[UserId], none for anonymous), groups, rights
+  def userInfo: F[UserInfo]                          // name, id (Option[UserId], none for anonymous), groups, rights (incl. apihighlimits)
   def token(tokenType: String): F[String]            // cached; refetched once on badtoken
   def logout: F[Unit]
   def clientLogin(account: Credentials.Account)(
