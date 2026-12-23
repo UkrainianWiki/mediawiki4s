@@ -1,6 +1,8 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-/** Why a database dump could not be read. The messages name files, statuses and tables only. */
+/** Why a database dump could not be read. The messages name files, statuses, tables and columns
+  * only.
+  */
 sealed abstract class DumpError(message: String) extends RuntimeException(message)
 
 object DumpError:
@@ -14,3 +16,17 @@ object DumpError:
 
   /** The file does not read as the table's dump. */
   final case class Damaged(what: String) extends DumpError(s"damaged dump: $what")
+
+  /** The run does not list the table (this wiki, or this run, has none), or it lists the table but
+    * had not finished it when its status was read.
+    */
+  final case class NoTable(table: String, run: String)
+      extends DumpError(s"no table $table in the run $run")
+
+  /** The table's dump has no such column: its schema is older or newer than the library's. */
+  final case class NoColumn(table: String, column: String)
+      extends DumpError(s"the $table table has no column $column")
+
+  /** A downloaded file is not the one its run describes: it has another size or checksum. */
+  final case class Mismatch(file: String)
+      extends DumpError(s"$file is not the file its run describes: another size or checksum")
