@@ -9,6 +9,7 @@ import scala.util.Try
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.generated.QueryParams
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** How a snippet is written.
   *
@@ -321,8 +322,10 @@ object Snippet:
 
   // The plan of a snippet
 
-  /** One expression of an argument or of a setter's argument, and whether it needs `Instant`. */
-  private final case class Value(text: String, instant: Boolean)
+  /** One expression of an argument or of a setter's argument, and the imports it needs (`Instant`,
+    * `Namespace`).
+    */
+  private final case class Value(text: String, imports: Set[String])
 
   private enum Call:
     case Setter(name: String, args: Vector[Value], help: Option[DocText])
@@ -402,7 +405,7 @@ object Snippet:
       values <- if doc.multi then manyOf(cls, doc, wire) else one(cls, doc, wire).map(Vector(_))
     yield
       if doc.multi then
-        Value(values.map(_.text).mkString("Seq(", ", ", ")"), values.exists(_.instant))
+        Value(values.map(_.text).mkString("Seq(", ", ", ")"), values.flatMap(_.imports).toSet)
       else values.head
 
   private def call(cls: String, owner: Owner, wire: String, value: ParamValue): Call =
@@ -413,7 +416,7 @@ object Snippet:
 
   private def setter(cls: String, found: Found, value: ParamValue): Option[Call] =
     val doc = found.doc
-    val variables = found.variables.map(v => Value(literal(v), instant = false))
+    val variables = found.variables.map(v => Value(literal(v), Set.empty))
     def named(name: String, args: Vector[Value]) =
       Call.Setter(name, variables ++ args, doc.description)
     for
@@ -454,17 +457,21 @@ object Snippet:
     * be sent as it is.
     */
   private def one(cls: String, doc: ParamDoc, wire: String): Option[Value] =
-    def plain(text: String) = Value(text, instant = false)
+    def plain(text: String) = Value(text, Set.empty)
     doc.kind match
       case ParamKind.Text(_) | ParamKind.Expiry => Some(plain(literal(wire)))
       case ParamKind.Integer                    =>
         wire.toLongOption.filter(_.toString == wire).map(n => plain(s"${n}L"))
-      case ParamKind.Namespace | ParamKind.Limit =>
+      case ParamKind.Namespace =>
+        wire.toIntOption
+          .filter(_.toString == wire)
+          .map(n => Value(namespaceText(Namespace(n)), Set(NamespaceImport)))
+      case ParamKind.Limit =>
         wire.toIntOption.filter(_.toString == wire).map(n => plain(n.toString))
       case ParamKind.Timestamp =>
         Try(Instant.parse(wire)).toOption
           .filter(ParamsSupport.instant(_) == wire)
-          .map(_ => Value(s"Instant.parse(${literal(wire)})", instant = true))
+          .map(_ => Value(s"Instant.parse(${literal(wire)})", Set(classOf[Instant].getName)))
       case ParamKind.Enumeration =>
         doc.enumeration.flatMap { e =>
           e.values
@@ -488,13 +495,13 @@ object Snippet:
       case m if !PreludePackages(m.packageName) => s"${m.packageName}.${m.className}"
     }
 
-  /** The imports the segments' values need: `Instant`, `ParamValue`. */
+  /** The imports the segments' values need: `Instant`, `Namespace`, `ParamValue`. */
   private def valueImports(segments: Vector[Segment]): Vector[String] =
     val typed = segments.collect { case t: Segment.Typed => t }
-    val instant = typed.exists(t =>
-      t.args.exists(_.instant) || t.calls.exists {
-        case Call.Setter(_, args, _) => args.exists(_.instant)
-        case _: Call.Fallback        => false
+    val values = typed.flatMap(t =>
+      t.args ++ t.calls.flatMap {
+        case Call.Setter(_, args, _) => args
+        case _: Call.Fallback        => Vector.empty
       }
     )
     val paramValue = segments.exists {
@@ -505,8 +512,22 @@ object Snippet:
           case _: Call.Setter   => false
         }
     }
-    Option.when(instant)(classOf[Instant].getName).toVector ++
-      Option.when(paramValue)(classOf[ParamValue].getName)
+    values.flatMap(_.imports).distinct ++ Option.when(paramValue)(classOf[ParamValue].getName)
+
+  /** The import of the type a namespace setter takes. */
+  private val NamespaceImport: String = s"${Namespace.getClass.getPackageName}.Namespace"
+
+  /** A namespace as code: a core namespace's constant (`Namespace.UserTalk`, its canonical name
+    * with each word capitalised and the spaces dropped; `Namespace.Main` for 0), any other
+    * `Namespace(n)`.
+    */
+  private[apidocs] def namespaceText(ns: Namespace): String =
+    if ns == Namespace.Main then "Namespace.Main"
+    else
+      Namespace.CanonicalNames
+        .get(ns)
+        .map(name => s"Namespace.${name.split(" ").map(_.capitalize).mkString}")
+        .getOrElse(s"Namespace(${ns.value})")
 
   // Writing
 

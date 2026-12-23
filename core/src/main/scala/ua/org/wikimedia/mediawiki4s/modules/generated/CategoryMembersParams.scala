@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** List all pages in a given category.
   *
@@ -60,8 +61,8 @@ final class CategoryMembersParams private (private val underlying: Vector[(Strin
     * `cmnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): CategoryMembersParams =
-    withParam("cmnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): CategoryMembersParams =
+    withParam("cmnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `cmnamespace` = `*`: every value. */
   def namespaceAll(): CategoryMembersParams = withParam("cmnamespace", ParamValue.Single("*"))

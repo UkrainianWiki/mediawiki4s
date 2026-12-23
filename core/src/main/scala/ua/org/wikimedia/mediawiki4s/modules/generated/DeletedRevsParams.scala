@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** List deleted revisions.
   *
@@ -115,8 +116,8 @@ final class DeletedRevsParams private (private val underlying: Vector[(String, P
     *
     * Mode: 3
     */
-  def namespace(value: Int): DeletedRevsParams =
-    withParam("drnamespace", ParamValue.Single(value.toString))
+  def namespace(value: Namespace): DeletedRevsParams =
+    withParam("drnamespace", ParamValue.Single(value.value.toString))
 
   /** Only list revisions tagged with this tag.
     *

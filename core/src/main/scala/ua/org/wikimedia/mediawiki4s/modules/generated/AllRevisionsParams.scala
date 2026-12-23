@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** List all revisions.
   *
@@ -169,8 +170,8 @@ final class AllRevisionsParams private (private val underlying: Vector[(String, 
     * `arvnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): AllRevisionsParams =
-    withParam("arvnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): AllRevisionsParams =
+    withParam("arvnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `arvnamespace` = `*`: every value. */
   def namespaceAll(): AllRevisionsParams = withParam("arvnamespace", ParamValue.Single("*"))

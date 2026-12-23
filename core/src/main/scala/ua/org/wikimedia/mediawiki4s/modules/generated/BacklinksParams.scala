@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Find all pages that link to the given page.
   *
@@ -58,8 +59,8 @@ final class BacklinksParams private (private val underlying: Vector[(String, Par
     * `blnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): BacklinksParams =
-    withParam("blnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): BacklinksParams =
+    withParam("blnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `blnamespace` = `*`: every value. */
   def namespaceAll(): BacklinksParams = withParam("blnamespace", ParamValue.Single("*"))

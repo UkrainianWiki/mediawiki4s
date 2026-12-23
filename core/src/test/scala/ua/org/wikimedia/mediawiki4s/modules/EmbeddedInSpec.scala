@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class EmbeddedInSpec extends AnyFlatSpec with Matchers:
 
@@ -31,7 +32,7 @@ class EmbeddedInSpec extends AnyFlatSpec with Matchers:
   "EmbeddedInParams" should "yield prefixed wire names" in {
     EmbeddedInParams()
       .title("Template:Example")
-      .namespace(0, 6)
+      .namespace(Namespace.Main, Namespace.File)
       .limit(10)
       .filterredir(EmbeddedInParams.Filterredir.Nonredirects)
       .toParams

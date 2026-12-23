@@ -46,7 +46,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
 
   it should "list the subpages of a page by prefix and namespace" in {
     val pages = one(
-      AllPages(AllPagesParams().prefix("Example page/").namespace(2)),
+      AllPages(AllPagesParams().prefix("Example page/").namespace(Namespace.User)),
       "action" -> "query",
       "list" -> "allpages",
       "apprefix" -> "Example page/",

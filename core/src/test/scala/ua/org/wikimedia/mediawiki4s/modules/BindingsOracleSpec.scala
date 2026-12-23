@@ -37,7 +37,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
         CategoryMembersParams()
           .title("Category:Example")
           .limit(10)
-          .namespace(0, 14)
+          .namespace(Namespace.Main, Namespace.Category)
           .`type`(
             CategoryMembersParams.Type.Page,
             CategoryMembersParams.Type.Subcat,
@@ -178,7 +178,12 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     check(categoryInfoCall, "query", "categoryinfo") shouldBe empty
 
     val linkModules = Seq(
-      Links(LinksParams().limit(2).namespace(0, 1).dir(LinksParams.Dir.Descending)),
+      Links(
+        LinksParams()
+          .limit(2)
+          .namespace(Namespace.Main, Namespace.Talk)
+          .dir(LinksParams.Dir.Descending)
+      ),
       Templates(),
       Images(),
       Categories(
@@ -235,7 +240,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       .from("A")
       .to("Z")
       .prefix("Example")
-      .namespace(2)
+      .namespace(Namespace.User)
       .filterredir(AllPagesParams.Filterredir.Nonredirects)
       .filterlanglinks(AllPagesParams.Filterlanglinks.Withoutlanglinks)
       .minsize(1L)
@@ -250,14 +255,14 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       .from("A")
       .to("Z")
       .prefix("Example")
-      .namespace(2)
+      .namespace(Namespace.User)
       .limit(5)
       .dir(AllRedirectsParams.Dir.Descending)
     val allRedirectFields =
       AllRedirects.ids ++ AllRedirects.title ++ AllRedirects.fragment ++ AllRedirects.interwiki
     val everyBacklinks = BacklinksParams()
       .pageid(1L)
-      .namespace(0, 1)
+      .namespace(Namespace.Main, Namespace.Talk)
       .dir(BacklinksParams.Dir.Descending)
       .filterredir(BacklinksParams.Filterredir.Redirects)
       .limit(5)
@@ -435,7 +440,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       AllRevisions(
         Revisions.ids,
         AllRevisionsParams()
-          .namespace(0, 2)
+          .namespace(Namespace.Main, Namespace.User)
           .start(start)
           .dir(AllRevisionsParams.Dir.Newer)
           .excludeuser("ExampleBot")
@@ -463,7 +468,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       CategoryMembersParams()
         .title("Category:Example")
         .limit(10)
-        .namespace(0, 14)
+        .namespace(Namespace.Main, Namespace.Category)
         .`type`(CategoryMembersParams.Type.Page)
     ).generatorParams
     ParamInfoOracle.generatorViolations(
@@ -474,7 +479,9 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     val flagship = wiki.query
       .generator(
-        CategoryMembers(CategoryMembersParams().title("Category:Example").namespace(6).limitMax())
+        CategoryMembers(
+          CategoryMembersParams().title("Category:Example").namespace(Namespace.File).limitMax()
+        )
       )
       .prop(Info(Info.default ++ Info.url ++ Info.protection ++ Info.talkid ++ Info.displaytitle))
       .prop(Revisions(Revisions.ids ++ Revisions.timestamp ++ Revisions.content))
@@ -505,7 +512,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       EmbeddedIn(
         EmbeddedInParams()
           .title("Template:Example")
-          .namespace(0, 6)
+          .namespace(Namespace.Main, Namespace.File)
           .limit(10)
           .filterredir(EmbeddedInParams.Filterredir.Nonredirects)
       ).request.continued(c("eicontinue")),

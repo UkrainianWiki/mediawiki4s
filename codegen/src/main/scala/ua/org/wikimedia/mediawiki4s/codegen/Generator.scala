@@ -153,7 +153,14 @@ object Generator:
         "import java.time.Instant"
       ),
       Option.when(deprecated)(NoWarnImport),
-      Some("import ua.org.wikimedia.mediawiki4s.modules.ParamsExample"),
+      Some(
+        ("import ua.org.wikimedia.mediawiki4s.modules.ParamsExample" +:
+          Option
+            .when(rendered.exists(_.output.example.contains(ScalaParam.SampleNamespace)))(
+              ScalaParam.NamespaceImport
+            )
+            .toVector).mkString("\n")
+      ),
       Some(
         s"/** One example per module of the set ${ScalaText.comment(config.name)}, in path order: its " +
           "class built with every setter\n  * called once, the wire values of its enums and its request.\n  */\n" +

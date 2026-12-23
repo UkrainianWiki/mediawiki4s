@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Find all pages that transclude the given pages.
   *
@@ -43,8 +44,8 @@ final class TranscludedInParams private (private val underlying: Vector[(String,
     * `tinamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): TranscludedInParams =
-    withParam("tinamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): TranscludedInParams =
+    withParam("tinamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `tinamespace` = `*`: every value. */
   def namespaceAll(): TranscludedInParams = withParam("tinamespace", ParamValue.Single("*"))

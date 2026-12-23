@@ -139,7 +139,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   it should "use the default selection without a prop when it sends the recorded default" in {
     call("action=query&list=recentchanges") shouldBe "wiki.pager(RecentChanges()).all"
     call("action=query&list=recentchanges&rcnamespace=0") shouldBe
-      "wiki.pager(RecentChanges(RecentChanges.default, RecentChangesParams().namespace(0))).all"
+      "wiki.pager(RecentChanges(RecentChanges.default, RecentChangesParams().namespace(Namespace.Main))).all"
     typed("action=query&prop=revisions&titles=X") shouldBe Left(
       NotTyped.NoDefault("query+revisions")
     )
@@ -161,7 +161,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   it should "write the generator form of a selection binding, which sends no prop" in {
     call("action=query&generator=recentchanges&grcnamespace=0&prop=info") should
       include(
-        ".generator(RecentChanges(RecentChanges.default, RecentChangesParams().namespace(0)))"
+        ".generator(RecentChanges(RecentChanges.default, RecentChangesParams().namespace(Namespace.Main)))"
       )
     typed("action=query&generator=recentchanges&grcprop=title&prop=info") shouldBe
       Left(NotTyped.Changed("query+recentchanges", "grcprop"))

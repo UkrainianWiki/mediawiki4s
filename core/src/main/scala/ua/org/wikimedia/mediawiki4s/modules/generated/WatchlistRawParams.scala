@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Get all pages on the current user's watchlist.
   *
@@ -43,8 +44,8 @@ final class WatchlistRawParams private (private val underlying: Vector[(String, 
     * `wrnamespace`: namespace, multi-value; at most 50 values (500 with `apihighlimits`).
     */
   @varargs
-  def namespace(values: Int*): WatchlistRawParams =
-    withParam("wrnamespace", ParamValue.Multi(values.map(_.toString)))
+  def namespace(values: Namespace*): WatchlistRawParams =
+    withParam("wrnamespace", ParamValue.Multi(values.map(_.value.toString)))
 
   /** `wrnamespace` = `*`: every value. */
   def namespaceAll(): WatchlistRawParams = withParam("wrnamespace", ParamValue.Single("*"))

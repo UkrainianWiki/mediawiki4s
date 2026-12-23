@@ -73,13 +73,12 @@ object WbGetEntities:
     "pageid" *: "ns" *: "title" *: "lastrevid" *: "modified" *: EmptyTuple,
     PageId *: Namespace *: String *: RevisionId *: Instant *: EmptyTuple
   ] =
-    required[PageId]("pageid", Gate.anyOf("info")) ++ required[Namespace](
-      "ns",
-      Gate.anyOf("info")
-    ) ++
-      required[String]("title", Gate.anyOf("info")) ++
-      required[RevisionId]("lastrevid", Gate.anyOf("info")) ++
-      required[Instant]("modified", Gate.anyOf("info"))
+    val gate = Gate.anyOf("info")
+    required[PageId]("pageid", gate) ++
+      required[Namespace]("ns", gate) ++
+      required[String]("title", gate) ++
+      required[RevisionId]("lastrevid", gate) ++
+      required[Instant]("modified", gate)
 
   /** `props=labels`: the labels by language, each `{"language", "value"}`; `None` for an entity
     * type without labels (a lexeme's serializer writes `lemmas` instead).

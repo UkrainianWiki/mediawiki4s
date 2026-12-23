@@ -712,7 +712,7 @@ class WikimediaBindingsSpec extends AnyFlatSpec with Matchers:
         everyUse,
         GlobalUsageParams()
           .limit(2)
-          .namespace(0, 4)
+          .namespace(Namespace.Main, Namespace.Project)
           .site("enwiki")
           .filterlocal()
       ).params

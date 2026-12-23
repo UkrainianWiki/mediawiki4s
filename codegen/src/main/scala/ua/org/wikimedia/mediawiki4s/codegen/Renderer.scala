@@ -198,7 +198,8 @@ object Renderer:
       Option.when(params.exists(_.usesVarargs))("import scala.annotation.varargs"),
       Some(
         (group("ua.org.wikimedia.mediawiki4s.api", api) ++
-          group("ua.org.wikimedia.mediawiki4s.modules", modules)).mkString("\n")
+          group("ua.org.wikimedia.mediawiki4s.modules", modules) ++
+          Option.when(params.exists(_.usesNamespace))(ScalaParam.NamespaceImport)).mkString("\n")
       )
     ).flatten.mkString("\n\n")
 

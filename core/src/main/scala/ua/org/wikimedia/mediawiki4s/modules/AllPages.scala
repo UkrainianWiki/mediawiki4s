@@ -14,7 +14,8 @@ export generated.AllPagesParams
   *
   * The pages of one namespace (the main namespace unless the params set `apnamespace`) in title
   * order. The subpages of a page are its prefix in its namespace, without the namespace's name:
-  * `AllPages(AllPagesParams().prefix("Example page/").namespace(2))` lists `User:Example page/…`.
+  * `AllPages(AllPagesParams().prefix("Example page/").namespace(Namespace.User))` lists
+  * `User:Example page/…`.
   *
   * One value is a `list=allpages` call for `wiki.pager` and the page set of `wiki.query.generator`.
   * As a generator it cannot resolve redirects: MediaWiki refuses `generator=allpages` with

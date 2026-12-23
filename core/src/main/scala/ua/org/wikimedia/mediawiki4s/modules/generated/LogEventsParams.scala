@@ -14,6 +14,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Get events from logs.
   *
@@ -100,8 +101,8 @@ final class LogEventsParams private (private val underlying: Vector[(String, Par
     *
     * `lenamespace`: namespace.
     */
-  def namespace(value: Int): LogEventsParams =
-    withParam("lenamespace", ParamValue.Single(value.toString))
+  def namespace(value: Namespace): LogEventsParams =
+    withParam("lenamespace", ParamValue.Single(value.value.toString))
 
   /** Filter entries that start with this prefix.
     *

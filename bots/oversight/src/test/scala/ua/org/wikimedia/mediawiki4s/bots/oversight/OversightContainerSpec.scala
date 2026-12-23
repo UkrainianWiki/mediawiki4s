@@ -14,6 +14,7 @@ import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.client4.{Backend, DefaultSyncBackend}
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.{ApiError, Container, Wiki}
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, OpenSite, Site, Sites}
@@ -209,7 +210,7 @@ class OversightContainerSpec extends AnyFlatSpec with Matchers:
           AllDeletedRevisions(
             Revisions.ids ++ Revisions.texthidden ++ Revisions.userhidden ++ Revisions.suppressed,
             AllDeletedRevisionsParams()
-              .namespace(0)
+              .namespace(Namespace.Main)
               .from(c)
               .to(c)
           )

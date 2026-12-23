@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** Enumerate all links that point to a given namespace.
   *
@@ -83,8 +84,8 @@ final class AllLinksParams private (private val underlying: Vector[(String, Para
     *
     * `alnamespace`: namespace; default `0`.
     */
-  def namespace(value: Int): AllLinksParams =
-    withParam("alnamespace", ParamValue.Single(value.toString))
+  def namespace(value: Namespace): AllLinksParams =
+    withParam("alnamespace", ParamValue.Single(value.value.toString))
 
   /** How many total items to return.
     *

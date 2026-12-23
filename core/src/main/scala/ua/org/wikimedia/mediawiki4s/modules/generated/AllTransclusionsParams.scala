@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   ParamsSupport,
   WireValue
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** List all transclusions (pages embedded using {{x}}), including non-existing.
   *
@@ -85,8 +86,8 @@ final class AllTransclusionsParams private (private val underlying: Vector[(Stri
     *
     * `atnamespace`: namespace; default `10`.
     */
-  def namespace(value: Int): AllTransclusionsParams =
-    withParam("atnamespace", ParamValue.Single(value.toString))
+  def namespace(value: Namespace): AllTransclusionsParams =
+    withParam("atnamespace", ParamValue.Single(value.value.toString))
 
   /** How many total items to return.
     *
