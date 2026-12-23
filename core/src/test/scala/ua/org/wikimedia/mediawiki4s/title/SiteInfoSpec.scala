@@ -10,15 +10,14 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
 
   private def fx(): String = Fixtures.load("/siteinfo", "site")
   private def query(): ujson.Obj = ujson.read(fx())("query").obj
-  private def site: SiteInfo = SiteInfo.fromJson(query())
+  private def site: SiteInfo = modules.SiteInfo.read(query())
 
-  "SiteInfo.fromJson" should "read the general section" in {
+  "SiteInfo.read" should "read the general section" in {
     (site.general.sitename, site.general.server, site.general.wikiid) shouldBe
       ("Example Wiki", Some("https://example.org"), Some("examplewiki"))
     site.general.caseRule shouldBe Namespace.Case.CaseSensitive
     site.general.lang shouldBe "uk"
     site.general.mediaWikiVersion.get should be >= ((1, 43))
-    site.general.raw("sitename").str shouldBe "Example Wiki"
     site.general.maxuploadsize shouldBe Some(5368709120L)
   }
 
@@ -45,44 +44,44 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
 
   it should "leave a section that was not requested empty, and need general" in {
     val g = ujson.Obj("general" -> query()("general"))
-    val only = SiteInfo.fromJson(g)
+    val only = modules.SiteInfo.read(g)
     only.namespaces shouldBe empty
     only.namespaceAliases shouldBe empty
     only.interwikiMap shouldBe empty
     only.extensions shouldBe empty
-    a[NoSuchElementException] should be thrownBy SiteInfo.fromJson(ujson.Obj())
+    a[NoSuchElementException] should be thrownBy modules.SiteInfo.read(ujson.Obj())
   }
 
   it should "read an unknown case value as first-letter and a missing local flag as false" in {
     val q = query()
     q("namespaces")("0")("case") = "something-new"
     q("interwikimap").arr.foreach(_.obj.remove("local"))
-    SiteInfo.fromJson(q).namespaces.find(_.id == 0).map(_.caseRule) shouldBe
+    modules.SiteInfo.read(q).namespaces.find(_.id == 0).map(_.caseRule) shouldBe
       Some(Namespace.Case.FirstLetter)
-    SiteInfo.fromJson(q).interwikiMap.exists(_.local) shouldBe false
+    modules.SiteInfo.read(q).interwikiMap.exists(_.local) shouldBe false
   }
 
   it should "name the section and the entry that failed" in {
     val q = query()
     q("namespaces")("6").obj.remove("name")
-    val e1 = the[IllegalArgumentException] thrownBy SiteInfo.fromJson(q)
+    val e1 = the[IllegalArgumentException] thrownBy modules.SiteInfo.read(q)
     e1.getMessage should (include("namespaces") and include("6"))
 
     val q2 = query()
     q2("interwikimap").arr(1).obj.remove("url")
-    val e2 = the[IllegalArgumentException] thrownBy SiteInfo.fromJson(q2)
+    val e2 = the[IllegalArgumentException] thrownBy modules.SiteInfo.read(q2)
     e2.getMessage should (include("interwikimap") and include("commons"))
 
     val q3 = query()
     q3("namespacealiases").arr(0).obj.remove("alias")
-    (the[IllegalArgumentException] thrownBy SiteInfo.fromJson(q3)).getMessage should
+    (the[IllegalArgumentException] thrownBy modules.SiteInfo.read(q3)).getMessage should
       include("namespacealiases")
   }
 
   it should "read an extension without a name" in {
     val q = query()
     q("extensions").arr(0).obj.remove("name")
-    SiteInfo.fromJson(q).extensions should have size 5
+    modules.SiteInfo.read(q).extensions should have size 5
   }
 
   it should "read every extension's type as a plain string" in {
@@ -92,14 +91,14 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
   it should "name the extension whose type is not a string" in {
     val q = query()
     q("extensions").arr(0)("type") = 7
-    (the[IllegalArgumentException] thrownBy SiteInfo.fromJson(q)).getMessage should
+    (the[IllegalArgumentException] thrownBy modules.SiteInfo.read(q)).getMessage should
       (include("extensions") and include("PagedTiffHandler") and include("type"))
   }
 
   it should "name the extension whose type is missing" in {
     val q = query()
     q("extensions").arr(0).obj.remove("type")
-    (the[IllegalArgumentException] thrownBy SiteInfo.fromJson(q)).getMessage should
+    (the[IllegalArgumentException] thrownBy modules.SiteInfo.read(q)).getMessage should
       (include("extensions") and include("PagedTiffHandler") and include("type"))
   }
 

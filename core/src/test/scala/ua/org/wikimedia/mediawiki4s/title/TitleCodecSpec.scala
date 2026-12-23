@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.title
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.modules
 import ua.org.wikimedia.mediawiki4s.testkit.*
 
 class TitleCodecSpec extends AnyFlatSpec with Matchers:
@@ -24,8 +25,7 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
       scriptpath = None,
       wikiid = None,
       maxuploadsize = None,
-      minuploadchunksize = None,
-      raw = ujson.Obj()
+      minuploadchunksize = None
     ),
     Vector(
       ns(-1, "Спеціальна", Some("Special"), FirstLetter),
@@ -183,7 +183,8 @@ class TitleCodecSpec extends AnyFlatSpec with Matchers:
   }
 
   "TitleCodec" should "be built from a recorded site" in {
-    val recorded = SiteInfo.fromJson(ujson.read(Fixtures.load("/siteinfo", "site"))("query").obj)
+    val recorded =
+      modules.SiteInfo.read(ujson.read(Fixtures.load("/siteinfo", "site"))("query").obj)
     val c = TitleCodec(recorded)
     // Alias "Image" -> namespace 6, local name "Файл"; case-sensitive, so the lower case stays.
     c.normalize("image:example.jpg") shouldBe Right("Файл:example.jpg")

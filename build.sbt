@@ -39,16 +39,16 @@ lazy val integrationSettings = Seq(
   }
 )
 
-// The shared model (packages title and record): depends on upickle alone, never on sttp, so that
-// dump and database modules can use it without core.
+// The shared model (packages id, title and record): depends on no library, JSON included, so that
+// dump and database modules and the tables can use it without core (its codecs are core's
+// json.IdCodecs).
 lazy val model = project
   .in(file("model"))
   .settings(
     compatSettings,
     styleChecks,
     name := "mediawiki4s-model",
-    description := "Shared data model of mediawiki4s: titles, namespaces and page, revision, file and account records, without HTTP",
-    libraryDependencies += "com.lihaoyi" %% "upickle" % "4.4.1"
+    description := "Shared data model of mediawiki4s: ids, titles, namespaces and page, revision, file and account records, without HTTP or JSON"
   )
 
 // Tables: a row described once as typed columns, written as a text table, TSV, wikitext, HTML, CSV
@@ -140,6 +140,8 @@ lazy val core = project
     libraryDependencies ++= Seq(
       "com.softwaremill.sttp.client4" %% "core" % SttpVersion,
       "com.softwaremill.sttp.client4" %% "upickle" % SttpVersion,
+      // core reads and writes JSON itself (the models' readers, json.IdCodecs), not only through sttp
+      "com.lihaoyi" %% "upickle" % "4.4.1",
       "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
     )
   )
