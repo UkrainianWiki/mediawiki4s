@@ -78,7 +78,8 @@ class RankerSpec extends AnyFlatSpec with Matchers:
   private val Redirected: Map[Long, Vector[RedirectPage]] =
     Map(
       7002L -> Vector(RedirectPage(PageId(7003), "Merged into 7002")),
-      7101L -> Vector(RedirectPage(PageId(7103), "Retargeted from 7101 to 7102"))
+      7101L -> Vector(RedirectPage(PageId(7103), "Retargeted from 7101 to 7102")),
+      7301L -> Vector(RedirectPage(PageId(7303), "Retargeted from 7302 to 7301"))
     )
 
   private def tally(views: (Long, Long)*): Tally =
@@ -229,6 +230,20 @@ class RankerSpec extends AnyFlatSpec with Matchers:
     val ranking = Ranker(tally(7101L -> 200, 7102L -> 70, 7103L -> 60), wiki)
       .rank(Selection.AtLeast(100))
     titles(ranking) shouldBe Vector("Article 7101" -> 200, "Article 7102" -> 130)
+  }
+
+  it should "ask about a listed redirect the wiki gives to an article that reaches the last place" in {
+    // The list leads 7303 to 7302, below the last place; prop=redirects lists it under 7301, and
+    // the wiki asked about it agrees.
+    val wiki = Wiki(
+      Map(7303L -> "Article 7302"),
+      Map.empty,
+      7303L -> PageNow.Redirect(Some(article(7301)))
+    )
+    val ranking = Ranker(tally(7301L -> 200, 7302L -> 70, 7303L -> 60), wiki)
+      .rank(Selection.AtLeast(150))
+    titles(ranking) shouldBe Vector("Article 7301" -> 260)
+    wiki.asked.get should contain(7303L)
   }
 
   it should "not look up pages far below the last place" in {

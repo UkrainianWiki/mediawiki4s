@@ -45,12 +45,16 @@ final class Ranker(tally: Tally, directory: PageDirectory):
     ): Ranking =
       val articles = merged(joined ++ known, current, redirects)
       val floor = lastViews(selection, articles.map(_.ranked))
-      // The listed redirects counted toward an article that reaches the last place, which the
-      // wiki has not been asked about: a change the list missed (a suppressed deletion is in no
-      // log a reader sees) could only add views to an article, so asking about these is enough.
-      val unasked = articles
-        .filter(article => floor.forall(article.ranked.views.total >= _))
-        .flatMap(_.ids)
+      // The listed redirects counted toward an article that reaches the last place, or that the
+      // wiki's own list of an article's redirects puts under one (where the list leads them
+      // elsewhere, their views went there), which the wiki has not been asked about: a change the
+      // list missed (a suppressed deletion is in no log a reader sees) could only add views to an
+      // article, so asking about these is enough.
+      val reaching = articles.filter(article => floor.forall(article.ranked.views.total >= _))
+      val unasked = reaching
+        .flatMap(article =>
+          article.ids ++ redirects.getOrElse(article.ranked.article.pageId, Vector.empty)
+        )
         .filter(id => joined.contains(id) && !known.contains(id))
         .distinct
       val next =
