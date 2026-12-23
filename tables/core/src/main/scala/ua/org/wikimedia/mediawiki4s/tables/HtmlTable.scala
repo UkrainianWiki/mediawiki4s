@@ -37,7 +37,7 @@ final case class HtmlTable(options: HtmlTable.Options) extends TableFormat:
         out.flush()
 
   private def cell(cell: Cell): String = cell match
-    case Cell.PageLink(title, label) =>
+    case Cell.PageLink(_, title, label) =>
       val text = HtmlTable.escaped(Plain.text(cell))
       options.pageBase.fold(text)(base =>
         s"""<a href="${HtmlTable.escaped(base + HtmlTable.address(title))}">$text</a>"""

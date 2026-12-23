@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.tables
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class WikiTableSpec extends AnyFlatSpec with Matchers:
 
@@ -55,20 +56,36 @@ class WikiTableSpec extends AnyFlatSpec with Matchers:
       include("! Readers' views&#33;&#33;")
   }
 
-  it should "write a markup column as given and link a namespaced title with a colon" in {
+  it should "write a markup column as given" in {
     val withMarkup = Columns[Row](
       Column.markup[Row]("Gallery", row => Cell.Whole(row.readers))(row =>
         s"[[${row.title}|${row.readers}]]"
       ),
-      Column.page("Page")(_ => "Category:Example")
+      Column.page("Page")(_.title)
     )
     WikiTable(WikiTable.Options.Default).text(withMarkup, Vector(Row(1, "G", 12, ""))) should
-      include("| [[G|12]] || [[:Category:Example]]")
+      include("| [[G|12]] || [[G]]")
+  }
+
+  it should "put a colon before the title of a file or a category only" in {
+    final case class Link(namespace: Int, title: String)
+    val links = Columns[Link](Column.pageIn[Link]("P")(_.namespace, _.title))
+    def written(link: Link) =
+      WikiTable(WikiTable.Options.Default).text(links, Vector(link)).linesIterator.toVector(3)
+    written(Link(Namespace.Main, "Star Wars: Episode IV")) shouldBe "| [[Star Wars: Episode IV]]"
+    written(Link(Namespace.Template, "Template:Example")) shouldBe "| [[Template:Example]]"
+    written(Link(Namespace.Category, "Category:Example")) shouldBe "| [[:Category:Example]]"
+    written(Link(Namespace.File, "Файл:Example.jpg")) shouldBe "| [[:Файл:Example.jpg]]"
+    WikiTable(WikiTable.Options.Default)
+      .text(Columns[String](Column.page("P")(identity)), Vector("Star Wars: Episode IV")) should
+      include("| [[Star Wars: Episode IV]]")
   }
 
   it should "write a link's label by the plain rules" in {
     val labelled = Columns[Row](
-      Column.cell[Row]("Page", Align.Left)(row => Cell.PageLink(row.title, Some(Cell.Text("a|b"))))
+      Column.cell[Row]("Page", Align.Left)(row =>
+        Cell.PageLink(Namespace.Main, row.title, Some(Cell.Text("a|b")))
+      )
     )
     WikiTable(WikiTable.Options.Default).text(labelled, Vector(Row(1, "One", 1, ""))) should
       include("| [[One|a&#124;b]]")

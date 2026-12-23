@@ -92,6 +92,12 @@ class RunSpec extends AnyFlatSpec with Matchers:
       "1\tOne\t1\t100\t30\t70\t157"
   }
 
+  it should "link a title with a colon as the wiki's editors write it" in {
+    val row = Ranked(Article(PageId(3), "Star Wars: Episode IV"), Views(5, 5), None)
+    Render.list(Vector(row), Format.Wiki, Labels.English, MobileFlag.Default) should
+      include("| 1 || [[Star Wars: Episode IV]] || {{formatnum:10}}")
+  }
+
   it should "flag by the cut-offs it is given" in {
     val ranking = report(165).ranking
     val wide = Render.list(ranking.rows, Format.Text, Labels.English, MobileFlag(0, 100))

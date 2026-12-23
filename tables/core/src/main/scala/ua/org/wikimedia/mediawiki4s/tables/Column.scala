@@ -1,5 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.tables
 
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
 /** One column of a table of rows of type `R`.
   *
   * @param header
@@ -56,9 +58,13 @@ object Column:
   def optionalDecimal[R](header: String)(get: R => Option[BigDecimal]): Column[R] =
     plain(header, Align.Right)(row => get(row).fold(Cell.Empty)(Cell.Decimal(_)))
 
-  /** A column of links to wiki pages, by title. */
+  /** A column of links to pages of the main namespace, by title. */
   def page[R](header: String)(title: R => String): Column[R] =
-    plain(header, Align.Left)(row => Cell.PageLink(title(row), None))
+    pageIn(header)(_ => Namespace.Main, title)
+
+  /** A column of links to wiki pages of any namespace, by namespace id and prefixed title. */
+  def pageIn[R](header: String)(namespace: R => Int, title: R => String): Column[R] =
+    plain(header, Align.Left)(row => Cell.PageLink(namespace(row), title(row), None))
 
   /** A column of any cells, aligned as given. */
   def cell[R](header: String, align: Align)(get: R => Cell): Column[R] = plain(header, align)(get)

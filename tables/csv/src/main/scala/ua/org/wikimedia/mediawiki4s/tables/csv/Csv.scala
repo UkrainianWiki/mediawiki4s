@@ -73,9 +73,9 @@ object Csv:
   private val LineInMessage = "line (\\d+)".r
 
   private def isNumber(cell: Cell): Boolean = cell match
-    case Cell.Whole(_) | Cell.Decimal(_) => true
-    case Cell.PageLink(_, Some(label))   => isNumber(label)
-    case _                               => false
+    case Cell.Whole(_) | Cell.Decimal(_)  => true
+    case Cell.PageLink(_, _, Some(label)) => isNumber(label)
+    case _                                => false
 
   /** What `use` makes of a CSV's records, or why it cannot be read, naming `file`: the first record
     * left after comments (and, as `options` say, lines of blanks and commas only) is the header, a

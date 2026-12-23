@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.tables
 
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class ColumnsSpec extends AnyFlatSpec with Matchers:
 
@@ -35,7 +36,7 @@ class ColumnsSpec extends AnyFlatSpec with Matchers:
 
   "Plain" should "write each cell's text" in {
     Plain.text(Cell.Decimal(BigDecimal("1E+3"))) shouldBe "1000"
-    Plain.text(Cell.PageLink("Example Page", Some(Cell.Whole(12)))) shouldBe "12"
-    Plain.text(Cell.PageLink("Example Page", None)) shouldBe "Example Page"
+    Plain.text(Cell.PageLink(Namespace.Main, "Example Page", Some(Cell.Whole(12)))) shouldBe "12"
+    Plain.text(Cell.PageLink(Namespace.Main, "Example Page", None)) shouldBe "Example Page"
     Plain.oneLine("a\tb\r\nc") shouldBe "a b  c"
   }

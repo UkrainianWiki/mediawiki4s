@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.tables
 
 import java.io.Writer
 
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+
 /** A wikitext table: `{| class="…"`, an optional caption, a header row, a `|-` and a line per row,
   * `|}`.
   *
@@ -9,9 +11,11 @@ import java.io.Writer
   * `&#124;` (not `{{!}}`, which the preprocessor turns back into a `|` before the table is parsed),
   * and a text that holds markup anywhere ([[WikiTable.Markup]]) is wrapped in `<nowiki>`, every `<`
   * inside it as `&lt;` so nothing closes it early; a header's `!` is written as `&#33;`. A markup
-  * column's wikitext is written exactly as given. A link's title gets a leading `:` when it holds a
-  * `:`, so a category or a file is linked, not added or shown; a title no page can have (holding
-  * one of `[]{}|<>` or a control character) is written as a plain text, not as a link.
+  * column's wikitext is written exactly as given. A link to a category or a file gets a leading
+  * `:`, so the page is linked, not put in the category or shown as an image (a title of another
+  * namespace never needs one: no page there has a title the wiki reads as a category, a file or
+  * another wiki); a title no page can have (holding one of `[]{}|<>` or a control character) is
+  * written as a plain text, not as a link.
   */
 final case class WikiTable(options: WikiTable.Options) extends TableFormat:
 
@@ -59,10 +63,10 @@ object WikiTable:
   private def line(out: Writer, text: String): Unit = out.write(text.stripTrailing + LineEnd)
 
   private def cell(cell: Cell, formatnum: Boolean): String = cell match
-    case Cell.Whole(_) | Cell.Decimal(_) if formatnum => s"{{formatnum:${Plain.text(cell)}}}"
-    case Cell.PageLink(title, _) if !linkable(title)  => plain(title)
-    case Cell.PageLink(title, label)                  =>
-      val target = if title.contains(':') then ":" + title else title
+    case Cell.Whole(_) | Cell.Decimal(_) if formatnum   => s"{{formatnum:${Plain.text(cell)}}}"
+    case Cell.PageLink(_, title, _) if !linkable(title) => plain(title)
+    case Cell.PageLink(namespace, title, label)         =>
+      val target = if Colon(namespace) then ":" + title else title
       label.fold(s"[[$target]]")(text => s"[[$target|${plain(Plain.text(text))}]]")
     case other => plain(Plain.text(other))
 
@@ -70,6 +74,9 @@ object WikiTable:
     * one would not be a link and could change the table; `#` is left in, as a link's section.
     */
   private val NotInTitles = "[]{}|<>".toSet
+
+  /** The namespaces whose links take a leading `:`. */
+  private val Colon = Set(Namespace.Category, Namespace.File)
 
   private def linkable(title: String): Boolean =
     title.nonEmpty && !title.exists(c => NotInTitles(c) || c.isControl)

@@ -9,11 +9,11 @@ private[json] object JsonCell:
 
   /** The cell's JSON. */
   def text(cell: Cell): String = cell match
-    case Cell.Text(value)            => ujson.write(ujson.Str(value))
-    case Cell.Whole(value)           => value.toString
-    case Cell.Decimal(value)         => value.bigDecimal.toPlainString
-    case Cell.Empty                  => "null"
-    case Cell.PageLink(title, label) => label.fold(ujson.write(ujson.Str(title)))(text)
+    case Cell.Text(value)               => ujson.write(ujson.Str(value))
+    case Cell.Whole(value)              => value.toString
+    case Cell.Decimal(value)            => value.bigDecimal.toPlainString
+    case Cell.Empty                     => "null"
+    case Cell.PageLink(_, title, label) => label.fold(ujson.write(ujson.Str(title)))(text)
 
   /** The row as one compact object keyed by the headers, in order; a markup column gives its plain
     * form.

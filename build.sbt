@@ -56,6 +56,7 @@ lazy val model = project
 // JSON are modules of their own, so a tool takes FastCSV or ujson only with the format it uses.
 lazy val tablesCore = project
   .in(file("tables/core"))
+  .dependsOn(model)
   .settings(
     compatSettings,
     styleChecks,

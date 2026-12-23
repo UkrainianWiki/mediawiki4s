@@ -17,11 +17,12 @@ enum Cell:
   /** No value. */
   case Empty
 
-  /** A link to a wiki page: `[[title]]` or `[[title|label]]` in wikitext, a link in HTML when the
-    * writer knows the wiki's page address, and elsewhere the label when there is one (so a count
-    * stays a number in JSON and CSV), else the title.
+  /** A link to a wiki page, its title as the wiki gives it (with its namespace's prefix) and the
+    * namespace's id (`title.Namespace`): `[[title]]` or `[[title|label]]` in wikitext, a link in
+    * HTML when the writer knows the wiki's page address, and elsewhere the label when there is one
+    * (so a count stays a number in JSON and CSV), else the title.
     */
-  case PageLink(title: String, label: Option[Cell])
+  case PageLink(namespace: Int, title: String, label: Option[Cell])
 
 /** Which side of its column a cell keeps in a text table. */
 enum Align:
