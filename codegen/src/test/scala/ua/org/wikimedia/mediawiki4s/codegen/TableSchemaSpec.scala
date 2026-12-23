@@ -35,7 +35,10 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val root = temp.create("tables")
     Files.createDirectory(root.resolve("schemas"))
     Files.createDirectory(root.resolve("created"))
-    Files.writeString(root.resolve("published.tsv"), "ex_links\txxwiki\t20261201\texlinkstable\n")
+    Files.writeString(
+      root.resolve("published.tsv"),
+      "ex_links\txxwiki\t20261201\texlinkstable\tcurrent\n"
+    )
     Files.writeString(root.resolve("schemas/core.json"), schema)
     Files.writeString(root.resolve("created/ex_links.sql"), created)
     root
@@ -149,6 +152,13 @@ class TableSchemaSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll:
     val other = TableNotes.parse(s"$Names\ngone\tGoneTable", Columns, "")
     refusal(check(other, folder(Schema, Created))) should
       (include("table-names.tsv") and include("gone"))
+  }
+
+  it should "refuse two tables whose class names are one file, whatever their case" in {
+    for other <- Seq("ExLinksTable", "ExlinksTable") do
+      val notes = TableNotes.parse(s"$Names\nexl_inks\t$other", Columns, "")
+      refusal(check(notes, folder(Schema, Created))) should
+        (include("table-names.tsv") and include("ex_links and exl_inks") and include(other))
   }
 
   it should "refuse a kind or a none value that does not suit the column's type" in {

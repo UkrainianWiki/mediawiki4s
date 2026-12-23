@@ -54,22 +54,30 @@ object TableCrawl:
     *
     * @param job
     *   what the run's status calls the job that writes the table
+    * @param kept
+    *   whether the newest runs lack the table, which is then kept from an earlier one
     */
   private[codegen] final case class Published(
       table: String,
       wiki: String,
       run: String,
-      job: String
+      job: String,
+      kept: Boolean
   ):
-    def line: String = s"$table\t$wiki\t$run\t$job"
+    def line: String =
+      s"$table\t$wiki\t$run\t$job\t${if kept then Published.Kept else Published.Current}"
     def address: Uri = DumpsSite.addPath(wiki, run, s"${filePrefix(wiki, run)}$table$FileSuffix")
 
   private[codegen] object Published:
-    val Fields: Int = 4
+    val Fields: Int = 5
+
+    /** The last field: whether the newest runs have the table. */
+    val Current: String = "current"
+    val Kept: String = "kept"
     val Head: String =
       "# The tables of the wikis' database dumps, each with the wiki and the run its CREATE " +
         "TABLE in created/ is from and the name of its job in the run's dumpstatus.json: table, " +
-        "wiki, run, job.\n" +
+        "wiki, run, job, and `current`, or `kept` when the newest runs lack the table.\n" +
         "# Written by `sbt snapshotTables`, which keeps the line of a table no wiki publishes " +
         "any more.\n"
 
@@ -102,8 +110,11 @@ object TableCrawl:
     * table's dump, one request after another, then writes `directory`. A table is taken from the
     * first wiki that publishes it; one that `published.tsv` lists and no wiki publishes any more
     * keeps its line and its file, or, without a file (a line added by hand), is read from the run
-    * its line names. Whatever fails is a `CrawlError`, before anything is written; files that are
-    * no longer listed are removed.
+    * its line names, and is marked as kept. Files that are no longer listed are removed.
+    *
+    * A failure of the crawl is a `CrawlError`, before anything is written. A failure of the disk
+    * while the files are written may leave some of them new and `published.tsv` old; running it
+    * again repairs that, so read the diff before committing it.
     */
   def record(
       directory: Path,
@@ -119,7 +130,7 @@ object TableCrawl:
     val found = wikis.map(newest(site, _)).foldLeft(Map.empty[String, Published]) {
       (earlier, tables) => tables.map(table => table.table -> table).toMap ++ earlier
     }
-    val kept = listed.filterNot(line => found.contains(line.table))
+    val kept = listed.filterNot(line => found.contains(line.table)).map(_.copy(kept = true))
     val published = (kept ++ found.values).sortBy(_.table)
     val keptTables = kept.map(_.table).toSet
     val created = published.map { line =>
@@ -135,24 +146,14 @@ object TableCrawl:
       Snapshot.replaceFiles(directory.resolve("created"), ".sql", created),
       Snapshot.writeIfChanged(
         directory.resolve(PublishedFile),
-        published.map(line => s"${line.line}\n").mkString(Published.Head, "", "")
+        listing(published)
       )
     )
     TablesRecorded(schemas.size, published.size, changes.contains(true))
 
-  /** The names of those of `tables` that a later run of their wiki may lack: a table whose run is
-    * older than the newest recorded of its wiki, or that is the wiki's only one, so that no other
-    * tells whether its run is the newest.
-    */
-  private[codegen] def kept(tables: Vector[Published]): Set[String] =
-    val names =
-      for
-        ofWiki <- tables.groupBy(_.wiki).values
-        newest = ofWiki.map(_.run).max
-        line <- ofWiki
-        if ofWiki.size == 1 || line.run < newest
-      yield line.table
-    names.toSet
+  /** The text of `published.tsv` for these tables. */
+  private[codegen] def listing(tables: Vector[Published]): String =
+    tables.map(line => s"${line.line}\n").mkString(Published.Head, "", "")
 
   private def readSources(directory: Path): Vector[Source] =
     if !Files.isRegularFile(directory.resolve(SourcesFile)) then
@@ -175,8 +176,14 @@ object TableCrawl:
     if !Files.isRegularFile(directory.resolve(PublishedFile)) then Vector.empty
     else
       readList(directory, PublishedFile, Published.Fields) {
-        case Vector(table @ Name(), wiki @ Name(), run @ Run(), job @ Job()) =>
-          Published(table, wiki, run, job)
+        case Vector(
+              table @ Name(),
+              wiki @ Name(),
+              run @ Run(),
+              job @ Job(),
+              state @ (Published.Current | Published.Kept)
+            ) =>
+          Published(table, wiki, run, job, state == Published.Kept)
       }(_.table)
 
   /** The entries of a list; a line `read` does not take, or two with one `key`, are refused. */
@@ -238,7 +245,8 @@ object TableCrawl:
         case file if file.startsWith(prefix) && file.endsWith(FileSuffix) =>
           file.stripPrefix(prefix).stripSuffix(FileSuffix)
       } match
-        case Vector(table @ Name()) if Job.matches(name) => Published(table, wiki, run, name)
+        case Vector(table @ Name()) if Job.matches(name) =>
+          Published(table, wiki, run, name, kept = false)
         case _ => bad(s"the job ${Shown(name)} does not name one table's file")
 
     def isDone(job: ujson.Value): Boolean =

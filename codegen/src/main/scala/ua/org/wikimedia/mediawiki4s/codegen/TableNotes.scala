@@ -84,7 +84,19 @@ final class TableNotes private (
     val missing = published.filterNot(names.contains).map(noName)
     val unknown =
       names.keys.toVector.sorted.diff(published).map(t => s"$t is not a published table")
-    (missing ++ unknown).map(problem => s"$NamesFile: $problem")
+    // one file for each class, also where the case of a name does not count
+    val shared = names.toVector
+      .groupMap((_, className) => className.toLowerCase(Locale.ROOT))((table, _) => table)
+      .values
+      .filter(_.size > 1)
+      .map(_.sorted)
+      .toVector
+      .sortBy(_.head)
+      .map { tables =>
+        s"${tables.mkString(" and ")} have class names that are one file: " +
+          tables.map(names).distinct.mkString(" and ")
+      }
+    (missing ++ unknown ++ shared).map(problem => s"$NamesFile: $problem")
 
   private def columnProblems(
       tables: Vector[SchemaTable],

@@ -39,8 +39,15 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
 
   private type AnyColumn = TableFields[?, ?, ?]
 
-  /** A published table with its object and the job that its recorded run names. */
-  private final case class Published(name: String, job: String, table: DumpTable):
+  /** A published table with its object, the job that its recorded run names and the columns of its
+    * `CREATE TABLE`, in its order.
+    */
+  private final case class Published(
+      name: String,
+      job: String,
+      table: DumpTable,
+      created: Vector[String]
+  ):
 
     /** The columns the object has, by the name of the member. */
     val columns: Map[String, AnyColumn] =
@@ -49,12 +56,11 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
         .map(m => m.getName -> m.invoke(table).asInstanceOf[AnyColumn])
         .toMap
 
-    /** The columns of the table's `CREATE TABLE`, in its order. */
-    val created: Vector[String] =
-      lines(s"/tables/created/$name.sql").collect { case s"  `$column` $_" => column }
+  private def createdColumns(table: String): Vector[String] =
+    lines(s"/tables/created/$table.sql").collect { case s"  `$column` $_" => column }
 
   private val published: Vector[Published] =
-    val jobs = entries("/tables/published.tsv").collect { case Vector(name, _, _, job) =>
+    val jobs = entries("/tables/published.tsv").collect { case Vector(name, _, _, job, _) =>
       name -> job
     }.toMap
     val named = entries("/table-names.tsv").collect { case Vector(name, className) =>
@@ -62,7 +68,8 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
       Published(
         name,
         jobs(name),
-        companion.getField("MODULE$").get(companion).asInstanceOf[DumpTable]
+        companion.getField("MODULE$").get(companion).asInstanceOf[DumpTable],
+        createdColumns(name)
       )
     }
     named.map(_.name) should contain theSameElementsAs jobs.keys
@@ -119,34 +126,54 @@ class GeneratedTablesSpec extends AnyFlatSpec with Matchers:
       withClue(table.name) {
         val listed = absent.filter(_.startsWith(s"${table.name}.")).map(_.dropWhile(_ != '.').tail)
         val expected = table.created.filterNot(c => extra(s"${table.name}.$c")) ++ listed
-        // the column that a selection asks for is the one it fails without
-        val asked = table.columns.values.toVector.map { column =>
-          intercept[DumpError.NoColumn](column.reader(table.name, Vector.empty)).column
-        }
-        asked should contain theSameElementsAs expected
+        table.columns.values.toVector
+          .map(asked(table.name, _, Vector.empty)) should contain theSameElementsAs expected
       }
   }
 
-  it should "read the same row from its columns in the reverse order" in {
-    for table <- published do
-      // a value that the column's type reads, another for each column
-      def written(index: Int): Vector[String] =
-        Vector(s"${index + 2}", "1", f"'202612010000$index%02d'")
-      val values = table.created.zipWithIndex.map { (name, index) =>
-        val column = table.columns.values.find { c =>
-          Try(c.reader(table.name, Vector(name))).isSuccess
-        }
-        written(index)
-          .find(v =>
-            column.forall(c => Try(value(table.name, c, Vector(name), Vector(v))).isSuccess)
-          )
-          .getOrElse(fail(s"${table.name}.$name reads none of the values"))
+  /** The column that `column` asks for and a table with the columns `created` lacks. */
+  private def asked(table: String, column: AnyColumn, created: Vector[String]): String =
+    intercept[DumpError.NoColumn](column.reader(table, created)).column
+
+  /** Checks that every column of `table` reads the same value whatever the order of the published
+    * columns, and that one of the `absent` ones (`table.column`) is asked for in vain.
+    */
+  private def checkOrder(table: Published, absent: Set[String]): Unit =
+    // a value that the column's type reads, another for each column
+    def written(index: Int): Vector[String] =
+      Vector(s"${index + 2}", "1", f"'202612010000$index%02d'")
+    val values = table.created.zipWithIndex.map { (name, index) =>
+      val column = table.columns.values.find { c =>
+        Try(c.reader(table.name, Vector(name))).isSuccess
       }
-      for (label, column) <- table.columns do
-        withClue(s"${table.name}: $label") {
+      written(index)
+        .find(v => column.forall(c => Try(value(table.name, c, Vector(name), Vector(v))).isSuccess))
+        .getOrElse(fail(s"${table.name}.$name reads none of the values"))
+    }
+    for (label, column) <- table.columns do
+      withClue(s"${table.name}: $label") {
+        val name = asked(table.name, column, Vector.empty)
+        if absent(s"${table.name}.$name") then
+          asked(table.name, column, table.created) shouldBe name
+        else
           value(table.name, column, table.created.reverse, values.reverse) shouldBe
             value(table.name, column, table.created, values)
-        }
+      }
+
+  it should "read the same row from its columns in the reverse order" in {
+    val absent = differences("not in production")
+    published.foreach(checkOrder(_, absent))
+  }
+
+  it should "fail with NoColumn for a column listed as not in production" in {
+    // none is listed today, so a table is made to lack one
+    val lacking = Published(
+      "page",
+      "pagetable",
+      PageTable,
+      createdColumns("page").filterNot(_ == "page_lang")
+    )
+    checkOrder(lacking, Set("page.page_lang"))
   }
 
   "The generator's reserved labels" should "be those of the selections" in {

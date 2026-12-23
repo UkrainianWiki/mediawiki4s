@@ -379,9 +379,9 @@ object Main:
         Option.when(set.files.test.nonEmpty)(Target(set.testOutput, set.files.test))
       ).flatten
     }
-    val base = root.toAbsolutePath.normalize
-    val targets =
-      setTargets ++ tables.map(t => Target(base.resolve(TableRenderer.Folder), t.files))
+    val targets = setTargets ++ tables.map { t =>
+      Target(inside(root, "the dump tables' folder", TableRenderer.Folder), t.files)
+    }
     val resources = generated.flatMap { set =>
       for
         directory <- set.docsOutput
@@ -406,8 +406,13 @@ object Main:
 
   /** `value` of a set's `key`, resolved against `root`, which it must not leave. */
   private def inside(root: Path, set: String, key: String, value: String): Path =
-    def bad(why: String) =
-      GenerationError(s"snapshots/$set/set.json: $key ${Naming.stringLiteral(value)} $why")
+    inside(root, s"snapshots/$set/set.json: $key", value)
+
+  /** The path `value`, which an error calls `what`, resolved against `root`, which it must not
+    * leave, nor go through a link below it.
+    */
+  private def inside(root: Path, what: String, value: String): Path =
+    def bad(why: String) = GenerationError(s"$what ${Naming.stringLiteral(value)} $why")
     val path =
       try Path.of(value)
       catch case _: InvalidPathException => throw bad("is not a path")

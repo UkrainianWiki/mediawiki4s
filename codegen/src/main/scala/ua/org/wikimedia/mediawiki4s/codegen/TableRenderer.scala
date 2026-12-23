@@ -39,25 +39,21 @@ object TableRenderer:
     val tables = TableSchema.read(directory)
     notes.check(tables, TableSchema.created(directory), TableSchema.recorded(directory))
     val published = TableSchema.published(directory)
-    val kept = TableCrawl.kept(published)
     val rendered =
       for
         table <- tables
         line <- published.find(_.table == table.name)
-      yield render(table, notes, line, kept(table.name))
+      yield render(table, notes, line)
     RenderedTables(
       rendered.map(table => s"${table.className}.scala" -> table.source).toMap,
       rendered.flatMap(_.warnings)
     )
 
-  /** The file of `table`, not yet formatted; `published` is its line of `published.tsv`, and `kept`
-    * says that later runs may lack it ([[TableCrawl.kept]]).
-    */
+  /** The file of `table`, not yet formatted; `published` is its line of `published.tsv`. */
   def render(
       table: SchemaTable,
       notes: TableNotes,
-      published: TableCrawl.Published,
-      kept: Boolean
+      published: TableCrawl.Published
   ): RenderedTable =
     val cls = notes.className(table.name)
     val columns =
@@ -69,7 +65,7 @@ object TableRenderer:
     val source = Vector(
       Vector(Header + ScalaText.packageClause(TablesPackage)),
       imports(columns),
-      Vector(s"${tableDoc(table, published, kept)}\nobject $cls extends DumpTable($arguments):"),
+      Vector(s"${tableDoc(table, published)}\nobject $cls extends DumpTable($arguments):"),
       columns.map(definition(cls, _)),
       enumerations.map(_.render)
     ).flatten.mkString("", "\n\n", "\n")
@@ -266,14 +262,10 @@ object TableRenderer:
   /** The wikis that have tables an ordinary wiki lacks. */
   private val SpecialWikis = Map("wikidatawiki" -> "Wikidata's", "commonswiki" -> "Commons'")
 
-  private def tableDoc(
-      table: SchemaTable,
-      published: TableCrawl.Published,
-      kept: Boolean
-  ): String =
+  private def tableDoc(table: SchemaTable, published: TableCrawl.Published): String =
     val special = SpecialWikis.get(published.wiki)
     val where =
-      if kept then
+      if published.kept then
         val owner = special.getOrElse(s"${code(published.wiki)}'s")
         val ordinary = special.fold("")(_ => ", and an ordinary wiki does not have it")
         s" It was recorded from $owner run of ${code(published.run)}; " +

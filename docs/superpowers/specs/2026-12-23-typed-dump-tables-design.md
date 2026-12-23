@@ -141,8 +141,9 @@ val sizes = run.fold(PageTable)(PageTable.length)(Stats.empty)((s, p) => s.add(p
 `snapshots/tables/` holds, unedited, MediaWiki's `sql/tables.json` and the extensions' schema files
 (FlaggedRevs, GeoData, Babel, Wikibase, PropertySuggester, GlobalUsage), each with its repository,
 commit and licence (GlobalUsage's MIT notice is kept beside them), and the list of published tables,
-each with its wiki, its run and the name of its job in that run's status. The schema files come from
-the extensions' and MediaWiki's master branch, the closest there is to what production runs.
+each with its wiki, its run, the name of its job in that run's status and whether the newest runs
+still have it (`current`) or it is kept from an earlier one (`kept`). The schema files come from the
+extensions' and MediaWiki's master branch, the closest there is to what production runs.
 Refreshing them is done by hand, by a `codegen` command.
 
 "Published" means listed in a recent run of `ukwiki`, `wikidatawiki` or `commonswiki`, which
@@ -150,8 +151,8 @@ together have every table known today. Beside the schemas, the folder keeps each
 `CREATE TABLE` (no rows) from the newest run that has it: for `globalimagelinks` that is Commons'
 of 1 October 2026. A table that stops being published stays generated until a breaking version, and
 its documentation names the run it was recorded from. That holds while MediaWiki's or an extension's
-master still describes it: a refresh of the schemas stops at a published table that no schema file
-describes, and what to do with it is decided then.
+master still describes it: `sbt snapshotTables` only records, and the `sbt generateModules` after it
+stops at a published table that no schema file describes; what to do with it is decided then.
 
 Caution for the Commons link tables of that run:
 [the issue on their move](https://github.com/hatnote/montage/issues/625) says that since 8 September

@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.codegen
 
+import java.io.IOException
 import java.nio.file.{Files, Path}
 
 import scala.jdk.CollectionConverters.*
@@ -47,10 +48,12 @@ class TableRendererSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
         SchemaColumn(name, kind, nullable = false, values, None)
       }
     val names = TableNotes.parse("ex\tExTable", columnNotes, differences)
-    TableRenderer.render(SchemaTable("ex", None, made), names, recorded("ukwiki"), false).source
+    TableRenderer
+      .render(SchemaTable("ex", None, made), names, recorded("ukwiki", kept = false))
+      .source
 
-  private def recorded(wiki: String): TableCrawl.Published =
-    TableCrawl.Published("ex", wiki, "20261001", "exitemstable")
+  private def recorded(wiki: String, kept: Boolean): TableCrawl.Published =
+    TableCrawl.Published("ex", wiki, "20261001", "exitemstable", kept)
 
   private def refusal(body: => Any): String = (the[GenerationError] thrownBy body).getMessage
 
@@ -111,7 +114,7 @@ class TableRendererSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
       val table =
         SchemaTable("ex", None, Vector(SchemaColumn("ex_a", "integer", false, Vector.empty, None)))
       val notes = TableNotes.parse("ex\tExTable", "", "")
-      TestModules.flat(TableRenderer.render(table, notes, recorded(wiki), kept).source)
+      TestModules.flat(TableRenderer.render(table, notes, recorded(wiki, kept)).source)
     doc("ukwiki", false) should include("/** The table `ex`. */")
     doc("wikidatawiki", false) should
       include("`ex`. It is in Wikidata's dumps; an ordinary wiki does not have it. */")
@@ -183,6 +186,24 @@ class TableRendererSpec extends AnyFlatSpec with Matchers with BeforeAndAfterAll
     Main.generate(root) shouldBe empty
     listing(written) shouldBe before
   }
+
+  it should "refuse the tables' folder below a symbolic link, but take a linked root" in {
+    val root = repository()
+    val outside = temp.create("tables-outside")
+    Files.createDirectory(root.resolve("dumps"))
+    linkTo(root.resolve("dumps/src"), outside)
+    refusal(Main.generate(root)) should (include("dumps/src") and include("symbolic link"))
+    listing(outside) shouldBe empty
+
+    val linked = temp.create("tables-linked").resolve("root")
+    linkTo(linked, repository())
+    Main.generate(linked) shouldBe empty
+    listing(linked.resolve(TableRenderer.Folder)) should contain("PageTable.scala")
+  }
+
+  private def linkTo(link: Path, target: Path): Unit =
+    try Files.createSymbolicLink(link, target)
+    catch case _: IOException | _: UnsupportedOperationException => cancel("no symbolic links")
 
   it should "write no table when one of the files cannot be written" in {
     val root = repository()
