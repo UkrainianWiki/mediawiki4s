@@ -8,8 +8,8 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.review.Review
 import ua.org.wikimedia.mediawiki4s.id.PageId
 
 /** The routes of the Run, Progress and Review steps and the files the page loads: `GET` the page,
-  * `POST count`, `GET progress`, `POST review/{pageId}` and `GET assets/{file}`; the other method
-  * of a route is answered 405, any other path 404.
+  * `POST count`, `GET progress`, `POST review/{pageId}`, `GET cards` and `GET assets/{file}`; the
+  * other method of a route is answered 405, any other path 404.
   *
   * @param today
   *   the current day in UTC, whose views are not counted yet
@@ -39,25 +39,35 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
       case (Method.Post, Vector("count"))       => count(request.fields)
       case (Method.Get, Vector("progress"))     => Response.page(Ok, progressAnswer)
       case (Method.Post, Vector("review", id))  => decide(id, request)
+      case (Method.Get, Vector("cards"))        => Response.page(Ok, drawn)
       case (Method.Get, Vector("assets", file)) =>
         files.getOrElse(file, Response.refused(NotFound, "not found"))
       case (
             _,
             Vector() | Vector("count") | Vector("progress") | Vector("review", _) |
-            Vector("assets", _)
+            Vector("cards") | Vector("assets", _)
           ) =>
         Response.refused(NotAllowed, "this address takes the other method")
       case _ => Response.refused(NotFound, "not found")
 
   private def progress: Html = Pages.progress(workspace.stage, workspace.lines)
 
-  /** The progress, and once a count has ended its review and cards, out of band: the last poll of a
-    * count fills the steps below it.
+  /** The progress, and once a count has ended its review and the cards' placeholder, out of band:
+    * the last poll of a count fills the steps below it without waiting for the cards' fonts and
+    * logos, which the placeholder asks for itself.
     */
   private def progressAnswer: Html =
     workspace.stage match
-      case Stage.Counted(run) => html"$progress${review(run, true)}${cards(true)}"
+      case Stage.Counted(run) => html"$progress${review(run, true)}${Pages.drawing(true)}"
       case _                  => progress
+
+  /** The Cards step drawn: the previews of an ended count, loading the fonts and logos the first
+    * time; before a count has ended, the step's placeholder.
+    */
+  private def drawn: Html =
+    workspace.stage match
+      case Stage.Counted(_) => cards(false)
+      case _                => Pages.noCards
 
   private def review(run: CountedRun, oob: Boolean): Html =
     Pages.review(run.table, summary(run, oob), oob)
@@ -81,8 +91,9 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
   private def page: Response =
     val form = Pages.form(RunForm.defaults(today()), Vector.empty, None)
     val whole = workspace.stage match
-      case Stage.Counted(run) => Pages.page(form, progress, review(run, false), cards(false))
-      case _                  => Pages.page(form, progress, Pages.noReview, Pages.noCards)
+      case Stage.Counted(run) =>
+        Pages.page(form, progress, review(run, false), Pages.drawing(false))
+      case _ => Pages.page(form, progress, Pages.noReview, Pages.noCards)
     Response.page(Ok, whole)
 
   /** The decision on the page `id` names, answered with its row and, out of band, the summary and

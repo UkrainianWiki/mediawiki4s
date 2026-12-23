@@ -97,7 +97,8 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     )
 
   "the page after a count" should "show a row per counted article, the summary and the cards" in {
-    val fixture = counted(FakeSources(suggested))
+    val sources = FakeSources(suggested)
+    val fixture = counted(sources)
     val page = text(get(fixture.routes))
     element(page, "row-1").getTextContent should include("One")
     element(page, "row-2").getTextContent should include("Two")
@@ -105,7 +106,16 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     element(page, "summary").getTextContent should include(
       "list: 1 of 1 articles (0 left out, 1 spare unused)"
     )
-    previews(page).map(_.getAttribute("alt")) shouldBe Vector(
+    // The cards ask for themselves once on the page: the page does not wait for fonts and logos.
+    val placeholder = element(page, "cards")
+    placeholder.getAttribute("hx-get") shouldBe "cards"
+    placeholder.getAttribute("hx-trigger") shouldBe "load"
+    placeholder.getAttribute("hx-swap") shouldBe "outerHTML"
+    sources.calls.filter(_.startsWith("cardAssets")) shouldBe Vector.empty[String]
+    val drawn = get(fixture.routes, "cards")
+    drawn.status shouldBe 200
+    element(text(drawn), "cards").hasAttribute("hx-get") shouldBe false
+    previews(text(drawn)).map(_.getAttribute("alt")) shouldBe Vector(
       "Blue square card",
       "Blue story card",
       "Codex square card",
@@ -114,12 +124,28 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
     Files.exists(fixture.review) shouldBe false
   }
 
-  it should "send the review and the cards beside the progress of an ended count" in {
-    val fixture = counted(FakeSources(suggested))
+  it should "send the review and the cards' placeholder beside the progress of an ended count" in {
+    val sources = FakeSources(suggested)
+    val fixture = counted(sources)
     val markup = text(get(fixture.routes, "progress"))
     element(markup, "progress-fragment")
     element(markup, "review").getAttribute("hx-swap-oob") shouldBe "true"
-    element(markup, "cards").getAttribute("hx-swap-oob") shouldBe "true"
+    val cards = element(markup, "cards")
+    cards.getAttribute("hx-swap-oob") shouldBe "true"
+    cards.getAttribute("hx-get") shouldBe "cards"
+    cards.getAttribute("hx-trigger") shouldBe "load"
+    cards.getElementsByTagName("img").getLength shouldBe 0
+    // Neither the count's answer nor the poll loads the cards' fonts and logos.
+    sources.calls.filter(_.startsWith("cardAssets")) shouldBe Vector.empty[String]
+  }
+
+  "GET cards" should "answer a placeholder before a count has ended, and be a GET" in {
+    val workspace = Workspace(tell => Engine(FakeSources(suggested), tell), body => body())
+    val routes = Handlers(workspace, () => today, folder)
+    val response = get(routes, "cards")
+    response.status shouldBe 200
+    element(text(response), "cards").getTextContent should include("once a count has ended")
+    post(routes, Vector.empty, "cards").status shouldBe 405
   }
 
   it should "post a row's two inputs on change, and flag a row outside the cut-offs" in {
@@ -307,9 +333,9 @@ class ReviewPagesSpec extends AnyFlatSpec with Matchers:
         else inner.cardAssets(cache, tell)
     val workspace = Workspace(tell => Engine(sources, tell), body => body())
     val routes = Handlers(workspace, () => today, folder)
-    val started = post(routes, form(freshReview), "count")
-    started.status shouldBe 200
-    val failed = element(text(started), "cards")
+    post(routes, form(freshReview), "count").status shouldBe 200
+    calls.get shouldBe 0
+    val failed = element(text(get(routes, "cards")), "cards")
     failed.getTextContent should include("cards not drawn")
     failed.getElementsByTagName("img").getLength shouldBe 0
     val fixture = Fixture(workspace, routes, freshReview)

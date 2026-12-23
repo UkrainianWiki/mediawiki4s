@@ -14,7 +14,8 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.review.{ReviewTable, TableRow}
 object Pages:
 
   /** The whole page: the five steps, the Run step's `form`, the Progress step's `progress`, and the
-    * Review and Cards steps' sections ([[review]] and [[cards]], or [[noReview]] and [[noCards]]).
+    * Review and Cards steps' sections ([[review]] and [[drawing]], or [[noReview]] and
+    * [[noCards]]).
     */
   def page(form: Html, progress: Html, review: Html, cards: Html): Html =
     html"""<!DOCTYPE html>
@@ -140,6 +141,15 @@ $status
   /** The Cards step before a count has ended. */
   val noCards: Html =
     html"""<section id="cards"><h2>4 Cards</h2><p>The cards' previews, once a count has ended.</p></section>"""
+
+  /** The Cards step of an ended count before its previews are drawn: it asks for them (`GET cards`)
+    * as soon as it is on the page, so the page and the progress do not wait for the cards' fonts
+    * and logos. With `oob` it replaces the page's section out of band.
+    */
+  def drawing(oob: Boolean): Html =
+    html"""<section id="cards"${outOfBand(
+        oob
+      )} hx-get="cards" hx-trigger="load" hx-swap="outerHTML"><h2>4 Cards</h2><p>Drawing the cards.</p></section>"""
 
   /** The Review step of an ended count: the summary ([[summary]]), the place for a refused
     * decision's message, and a row per counted article of `table` ([[row]]; the rows kept from an
