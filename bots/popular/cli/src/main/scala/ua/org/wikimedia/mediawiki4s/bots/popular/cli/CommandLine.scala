@@ -1,0 +1,225 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular.cli
+
+import java.nio.file.Path
+import java.time.LocalDate
+
+import scala.util.Try
+
+import cats.data.{NonEmptyList, Validated, ValidatedNel}
+import cats.syntax.all.*
+import com.monovore.decline.{Command, Opts}
+import ua.org.wikimedia.mediawiki4s.bots.popular.*
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.CardSvg
+import ua.org.wikimedia.mediawiki4s.pageviews.Dumps
+
+/** The command line: the arguments read into [[Options]], with the rules' refusals named as flags.
+  */
+object CommandLine:
+  private val December = 12
+
+  /** Asked for anywhere, the help is the answer: decline adds the line's other errors to it. */
+  private val HelpFlags = Set("--help", "-h")
+  private val FourDigits = 1000 to 9999
+
+  /** Why there are no options: the help was asked for, or the command line is wrong. */
+  final case class Stop(text: String, helpWanted: Boolean)
+
+  /** A setting as the command line names it. */
+  private def flagName(field: Field): String = field match
+    case Field.Wiki        => "--wiki"
+    case Field.From        => "--from"
+    case Field.To          => "--to"
+    case Field.Top         => "--top"
+    case Field.MinViews    => "--min-views"
+    case Field.Spare       => "--spare"
+    case Field.FlagBelow   => "--flag-mobile-below"
+    case Field.FlagAbove   => "--flag-mobile-above"
+    case Field.Connections => "--connections"
+    case Field.CardRows    => "--card-rows"
+    case Field.BarWidth    => "--bar-width"
+    case Field.ReviewIn    => "--review"
+    case Field.ReviewOut   => "--review-out"
+    case Field.Out         => "--out"
+    case Field.Cards       => "the cards' files"
+
+  /** The options when they break no rule, else every refusal with the command line's names. */
+  private def checked(options: Options, today: LocalDate): ValidatedNel[String, Options] =
+    NonEmptyList
+      .fromList(Options.problems(options, today).map(_.text(flagName)).toList)
+      .fold(options.validNel[String])(_.invalid[Options])
+
+  /** The options of `args`, or what to show instead. `today` is the current day in UTC, whose views
+    * are not counted yet.
+    */
+  def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[Stop, Options] =
+    command(today, defaultCache)
+      .parse(args, Map.empty)
+      .left
+      .map(help => Stop(help.toString, help.errors.isEmpty || args.exists(HelpFlags.contains)))
+
+  private def command(today: LocalDate, defaultCache: Path) =
+    Command("popular", "The most read articles of a Wikimedia wiki over a period.")(
+      (
+        wiki,
+        period,
+        selectionAndSpare,
+        Opts
+          .flag("all-traffic", "also count views by crawlers and scripts (REST API, slower)")
+          .orFalse,
+        Opts
+          .option[Path]("review", "the review table: what to leave out, the cards' names")
+          .orNone,
+        Opts
+          .option[Path]("review-out", "write the review table, filled with this count, here")
+          .orNone,
+        flag,
+        format,
+        Opts.option[Path]("out", "write the list to this file").orNone,
+        Opts
+          .option[Path]("cache", "folder for the counted parts of the dumps")
+          .withDefault(defaultCache),
+        connections,
+        cards
+      ).mapN {
+        case (
+              wiki,
+              (from, to),
+              (selection, spare),
+              all,
+              review,
+              reviewOut,
+              flag,
+              format,
+              out,
+              cache,
+              connections,
+              cards
+            ) =>
+          Options(
+            wiki,
+            from,
+            to,
+            selection,
+            spare,
+            all,
+            review,
+            reviewOut,
+            flag,
+            format,
+            out,
+            cache,
+            connections,
+            cards
+          )
+      }.mapValidated(checked(_, today))
+    )
+
+  private val cards: Opts[Option[CardOptions]] =
+    (
+      Opts
+        .option[Path]("cards", "write SVG cards of the list's first rows and a sheet here")
+        .orNone,
+      Opts
+        .option[Int](
+          "bar-width",
+          "the longest bar of the Figma template, in pixels",
+          metavar = "px"
+        )
+        .orNone,
+      Opts
+        .option[Int](
+          "card-rows",
+          s"the rows of a card (${CardSvg.DefaultRows.toString})",
+          metavar = "n"
+        )
+        .orNone
+    ).tupled.mapValidated {
+      case (Some(folder), width, rows) =>
+        Some(CardOptions(folder, width, rows.getOrElse(CardSvg.DefaultRows))).validNel
+      case (None, None, None) => None.validNel
+      case _                  => "--bar-width and --card-rows need --cards".invalidNel
+    }
+
+  private val wiki: Opts[String] =
+    Opts.option[String]("wiki", "the wiki: {language}.{project}", metavar = "name")
+
+  private def date(name: String, help: String): Opts[LocalDate] =
+    Opts
+      .option[String](name, help, metavar = "yyyy-mm-dd")
+      .mapValidated(text =>
+        Validated
+          .fromOption(Try(LocalDate.parse(text)).toOption, s"--$name is a date")
+          .toValidatedNel
+      )
+
+  private val period: Opts[(LocalDate, LocalDate)] =
+    val year = Opts
+      .option[Int]("year", "a whole year", metavar = "yyyy")
+      .validate("--year is a year of four digits")(FourDigits.contains)
+      .map(y => (LocalDate.of(y, 1, 1), LocalDate.of(y, December, 1).plusMonths(1).minusDays(1)))
+    val dates = (date("from", "the first day"), date("to", "the last day")).tupled
+    year.orElse(dates)
+
+  private val selection: Opts[Selection] =
+    val top = Opts
+      .option[Int]("top", s"how many articles (${Options.DefaultTop.toString})", metavar = "n")
+      .map(Selection.Top(_))
+    val atLeast = Opts
+      .option[Long]("min-views", "every article with at least so many views", metavar = "n")
+      .map(Selection.AtLeast(_))
+    top.orElse(atLeast).withDefault(Selection.Top(Options.DefaultTop))
+
+  /** The list's articles with the spare ones counted beyond `--top`; none with `--min-views`. */
+  private val selectionAndSpare: Opts[(Selection, Int)] =
+    val spare = Opts
+      .option[Int](
+        "spare",
+        s"articles counted beyond --top for the review to leave out (${Options.DefaultSpare.toString})",
+        metavar = "n"
+      )
+      .orNone
+    (selection, spare).tupled.mapValidated {
+      case (top: Selection.Top, asked) => (top, asked.getOrElse(Options.DefaultSpare)).validNel
+      case (atLeast: Selection.AtLeast, None) => (atLeast, 0).validNel
+      case (_: Selection.AtLeast, Some(_))    =>
+        "--spare goes with --top, not --min-views: the list is every article above it".invalidNel
+    }
+
+  private def percent(name: String, help: String, default: Int): Opts[Int] =
+    Opts
+      .option[Int](name, s"$help (${default.toString})", metavar = "percent")
+      .withDefault(default)
+
+  private val flag: Opts[MobileFlag] =
+    (
+      percent(
+        "flag-mobile-below",
+        "mark an article with a smaller mobile share",
+        MobileFlag.Default.below
+      ),
+      percent(
+        "flag-mobile-above",
+        "mark an article with a larger mobile share",
+        MobileFlag.Default.above
+      )
+    ).mapN(MobileFlag(_, _))
+
+  private val connections: Opts[Int] =
+    val most = Dumps.SiteConnections
+    Opts
+      .option[Int](
+        "connections",
+        s"connections to the dumps at once (${most.toString}, the site's cap)"
+      )
+      .withDefault(most)
+
+  private val format: Opts[Format] =
+    Opts
+      .option[String]("format", "text, wiki (a wikitext table) or tsv (text)")
+      .withDefault("text")
+      .mapValidated {
+        case "text" => Format.Text.validNel
+        case "wiki" => Format.Wiki.validNel
+        case "tsv"  => Format.Tsv.validNel
+        case _      => "--format is text, wiki or tsv".invalidNel
+      }

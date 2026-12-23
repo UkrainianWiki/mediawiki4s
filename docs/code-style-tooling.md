@@ -10,7 +10,7 @@ sbt-scalafix 0.14.10.
 |---|---|---|
 | Scalafmt | every project | `sbt scalafmtCheckAll scalafmtSbtCheck` (CI's build job) |
 | Scalafix, `.scalafix.conf` | main code of every project but the bots and `examples`, the generated code included | `sbt "scalafixAll --check"` (CI's build job) |
-| Scalafix, `bots/.scalafix.conf`: `.scalafix.conf` with `rawRequest` and `effectPolymorphism` | `botsCommon`, `botsOversight`, `botsPopular`, main code | `sbt "scalafixAll --check"` (CI's build job) |
+| Scalafix, `bots/.scalafix.conf`: `.scalafix.conf` with `rawRequest` and `effectPolymorphism` | `botsCommon`, `botsOversight`, `botsPopular`, `botsPopularUi`, `botsPopularCli`, main code | `sbt "scalafixAll --check"` (CI's build job) |
 | Scalafix, `.scalafix-test.conf`: `DisableSyntax`, `NestedFlatMap` and `NoQualifiedName` of `.scalafix.conf` | tests of every project | `sbt "scalafixAll --check"` (CI's build job) |
 | Compiler warnings, fatal | every project but the aggregates (`styleChecks` in `build.sbt`); the bots' main code also `-Wtostring-interpolated` (`botsChecks`) | on every compile |
 

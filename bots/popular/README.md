@@ -1,6 +1,7 @@
 # Popular articles
 
-`bots/popular` (the sbt project `botsPopular`) lists the most read articles of a Wikimedia wiki over
+The bot in `bots/popular` (the sbt projects `botsPopular`, the engine, in `core/`; `botsPopularUi`,
+the local web UI, in `ui/`; and `botsPopularCli`, the command line, in `cli/`) lists the most read articles of a Wikimedia wiki over
 any period since 2015-07-01: for a yearly list such as the one Wikimedia Ukraine publishes, or for a
 campaign that takes articles by their views. The wiki is named as the dumps name it, its language
 code and project (`{language}.{project}`), and nothing in the bot is particular to one wiki. What
@@ -8,12 +9,12 @@ a list leaves out and how a card names an article are a person's decisions, kept
 ([below](#the-review-table)). It reads only: it makes no edits, and it logs in only to read more at
 once.
 
-The bot is one jar, run on Java 21 or newer: build it with `sbt botsPopular/assembly`, which writes
-`bots/popular/target/mediawiki4s-popular.jar`.
+The bot is one jar, run on Java 21 or newer: build it with `sbt botsPopularCli/assembly`, which writes
+`bots/popular/cli/target/mediawiki4s-popular.jar`.
 
 ```bash
 export MEDIAWIKI4S_USER_AGENT="{tool}/{version} ({contact page or address})"
-JAR=bots/popular/target/mediawiki4s-popular.jar
+JAR=bots/popular/cli/target/mediawiki4s-popular.jar
 
 # The 50 most read articles of a year, with all traffic beside the readers', as a wikitext table
 java -jar "$JAR" --wiki {language}.wikipedia --year 2025 --all-traffic --format wiki
