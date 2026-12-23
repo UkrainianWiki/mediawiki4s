@@ -117,10 +117,10 @@ val sizes = run.fold(PageTable)(PageTable.length)(Stats.empty)((s, p) => s.add(p
 - Commons has had no link tables since November 2026, so `NoTable` is an ordinary case there. A
   caller who accepts October's names that date: `run(wiki, date)` reads any run still on the site.
 - `DumpStore` keeps downloaded files under `$XDG_CACHE_HOME/mediawiki4s/dumps` (else `~/.cache/…`),
-  named as the site names them. A download goes to a temporary name, is checked against the SHA-1
-  and then renamed, so an interrupted one never looks complete. Files are never removed
-  automatically. Without a store, a table is streamed as today. The popular bot keeps streaming, so
-  its disk use and options do not change.
+  named as the site names them with the SHA-1 added. A download goes to a temporary name, is
+  checked against the SHA-1 and then renamed, so an interrupted one never looks complete. Files are
+  never removed automatically. Without a store, a table is streamed as today. The popular bot keeps
+  streaming, so its disk use and options do not change.
 - `DatabaseDumps.database` gives a wrong folder for `be-tarask`; the right one is `be_x_oldwiki`.
 
 ### 2. The scanner

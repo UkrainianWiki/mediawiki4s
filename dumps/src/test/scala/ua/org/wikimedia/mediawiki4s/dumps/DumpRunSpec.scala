@@ -26,6 +26,8 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
   private val November = LocalDate.of(2026, 11, 1)
 
   private val Listing = "https://dumps.wikimedia.org/xxwiki/"
+  private val Sum = "ab01" * 10
+
   private val DecemberStatus = s"${Listing}20261201/dumpstatus.json"
   private val NovemberStatus = s"${Listing}20261101/dumpstatus.json"
 
@@ -38,7 +40,7 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
 
   private def done(date: String, table: String): String =
     s"""{"status": "done", "updated": "2026-12-02 00:00:00", "files":
-       |{"xxwiki-$date-$table.sql.gz": {"size": 101, "url": "/elsewhere", "sha1": "ab01"}}}""".stripMargin
+       |{"xxwiki-$date-$table.sql.gz": {"size": 101, "url": "/elsewhere", "sha1": "$Sum"}}}""".stripMargin
 
   private def status(jobs: (String, String)*): String =
     jobs
@@ -120,7 +122,7 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
       "change_tag",
       uri"https://dumps.wikimedia.org/xxwiki/20261201/xxwiki-20261201-change_tag.sql.gz",
       101,
-      "ab01"
+      Sum
     )
     the[DumpError.NoTable] thrownBy run.table("page") shouldBe
       DumpError.NoTable("page", "xxwiki 20261201")
@@ -143,7 +145,7 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
       """{"jobs": {"pagetable": {"status": "done", "files": []}}}""",
       status(
         "pagetable" ->
-          """{"status": "done", "files": {"xxwiki-20261201-page.sql.gz": {"sha1": "ab01"}}}"""
+          s"""{"status": "done", "files": {"xxwiki-20261201-page.sql.gz": {"sha1": "$Sum"}}}"""
       ),
       status(
         "pagetable" ->
@@ -151,8 +153,8 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
       ),
       status(
         "pagetable" ->
-          """{"status": "done",
-            |"files": {"xxwiki-20261201-page.sql.gz": {"size": 1.5, "sha1": "ab01"}}}""".stripMargin
+          s"""{"status": "done",
+            |"files": {"xxwiki-20261201-page.sql.gz": {"size": 1.5, "sha1": "$Sum"}}}""".stripMargin
       )
     )
     texts.foreach { text =>
@@ -166,10 +168,24 @@ class DumpRunSpec extends AnyFlatSpec with Matchers:
   it should "refuse a size that is negative or does not fit a Long, naming the file" in {
     Vector("-1", "1e30", "9223372036854775808").foreach { size =>
       withClue(size) {
-        val entry = s"""{"size": $size, "sha1": "ab01"}"""
+        val entry = s"""{"size": $size, "sha1": "$Sum"}"""
         val text = status(
           "pagetable" ->
             s"""{"status": "done", "files": {"xxwiki-20261201-page.sql.gz": $entry}}"""
+        )
+        val error = the[DumpError.Damaged] thrownBy server(text).dumps.run("xx.wikipedia", December)
+        error.getMessage should include("xxwiki-20261201-page.sql.gz")
+      }
+    }
+  }
+
+  it should "refuse a SHA-1 that is not 40 hexadecimal digits, naming the file" in {
+    Vector("", "ab01", "g" * 40, "a" * 41, "../" * 13 + "a").foreach { sha1 =>
+      withClue(sha1) {
+        val text = status(
+          "pagetable" ->
+            s"""{"status": "done", "files":
+               |{"xxwiki-20261201-page.sql.gz": {"size": 101, "sha1": "$sha1"}}}""".stripMargin
         )
         val error = the[DumpError.Damaged] thrownBy server(text).dumps.run("xx.wikipedia", December)
         error.getMessage should include("xxwiki-20261201-page.sql.gz")

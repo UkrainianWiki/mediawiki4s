@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.dumps
 import scala.util.control.NonFatal
 
 import sttp.model.Uri
+import ua.org.wikimedia.mediawiki4s.record.Sha1
 
 /** What a run's `dumpstatus.json` says of its tables.
   *
@@ -46,7 +47,11 @@ private[dumps] object RunStatus:
         .flatMap(_.numOpt)
         .filter(number => number >= 0 && number.isWhole && number < LongBound)
         .getOrElse(damaged(s"no size of $file"))
-      val sha1 = described.get("sha1").flatMap(_.strOpt).getOrElse(damaged(s"no sha1 of $file"))
+      val sha1 = described
+        .get("sha1")
+        .flatMap(_.strOpt)
+        .filter(Sha1.fromHex(_).isDefined)
+        .getOrElse(damaged(s"no sha1 of $file"))
       TableDump(table, address(file), size.toLong, sha1)
 
     def tables(name: String, job: ujson.Value): Map[String, TableDump] =

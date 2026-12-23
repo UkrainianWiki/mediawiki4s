@@ -228,7 +228,8 @@ def this(http: Http, store: DumpStore)
 ```
 
 - [ ] **Step 1: Write the failing tests**, in a temporary folder:
-  - the first call downloads to `{folder}/xxwiki-20261201-page.sql.gz`; the second sends nothing;
+  - the first call downloads to `{folder}/xxwiki-20261201-page.{sha1}.sql.gz`; the second
+    sends nothing;
   - a body whose SHA-1 differs throws `Mismatch` and leaves the folder empty;
   - a body that breaks off throws `Damaged` and leaves the folder empty;
   - a kept file of another size than the run's is downloaded again and replaced;

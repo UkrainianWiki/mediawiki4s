@@ -33,6 +33,10 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
   private val Dump = TableDump("page", Address, Content.length.toLong, sha1(Content))
 
+  private def keptName(bytes: Array[Byte]): String = s"xxwiki-20261201-page.${sha1(bytes)}.sql.gz"
+
+  private val Kept = keptName(Content)
+
   private final class Server(answer: () => Response[StubBody]):
     val sent = ConcurrentLinkedQueue[String]()
     private val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
@@ -61,22 +65,38 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
   private def names(folder: Path): Vector[String] =
     Using.resource(Files.list(folder))(_.iterator.asScala.map(_.getFileName.toString).toVector)
 
-  "DumpStore" should "download a file once, under its name, into a folder it creates" in
+  "DumpStore" should "download a file once, under its name and SHA-1, into a folder it creates" in
     temporary { root =>
       val folder = root.resolve("mediawiki4s").resolve("dumps")
       val server = whole()
       val store = DumpStore(folder)
       val file = store.file(server.http, Dump)
-      file shouldBe folder.resolve(Name)
+      file shouldBe folder.resolve(Kept)
       Files.readAllBytes(file) shouldBe Content
       store.file(server.http, Dump) shouldBe file
       server.requests shouldBe Vector(Address.toString)
-      names(folder) shouldBe Vector(Name)
+      names(folder) shouldBe Vector(Kept)
     }
 
   it should "compare SHA-1s without regard to case" in temporary { folder =>
     val dump = Dump.copy(sha1 = Dump.sha1.toUpperCase)
-    Files.readAllBytes(DumpStore(folder).file(whole().http, dump)) shouldBe Content
+    val store = DumpStore(folder)
+    Files.readAllBytes(store.file(whole().http, dump)) shouldBe Content
+    val server = whole()
+    store.file(server.http, Dump) shouldBe folder.resolve(Kept)
+    store.file(server.http, dump) shouldBe folder.resolve(Kept)
+    server.requests shouldBe empty
+  }
+
+  it should "keep two files of one name and size apart by their SHA-1s" in temporary { folder =>
+    val regenerated = Content.reverse
+    val other = Dump.copy(sha1 = sha1(regenerated))
+    val store = DumpStore(folder)
+    val first = store.file(whole().http, Dump)
+    val second = store.file(serving(ByteArrayInputStream(regenerated)).http, other)
+    Files.readAllBytes(first) shouldBe Content
+    Files.readAllBytes(second) shouldBe regenerated
+    names(folder) should contain theSameElementsAs Vector(Kept, keptName(regenerated))
   }
 
   it should "refuse a body with another SHA-1 and keep nothing" in temporary { folder =>
@@ -131,9 +151,9 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
 
   it should "leave a failure to write as it is" in temporary { folder =>
     // A folder with something in it where the file belongs: it cannot be replaced.
-    Files.createDirectories(folder.resolve(Name).resolve("inside"))
+    Files.createDirectories(folder.resolve(Kept).resolve("inside"))
     an[IOException] should be thrownBy DumpStore(folder).file(whole().http, Dump)
-    names(folder) shouldBe Vector(Name)
+    names(folder) shouldBe Vector(Kept)
   }
 
   it should "not tell a failure to write while the body arrives as damage" in
@@ -163,11 +183,11 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "download again a kept file of another size and replace it" in temporary { folder =>
-    Files.write(folder.resolve(Name), "old".getBytes(UTF_8))
+    Files.write(folder.resolve(Kept), "old".getBytes(UTF_8))
     val server = whole()
     Files.readAllBytes(DumpStore(folder).file(server.http, Dump)) shouldBe Content
     server.requests should have size 1
-    names(folder) shouldBe Vector(Name)
+    names(folder) shouldBe Vector(Kept)
   }
 
   it should "refuse a name that leads out of the folder" in temporary { folder =>
@@ -189,7 +209,7 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
     val read = Await.result(Future.sequence(Vector(ask(), ask())), 30.seconds)
     read.foreach(_ shouldBe Content)
     server.requests should have size 2
-    names(folder) shouldBe Vector(Name)
+    names(folder) shouldBe Vector(Kept)
   }
 
   "DumpStore.defaultFolder" should "be under XDG_CACHE_HOME, else under ~/.cache" in {
@@ -230,7 +250,7 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
       val stamped = "https://example.org/mirror/xxwiki/20261201"
       sent.asScala.toVector shouldBe
         Vector(s"$stamped/dumpstatus.json", s"$stamped/$Name")
-      names(folder) shouldBe Vector(Name)
+      names(folder) shouldBe Vector(keptName(table))
     }
 
   it should "hand its store on to the runs it reads" in temporary { folder =>
