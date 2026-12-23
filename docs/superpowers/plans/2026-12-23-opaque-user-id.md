@@ -145,7 +145,8 @@ branch's empty `hide` goes to the `LogId` pull request with `logEntries`.)
 **Interfaces:**
 - Produces: `Contributor.from(user: Option[String], userId: Option[UserId], unregistered: Boolean,
   hidden: Boolean, anonymous: Boolean, temporary: Boolean): Option[Contributor]`; order: hidden,
-  then temporary (`userId.map(Temporary(_, name))`), then anonymous (`Ip`), then `unregistered`
+  then temporary (`userId.map(Temporary(_, name))`, falling back to `Unregistered(name)` when
+  there is no id and `unregistered` is set), then anonymous (`Ip`), then `unregistered`
   (`Unregistered(name)`), else `userId.map(Named(_, name))`. `Contributor.Named(id: UserId, …)`,
   `Temporary(id: UserId, …)`. `Revisions.contributorOf` passes `unregistered` through and no longer
   restores a 0.

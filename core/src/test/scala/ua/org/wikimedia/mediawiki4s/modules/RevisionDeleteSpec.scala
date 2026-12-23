@@ -211,6 +211,18 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
     fx.backend.assertExhausted()
   }
 
+  it should "refuse a fraction of a second in a lazy sequence before sending, a dry run too" in {
+    def lazyFraction =
+      RevisionDelete.archived("Example", LazyList(fraction), Nil, Nil, Suppress.Yes, "r")
+    val fx = TestSession.loggedIn()
+    intercept[IllegalArgumentException](fx.wiki.call(lazyFraction))
+    fx.backend.assertExhausted()
+    val backend = ScriptedBackend.sync()
+    val wiki = Wiki(TestWiki.config.copy(dryRun = true), backend)
+    intercept[IllegalArgumentException](wiki.call(lazyFraction))
+    backend.assertExhausted()
+  }
+
   it should "not throw when a call with a fraction of a second is only built" in {
     noException should be thrownBy archivedFraction
   }

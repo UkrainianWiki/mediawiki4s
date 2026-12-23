@@ -57,7 +57,7 @@ object RevisionDelete:
       reason: String
   ): ApiCall[RevisionDeleteResult[Instant]] =
     def params: RevisionDeleteParams =
-      val names = at.map(archiveName)
+      val names = at.iterator.map(archiveName).toVector
       val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Archive, names)
       change(chosen.target(target), hide, show, suppress, reason)
     typed(params)(number => Instant.from(ArchiveTimestamp.parse(number.toString)))
