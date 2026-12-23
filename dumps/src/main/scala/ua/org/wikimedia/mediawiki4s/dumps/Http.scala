@@ -37,8 +37,8 @@ final class Http(backend: Backend[Identity], userAgent: UserAgent, pause: Finite
 
   /** The answer, its body given to `use` as it arrives when the server answers with success (`Left`
     * of the body's text otherwise). A failure before `use` starts is tried again as any request is;
-    * once `use` has started, a broken connection is thrown and nothing is sent again, so `use` reads
-    * the body once.
+    * once `use` has started, a broken connection is thrown and nothing is sent again, so `use`
+    * reads the body once.
     */
   private[mediawiki4s] def stream[A](uri: Uri)(use: InputStream => A): Response[Either[String, A]] =
     val started = AtomicBoolean(false)

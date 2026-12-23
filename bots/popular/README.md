@@ -119,8 +119,8 @@ template's layers as the ids, set `--bar-width` to the template's longest bar, a
   into the article namespace with the title it names: from the newest dump of the wiki's
   [`redirect` table](https://www.mediawiki.org/wiki/Manual:Redirect_table) on
   [dumps.wikimedia.org](https://dumps.wikimedia.org/) (made twice a month), one download instead of
-  one request per 500 redirects, with every change since the dump's day read from the wiki and
-  applied; without a dump of the last 29 days (the recent changes reach back 30,
+  one request per 500 redirects, with every change since a day before the dump's run read from the
+  wiki and applied; without a dump of the last 28 days (the recent changes reach back 30,
   [`$wgRCMaxAge`](https://www.mediawiki.org/wiki/Manual:$wgRCMaxAge)) from the API
   (`list=allredirects`). The changes are read so that the list is the wiki's as it is now, not as it
   was on the dump's day:
@@ -134,14 +134,18 @@ template's layers as the ids, set `--bar-width` to the template's longest bar, a
     restored, moved (both titles: a move may or may not leave a redirect behind), imported (an import
     makes no recent change) or merged asked of the wiki as it is now.
 
-  A log entry of those kinds whose page is hidden from the reader leaves the change unknown, so the
-  bot then reads the API's list instead. The targets of the redirects with views are resolved, each
-  title once and a chain of redirects to its end, and the list and the resolved titles, each with the
-  titles it passed, are kept under `{cache}/redirects/` for a day; a later run that day reads only
-  the changes since and resolves again the titles they touched. A suppressed deletion is in no log an
+  A log entry of those kinds whose page is hidden from the reader (in practice removed vandalism or
+  a suppressed title) is counted and told, and what it changed is not read. The targets of the
+  redirects with views are resolved, each title once and a chain of redirects to its end: offline,
+  from the [`page` table](https://www.mediawiki.org/wiki/Manual:Page_table) of the same dump run,
+  for every title whose way the two tables finish in the article namespace and no change since
+  touched, and through the API for the rest. The list and the resolved titles, each with the
+  titles it passed, are kept under `{cache}/redirects/` for a day from when the list was read whole;
+  a later run that day reads only the changes since and resolves again the titles they touched. A suppressed deletion is in no log an
   anonymous reader sees, so the wiki is also asked about every listed redirect counted toward an
-  article that reaches the last place: a redirect the list still has and the wiki no longer does adds
-  nothing. An article's views from all its redirects are therefore known however many there are and
+  article that reaches the last place, or that the wiki lists under such an article: a redirect the
+  list still has and the wiki no longer does adds nothing, and one the list leads elsewhere gives its
+  views where the wiki says. An article's views from all its redirects are therefore known however many there are and
   however few views each has, and the ids are looked up only down to the list's last place. The notes
   give the instant the redirects were read and where from and, for each article of the list whose
   views came from more than one id, those ids' titles and views (`combined:`, the ten most viewed and
@@ -217,6 +221,12 @@ The wikitable's column headers are in the wiki's language where the bot has them
 - A page deleted since the period is listed in the notes, not in the list, and is not joined to the
   article it may have led to: a wrong title that drew readers and was deleted after a rename is
   lost to its article.
+- A change hidden from the reader (a log entry of a deletion, move, import or merge whose page is
+  hidden) is not read: a redirect it made or unmade keeps its place in the list. The run tells how
+  many there were.
+- The page and redirect tables of one run are held in memory as rows: the Ukrainian Wikipedia's
+  article namespace and redirects take a few gigabytes with the JVM; a larger wiki needs `-Xmx` to
+  match.
 - Whether Figma keeps an SVG's ids as the names of its layers on import has not been checked; if it
   does not, the layers of a card imported into Figma are named by hand.
 - The cards' texts exist in Ukrainian and English only, and a card's title in Ukrainian only for

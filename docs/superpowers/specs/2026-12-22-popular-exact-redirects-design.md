@@ -153,24 +153,27 @@ Made with the owner after the first version of the branch was measured, on 2026-
     read with `prop=info` without following redirects: a redirect is put in, any other page taken
     out.
   The pages taken out are removed first, then the redirects put in. A log entry of those kinds whose
-  page is hidden from the reader (`RedirectChanges.hidden`) leaves the change unknown, so the API's
-  list is read instead. A suppressed deletion is logged in the `suppress` log, which an anonymous
+  page is hidden from the reader (`RedirectChanges.hidden`) is counted and told, and what it changed
+  is not read (see "Hidden log entries" below). A suppressed deletion is logged in the `suppress` log, which an anonymous
   reader cannot read at all: such a redirect stays in the list.
 - **The guard for what no reader sees:** the ranker asks the wiki about every listed redirect counted
   toward an article that reaches the last place before it takes the next candidates, so a redirect
-  the list still has and the wiki no longer does adds nothing. A list that misses a change can only
-  add views to an article (a redirect missing from the list keeps its views on its own id, which is
-  looked up in its turn), so asking about these is enough to make the totals exact. This replaces the
-  first version's "a redirect with a handful of views is added without being looked up".
+  the list still has and the wiki no longer does adds nothing. A redirect missing from the list keeps
+  its views on its own id, which is looked up in its turn; a listed redirect the list leads to the
+  wrong article (a retarget it missed) is also asked about when the wiki's `prop=redirects` puts it
+  under an article that reaches the last place, since the list's answer would otherwise take its
+  views there (the final review found the first version of this guard left that case out). This
+  replaces the first version's "a redirect with a handful of views is added without being looked
+  up".
 - **Resolutions keep their path:** a resolved title keeps the titles it passed
   (`Resolution.via`, from the query engine's new `TitleMap.path`), so the cached directory brings a
   kept list up to date with the changes since its time and drops every kept resolution whose title,
-  passed title or article a change touched (`Resolution.touchedBy`); with a hidden change it reads
-  the list again and keeps no resolution.
+  passed title or article a change touched (`Resolution.touchedBy`).
 - **Measured on the Ukrainian Wikipedia's dumps of 2026-12-01:** the page table agreed with the API
   on 137,586 of 137,677 resolved titles; every one of the 91 others involved a page changed since the
-  dump. Whether to read the page table too (to resolve titles offline) is left until the exact path
-  is measured.
+  dump. The exact path, measured on the 2025 list, spent 13 of its 14 minutes resolving the
+  137,742 targets through the API (about 2,755 anonymous requests and their 429 waits), so the page
+  table is read too (below).
 - **The dump readers have a module of their own:** `SqlDump`, `DatabaseDumps`, `RedirectDump`,
   `PageDump` and the HTTP client `Http` live in `dumps` (`mediawiki4s-dumps`, published), which
   `pageviews` and the bot depend on; a dump that cannot be read is a `DumpError` (`Http`, `NoFile`,
@@ -181,3 +184,38 @@ Made with the owner after the first version of the branch was measured, on 2026-
   137,677. It keeps every row as an object: the Ukrainian Wikipedia's 5,417,426 pages and 1,159,138
   redirects took 32 s to read, in a 3.3 GB process (sbt included). A packed form, as `PageTable`
   is for the counts, is a follow-up if a bot needs a larger wiki.
+
+Made with the owner after the final review, on 2026-12-23.
+
+- **Titles resolved offline from the same run's tables:** the bot reads the `page` table of the
+  redirect table's run (`DumpTables`, the newest run that has both, `PageIndex.latestRun`), of the
+  article namespace only, and resolves offline every title whose way the two tables finish inside
+  the article namespace and no change since touched (`DumpedTitles`: each redirect on the way has
+  its row, names a page of the article namespace and no other wiki, the way ends at a page that is
+  not a redirect, and no title or id of the way is in the changes); every other title (a redirect to
+  a missing page, a way through another namespace or another wiki, a loop) is asked of the wiki, as
+  before. Since every change since the run is in the changes, a title so resolved leads where the
+  wiki would say.
+- **Hidden log entries (the owner: no fallback):** a log entry hidden from the reader is in practice
+  removed vandalism, a page whose title or text was suppressed for its language or for personal
+  data. It is counted and told (`RedirectStep.HiddenChanges`), and the list and the kept
+  resolutions are brought up to date with the other changes; it is never a reason to read the whole
+  list again.
+- **The change reads overlap what they follow:** the dump's changes are read from a day before its
+  run began (a run takes more than its day; `DumpedRedirects.Reach` is 28 days so that the start
+  stays inside the 30 days of recent changes), a kept list's from an hour before its instant
+  (`RedirectChanges.Overlap`, for a change written with a time a little before it shows), and the
+  API's list is brought up to date with the changes since its read began. A change read twice does
+  no harm: the changes are the pages as they are now.
+- **A kept list expires a day after it was read whole** (`RedirectTargets.firstReadAt`, kept in the
+  store's header, format 3), however often a later run brought it up to date.
+- **The dumps' site failing falls back to the API's list:** a `DumpError` or a transport failure of
+  the feed or of a table (but an interrupt) is told (`DumpUnreadable`) and the API's list is read.
+- **A table's file is streamed** (`Http.stream`): the rows are given as the file arrives, with no cap
+  on its size, and a file that breaks off fails with `DumpError.Damaged` and is not read again (a
+  retry after the rows started would give them twice).
+- **Checked on the disposable MediaWiki 1.47:** `RedirectChangesContainerSpec` reads the list, makes
+  every kind of change the bot follows (a new redirect, a retarget, a redirect made an article or
+  blanked, an article made a redirect, a move with and without its redirect, a deletion, a deletion
+  and restore) and finds, after the change read, the wiki's own list: the same ids, each leading to
+  the same article.

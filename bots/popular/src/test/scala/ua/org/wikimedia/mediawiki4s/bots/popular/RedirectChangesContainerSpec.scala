@@ -32,8 +32,11 @@ class RedirectChangesContainerSpec extends AnyFlatSpec with Matchers:
     given directory: PageDirectory = WikiPageDirectory(reader, () => Instant.now())
     def page(name: String) = ContainerWiki.uniqueTitle(s"Redirects $name")
     val (a, b) = (page("A"), page("B"))
-    val Vector(retargeted, unredirected, blanked, deleted, restored) =
-      Vector("retargeted", "unredirected", "blanked", "deleted", "restored").map(page)
+    val retargeted = page("retargeted")
+    val unredirected = page("unredirected")
+    val blanked = page("blanked")
+    val deleted = page("deleted")
+    val restored = page("restored")
     val (madeRedirect, moved, movedQuietly) = (page("article"), page("moved"), page("quiet"))
     Seq(a, b, madeRedirect, moved, movedQuietly).foreach(admin.pages.save(_, "text", "s"))
     Seq(retargeted, unredirected, blanked, deleted, restored).foreach(
