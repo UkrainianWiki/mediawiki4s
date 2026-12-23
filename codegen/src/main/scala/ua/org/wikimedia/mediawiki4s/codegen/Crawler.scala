@@ -87,6 +87,13 @@ object Crawler:
     if bytes.length > max then throw CrawlError(s"a response is over the cap maxBodyBytes = $max")
     new String(bytes, StandardCharsets.UTF_8)
 
+  /** The message of a request to `address` that got no answer. */
+  private[codegen] def unreachable(address: Uri, e: SttpClientException): String =
+    val reason = Option(e.cause).fold(e.getClass.getSimpleName)(c =>
+      s"${c.getClass.getSimpleName}: ${c.getMessage}"
+    )
+    s"cannot reach $address: ${Shown(reason, Shown.ListLength)}"
+
   /** The version of the wiki, then `main` and every module reachable through `submodules`, with the
     * help of every module.
     */
@@ -292,12 +299,7 @@ object Crawler:
               .response(asInputStreamAlways(readLimited(_, limits.maxBodyBytes)))
               .send(backend)
           )
-        catch
-          case e: SttpClientException =>
-            val reason = Option(e.cause).fold(e.getClass.getSimpleName)(c =>
-              s"${c.getClass.getSimpleName}: ${c.getMessage}"
-            )
-            Left(s"cannot reach $endpoint: ${Shown(reason, Shown.ListLength)}")
+        catch case e: SttpClientException => Left(unreachable(endpoint, e))
       for
         response <- sent
         body <- answered(response)

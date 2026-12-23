@@ -11,15 +11,16 @@ import scala.util.control.NonFatal
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
 import sttp.model.Uri
 
-/** The generator's commands: `snapshot {set} [{endpoint}]`, `generate`, `coverage` and the version
-  * scan's `scan-crawl {version} [{endpoint}]`, `scan-diff {version}`, `scan-report [{date}]` and
-  * `scan-shapes`.
+/** The generator's commands: `snapshot {set} [{endpoint}]`, `snapshot-tables`, `generate`,
+  * `coverage` and the version scan's `scan-crawl {version} [{endpoint}]`, `scan-diff {version}`,
+  * `scan-report [{date}]` and `scan-shapes`.
   */
 object Main:
 
   private val Usage =
-    "usage: snapshot {set} [{endpoint}] | generate | coverage | scan-crawl {version} [{endpoint}]" +
-      " | scan-diff {version} | scan-report [{date}] | scan-shapes"
+    "usage: snapshot {set} [{endpoint}] | snapshot-tables | generate | coverage" +
+      " | scan-crawl {version} [{endpoint}] | scan-diff {version} | scan-report [{date}]" +
+      " | scan-shapes"
 
   def main(args: Array[String]): Unit =
     val status = execute(args.toList, Path.of("").toAbsolutePath, System.err)
@@ -55,7 +56,13 @@ object Main:
       try scanCrawl(root, version, endpoint, sys.env, backend, LocalDate.now())
       finally backend.close()
     }
+    def tables() = failing {
+      val backend = DefaultSyncBackend()
+      try snapshotTables(root, sys.env, backend)
+      finally backend.close()
+    }
     args match
+      case List("snapshot-tables")         => tables()
       case List("snapshot", set)           => crawl(set, None)
       case List("snapshot", set, endpoint) => crawl(set, Some(endpoint))
       case List("generate")                =>
@@ -175,6 +182,19 @@ object Main:
       "dropped keys: " +
       s"${if dropped.isEmpty then "none" else dropped.mkString(", ")}; " +
       (if changed then "changed" else "unchanged")
+
+  /** Records the schemas of the published dump tables in `snapshots/tables/`
+    * ([[TableCrawl.record]]).
+    */
+  def snapshotTables(root: Path, env: Map[String, String], backend: SyncBackend): Unit =
+    val agent = env.getOrElse("MEDIAWIKI4S_USER_AGENT", ProjectAgent)
+    val directory = root.resolve("snapshots").resolve("tables")
+    val recorded = TableCrawl.record(directory, TableCrawl.Wikis, agent, backend)
+    // The crawl's one line of output, at the command line's edge.
+    println( // scalafix:ok DisableSyntax.println
+      s"snapshots/tables: ${recorded.schemas} schema files, ${recorded.tables} tables; " +
+        (if recorded.changed then "changed" else "unchanged")
+    )
 
   /** The scan's container: one wiki on the loopback port `MEDIAWIKI4S_SCAN_PORT`, by default 8090.
     */
