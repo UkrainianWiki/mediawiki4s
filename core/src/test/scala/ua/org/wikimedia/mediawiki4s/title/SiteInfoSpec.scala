@@ -14,11 +14,28 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
 
   "SiteInfo.read" should "read the general section" in {
     (site.general.sitename, site.general.server, site.general.wikiid) shouldBe
-      ("Example Wiki", Some("https://example.org"), Some("examplewiki"))
+      ("Example Wiki", "https://example.org", "examplewiki")
+    (site.general.articlepath, site.general.scriptpath) shouldBe ("/wiki/$1", "/w")
     site.general.caseRule shouldBe Namespace.Case.CaseSensitive
     site.general.lang shouldBe "uk"
     site.general.mediaWikiVersion.get should be >= ((1, 43))
     site.general.maxuploadsize shouldBe Some(5368709120L)
+    site.general.minuploadchunksize shouldBe 1024L
+  }
+
+  it should "need the general keys every MediaWiki from 1.35 sends, and name the missing one" in {
+    Vector("server", "articlepath", "scriptpath", "wikiid", "minuploadchunksize").foreach { key =>
+      val q = query()
+      q("general").obj.remove(key)
+      (the[IllegalArgumentException] thrownBy modules.SiteInfo.read(q)).getMessage should
+        include(key)
+    }
+  }
+
+  it should "read a null maxuploadsize as none" in {
+    val q = query()
+    q("general")("maxuploadsize") = ujson.Null
+    modules.SiteInfo.read(q).general.maxuploadsize shouldBe None
   }
 
   it should "read namespaces, aliases, the interwiki map and extensions" in {

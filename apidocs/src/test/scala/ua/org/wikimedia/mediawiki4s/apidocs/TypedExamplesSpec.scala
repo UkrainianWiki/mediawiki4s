@@ -106,7 +106,12 @@ class TypedExamplesSpec extends AnyFlatSpec with Matchers:
         "base" -> "https://example.org/wiki/Main_Page",
         "generator" -> "MediaWiki 1.43.0",
         "case" -> "first-letter",
-        "lang" -> "en"
+        "lang" -> "en",
+        "server" -> "https://example.org",
+        "articlepath" -> "/wiki/$1",
+        "scriptpath" -> "/w",
+        "wikiid" -> "examplewiki",
+        "minuploadchunksize" -> 1024
       ),
       "namespaces" -> ujson.Obj(
         "0" -> ujson.Obj("id" -> 0, "name" -> "", "case" -> "first-letter")

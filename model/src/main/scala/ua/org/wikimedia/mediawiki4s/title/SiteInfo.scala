@@ -14,6 +14,12 @@ final case class SiteInfo(
 
 object SiteInfo:
 
+  /** The `general` section. `server`, `articlepath`, `scriptpath`, `wikiid` and
+    * `minuploadchunksize` are written for every wiki by `ApiQuerySiteinfo::appendGeneralInfo`
+    * (REL1_35 to master), so they are plain. `maxuploadsize` is written always too, but
+    * `UploadBase::getMaxUploadSize` returns `$wgMaxUploadSize['*']` when that setting is an array,
+    * which is null for an array without `'*'`: so it is an `Option`, `None` for null.
+    */
   final case class General(
       sitename: String,
       mainpage: String,
@@ -21,12 +27,12 @@ object SiteInfo:
       generator: String,
       caseRule: Namespace.Case,
       lang: String,
-      server: Option[String],
-      articlepath: Option[String],
-      scriptpath: Option[String],
-      wikiid: Option[String],
+      server: String,
+      articlepath: String,
+      scriptpath: String,
+      wikiid: String,
       maxuploadsize: Option[Long],
-      minuploadchunksize: Option[Long]
+      minuploadchunksize: Long
   ):
     /** `MediaWiki 1.43.0` gives `(1, 43)`; a generator in another form gives `None`. */
     def mediaWikiVersion: Option[(Int, Int)] =
