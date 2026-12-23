@@ -1,0 +1,2 @@
+# {table}.{column}<TAB>not in production, or only in production<TAB>{reason}, sorted: where a schema file and the published
+# table differ. The order of the columns is no difference.

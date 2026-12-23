@@ -127,6 +127,10 @@ object TableCrawl:
     )
     TablesRecorded(schemas.size, published.size, changes.contains(true))
 
+  /** The names of the tables that `published.tsv` of `directory` lists. */
+  private[codegen] def published(directory: Path): Vector[String] =
+    readPublished(directory).map(_.table)
+
   private def readSources(directory: Path): Vector[Source] =
     if !Files.isRegularFile(directory.resolve(SourcesFile)) then
       throw CrawlError(s"no snapshots/tables/$SourcesFile")

@@ -1,0 +1,36 @@
+# {table}<TAB>{class name}<TAB>{job}, sorted, a line for each published dump table. The class name is the table's
+# name and Table, in any case; the job is what a run's dumpstatus.json calls the one that writes the table.
+babel	BabelTable	babeltable
+category	CategoryTable	categorytable
+categorylinks	CategoryLinksTable	categorylinkstable
+change_tag	ChangeTagTable	changetagstable
+change_tag_def	ChangeTagDefTable	changetagdeftable
+externallinks	ExternalLinksTable	externallinkstable
+flaggedpage_config	FlaggedPageConfigTable	flaggedpageconfigtable
+flaggedpages	FlaggedPagesTable	flaggedpagestable
+flaggedrevs	FlaggedRevsTable	flaggedrevstable
+flaggedrevs_promote	FlaggedRevsPromoteTable	flaggedrevspromotetable
+flaggedrevs_statistics	FlaggedRevsStatisticsTable	flaggedrevsstatisticstable
+geo_tags	GeoTagsTable	geotagstable
+globalimagelinks	GlobalImageLinksTable	globalimagelinkstable
+image	ImageTable	imagetable
+imagelinks	ImageLinksTable	imagelinkstable
+iwlinks	IwLinksTable	iwlinkstable
+langlinks	LangLinksTable	langlinkstable
+linktarget	LinkTargetTable	linktargettable
+page	PageTable	pagetable
+page_props	PagePropsTable	pagepropstable
+page_restrictions	PageRestrictionsTable	pagerestrictionstable
+pagelinks	PageLinksTable	pagelinkstable
+protected_titles	ProtectedTitlesTable	protectedtitlestable
+redirect	RedirectTable	redirecttable
+site_stats	SiteStatsTable	sitestatstable
+sites	SitesTable	sitestable
+templatelinks	TemplateLinksTable	templatelinkstable
+user_former_groups	UserFormerGroupsTable	userformergroupstable
+user_groups	UserGroupsTable	usergroupstable
+wb_changes_subscription	WbChangesSubscriptionTable	wbchangessubscriptiontable
+wb_items_per_site	WbItemsPerSiteTable	wbitemspersitetable
+wb_property_info	WbPropertyInfoTable	wbpropertyinfotable
+wbc_entity_usage	WbcEntityUsageTable	wbcentityusagetable
+wbs_propertypairs	WbsPropertyPairsTable	wbspropertypairstable
