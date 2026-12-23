@@ -219,3 +219,7 @@ Made with the owner after the final review, on 2026-12-23.
   blanked, an article made a redirect, a move with and without its redirect, a deletion, a deletion
   and restore) and finds, after the change read, the wiki's own list: the same ids, each leading to
   the same article.
+- **Measured on the 2025 list (Ukrainian Wikipedia, anonymous, the dump of 2026-12-01):** the first
+  run (no kept list) took 101 s instead of 868 s, in 3.9 GB: 137,570 of the 137,744 targets were
+  resolved offline and 174 asked; the second, from the kept list, 31 s. Both lists are the same, to
+  the byte, as each other and as the list the API-resolving path gave.
