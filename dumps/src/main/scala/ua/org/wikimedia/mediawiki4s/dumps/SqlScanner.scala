@@ -274,11 +274,15 @@ private[dumps] final class SqlScanner private (
         toStatement()
       case _ => if skipComment() then toStatement() else true
 
+  /** Passes over the rest of a statement and its semicolon, or up to the opening of the table's
+    * `INSERT` when that comes first, so that a statement that does not end hides no rows.
+    */
   @tailrec
   private def skipStatement(): Unit =
     val c = peek()
-    skipPart(c)
-    if c != ';' then skipStatement()
+    if c != 'I' || !startsWith(insert) then
+      skipPart(c)
+      if c != ';' then skipStatement()
 
   /** Passes over the next byte `c`, or the quoted text or the comment that it starts, so that what
     * is written inside one is not taken for a part of the statement.

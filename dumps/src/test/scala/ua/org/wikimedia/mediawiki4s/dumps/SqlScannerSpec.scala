@@ -166,6 +166,18 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  it should "read the same rows from a stream that gives a few bytes at a time" in {
+    val text = Redirect + Insert + """(1,'Довга_\'назва'),(-20,NULL),(300,'Line\nbreak');"""
+    val slow = new InputStream:
+      private val whole = input(text)
+      private val lengths = Iterator.continually(1 to 3).flatten
+      override def read(): Int = whole.read()
+      override def read(into: Array[Byte], from: Int, length: Int): Int =
+        whole.read(into, from, length.min(lengths.next()))
+    rowsOf(SqlScanner(slow, "redirect", 100)) shouldBe
+      Vector(values("1", "Довга_'назва"), Vector(Some("-20"), None), values("300", "Line\nbreak"))
+  }
+
   it should "give bytes that are not UTF-8 unchanged, and as replacement characters in a text" in {
     val text = Redirect + Insert + "(1,'\u00dc\\0\u00ff'),(2,'\u00dc\u00ff');"
     SmallBuffers.foreach { bufferSize =>
@@ -326,4 +338,26 @@ class SqlScannerSpec extends AnyFlatSpec with Matchers:
       a[DumpError.Damaged] should be thrownBy rows(none + Insert + text)
       a[DumpError.Damaged] should be thrownBy bySqlDump(none + Insert + text, "redirect")
     }
+  }
+
+  it should "give the rows of an INSERT after a statement that does not end" in {
+    val rest = Insert + "(1,'A'),(2,'B');\n" + Insert + "(3,'C');"
+    val unended = Redirect.replace("CHARSET=binary;", "CHARSET=binary")
+    unended should not be Redirect
+    Seq(
+      Redirect + "stray text\n" + rest,
+      Redirect + "INSERT INTO `notes` VALUES ('INSERT INTO `redirect` VALUES (9,1);')\n" + rest,
+      unended + rest
+    ).foreach { text =>
+      SmallBuffers.foreach { bufferSize =>
+        val (_, scanned) = scan(text, "redirect", bufferSize)
+        scanned shouldBe Vector(values("1", "A"), values("2", "B"), values("3", "C"))
+        scanned shouldBe bySqlDump(text, "redirect")
+      }
+    }
+  }
+
+  it should "refuse rows before the CREATE TABLE, also after a statement that does not end" in {
+    damage(rows("stray text\n" + Insert + "(1,'A');\n" + Redirect)) should
+      endWith("no CREATE TABLE before its rows")
   }
