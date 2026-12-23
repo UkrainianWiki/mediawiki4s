@@ -1,8 +1,10 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, ListModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.{mainSlot, objectOf, propParameter, requiredKey, sized}
 
@@ -43,7 +45,7 @@ object AllDeletedRevisions:
       DeletedPage(
         pageId =
           page.value.get("pageid").flatMap(_.numOpt).map(_.toLong).filter(_ != 0L).map(PageId(_)),
-        ns = requiredKey[Int](page, meta.name, "ns"),
+        ns = requiredKey[Namespace](page, meta.name, "ns"),
         title = requiredKey[String](page, meta.name, "title"),
         revisions = fields.decodeArray(page, "revisions")
       )
@@ -58,12 +60,12 @@ object AllDeletedRevisions:
 
   /** The deleted revisions of the page `title` in namespace `ns`: `title` is the prefixed title
     * (`User:ExampleUser`), and the namespace prefix is cut off for `adrfrom` and `adrto`, which the
-    * API reads without it. With the namespace 0 the title is sent as it is.
+    * API reads without it. In the main namespace the title is sent as it is.
     */
   def ofPage[N <: Tuple, V <: Tuple](
-      ns: Int,
+      ns: Namespace,
       title: String,
       fields: Fields[N, V]
   ): ListModule[DeletedPage[RowOf[N, V]]] =
-    val bare = if ns == 0 then title else title.substring(title.indexOf(':') + 1)
-    apply(fields, AllDeletedRevisionsParams().namespace(ns).from(bare).to(bare))
+    val bare = if ns == Namespace.Main then title else title.substring(title.indexOf(':') + 1)
+    apply(fields, AllDeletedRevisionsParams().namespace(ns.value).from(bare).to(bare))

@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.wikibase
 
 import java.time.Instant
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import ua.org.wikimedia.mediawiki4s.WikiError
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
@@ -70,9 +71,12 @@ object WbGetEntities:
     */
   val info: Fields[
     "pageid" *: "ns" *: "title" *: "lastrevid" *: "modified" *: EmptyTuple,
-    PageId *: Int *: String *: RevisionId *: Instant *: EmptyTuple
+    PageId *: Namespace *: String *: RevisionId *: Instant *: EmptyTuple
   ] =
-    required[PageId]("pageid", Gate.anyOf("info")) ++ required[Int]("ns", Gate.anyOf("info")) ++
+    required[PageId]("pageid", Gate.anyOf("info")) ++ required[Namespace](
+      "ns",
+      Gate.anyOf("info")
+    ) ++
       required[String]("title", Gate.anyOf("info")) ++
       required[RevisionId]("lastrevid", Gate.anyOf("info")) ++
       required[Instant]("modified", Gate.anyOf("info"))
@@ -126,7 +130,7 @@ object WbGetEntities:
     "id" *: "entityType" *: "redirectedFrom" *: "pageid" *: "ns" *: "title" *: "lastrevid" *:
       "modified" *: "labels" *: "descriptions" *: "aliases" *: "claims" *: "sitelinks" *:
       "datatype" *: EmptyTuple,
-    String *: String *: Option[String] *: PageId *: Int *: String *: RevisionId *: Instant *:
+    String *: String *: Option[String] *: PageId *: Namespace *: String *: RevisionId *: Instant *:
       Option[ujson.Value] *: Option[ujson.Value] *: Option[ujson.Value] *: Option[ujson.Value] *:
       Option[ujson.Value] *: Option[String] *: EmptyTuple
   ] = identity ++ info ++ labels ++ descriptions ++ aliases ++ claims ++ sitelinks ++ datatype

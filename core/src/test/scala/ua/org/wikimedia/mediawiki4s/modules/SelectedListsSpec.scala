@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The read lists of selections: `logevents`, `recentchanges` and `search`. */
 class SelectedListsSpec extends AnyFlatSpec with Matchers:
@@ -47,7 +48,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     (first.logid, first.pageid, first.logpage, first.revid) shouldBe
       (LogId(7001), Some(PageId(101)), Some(PageId(101)), None)
     (first.ns, first.title, first.logtype, first.action) shouldBe
-      (Some(0), Some("Example page"), "move", "move")
+      (Some(Namespace.Main), Some("Example page"), "move", "move")
     (first.user, first.userid, first.anon, first.temp) shouldBe
       (Some("ExampleUser"), Some(UserId(1001)), false, false)
     (first.timestamp, first.comment, first.parsedcomment, first.tags) shouldBe
@@ -169,7 +170,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
   "RecentChanges" should "decode an edit" in {
     val edit = changeRows.head
     (edit.changetype, edit.ns, edit.title, edit.rcid) shouldBe
-      ("edit", Some(0), Some("Example page"), 9002L)
+      ("edit", Some(Namespace.Main), Some("Example page"), 9002L)
     (edit.pageid, edit.revid, edit.old_revid) shouldBe (
       Some(PageId(101)),
       Some(RevisionId(5002)),
@@ -325,7 +326,7 @@ class SelectedListsSpec extends AnyFlatSpec with Matchers:
     )(fixture("search"))
     val (full, bare) = (hits(0), hits(1))
     (full.ns, full.title, full.pageid, full.bytes, full.wordcount, full.timestamp) shouldBe
-      (0, "Example page", PageId(101), 120L, 20L, at(5))
+      (Namespace.Main, "Example page", PageId(101), 120L, 20L, at(5))
     full.snippet shouldBe Some("An <span class=\"searchmatch\">example</span> page")
     full.titlesnippet shouldBe Some("<span class=\"searchmatch\">Example</span> page")
     (full.categorysnippet, full.redirecttitle, full.sectiontitle, full.sectionsnippet) shouldBe

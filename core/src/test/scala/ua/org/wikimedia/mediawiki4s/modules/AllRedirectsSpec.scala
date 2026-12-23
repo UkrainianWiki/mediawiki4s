@@ -6,6 +6,7 @@ import ua.org.wikimedia.mediawiki4s.Wiki
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** `list=allredirects`: each redirect's own id with the page it leads to. */
 class AllRedirectsSpec extends AnyFlatSpec with Matchers:
@@ -27,9 +28,9 @@ class AllRedirectsSpec extends AnyFlatSpec with Matchers:
     val rows = Wiki(TestWiki.config, backend).pager(AllRedirects(every)).step(None).items
     backend.assertExhausted()
     rows.map(row => (row.fromid, row.ns, row.title, row.fragment, row.interwiki)) shouldBe Vector(
-      (PageId(1201), 0, "Example target", None, None),
-      (PageId(1202), 0, "Example target", Some("Example section"), None),
-      (PageId(1203), 0, "Example article", None, Some("de"))
+      (PageId(1201), Namespace.Main, "Example target", None, None),
+      (PageId(1202), Namespace.Main, "Example target", Some("Example section"), None),
+      (PageId(1203), Namespace.Main, "Example article", None, Some("de"))
     )
   }
 
@@ -59,8 +60,8 @@ class AllRedirectsSpec extends AnyFlatSpec with Matchers:
     val rows = Wiki(TestWiki.config, backend).pager(AllRedirects()).all
     backend.assertExhausted()
     rows.map(row => (row.ns, row.title)) shouldBe Vector(
-      (0, "Example target"),
-      (0, "Example target")
+      (Namespace.Main, "Example target"),
+      (Namespace.Main, "Example target")
     )
   }
 

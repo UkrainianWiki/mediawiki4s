@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.model.{Backlink, BacklinkWithVia, PageEntry}
 import ua.org.wikimedia.mediawiki4s.session
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The read lists of fixed rows (`allpages`, `backlinks`) and `meta=userinfo`. */
 class ReadListsSpec extends AnyFlatSpec with Matchers:
@@ -37,8 +38,8 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
     )
     Wiki(TestWiki.config, backend).pager(AllPages()).all shouldBe
       Vector(
-        PageEntry(PageId(101L), 0, "Example page"),
-        PageEntry(PageId(102L), 0, "Example page two")
+        PageEntry(PageId(101L), Namespace.Main, "Example page"),
+        PageEntry(PageId(102L), Namespace.Main, "Example page two")
       )
     backend.assertExhausted()
   }
@@ -58,7 +59,7 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
       )
     )
     pages.map(p => (p.pageId, p.ns, p.title)) shouldBe Vector(
-      (PageId(108), 2, "User:Example page/Sub")
+      (PageId(108), Namespace.User, "User:Example page/Sub")
     )
   }
 
@@ -85,8 +86,8 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
       (backlinks :+ ("bllimit" -> "2"))*
     )(fixture("backlinks"))
     rows shouldBe Vector(
-      Backlink(PageId(103L), 0, "Example redirect", true),
-      Backlink(PageId(105L), 1, "Talk:Example page", false)
+      Backlink(PageId(103L), Namespace.Main, "Example redirect", true),
+      Backlink(PageId(105L), Namespace.Talk, "Talk:Example page", false)
     )
   }
 
@@ -125,16 +126,16 @@ class ReadListsSpec extends AnyFlatSpec with Matchers:
     rows shouldBe Vector(
       BacklinkWithVia(
         PageId(103L),
-        0,
+        Namespace.Main,
         "Example redirect",
         true,
         Vector(
-          Backlink(PageId(104L), 0, "Example linker", false),
-          Backlink(PageId(106L), 0, "Example double redirect", true)
+          Backlink(PageId(104L), Namespace.Main, "Example linker", false),
+          Backlink(PageId(106L), Namespace.Main, "Example double redirect", true)
         )
       ),
-      BacklinkWithVia(PageId(105L), 1, "Talk:Example page", false, Vector.empty),
-      BacklinkWithVia(PageId(107L), 0, "Example lone redirect", true, Vector.empty)
+      BacklinkWithVia(PageId(105L), Namespace.Talk, "Talk:Example page", false, Vector.empty),
+      BacklinkWithVia(PageId(107L), Namespace.Main, "Example lone redirect", true, Vector.empty)
     )
   }
 

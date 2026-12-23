@@ -9,6 +9,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.model.PageLink
 import ua.org.wikimedia.mediawiki4s.query.{PageResult, PropModule}
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class LinkModulesSpec extends AnyFlatSpec with Matchers:
 
@@ -40,7 +41,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
 
   it should "decode links, and none for a page without the key" in {
     Links().decode(page("full")) shouldBe
-      Vector(PageLink(0, "Example one"), PageLink(12, "Help:Example two"))
+      Vector(PageLink(Namespace.Main, "Example one"), PageLink(Namespace.Help, "Help:Example two"))
     Links().decode(missing("full")) shouldBe empty
   }
 
@@ -88,7 +89,10 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     Templates().decode(missing("full")) shouldBe empty
     Images().name shouldBe "images"
     Images().decode(page("full")) shouldBe
-      Vector(PageLink(6, "File:Example one.png"), PageLink(6, "File:Example two.png"))
+      Vector(
+        PageLink(Namespace.File, "File:Example one.png"),
+        PageLink(Namespace.File, "File:Example two.png")
+      )
     Templates.generator().generatorParams.head shouldBe "generator" -> Single("templates")
     Images.generator().generatorParams.head shouldBe "generator" -> Single("images")
     Templates().params shouldBe Vector("tllimit" -> Single("max"))
@@ -102,7 +106,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
       .map(r => (r.ns, r.title, r.sortkey, r.sortkeyprefix, r.timestamp, r.hidden)) shouldBe
       Vector(
         (
-          14,
+          Namespace.Category,
           "Category:Example one",
           "4558414d504c45",
           "",
@@ -110,7 +114,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
           false
         ),
         (
-          14,
+          Namespace.Category,
           "Category:Example two",
           "4558414d504c45",
           "",
@@ -119,7 +123,10 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
         )
       )
     Categories().decode(page("plain")).map(r => (r.ns, r.title)) shouldBe
-      Vector((14, "Category:Example one"), (14, "Category:Example two"))
+      Vector(
+        (Namespace.Category, "Category:Example one"),
+        (Namespace.Category, "Category:Example two")
+      )
     Categories().decode(missing("full")) shouldBe empty
   }
 
@@ -259,7 +266,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     val r = wiki.query.titles(Seq("Help:Example", "Missing page")).prop(Links()).pages.all
     r.collect { case PageResult.Found(id, _, title, p, _) => (id, title, p.links) } shouldBe
-      Vector((101L, "Help:Example", Vector(PageLink(0, "Example one"))))
+      Vector((101L, "Help:Example", Vector(PageLink(Namespace.Main, "Example one"))))
     r should contain(PageResult.Missing(Some("Missing page"), None))
     backend.assertExhausted()
   }
@@ -300,4 +307,14 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
         "gplcontinue" -> Single("1|0|A"),
         "gpllimit" -> Single("max")
       )
+  }
+
+  "A namespace in a row" should "read a wiki's own and the negative ones as typed namespaces" in {
+    Categories.title.decode(ujson.Obj("ns" -> 100, "title" -> "Lexeme:X")).ns shouldBe
+      Namespace(100)
+    Search.page
+      .decode(ujson.Obj("ns" -> -1, "title" -> "Special:X", "pageid" -> 7))
+      .ns shouldBe Namespace.Special
+    Redirects.title.decode(ujson.Obj("ns" -> -2, "title" -> "Media:X")).ns shouldBe
+      Namespace.Media
   }

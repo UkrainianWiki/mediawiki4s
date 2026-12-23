@@ -4,6 +4,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.BindingSupport
 import ua.org.wikimedia.mediawiki4s.query.Fields.required
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, PropModule, RowOf}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import BindingSupport.*
 
@@ -51,8 +52,8 @@ object GlobalUsage:
   /** `guprop=namespace`: the page's namespace on its wiki (the key `ns`), sent as the database
     * gives it (a number or a string of digits).
     */
-  val namespace: Fields["ns" *: EmptyTuple, Int *: EmptyTuple] =
-    required[Int]("ns", Gate.anyOf("namespace"), "ns")(using wholeInt)
+  val namespace: Fields["ns" *: EmptyTuple, Namespace *: EmptyTuple] =
+    required[Namespace]("ns", Gate.anyOf("namespace"), "ns")(using wholeInt.map(Namespace(_)))
 
   /** What the server sends without `guprop` (its default is `url`); sent explicitly. */
   val default: Fields[

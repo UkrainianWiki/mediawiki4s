@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 
 import java.time.Instant
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
@@ -420,7 +421,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
 
     val deleted = Seq(
       AllDeletedRevisions.byUser("ExampleUser", allRevisionFields).request,
-      AllDeletedRevisions.ofPage(2, "User:ExampleUser", Revisions.ids).request,
+      AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", Revisions.ids).request,
       AllDeletedRevisions
         .byUser("ExampleUser", Revisions.ids)
         .request

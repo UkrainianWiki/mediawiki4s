@@ -1,6 +1,7 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
 import java.time.Instant
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId, RevisionId, UserId}
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
@@ -44,8 +45,9 @@ object RecentChanges:
   /** `rcprop=title`: the page's namespace and prefixed title, `None` for a log entry whose action
     * is hidden from this reader.
     */
-  val title: Fields["ns" *: "title" *: EmptyTuple, Option[Int] *: Option[String] *: EmptyTuple] =
-    optional[Int]("ns", Gate.anyOf("title")) ++ optional[String]("title", Gate.anyOf("title"))
+  val title
+      : Fields["ns" *: "title" *: EmptyTuple, Option[Namespace] *: Option[String] *: EmptyTuple] =
+    optional[Namespace]("ns", Gate.anyOf("title")) ++ optional[String]("title", Gate.anyOf("title"))
 
   /** `rcprop=ids`: the change's id, always sent; the page id, the revision and the previous
     * revision, each `None` where the server sends 0 (a log entry has no revision, a page creation
@@ -195,7 +197,7 @@ object RecentChanges:
     ),
     (
         String,
-        Option[Int],
+        Option[Namespace],
         Option[String],
         Instant,
         Long,

@@ -102,7 +102,11 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
     )
     pages match
       case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
-        p.links shouldBe Vector(PageLink(0, "B"), PageLink(0, "C"), PageLink(0, "D"))
+        p.links shouldBe Vector(
+          PageLink(Namespace.Main, "B"),
+          PageLink(Namespace.Main, "C"),
+          PageLink(Namespace.Main, "D")
+        )
       case other => fail(s"not one found page: $other")
   }
 
@@ -113,7 +117,10 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
     )
     pages match
       case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
-        p.templates shouldBe Vector(PageLink(10, "Template:A"), PageLink(10, "Template:B"))
+        p.templates shouldBe Vector(
+          PageLink(Namespace.Template, "Template:A"),
+          PageLink(Namespace.Template, "Template:B")
+        )
       case other => fail(s"not one found page: $other")
   }
 
@@ -124,7 +131,10 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
     )
     pages match
       case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
-        p.images shouldBe Vector(PageLink(6, "File:A.png"), PageLink(6, "File:B.png"))
+        p.images shouldBe Vector(
+          PageLink(Namespace.File, "File:A.png"),
+          PageLink(Namespace.File, "File:B.png")
+        )
       case other => fail(s"not one found page: $other")
   }
 

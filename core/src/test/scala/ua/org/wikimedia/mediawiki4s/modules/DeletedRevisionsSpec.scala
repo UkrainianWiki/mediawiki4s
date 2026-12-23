@@ -1,5 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.modules
 
+import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.RevisionId
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
@@ -9,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.model.DeletedPage
 import ua.org.wikimedia.mediawiki4s.query.{Fields, Gate, ListModule}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.Found
 import ua.org.wikimedia.mediawiki4s.testkit.*
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
 
@@ -65,7 +67,12 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     val wiki = Wiki(TestWiki.config, backend)
     val fields = Revisions.ids ++ Revisions.comment
     wiki.pager(AllDeletedRevisions.byUser("ExampleUser", fields)).all shouldBe Vector(
-      DeletedPage(None, 0, "Example page", Vector((7101L, None, Some("Example summary"))))
+      DeletedPage(
+        None,
+        Namespace.Main,
+        "Example page",
+        Vector((7101L, None, Some("Example summary")))
+      )
     )
     backend.assertExhausted()
   }
@@ -126,7 +133,7 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     )
     val wiki = Wiki(TestWiki.config, backend)
     wiki
-      .pager(AllDeletedRevisions.ofPage(2, "User:ExampleUser", Revisions.ids))
+      .pager(AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", Revisions.ids))
       .all should have size 1
     backend.assertExhausted()
   }
@@ -157,7 +164,9 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
     val main = Some(ParamValue.Multi(Seq("main")))
     def slotsOf(module: ListModule[?]) = module.params.toMap.get("adrslots")
     slotsOf(AllDeletedRevisions.byUser("ExampleUser", Revisions.content)) shouldBe main
-    slotsOf(AllDeletedRevisions.ofPage(2, "User:ExampleUser", Revisions.texthidden)) shouldBe main
+    slotsOf(
+      AllDeletedRevisions.ofPage(Namespace.User, "User:ExampleUser", Revisions.texthidden)
+    ) shouldBe main
     slotsOf(
       AllDeletedRevisions(Revisions.slots, AllDeletedRevisionsParams().user("ExampleUser"))
     ) shouldBe main
@@ -171,6 +180,16 @@ class DeletedRevisionsSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "keep a title's own colon after a namespace prefix" in {
-    val params = AllDeletedRevisions.ofPage(0, "Example: page", Revisions.ids).params.toMap
+    val params =
+      AllDeletedRevisions.ofPage(Namespace.Main, "Example: page", Revisions.ids).params.toMap
     params("adrfrom") shouldBe ParamValue.Single("Example: page")
+  }
+
+  "AllDeletedRevisions.ofPage" should "take a namespace, not a number" in {
+    typeCheckErrors(
+      "AllDeletedRevisions.ofPage(6, \"File:X\", Revisions.ids)"
+    ) should not be empty
+    typeCheckErrors(
+      "AllDeletedRevisions.ofPage(Namespace.File, \"File:X\", Revisions.ids)"
+    ) shouldBe empty
   }

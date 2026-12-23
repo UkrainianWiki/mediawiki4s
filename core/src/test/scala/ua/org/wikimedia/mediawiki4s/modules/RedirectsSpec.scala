@@ -8,6 +8,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.{Multi, Single}
 import ua.org.wikimedia.mediawiki4s.query.PageResult
 import ua.org.wikimedia.mediawiki4s.testkit.*
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class RedirectsSpec extends AnyFlatSpec with Matchers:
 
@@ -29,8 +30,8 @@ class RedirectsSpec extends AnyFlatSpec with Matchers:
       .decode(page("full", 101))
       .map(r => (r.pageid, r.ns, r.title, r.fragment)) shouldBe
       Vector(
-        (PageId(201), 0, "Example redirect", None),
-        (PageId(202), 0, "Example section redirect", Some("History"))
+        (PageId(201), Namespace.Main, "Example redirect", None),
+        (PageId(202), Namespace.Main, "Example section redirect", Some("History"))
       )
     Redirects().decode(page("plain", 101)).map(r => (r.pageid, r.title)) shouldBe
       Vector((PageId(201), "Example redirect"), (PageId(202), "Example section redirect"))

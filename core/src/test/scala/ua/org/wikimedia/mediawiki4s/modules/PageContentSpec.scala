@@ -11,6 +11,7 @@ import ua.org.wikimedia.mediawiki4s.testkit.*
 import java.time.Instant
 import scala.compiletime.testing.typeCheckErrors
 import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The page-content actions, each a selection: `parse`, `expandtemplates` and `compare`. */
 class PageContentSpec extends AnyFlatSpec with Matchers:
@@ -73,10 +74,12 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       ParsedCategory("Example_known_category", None, hidden = false, missing = true, known = true)
     )
     r.links shouldBe Vector(
-      ParsedLink(0, "Example one", exists = false),
-      ParsedLink(0, "Example two", exists = true)
+      ParsedLink(Namespace.Main, "Example one", exists = false),
+      ParsedLink(Namespace.Main, "Example two", exists = true)
     )
-    r.templates shouldBe Vector(ParsedLink(10, "Template:Example template", exists = false))
+    r.templates shouldBe Vector(
+      ParsedLink(Namespace.Template, "Template:Example template", exists = false)
+    )
     (r.images, r.externallinks, r.parsewarnings) shouldBe
       ((Vector.empty, Vector("https://example.org"), Vector.empty))
     (r.textdeleted, r.textsuppressed) shouldBe ((false, false))

@@ -2,6 +2,7 @@ package ua.org.wikimedia.mediawiki4s.model
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 import upickle.default.*
 import upickle.implicits.key
 
@@ -11,7 +12,7 @@ import upickle.implicits.key
   */
 final case class Backlink(
     @key("pageid") pageId: PageId,
-    ns: Int,
+    ns: Namespace,
     title: String,
     redirect: Boolean = false
 )
@@ -29,7 +30,7 @@ object Backlink:
   */
 final case class BacklinkWithVia(
     @key("pageid") pageId: PageId,
-    ns: Int,
+    ns: Namespace,
     title: String,
     redirect: Boolean = false,
     @key("redirlinks") via: Vector[Backlink] = Vector.empty

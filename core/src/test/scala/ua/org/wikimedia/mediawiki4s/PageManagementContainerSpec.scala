@@ -26,6 +26,7 @@ import ua.org.wikimedia.mediawiki4s.modules.{
   Undelete,
   UndeleteError
 }
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** The page-management writes against the disposable wiki, as its administrator through the bot
   * password, whose grants (`setup.sh`) include `delete` and `protect`. Each case works on pages no
@@ -133,8 +134,8 @@ class PageManagementContainerSpec extends AnyFlatSpec with Matchers:
             Vector(
               PurgedPage.Invalid("<bad>", ApiMessage(_, _, _, _)),
               PurgedPage.Special("Special:Version"),
-              PurgedPage.Missing(0, `missing`),
-              PurgedPage.Found(0, `a`, true, false)
+              PurgedPage.Missing(Namespace.Main, `missing`),
+              PurgedPage.Found(Namespace.Main, `a`, true, false)
             )
           ) =>
     }

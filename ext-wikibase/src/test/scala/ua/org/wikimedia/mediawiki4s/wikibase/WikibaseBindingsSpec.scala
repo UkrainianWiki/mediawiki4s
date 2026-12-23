@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.wikibase
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 import ua.org.wikimedia.mediawiki4s.{ApiError, Wiki}
 import ua.org.wikimedia.mediawiki4s.api.{ApiResponse, ParamValue}
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
@@ -74,7 +75,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     val e = found(result.head)
     (e.id, e.entityType, e.redirectedFrom) shouldBe ("Q101", "item", None)
     (e.pageid, e.ns, e.title, e.lastrevid, e.modified) shouldBe
-      (PageId(101), 0, "Q101", RevisionId(5001), at("2026-01-02T03:04:05Z"))
+      (PageId(101), Namespace.Main, "Q101", RevisionId(5001), at("2026-01-02T03:04:05Z"))
     e.labels.get("en")("value").str shouldBe "Example item"
     result(1) shouldBe EntityLookup.MissingId("Q102")
     backend.assertExhausted()
@@ -99,7 +100,7 @@ class WikibaseBindingsSpec extends AnyFlatSpec with Matchers:
     item.claims.get("P101")(0)("mainsnak")("datavalue")("value").str shouldBe "Example value"
     item.sitelinks.get("examplewiki")("title").str shouldBe "Example page"
     (property.entityType, property.datatype, property.ns, property.title) shouldBe
-      ("property", Some("string"), 120, "Property:P101")
+      ("property", Some("string"), Namespace(120), "Property:P101")
     property.sitelinks shouldBe None
     property.aliases shouldBe Some(ujson.Obj())
     backend.assertExhausted()
