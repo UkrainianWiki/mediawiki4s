@@ -198,6 +198,23 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
       RevisionDeleteResult.Done(Vector(RevDelItem(at, true, Vector(), true, true, false)))
   }
 
+  private val fraction = Instant.parse("2026-12-01T12:00:00.500Z")
+
+  private def archivedFraction =
+    RevisionDelete.archived("Example", Seq(fraction), Nil, Nil, Suppress.Yes, "r")
+
+  it should "refuse an instant with a fraction of a second inside F, sending nothing" in {
+    val fx = TestSession.loggedIn()
+    val error = intercept[IllegalArgumentException](fx.wiki.call(archivedFraction))
+    error.getMessage should include("2026-12-01T12:00:00.500Z")
+    error.getMessage should include("whole second")
+    fx.backend.assertExhausted()
+  }
+
+  it should "not throw when a call with a fraction of a second is only built" in {
+    noException should be thrownBy archivedFraction
+  }
+
   it should "refuse revision ids where timestamps belong" in {
     typeCheckErrors(
       "RevisionDelete.archived(\"Example\", Seq(RevisionId(1)), Nil, Nil, Suppress.Yes, \"r\")"

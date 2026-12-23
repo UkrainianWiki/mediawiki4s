@@ -44,7 +44,9 @@ object RevisionDelete:
 
   /** The deleted revisions of `target` saved at `at` (`type=archive`). The wiki names a deleted
     * revision by its timestamp (`yyyyMMddHHmmss`, UTC, whole seconds), so every deleted revision of
-    * that page saved in one second is one item, and an item reads back as that second.
+    * that page saved in one second is one item, and an item reads back as that second. An instant
+    * with a fraction of a second is refused when the request is built (inside `F`, before anything
+    * is sent) with an `IllegalArgumentException`: it would otherwise name the whole second.
     */
   def archived(
       target: String,
@@ -54,15 +56,23 @@ object RevisionDelete:
       suppress: RevisionDeleteParams.Suppress,
       reason: String
   ): ApiCall[RevisionDeleteResult[Instant]] =
-    val chosen =
-      RevisionDeleteParams(RevisionDeleteParams.Type.Archive, at.map(ArchiveTimestamp.format))
-    typed(change(chosen.target(target), hide, show, suppress, reason)) { number =>
-      Instant.from(ArchiveTimestamp.parse(number.toString))
-    }
+    def params: RevisionDeleteParams =
+      val names = at.map(archiveName)
+      val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Archive, names)
+      change(chosen.target(target), hide, show, suppress, reason)
+    typed(params)(number => Instant.from(ArchiveTimestamp.parse(number.toString)))
 
   /** A deleted revision's name in `type=archive`: its timestamp as MediaWiki writes it. */
   private val ArchiveTimestamp =
     DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC)
+
+  private def archiveName(instant: Instant): String =
+    if instant.getNano != 0 then
+      throw new IllegalArgumentException(
+        s"RevisionDelete.archived: $instant is not a whole second; " +
+          "MediaWiki names a deleted revision by its second (yyyyMMddHHmmss)"
+      )
+    ArchiveTimestamp.format(instant)
 
   private def change(
       params: RevisionDeleteParams,
@@ -75,7 +85,7 @@ object RevisionDelete:
     val shown = if show.isEmpty then hidden else hidden.show(show*)
     shown.suppress(suppress).reason(reason)
 
-  private def typed[Id](params: RevisionDeleteParams)(
+  private def typed[Id](params: => RevisionDeleteParams)(
       idOf: Long => Id
   ): ApiCall[RevisionDeleteResult[Id]] =
     new ApiCall[RevisionDeleteResult[Id]]:
