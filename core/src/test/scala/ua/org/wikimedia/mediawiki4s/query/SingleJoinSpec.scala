@@ -89,8 +89,8 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
     pages match
       case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
         p.categories shouldBe Vector(
-          (ns = 14, title = "Category:A"),
-          (ns = 14, title = "Category:B")
+          (ns = Namespace.Category, title = "Category:A"),
+          (ns = Namespace.Category, title = "Category:B")
         )
       case other => fail(s"not one found page: $other")
   }
@@ -160,8 +160,8 @@ class SingleJoinSpec extends AnyFlatSpec with Matchers:
     pages match
       case Vector(Found(PageId(1L), Namespace.Main, Title, p, _)) =>
         p.redirects shouldBe Vector(
-          (pageid = PageId(2), ns = 0, title = "Example B"),
-          (pageid = PageId(3), ns = 0, title = "Example C")
+          (pageid = PageId(2), ns = Namespace.Main, title = "Example B"),
+          (pageid = PageId(3), ns = Namespace.Main, title = "Example C")
         )
       case other => fail(s"not one found page: $other")
   }

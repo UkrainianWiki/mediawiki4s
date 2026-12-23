@@ -296,9 +296,9 @@ class PageContentSpec extends AnyFlatSpec with Matchers:
       "torev" -> "5002"
     )(fixture("compare-revisions"))
     (r.fromid, r.fromrevid, r.fromns, r.fromtitle) shouldBe
-      ((Some(PageId(101)), Some(RevisionId(5001)), Some(0), Some("Example page")))
+      ((Some(PageId(101)), Some(RevisionId(5001)), Some(Namespace.Main), Some("Example page")))
     (r.toid, r.torevid, r.tons, r.totitle) shouldBe
-      ((Some(PageId(101)), Some(RevisionId(5002)), Some(0), Some("Example page")))
+      ((Some(PageId(101)), Some(RevisionId(5002)), Some(Namespace.Main), Some("Example page")))
     (r.fromsize, r.tosize, r.fromtimestamp, r.totimestamp) shouldBe
       ((Some(120L), Some(139L), Some(at(5)), Some(at(6))))
     (r.fromuser, r.fromuserid, r.touser, r.touserid) shouldBe
