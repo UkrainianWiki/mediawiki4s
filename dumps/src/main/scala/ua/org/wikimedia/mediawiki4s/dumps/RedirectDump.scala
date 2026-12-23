@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.pageviews
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.InputStream
 import java.time.LocalDate
@@ -41,7 +41,7 @@ object RedirectDump:
   def read(in: InputStream)(use: RedirectRow => Unit): Int =
     SqlDump.rows(in, Table)(values => use(row(values)))
 
-  private def damaged(what: String) = PageviewsError.Damaged(s"$Table table: $what")
+  private def damaged(what: String) = DumpError.Damaged(s"$Table table: $what")
 
   /** The row of the table's five values: `rd_from`, `rd_namespace`, `rd_title`, `rd_interwiki` and
     * `rd_fragment`.

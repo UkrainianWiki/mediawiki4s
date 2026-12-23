@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.pageviews
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{ByteArrayInputStream, IOException}
 import java.nio.charset.StandardCharsets.UTF_8
@@ -41,16 +41,15 @@ final class DatabaseDumps(http: Http, root: Uri):
     val stamp = run.format(BASIC_ISO_DATE)
     val address = root.addPath(db, stamp, s"$db-$stamp-$table.sql.gz")
     val response = http.get(address, Map.empty, MaxBytes + 1)
-    if response.code == StatusCode.NotFound then throw PageviewsError.NoFile(address.toString)
+    if response.code == StatusCode.NotFound then throw DumpError.NoFile(address.toString)
     succeeded(response, address)
     if response.body.length > MaxBytes then
-      throw PageviewsError.Damaged(s"$address is over ${MaxBytes.toString} bytes")
+      throw DumpError.Damaged(s"$address is over ${MaxBytes.toString} bytes")
     try
       val in = GZIPInputStream(ByteArrayInputStream(response.body))
       try SqlDump.rows(in, table)(use)
       finally in.close()
-    catch
-      case e: IOException => throw PageviewsError.Damaged(s"$address: ${e.getClass.getSimpleName}")
+    catch case e: IOException => throw DumpError.Damaged(s"$address: ${e.getClass.getSimpleName}")
 
 object DatabaseDumps:
 
@@ -76,7 +75,7 @@ object DatabaseDumps:
     case other => other
 
   private def succeeded(response: Response[?], address: Uri): Unit =
-    if !response.code.isSuccess then throw PageviewsError.Http(response.code.code, address.toString)
+    if !response.code.isSuccess then throw DumpError.Http(response.code.code, address.toString)
 
   private def runOf(feed: String, db: String): Option[LocalDate] =
     s"/${Pattern.quote(db)}/(\\d{8})</link>".r

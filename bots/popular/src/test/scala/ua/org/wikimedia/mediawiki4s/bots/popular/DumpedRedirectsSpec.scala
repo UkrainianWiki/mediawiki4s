@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.AtomicReference
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.pageviews.{PageviewsError, RedirectRow}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, RedirectRow}
 
 class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
 
@@ -122,7 +122,7 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
 
   it should "read the wiki's list when the dump cannot be read" in {
     val site = Site(RedirectChanges.None)
-    val broken = Table(Some(Run), Left(PageviewsError.Damaged("redirect table: cut short")))
+    val broken = Table(Some(Run), Left(DumpError.Damaged("redirect table: cut short")))
     val (redirects, steps) = read(broken, site)
     redirects.source shouldBe RedirectSource.Api
     steps shouldBe Vector(RedirectStep.DumpUnreadable("damaged dump: redirect table: cut short"))

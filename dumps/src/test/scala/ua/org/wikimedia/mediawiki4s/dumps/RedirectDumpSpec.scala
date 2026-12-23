@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.pageviews
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
 import java.nio.charset.StandardCharsets.UTF_8
@@ -50,13 +50,13 @@ class RedirectDumpSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse a row that is not the redirect table's" in {
-    a[PageviewsError.Damaged] should be thrownBy rows(
+    a[DumpError.Damaged] should be thrownBy rows(
       Header + "INSERT INTO `redirect` VALUES (1,0,'A','');"
     )
-    a[PageviewsError.Damaged] should be thrownBy rows(
+    a[DumpError.Damaged] should be thrownBy rows(
       Header + "INSERT INTO `redirect` VALUES (1,'main','A','','');"
     )
-    a[PageviewsError.Damaged] should be thrownBy rows(
+    a[DumpError.Damaged] should be thrownBy rows(
       Header + "INSERT INTO `redirect` VALUES (1,0,NULL,'','');"
     )
   }
@@ -118,10 +118,10 @@ class RedirectDumpSpec extends AnyFlatSpec with Matchers:
     val missing = Server { case _ =>
       ResponseStub.adjust(Array.emptyByteArray, StatusCode.NotFound)
     }
-    a[PageviewsError.NoFile] should be thrownBy
+    a[DumpError.NoFile] should be thrownBy
       missing.dump.rows("xx.wikipedia", LocalDate.of(2026, 12, 1))(_ => ())
     val failing = Server { case _ =>
       ResponseStub.adjust(Array.emptyByteArray, StatusCode.Forbidden)
     }
-    a[PageviewsError.Http] should be thrownBy failing.dump.latestRun("xx.wikipedia")
+    a[DumpError.Http] should be thrownBy failing.dump.latestRun("xx.wikipedia")
   }

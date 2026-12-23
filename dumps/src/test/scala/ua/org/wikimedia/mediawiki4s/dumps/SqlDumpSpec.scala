@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.pageviews
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
@@ -80,15 +80,15 @@ class SqlDumpSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse a row it cannot read, naming the table" in {
-    val unclosed = intercept[PageviewsError.Damaged](
+    val unclosed = intercept[DumpError.Damaged](
       rows(Header + "INSERT INTO `redirect` VALUES (1,0,'Unclosed", "redirect")
     )
     unclosed.getMessage should include("redirect")
-    a[PageviewsError.Damaged] should be thrownBy rows(
+    a[DumpError.Damaged] should be thrownBy rows(
       Header + "INSERT INTO `redirect` VALUES (x,0,'A','','');",
       "redirect"
     )
-    a[PageviewsError.Damaged] should be thrownBy rows(
+    a[DumpError.Damaged] should be thrownBy rows(
       Header + "INSERT INTO `redirect` VALUES (1,0,'A' 'B');",
       "redirect"
     )

@@ -5,6 +5,7 @@ import java.util.concurrent.Semaphore
 import ox.flow.Flow
 import sttp.client4.*
 import sttp.model.{HeaderNames, StatusCode, Uri}
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 
 /** The `pageview_complete` dumps at `root`: one wiki's part of a file, counted, and kept in
   * `store`. Every read of this value shares `connections`, however many files are read at once; at

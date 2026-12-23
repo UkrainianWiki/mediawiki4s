@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.pageviews
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.time.Instant
 
@@ -10,9 +10,9 @@ import sttp.model.{HeaderNames, StatusCode, Uri}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.{HttpError, UserAgent}
 
-/** Sends requests to the page view services, one attempt after another: a busy or failing server
-  * (429, 5xx) and a broken connection are tried again, after the server's `Retry-After` or a
-  * growing wait. `pause` waits; tests replace it.
+/** Sends requests to Wikimedia's dumps and analytics services, one attempt after another: a busy or
+  * failing server (429, 5xx) and a broken connection are tried again, after the server's
+  * `Retry-After` or a growing wait. `pause` waits; tests replace it.
   */
 final class Http(backend: Backend[Identity], userAgent: UserAgent, pause: FiniteDuration => Unit):
   import Http.*
@@ -22,7 +22,7 @@ final class Http(backend: Backend[Identity], userAgent: UserAgent, pause: Finite
     this(backend, UserAgent.fromEnv, wait => Thread.sleep(wait.toMillis))
 
   /** The answer with at most `limit` bytes of its body; what is longer is not downloaded. */
-  private[pageviews] def get(
+  private[mediawiki4s] def get(
       uri: Uri,
       headers: Map[String, String],
       limit: Int
@@ -30,7 +30,7 @@ final class Http(backend: Backend[Identity], userAgent: UserAgent, pause: Finite
     val body = asInputStreamAlways(_.readNBytes(limit))
     send(basicRequest.get(uri).headers(headers).response(body), 1)
 
-  private[pageviews] def head(uri: Uri): Response[Array[Byte]] =
+  private[mediawiki4s] def head(uri: Uri): Response[Array[Byte]] =
     send(basicRequest.head(uri).response(asByteArrayAlways), 1)
 
   @tailrec

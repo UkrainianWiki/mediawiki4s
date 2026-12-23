@@ -6,6 +6,7 @@ import java.time.{LocalDate, YearMonth}
 
 import sttp.client4.*
 import sttp.model.{StatusCode, Uri}
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 
 /** A row of a [[PageviewsApi.top]] list: a title as it was read, redirects apart. */
 final case class TopPage(title: String, views: Long, rank: Int)

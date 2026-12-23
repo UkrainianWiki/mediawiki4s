@@ -3,5 +3,5 @@
 name := "mediawiki4s-smoke"
 scalaVersion := sys.props("smoke.scala")
 publish / skip := true
-libraryDependencies ++= Seq("core", "testkit", "cats", "zio", "pekko", "ox", "ext-wikibase", "ext-wikimedia", "apidocs", "cli", "pageviews")
+libraryDependencies ++= Seq("core", "testkit", "cats", "zio", "pekko", "ox", "ext-wikibase", "ext-wikimedia", "apidocs", "cli", "dumps", "pageviews")
   .map(m => "ua.org.wikimedia" %% s"mediawiki4s-$m" % sys.props("smoke.version"))

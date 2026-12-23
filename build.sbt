@@ -391,10 +391,23 @@ lazy val botsOversight = project
     libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
   )
 
+// The wikis' database dumps: a table's rows as they stream, the dumps' runs, and the HTTP client of
+// Wikimedia's dump and analytics services, in direct style.
+lazy val dumps = project
+  .in(file("dumps"))
+  .dependsOn(core % "compile->compile;test->test")
+  .settings(
+    compatSettings,
+    styleChecks,
+    name := "mediawiki4s-dumps",
+    description := "Database dumps of Wikimedia wikis for mediawiki4s: a table's rows as they stream, and the dumps' runs",
+    libraryDependencies += "org.scalatest" %% "scalatest" % ScalaTestVersion % Test
+  )
+
 // Page views: Wikimedia's analytics API and one wiki's part of the pageview dumps, in direct style.
 lazy val pageviews = project
   .in(file("pageviews"))
-  .dependsOn(core % "compile->compile;test->test")
+  .dependsOn(core % "compile->compile;test->test", dumps)
   .settings(
     compatSettings,
     integrationSettings,
@@ -411,7 +424,7 @@ lazy val pageviews = project
 // The popular-articles bot: the most read articles of a wiki over a period. It only reads.
 lazy val botsPopular = project
   .in(file("bots/popular"))
-  .dependsOn(botsCommon % "compile->compile;test->test", cli, pageviews, extWikibase)
+  .dependsOn(botsCommon % "compile->compile;test->test", cli, dumps, pageviews, extWikibase)
   .settings(
     compatNotPublished,
     integrationSettings,
@@ -484,6 +497,7 @@ lazy val root = project
     integrations,
     extWikibase,
     extWikimedia,
+    dumps,
     pageviews,
     benchmarks,
     apidocs,

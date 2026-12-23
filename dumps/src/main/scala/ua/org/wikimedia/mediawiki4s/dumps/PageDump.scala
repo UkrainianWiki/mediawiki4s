@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.pageviews
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.InputStream
 import java.time.LocalDate
@@ -39,7 +39,7 @@ object PageDump:
   def read(in: InputStream)(use: PageRow => Unit): Int =
     SqlDump.rows(in, Table)(values => use(row(values)))
 
-  private def damaged(what: String) = PageviewsError.Damaged(s"$Table table: $what")
+  private def damaged(what: String) = DumpError.Damaged(s"$Table table: $what")
 
   private def row(values: Vector[Option[String]]): PageRow = values.take(Read) match
     case Vector(Some(id), Some(namespace), Some(title), Some(redirect)) =>

@@ -131,7 +131,7 @@ Made with the owner after the first version of the branch was measured, on 2026-
   500; without them it reads anonymously, as before.
 - **The redirect table's dump, with the changes since (replaces "the redirects come from the API"
   where a dump is recent):** the API's list took most of a 30-minute run anonymously. The bot now
-  reads the newest `redirect` table of the wiki's database dump (`pageviews`' `RedirectDump` over a
+  reads the newest `redirect` table of the wiki's database dump (`dumps`' `RedirectDump` over a
   general reader of MariaDB dumps, `SqlDump`, and `DatabaseDumps`, the run named by the table's feed)
   when its run started within 29 days (`DumpedRedirects.Reach`; the recent changes keep 30), and
   the API's list otherwise, or when the dump cannot be read.
@@ -171,3 +171,7 @@ Made with the owner after the first version of the branch was measured, on 2026-
   on 137,586 of 137,677 resolved titles; every one of the 91 others involved a page changed since the
   dump. Whether to read the page table too (to resolve titles offline) is left until the exact path
   is measured.
+- **The dump readers have a module of their own:** `SqlDump`, `DatabaseDumps`, `RedirectDump`,
+  `PageDump` and the HTTP client `Http` live in `dumps` (`mediawiki4s-dumps`, published), which
+  `pageviews` and the bot depend on; a dump that cannot be read is a `DumpError` (`Http`, `NoFile`,
+  `Damaged`), and `PageviewsError` stays the page views' own.

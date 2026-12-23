@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.pageviews
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.{BufferedReader, InputStream, InputStreamReader, PushbackReader}
 import java.nio.charset.StandardCharsets.UTF_8
@@ -17,8 +17,8 @@ object SqlDump:
   /** Gives `use` every row of the `INSERT INTO \`{table}\` VALUES` statements of a dump, however
     * its rows are laid out over lines and statements, as its values: a number or a string as its
     * text (MySQL's backslash escapes read), `NULL` as `None`; and gives their count. The statements
-    * of other tables are skipped; a row it cannot read fails with [[PageviewsError.Damaged]],
-    * naming the table.
+    * of other tables are skipped; a row it cannot read fails with [[DumpError.Damaged]], naming the
+    * table.
     */
   def rows(in: InputStream, table: String)(use: Vector[Option[String]] => Unit): Int =
     val reader = PushbackReader(BufferedReader(InputStreamReader(in, UTF_8), BufferSize))
@@ -26,7 +26,7 @@ object SqlDump:
 
   private final class Scanner(r: PushbackReader, statement: String, table: String):
 
-    private def damaged(what: String) = PageviewsError.Damaged(s"$table table: $what")
+    private def damaged(what: String) = DumpError.Damaged(s"$table table: $what")
 
     @tailrec
     def statements(use: Vector[Option[String]] => Unit, count: Int): Int =

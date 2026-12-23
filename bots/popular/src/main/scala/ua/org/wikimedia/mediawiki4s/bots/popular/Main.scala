@@ -12,6 +12,7 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.cards.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.*
 import ua.org.wikimedia.mediawiki4s.bots.{BotConfig, ReadingSite, SafeError, Site, Sites}
 import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, Http, RedirectDump}
 import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.pageviews.*
 import ua.org.wikimedia.mediawiki4s.session.Credentials
@@ -47,7 +48,7 @@ object Main:
       case e: UsageError =>
         tell(e.render)
         ExitStatus.Usage
-      case e: PageviewsError =>
+      case e @ (_: PageviewsError | _: DumpError) =>
         tell(e.getMessage)
         ExitStatus.Failed
       case e: IOException =>

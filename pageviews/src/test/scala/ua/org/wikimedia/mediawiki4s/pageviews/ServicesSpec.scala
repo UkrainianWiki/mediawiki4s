@@ -16,6 +16,7 @@ import sttp.client4.testing.{BackendStub, ResponseStub, StubBody}
 import sttp.model.{Header, Method, StatusCode}
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
+import ua.org.wikimedia.mediawiki4s.dumps.Http
 
 /** The dumps and the REST API over a stubbed backend. */
 class ServicesSpec extends AnyFlatSpec with Matchers:

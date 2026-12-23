@@ -7,6 +7,7 @@ import ua.org.wikimedia.mediawiki4s.cli.mwx.Mwx
 import ua.org.wikimedia.mediawiki4s.api.ApiRuntime.given
 import ua.org.wikimedia.mediawiki4s.modules.{Info, Move}
 import ua.org.wikimedia.mediawiki4s.modules.generated.OpenSearchParams
+import ua.org.wikimedia.mediawiki4s.dumps.{DatabaseDumps, SqlDump}
 import ua.org.wikimedia.mediawiki4s.pageviews.{Agent, DumpFile, DumpSpan}
 import ua.org.wikimedia.mediawiki4s.record.Sha1
 import ua.org.wikimedia.mediawiki4s.testkit.{Reply, ScriptedBackend, Step, TestWiki}
@@ -65,6 +66,11 @@ import ua.org.wikimedia.mediawiki4s.query.PageResult
   val spans = DumpSpan.covering(java.time.LocalDate.of(2025, 12, 30), java.time.LocalDate.of(2026, 2, 1))
   val names = spans.map(DumpFile(_, Agent.User).name)
   require(names.size == 4 && names(2) == "pageviews-202601-user.bz2", s"pageviews: $names")
+
+  // mediawiki4s-dumps: a dump's rows and a wiki's database name, offline
+  val dumped = "INSERT INTO `page` VALUES (1,0,'Example',0);\n".getBytes("UTF-8")
+  val count = SqlDump.rows(java.io.ByteArrayInputStream(dumped), "page")(_ => ())
+  require(count == 1 && DatabaseDumps.database("uk.wikipedia") == "ukwiki", s"dumps: $count")
 
   // the effect adapters compile against the published artifacts
   locally:

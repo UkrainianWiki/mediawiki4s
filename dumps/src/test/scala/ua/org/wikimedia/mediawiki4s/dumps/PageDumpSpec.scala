@@ -1,4 +1,4 @@
-package ua.org.wikimedia.mediawiki4s.pageviews
+package ua.org.wikimedia.mediawiki4s.dumps
 
 import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
@@ -42,16 +42,16 @@ class PageDumpSpec extends AnyFlatSpec with Matchers:
   }
 
   it should "refuse a row that is not the page table's" in {
-    a[PageviewsError.Damaged] should be thrownBy rows(
+    a[DumpError.Damaged] should be thrownBy rows(
       Header + "INSERT INTO `page` VALUES (1,0,'A');"
     )
-    a[PageviewsError.Damaged] should be thrownBy rows(
+    a[DumpError.Damaged] should be thrownBy rows(
       Header + "INSERT INTO `page` VALUES (1,'main','A',0);"
     )
-    a[PageviewsError.Damaged] should be thrownBy rows(
+    a[DumpError.Damaged] should be thrownBy rows(
       Header + "INSERT INTO `page` VALUES (1,0,'A',2);"
     )
-    a[PageviewsError.Damaged] should be thrownBy rows(
+    a[DumpError.Damaged] should be thrownBy rows(
       Header + "INSERT INTO `page` VALUES (1,0,NULL,0);"
     )
   }

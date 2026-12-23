@@ -6,6 +6,7 @@ object PageViews:
   def year(): Unit =
     import java.time.{LocalDate, YearMonth}
     import sttp.client4.DefaultSyncBackend
+    import ua.org.wikimedia.mediawiki4s.dumps.Http
     import ua.org.wikimedia.mediawiki4s.pageviews.*
 
     val http = Http(DefaultSyncBackend())

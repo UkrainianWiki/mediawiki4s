@@ -2,8 +2,8 @@ package ua.org.wikimedia.mediawiki4s.bots.popular
 
 import java.time.{Duration, Instant, LocalDate, ZoneOffset}
 
+import ua.org.wikimedia.mediawiki4s.dumps.{DumpError, RedirectDump, RedirectRow}
 import ua.org.wikimedia.mediawiki4s.id.PageId
-import ua.org.wikimedia.mediawiki4s.pageviews.{PageviewsError, RedirectDump, RedirectRow}
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** A wiki's `redirect` table in its newest database dump. */
@@ -80,7 +80,7 @@ final class DumpedRedirects(
               if row.namespace == Namespace.Main && row.interwiki.isEmpty then
                 builder.add(row.from, row.title.replace('_', ' '))
             })
-          catch case e: PageviewsError => Left(e.getMessage)
+          catch case e: DumpError => Left(e.getMessage)
         dumped match
           case Left(why) =>
             told(RedirectStep.DumpUnreadable(why))
