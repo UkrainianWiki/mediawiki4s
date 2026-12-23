@@ -84,6 +84,27 @@ class ObservedSpec extends AnyFlatSpec with Matchers:
       Set(Hidden -> Reader.Anonymous)
   }
 
+  it should "keep apart the absences in found pages" in {
+    // A missing, invalid or special page is never decoded with `decode`: its absences are kept in
+    // `absentIn` and left out of `absentInFound`.
+    val Missing = StateId("missing")
+    val Invalid = StateId("invalid")
+    val body = ujson.read(
+      s"""{"query":{"pages":[{"pageid":1,"title":"Oracle 1/A","touched":"t","length":1},
+        |{"title":"Oracle 1/B","missing":true,"${Seeded.StateKey}":"missing"},
+        |{"title":"Oracle 1/C","invalid":true,"${Seeded.StateKey}":"invalid"},
+        |{"pageid":2,"title":"Oracle 1/D","touched":"t","${Seeded.StateKey}":"user hidden"}]}}""".stripMargin
+    )
+    val observed = facts(answer(body, props = Set.empty))
+    val touched = observed.keys(path("query.pages[].touched"))
+    touched.absentIn shouldBe Set(Missing -> Reader.Anonymous, Invalid -> Reader.Anonymous)
+    touched.absentInFound shouldBe empty
+    val length = observed.keys(path("query.pages[].length"))
+    length.absentIn shouldBe
+      Set(Missing -> Reader.Anonymous, Invalid -> Reader.Anonymous, Hidden -> Reader.Anonymous)
+    length.absentInFound shouldBe Set(Hidden -> Reader.Anonymous)
+  }
+
   it should "treat an empty value as present" in {
     val tags = facts(answer(hiddenUser)).keys(path("query.pages[].revisions[].tags"))
     tags.absentIn shouldBe empty

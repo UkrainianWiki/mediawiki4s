@@ -5,6 +5,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiCall
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.modules.Info
 import ua.org.wikimedia.mediawiki4s.modules.Revisions
 import ua.org.wikimedia.mediawiki4s.query.Fields
 import ua.org.wikimedia.mediawiki4s.query.Gate
@@ -92,6 +93,30 @@ class ProbeSpec extends AnyFlatSpec with Matchers:
     result.zeroOrEmptyAsNone shouldBe Set(path("query.pages[].revisions[].parentid"))
     result.absentAsNone shouldBe Set(path("query.pages[].revisions[].parentid"))
     result.failures shouldBe empty
+  }
+
+  it should "not alter the page flags of a unit over query.pages" in {
+    // Removing `missing` would turn the missing page into a found one, which the engine never
+    // decodes so: the flags classify a page, they carry no field.
+    val sample = ujson.read(
+      """{"query":{"pages":[{"pageid":1,"ns":0,"title":"Oracle 1/A","contentmodel":"wikitext",
+        |"pagelanguage":"en","touched":"2026-01-01T00:00:00Z","lastrevid":5,"length":10},
+        |{"ns":0,"title":"Oracle 1/B","missing":true,"contentmodel":"wikitext",
+        |"pagelanguage":"en"}]}}""".stripMargin
+    )
+    val single = Claims.labels(Info.default).find(Claims.label(_) == "touched").get
+    val unit = ClaimUnit(
+      "query+info",
+      "touched",
+      Some(Claims.gate(single)),
+      request,
+      Claims.pages(Info(single))
+    )
+    val result = Probe(unit, Seq(sample), KeyPath.of(sample))
+    result.failures shouldBe empty
+    result.requires should contain(path("query.pages[].touched"))
+    result.requires should not contain path("query.pages[].missing")
+    result.reads should not contain path("query.pages[].missing")
   }
 
   it should "not take an array's elements removed for the key read as none" in {

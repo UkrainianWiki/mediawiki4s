@@ -3,6 +3,7 @@ package ua.org.wikimedia.mediawiki4s.oracle
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
+import ua.org.wikimedia.mediawiki4s.modules.Info
 import ua.org.wikimedia.mediawiki4s.query.Gate
 
 class CompareSpec extends AnyFlatSpec with Matchers:
@@ -59,8 +60,18 @@ class CompareSpec extends AnyFlatSpec with Matchers:
       fromExamplesOnly: Boolean = false,
       zeroOrEmptySeen: Boolean = false,
       types: Set[JsonType] = Set(JsonType.Text),
-      singleValued: Boolean = true
-  ) = KeyFacts(at, types, presentWith, absentIn, fromExamplesOnly, zeroOrEmptySeen, singleValued)
+      singleValued: Boolean = true,
+      absentInNotFound: Set[(StateId, Reader)] = Set.empty
+  ) = KeyFacts(
+    at,
+    types,
+    presentWith,
+    absentIn ++ absentInNotFound,
+    absentIn,
+    fromExamplesOnly,
+    zeroOrEmptySeen,
+    singleValued
+  )
 
   /** The JSON types of the containers: objects, and arrays of objects. */
   private def containerTypes(at: KeyPath): Set[JsonType] =
@@ -86,6 +97,62 @@ class CompareSpec extends AnyFlatSpec with Matchers:
     )
     Compare(seen, probes, Nil).failing shouldBe
       Vector(Finding.PlainOmitted(m, "user", userPath, UserHidden, Reader.Anonymous))
+  }
+
+  it should "fail a plain field of a pages unit only where a found page lacked it" in {
+    // A missing page is read with decodeSlice, never with decode: its lacking a key the found
+    // page's row requires is no omission.
+    val Missing = StateId("missing")
+    val touched = path("query.pages[].touched")
+    val pages = ClaimUnit(
+      "query+info",
+      "touched",
+      Some(Gate.Always),
+      ApiRequest("query"),
+      Claims.pages(Info(Info.default))
+    )
+    def verdict(absences: KeyFacts) =
+      val seen = Observed(
+        "query+info",
+        Map(touched -> absences),
+        Set(touched)
+      )
+      val result = ProbeResult(
+        pages,
+        Set(touched),
+        Set(touched),
+        Set.empty,
+        Set.empty,
+        Vector.empty,
+        1,
+        Set.empty
+      )
+      Compare(seen, Seq(result), Nil).failing.collect { case f: Finding.PlainOmitted => f }
+    verdict(
+      facts(touched, Set(""), absentInNotFound = Set(Missing -> Reader.Anonymous))
+    ) shouldBe empty
+    verdict(
+      facts(
+        touched,
+        Set(""),
+        absentIn = Set(UserHidden -> Reader.Sysop),
+        absentInNotFound = Set(Missing -> Reader.Anonymous)
+      )
+    ) shouldBe Vector(
+      Finding.PlainOmitted("query+info", "touched", touched, UserHidden, Reader.Sysop)
+    )
+  }
+
+  it should "count every row's absence for a unit not over pages" in {
+    val Missing = StateId("missing")
+    val seen = observed(
+      facts(userPath, Set("user"), absentInNotFound = Set(Missing -> Reader.Anonymous))
+    )
+    val probes = Seq(
+      probe("user", Set(userPath), Some(Gate.anyOf("user")), requires = Set(userPath))
+    )
+    Compare(seen, probes, Nil).failing shouldBe
+      Vector(Finding.PlainOmitted(m, "user", userPath, Missing, Reader.Anonymous))
   }
 
   it should "never accept a plain field one reader lacks" in {

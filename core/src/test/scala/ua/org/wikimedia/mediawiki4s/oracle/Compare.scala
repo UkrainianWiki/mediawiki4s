@@ -29,7 +29,9 @@ object Compare:
 
   /** The findings of the units of `observed.module` and of its unread keys, each accepted by the
     * first entry of `table` that matches it or failing. Per unit with samples:
-    *   - goal 1: a `requires` path some row lacked, one finding per state and reader;
+    *   - goal 1: a `requires` path some row lacked, one finding per state and reader; for a unit
+    *     over `query.pages` ([[ClaimUnit.overPages]]) a row of a found page (`absentInFound`),
+    *     since the engine decodes nothing of a missing, invalid or special page with `decode`;
     *   - goal 2: an `absentAsNone` path never seen absent (no `absentIn`), and a
     *     `zeroOrEmptyAsNone` path seen neither absent nor 0 or "" (`zeroOrEmptySeen`); a path
     *     without facts is goal 3;
@@ -93,9 +95,8 @@ object Compare:
     for
       path <- sorted(probe.requires)
       facts <- observed.keys.get(path).toVector
-      (state, reader) <- facts.absentIn.toVector.sortBy((state, reader) =>
-        (state.name, reader.ordinal)
-      )
+      absent = if probe.unit.overPages then facts.absentInFound else facts.absentIn
+      (state, reader) <- absent.toVector.sortBy((state, reader) => (state.name, reader.ordinal))
     yield Finding.PlainOmitted(probe.unit.module, probe.unit.label, path, state, reader)
 
   /** Goal 2. Observed keeps no values, only whether a 0 or "" was seen (`zeroOrEmptySeen`). */
