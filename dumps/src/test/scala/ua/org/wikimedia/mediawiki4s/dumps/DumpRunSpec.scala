@@ -1,0 +1,224 @@
+package ua.org.wikimedia.mediawiki4s.dumps
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.time.LocalDate
+import java.util.concurrent.ConcurrentLinkedQueue
+
+import scala.jdk.CollectionConverters.*
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import sttp.client4.*
+import sttp.client4.testing.{BackendStub, ResponseStub}
+import sttp.model.StatusCode
+import sttp.shared.Identity
+import ua.org.wikimedia.mediawiki4s.UserAgent
+
+class DumpRunSpec extends AnyFlatSpec with Matchers:
+
+  private object PageTable extends DumpTable("page", "pagetable")
+  private object CategoryLinksTable extends DumpTable("categorylinks", "categorylinkstable")
+  private object ChangeTagTable extends DumpTable("change_tag", "changetagstable")
+
+  private val Both: Set[DumpTable] = Set(PageTable, CategoryLinksTable)
+
+  private val December = LocalDate.of(2026, 12, 1)
+  private val November = LocalDate.of(2026, 11, 1)
+
+  private val Listing = "https://dumps.wikimedia.org/xxwiki/"
+  private val DecemberStatus = s"${Listing}20261201/dumpstatus.json"
+  private val NovemberStatus = s"${Listing}20261101/dumpstatus.json"
+
+  private def listing(folders: String*): String =
+    folders
+      .map(folder => s"""<a href="$folder/">$folder/</a>""")
+      .mkString("<html><body><pre><a href=\"../\">../</a>\n", "\n", "\n</pre></body></html>")
+
+  private val TwoRuns = listing("20261101", "20261201", "latest")
+
+  private def done(date: String, table: String): String =
+    s"""{"status": "done", "updated": "2026-12-02 00:00:00", "files":
+       |{"xxwiki-$date-$table.sql.gz": {"size": 101, "url": "/elsewhere", "sha1": "ab01"}}}""".stripMargin
+
+  private def status(jobs: (String, String)*): String =
+    jobs
+      .map { case (name, job) => s""""$name": $job""" }
+      .mkString("""{"version": "0.8", "jobs": {""", ",", "}}")
+
+  private def complete(date: String): String =
+    status(
+      "pagetable" -> done(date, "page"),
+      "categorylinkstable" -> done(date, "categorylinks")
+    )
+
+  private final class Server(pages: Map[String, String]):
+    val sent = ConcurrentLinkedQueue[String]()
+    private val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
+      .thenRespondF { (request: GenericRequest[?, ?]) =>
+        val address = request.uri.toString
+        sent.add(address)
+        pages.get(address) match
+          case Some(text) => ResponseStub.adjust(text.getBytes(UTF_8))
+          case None       => ResponseStub.adjust(Array.emptyByteArray, StatusCode.NotFound)
+      }
+    val dumps = DatabaseDumps(
+      Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ()),
+      DatabaseDumps.Root
+    )
+    def requests: Vector[String] = sent.asScala.toVector
+
+  private def server(december: String, november: String = complete("20261101")): Server =
+    Server(Map(Listing -> TwoRuns, DecemberStatus -> december, NovemberStatus -> november))
+
+  "DatabaseDumps.runs" should "give the listing's dated folders, the newest first" in {
+    val site = Server(Map(Listing -> listing("20261101", "20261399", "20261201", "latest")))
+    site.dumps.runs("xx.wikipedia") shouldBe Vector(December, November)
+    site.requests shouldBe Vector(Listing)
+  }
+
+  it should "give none for a wiki without dumps" in {
+    Server(Map.empty).dumps.runs("xx.wikipedia") shouldBe empty
+  }
+
+  it should "tell a listing that is too long, not drop its newest runs" in {
+    val site = Server(Map(Listing -> (" " * (1024 * 1024) + TwoRuns)))
+    a[DumpError.Damaged] should be thrownBy site.dumps.runs("xx.wikipedia")
+  }
+
+  "DatabaseDumps.run" should "list the finished tables by the names of their files" in {
+    val site = server(
+      status(
+        "changetagstable" -> done("20261201", "change_tag"),
+        "pagetable" -> """{"status": "waiting"}""",
+        "redirecttable" ->
+          """{"status": "in-progress", "files": {"xxwiki-20261201-redirect.sql.gz": {}}}""",
+        "abstractsdump" ->
+          """{"status": "done", "files": {"xxwiki-20261201-abstract.xml.gz": {}}}"""
+      )
+    )
+    val run = site.dumps.run("xx.wikipedia", December)
+    run.wiki shouldBe "xx.wikipedia"
+    run.date shouldBe December
+    run.tables shouldBe Set("change_tag")
+    run.table("change_tag") shouldBe TableDump(
+      "change_tag",
+      uri"https://dumps.wikimedia.org/xxwiki/20261201/xxwiki-20261201-change_tag.sql.gz",
+      101,
+      "ab01"
+    )
+    the[DumpError.NoTable] thrownBy run.table("page") shouldBe
+      DumpError.NoTable("page", "xxwiki 20261201")
+    site.requests shouldBe Vector(DecemberStatus)
+  }
+
+  it should "tell a run without a status file" in {
+    a[DumpError.NoFile] should be thrownBy
+      Server(Map.empty).dumps.run("xx.wikipedia", December)
+  }
+
+  it should "tell a status that does not read as damaged" in {
+    val texts = Vector(
+      "<html>",
+      "[]",
+      """{"version": "0.8"}""",
+      """{"jobs": []}""",
+      """{"jobs": {"pagetable": 1}}""",
+      """{"jobs": {"pagetable": {"files": {}}}}""",
+      """{"jobs": {"pagetable": {"status": "done", "files": []}}}""",
+      status(
+        "pagetable" ->
+          """{"status": "done", "files": {"xxwiki-20261201-page.sql.gz": {"sha1": "ab01"}}}"""
+      ),
+      status(
+        "pagetable" ->
+          """{"status": "done", "files": {"xxwiki-20261201-page.sql.gz": {"size": 101}}}"""
+      ),
+      status(
+        "pagetable" ->
+          """{"status": "done",
+            |"files": {"xxwiki-20261201-page.sql.gz": {"size": 1.5, "sha1": "ab01"}}}""".stripMargin
+      )
+    )
+    texts.foreach { text =>
+      withClue(text) {
+        a[DumpError.Damaged] should be thrownBy
+          server(text).dumps.run("xx.wikipedia", December)
+      }
+    }
+  }
+
+  it should "name the file without a size" in {
+    val text = status(
+      "pagetable" -> """{"status": "done", "files": {"xxwiki-20261201-page.sql.gz": {}}}"""
+    )
+    val error = the[DumpError.Damaged] thrownBy server(text).dumps.run("xx.wikipedia", December)
+    error.getMessage should include("xxwiki-20261201-page.sql.gz")
+  }
+
+  "DatabaseDumps.latest" should "give the newest run that has the tables" in {
+    val site = server(complete("20261201"))
+    site.dumps.latest("xx.wikipedia", Both).map(_.date) shouldBe Some(December)
+    site.requests shouldBe Vector(Listing, DecemberStatus)
+  }
+
+  it should "pass over a run that still has a wanted table to finish" in {
+    val unfinished = Vector(
+      """{"status": "waiting"}""",
+      """{"status": "in-progress", "files": {"xxwiki-20261201-categorylinks.sql.gz": {}}}""",
+      """{"status": "failed"}""",
+      """{"status": "done"}""",
+      """{"status": "done", "files": {}}"""
+    )
+    unfinished.foreach { job =>
+      withClue(job) {
+        val site = server(
+          status("pagetable" -> done("20261201", "page"), "categorylinkstable" -> job)
+        )
+        site.dumps.latest("xx.wikipedia", Both).map(_.date) shouldBe Some(November)
+        site.requests shouldBe Vector(Listing, DecemberStatus, NovemberStatus)
+      }
+    }
+  }
+
+  it should "not give an older run for a table the newer one does not list" in {
+    val site = server(status("pagetable" -> """{"status": "waiting"}"""))
+    the[DumpError.NoTable] thrownBy site.dumps.latest("xx.wikipedia", Both) shouldBe
+      DumpError.NoTable("categorylinks", "xxwiki 20261201")
+    site.requests shouldBe Vector(Listing, DecemberStatus)
+  }
+
+  it should "find a table by its job's name, which is not the table's" in {
+    val site = server(status("changetagstable" -> done("20261201", "change_tag")))
+    site.dumps.latest("xx.wikipedia", Set(ChangeTagTable)).map(_.date) shouldBe Some(December)
+  }
+
+  it should "pass over a folder without a status yet" in {
+    val site = Server(Map(Listing -> TwoRuns, NovemberStatus -> complete("20261101")))
+    site.dumps.latest("xx.wikipedia", Both).map(_.date) shouldBe Some(November)
+    site.requests shouldBe Vector(Listing, DecemberStatus, NovemberStatus)
+  }
+
+  it should "give the newest run with a status when no table is wanted" in {
+    val site = Server(Map(Listing -> TwoRuns, NovemberStatus -> status()))
+    site.dumps.latest("xx.wikipedia", Set.empty[DumpTable]).map(_.date) shouldBe Some(November)
+  }
+
+  it should "give none for a wiki with no run, or none finished" in {
+    Server(Map.empty).dumps.latest("xx.wikipedia", Both) shouldBe None
+    val waiting = status(
+      "pagetable" -> """{"status": "waiting"}""",
+      "categorylinkstable" -> """{"status": "waiting"}"""
+    )
+    server(waiting, waiting).dumps.latest("xx.wikipedia", Both) shouldBe None
+  }
+
+  it should "fail on a status that is not JSON" in {
+    a[DumpError.Damaged] should be thrownBy
+      server("not JSON").dumps.latest("xx.wikipedia", Both)
+  }
+
+  "DatabaseDumps.database" should "name a renamed language's database by its old code" in {
+    DatabaseDumps.database("be-tarask.wikipedia") shouldBe "be_x_oldwiki"
+    DatabaseDumps.database("be-tarask.wikisource") shouldBe "be_x_oldwikisource"
+    DatabaseDumps.database("be.wikipedia") shouldBe "bewiki"
+  }
