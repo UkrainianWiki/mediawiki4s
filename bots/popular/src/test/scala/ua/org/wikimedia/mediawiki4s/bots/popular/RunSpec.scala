@@ -71,8 +71,9 @@ class RunSpec extends AnyFlatSpec with Matchers:
     val ranking = report(165).ranking
     Render.list(ranking.rows, Format.Text, Labels.English, MobileFlag.Default) shouldBe
       """#  readers  all  mobile  article
-        |1      100  157     70%  One
-        |2       45   46    0% ?  Two
+        |-  -------  ---  ------  -------
+        |1      100  157  70%     One
+        |2       45   46  0% ?    Two
         |""".stripMargin
     Render.list(ranking.rows, Format.Wiki, Labels.English, MobileFlag.Default) shouldBe
       """{| class="wikitable sortable"
@@ -89,6 +90,12 @@ class RunSpec extends AnyFlatSpec with Matchers:
       .drop(1)
       .next() shouldBe
       "1\tOne\t1\t100\t30\t70\t157"
+  }
+
+  it should "link a title with a colon as the wiki's editors write it" in {
+    val row = Ranked(Article(PageId(3), "Star Wars: Episode IV"), Views(5, 5), None)
+    Render.list(Vector(row), Format.Wiki, Labels.English, MobileFlag.Default) should
+      include("| 1 || [[Star Wars: Episode IV]] || {{formatnum:10}}")
   }
 
   it should "flag by the cut-offs it is given" in {

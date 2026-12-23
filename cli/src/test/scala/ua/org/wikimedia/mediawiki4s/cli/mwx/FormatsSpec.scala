@@ -98,19 +98,6 @@ class FormatsSpec extends AnyFlatSpec with Matchers:
     Formats.chosen(Some(Output.Csv), RecordingIo(terminal = true, 80)) shouldBe Output.Csv
   }
 
-  "Formats.fitted" should "keep narrow columns and share the rest" in {
-    Formats.fitted(Vector(6, 2, 55), 36) shouldBe Vector(6, 2, 28)
-    Formats.fitted(Vector(3, 4), 10) shouldBe Vector(3, 4)
-    Formats.fitted(Vector(30, 30), 20) shouldBe Vector(10, 10)
-    Formats.fitted(Vector(5, 5, 5), 1) shouldBe Vector(1, 1, 1)
-  }
-
-  "Formats.cut" should "mark a cut with an ellipsis and keep a code point whole" in {
-    Formats.cut("abcdef", 4) shouldBe "abc…"
-    Formats.cut("abc", 3) shouldBe "abc"
-    Formats.cut("a\uD83D\uDE00bc", 3) shouldBe "a\uD83D\uDE00…"
-  }
-
   "A table or CSV" should "print nothing when the first row has no field, and say so once" in {
     Vector(Output.Table, Output.Csv).foreach { output =>
       val io = RecordingIo(terminal = false, 80)

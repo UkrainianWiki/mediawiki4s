@@ -4,7 +4,7 @@ mediawiki4s is a Scala 3 client for the MediaWiki Action API. Every module of th
 
 ## Install
 
-Thirteen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
+Sixteen artifacts, all under the organization `ua.org.wikimedia` and all at one version:
 
 | Artifact | What it is |
 |---|---|
@@ -21,6 +21,9 @@ Thirteen artifacts, all under the organization `ua.org.wikimedia` and all at one
 | `mediawiki4s-cli` | `mwx`, a command-line explorer of the API, and the command-line layer it is built on |
 | `mediawiki4s-dumps` | the tables of Wikimedia wikis' database dumps, read as they stream |
 | `mediawiki4s-pageviews` | page views of Wikimedia wikis, from the analytics API and from one wiki's part of the dumps |
+| `mediawiki4s-tables` | a row described once as typed columns, written as a text table, TSV, a wikitext or HTML table, and read back from TSV by its header |
+| `mediawiki4s-tables-csv` | the same tables as CSV, written and read through FastCSV |
+| `mediawiki4s-tables-json` | the same tables as JSON lines or a JSON array, through ujson |
 
 ```
 libraryDependencies += "ua.org.wikimedia" %% "mediawiki4s-core" % "{version}"

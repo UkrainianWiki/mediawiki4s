@@ -1,12 +1,22 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.cards
 
+import ua.org.wikimedia.mediawiki4s.tables.csv.Csv
+import ua.org.wikimedia.mediawiki4s.tables.{Column, Columns}
+
 /** A card's rows as a CSV (RFC 4180) for Google Sheets Sync: a column per layer name of the cards
   * (`#rank`, `#name`, `#views`, `#bar`), the bar a width in the plugin's form (`612w`).
   */
 object SheetsCsv:
-  private val Header = Vector("rank", "name", "views", "bar")
-  private val LineEnd = "\r\n"
-  private val Special = Set(',', '"', '\r', '\n')
+
+  /** A row of the sheet: a card's row and its bar's width in pixels. */
+  private final case class SheetRow(row: CardRow, views: String, width: Double)
+
+  private val columns = Columns[SheetRow](
+    Column.int("rank")(_.row.rank),
+    Column.text("name")(_.row.name),
+    Column.text("views")(_.views),
+    Column.text("bar")(sheet => s"${math.round(sheet.width).toString}w")
+  )
 
   /** The rows with bars for a template whose longest bar is `longest` pixels; `minimums` are each
     * bar's shortest length in the same pixels.
@@ -18,17 +28,7 @@ object SheetsCsv:
       minimums: Vector[Double]
   ): String =
     val widths = CardSvg.barWidths(rows, longest.toDouble, minimums)
-    val lines = Header +: rows
-      .zip(widths)
-      .map((row, width) =>
-        Vector(
-          row.rank.toString,
-          row.name,
-          text.views(row.views),
-          s"${math.round(width).toString}w"
-        )
-      )
-    lines.map(_.map(field).mkString(",")).mkString("", LineEnd, LineEnd)
-
-  private def field(value: String): String =
-    if value.exists(Special.contains) then "\"" + value.replace("\"", "\"\"") + "\"" else value
+    Csv(Csv.Options.Files).text(
+      columns,
+      rows.zip(widths).map((row, width) => SheetRow(row, text.views(row.views), width))
+    )
