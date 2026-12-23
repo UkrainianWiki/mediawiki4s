@@ -86,7 +86,7 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
       .pager(
         RecentChanges(
           RecentChanges.title,
-          recent.`type`(Type.New).namespace(Namespace.Main.value).show(Show.NotRedirect)
+          recent.`type`(Type.New).namespace(Namespace.Main).show(Show.NotRedirect)
         )
       )
       .foldLeft(Vector.empty[String])((seen, change) => seen ++ change.title)
@@ -147,7 +147,7 @@ final class WikiPageDirectory(wiki: Wiki[Identity], now: () => Instant) extends 
     val builder = RedirectTargets.builder(now(), RedirectSource.Api)
     val fields = AllRedirects.ids ++ AllRedirects.title ++ AllRedirects.interwiki
     wiki
-      .pager(AllRedirects(fields, AllRedirectsParams().namespace(Namespace.Main.value)))
+      .pager(AllRedirects(fields, AllRedirectsParams().namespace(Namespace.Main)))
       .foldLeft(builder) { (into, row) =>
         if row.interwiki.isEmpty then into.add(row.fromid, row.title)
         into

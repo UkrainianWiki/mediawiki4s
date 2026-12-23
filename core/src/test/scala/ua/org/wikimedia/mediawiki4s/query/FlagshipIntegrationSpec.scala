@@ -16,7 +16,9 @@ class FlagshipIntegrationSpec extends AnyFlatSpec with Matchers:
 
   "the flagship read" should "stream complete file pages from a live wiki" taggedAs Integration in {
     val result = Wiki(host).query
-      .generator(CategoryMembers(CategoryMembersParams().title(category).namespace(6).limit(20)))
+      .generator(
+        CategoryMembers(CategoryMembersParams().title(category).namespace(Namespace.File).limit(20))
+      )
       .prop(Info())
       .prop(Revisions(Revisions.ids ++ Revisions.timestamp ++ Revisions.content))
       .prop(ImageInfo(ImageInfo.timestamp ++ ImageInfo.url ++ ImageInfo.size))

@@ -35,7 +35,7 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
   "Links" should "name its module and yield prefixed parameters" in {
     Links().name shouldBe "links"
     Links().params shouldBe Vector("pllimit" -> Single("max"))
-    Links(LinksParams().limit(2).namespace(0)).params shouldBe
+    Links(LinksParams().limit(2).namespace(Namespace.Main)).params shouldBe
       Vector("pllimit" -> Single("2"), "plnamespace" -> Multi(Seq("0")))
   }
 
@@ -56,20 +56,24 @@ class LinkModulesSpec extends AnyFlatSpec with Matchers:
   }
 
   "Links, Templates and Images" should "send the limit max when the params set no limit" in {
-    Links(LinksParams().namespace(0)).params should contain("pllimit" -> Single("max"))
-    Links(LinksParams().namespace(0).limit(2)).params should
+    Links(LinksParams().namespace(Namespace.Main)).params should contain("pllimit" -> Single("max"))
+    Links(LinksParams().namespace(Namespace.Main).limit(2)).params should
       (contain("pllimit" -> Single("2")) and not contain ("pllimit" -> Single("max")))
-    Links.generator(LinksParams().namespace(0)).generatorParams should
+    Links.generator(LinksParams().namespace(Namespace.Main)).generatorParams should
       contain("gpllimit" -> Single("max"))
-    Links.generator(LinksParams().namespace(0).limit(2)).generatorParams should
+    Links.generator(LinksParams().namespace(Namespace.Main).limit(2)).generatorParams should
       (contain("gpllimit" -> Single("2")) and not contain ("gpllimit" -> Single("max")))
 
-    Templates(TemplatesParams().namespace(10)).params should contain("tllimit" -> Single("max"))
-    Templates(TemplatesParams().namespace(10).limit(2)).params should
+    Templates(TemplatesParams().namespace(Namespace.Template)).params should contain(
+      "tllimit" -> Single("max")
+    )
+    Templates(TemplatesParams().namespace(Namespace.Template).limit(2)).params should
       (contain("tllimit" -> Single("2")) and not contain ("tllimit" -> Single("max")))
-    Templates.generator(TemplatesParams().namespace(10)).generatorParams should
+    Templates.generator(TemplatesParams().namespace(Namespace.Template)).generatorParams should
       contain("gtllimit" -> Single("max"))
-    Templates.generator(TemplatesParams().namespace(10).limit(2)).generatorParams should
+    Templates
+      .generator(TemplatesParams().namespace(Namespace.Template).limit(2))
+      .generatorParams should
       (contain("gtllimit" -> Single("2")) and not contain ("gtllimit" -> Single("max")))
 
     Images(ImagesParams().dir(ImagesParams.Dir.Descending)).params should
