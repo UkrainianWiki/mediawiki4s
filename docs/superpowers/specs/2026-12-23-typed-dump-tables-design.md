@@ -149,6 +149,11 @@ together have every table known today. Beside the schemas, the folder keeps each
 `CREATE TABLE` (no rows) from the newest run that has it: for `globalimagelinks` that is Commons'
 of 1 October 2026. A table that stops being published stays generated until a breaking version.
 
+Caution for the Commons link tables of that run:
+[the issue on their move](https://github.com/hatnote/montage/issues/625) says that from 8 September
+2026 the old cluster's copies are no longer written, so if the run was made from them its links stop
+there; this is not established.
+
 Master and production can differ for a while. The schema files decide what is generated, and the
 hand-kept file lists each accepted difference with its reason: a column production lacks (selecting
 it gives `NoColumn`) or one only production has (reachable through the raw form). An unlisted

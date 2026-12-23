@@ -16,6 +16,13 @@ import sttp.model.{StatusCode, Uri}
   * table as `{db}-{date}-{table}.sql.gz`): a wiki's runs and the tables each has finished, the
   * newest run that has a table, and its rows. A file is one request, through `http`. `store` is
   * where the files of the runs' tables are kept, when they are.
+  *
+  * A connection that never opens is not a [[DumpError]]: after its attempts `http` throws sttp's
+  * `SttpClientException` (only [[rows]] reports it as [[DumpError.Damaged]]).
+  *
+  * Each streamed read or download is one connection, and nothing here caps them:
+  * dumps.wikimedia.org allows three per address at once, which it may enforce by blocking
+  * (https://dumps.wikimedia.org/), so a caller who reads several tables at once keeps to that.
   */
 final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[DumpStore]):
   import DatabaseDumps.*
@@ -25,6 +32,9 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
 
   /** The dumps at [[DatabaseDumps.Root]], keeping no files. */
   def this(http: Http) = this(http, DatabaseDumps.Root)
+
+  /** The dumps at `root`, a mirror perhaps, the tables of their runs kept in `store`. */
+  def this(http: Http, root: Uri, store: DumpStore) = this(http, root, Some(store))
 
   /** The dumps at [[DatabaseDumps.Root]], the tables of their runs kept in `store`. */
   def this(http: Http, store: DumpStore) = this(http, DatabaseDumps.Root, Some(store))
@@ -51,7 +61,9 @@ final class DatabaseDumps private[dumps] (http: Http, root: Uri, store: Option[D
     * run, or without a finished one. A run that still has one of them to finish, or has no status
     * yet, is passed over. A run that does not list one of them at all fails as
     * [[DumpError.NoTable]], so that an older run is never given in its place unnoticed; [[run]]
-    * reads such a run by its date.
+    * reads such a run by its date. With no `tables` it is the newest run that has a status, even
+    * one that has finished nothing. A table the library has no object for is found through [[runs]]
+    * and the `tables` of [[run]].
     */
   def latest(wiki: String, tables: Set[DumpTable]): Option[DumpRun] =
     val wanted = tables.toVector.sortBy(_.tableName)

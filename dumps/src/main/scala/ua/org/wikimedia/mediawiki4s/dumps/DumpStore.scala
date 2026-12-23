@@ -15,7 +15,10 @@ import scala.util.Using
   * against the size and SHA-1 of the run's status and only then renamed, so a file under a dump's
   * name is complete; a kept file is checked by its size only. A download that fails is removed and
   * starts over the next time: none is resumed. Nothing else is ever removed automatically, so the
-  * folder grows with every file read until its owner clears it.
+  * folder grows with every file read until its owner clears it. A kept file is readable by its
+  * owner only (it is made with `Files.createTempFile`), so a folder is not shared between accounts.
+  * A process that is killed can leave its temporary `.part` file, which is never read and is safe
+  * to delete.
   */
 final class DumpStore(folder: Path):
   import DumpStore.*
@@ -23,7 +26,8 @@ final class DumpStore(folder: Path):
   /** The kept file of `dump`, downloaded when it is not there or has another size. A missing file
     * is [[DumpError.NoFile]], a refusal [[DumpError.Http]], a body that breaks off
     * [[DumpError.Damaged]] and one that is not the announced file [[DumpError.Mismatch]]; a failure
-    * to write to the folder stays the `IOException` it is.
+    * to write to the folder stays the `IOException` it is, and a connection that never opens stays
+    * sttp's `SttpClientException`.
     */
   private[dumps] def file(http: Http, dump: TableDump): Path =
     val name = fileName(dump)

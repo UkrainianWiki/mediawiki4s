@@ -146,7 +146,8 @@ private[mediawiki4s] object ColumnType:
 // DumpError gains
 final case class NoTable(table: String, run: String)     // "no table {table} in the run {run}"
 final case class NoColumn(table: String, column: String) // "the {table} table has no column {column}"
-final case class Mismatch(file: String)                  // "{file} does not match its checksum"
+// "{file} is not the file its run describes: another size or checksum"
+final case class Mismatch(file: String)
 ```
 
 - [ ] **Step 1: Write the failing tests**, on a hand-written `object SampleTable extends
@@ -205,7 +206,7 @@ private[dumps] final case class TableDump(name: String, address: Uri, size: Long
 - [ ] **Step 2:** `sbt "dumps/testOnly *DumpRunSpec"`: does not compile.
 - [ ] **Step 3: Implement.** A job is found by `DumpTable.job`, because the site's job names are not
   the tables' (`changetagstable` holds `change_tag`); a table's name comes from its file name. The
-  listing and the status are read with a limit of 1 MiB each.
+  listing and the status are read with a limit of 4 MiB each.
 - [ ] **Step 4:** the same command passes, and so does `sbt "dumps/test"`.
 - [ ] **Step 5:** Commit `Dumps: runs from dumpstatus.json`.
 

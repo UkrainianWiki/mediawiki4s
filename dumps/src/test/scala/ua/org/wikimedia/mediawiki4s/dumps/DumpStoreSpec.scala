@@ -1,11 +1,12 @@
 package ua.org.wikimedia.mediawiki4s.dumps
 
-import java.io.{ByteArrayInputStream, IOException, InputStream}
+import java.io.{ByteArrayInputStream, ByteArrayOutputStream, IOException, InputStream}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.nio.file.{Files, Path}
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.util.concurrent.{ConcurrentLinkedQueue, CyclicBarrier, TimeUnit}
+import java.util.zip.GZIPOutputStream
 import java.util.{Comparator, HexFormat}
 
 import scala.concurrent.duration.*
@@ -199,7 +200,40 @@ class DumpStoreSpec extends AnyFlatSpec with Matchers:
     DumpStore.defaultFolder(Map("XDG_CACHE_HOME" -> "")) shouldBe home
   }
 
-  "DatabaseDumps" should "hand its store on to the runs it reads" in temporary { folder =>
+  private def gzipped(text: String): Array[Byte] =
+    val bytes = ByteArrayOutputStream()
+    Using.resource(GZIPOutputStream(bytes))(_.write(text.getBytes(UTF_8)))
+    bytes.toByteArray
+
+  "DatabaseDumps" should "read a mirror's run through a store, downloading a file once" in
+    temporary { folder =>
+      val table = gzipped(
+        "CREATE TABLE `page` (\n  `page_id` int(8) NOT NULL\n);\n" +
+          "INSERT INTO `page` VALUES (101),(102);\n"
+      )
+      val status =
+        s"""{"jobs": {"pagetable": {"status": "done", "files":
+           |{"$Name": {"size": ${table.length}, "sha1": "${sha1(table)}"}}}}}""".stripMargin
+      val sent = ConcurrentLinkedQueue[String]()
+      val backend: Backend[Identity] = BackendStub.synchronous.whenAnyRequest
+        .thenRespondF { (request: GenericRequest[?, ?]) =>
+          val address = request.uri.toString
+          sent.add(address)
+          if address.endsWith("dumpstatus.json") then ResponseStub.adjust(status.getBytes(UTF_8))
+          else ResponseStub.adjust(ByteArrayInputStream(table))
+        }
+      val http = Http(backend, UserAgent("Example/1.0 (https://example.org)"), _ => ())
+      val dumps = DatabaseDumps(http, uri"https://example.org/mirror", DumpStore(folder))
+      val run = dumps.run("xx.wikipedia", LocalDate.of(2026, 12, 1))
+      run.raw("page")(_ => ()) shouldBe 2L
+      run.raw("page")(_ => ()) shouldBe 2L
+      val stamped = "https://example.org/mirror/xxwiki/20261201"
+      sent.asScala.toVector shouldBe
+        Vector(s"$stamped/dumpstatus.json", s"$stamped/$Name")
+      names(folder) shouldBe Vector(Name)
+    }
+
+  it should "hand its store on to the runs it reads" in temporary { folder =>
     val status = """{"jobs": {}}""".getBytes(UTF_8)
     val server = Server(() => ResponseStub.adjust(status))
     val store = DumpStore(folder)

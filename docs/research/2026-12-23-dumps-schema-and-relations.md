@@ -63,7 +63,9 @@ id type and it defines the relation.
   do not list them, and the files answer 404. `enwiki`, `dewiki`, `ukwiki` and `wikidatawiki` still
   have theirs. In September these tables
   [moved to a database cluster of their own](https://github.com/hatnote/montage/issues/625), which
-  is the likely cause; I found no statement that they will return. So "files of a Commons category"
+  is the likely cause; I found no statement that they will return. The same issue says that from 8
+  September 2026 the old cluster's copies are no longer written, so if the run of 2026-10-01 was
+  made from them its links stop there; this is not established. So "files of a Commons category"
   cannot come from a current dump, and what a source can answer depends on the wiki and the run, not
   only on the format. Each run's `dumpstatus.json` lists its tables.
 - **Runs are monthly now**

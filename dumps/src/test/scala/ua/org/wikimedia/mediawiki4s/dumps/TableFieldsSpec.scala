@@ -264,5 +264,6 @@ class TableFieldsSpec extends AnyFlatSpec with Matchers:
     DumpError.NoTable("pagelinks", "20261201").getMessage shouldBe
       "no table pagelinks in the run 20261201"
     DumpError.Mismatch("examplewiki-20261201-page.sql.gz").getMessage shouldBe
-      "examplewiki-20261201-page.sql.gz does not match its checksum"
+      "examplewiki-20261201-page.sql.gz is not the file its run describes: " +
+      "another size or checksum"
   }
