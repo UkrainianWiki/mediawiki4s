@@ -228,6 +228,74 @@ class CommandLineSpec extends AnyFlatSpec with Matchers:
     refused("--from", "soon", "--to", "2026-02-01") should include("--from is a date")
   }
 
+  /** What the bot printed for a line without arguments before the `ui` command existed: the count's
+    * errors and its usage, word for word.
+    */
+  private val bareLine: String =
+    """Missing expected flag --wiki!
+      |Missing expected flag (--year or --to)!
+      |
+      |Usage:
+      |    popular --wiki <name> --year <yyyy> [--top <n> | --min-views <n>] [--spare <n>] [--all-traffic] [--review <path>] [--review-out <path>] [--flag-mobile-below <percent>] [--flag-mobile-above <percent>] [--format <string>] [--out <path>] [--cache <path>] [--connections <integer>] [--cards <path>] [--bar-width <px>] [--card-rows <n>]
+      |    popular --wiki <name> --from <yyyy-mm-dd> --to <yyyy-mm-dd> [--top <n> | --min-views <n>] [--spare <n>] [--all-traffic] [--review <path>] [--review-out <path>] [--flag-mobile-below <percent>] [--flag-mobile-above <percent>] [--format <string>] [--out <path>] [--cache <path>] [--connections <integer>] [--cards <path>] [--bar-width <px>] [--card-rows <n>]
+      |
+      |The most read articles of a Wikimedia wiki over a period.
+      |
+      |Options and flags:
+      |    --help
+      |        Display this help text.
+      |    --wiki <name>
+      |        the wiki: {language}.{project}
+      |    --year <yyyy>
+      |        a whole year
+      |    --from <yyyy-mm-dd>
+      |        the first day
+      |    --to <yyyy-mm-dd>
+      |        the last day
+      |    --top <n>
+      |        how many articles (50)
+      |    --min-views <n>
+      |        every article with at least so many views
+      |    --spare <n>
+      |        articles counted beyond --top for the review to leave out (50)
+      |    --all-traffic
+      |        also count views by crawlers and scripts (REST API, slower)
+      |    --review <path>
+      |        the review table: what to leave out, the cards' names
+      |    --review-out <path>
+      |        write the review table, filled with this count, here
+      |    --flag-mobile-below <percent>
+      |        mark an article with a smaller mobile share (5)
+      |    --flag-mobile-above <percent>
+      |        mark an article with a larger mobile share (95)
+      |    --format <string>
+      |        text, wiki (a wikitext table) or tsv (text)
+      |    --out <path>
+      |        write the list to this file
+      |    --cache <path>
+      |        folder for the counted parts of the dumps
+      |    --connections <integer>
+      |        connections to the dumps at once (3, the site's cap)
+      |    --cards <path>
+      |        write SVG cards of the list's first rows and a sheet here
+      |    --bar-width <px>
+      |        the longest bar of the Figma template, in pixels
+      |    --card-rows <n>
+      |        the rows of a card (10)""".stripMargin
+
+  "a count's line" should "be refused, without arguments, with the text it had before ui" in {
+    CommandLine.parse(Vector.empty, today, cache) shouldBe
+      Left(CommandLine.Stop(bareLine, helpWanted = false))
+    CommandLine.parse(Vector("--top", "5"), today, cache) shouldBe
+      Left(CommandLine.Stop(bareLine, helpWanted = false))
+  }
+
+  it should "name --wiki without arguments, and not the ui command" in {
+    val text = CommandLine.parse(Vector.empty, today, cache).left.toOption.get.text
+    text should include("Missing expected flag --wiki!")
+    text should not include "command (ui)"
+  }
+
   "the ui command" should "read alone as the ui" in {
     CommandLine.parse(Vector("ui"), today, cache) shouldBe Right(Invocation.Ui)
   }

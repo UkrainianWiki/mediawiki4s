@@ -7,7 +7,7 @@ import scala.util.Try
 
 import cats.data.{NonEmptyList, Validated, ValidatedNel}
 import cats.syntax.all.*
-import com.monovore.decline.{Command, Opts}
+import com.monovore.decline.{Command, Help, Opts}
 import ua.org.wikimedia.mediawiki4s.bots.popular.*
 import ua.org.wikimedia.mediawiki4s.bots.popular.cards.CardSvg
 import ua.org.wikimedia.mediawiki4s.pageviews.Dumps
@@ -57,25 +57,39 @@ object CommandLine:
       .fromList(Options.problems(options, today).map(_.text(flagName)).toList)
       .fold(options.validNel[String])(_.invalid[Options])
 
+  private val Name = "popular"
+  private val Header = "The most read articles of a Wikimedia wiki over a period."
+  private val UiWord = "ui"
+
   /** What `args` ask for, or what to show instead: `ui` alone is the local UI, which takes no
-    * option, and any other line a count. `today` is the current day in UTC, whose views are not
-    * counted yet.
+    * option, and any other line a count. A count's line is read by the count's command alone, so
+    * its errors and usage are the count's, as before the `ui` command; the help asked for names
+    * both. `today` is the current day in UTC, whose views are not counted yet.
     */
   def parse(args: Seq[String], today: LocalDate, defaultCache: Path): Either[Stop, Invocation] =
-    Command("popular", "The most read articles of a Wikimedia wiki over a period.")(
-      ui.orElse(count(today, defaultCache).map(Invocation.Count(_)))
-    )
-      .parse(args, Map.empty)
-      .left
-      .map(help => Stop(help.toString, help.errors.isEmpty || args.exists(HelpFlags.contains)))
+    val count = countOptions(today, defaultCache)
+    val whole = Command(Name, Header)(ui.orElse(count.map(Invocation.Count(_))))
+    def stop(help: Help): Stop =
+      Stop(help.toString, help.errors.isEmpty || args.exists(HelpFlags.contains))
+    if args.headOption.contains(UiWord) then whole.parse(args, Map.empty).left.map(stop)
+    else
+      Command(Name, Header)(count)
+        .parse(args, Map.empty)
+        .map(Invocation.Count(_))
+        .left
+        .map(help =>
+          val counted = stop(help)
+          if counted.helpWanted then Stop(Help.fromCommand(whole).toString, helpWanted = true)
+          else counted
+        )
 
   private val ui: Opts[Invocation] =
     Opts.subcommand(
-      "ui",
+      UiWord,
       "start the local UI in the browser: the count, the review, the cards and the files"
     )(Opts(Invocation.Ui))
 
-  private def count(today: LocalDate, defaultCache: Path): Opts[Options] =
+  private def countOptions(today: LocalDate, defaultCache: Path): Opts[Options] =
     (
       wiki,
       period,
