@@ -5,7 +5,7 @@ import java.time.{Instant, ZoneOffset}
 
 import ua.org.wikimedia.mediawiki4s.*
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
 
 /** The parameters of `action=revisiondelete`, generated from the snapshot, in the order they were
@@ -18,8 +18,8 @@ export generated.RevisionDeleteParams
   *
   * Failures: `RevisionDeleteError`. An item the wiki refuses is a `RevDelItem` with `ok = false`.
   *
-  * [[revisions]] and [[archived]] name their items by the kind's own id; [[apply]] takes any kind
-  * (log entries, file versions, `tags`) and names its items by the wiki's number.
+  * [[revisions]], [[archived]] and [[logEntries]] name their items by the kind's own id; [[apply]]
+  * takes any kind (file versions, `tags` too) and names its items by the wiki's number.
   */
 object RevisionDelete:
 
@@ -61,6 +61,20 @@ object RevisionDelete:
       val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Archive, names)
       change(chosen.target(target), hide, show, suppress, reason)
     typed(params)(number => Instant.from(ArchiveTimestamp.parse(number.toString)))
+
+  /** The log entries `ids` (`type=logging`); no target is sent, the wiki needs none for log
+    * entries. Hides and shows the parts named (`content` the action and target), sets `suppress`
+    * and gives the log `reason`.
+    */
+  def logEntries(
+      ids: Seq[LogId],
+      hide: Seq[RevisionDeleteParams.Hide],
+      show: Seq[RevisionDeleteParams.Show],
+      suppress: RevisionDeleteParams.Suppress,
+      reason: String
+  ): ApiCall[RevisionDeleteResult[LogId]] =
+    val chosen = RevisionDeleteParams(RevisionDeleteParams.Type.Logging, ids.map(_.value.toString))
+    typed(change(chosen, hide, show, suppress, reason))(LogId(_))
 
   /** A deleted revision's name in `type=archive`: its timestamp as MediaWiki writes it. */
   private val ArchiveTimestamp =

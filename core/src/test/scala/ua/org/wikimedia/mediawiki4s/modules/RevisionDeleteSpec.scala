@@ -7,7 +7,7 @@ import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.*
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.api.*
-import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.{LogId, RevisionId}
 import ua.org.wikimedia.mediawiki4s.model.{RevDelItem, RevisionDeleteResult}
 import ua.org.wikimedia.mediawiki4s.modules.RevisionDeleteParams.{Hide, Suppress, Type}
 import ua.org.wikimedia.mediawiki4s.testkit.*
@@ -196,6 +196,52 @@ class RevisionDeleteSpec extends AnyFlatSpec with Matchers:
     )
     written(archiveStep)(call) shouldBe
       RevisionDeleteResult.Done(Vector(RevDelItem(at, true, Vector(), true, true, false)))
+  }
+
+  "RevisionDelete.logEntries" should "send type=logging without a target and give log ids" in {
+    val logStep = Step.write(
+      "action" -> "revisiondelete",
+      "type" -> "logging",
+      "ids" -> "43|44",
+      "hide" -> "content|user",
+      "suppress" -> "yes",
+      "reason" -> "Personal data"
+    )(
+      Reply.json(
+        """{"revisiondelete":{"status":"Success","type":"logging","items":[""" +
+          """{"id":43,"actionhidden":true,"userhidden":true},""" +
+          """{"id":"44","actionhidden":true,"userhidden":true}]}}"""
+      )
+    )
+    val call = RevisionDelete.logEntries(
+      Seq(LogId(43), LogId(44)),
+      Seq(Hide.Content, Hide.User),
+      Seq.empty,
+      Suppress.Yes,
+      "Personal data"
+    )
+    written(logStep)(call) shouldBe
+      RevisionDeleteResult.Done(
+        Vector(
+          RevDelItem(LogId(43), true, Vector(), true, false, true),
+          RevDelItem(LogId(44), true, Vector(), true, false, true)
+        )
+      )
+  }
+
+  it should "send no hide when nothing is hidden" in {
+    val call =
+      RevisionDelete.logEntries(Seq(LogId(43)), Seq.empty, Seq.empty, Suppress.Nochange, "r")
+    call.request.params.map((name, _) => name) shouldBe Vector("type", "ids", "suppress", "reason")
+  }
+
+  it should "refuse plain numbers and revision ids where log ids belong" in {
+    typeCheckErrors(
+      "RevisionDelete.logEntries(Seq(43L), Nil, Nil, Suppress.Yes, \"r\")"
+    ) should not be empty
+    typeCheckErrors(
+      "RevisionDelete.logEntries(Seq(RevisionId(43)), Nil, Nil, Suppress.Yes, \"r\")"
+    ) should not be empty
   }
 
   private val fraction = Instant.parse("2026-12-01T12:00:00.500Z")

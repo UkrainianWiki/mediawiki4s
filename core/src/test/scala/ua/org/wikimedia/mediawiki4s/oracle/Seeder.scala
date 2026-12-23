@@ -339,7 +339,7 @@ final class Seeder(
       )
     )
     admin.call(Delete(title, Reason)) match
-      case DeleteResult.Deleted(_, logId) => logId
+      case DeleteResult.Deleted(_, logId) => logId.value
       case other => throw IllegalStateException(s"$title was not deleted: $other")
 
   private def deletedFirst(
@@ -431,7 +431,7 @@ final class Seeder(
     val archiveName = oldVersion(title)
     val log =
       admin.call(Delete(DeleteParams().title(title).oldimage(archiveName).reason(Reason))) match
-        case DeleteResult.Deleted(_, logId) => logId
+        case DeleteResult.Deleted(_, logId) => logId.value
         case other => throw IllegalStateException(s"$archiveName was not deleted: $other")
     two ++ Made.log(log, OldVersionDeleted)
 
@@ -528,7 +528,7 @@ final class Seeder(
       case hiding if HidingStates(hiding) => OrdinaryPage
       case other                          => other
     val ids = admin.pager(LogEvents(LogEvents.ids, LogEventsParams().title(title))).all
-    Made(Map.empty, Map.empty, ids.map(_.logid -> state).toMap, Map.empty)
+    Made(Map.empty, Map.empty, ids.map(_.logid.value -> state).toMap, Map.empty)
 
   /** The run's rows of recentchanges, as the admin sees them, each `rcid` in the state of its
     * revision or log entry: a reader from whom a log entry's action is hidden gets neither its
@@ -551,7 +551,7 @@ final class Seeder(
     rows.flatMap { row =>
       row.revid
         .flatMap(id => revisions.get(id.value))
-        .orElse(row.logid.flatMap(logs.get))
+        .orElse(row.logid.flatMap(id => logs.get(id.value)))
         .map(row.rcid -> _)
     }.toMap
 
@@ -630,7 +630,7 @@ final class Seeder(
       .take(1)
     newest match
       case Vector(entry) if BlockLogs(entry.logtype) && BlockActions(entry.action) =>
-        Made.log(entry.logid, state)
+        Made.log(entry.logid.value, state)
       case other => throw IllegalStateException(s"no block entry for $name: $other")
 
 object Seeder:
