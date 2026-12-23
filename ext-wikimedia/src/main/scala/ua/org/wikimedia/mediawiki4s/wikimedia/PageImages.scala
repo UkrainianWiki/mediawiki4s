@@ -96,5 +96,7 @@ object PageImages:
 
     def decode(page: ujson.Obj): RowOf[N, V] = fields.decode(page)
 
-    /** A field's absence means a page without that image, in a slice too. */
+    /** Every field is an `Option` already: on a found page `None` means the page has no such image;
+      * in a slice it can also mean that this answer does not carry it.
+      */
     def decodeSlice(page: ujson.Obj): RowOf[N, V] = decode(page)
