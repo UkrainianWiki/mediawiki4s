@@ -32,7 +32,9 @@ a page that does not exist here) has a row type of its own.
 - When pages are emitted: still at `batchcomplete`, the next chunk asked only after it; continuation
   tokens (`mediawiki4s-batch`, `/partial`) unchanged.
 - Fields whose absence means something (`PageImages`' image, `Extracts`' text, `CategoryInfo` on a
-  page that is not a category, `displaytitle`, `talkid`): they stay `Option`.
+  page that is not a category, `talkid`): they stay `Option`. (`displaytitle`, first listed here,
+  became plain: the plan's reading of `ApiQueryInfo` found it written for every page whenever
+  `inprop=displaytitle` is asked.)
 - The records in `model` (`PageRecord.latestRevId` and the rest stay `Option`, since other sources
   produce them); `Info.toRecord` fills them from plain values.
 

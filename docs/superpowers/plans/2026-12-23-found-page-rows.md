@@ -273,8 +273,8 @@ Expected: exit 0, no failed test.
 
 - [ ] **Step 3: Build `smoke/` against the published artifacts**
 
-Run: `sbt 'set ThisBuild / version := "0.0.0-SMOKE"' publishLocal && (cd smoke && sbt -Dsmoke.scala=3.9.0 -Dsmoke.version=0.0.0-SMOKE run); rm -rf ~/.ivy2/local/ua.org.wikimedia`
-Expected: the smoke run ends without error.
+Run: `sbt 'set ThisBuild / version := "0.0.0-SMOKE"' publishLocal && (cd smoke && sbt -Dsmoke.scala=3.9.0 -Dsmoke.version=0.0.0-SMOKE run); status=$?; rm -rf ~/.ivy2/local/ua.org.wikimedia; test "$status" -eq 0`
+Expected: exit 0 (the status of the publish and the smoke run, kept across the cleanup).
 
 - [ ] **Step 4: Commit**
 
@@ -289,8 +289,8 @@ Run by the controller (Docker, long runs); no code changes unless a run finds a 
 
 - [ ] **Step 1: The response oracle on 1.47**
 
-Start the Docker daemon. Run: `scripts/mediawiki-container.sh up && eval "$(scripts/mediawiki-container.sh env)" && sbt -Dsbt.color=false "core/testOnly *ResponseOracleSpec"; scripts/mediawiki-container.sh down` (never print the `env` output).
-Expected: pass; `target/response-oracle/summary.md` lists no finding on `query+info`'s plain fields and no stale entry.
+Start the Docker daemon. Run: `scripts/mediawiki-container.sh up && container_env="$(scripts/mediawiki-container.sh env)" && eval "$container_env" && sbt -Dsbt.color=false "core/testOnly *ResponseOracleSpec"; status=$?; unset container_env; scripts/mediawiki-container.sh down; test "$status" -eq 0` (never print the `env` output; a failed `env` stops the line before sbt, which would otherwise skip the `Container` specs without `MEDIAWIKI4S_CONTAINER`).
+Expected: exit 0; `target/response-oracle/summary.md` lists no finding on `query+info`'s plain fields and no stale entry.
 
 - [ ] **Step 2: The version scan's response layer on 1.35**
 
