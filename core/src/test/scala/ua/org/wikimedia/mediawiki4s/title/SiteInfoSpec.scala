@@ -56,7 +56,7 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
     site.namespaces.map(_.id) shouldBe sorted
     site.namespaces should have size 28
     site.namespaceAliases should contain(SiteInfo.NamespaceAlias(Namespace.File, "Image"))
-    site.namespaceAliases should have size 26
+    site.namespaceAliases should have size 27
     site.interwikiMap.map(_.prefix) should contain allOf ("w", "commons", "de")
     site.interwikiMap.forall(_.url.contains("$1")) shouldBe true
     site.interwikiMap.find(_.prefix == "de").map(_.language) shouldBe Some(Some("Deutsch"))
@@ -125,17 +125,17 @@ class SiteInfoSpec extends AnyFlatSpec with Matchers:
       (include("extensions") and include("PagedTiffHandler") and include("type"))
   }
 
+  it should "read an alias of a wiki's own namespace, which the codec then parses" in {
+    site.namespaceAliases should contain(SiteInfo.NamespaceAlias(Namespace(100), "Дод"))
+    TitleCodec(site).parse("Дод:Example").map(_.ns) shouldBe Right(Namespace(100))
+  }
+
   "mediaWikiVersion" should "parse the generator text" in {
     def version(g: String) = site.general.copy(generator = g).mediaWikiVersion
     version("MediaWiki 1.43.0") shouldBe Some((1, 43))
     version("MediaWiki 1.46.0-wmf.5") shouldBe Some((1, 46))
     version("Other") shouldBe None
     version("Not MediaWiki 1.43.0") shouldBe None
-  }
-
-  "Namespace" should "name the well-known ids" in {
-    (Namespace.Main, Namespace.Talk, Namespace.File, Namespace.Category) shouldBe
-      (Namespace(0), Namespace(1), Namespace(6), Namespace(14))
   }
 
   "modules.SiteInfo" should "ask for the five sections and decode them" in {

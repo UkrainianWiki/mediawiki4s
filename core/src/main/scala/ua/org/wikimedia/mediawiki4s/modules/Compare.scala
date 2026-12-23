@@ -76,12 +76,11 @@ object Compare:
     "fromns" *: "fromtitle" *: "tons" *: "totitle" *: EmptyTuple,
     Option[Namespace] *: Option[String] *: Option[Namespace] *: Option[String] *: EmptyTuple
   ] =
-    optional[Namespace]("fromns", Gate.anyOf("title")) ++
-      optional[String]("fromtitle", Gate.anyOf("title")) ++
-      optional[Namespace]("tons", Gate.anyOf("title")) ++ optional[String](
-        "totitle",
-        Gate.anyOf("title")
-      )
+    val gate = Gate.anyOf("title")
+    optional[Namespace]("fromns", gate) ++
+      optional[String]("fromtitle", gate) ++
+      optional[Namespace]("tons", gate) ++
+      optional[String]("totitle", gate)
 
   /** `prop=diff`: the diff as HTML table rows (`difftype` changes the form), `""` when the two
     * sides do not differ; sent whenever asked for, unless `slots` is set (refused here).
