@@ -185,6 +185,13 @@ class DumpedRedirectsSpec extends AnyFlatSpec with Matchers:
     }
   }
 
+  "redirectChangesSince" should "tell the hidden entries of a kept list's changes" in {
+    val read = Read(dumped, Site(changes(Set.empty, Vector.empty, 3)))
+    read.directory.redirectChangesSince(Now).hidden shouldBe 3
+    read.steps.get shouldBe
+      Vector(RedirectStep.HiddenChanges(Now, 3), RedirectStep.ChangedSince(Now, 0, 0))
+  }
+
   "resolve" should "resolve offline what the run's tables settle, and ask the wiki for the rest" in {
     val site = Site(changes(Set.empty, Vector(RedirectPage(PageId(8), "Retargeted")), 0))
     val read = Read(dumped, site)

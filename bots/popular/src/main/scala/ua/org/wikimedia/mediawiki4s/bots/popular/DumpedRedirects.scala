@@ -105,8 +105,7 @@ final class DumpedRedirects(
   def redirectsOf(ids: Vector[PageId]): Map[PageId, Vector[RedirectPage]] =
     directory.redirectsOf(ids)
 
-  def redirectChangesSince(since: Instant): RedirectChanges =
-    directory.redirectChangesSince(since)
+  def redirectChangesSince(since: Instant): RedirectChanges = changesSince(since)
 
   /** The list from the dump with the changes since, or why the API's is read. */
   private def dumped(read: Instant): Either[RedirectStep, RedirectTargets] =

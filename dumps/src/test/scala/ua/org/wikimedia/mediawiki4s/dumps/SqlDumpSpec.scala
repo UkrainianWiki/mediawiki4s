@@ -75,6 +75,17 @@ class SqlDumpSpec extends AnyFlatSpec with Matchers:
     rows(text, "category") shouldBe Vector(values("1", "NowCommons", "0", "0", "0"))
   }
 
+  it should "not take a statement's opening inside a quoted text or a comment for one" in {
+    val text =
+      """INSERT INTO `notes` VALUES ('INSERT INTO `redirect` VALUES (9,0,7,NULL,NULL);');
+        |INSERT INTO `notes` VALUES ("it\"s INSERT INTO `redirect` VALUES (8,0,'B','','');");
+        |/* INSERT INTO `redirect` VALUES (7,0,'C','',''); */
+        |-- INSERT INTO `redirect` VALUES (6,0,'D','','');
+        |INSERT INTO `redirect` VALUES (2,0,'A','','');
+        |""".stripMargin
+    rows(text, "redirect") shouldBe Vector(values("2", "0", "A", "", ""))
+  }
+
   it should "give nothing for a dump without rows" in {
     rows(Header, "redirect") shouldBe empty
   }

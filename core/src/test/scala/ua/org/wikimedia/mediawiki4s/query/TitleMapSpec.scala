@@ -31,6 +31,12 @@ class TitleMapSpec extends AnyFlatSpec with Matchers:
     c.redirects("b") shouldBe TitleMap.Redirect("c", None, Some("fr"))
   }
 
+  it should "keep the converted title when it is the title asked, normalized away and back" in {
+    val back = TitleMap(Map("A" -> "B"), Map("B" -> "A"), Map.empty)
+    back.path("A") shouldBe Vector("A", "B", "A")
+    back.resolve("A") shouldBe "A"
+  }
+
   it should "stop on a redirect loop" in {
     val loop = TitleMap.fromQuery(
       ujson

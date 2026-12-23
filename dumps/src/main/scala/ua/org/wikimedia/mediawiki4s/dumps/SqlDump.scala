@@ -32,7 +32,10 @@ object SqlDump:
     def statements(use: Vector[Option[String]] => Unit, count: Int): Int =
       if !skipTo(0) then count else statements(use, values(use, count))
 
-    /** Reads up to the end of the next statement's opening; `false` at the end of the text. */
+    /** Reads up to the end of the next statement's opening; `false` at the end of the text. A
+      * quoted text and a comment (a block comment, or two hyphens to the line's end) are passed
+      * over whole, so an opening written inside one is not taken for a statement.
+      */
     @tailrec
     private def skipTo(matched: Int): Boolean =
       if matched == statement.length then true
@@ -40,8 +43,53 @@ object SqlDump:
         r.read() match
           case -1                                  => false
           case c if c == statement.charAt(matched) => skipTo(matched + 1)
-          case c if c == statement.charAt(0)       => skipTo(1)
-          case _                                   => skipTo(0)
+          case c if c == '\'' || c == '"'          =>
+            skipQuoted(c)
+            skipTo(0)
+          case '/' if follows('*') =>
+            skipComment(false)
+            skipTo(0)
+          case '-' if follows('-') =>
+            skipLine()
+            skipTo(0)
+          case c if c == statement.charAt(0) => skipTo(1)
+          case _                             => skipTo(0)
+
+    /** Whether the next character is `c`, reading it only when it is. */
+    private def follows(c: Char): Boolean =
+      val next = r.read()
+      if next == c then true
+      else
+        if next >= 0 then r.unread(next)
+        false
+
+    /** Passes over a text quoted with `quote`, its backslash escapes included. */
+    @tailrec
+    private def skipQuoted(quote: Int): Unit =
+      r.read() match
+        case -1   => ()
+        case '\\' =>
+          r.read(): Unit
+          skipQuoted(quote)
+        case c if c == quote => ()
+        case _               => skipQuoted(quote)
+
+    /** Passes over a block comment up to its closing star and slash; `star` when the last character
+      * was a star.
+      */
+    @tailrec
+    private def skipComment(star: Boolean): Unit =
+      r.read() match
+        case -1          => ()
+        case '/' if star => ()
+        case '*'         => skipComment(true)
+        case _           => skipComment(false)
+
+    @tailrec
+    private def skipLine(): Unit =
+      r.read() match
+        case -1 | '\n' => ()
+        case _         => skipLine()
 
     @tailrec
     private def values(use: Vector[Option[String]] => Unit, count: Int): Int =

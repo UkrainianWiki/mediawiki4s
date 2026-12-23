@@ -126,6 +126,13 @@ class RedirectStoreSpec extends AnyFlatSpec with Matchers:
       Vector(s"$Wiki.redirects.tsv.gz")
   }
 
+  it should "keep a resolved title named end, which a case-sensitive wiki may have" in {
+    val store = RedirectStore(folder())
+    val articles = Map("end" -> Resolution(Some(Article(PageId(7), "end")), Vector.empty))
+    store.saveArticles(Wiki, At, articles)
+    store.loadArticles(Wiki, At) shouldBe articles
+  }
+
   it should "give back the resolved titles, with the titles they passed, for the same list only" in {
     val store = RedirectStore(folder())
     val articles = Map(

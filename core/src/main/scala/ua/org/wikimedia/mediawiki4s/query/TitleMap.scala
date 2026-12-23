@@ -30,7 +30,12 @@ final case class TitleMap(
         case Some(r) if r.interwiki.isEmpty && !seen.contains(r.to) =>
           follow(r.to, seen + r.to, passed :+ r.to)
         case _ => passed
-    follow(start, Set(start), Vector(title, named, start).distinct)
+    // A step that changes nothing is dropped; one that comes back to an earlier title is kept, so
+    // the last title is the one the steps give.
+    val steps = Vector(title, named, start).foldLeft(Vector.empty[String]) { (kept, next) =>
+      if kept.lastOption.contains(next) then kept else kept :+ next
+    }
+    follow(start, Set(start), steps)
 
   /** Where both name the same key, `that` (the later batch) wins. */
   def ++(that: TitleMap): TitleMap =

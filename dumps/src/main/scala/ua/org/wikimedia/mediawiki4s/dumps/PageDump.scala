@@ -29,9 +29,12 @@ object PageDump:
   /** The table's name in the dumps. */
   val Table: String = "page"
 
-  /** The columns read, the first of the table in every schema since MediaWiki 1.5
+  /** The columns read, the first of the table in the schema Wikimedia's dumps are made with now
     * (https://www.mediawiki.org/wiki/Manual:Page_table): `page_id`, `page_namespace`, `page_title`
-    * and `page_is_redirect`; the columns after them have changed between versions and are not read.
+    * and `page_is_redirect`; the columns after them are not read. An older schema had
+    * `page_restrictions` fourth (REL1_38 among them), so a dump made with it fails with
+    * [[DumpError.Damaged]] at its first row; reading the columns by the dump's `CREATE TABLE` is a
+    * follow-up with the other tables' readers.
     */
   private val Read = 4
 

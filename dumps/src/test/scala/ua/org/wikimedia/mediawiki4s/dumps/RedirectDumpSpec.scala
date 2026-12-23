@@ -97,6 +97,13 @@ class RedirectDumpSpec extends AnyFlatSpec with Matchers:
     server.dump.latestRun("xx.wikipedia") shouldBe Some(LocalDate.of(2026, 12, 1))
   }
 
+  it should "tell a feed whose run is not a date as damaged" in {
+    val server = Server { case _ =>
+      ResponseStub.adjust(Feed.replace("20261201", "20261301").getBytes(UTF_8))
+    }
+    a[DumpError.Damaged] should be thrownBy server.dump.latestRun("xx.wikipedia")
+  }
+
   it should "find no run for a wiki without dumps" in {
     val server = Server { case _ => ResponseStub.adjust(Array.emptyByteArray, StatusCode.NotFound) }
     server.dump.latestRun("xx.wikipedia") shouldBe None

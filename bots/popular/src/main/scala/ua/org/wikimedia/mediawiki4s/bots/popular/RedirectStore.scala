@@ -92,7 +92,7 @@ final class RedirectStore(folder: Path):
         ) { in =>
           @tailrec
           def body(lines: Vector[String]): Option[Vector[String]] = Option(in.readLine()) match
-            case Some(line) if line.startsWith(EndTag) =>
+            case Some(line) if isEnd(line) =>
               Option.when(
                 line.drop(EndTag.length).toIntOption.contains(lines.size) &&
                   Option(in.readLine()).isEmpty
@@ -159,6 +159,13 @@ object RedirectStore:
   private val ApiSource = "api"
   private val DumpSource = "dump-"
   private val EndTag = "end\t"
+
+  /** The end mark: the tag and a count alone. A line of resolved titles has at least three fields
+    * and one of redirects starts with an id, so a title `end` is never taken for it.
+    */
+  private def isEnd(line: String): Boolean =
+    val count = line.drop(EndTag.length)
+    line.startsWith(EndTag) && count.nonEmpty && count.forall(Character.isDigit)
   private val RedirectsExtension = ".redirects.tsv.gz"
   private val TargetsExtension = ".targets.tsv.gz"
 

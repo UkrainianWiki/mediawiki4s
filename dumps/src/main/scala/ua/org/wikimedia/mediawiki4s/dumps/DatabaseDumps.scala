@@ -4,6 +4,7 @@ import java.io.IOException
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter.BASIC_ISO_DATE
+import java.time.format.DateTimeParseException
 import java.util.regex.Pattern
 import java.util.zip.GZIPInputStream
 
@@ -88,4 +89,9 @@ object DatabaseDumps:
   private def runOf(feed: String, db: String): Option[LocalDate] =
     s"/${Pattern.quote(db)}/(\\d{8})</link>".r
       .findFirstMatchIn(feed)
-      .map(found => LocalDate.parse(found.group(1), BASIC_ISO_DATE))
+      .map { found =>
+        try LocalDate.parse(found.group(1), BASIC_ISO_DATE)
+        catch
+          case _: DateTimeParseException =>
+            throw DumpError.Damaged(s"the feed of $db names a run that is not a date")
+      }
