@@ -65,7 +65,7 @@ class FieldsSpec extends AnyFlatSpec with Matchers:
     parent.decode(o("parentid" -> ujson.Null)).parentid shouldBe None
     parent.decode(o("parentid" -> 0)).parentid shouldBe None
     parent.decode(o("parentid" -> 42)).parentid shouldBe Some(42L)
-    Fields.optionalId[Long]("userid").decode(o("userid" -> 7)).userid shouldBe Some(7L)
+    Fields.optionalId[Long]("logid").decode(o("logid" -> 7)).logid shouldBe Some(7L)
     val renamed = Fields.optionalId[Long]("owner", Gate.anyOf("ids"), "ownerid")
     renamed.decode(o("ownerid" -> 3)).owner shouldBe Some(3L)
     val wrong = intercept[IllegalArgumentException](renamed.decode(o("ownerid" -> "abc")))

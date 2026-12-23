@@ -515,7 +515,7 @@ object Credentials:
 
 trait Session[F[_]]:
   def login(credentials: Credentials): F[UserInfo]   // fails on a failed login, never stays anonymous
-  def userInfo: F[UserInfo]                          // name, id, groups, rights (incl. apihighlimits)
+  def userInfo: F[UserInfo]                          // name, id (Option[UserId], none for anonymous), groups, rights
   def token(tokenType: String): F[String]            // cached; refetched once on badtoken
   def logout: F[Unit]
   def clientLogin(account: Credentials.Account)(
@@ -575,15 +575,16 @@ object Sha1:
 
 /** Who made a revision or an upload, as far as the source tells. */
 enum Contributor:
-  case Named(id: Long, name: String)
-  case Temporary(id: Long, name: String)          // a temporary account: registered, not named
+  case Named(id: UserId, name: String)
+  case Temporary(id: UserId, name: String)         // a temporary account: registered, not named
   case Ip(address: String)
   case Unregistered(name: String)                 // no account id and not an IP address
   case Hidden                                     // suppressed
 object Contributor:
-  /** Hidden wins; then temporary; then IP; account id 0 is an unregistered name; else named. */
-  def from(user: Option[String], userId: Option[Long], hidden: Boolean, anonymous: Boolean,
-      temporary: Boolean): Option[Contributor]
+  /** Hidden wins; then temporary; then IP; then `unregistered` (the source's account id 0) is an
+    * unregistered name; else named. */
+  def from(user: Option[String], userId: Option[UserId], unregistered: Boolean, hidden: Boolean,
+      anonymous: Boolean, temporary: Boolean): Option[Contributor]
 
 /** Which parts an administrator has hidden; tells "hidden" from "empty" and "not asked for". */
 final case class Visibility(contentHidden: Boolean = false, commentHidden: Boolean = false,
@@ -613,7 +614,8 @@ object FileSummary:
   def fromVersions(file: Title, versions: Seq[FileVersionRecord], pageId: Option[PageId] = None): Option[FileSummary]
 
 /** An account. `localId` belongs to one wiki; `globalId` is the same on all wikis that share accounts. */
-final case class AccountRecord(name: String, localId: Option[Long] = None, globalId: Option[Long] = None,
+final case class AccountRecord(name: String, localId: Option[UserId] = None,
+    globalId: Option[GlobalUserId] = None,
     registered: Option[Instant] = None, editCount: Option[Long] = None)
 ```
 
@@ -622,7 +624,8 @@ file id of the newer database tables, which the API does not expose. `first` is 
 consumer means by "the original uploader"; from the API it costs reading every version of the
 file, from a database one query.
 
-An account id inside a `Contributor` is always the local one. The global id comes from other
+An account id inside a `Contributor` is always the local one (`id.UserId`; the global account's is
+`id.GlobalUserId`, and neither is ever 0). The global id comes from other
 places: the profile of an OAuth sign-in, `meta=globaluserinfo` and `list=globalallusers`
 (CentralAuth, in the Wikimedia pack), and the CentralAuth tables of a database. `Users.toRecord`
 leaves `globalId` as `None`; whether `list=users` with `usprop=centralids` and the replicas can

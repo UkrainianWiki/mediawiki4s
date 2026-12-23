@@ -49,7 +49,9 @@ enum UserLookup[+R]:
   /** The name was asked for by name and no such user exists. */
   case MissingName(name: String)
 
-  /** The id was asked for by id and no such user exists. */
+  /** The id was asked for by id and no such user exists. It is the id as asked: a caller's
+    * `ususerids` is a plain number, echoed back here, which may be one no user has.
+    */
   case MissingId(userId: UserId)
 
   /** The name is not a valid user name. */
