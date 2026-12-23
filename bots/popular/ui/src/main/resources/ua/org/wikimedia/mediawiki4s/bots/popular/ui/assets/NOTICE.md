@@ -3,6 +3,7 @@
 Each is the file of the project's release on the npm registry, byte for byte; the bot serves it from
 its own resources and checks its SHA-256 (`Assets`). To take another version, replace the file and
 change this note and `Assets` together.
+The last entry is not a file: an icon's path data, copied into the UI's code.
 
 ## htmx.min.js
 
@@ -17,3 +18,11 @@ change this note and `Assets` together.
 - Address: https://registry.npmjs.org/@wikimedia/codex/-/codex-2.9.0.tgz
 - SHA-256: `e5bef377a6be29d5fc8fb6b61d8e73b3c36c9e47147ab9dc13824a95c76f49ed`
 - Licence: GPL-2.0-or-later, which this project's GPL-3.0-or-later takes
+
+## The alert icon (`Icons.Alert`, in the UI's code)
+
+- Package: `@wikimedia/codex-icons`, version 2.9.0, the path data of `cdxIconAlert` in
+  `dist/codex-icons.json`, copied into `Icons.scala`
+- Address: https://registry.npmjs.org/@wikimedia/codex-icons/-/codex-icons-2.9.0.tgz
+- SHA-256 of the package: `79ae2ac0cd243dde3989939131a0a9a16b0aa9aa4f40aedf043884e52057158c`
+- Licence: MIT, "Copyright (c) 2011-2022 Wikimedia Design & OOUI team and other contributors"

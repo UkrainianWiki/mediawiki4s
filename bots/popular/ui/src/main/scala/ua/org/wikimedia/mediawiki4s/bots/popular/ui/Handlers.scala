@@ -4,10 +4,12 @@ import java.nio.file.Path
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.bots.popular.Field
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.Review
+import ua.org.wikimedia.mediawiki4s.id.PageId
 
-/** The routes of the Run and Progress steps and the files the page loads: `GET` the page, `POST
-  * count`, `GET progress` and `GET assets/{file}`; the other method of a route is answered 405, any
-  * other path 404.
+/** The routes of the Run, Progress and Review steps and the files the page loads: `GET` the page,
+  * `POST count`, `GET progress`, `POST review/{pageId}` and `GET assets/{file}`; the other method
+  * of a route is answered 405, any other path 404.
   *
   * @param today
   *   the current day in UTC, whose views are not counted yet
@@ -35,20 +37,70 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
     (request.method, request.path) match
       case (Method.Get, Vector())               => page
       case (Method.Post, Vector("count"))       => count(request.fields)
-      case (Method.Get, Vector("progress"))     => Response.page(Ok, progress)
+      case (Method.Get, Vector("progress"))     => Response.page(Ok, progressAnswer)
+      case (Method.Post, Vector("review", id))  => decide(id, request)
       case (Method.Get, Vector("assets", file)) =>
         files.getOrElse(file, Response.refused(NotFound, "not found"))
-      case (_, Vector() | Vector("count") | Vector("progress") | Vector("assets", _)) =>
+      case (
+            _,
+            Vector() | Vector("count") | Vector("progress") | Vector("review", _) |
+            Vector("assets", _)
+          ) =>
         Response.refused(NotAllowed, "this address takes the other method")
       case _ => Response.refused(NotFound, "not found")
 
   private def progress: Html = Pages.progress(workspace.stage, workspace.lines)
 
-  private def page: Response =
-    Response.page(
-      Ok,
-      Pages.page(Pages.form(RunForm.defaults(today()), Vector.empty, None), progress)
+  /** The progress, and once a count has ended its review and cards, out of band: the last poll of a
+    * count fills the steps below it.
+    */
+  private def progressAnswer: Html =
+    workspace.stage match
+      case Stage.Counted(run) => html"$progress${review(run, true)}${cards(true)}"
+      case _                  => progress
+
+  private def review(run: CountedRun, oob: Boolean): Html =
+    Pages.review(run.table, summary(run, oob), oob)
+
+  private def summary(run: CountedRun, oob: Boolean): Html =
+    val reviewed = run.reviewed
+    val file = run.reviewPath.toString
+    val conflicts = reviewed.conflicts.map(title =>
+      s"$file: two rows for $title, one by page_id and one by title alone: keep one"
     )
+    Pages.summary(
+      Review.notes(reviewed, run.options.selection),
+      reviewed.shortBy,
+      conflicts,
+      workspace.unsaved,
+      oob
+    )
+
+  private def cards(oob: Boolean): Html = Pages.cards(workspace.previews, oob)
+
+  private def page: Response =
+    val form = Pages.form(RunForm.defaults(today()), Vector.empty, None)
+    val whole = workspace.stage match
+      case Stage.Counted(run) => Pages.page(form, progress, review(run, false), cards(false))
+      case _                  => Pages.page(form, progress, Pages.noReview, Pages.noCards)
+    Response.page(Ok, whole)
+
+  /** The decision on the page `id` names, answered with its row and, out of band, the summary and
+    * the cards; a page id that is not a whole positive number, or not counted, is 404.
+    */
+  private def decide(id: String, request: Request): Response =
+    val pageId =
+      Option.when(id.nonEmpty && id.forall(c => c >= '0' && c <= '9'))(id).flatMap(_.toLongOption)
+    pageId.filter(_ > 0).map(PageId(_)) match
+      case None         => Response.page(NotFound, Pages.refusal(Workspace.NotInCount))
+      case Some(chosen) =>
+        workspace.decide(chosen, request.field("leave_out"), request.field("card_name")) match
+          case Right(run) =>
+            val row = Html.join(run.table.filter(_.pageId.contains(chosen)).map(Pages.row))
+            Response.page(Ok, html"$row${summary(run, true)}${cards(true)}")
+          case Left(Workspace.NotInCount) =>
+            Response.page(NotFound, Pages.refusal(Workspace.NotInCount))
+          case Left(why) => Response.page(Conflict, Pages.refusal(why))
 
   /** The progress of the count started, or the form with why it was not. */
   private def count(fields: Vector[(String, String)]): Response =
@@ -56,7 +108,7 @@ final class Handlers(workspace: Workspace, today: () => LocalDate, cache: Path) 
       case Left(refusals) => Response.page(Unprocessable, Pages.form(fields, refusals, None))
       case Right((options, review)) =>
         workspace.count(options, review) match
-          case Right(())               => Response.page(Ok, html"$progress${Pages.taken(fields)}")
+          case Right(()) => Response.page(Ok, html"$progressAnswer${Pages.taken(fields)}")
           case Left(Workspace.Running) =>
             Response.page(Conflict, Pages.form(fields, Vector.empty, Some(Workspace.Running)))
           case Left(why) =>

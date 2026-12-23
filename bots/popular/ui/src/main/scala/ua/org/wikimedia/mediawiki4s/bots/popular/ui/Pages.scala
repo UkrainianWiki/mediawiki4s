@@ -1,6 +1,11 @@
 package ua.org.wikimedia.mediawiki4s.bots.popular.ui
 
+import java.nio.charset.StandardCharsets.UTF_8
+import java.util.Base64
+
 import ua.org.wikimedia.mediawiki4s.bots.popular.Field
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.Rendered
+import ua.org.wikimedia.mediawiki4s.bots.popular.review.{ReviewTable, TableRow}
 
 /** The page and its fragments, in Codex's classes. Every address is relative: the page is served at
   * `/{token}/`, so `count` and `assets/…` stay under the token without the markup knowing it. htmx
@@ -8,8 +13,10 @@ import ua.org.wikimedia.mediawiki4s.bots.popular.Field
   */
 object Pages:
 
-  /** The whole page: the five steps, the Run step's `form` and the Progress step's `progress`. */
-  def page(form: Html, progress: Html): Html =
+  /** The whole page: the five steps, the Run step's `form`, the Progress step's `progress`, and the
+    * Review and Cards steps' sections ([[review]] and [[cards]], or [[noReview]] and [[noCards]]).
+    */
+  def page(form: Html, progress: Html, review: Html, cards: Html): Html =
     html"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -24,8 +31,8 @@ object Pages:
 <h1>Popular articles</h1>
 <section id="run"><h2>1 Run</h2>$form</section>
 <section id="progress"><h2>2 Progress</h2>$progress</section>
-<section id="review"><h2>3 Review</h2><p>The table of the counted articles, once a count has ended.</p></section>
-<section id="cards"><h2>4 Cards</h2><p>The cards' previews, once a count has ended.</p></section>
+$review
+$cards
 <section id="write"><h2>5 Write</h2><p>The list, the cards and the table, once a count has ended.</p></section>
 </body>
 </html>
@@ -125,6 +132,99 @@ $status
 <pre id="progress-lines">${lines.mkString("\n")}</pre>
 </div>
 """
+
+  /** The Review step before a count has ended. */
+  val noReview: Html =
+    html"""<section id="review"><h2>3 Review</h2><p>The table of the counted articles, once a count has ended.</p></section>"""
+
+  /** The Cards step before a count has ended. */
+  val noCards: Html =
+    html"""<section id="cards"><h2>4 Cards</h2><p>The cards' previews, once a count has ended.</p></section>"""
+
+  /** The Review step of an ended count: the summary ([[summary]]), the place for a refused
+    * decision's message, and a row per counted article of `table` ([[row]]; the rows kept from an
+    * earlier table are not shown). With `oob` it replaces the page's section out of band.
+    */
+  def review(table: Vector[TableRow], summary: Html, oob: Boolean): Html =
+    val rows = table.filter(_.place.isDefined).map(row)
+    html"""<section id="review"${outOfBand(oob)}><h2>3 Review</h2>
+$summary
+<div id="review-message"></div>
+<div class="cdx-table"><div class="cdx-table__table-wrapper"><table class="cdx-table__table">
+<thead><tr><th scope="col">Place</th><th scope="col">Title</th><th scope="col">Readers</th><th scope="col">Mobile</th><th scope="col">Flag</th><th scope="col">Leave out</th><th scope="col">Card name</th></tr></thead>
+<tbody>
+$rows
+</tbody>
+</table></div></div>
+</section>
+"""
+
+  /** One counted article's row: its place, title, readers, mobile share and flag, and its two
+    * decisions as inputs that post both on a change and are answered with the row.
+    */
+  def row(row: TableRow): Html =
+    val id = row.pageId.fold("")(_.value.toString)
+    def cell(name: String, label: String, value: Option[String], hint: Option[String]): Html =
+      val placeholder = hint.fold(html"")(text => html""" placeholder="$text"""")
+      val typed = value.getOrElse("")
+      html"""<td><div class="cdx-text-input"><input id="input-$name-$id" class="cdx-text-input__input" type="text" name="$name" value="$typed" aria-label="$label: ${row.title}"$placeholder hx-post="review/$id" hx-trigger="change" hx-target="#row-$id" hx-swap="outerHTML" hx-include="closest tr" hx-status:4xx="target:#review-message swap:innerHTML" /></div></td>"""
+    val flag =
+      if row.flagged then
+        html"""<span class="cdx-icon cdx-icon--medium" title="${ReviewTable.Flag}"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="${Icons.ViewBox}" role="img" aria-label="${ReviewTable.Flag}"><title>${ReviewTable.Flag}</title><path fill="currentColor" d="${Icons.Alert}" /></svg></span>"""
+      else html""
+    val place = row.place.fold("")(_.toString)
+    val readers = row.readers.fold("")(_.toString)
+    val mobile = row.mobile.fold("")(share => s"${share.toString}%")
+    html"""<tr id="row-$id"><td>$place</td><td>${row.title}</td><td>$readers</td><td>$mobile</td><td>$flag</td>${cell(
+        "leave_out",
+        "Leave out, why",
+        row.leaveOut,
+        None
+      )}${cell("card_name", "Card name", row.cardName, row.suggestedName)}</tr>"""
+
+  /** What the review makes of the list: the lines of `Review.notes`, how short the list is,
+    * `conflicts` (rows of the table for one article twice) and why the table on disk lacks a
+    * decision. With `oob` it replaces the page's summary out of band.
+    */
+  def summary(
+      notes: Vector[String],
+      shortBy: Int,
+      conflicts: Vector[String],
+      unsaved: Option[String],
+      oob: Boolean
+  ): Html =
+    val lines = notes.map(line => html"<p>$line</p>")
+    val short =
+      if shortBy > 0 then
+        Vector(message("warning", "status", s"list short by ${shortBy.toString}: raise spare"))
+      else Vector.empty
+    val twice = conflicts.map(alert)
+    val failed = unsaved.toVector.map(alert)
+    html"""<div id="summary"${outOfBand(oob)}>$lines$short$twice$failed</div>"""
+
+  /** The Cards step: the four cards as images of their SVGs (each SVG carries element ids, which
+    * four inline copies would repeat in one page), the names a card had to cut, or why there are
+    * none. With `oob` it replaces the page's section out of band.
+    */
+  def cards(previews: Either[String, Rendered], oob: Boolean): Html =
+    val shown = previews match
+      case Left(why)       => message("notice", "status", why)
+      case Right(rendered) =>
+        val images = rendered.svgs.map { svg =>
+          val data = Base64.getEncoder.encodeToString(svg.svg.getBytes(UTF_8))
+          val alt = s"${svg.look.name.capitalize} ${svg.shape.fileName} card"
+          html"""<img src="data:image/svg+xml;base64,$data" alt="$alt" />"""
+        }
+        val cut = rendered.cut.map(name =>
+          html"<p>name cut on a card: $name; give a shorter one in card_name</p>"
+        )
+        html"""<div class="card-previews">$images</div>$cut"""
+    html"""<section id="cards"${outOfBand(oob)}><h2>4 Cards</h2>$shown</section>"""
+
+  /** A refused decision's message, for the Review step's message place. */
+  def refusal(text: String): Html = alert(text)
+
+  private def outOfBand(oob: Boolean): Html = if oob then html""" hx-swap-oob="true"""" else html""
 
   private def alert(text: String): Html = message("error", "alert", text)
 
