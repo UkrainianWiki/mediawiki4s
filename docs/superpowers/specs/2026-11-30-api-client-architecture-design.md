@@ -183,7 +183,8 @@ Other sbt projects: `testkit` (published, project 1), `codegen` (unpublished, pr
 `ext-wikibase` and `ext-wikimedia` (project 5). `cats`, `zio`, `pekko` keep one adapter file each.
 `core`'s tests compile `testkit/src/main/scala` directly, because sbt forbids the project cycle
 `core` (test) to `testkit` to `core`. Project 5 moves the shared model into its own artifact, `model`
-(`mediawiki4s-model`, depending on upickle only), which `core` depends on. `paraminfo` snapshots live in `snapshots/{set}/` at the repository
+(`mediawiki4s-model`, depending on upickle only at first and on no library since the JSON-free model
+(docs/superpowers/specs/2026-12-23-json-free-model-design.md)), which `core` depends on. `paraminfo` snapshots live in `snapshots/{set}/` at the repository
 root, one set per source of modules (`core` first; extension packs add their own). A set recorded
 from a live wiki lists in `enumsAsString` the parameters whose values people define on the wiki;
 they are stored as strings, so no on-wiki name enters the repository. `examples` (unpublished,

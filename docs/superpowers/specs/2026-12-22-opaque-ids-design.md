@@ -61,9 +61,10 @@ holds a user's local and CentralAuth ids side by side. A swapped id there acts o
   `Namespace` stays in `title`. `pageviews.PageId` moves to `id.PageId` in the first pull request
   (`pageviews` is published, but nothing is released yet).
 - **Shape of each** (as `pageviews.PageId` is today): `opaque type PageId = Long`; a companion with
-  `apply(n)`, an extension `value`, a `given Ordering`, and a `given upickle.default.ReadWriter`
-  that reads and writes the number (`model` already depends on upickle), so readers of rows and
-  records derive without a word.
+  `apply(n)`, an extension `value` and a `given Ordering`; its `upickle.default.ReadWriter`, which
+  reads and writes the number, is a `given` of `core`'s `json.IdCodecs` (amended by the JSON-free
+  model, docs/superpowers/specs/2026-12-23-json-free-model-design.md: `model` depends on no JSON
+  library), so readers of rows and records derive after `import …json.IdCodecs.given`.
 - **`GlobalUserId` beside `UserId`:** `record.AccountRecord` holds a local id and a CentralAuth id
   side by side, and the oversight bot uses both; the two must not be interchangeable.
 - **The namespace's name:** for `Namespace.File` to be a typed literal, the opaque type takes the

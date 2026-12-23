@@ -8,7 +8,7 @@ Sixteen artifacts, all under the organization `ua.org.wikimedia` and all at one 
 
 | Artifact | What it is |
 |---|---|
-| `mediawiki4s-model` | titles, namespaces and the page, revision, file and account records, without HTTP (it comes with `core`) |
+| `mediawiki4s-model` | ids, titles, namespaces and the page, revision, file and account records, without HTTP or JSON (it comes with `core`) |
 | `mediawiki4s-core` | `Wiki`, the pipeline, the query engine, the generated request classes and the typed modules |
 | `mediawiki4s-testkit` | a scripted backend and fixtures for testing code that uses the library |
 | `mediawiki4s-cats` | the effect runtime for cats-effect and fs2 streams |
