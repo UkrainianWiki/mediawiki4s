@@ -107,6 +107,10 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
         "wiki.query.revIds(Seq(RevisionId(7))).prop(Categories()).pages.all"
       )
     )
+    call("action=query&prop=info&revids=2300000000|7") shouldBe
+      "wiki.query.revIds(Seq(RevisionId(2300000000L), RevisionId(7))).prop(Info()).pages.all"
+    call("action=query&prop=info&pageids=3000000000") shouldBe
+      "wiki.query.pageIds(Seq(PageId(3000000000L))).prop(Info()).pages.all"
     typed("action=query&prop=info&pageids=x") shouldBe Left(NotTyped.StrayParameter("pageids"))
   }
 

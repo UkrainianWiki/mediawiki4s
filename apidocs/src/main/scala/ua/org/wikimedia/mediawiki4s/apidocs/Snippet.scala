@@ -523,12 +523,13 @@ object Snippet:
   private val NamespaceImport: String = s"${Namespace.getClass.getPackageName}.Namespace"
 
   /** The import of the type an id setter takes. */
-  private def idImport(idType: IdType): String = s"${PageId.getClass.getPackageName}.$idType"
+  private[apidocs] def idImport(idType: IdType): String =
+    s"${PageId.getClass.getPackageName}.$idType"
 
   /** An id as code: its type around the number, which has an `L` only past an `Int`, so the literal
     * always compiles (`PageId(7)`, `PageId(3000000000L)`).
     */
-  private def idText(idType: IdType, n: Long): String =
+  private[apidocs] def idText(idType: IdType, n: Long): String =
     if n.isValidInt then s"$idType($n)" else s"$idType(${n}L)"
 
   /** A namespace as code: a core namespace's constant (`Namespace.UserTalk`, its canonical name
