@@ -7,12 +7,10 @@ import scala.util.control.NonFatal
 
 import sttp.client4.DefaultSyncBackend
 import ua.org.wikimedia.mediawiki4s.UserAgent
-import ua.org.wikimedia.mediawiki4s.bots.SafeError
 import ua.org.wikimedia.mediawiki4s.bots.popular.review.ReviewFiles
-import ua.org.wikimedia.mediawiki4s.bots.popular.{Engine, LiveSources, Options, Outcome}
-import ua.org.wikimedia.mediawiki4s.cli.{ExitStatus, UsageError}
-import ua.org.wikimedia.mediawiki4s.dumps.DumpError
-import ua.org.wikimedia.mediawiki4s.pageviews.{PageviewsError, SliceStore}
+import ua.org.wikimedia.mediawiki4s.bots.popular.{Engine, LiveSources, Options, Outcome, RunFailure}
+import ua.org.wikimedia.mediawiki4s.cli.ExitStatus
+import ua.org.wikimedia.mediawiki4s.pageviews.SliceStore
 import ua.org.wikimedia.mediawiki4s.session.Credentials
 
 /** The entry point: the list goes to the standard output or `--out`, the notes and the progress to
@@ -38,18 +36,13 @@ object Main:
   private def guarded(body: => ExitStatus): ExitStatus =
     try body
     catch
-      case e: UsageError =>
-        tell(e.render)
-        ExitStatus.Usage
-      case e @ (_: PageviewsError | _: DumpError) =>
-        tell(e.getMessage)
-        ExitStatus.Failed
-      case e: IOException =>
-        tell(s"a file could not be read or written: ${SafeError.describe(e)}")
-        ExitStatus.Failed
       case NonFatal(e) =>
-        tell(s"stopped: ${SafeError.describe(e)}")
-        ExitStatus.Transport
+        val failure = RunFailure.of(e)
+        tell(failure.text)
+        failure match
+          case RunFailure.Usage(_)   => ExitStatus.Usage
+          case RunFailure.Failed(_)  => ExitStatus.Failed
+          case RunFailure.Stopped(_) => ExitStatus.Transport
 
   private def run(options: Options): ExitStatus =
     // The review is read before anything is counted, so a wrong table costs no download.

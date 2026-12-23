@@ -1,0 +1,193 @@
+package ua.org.wikimedia.mediawiki4s.bots.popular.ui
+
+import java.nio.charset.StandardCharsets.UTF_8
+import java.nio.file.{Files, Path}
+import java.time.LocalDate
+import java.util.concurrent.CountDownLatch
+
+import org.scalatest.flatspec.AnyFlatSpec
+import org.scalatest.matchers.should.Matchers
+import org.w3c.dom.Element
+import ua.org.wikimedia.mediawiki4s.bots.popular.*
+import ua.org.wikimedia.mediawiki4s.bots.popular.cards.DisplayName
+import ua.org.wikimedia.mediawiki4s.id.PageId
+
+class CountPagesSpec extends AnyFlatSpec with Matchers:
+
+  private val today = LocalDate.of(2026, 12, 21)
+  private val folder: Path = Files.createTempDirectory("count-pages")
+  private val suggested: Map[PageId, DisplayName] = Map(PageId(1) -> DisplayName("First", None))
+
+  private def handlers(sources: Sources): Handlers =
+    Handlers(Workspace(tell => Engine(sources, tell), body => body()), () => today, folder)
+
+  private def get(routes: Routes, path: String*): Response =
+    routes(Request(Method.Get, path.toVector, None, Vector.empty))
+
+  private def post(routes: Routes, fields: Vector[(String, String)], path: String*): Response =
+    routes(Request(Method.Post, path.toVector, None, fields))
+
+  private def text(response: Response): String = String(response.body, UTF_8)
+
+  private def element(markup: String, id: String): Element =
+    Markup.parse(markup).byId(id).getOrElse(fail(s"no element $id"))
+
+  /** The fake wiki's period, the review table at a path that names nothing. */
+  private def form(changes: (String, String)*): Vector[(String, String)] =
+    val base = Vector(
+      "wiki" -> "xx.wiki",
+      "period" -> "dates",
+      "from" -> "2026-01-01",
+      "to" -> "2026-02-01",
+      "selection" -> "top",
+      "top" -> "1",
+      "spare" -> "1",
+      "card-rows" -> "1",
+      "review" -> folder.resolve("review.tsv").toString
+    )
+    val changed = changes.map((name, _) => name).toSet
+    base.filterNot((name, _) => changed.contains(name)) ++ changes
+
+  "the page" should "parse, with the five steps, the form and the progress" in {
+    val response = get(handlers(FakeSources(suggested)))
+    response.status shouldBe 200
+    response.contentType shouldBe "text/html; charset=utf-8"
+    val page = text(response)
+    page should startWith("<!DOCTYPE html>")
+    Vector("run", "progress", "review", "cards", "write", "run-form", "progress-fragment")
+      .foreach(id => element(page, id))
+    element(page, "run-form").getAttribute("hx-post") shouldBe "count"
+    page should include("""src="assets/htmx.min.js"""")
+    page should include("""href="assets/codex.style.css"""")
+    page should include("""href="assets/page.css"""")
+  }
+
+  it should "start the form at last year with the defaults" in {
+    val page = text(get(handlers(FakeSources(suggested))))
+    element(page, "input-year").getAttribute("value") shouldBe "2025"
+    element(page, "input-top").getAttribute("value") shouldBe "50"
+    element(page, "input-spare").getAttribute("value") shouldBe "50"
+  }
+
+  "the progress fragment" should "poll only while a count runs" in {
+    val counting =
+      element(Pages.progress(Stage.Counting(1, 2), Vector.empty).text, "progress-fragment")
+    counting.getAttribute("hx-get") shouldBe "progress"
+    counting.getAttribute("hx-trigger") shouldBe "every 1s"
+    counting.getTextContent should include("1 of 2 files")
+    Vector(Stage.Idle, Stage.Failed("stopped: DecodeError")).foreach { stage =>
+      val still = element(Pages.progress(stage, Vector.empty).text, "progress-fragment")
+      still.hasAttribute("hx-get") shouldBe false
+      still.hasAttribute("hx-trigger") shouldBe false
+    }
+  }
+
+  it should "show the run's lines escaped" in {
+    val line = """a <b> & "c" 'd'"""
+    val fragment = Pages.progress(Stage.Failed("stopped: <x>"), Vector(line)).text
+    fragment should not include "<b>"
+    element(fragment, "progress-lines").getTextContent shouldBe line
+    element(fragment, "progress-fragment").getTextContent should include("stopped: <x>")
+  }
+
+  it should "be what GET progress answers" in {
+    val response = get(handlers(FakeSources(suggested)), "progress")
+    response.status shouldBe 200
+    element(text(response), "progress-fragment").getTextContent should include("No count yet")
+  }
+
+  "POST count" should "start the count and answer its progress" in {
+    val routes = handlers(FakeSources(suggested))
+    val response = post(routes, form(), "count")
+    response.status shouldBe 200
+    val fragment = element(text(response), "progress-fragment")
+    fragment.hasAttribute("hx-trigger") shouldBe false
+    element(text(response), "progress-lines").getTextContent should include(
+      "counted pageviews-202601-user.bz2"
+    )
+  }
+
+  it should "answer the form with a refusal in its field" in {
+    val response = post(handlers(FakeSources(suggested)), form("top" -> "0"), "count")
+    response.status shouldBe 422
+    val markup = text(response)
+    val field = element(markup, "field-top")
+    field.getTextContent should include("Top is at least 1")
+    field.getAttribute("class") should include("cdx-field--status-error")
+    element(markup, "input-top").getAttribute("value") shouldBe "0"
+    element(markup, "run-form").getAttribute("hx-post") shouldBe "count"
+  }
+
+  it should "put a period's refusal under the year when the period is a year" in {
+    val response =
+      post(handlers(FakeSources(suggested)), form("period" -> "year", "year" -> "202"), "count")
+    element(text(response), "field-year").getTextContent should include(
+      "Year is a year of four digits"
+    )
+  }
+
+  it should "refuse an empty review path at its field" in {
+    val response = post(handlers(FakeSources(suggested)), form("review" -> ""), "count")
+    response.status shouldBe 422
+    element(text(response), "field-review").getTextContent should include(
+      "give the review table's path"
+    )
+  }
+
+  it should "refuse a table it cannot read at the review's field" in {
+    val table = Files.createTempFile(folder, "notes", ".tsv")
+    Files.writeString(table, "these are notes\n", UTF_8)
+    val response = post(handlers(FakeSources(suggested)), form("review" -> table.toString), "count")
+    response.status shouldBe 422
+    element(text(response), "field-review").getTextContent should include(table.toString)
+  }
+
+  it should "refuse a second count while one runs, with a message on the form" in {
+    val entered = CountDownLatch(1)
+    val open = CountDownLatch(1)
+    val sources = new Sources:
+      private val inner = FakeSources(suggested)
+      def count(options: Options, tell: Event => Unit): Report =
+        entered.countDown()
+        open.await()
+        inner.count(options, tell)
+      def names(wiki: String, rows: Vector[Ranked], tell: Event => Unit): Map[PageId, DisplayName] =
+        inner.names(wiki, rows, tell)
+      def cardAssets(cache: Path, tell: Event => Unit): CardAssets = inner.cardAssets(cache, tell)
+    val threads = Vector.newBuilder[Thread]
+    val workspace = Workspace(
+      tell => Engine(sources, tell),
+      body => (threads += Thread.ofPlatform().start(() => body())): Unit
+    )
+    val routes = Handlers(workspace, () => today, folder)
+    post(routes, form(), "count").status shouldBe 200
+    entered.await()
+    val polled = element(text(get(routes, "progress")), "progress-fragment")
+    polled.getAttribute("hx-trigger") shouldBe "every 1s"
+    val refused = post(routes, form(), "count")
+    refused.status shouldBe 409
+    element(text(refused), "run-message").getTextContent should include("a count is running")
+    open.countDown()
+    threads.result().foreach(_.join())
+  }
+
+  "the routes" should "serve the pinned files and the page's CSS" in {
+    val routes = handlers(FakeSources(suggested))
+    val htmx = get(routes, "assets", "htmx.min.js")
+    htmx.status shouldBe 200
+    htmx.contentType shouldBe "text/javascript; charset=utf-8"
+    htmx.body shouldBe Assets.bytes(Assets.Htmx)
+    val codex = get(routes, "assets", "codex.style.css")
+    codex.contentType shouldBe "text/css; charset=utf-8"
+    codex.body shouldBe Assets.bytes(Assets.Codex)
+    get(routes, "assets", "page.css").body shouldBe Assets.PageCss
+  }
+
+  it should "answer 405 for the other method of a route and 404 for no route" in {
+    val routes = handlers(FakeSources(suggested))
+    get(routes, "count").status shouldBe 405
+    post(routes, Vector.empty, "progress").status shouldBe 405
+    post(routes, Vector.empty).status shouldBe 405
+    get(routes, "assets", "other.js").status shouldBe 404
+    get(routes, "nothing").status shouldBe 404
+  }
