@@ -4,6 +4,7 @@ import java.io.InputStream
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** One row of a wiki's `redirect` table as its database dump has it: the redirect's page id, the
   * namespace and title it names (the title as the table keeps it, with underscores and without the
@@ -12,7 +13,7 @@ import ua.org.wikimedia.mediawiki4s.id.PageId
   */
 final case class RedirectRow(
     from: PageId,
-    namespace: Int,
+    namespace: Namespace,
     title: String,
     interwiki: Option[String],
     fragment: Option[String]
@@ -51,7 +52,7 @@ object RedirectDump:
       try
         RedirectRow(
           PageId(from.toLong),
-          namespace.toInt,
+          Namespace(namespace.toInt),
           title,
           interwiki.filter(_.nonEmpty),
           fragment.filter(_.nonEmpty)

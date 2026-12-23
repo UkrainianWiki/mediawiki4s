@@ -4,12 +4,13 @@ import java.io.InputStream
 import java.time.LocalDate
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** One row of a wiki's `page` table as its database dump has it: the page's id, namespace and title
   * (as the table keeps it, with underscores and without the namespace's prefix), and whether it is
   * a redirect.
   */
-final case class PageRow(id: PageId, namespace: Int, title: String, redirect: Boolean)
+final case class PageRow(id: PageId, namespace: Namespace, title: String, redirect: Boolean)
 
 /** The `page` table of the wikis' database dumps, through `dumps`. */
 final class PageDump(dumps: DatabaseDumps):
@@ -50,7 +51,7 @@ object PageDump:
         case "1" => true
         case "0" => false
         case _   => throw damaged("page_is_redirect is neither 0 nor 1")
-      try PageRow(PageId(id.toLong), namespace.toInt, title, isRedirect)
+      try PageRow(PageId(id.toLong), Namespace(namespace.toInt), title, isRedirect)
       catch case _: NumberFormatException => throw damaged("an id or a namespace is not a number")
     case _ =>
       throw damaged(s"a row has ${values.size.toString} values, not page_id to page_is_redirect")

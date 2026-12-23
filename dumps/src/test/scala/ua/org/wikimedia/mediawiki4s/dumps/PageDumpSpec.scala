@@ -6,6 +6,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import org.scalatest.flatspec.AnyFlatSpec
 import org.scalatest.matchers.should.Matchers
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class PageDumpSpec extends AnyFlatSpec with Matchers:
 
@@ -31,14 +32,14 @@ class PageDumpSpec extends AnyFlatSpec with Matchers:
           |(7,4,'Rules',1,1,4.5e-05,'20261130120000',NULL,102,30,'wikitext',NULL);
           |""".stripMargin
     ) shouldBe Vector(
-      PageRow(PageId(1), 0, "Головна_сторінка", redirect = false),
-      PageRow(PageId(7), 4, "Rules", redirect = true)
+      PageRow(PageId(1), Namespace.Main, "Головна_сторінка", redirect = false),
+      PageRow(PageId(7), Namespace.Project, "Rules", redirect = true)
     )
   }
 
   it should "read the four columns whatever follows them" in {
     rows(Header + "INSERT INTO `page` VALUES (3,0,'A',0);") shouldBe
-      Vector(PageRow(PageId(3), 0, "A", redirect = false))
+      Vector(PageRow(PageId(3), Namespace.Main, "A", redirect = false))
   }
 
   it should "refuse a row that is not the page table's" in {

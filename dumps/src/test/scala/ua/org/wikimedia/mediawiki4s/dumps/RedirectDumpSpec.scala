@@ -16,6 +16,7 @@ import sttp.model.StatusCode
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 class RedirectDumpSpec extends AnyFlatSpec with Matchers:
 
@@ -34,7 +35,8 @@ class RedirectDumpSpec extends AnyFlatSpec with Matchers:
     count shouldBe all.size
     all
 
-  private def row(id: Long, ns: Int, title: String) = RedirectRow(PageId(id), ns, title, None, None)
+  private def row(id: Long, ns: Namespace, title: String) =
+    RedirectRow(PageId(id), ns, title, None, None)
 
   "RedirectDump.read" should "give the redirect table's rows, an empty interwiki or fragment as none" in {
     rows(
@@ -43,9 +45,9 @@ class RedirectDumpSpec extends AnyFlatSpec with Matchers:
           |(2,0,'Есперанто','',''),(735,4,'Rules',NULL,NULL),(9,0,'Elsewhere','de','Part');
           |""".stripMargin
     ) shouldBe Vector(
-      row(2, 0, "Есперанто"),
-      row(735, 4, "Rules"),
-      RedirectRow(PageId(9), 0, "Elsewhere", Some("de"), Some("Part"))
+      row(2, Namespace.Main, "Есперанто"),
+      row(735, Namespace.Project, "Rules"),
+      RedirectRow(PageId(9), Namespace.Main, "Elsewhere", Some("de"), Some("Part"))
     )
   }
 
@@ -117,7 +119,7 @@ class RedirectDumpSpec extends AnyFlatSpec with Matchers:
     }
     val kept = Vector.newBuilder[RedirectRow]
     server.dump.rows("xx.wikipedia", LocalDate.of(2026, 12, 1))(kept.addOne(_): Unit) shouldBe 1
-    kept.result() shouldBe Vector(row(7, 0, "Target"))
+    kept.result() shouldBe Vector(row(7, Namespace.Main, "Target"))
     server.sent.asScala.toVector should have size 1
   }
 

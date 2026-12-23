@@ -6,12 +6,13 @@ import scala.annotation.tailrec
 import scala.collection.mutable
 
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
 
 /** A wiki's pages and its redirects' targets as one run of its database dumps has them: a page
   * found by its namespace and title or by its id, and a title followed through its redirects to the
   * page they lead to, offline. A title is written as the tables keep it, with underscores and
-  * without the namespace's prefix (`Головна_сторінка` in namespace 0). It tells the wiki as it was
-  * when the run read it; what changed since is not in it.
+  * without the namespace's prefix (`Головна_сторінка` in `Namespace.Main`). It tells the wiki as it
+  * was when the run read it; what changed since is not in it.
   */
 final class PageIndex private (
     byTitle: collection.Map[PageIndex.Key, PageRow],
@@ -23,7 +24,7 @@ final class PageIndex private (
   def size: Int = byId.size
 
   /** The page of `title` in `namespace`. */
-  def page(namespace: Int, title: String): Option[PageRow] =
+  def page(namespace: Namespace, title: String): Option[PageRow] =
     byTitle.get(PageIndex.Key(namespace, title))
 
   /** The page of `id`. */
@@ -37,7 +38,7 @@ final class PageIndex private (
     * is on another wiki, has no page, is a page already passed, or the redirect table has no row
     * for it). Empty when `title` has no page.
     */
-  def path(namespace: Int, title: String): Vector[PageRow] =
+  def path(namespace: Namespace, title: String): Vector[PageRow] =
     @tailrec
     def follow(from: PageRow, done: Vector[PageRow]): Vector[PageRow] =
       val passed = done :+ from
@@ -57,12 +58,12 @@ final class PageIndex private (
   /** The page `title` leads to: its own page, or the page at the end of its redirects; `None` when
     * it has no page or its redirects end at a redirect ([[path]]).
     */
-  def resolve(namespace: Int, title: String): Option[PageRow] =
+  def resolve(namespace: Namespace, title: String): Option[PageRow] =
     path(namespace, title).lastOption.filterNot(_.redirect)
 
 object PageIndex:
 
-  private final case class Key(namespace: Int, title: String)
+  private final case class Key(namespace: Namespace, title: String)
 
   /** Collects the rows of a `page` and a `redirect` table, in any order. */
   final class Builder private[PageIndex] ():

@@ -13,16 +13,18 @@ import sttp.model.StatusCode
 import sttp.shared.Identity
 import ua.org.wikimedia.mediawiki4s.UserAgent
 import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.title.Namespace
+import scala.compiletime.testing.typeCheckErrors
 
 class PageIndexSpec extends AnyFlatSpec with Matchers:
 
-  private val Main = 0
-  private val Project = 4
+  private val Main = Namespace.Main
+  private val Project = Namespace.Project
 
-  private def page(id: Long, namespace: Int, title: String, redirect: Boolean) =
+  private def page(id: Long, namespace: Namespace, title: String, redirect: Boolean) =
     PageRow(PageId(id), namespace, title, redirect)
 
-  private def redirect(from: Long, namespace: Int, title: String) =
+  private def redirect(from: Long, namespace: Namespace, title: String) =
     RedirectRow(PageId(from), namespace, title, None, None)
 
   private val article = page(1, Main, "Стаття", false)
@@ -79,6 +81,18 @@ class PageIndexSpec extends AnyFlatSpec with Matchers:
       Seq(None, None, None, None)
     index.path(Main, "Немає_такої") shouldBe Vector.empty
     index.resolve(Main, "Немає_такої") shouldBe None
+  }
+
+  it should "end a path at a redirect into the Special namespace, and take a namespace only" in {
+    val builder = PageIndex.builder()
+    val toSpecial = page(11, Main, "До_спеціальної", true)
+    builder.addPage(toSpecial)
+    builder.addRedirect(redirect(11, Namespace.Special, "Пошук"))
+    val special = builder.result()
+    special.path(Main, "До_спеціальної") shouldBe Vector(toSpecial)
+    special.resolve(Main, "До_спеціальної") shouldBe None
+    special.page(Namespace.Main, "До_спеціальної") shouldBe Some(toSpecial)
+    typeCheckErrors("special.page(0, \"До_спеціальної\")") should not be empty
   }
 
   it should "read both tables of one run" in {
