@@ -136,6 +136,19 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
       )
   }
 
+  it should "import the id and namespace types its params pass, in the whole text" in {
+    typed("action=compare&fromrev=1&torev=2") shouldBe Right(
+      "// import ua.org.wikimedia.mediawiki4s.modules.Compare\n" +
+        "// import ua.org.wikimedia.mediawiki4s.id.RevisionId\n" +
+        "wiki.call(Compare(Compare.default, CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2))))"
+    )
+    typed("action=query&list=recentchanges&rcnamespace=0").map(_.linesIterator.toVector) should
+      matchPattern {
+        case Right(lines: Vector[String] @unchecked)
+            if lines.contains("// import ua.org.wikimedia.mediawiki4s.title.Namespace") =>
+      }
+  }
+
   it should "use the default selection without a prop when it sends the recorded default" in {
     call("action=query&list=recentchanges") shouldBe "wiki.pager(RecentChanges()).all"
     call("action=query&list=recentchanges&rcnamespace=0") shouldBe
@@ -306,14 +319,12 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
   // Calls and writes of an action
 
   it should "write a typed write as a call of its binding, its params in the request's order" in {
-    // `baserevid` stays a number: the generated setter takes a `Long` until the generator types
-    // its id parameters (step 2 of the opaque-ids design).
     call(
       "action=edit&title=Test&summary=test%20summary&text=article%20content&baserevid=1234567" +
         "&token=123ABC"
     ) shouldBe
       "wiki.call(Edit(EditParams().title(\"Test\").summary(\"test summary\")" +
-      ".text(\"article content\").baserevid(1234567L)))"
+      ".text(\"article content\").baserevid(RevisionId(1234567))))"
     typed("action=edit&title=Test&text=x&token=123ABC").map(_.linesIterator.toVector.head) shouldBe
       Right(ImportEdit)
     call(
@@ -345,7 +356,7 @@ class TypedSnippetSpec extends AnyFlatSpec with Matchers:
     call("action=paraminfo&modules=parse|query%2Ballpages") shouldBe
       "wiki.call(ParamInfo(ParamInfoParams().modules(\"parse\", \"query+allpages\")))"
     call("action=compare&fromrev=1&torev=2") shouldBe
-      "wiki.call(Compare(Compare.default, CompareParams().fromrev(1L).torev(2L)))"
+      "wiki.call(Compare(Compare.default, CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2))))"
     call("action=parse&page=Example&prop=text|categories") shouldBe
       "wiki.call(Parse(Parse.title ++ Parse.visibility ++ Parse.text ++ Parse.categories, " +
       "ParseParams().page(\"Example\")))"

@@ -10,7 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.Pipeline
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{LogId, PageId}
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -25,6 +25,11 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
   private val ImportParamValue = "// import ua.org.wikimedia.mediawiki4s.api.ParamValue"
   private val ImportInstant = "// import java.time.Instant"
   private val ImportNamespace = "// import ua.org.wikimedia.mediawiki4s.title.Namespace"
+  private val ImportPageId = "// import ua.org.wikimedia.mediawiki4s.id.PageId"
+  private val ImportRevisionId = "// import ua.org.wikimedia.mediawiki4s.id.RevisionId"
+  private val ImportLogId = "// import ua.org.wikimedia.mediawiki4s.id.LogId"
+
+  private def importsOf(text: String, line: String): Int = text.linesIterator.count(_ == line)
 
   private def query(q: String): String = Snippet.render(Query.request(q, docs).get, docs, keep)
 
@@ -291,12 +296,40 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
     text should not include ImportNamespace
   }
 
+  it should "write an id as its type, each type imported once" in {
+    val two = query("action=query&pageids=1|2")
+    two should include("QueryParams().pageids(PageId(1), PageId(2))")
+    importsOf(two, ImportPageId) shouldBe 1
+    query("action=query&pageids=3000000000") should include("pageids(PageId(3000000000L))")
+    val revisions = query("action=query&prop=revisions&revids=7&rvstartid=5")
+    revisions should include("QueryParams().prop(QueryParams.Prop.Revisions).revids(RevisionId(7))")
+    revisions should include("RevisionsParams().startid(RevisionId(5))")
+    importsOf(revisions, ImportRevisionId) shouldBe 1
+    val both = query("action=query&pageids=7&list=logevents&leids=9")
+    both should include("LogEventsParams().ids(LogId(9))")
+    importsOf(both, ImportPageId) shouldBe 1
+    importsOf(both, ImportLogId) shouldBe 1
+    val built: ApiRequest = QueryParams.meta.request(
+      QueryParams().pageids(PageId(7)).list(QueryParams.List.Logevents).toParams ++
+        LogEventsParams().ids(LogId(9)).toParams
+    )
+    wire(built.params) shouldBe Map("pageids" -> "7", "list" -> "logevents", "leids" -> "9")
+  }
+
+  it should "keep an id that is not one whole number as written" in {
+    Seq("x", "07", "1|x").foreach { value =>
+      val text = query(s"action=query&pageids=$value")
+      text should include(".param(\"pageids\", ParamValue.")
+      text should not include "mediawiki4s.id."
+    }
+  }
+
   it should "write the values of each kind" in {
     query(
       "action=query&pageids=1|2&list=categorymembers&cmtitle=C&cmnamespace=0|-1&cmlimit=20"
     ) shouldBe
-      ImportNamespace + "\n" +
-      "QueryParams.meta.request(QueryParams().pageids(1L, 2L).list(QueryParams.List.Categorymembers).toParams ++ " +
+      ImportPageId + "\n" + ImportNamespace + "\n" +
+      "QueryParams.meta.request(QueryParams().pageids(PageId(1), PageId(2)).list(QueryParams.List.Categorymembers).toParams ++ " +
       "CategoryMembersParams().title(\"C\").namespace(Namespace.Main, Namespace.Special).limit(20).toParams)"
     query("action=opensearch&search=x&namespace=*") shouldBe
       "OpenSearchParams(\"x\").namespaceAll().toRequest"
@@ -452,8 +485,8 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
       "&rvslots=main|extra&rvcontentformat-main=text/x-wiki&export=&pageids=7&titles=%1FA|B%1FC" +
       "&uselang=de&gcmnamespace=*"
     val params = Query.parse(q, docs)
-    query(q) shouldBe ImportParamValue + "\n" +
-      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).`export`().pageids(7L)" +
+    query(q) shouldBe ImportParamValue + "\n" + ImportPageId + "\n" +
+      "QueryParams.meta.request(QueryParams().prop(QueryParams.Prop.Revisions).`export`().pageids(PageId(7))" +
       ".titles(\"A|B\", \"C\").toParams ++ CategoryMembersParams().title(\"C\")" +
       ".param(\"cmtype\", ParamValue.Multi(Seq(\"page\", \"bogus\"))).namespaceAll().toGeneratorParams ++ " +
       "RevisionsParams().slots(RevisionsParams.Slots.Main, \"extra\")" +

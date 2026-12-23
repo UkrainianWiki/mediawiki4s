@@ -7,6 +7,7 @@ import java.util.regex.Pattern
 import scala.util.Try
 
 import ua.org.wikimedia.mediawiki4s.api.{ApiRequest, ParamValue}
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.ParamsSupport
 import ua.org.wikimedia.mediawiki4s.modules.generated.QueryParams
 import ua.org.wikimedia.mediawiki4s.title.Namespace
@@ -54,17 +55,19 @@ object SnippetOptions:
   *     or given its token type just the same.
   *
   * Which module takes a parameter, and how a value is written, follow `Query`'s rules: a value of
-  * its kind becomes the setter's argument (a string literal; `7L`; `0`; `20`; `limitMax()`;
-  * `namespaceAll()`; `Instant.parse("…")`; a flag's `x()`; `{Class}.{Enum}.{Case}`, or a literal
-  * for an open enumeration's other value; a templated setter's variables first). Any other value
-  * (outside a closed enumeration, an internal value, a value that is not of its kind or that the
-  * setter would not send as it is), and a parameter the module does not know (also a dynamic one),
-  * is set with `.param("{wire}", ParamValue.…)`. A module that cannot be built with its class (a
-  * required argument missing or not of its kind) is written as its parameters,
-  * `Vector("{wire}" -> ParamValue.…, …)`, the action alone as `{Class}.meta.request(Vector(…))`; an
-  * action the docs do not know as `ApiRequest("{action}", "{wire}" -> ParamValue.…, …)`, which has
-  * none of the flags of `toRequest`. A parameter named `action` is left out (the action is the
-  * request's), as are the request's file parts.
+  * its kind becomes the setter's argument (a string literal; `7L`; an id's type around its number,
+  * `PageId(7)`, with an `L` only past an `Int`; a core namespace's constant, `Namespace.Main`, or
+  * `Namespace(100)`; `20`; `limitMax()`; `namespaceAll()`; `Instant.parse("…")`; a flag's `x()`;
+  * `{Class}.{Enum}.{Case}`, or a literal for an open enumeration's other value; a templated
+  * setter's variables first). Any other value (outside a closed enumeration, an internal value, a
+  * value that is not of its kind or that the setter would not send as it is), and a parameter the
+  * module does not know (also a dynamic one), is set with `.param("{wire}", ParamValue.…)`. A
+  * module that cannot be built with its class (a required argument missing or not of its kind) is
+  * written as its parameters, `Vector("{wire}" -> ParamValue.…, …)`, the action alone as
+  * `{Class}.meta.request(Vector(…))`; an action the docs do not know as
+  * `ApiRequest("{action}", "{wire}" -> ParamValue.…, …)`, which has none of the flags of
+  * `toRequest`. A parameter named `action` is left out (the action is the request's), as are the
+  * request's file parts.
   *
   * With `SnippetOptions.redactSecrets` (the default), a secret parameter's value is written as
   * `"<redacted>"`, so a request that carries a password or a token can be shown; such a snippet
@@ -461,7 +464,9 @@ object Snippet:
     doc.kind match
       case ParamKind.Text(_) | ParamKind.Expiry => Some(plain(literal(wire)))
       case ParamKind.Integer                    =>
-        wire.toLongOption.filter(_.toString == wire).map(n => plain(s"${n}L"))
+        wire.toLongOption
+          .filter(_.toString == wire)
+          .map(n => doc.idType.fold(plain(s"${n}L"))(t => Value(idText(t, n), Set(idImport(t)))))
       case ParamKind.Namespace =>
         wire.toIntOption
           .filter(_.toString == wire)
@@ -516,6 +521,15 @@ object Snippet:
 
   /** The import of the type a namespace setter takes. */
   private val NamespaceImport: String = s"${Namespace.getClass.getPackageName}.Namespace"
+
+  /** The import of the type an id setter takes. */
+  private def idImport(idType: IdType): String = s"${PageId.getClass.getPackageName}.$idType"
+
+  /** An id as code: its type around the number, which has an `L` only past an `Int`, so the literal
+    * always compiles (`PageId(7)`, `PageId(3000000000L)`).
+    */
+  private def idText(idType: IdType, n: Long): String =
+    if n.isValidInt then s"$idType($n)" else s"$idType(${n}L)"
 
   /** A namespace as code: a core namespace's constant (`Namespace.UserTalk`, its canonical name
     * with each word capitalised and the spaces dropped; `Namespace.Main` for 0), any other

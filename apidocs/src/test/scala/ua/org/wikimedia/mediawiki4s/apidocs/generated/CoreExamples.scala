@@ -8,6 +8,10 @@ import scala.annotation.nowarn
 
 import ua.org.wikimedia.mediawiki4s.api.ApiRequest
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
+import ua.org.wikimedia.mediawiki4s.id.LogId
+import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.RevisionId
+import ua.org.wikimedia.mediawiki4s.id.UserId
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -87,7 +91,7 @@ object CoreExamples:
       "compare",
       0,
       "action=compare&fromrev=1&torev=2",
-      () => CompareParams().fromrev(1L).torev(2L).toRequest
+      () => CompareParams().fromrev(RevisionId(1)).torev(RevisionId(2)).toRequest
     ),
     (
       "createaccount",
@@ -122,7 +126,7 @@ object CoreExamples:
           .title("Test")
           .summary("test summary")
           .text("article content")
-          .baserevid(1234567L)
+          .baserevid(RevisionId(1234567))
           .token("123ABC")
           .toRequest
     ),
@@ -147,8 +151,8 @@ object CoreExamples:
       () =>
         EditParams()
           .title("Test")
-          .undo(13585L)
-          .undoafter(13579L)
+          .undo(RevisionId(13585))
+          .undoafter(RevisionId(13579))
           .basetimestamp(Instant.parse("2007-08-24T12:34:54Z"))
           .token("123ABC")
           .toRequest
@@ -478,7 +482,7 @@ object CoreExamples:
       "patrol",
       1,
       "action=patrol&token=123ABC&revid=230672766",
-      () => PatrolParams().token("123ABC").revid(230672766L).toRequest
+      () => PatrolParams().token("123ABC").revid(RevisionId(230672766)).toRequest
     ),
     (
       "protect",
@@ -1028,7 +1032,8 @@ object CoreExamples:
       "query+deletedrevisions",
       0,
       "action=query&prop=deletedrevisions&revids=123456",
-      () => QueryParams().prop(QueryParams.Prop.Deletedrevisions).revids(123456L).toRequest
+      () =>
+        QueryParams().prop(QueryParams.Prop.Deletedrevisions).revids(RevisionId(123456)).toRequest
     ),
     (
       "query+deletedrevisions",
@@ -2148,7 +2153,7 @@ object CoreExamples:
       "action=setpagelanguage&pageid=123&lang=default&token=123ABC",
       () =>
         SetPageLanguageParams(SetPageLanguageParams.Lang.Default)
-          .pageid(123L)
+          .pageid(PageId(123))
           .token("123ABC")
           .toRequest
     ),
@@ -2156,14 +2161,19 @@ object CoreExamples:
       "tag",
       0,
       "action=tag&revid=123&add=vandalism&token=123ABC",
-      () => TagParams().revid(123L).add("vandalism").token("123ABC").toRequest
+      () => TagParams().revid(RevisionId(123)).add("vandalism").token("123ABC").toRequest
     ),
     (
       "tag",
       1,
       "action=tag&logid=123&remove=spam&reason=Wrongly+applied&token=123ABC",
       () =>
-        TagParams().logid(123L).remove("spam").reason("Wrongly applied").token("123ABC").toRequest
+        TagParams()
+          .logid(LogId(123))
+          .remove("spam")
+          .reason("Wrongly applied")
+          .token("123ABC")
+          .toRequest
     ),
     (
       "unblock",
@@ -2240,7 +2250,7 @@ object CoreExamples:
       "action=userrights&userid=123&add=bot&remove=sysop|bureaucrat&token=123ABC",
       () =>
         UserRightsParams()
-          .userid(123L)
+          .userid(UserId(123))
           .add(UserRightsParams.Add.Bot)
           .remove(UserRightsParams.Remove.Sysop, UserRightsParams.Remove.Bureaucrat)
           .token("123ABC")
