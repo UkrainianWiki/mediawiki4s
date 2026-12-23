@@ -26,6 +26,15 @@ class WikiTableSpec extends AnyFlatSpec with Matchers:
         |""".stripMargin
   }
 
+  it should "write a link whose title no page can have as a plain text" in {
+    val links = Columns[String](Column.page("P")(identity))
+    val table = WikiTable(WikiTable.Options.Default)
+    table.text(links, Vector("a|b||c!!d\ne")).linesIterator.toVector(3) shouldBe
+      "| a&#124;b&#124;&#124;c!!d e"
+    table.text(links, Vector("x [[y]] {{z}}")).linesIterator.toVector(3) shouldBe
+      "| <nowiki>x [[y]] {{z}}</nowiki>"
+  }
+
   it should "keep a plain cell from changing the table" in {
     val line = WikiTable(options)
       .text(columns, Vector(Row(1, "One", 1, "a || b\n|} [[X]] {{t}}")))

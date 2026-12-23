@@ -47,6 +47,17 @@ class CsvSpec extends AnyFlatSpec with Matchers:
     ) shouldBe Right(Vector((3L, Right("B, \"q\""), Right(5L))))
   }
 
+  it should "skip lines of blanks as blank lines, before the header and between rows" in {
+    val title = Field.text("title")
+    Csv.records(
+      StringReader("\uFEFF# c\r\n\r\n  \r\ntitle,leave_out\r\nX\r\n , \r\nY\r\n"),
+      "f.csv",
+      Vector(title),
+      ReadOptions(Some('#'), true)
+    )(_.map(record => record(title).map(_ -> record.line)).toVector) shouldBe
+      Right(Vector(Right("X" -> 5L), Right("Y" -> 7L)))
+  }
+
   it should "find a header name with blanks around it" in {
     val name = Field.text("name")
     Csv.records(StringReader(" name ,b\nA,1\n"), "c.csv", Vector(name), ReadOptions.Default)(

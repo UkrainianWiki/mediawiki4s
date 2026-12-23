@@ -30,6 +30,11 @@ class TextTableSpec extends AnyFlatSpec with Matchers:
         |""".stripMargin
   }
 
+  it should "write a header with a line break on one line" in {
+    TextTable(None).text(Columns[String](Column.text("h\nx")(identity)), Vector("a")) shouldBe
+      "h x\n---\na\n"
+  }
+
   it should "write the header and the rule for no rows" in {
     TextTable(None).text(columns, Vector.empty) shouldBe
       "#  readers  mobile  article\n-  -------  ------  -------\n"

@@ -10,7 +10,8 @@ import java.io.Writer
   * and a text that holds markup anywhere ([[WikiTable.Markup]]) is wrapped in `<nowiki>`, every `<`
   * inside it as `&lt;` so nothing closes it early; a header's `!` is written as `&#33;`. A markup
   * column's wikitext is written exactly as given. A link's title gets a leading `:` when it holds a
-  * `:`, so a category or a file is linked, not added or shown.
+  * `:`, so a category or a file is linked, not added or shown; a title no page can have (holding
+  * one of `[]{}|<>` or a control character) is written as a plain text, not as a link.
   */
 final case class WikiTable(options: WikiTable.Options) extends TableFormat:
 
@@ -59,10 +60,19 @@ object WikiTable:
 
   private def cell(cell: Cell, formatnum: Boolean): String = cell match
     case Cell.Whole(_) | Cell.Decimal(_) if formatnum => s"{{formatnum:${Plain.text(cell)}}}"
+    case Cell.PageLink(title, _) if !linkable(title)  => plain(title)
     case Cell.PageLink(title, label)                  =>
       val target = if title.contains(':') then ":" + title else title
       label.fold(s"[[$target]]")(text => s"[[$target|${plain(Plain.text(text))}]]")
     case other => plain(Plain.text(other))
+
+  /** The characters no page title can hold (`$wgLegalTitleChars` leaves them out), so a link with
+    * one would not be a link and could change the table; `#` is left in, as a link's section.
+    */
+  private val NotInTitles = "[]{}|<>".toSet
+
+  private def linkable(title: String): Boolean =
+    title.nonEmpty && !title.exists(c => NotInTitles(c) || c.isControl)
 
   /** A plain text written so that it cannot change the table. */
   private def plain(text: String): String =

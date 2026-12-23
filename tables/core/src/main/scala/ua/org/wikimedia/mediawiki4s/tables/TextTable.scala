@@ -54,13 +54,14 @@ object TextTable:
 
     private def layOut(): Unit =
       val cells = sample.toVector.map(texts)
-      val natural = columns.headers.indices.toVector.map { at =>
-        (columns.headers +: cells).map(row => length(row(at))).max
+      val headers = columns.headers.map(Plain.oneLine)
+      val natural = headers.indices.toVector.map { at =>
+        (headers +: cells).map(row => length(row(at))).max
       }
       val widths =
         table.width.fold(natural)(room => fitted(natural, room - Gap.length * (natural.size - 1)))
       laidOut += widths
-      line(widths, columns.headers)
+      line(widths, headers)
       out.write(widths.map(RuleChar * _).mkString(Gap) + LineEnd)
       sample.foreach(written(widths, _))
       sample.clear()

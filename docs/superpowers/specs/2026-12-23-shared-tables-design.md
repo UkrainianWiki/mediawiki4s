@@ -119,7 +119,8 @@ build's.
   columns `JsonColumns.fromFirst` gives are left-aligned, as `mwx`'s are today. *(Author's call:
   the popular bot's text list takes this layout, a rule line and widths from its first 100 rows
   included, and its spec and README follow; its TSV, wikitext list, sheet and review table stay
-  byte for byte.)*
+  byte for byte, but for the wikitext list's link to a title that holds a `:`, which takes the
+  leading `:` of every link (`[[:Star Wars: Episode IV]]`), shown the same.)*
 - **TSV:** a header row, a line per row, `\n` line ends; no quoting (IANA's
   `text/tab-separated-values` forbids a tab or a line break in a cell), so a tab, CR or LF in a
   cell is written as a space, as the review table does today.
@@ -168,7 +169,8 @@ build's.
   which `FormatsSpec` and the other `RecordingIo` specs pin.
 - The popular bot: `Render`'s text, TSV and wikitext lists, `SheetsCsv` and the review table's
   writing and reading move onto the modules; the TSV, the wikitext list, the sheet and the
-  review table stay byte for byte as today, and the text list takes the shared layout.
+  review table stay byte for byte as today (but for the leading `:` of a link to a title with a
+  `:`), and the text list takes the shared layout.
 - The oversight bot: a second pull request, once the modules have landed: its planned and done
   edits as rows (wiki, item type, id, action, outcome code, link), written in a format a flag
   chooses, beside the reports as they are.

@@ -78,10 +78,10 @@ object Csv:
     case _                               => false
 
   /** What `use` makes of a CSV's records, or why it cannot be read, naming `file`: the first record
-    * left after comments (and, as `options` say, blank lines) is the header, a byte-order mark at
-    * the start dropped and its names trimmed, checked against `fields` before any record; extra and
-    * missing cells are allowed. The reader is closed after `use`. A file that is not valid CSV (an
-    * unclosed quote) fails with the line FastCSV names.
+    * left after comments (and, as `options` say, lines of blanks and commas only) is the header, a
+    * byte-order mark at the start dropped and its names trimmed, checked against `fields` before
+    * any record; extra and missing cells are allowed. The reader is closed after `use`. A file that
+    * is not valid CSV (an unclosed quote) fails with the line FastCSV names.
     */
   def records[A](in: Reader, file: String, fields: Seq[Field[?]], options: ReadOptions)(
       use: Iterator[Record] => A
@@ -99,7 +99,10 @@ object Csv:
     options.comment.foreach(c => builder.commentCharacter(c))
     try
       Using.resource(builder.ofCsvRecord(withoutMark(in))) { reader =>
-        val rows = reader.iterator().asScala
+        val rows = reader
+          .iterator()
+          .asScala
+          .filterNot(row => options.skipBlank && row.getFields.asScala.forall(_.isBlank))
         if !rows.hasNext then Right(use(Iterator.empty))
         else
           val header = rows.next().getFields.asScala.toVector.map(_.trim)
