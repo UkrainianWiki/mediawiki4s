@@ -2,7 +2,7 @@ package ua.org.wikimedia.mediawiki4s.apidocs
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue
 import ua.org.wikimedia.mediawiki4s.apidocs.Snippet.NotTyped
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 
 /** What a typed snippet takes as the library's. */
 private[apidocs] object Typed:
@@ -50,12 +50,19 @@ private[apidocs] object TypedSnippet:
     Vector(EntryForm.Empty, EntryForm.Fields, EntryForm.Params, EntryForm.FieldsParams)
 
   private val Join = " ++ "
-  private val LongSuffix = "L"
-  private val PageIdSet = "pageids"
 
-  /** `PageId`'s name and import, from its companion (an opaque type has no class of its own). */
-  private val PageIdType = PageId.getClass.getSimpleName.stripSuffix("$")
-  private val PageIdImport = s"${PageId.getClass.getPackageName}.$PageIdType"
+  /** The id type of each numbered page set, its name and import, from its companion (an opaque type
+    * has no class of its own).
+    */
+  private val IdTypes: Map[String, IdType] =
+    Map("pageids" -> IdType(PageId), "revids" -> IdType(RevisionId))
+
+  private final case class IdType(name: String, importPath: String)
+
+  private object IdType:
+    def apply(companion: AnyRef): IdType =
+      val name = companion.getClass.getSimpleName.stripSuffix("$")
+      IdType(name, s"${companion.getClass.getPackageName}.$name")
 
   /** Where a module stands in the call: a call is a meta module of a query, an action one of a
     * typed call or write.
@@ -236,7 +243,7 @@ private[apidocs] object TypedSnippet:
             s"${Snippet.Indent}.pages" :+ s"${Snippet.Indent}.all").mkString("\n")
       header(steps) + code
 
-  /** `.titles(Seq(…))`, `.pageIds(Seq(PageId(…)))` or `.revIds(Seq(…L))`. */
+  /** `.titles(Seq(…))`, `.pageIds(Seq(PageId(…)))` or `.revIds(Seq(RevisionId(…)))`. */
   private def pageSetCall(pageSet: Pairs): Either[NotTyped, Written] = pageSet match
     case Vector((name, value)) =>
       val values = valuesOf(value)
@@ -244,9 +251,7 @@ private[apidocs] object TypedSnippet:
         if name == Titles then Some(values.map(Snippet.literal))
         else
           val numbers = values.map(v => v.toLongOption.filter(_.toString == v))
-          val ids =
-            if name == PageIdSet then numbers.map(_.map(n => s"$PageIdType($n)"))
-            else numbers.map(_.map(_.toString + LongSuffix))
+          val ids = numbers.map(_.map(n => s"${IdTypes(name).name}($n)"))
           Option.when(ids.forall(_.isDefined))(ids.flatten)
       // The engine sends no page set of no pages, and each page of a page set once
       // (`QueryBuilder.plan` takes its values `distinct`): an empty page set or a repeated value
@@ -258,7 +263,7 @@ private[apidocs] object TypedSnippet:
             s".${PageSets(name)}(${list.mkString("Seq(", ", ", ")")})",
             None,
             Vector.empty,
-            if name == PageIdSet then Vector(PageIdImport) else Vector.empty
+            IdTypes.get(name).map(_.importPath).toVector
           )
         )
         .toRight(NotTyped.StrayParameter(name))
