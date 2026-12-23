@@ -105,6 +105,8 @@ build's.
 
 ## Writing
 
+- Every format writes its header (and its frame) also for no rows; `mwx` opens a table or CSV
+  only at its first row, so it still prints nothing for none. *(Planning amendment.)*
 - A format is a value with `write[R](columns, rows: IterableOnce[R], out: Writer): Int` (the
   count of rows written) and a streaming form, a sink that takes rows one at a time and is
   finished once (`mwx` writes as the pager reads, and must count only the rows that reached
@@ -125,9 +127,11 @@ build's.
   `|-` and a line per row (`| a || b`), `|}`. A text cell is escaped so it cannot change the
   table: `|` as `&#124;` (not `{{!}}`, which the preprocessor turns back into a `|` before the
   table is parsed), a line break as a space, a header's `!` as `&#33;`, and a cell that holds
-  markup anywhere (`[[`, `]]`, `{{`, `}}`, `''`, `<`, `&`, `~~~`, `__`) or starts with a
-  character that means something at a line's start (`=`, `#`, `*`, `:`, `;`, `-`, `+`, `!`)
-  wrapped in `<nowiki>…</nowiki>` (a `</nowiki>` inside it escaped). This is the rule of a plain
+  markup anywhere (`[[`, `]]`, `{{`, `}}`, `''`, `<`, `&`, `~~~`, `__`) wrapped in
+  `<nowiki>…</nowiki>` (a `</nowiki>` inside it escaped); a character that means something at a
+  line's start (`#`, `*`, `-`) needs nothing, since every cell is written after `| ` or `! `. A
+  link's title is written with a leading `:` when it holds a `:`, so a category or a file is
+  linked, not added or shown. *(Planning amendments.)* This is the rule of a plain
   column only; a markup column's cells are written as given. Numbers may be written as
   `{{formatnum:n}}`, chosen per column (the popular bot's list formats its views and not its
   rank). *(Builder check; the `&#124;` and the markup list are the author's calls.)*
@@ -160,8 +164,8 @@ build's.
 
 - `mwx`: `Formats` becomes a thin layer over the three modules: `-o jsonl` and `-o json` the JSON
   writers on the answers as they are; `-o table` and `-o csv` the text table and CSV over
-  `JsonColumns.fromFirst`. Its output stays what it is, but numbers right-aligned in a table
-  (the command line may change before 1.0, docs/compatibility.md); `RecordingIo` specs pin it.
+  `JsonColumns.fromFirst`, whose columns are left-aligned: its output stays exactly what it is,
+  which `FormatsSpec` and the other `RecordingIo` specs pin.
 - The popular bot: `Render`'s text, TSV and wikitext lists, `SheetsCsv` and the review table's
   writing and reading move onto the modules; the TSV, the wikitext list, the sheet and the
   review table stay byte for byte as today, and the text list takes the shared layout.
