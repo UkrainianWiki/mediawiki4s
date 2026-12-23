@@ -1,6 +1,6 @@
 package ua.org.wikimedia.mediawiki4s.json
 
-import ua.org.wikimedia.mediawiki4s.id.PageId
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
 import upickle.default.{ReadWriter, readwriter}
 
 /** The upickle codecs of `model`'s ids, which `model` keeps out of its own companions so that it
@@ -12,3 +12,6 @@ object IdCodecs:
 
   /** A page id as its number. */
   given ReadWriter[PageId] = readwriter[Long].bimap[PageId](_.value, PageId(_))
+
+  /** A revision id as its number. */
+  given ReadWriter[RevisionId] = readwriter[Long].bimap[RevisionId](_.value, RevisionId(_))

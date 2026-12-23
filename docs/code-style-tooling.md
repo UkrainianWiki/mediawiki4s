@@ -111,6 +111,29 @@ catches those.
 - **`-Wall`**: accepted by 3.9.0, but its set changes with the compiler's version; the explicit
   list says what is checked and changes only with this file.
 - **`RemoveUnused`**: the compiler's `-Wunused:all` with `-Werror` already fails the build.
+- **`-language:strictEquality`** (the owner's decision, 2026-12-23, on the `RevisionId` pull
+  request): it would refuse a comparison of two kinds of id inside an `Option` or a collection
+  (`Option(pageId) == Option(revId)`), which compiles without it, but every type the code compares
+  then needs a `CanEqual`. A probe on the bots' main code (the option added to `botsChecks`, the
+  errors `cannot be compared` counted) found 95 in the oversight bot and 26 in the popular bot, from
+  about 30 types: the bots' own enums (two thirds of the errors are a match on an enum case, which
+  Scala checks with `==`), `PageId`, a pack's enum, the JDK's `Instant`, `MonthDay` and
+  `Character.UnicodeScript`, and a generated enum (`LogEventsParams.Type`), each to be fixed with a
+  `derives CanEqual` or a hand-written given. Each id type has a `CanEqual` given in its companion
+  instead, so a bare comparison of two kinds (`pageId == revId`), or of an id with a number, does
+  not compile in any code; without it two opaque ids over `Long` compare. Reconsider when the work
+  below makes strict equality cheaper, by running the probe again.
+
+### Strict equality: Scala's work to watch
+
+Status on 2026-12-23, from the pages linked; check them again before reconsidering.
+
+| Work | What it would remove here | Status | Where to follow |
+|---|---|---|---|
+| SIP-67, strict equality in pattern matching | a `CanEqual` for matching an enum case or a case object (about two thirds of the probe's errors) | shipped in Scala 3.8 as an experimental opt-in (`-language:experimental.strictEqualityPatternMatching`, beside `-language:strictEquality`); plain `object`s merged for 3.9; its author hopes to make it stable in 3.10 (a forum post, not a release note) | [3.8 release notes](https://www.scala-lang.org/news/3.8/), [forum thread](https://contributors.scala-lang.org/t/strictequalitypatternmatching-does-it-work-for-you/7379), [SIP list](https://docs.scala-lang.org/sips/all.html) |
+| Pre-SIP: relaxed `strictEquality` for `==` and `!=` | a `CanEqual` for `==` on an enum's values (the rest of the bots' own enums) | a pre-SIP discussion since 2026-01-28, supported by SIP-67's author; no SIP number, no implementation | [forum thread](https://contributors.scala-lang.org/t/pre-sip-relaxed-strictequality-for-and/7356) |
+| `CanEqual` for JDK types in the standard library | the hand-written givens for `Instant`, `MonthDay` and the like | an intent stated by SIP-67's author (2026-02-02); no proposal | [the same thread](https://contributors.scala-lang.org/t/pre-sip-relaxed-strictequality-for-and/7356) |
+| Generated enums that derive `CanEqual` | the given for `LogEventsParams.Type` and every other generated enum a caller compares | this project's own generator; not planned, a candidate for step 2 of the opaque ids ([the design](superpowers/specs/2026-12-22-opaque-ids-design.md)) | — |
 
 ## Pitfalls met
 
