@@ -478,7 +478,7 @@ class BindingStyleSpec extends AnyFlatSpec with Matchers:
         .historyById(PageId(1L), Revisions.ids, RevisionsParams())
         .decodeBatch(batch)
         .map(_.revid.value),
-      AllUsers.active().decodeBatch(batch).map(_.user.userid),
+      AllUsers.active().decodeBatch(batch).map(_.user.userid.value),
       AllUsers.active(Users.editcount).decodeBatch(batch).map(_.user.editcount),
       AllUsers.active(Users.editcount, AllUsersParams()).decodeBatch(batch).map(_.user.editcount),
       UserContribs(UserContribs.ids, UserContribsParams()).decodeBatch(batch).map(_.revid.value)

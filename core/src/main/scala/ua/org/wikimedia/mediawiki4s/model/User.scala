@@ -2,6 +2,8 @@ package ua.org.wikimedia.mediawiki4s.model
 
 import java.time.Instant
 
+import ua.org.wikimedia.mediawiki4s.id.UserId
+
 /** A block as `blockinfo` reports it. `expiry` is a timestamp or `infinite`.
   *
   * @param id
@@ -48,7 +50,7 @@ enum UserLookup[+R]:
   case MissingName(name: String)
 
   /** The id was asked for by id and no such user exists. */
-  case MissingId(userId: Long)
+  case MissingId(userId: UserId)
 
   /** The name is not a valid user name. */
   case Invalid(name: String)

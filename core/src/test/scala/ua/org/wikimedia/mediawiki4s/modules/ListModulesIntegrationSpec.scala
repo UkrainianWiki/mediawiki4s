@@ -16,7 +16,7 @@ class ListModulesIntegrationSpec extends AnyFlatSpec with Matchers:
   "AllUsers" should "list users of a live wiki" taggedAs Integration in {
     val users = wiki.pager(AllUsers(Users.identity, AllUsersParams().limit(3))).take(3)
     users should have size 3
-    users.foreach(_.userid should be > 0L)
+    users.foreach(_.userid.value should be > 0L)
   }
 
   "Users" should "report an unknown name as missing" taggedAs Integration in {

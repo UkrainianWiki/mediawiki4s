@@ -4,6 +4,8 @@ import java.time.Instant
 
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.{ApiCall, ApiRequest, ApiResponse}
+import ua.org.wikimedia.mediawiki4s.id.{GlobalUserId, UserId}
+import ua.org.wikimedia.mediawiki4s.json.IdCodecs.given
 import ua.org.wikimedia.mediawiki4s.modules.{BindingSupport, ModuleUnavailable}
 import ua.org.wikimedia.mediawiki4s.query.Fields.{flag, optional, required}
 import ua.org.wikimedia.mediawiki4s.query.{FieldReader, Fields, Gate, RowOf}
@@ -50,9 +52,9 @@ object GlobalUserInfo:
     */
   val identity: Fields[
     "id" *: "name" *: "home" *: "registration" *: "locked" *: "hidden" *: EmptyTuple,
-    Long *: String *: Option[String] *: Instant *: Boolean *: Boolean *: EmptyTuple
+    GlobalUserId *: String *: Option[String] *: Instant *: Boolean *: Boolean *: EmptyTuple
   ] =
-    required[Long]("id", Gate.Always) ++ required[String]("name", Gate.Always) ++
+    required[GlobalUserId]("id", Gate.Always) ++ required[String]("name", Gate.Always) ++
       optional[String]("home", Gate.Always) ++ required[Instant]("registration", Gate.Always) ++
       flag("locked", Gate.Always) ++ flag("hidden", Gate.Always)
 
@@ -87,7 +89,7 @@ object GlobalUserInfo:
   /** The fields an [[AccountRecord]] is made of; convert a row with [[toRecord]]. */
   val recordFields: Fields[
     "id" *: "name" *: "home" *: "registration" *: "locked" *: "hidden" *: "editcount" *: EmptyTuple,
-    Long *: String *: Option[String] *: Instant *: Boolean *: Boolean *: Long *: EmptyTuple
+    GlobalUserId *: String *: Option[String] *: Instant *: Boolean *: Boolean *: Long *: EmptyTuple
   ] = identity ++ editcount
 
   /** The global account: `globalId` is the CentralAuth id; `localId` is not known from this module.
@@ -147,7 +149,7 @@ object GlobalUserInfo:
     MergedAccount(
       wiki = requiredKey[String](account, "merged", "wiki"),
       url = requiredKey[String](account, "merged", "url"),
-      localId = requiredKey[Long](account, "merged", "id"),
+      localId = requiredKey[UserId](account, "merged", "id"),
       attached = requiredKey[Instant](account, "merged", "timestamp"),
       method = optionalKey[String](account, "merged", "method"),
       editCount = requiredKey[Long](account, "merged", "editcount"),

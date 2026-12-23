@@ -10,8 +10,9 @@ import ua.org.wikimedia.mediawiki4s.api.PagedCall
 import ua.org.wikimedia.mediawiki4s.model.RevisionSlot
 import ua.org.wikimedia.mediawiki4s.query.{PropModule, QueryTestKit}
 import ua.org.wikimedia.mediawiki4s.query.PageResult.*
+import ua.org.wikimedia.mediawiki4s.record.Contributor
 import ua.org.wikimedia.mediawiki4s.testkit.*
-import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId}
+import ua.org.wikimedia.mediawiki4s.id.{PageId, RevisionId, UserId}
 
 class RevisionsSpec extends AnyFlatSpec with Matchers:
 
@@ -66,7 +67,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
         (p.revisions.head.user, p.revisions.head.parentid) shouldBe
           (Some("ExampleUser"), Some(RevisionId(1182154000L)))
         (p.revisions.head.userid, p.revisions.head.comment) shouldBe
-          (Some(12345L), Some("Fixed a typo"))
+          (Some(UserId(12345)), Some("Fixed a typo"))
       case other => fail(s"not one found page: $other")
     backend.assertExhausted()
 
@@ -180,7 +181,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
           case Vector(anonymous, first) => (anonymous, first)
           case other                    => fail(s"not two revisions: $other")
         (first.revid, first.parentid, first.userid, first.user, first.anon) shouldBe
-          (RevisionId(2000), None, Some(12345L), Some("ExampleUser"), false)
+          (RevisionId(2000), None, Some(UserId(12345)), Some("ExampleUser"), false)
         (
           anonymous.revid,
           anonymous.parentid,
@@ -191,6 +192,17 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
           (RevisionId(2001), Some(RevisionId(2000)), None, Some("192.0.2.1"), true)
       case other => fail(s"not one found page: $other")
     backend.assertExhausted()
+  }
+
+  it should "still record a userid of 0 as an unregistered name" in {
+    val row = Revisions.recordFields.decode(
+      ujson
+        .read(
+          """{"revid":505,"timestamp":"2026-01-02T03:04:05Z","size":42,"user":"ImportedName","userid":0}"""
+        )
+        .obj
+    )
+    Revisions.toRecord(row).contributor shouldBe Some(Contributor.Unregistered("ImportedName"))
   }
 
   it should "give no content for a hidden main slot and flag the slot" in {
@@ -347,7 +359,7 @@ class RevisionsSpec extends AnyFlatSpec with Matchers:
           parentid: Option[RevisionId],
           timestamp: Instant,
           user: Option[String],
-          userid: Option[Long],
+          userid: Option[UserId],
           comment: Option[String],
           parsedcomment: Option[String],
           sha1: Option[String],
