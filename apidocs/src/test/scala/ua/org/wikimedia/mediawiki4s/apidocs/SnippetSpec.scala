@@ -10,6 +10,7 @@ import ua.org.wikimedia.mediawiki4s.api.ParamValue.Flag
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Multi
 import ua.org.wikimedia.mediawiki4s.api.ParamValue.Single
 import ua.org.wikimedia.mediawiki4s.api.Pipeline
+import ua.org.wikimedia.mediawiki4s.id.PageId
 import ua.org.wikimedia.mediawiki4s.modules.generated.*
 import ua.org.wikimedia.mediawiki4s.title.Namespace
 
@@ -462,7 +463,7 @@ class SnippetSpec extends AnyFlatSpec with Matchers:
       QueryParams()
         .prop(QueryParams.Prop.Revisions)
         .`export`()
-        .pageids(7L)
+        .pageids(PageId(7))
         .titles("A|B", "C")
         .toParams ++ CategoryMembersParams()
         .title("C")

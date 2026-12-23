@@ -539,10 +539,11 @@ object OracleModules:
     }
 
   /** The first revision of `state`. */
-  private def revisionOf(seeded: Seeded, state: StateId): Long =
+  private def revisionOf(seeded: Seeded, state: StateId): RevisionId =
     seeded.revisions
       .collect { case (id, `state`) => id }
       .minOption
+      .map(RevisionId(_))
       .getOrElse(throw IllegalStateException(s"no revision of ${state.name}"))
 
   /** The wikitext `parse` is given: a link and a transclusion of seeded pages. */
@@ -776,11 +777,11 @@ object OracleModules:
         },
         Named(TextFromForm) { (seeded, fields) =>
           val params = textSide(CompareParams().fromslots(MainSlot), From)
-          callForm(Compare(fields, params.torev(ordinaryRevisions(seeded).to.value)))
+          callForm(Compare(fields, params.torev(ordinaryRevisions(seeded).to)))
         },
         Named(TextToForm) { (seeded, fields) =>
           val params = textSide(CompareParams().toslots(MainSlot), To)
-          callForm(Compare(fields, params.fromrev(ordinaryRevisions(seeded).from.value)))
+          callForm(Compare(fields, params.fromrev(ordinaryRevisions(seeded).from)))
         }
       )
     ),

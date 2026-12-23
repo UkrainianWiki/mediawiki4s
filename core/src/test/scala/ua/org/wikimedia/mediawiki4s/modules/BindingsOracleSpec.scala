@@ -45,7 +45,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           )
       ).request,
       CategoryMembers("Category:Example").request.continued(c("cmcontinue")),
-      CategoryMembers(CategoryMembersParams().pageid(1L)).request
+      CategoryMembers(CategoryMembersParams().pageid(PageId(1))).request
     )
     categoryMembers.foreach(r => check(r, "query", "categorymembers") shouldBe empty)
 
@@ -261,7 +261,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     val allRedirectFields =
       AllRedirects.ids ++ AllRedirects.title ++ AllRedirects.fragment ++ AllRedirects.interwiki
     val everyBacklinks = BacklinksParams()
-      .pageid(1L)
+      .pageid(PageId(1))
       .namespace(Namespace.Main, Namespace.Talk)
       .dir(BacklinksParams.Dir.Descending)
       .filterredir(BacklinksParams.Filterredir.Redirects)
@@ -387,7 +387,11 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Parse.page("A", Parse.text).request,
       Parse(
         everyParseField,
-        ParseParams().oldid(5001L).section("1").disableeditsection().useskin("vector-2022")
+        ParseParams()
+          .oldid(RevisionId(5001))
+          .section("1")
+          .disableeditsection()
+          .useskin("vector-2022")
       ).request
     ).foreach(r => check(r, "parse") shouldBe empty)
 
@@ -396,7 +400,9 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
     Seq(
       ExpandTemplates(
         everyExpandField,
-        ExpandTemplatesParams("{{PAGENAME}} {{#expr:1+1}}").title("Example page").revid(5001L)
+        ExpandTemplatesParams("{{PAGENAME}} {{#expr:1+1}}")
+          .title("Example page")
+          .revid(RevisionId(5001))
       ).request,
       ExpandTemplates("x").request
     ).foreach(r => check(r, "expandtemplates") shouldBe empty)
@@ -661,7 +667,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .title("A")
           .text("x")
           .summary("s")
-          .baserevid(1)
+          .baserevid(RevisionId(1))
           .basetimestamp(t)
           .starttimestamp(t)
           .createonly()
@@ -674,7 +680,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
           .bot()
           .md5("00")
       ).request,
-      Edit(EditParams().pageid(1).text("x")).request
+      Edit(EditParams().pageid(PageId(1)).text("x")).request
     )
     edits.foreach(r => check(asSent(r), "edit") shouldBe empty)
     val uploads = Seq(
@@ -778,7 +784,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
         "move",
       Move(
         MoveParams("B")
-          .fromid(1L)
+          .fromid(PageId(1))
           .ignorewarnings()
           .watchlist(MoveParams.Watchlist.Nochange)
       ).request -> "move",
@@ -786,7 +792,7 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Delete(DeleteParams().title("A").reason("r").deletetalk()).request -> "delete",
       Delete(
         DeleteParams()
-          .pageid(1L)
+          .pageid(PageId(1))
           .oldimage("20260101000000!Example.png")
           .watchlist(DeleteParams.Watchlist.Nochange)
       ).request -> "delete",
@@ -802,14 +808,14 @@ class BindingsOracleSpec extends AnyFlatSpec with Matchers:
       Protect("A", Seq("edit" -> "sysop"), "infinite", "r").request -> "protect",
       Protect(
         ProtectParams(Seq("edit=sysop", "move=all"))
-          .pageid(1L)
+          .pageid(PageId(1))
           .expiry("1 week", "infinite")
           .cascade()
           .watchlist(ProtectParams.Watchlist.Nochange)
       ).request -> "protect",
       Purge(PurgeParams().titles("A").forcelinkupdate()).request -> "purge",
-      Purge(PurgeParams().pageids(1L).forcerecursivelinkupdate()).request -> "purge",
-      Purge(PurgeParams().revids(1L).redirects().converttitles()).request -> "purge",
+      Purge(PurgeParams().pageids(PageId(1)).forcerecursivelinkupdate()).request -> "purge",
+      Purge(PurgeParams().revids(RevisionId(1)).redirects().converttitles()).request -> "purge",
       Purge.titles(Seq("A", "B")).request -> "purge"
     )
     requests.foreach((r, m) => withClue(r)(check(asSent(r), m) shouldBe empty))

@@ -290,7 +290,7 @@ final class PageOps[F[_]] private[mediawiki4s] (wiki: Wiki[F]):
       .title(title)
       .text(text)
       .summary(summary)
-      .baserevid(page.revId.value)
+      .baserevid(page.revId)
       .starttimestamp(page.timestamp)
       .nocreate()
 
